@@ -550,7 +550,7 @@ jobs:
         run: uv sync --locked --dev
 
       - name: Run integration tests
-        run: uv run --locked pytest tests/integration --no-cov
+        run: uv run --locked pytest tests/integration --no-cov -n 2 --dist=loadfile
 
       - name: Run storage backend contracts
         run: uv run --locked pytest packages/squid-storage/tests -m storage_postgres --storage-postgres --no-cov
