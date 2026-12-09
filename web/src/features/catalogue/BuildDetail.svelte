@@ -234,7 +234,7 @@
       {:else}
         <Text as="span" size="sm" tone="muted">{categoryLabel(build.category)}</Text>
       {/if}
-      {#if build.records_held?.length && !recordsSection}
+      {#if build.records_held && build.records_held.length > 0 && !recordsSection}
         <Link href="#build-records">{m.buildRecordCount({ count: build.records_held.length })}</Link
         >
       {/if}
