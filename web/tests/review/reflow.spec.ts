@@ -8,7 +8,9 @@ import { expect, test } from "@tests/support/test";
 // sizes, so check every width a phone, tablet, or resized window can have, for overflow and
 // for controls side by side that stop lining up when a label wraps. Steps of 24px are
 // small enough that no breakpoint range is skipped.
-const WIDTHS = Array.from({ length: (1600 - 320) / 24 + 1 }, (_, index) => 320 + index * 24);
+const WIDTHS = Array.from({ length: Math.ceil((1600 - 320) / 24) + 1 }, (_, index) =>
+  Math.min(320 + index * 24, 1600),
+);
 
 // The pseudo-locale's longer text finds labels that cannot wrap; Chinese breaks between any
 // two characters, so it only needs the foundations page.
@@ -26,20 +28,21 @@ const PAGES = [
  */
 async function overflowing(page: Page): Promise<string[]> {
   return page.evaluate(() => {
-    const clipping = new Map<Element, "clip" | "scroll" | null>();
-    function clipOf(element: Element): "clip" | "scroll" | null {
-      let kind = clipping.get(element);
-      if (kind === undefined) {
-        const overflow = getComputedStyle(element).overflowX;
-        kind =
-          overflow === "visible"
+    const viewport = { left: 0, right: document.documentElement.clientWidth };
+    const clips = new Map<Element, Pick<DOMRect, "left" | "right"> | null>();
+    function childBounds(parent: Element | null): Pick<DOMRect, "left" | "right"> | null {
+      if (parent === null) return viewport;
+      const cached = clips.get(parent);
+      if (cached !== undefined) return cached;
+      const overflow = getComputedStyle(parent).overflowX;
+      const bounds =
+        overflow === "visible"
+          ? childBounds(parent.parentElement)
+          : overflow === "auto" || overflow === "scroll"
             ? null
-            : overflow === "auto" || overflow === "scroll"
-              ? "scroll"
-              : "clip";
-        clipping.set(element, kind);
-      }
-      return kind;
+            : parent.getBoundingClientRect();
+      clips.set(parent, bounds);
+      return bounds;
     }
     function describe(element: Element): string {
       const classes = (element.getAttribute("class") ?? "").trim().split(/\s+/).slice(0, 4);
@@ -48,7 +51,6 @@ async function overflowing(page: Page): Promise<string[]> {
     }
 
     const found: string[] = [];
-    const pageEdge = document.documentElement.clientWidth;
     for (const element of document.body.querySelectorAll("*")) {
       // Visually hidden text lives in a 1px clipped box by design.
       // bits-ui parks the date fields' screen-reader announcer just off the page's start edge.
@@ -56,18 +58,10 @@ async function overflowing(page: Page): Promise<string[]> {
         continue;
       const box = element.getBoundingClientRect();
       if (box.width === 0 || box.height === 0) continue;
-      let left = 0;
-      let right = pageEdge;
-      let scrolls = false;
-      for (let parent = element.parentElement; parent !== null; parent = parent.parentElement) {
-        const kind = clipOf(parent);
-        if (kind === "scroll") scrolls = true;
-        if (kind === "clip") ({ left, right } = parent.getBoundingClientRect());
-        if (kind !== null) break;
-      }
+      const bounds = childBounds(element.parentElement);
       // A zero-width clip shows nothing, as in LayerChart's offscreen text measurer.
-      if (right - left < 1) continue;
-      if (!scrolls && (box.left < left - 1 || box.right > right + 1)) found.push(describe(element));
+      if (bounds === null || bounds.right - bounds.left < 1) continue;
+      if (box.left < bounds.left - 1 || box.right > bounds.right + 1) found.push(describe(element));
     }
     return found;
   });

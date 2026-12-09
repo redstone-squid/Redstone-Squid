@@ -58,8 +58,9 @@ export async function misalignedRows(page: Page): Promise<string[]> {
     };
 
     const problems: string[] = [];
-    for (const container of document.querySelectorAll("body *")) {
-      if (!/flex|grid/.test(getComputedStyle(container).display)) continue;
+    for (const container of document.querySelectorAll(`body *:has(:is(${FIELD}))`)) {
+      if (container.childElementCount < 2 || !/flex|grid/.test(getComputedStyle(container).display))
+        continue;
       const lines = new Map<number, Element[]>();
       for (const child of container.children) {
         if (!visible(child)) continue;
@@ -68,13 +69,17 @@ export async function misalignedRows(page: Page): Promise<string[]> {
       }
       const cardTop = contentTop(container);
       for (const line of lines.values()) {
+        if (
+          line.length < 2 ||
+          !line.some(
+            (item) => !item.matches("[data-specimen]") && item.querySelector(FIELD) !== null,
+          )
+        )
+          continue;
         const tops = line
           .map((item) => controlTop(item, cardTop))
           .filter((top) => top !== undefined);
-        const hasField = line.some(
-          (item) => !item.matches("[data-specimen]") && item.querySelector(FIELD) !== null,
-        );
-        if (!hasField || tops.length < 2) continue;
+        if (tops.length < 2) continue;
         const first = Math.min(...tops);
         if (Math.max(...tops) - first > 1.5)
           problems.push(
