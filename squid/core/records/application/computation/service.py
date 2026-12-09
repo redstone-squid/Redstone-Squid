@@ -9,24 +9,14 @@ import anyio
 from squid.core.actors import ActingContext, Actor
 from squid.core.records.application.candidates import CandidateBuild
 from squid.core.records.application.computation.batch import ComputationBatch, QueueProcessSummary, RebuildSummary
-from squid.core.records.application.computation.frontier import compute_frontier_record
-from squid.core.records.application.computation.planning import RecordPlanner
+from squid.core.records.application.computation.calculator import RecordCalculator
 from squid.core.records.application.computation.progress import monitor_record_rebuild, record_rebuild_checkpoint
 from squid.core.records.application.computation.release_history import ReleaseHistory
 from squid.core.records.application.computation.results import (
-    CategoryCandidates,
     ComputedRecordResult,
-    HolderHistoryEntry,
 )
 from squid.core.records.application.computation.snapshots import RecordSnapshot
-from squid.core.records.application.doors.categories import door_category_lookup
-from squid.core.records.application.doors.live import (
-    LiveDoorRecord,
-    evaluate_door_record,
-    resolve_door_configurations,
-)
 from squid.core.records.application.doors.region_computation import compute_door_regions
-from squid.core.records.application.history import DoorHolderHistory, reconstruct_history
 from squid.core.records.application.inspection import RecordInspection
 from squid.core.records.application.ports import (
     RecomputeLease,
@@ -36,16 +26,10 @@ from squid.core.records.application.ports import (
 from squid.core.records.application.preview import PreviewRecord, TitleKey, preview_record
 from squid.core.records.domain import (
     BuildKind,
-    FormattedTitle,
-    RecordCriterion,
-    RulesTitleFormatter,
     TitleFormatter,
 )
 from squid.core.records.domain.categories import CategoryIdentity, ScopedCategory
-from squid.core.records.domain.door_evidence import DoorParameterizationSource, DoorRecordEvidence
 from squid.core.records.domain.models import RecomputeTarget, RecordRelease
-from squid.core.records.domain.resolution import resolve_record
-from squid.core.records.domain.rules import record_criteria, timing_methods
 from squid.core.unit_of_work import UnitOfWorkFactory
 from squid.core.versions.domain import Edition
 from squid.core.worker_context import worker_execution
@@ -54,7 +38,7 @@ _BATCH_SIZE = 200
 """How many queued items of one kind a worker claims and publishes together."""
 
 
-class RecordComputationService:
+class RecordComputationService(RecordCalculator):
     """Compare approved builds and publish the records a change affects.
 
     Categories group builds by features such as door size and restrictions.
@@ -86,22 +70,21 @@ class RecordComputationService:
         self._actor = actor
         self._attempts = attempts or (lambda _attempt: self)
         self._uow_factory = uow_factory
-        self._formatter = formatter or RulesTitleFormatter()
-        self.planner = RecordPlanner(self._formatter, category_limit)
+        super().__init__(formatter, category_limit)
         self._compute_limiter = compute_limiter
 
     async def rebuild(self, *, kinds: Sequence[BuildKind] = (BuildKind.DOOR, BuildKind.EXTENDER)) -> RebuildSummary:
         """Recompute and publish every record of `kinds`, without reporting drift."""
         summary = RebuildSummary()
         for kind in kinds:
-            snapshot = await self._capture(kind, None)
+            snapshot = await self.capture_snapshot(kind, None)
             batch = await self._compute(snapshot)
             async with self._uow_factory() as uow:
                 summary += await uow.record_publication.publish(batch)
                 await uow.commit()
         return summary
 
-    async def _capture(self, kind: BuildKind, lease: RecomputeLease | None) -> RecordSnapshot:
+    async def capture_snapshot(self, kind: BuildKind, lease: RecomputeLease | None = None) -> RecordSnapshot:
         """Read one consistent view of a kind's inputs; without a lease, prepare a full batch."""
         full = lease is None or lease.full
         builds = frozenset() if lease is None else lease.builds
@@ -169,7 +152,7 @@ class RecordComputationService:
                     existing = (
                         {
                             record.criterion: record
-                            for record in self._resolve_category(snapshot, version, previous, history=False)
+                            for record in self.resolve_category(snapshot, version, previous, history=False)
                         }
                         if previous
                         else {}
@@ -185,9 +168,7 @@ class RecordComputationService:
                                 release=None if version is None else releases[version],
                             ),
                         )
-                        for record in self._resolve_category(
-                            after, version, category, include_empty=True, history=False
-                        )
+                        for record in self.resolve_category(after, version, category, include_empty=True, history=False)
                     )
             return tuple(
                 sorted(
@@ -224,14 +205,11 @@ class RecordComputationService:
             ranked: set[CategoryIdentity] = set()
             for population in plan.populations:
                 record_rebuild_checkpoint("planning categories")
-                scope = self.planner.scope_categories(plan.snapshot, population.version_id, plan.edition)
-                keys = scope.categories.keys() if plan.keys is None else plan.keys & scope.categories.keys()
-                for key in sorted(keys):
+                for key, outcomes in self.rank_population(plan, population):
                     ranked.add(key)
-                    for record in self._resolve_category(plan.snapshot, population.version_id, scope.categories[key]):
+                    for record in outcomes:
                         history.add(population.releases, record)
                         records.extend(record.at_version(version) for version in population.scopes)
-                    record_rebuild_checkpoint("ranking categories")
             keys = plan.keys if plan.keys is not None else ranked | {key for _, key in plan.snapshot.prior.live}
             affected.update((version, key) for version in plan.scopes for key in keys)
             expected.update((version, key) for version in plan.scopes for key in plan.expected_keys or ())
@@ -256,89 +234,6 @@ class RecordComputationService:
             else None,
             release_periods=history.periods(),
         )
-
-    def _resolve_category(
-        self,
-        snapshot: RecordSnapshot,
-        version_id: int | None,
-        category: CategoryCandidates,
-        *,
-        include_empty: bool = False,
-        history: bool = True,
-    ) -> list[ComputedRecordResult]:
-        """Resolve each criterion of a category, leaving out criteria without competitors.
-
-        Without `history`, records skip reconstructing past holders, which costs more than ranking.
-        """
-        kind = snapshot.kind
-        ids = {candidate.build_id for candidate in category.candidates}
-        sources = tuple(
-            source
-            for source in snapshot.sources
-            if source.candidate.build_id in ids and (version_id is None or version_id in source.version_ids)
-        )
-        families = tuple(source for source in sources if source.parameterization is not None)
-        evaluation: LiveDoorRecord | None = None
-        records: list[ComputedRecordResult] = []
-        for criterion in record_criteria(kind):
-            evidence = None
-            query = door_category_lookup(category.identity, criterion=criterion, version_id=version_id)
-            if query is not None:
-                evaluation = (
-                    evaluate_door_record(query, sources, evaluated_at=snapshot.captured_at)
-                    if evaluation is None
-                    else resolve_door_configurations(
-                        query, evaluation.configurations, evaluated_at=evaluation.evaluated_at
-                    )
-                )
-                if families or criterion is RecordCriterion.FRONTIER:
-                    evidence = DoorRecordEvidence(
-                        evaluation=evaluation,
-                        sources=tuple(
-                            DoorParameterizationSource(
-                                build_id=s.candidate.build_id, parameterization=s.parameterization
-                            )
-                            for s in families
-                            if s.parameterization is not None
-                        ),
-                    )
-            if criterion is RecordCriterion.FRONTIER:
-                if not category.dimensions or (kind is BuildKind.DOOR and evidence is None):
-                    continue
-                record = compute_frontier_record(
-                    category, version_id, self._formatter, evidence, timing_methods(kind), history=history
-                )
-                if record.resolution or include_empty:
-                    records.append(record)
-                continue
-            resolution = (
-                evaluation.resolution
-                if query is not None and evaluation is not None
-                else resolve_record(criterion, category.candidates, timing_methods(kind))
-            )
-            if not resolution and not include_empty:
-                continue
-            periods: tuple[HolderHistoryEntry, ...] = ()
-            history_complete = False
-            if history and evidence is not None:
-                chronology = DoorHolderHistory.reconstruct(evidence.evaluation)
-                periods, history_complete = chronology.periods, chronology.complete
-            elif history:
-                periods = reconstruct_history(criterion, timing_methods(kind), category.candidates)
-                history_complete = all(candidate.completion_at is not None for candidate in category.candidates)
-            records.append(
-                ComputedRecordResult(
-                    criterion=criterion,
-                    version_id=version_id,
-                    category=category,
-                    title=self._formatter.format_record(criterion, category.category_text),
-                    resolution=resolution,
-                    history=periods,
-                    history_complete=history_complete,
-                    door_evidence=evidence,
-                )
-            )
-        return records
 
     async def process_queue(self, *, limit: int = 20) -> QueueProcessSummary:
         """Process up to `limit` batches; publication also acknowledges each batch.
@@ -365,7 +260,7 @@ class RecordComputationService:
                 service = self._attempts(attempt)
                 try:
                     async with monitor_record_rebuild(lease.kind):
-                        snapshot = await service._capture(lease.kind, lease)
+                        snapshot = await service.capture_snapshot(lease.kind, lease)
                         record_rebuild_checkpoint("planning categories")
                         batch = await service._compute(snapshot)
                         record_rebuild_checkpoint("preparing publication")
@@ -389,7 +284,9 @@ class RecordComputationService:
     async def inspect(self, stored: StoredRecord) -> RecordInspection:
         """Compute one stored record in its scope from current builds, without publishing, and compare the two."""
         record_id = stored.record_id
-        snapshot = await self._capture(stored.kind, RecomputeLease(kind=stored.kind, records=frozenset({record_id})))
+        snapshot = await self.capture_snapshot(
+            stored.kind, RecomputeLease(kind=stored.kind, records=frozenset({record_id}))
+        )
         edition = stored.category.edition
 
         def compute() -> tuple[ComputedRecordResult | None, set[int]]:
@@ -398,7 +295,7 @@ class RecordComputationService:
             members = scope.categories.get(stored.category)
             if members is None:
                 return None, set()
-            records = self._resolve_category(scoped, stored.version_id, members)
+            records = self.resolve_category(scoped, stored.version_id, members)
             computed = next((record for record in records if record.criterion is stored.criterion), None)
             return computed, {candidate.build_id for candidate in members.candidates}
 
@@ -422,10 +319,3 @@ class RecordComputationService:
         async with self._uow_factory() as uow:
             await uow.record_queue.request_full((BuildKind.DOOR, BuildKind.EXTENDER), target=RecomputeTarget.BACKSTOP)
             await uow.commit()
-
-    def format_record_titles(self, category: CategoryCandidates) -> dict[RecordCriterion, FormattedTitle]:
-        """Format a record name for each criterion in this category."""
-        return {
-            criterion: self._formatter.format_record(criterion, category.category_text)
-            for criterion in record_criteria(category.identity.kind)
-        }
