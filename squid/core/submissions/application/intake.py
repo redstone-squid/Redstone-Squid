@@ -6,6 +6,8 @@ from pathlib import Path
 from typing import Protocol
 from uuid import UUID
 
+import anyio
+
 from squid.core.actors import Actor, WorkerActor
 from squid.core.errors import ConflictError, NotFoundError, ValidationError
 from squid.core.media.application.jobs import (
@@ -128,7 +130,7 @@ class SubmissionAttachmentIntake:
             await self._schematics.upload(
                 draft.snapshot.id,
                 filename=attachment.filename,
-                data=path.read_bytes(),
+                data=await anyio.to_thread.run_sync(path.read_bytes),
                 upload_id=attachment.id,
             )
         elif attachment.kind in {"image", "video"} and self._media is not None:

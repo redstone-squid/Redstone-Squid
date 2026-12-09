@@ -147,7 +147,7 @@ async def register_uploaded_file(
         if len(data) > max_bytes:
             message = "Downloaded file exceeds the intake limit."
             raise ValidationError(message)
-        path.write_bytes(data)
+        await anyio.to_thread.run_sync(path.write_bytes, data)
         await application.submission_intake.register_file(draft_id, source_id, path, source.media_type)
 
 
