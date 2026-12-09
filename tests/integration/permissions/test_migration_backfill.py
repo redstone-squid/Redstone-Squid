@@ -3,8 +3,8 @@
 from collections.abc import AsyncGenerator, Iterator
 from functools import partial
 
-import psycopg2
 import pytest
+import pytest_asyncio
 from alembic import command
 from alembic.config import Config
 from sqlalchemy import create_engine, text
@@ -14,9 +14,11 @@ from testcontainers.postgres import PostgresContainer
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.actors import Actor, UserActor
 from squid.core.permissions.application import PermissionService
+from tests.integration.databases import temporary_database
 from tests.support.database import TEST_WORKER
 
-BACKFILL_DATABASE = "redstone_squid_backfill"
+pytestmark = pytest.mark.asyncio(loop_scope="module")
+
 TABLES_REVISION = "d8e9f0a1b2c3"
 
 GUILD = 900
@@ -24,44 +26,19 @@ TRUSTED_ROLE = 901
 OTHER_ROLE = 902
 
 
-@pytest.fixture
+@pytest.fixture(scope="module")
 def backfill_database_url(postgres_container: PostgresContainer) -> Iterator[str]:
-    admin_url = postgres_container.get_connection_url(driver="psycopg2")
-    admin_dsn = admin_url.replace("postgresql+psycopg2://", "postgresql://")
-    connection = psycopg2.connect(admin_dsn)
-    try:
-        connection.autocommit = True
-        with connection.cursor() as cursor:
-            cursor.execute(f'CREATE DATABASE "{BACKFILL_DATABASE}"')
-    finally:
-        connection.close()
-
-    url = admin_url.rsplit("/", maxsplit=1)[0] + f"/{BACKFILL_DATABASE}"
-    try:
+    with temporary_database(postgres_container) as url:
         yield url
-    finally:
-        connection = psycopg2.connect(admin_dsn)
-        try:
-            connection.autocommit = True
-            with connection.cursor() as cursor:
-                cursor.execute(
-                    "SELECT pg_terminate_backend(pid) FROM pg_stat_activity "
-                    "WHERE datname = %s AND pid <> pg_backend_pid()",
-                    (BACKFILL_DATABASE,),
-                )
-                cursor.execute(f'DROP DATABASE "{BACKFILL_DATABASE}"')
-        finally:
-            connection.close()
 
 
-@pytest.fixture
-async def backfilled(
-    backfill_database_url: str, monkeypatch: pytest.MonkeyPatch
-) -> AsyncGenerator[tuple[async_sessionmaker, dict[str, int]]]:
-    """Seed the legacy tiers at the pre-backfill head, then migrate over them."""
-    monkeypatch.setenv("SQUID_DATABASE_URL", backfill_database_url)
+@pytest_asyncio.fixture(scope="module", loop_scope="module")
+async def backfilled(backfill_database_url: str) -> AsyncGenerator[tuple[async_sessionmaker, dict[str, int]]]:
+    """Migrate the legacy authorization tiers once for the read-only policy checks."""
     config = Config(toml_file="pyproject.toml")
-    command.upgrade(config, TABLES_REVISION)
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setenv("SQUID_DATABASE_URL", backfill_database_url)
+        command.upgrade(config, TABLES_REVISION)
 
     engine = create_engine(backfill_database_url)
     with engine.begin() as connection:
@@ -88,7 +65,9 @@ async def backfilled(
         )
     engine.dispose()
 
-    command.upgrade(config, "head")
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setenv("SQUID_DATABASE_URL", backfill_database_url)
+        command.upgrade(config, "head")
 
     async_engine = create_async_engine(backfill_database_url.replace("psycopg2", "asyncpg"))
     accounts = {"administrator": administrator, "ordinary": ordinary, "trusted_member": trusted_member}
