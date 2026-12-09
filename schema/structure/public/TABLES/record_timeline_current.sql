@@ -28,6 +28,8 @@ CREATE TRIGGER record_timeline_current_enqueue_search_insert AFTER INSERT ON pub
 
 CREATE TRIGGER record_timeline_current_enqueue_search_update AFTER UPDATE ON public.record_timeline_current REFERENCING OLD TABLE AS old_rows NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION public.enqueue_timeline_search();
 
+CREATE TRIGGER touch_record_listing_revision AFTER INSERT OR DELETE OR UPDATE OR TRUNCATE ON public.record_timeline_current FOR EACH STATEMENT EXECUTE FUNCTION public.touch_record_listing_revision();
+
 ALTER TABLE ONLY public.record_timeline_current
     ADD CONSTRAINT record_timeline_current_category_id_fkey FOREIGN KEY (category_id) REFERENCES public.record_categories(id) ON DELETE RESTRICT;
 

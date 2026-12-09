@@ -29,3 +29,5 @@ ALTER TABLE ONLY public.record_categories
 ALTER TABLE ONLY public.record_categories
     ADD CONSTRAINT record_categories_pkey PRIMARY KEY (id);
 
+CREATE TRIGGER touch_record_listing_revision AFTER INSERT OR DELETE OR UPDATE OR TRUNCATE ON public.record_categories FOR EACH STATEMENT EXECUTE FUNCTION public.touch_record_listing_revision();
+

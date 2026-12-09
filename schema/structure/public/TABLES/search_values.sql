@@ -29,6 +29,8 @@ ALTER TABLE ONLY public.search_values
 
 CREATE INDEX search_values_boolean_idx ON public.search_values USING btree (field_name, boolean_value) WHERE (boolean_value IS NOT NULL);
 
+CREATE INDEX search_values_document_keyword_idx ON public.search_values USING btree (field_name, normalized_text, document_id) WHERE ((holder_build_id IS NULL) AND (normalized_text IS NOT NULL));
+
 CREATE INDEX search_values_holder_idx ON public.search_values USING btree (document_id, holder_build_id, field_name) WHERE (holder_build_id IS NOT NULL);
 
 CREATE INDEX search_values_keyword_idx ON public.search_values USING btree (field_name, normalized_text) WHERE (normalized_text IS NOT NULL);

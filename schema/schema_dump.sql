@@ -1754,6 +1754,20 @@ $$;
 
 
 --
+-- Name: touch_record_listing_revision(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.touch_record_listing_revision() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+        BEGIN
+            UPDATE record_listing_revisions SET revision = gen_random_uuid() WHERE source = TG_TABLE_NAME;
+            RETURN NULL;
+        END
+        $$;
+
+
+--
 -- Name: work_activity; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -5608,6 +5622,16 @@ COMMENT ON TABLE public.record_input_generations IS 'A permanent per-kind counte
 
 
 --
+-- Name: record_listing_revisions; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.record_listing_revisions (
+    source text NOT NULL,
+    revision uuid DEFAULT gen_random_uuid() NOT NULL
+);
+
+
+--
 -- Name: record_recompute_queue; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -8967,6 +8991,14 @@ ALTER TABLE ONLY public.record_input_generations
 
 
 --
+-- Name: record_listing_revisions record_listing_revisions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.record_listing_revisions
+    ADD CONSTRAINT record_listing_revisions_pkey PRIMARY KEY (source);
+
+
+--
 -- Name: record_recompute_queue record_recompute_queue_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -10775,6 +10807,13 @@ CREATE INDEX search_values_boolean_idx ON public.search_values USING btree (fiel
 
 
 --
+-- Name: search_values_document_keyword_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX search_values_document_keyword_idx ON public.search_values USING btree (field_name, normalized_text, document_id) WHERE ((holder_build_id IS NULL) AND (normalized_text IS NOT NULL));
+
+
+--
 -- Name: search_values_holder_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -11934,6 +11973,34 @@ CREATE TRIGGER tag_translations_refresh AFTER INSERT OR DELETE OR UPDATE ON publ
 --
 
 CREATE TRIGGER tag_units_enqueue_records AFTER INSERT OR DELETE OR UPDATE ON public.tag_units FOR EACH STATEMENT EXECUTE FUNCTION public.enqueue_record_tag_change();
+
+
+--
+-- Name: record_categories touch_record_listing_revision; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER touch_record_listing_revision AFTER INSERT OR DELETE OR UPDATE OR TRUNCATE ON public.record_categories FOR EACH STATEMENT EXECUTE FUNCTION public.touch_record_listing_revision();
+
+
+--
+-- Name: record_timeline_current touch_record_listing_revision; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER touch_record_listing_revision AFTER INSERT OR DELETE OR UPDATE OR TRUNCATE ON public.record_timeline_current FOR EACH STATEMENT EXECUTE FUNCTION public.touch_record_listing_revision();
+
+
+--
+-- Name: record_version_aliases touch_record_listing_revision; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER touch_record_listing_revision AFTER INSERT OR DELETE OR UPDATE OR TRUNCATE ON public.record_version_aliases FOR EACH STATEMENT EXECUTE FUNCTION public.touch_record_listing_revision();
+
+
+--
+-- Name: versions touch_record_listing_revision; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER touch_record_listing_revision AFTER INSERT OR DELETE OR UPDATE OR TRUNCATE ON public.versions FOR EACH STATEMENT EXECUTE FUNCTION public.touch_record_listing_revision();
 
 
 --

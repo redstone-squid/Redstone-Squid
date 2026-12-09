@@ -56,6 +56,7 @@ SELECT pg_catalog.set_config('search_path', '', false);
 \ir public/TRIGGER_FUNCTIONS/reject_submission_finalization_input_update.sql
 \ir public/TRIGGER_FUNCTIONS/reject_title_ledger_mutation.sql
 \ir public/TRIGGER_FUNCTIONS/reserve_tag_slug.sql
+\ir public/TRIGGER_FUNCTIONS/touch_record_listing_revision.sql
 \ir public/TABLES/work_activity.sql
 \ir public/FUNCTIONS/trace_work_activity.sql
 \ir public/FUNCTIONS/upsert_discord_sync_request.sql
@@ -185,6 +186,7 @@ SELECT pg_catalog.set_config('search_path', '', false);
 \ir public/TABLES/record_drift.sql
 \ir public/SEQUENCES/record_drift_id_seq.sql
 \ir public/TABLES/record_input_generations.sql
+\ir public/TABLES/record_listing_revisions.sql
 \ir public/TABLES/record_recompute_queue.sql
 \ir public/SEQUENCES/record_recompute_queue_id_seq.sql
 \ir public/TABLES/record_timeline_current.sql
