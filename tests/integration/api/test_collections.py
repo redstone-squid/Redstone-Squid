@@ -4,6 +4,7 @@ from types import SimpleNamespace
 
 import anyio
 import httpx
+from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from squid.api import security
@@ -124,3 +125,18 @@ async def test_mixed_collection_through_rest(
         shared = (await visitor.get(path)).json()["entries"]
         assert shared[-1]["target"] is None
         assert shared[-1]["title"] is None
+
+        before = await client.get(path)
+        async with sessions.begin() as session:
+            await session.execute(delete(TagDefinition).where(TagDefinition.id == tag.id))
+        after = await client.get(path)
+        assert before.headers["etag"] != after.headers["etag"]
+        assert len(after.json()["entries"]) == len(before.json()["entries"]) - 1
+        stale = await client.put(
+            f"{path}/entries/{first}/note", json={"note": "old view"}, headers={"If-Match": before.headers["etag"]}
+        )
+        assert stale.status_code == 412
+        removed = await client.delete(f"{path}/entries/{first}", headers={"If-Match": after.headers["etag"]})
+        assert removed.status_code == 200
+        assert removed.json()["revision"] == after.json()["revision"] + 1
+        assert (await client.get(path)).headers["etag"] == removed.headers["etag"]

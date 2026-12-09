@@ -88,7 +88,8 @@ def collection_title(settings: CollectionSettings) -> str:
 
 class CollectionRepository(Protocol):
     def add(self, collection: Collection) -> None: ...
-    async def delete(self, row: Collection | CollectionEntry) -> None: ...
+    async def delete(self, row: Collection) -> None: ...
+    async def remove_entry(self, collection: Collection, entry: CollectionEntry) -> None: ...
     async def list_owned(self, owner: int, offset: int, limit: int) -> tuple[CollectionSummary, ...]: ...
     async def list_public(self, owner: UUID, offset: int, limit: int) -> tuple[CollectionSummary, ...]: ...
     async def get(self, collection_id: UUID, *, editing: bool) -> Collection | None: ...
@@ -182,7 +183,7 @@ class CollectionService:
                     match change:
                         case RemoveEntry():
                             entries.remove(entry)
-                            await uow.collections.delete(entry)
+                            await uow.collections.remove_entry(row, entry)
                         case EditNote():
                             entry.note = change.note
                         case MoveEntry() if change.before_entry_id != entry.id:
@@ -195,8 +196,9 @@ class CollectionService:
                                 raise NotFoundError
                             for position, item in enumerate(entries):
                                 item.position = position
-            row.revision += 1
-            row.updated_at = Instant.now()
+            if not isinstance(change, RemoveEntry):
+                row.revision += 1
+                row.updated_at = Instant.now()
             result = CollectionDetail(
                 row.id, row.title, row.visibility, row.revision, await uow.collections.resolve(entries)
             )

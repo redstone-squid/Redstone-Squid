@@ -106,8 +106,15 @@ class PostgresCollectionRepository:
     def add(self, collection: Collection) -> None:
         self._session().add(collection)
 
-    async def delete(self, row: Collection | CollectionEntry) -> None:
+    async def delete(self, row: Collection) -> None:
         await self._session().delete(row)
+
+    async def remove_entry(self, collection: Collection, entry: CollectionEntry) -> None:
+        # Cascades and explicit removals share a trigger that advances the parent revision.
+        session = self._session()
+        await session.delete(entry)
+        await session.flush()
+        await session.refresh(collection, ["revision", "updated_at"])
 
     async def list_owned(self, owner: int, offset: int, limit: int) -> tuple[CollectionSummary, ...]:
         return await self._list(select(Collection).where(Collection.owner_account_id == owner), offset, limit)
