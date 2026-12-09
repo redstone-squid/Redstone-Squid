@@ -72,6 +72,20 @@ from squid.core.sponsors import PublicSponsor
 from squid.core.tags.models import TagAssignment
 from squid.core.versions.domain import ReleaseCatalogue
 
+_DIRECT_SPEC_FIELDS = (
+    "display_name",
+    "description",
+    "dimensions",
+    "dimensions_approximate",
+    "reported_volume",
+    "reported_volume_approximate",
+    "version_spec",
+    "completion_time",
+    "server_address",
+    "server_coordinates",
+    "server_command",
+)
+
 
 @freeze_fields
 class Build(Base, kw_only=True):
@@ -490,13 +504,6 @@ class Build(Base, kw_only=True):
         """The build's editable fields. Links are grouped by media type."""
         return BuildSpec(
             category=self.category,
-            display_name=self.display_name,
-            description=self.description,
-            dimensions=self.dimensions,
-            dimensions_approximate=self.dimensions_approximate,
-            reported_volume=self.reported_volume,
-            reported_volume_approximate=self.reported_volume_approximate,
-            version_spec=self.version_spec,
             versions=tuple(self.versions),
             patterns=tuple(self.patterns),
             wiring_placement_restrictions=tuple(self.wiring_placement_restrictions or ()),
@@ -511,11 +518,8 @@ class Build(Base, kw_only=True):
                 for link in self.links
                 if link.media_type == media_type
             ),
-            completion_time=self.completion_time,
-            server_address=self.server_address,
-            server_coordinates=self.server_coordinates,
-            server_command=self.server_command,
             details=self._details_spec(),
+            **{name: getattr(self, name) for name in _DIRECT_SPEC_FIELDS},
         )
 
     def apply_spec(self, spec: BuildSpec) -> None:
@@ -531,19 +535,7 @@ class Build(Base, kw_only=True):
             msg = "The spec is for another category than the build."
             raise InvalidBuildError(msg, context={"category": spec.category, "build_category": self.category})
         current = self.spec()
-        for name in (
-            "display_name",
-            "description",
-            "dimensions",
-            "dimensions_approximate",
-            "reported_volume",
-            "reported_volume_approximate",
-            "version_spec",
-            "completion_time",
-            "server_address",
-            "server_coordinates",
-            "server_command",
-        ):
+        for name in _DIRECT_SPEC_FIELDS:
             if getattr(spec, name) != getattr(current, name):
                 setattr(self, name, getattr(spec, name))
         for name in ("versions", "patterns", "credits", *spec.restrictions):
