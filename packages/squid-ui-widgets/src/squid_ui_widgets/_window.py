@@ -37,8 +37,13 @@ class PageOverflow(StrEnum):
     SHORTEN = "shorten"
     """Shorten the longest items until the page fits."""
 
+    KEEP = "keep"
+    """Keep the whole page together, allowing only authored compact representations."""
+
     def listing(self, items: List, *, fetch_size: int, chrome: Chrome) -> List | Truncated:
         """Keep one batch's items together as one page, with this fallback."""
+        if self is PageOverflow.KEEP:
+            return replace(items, group_size=fetch_size)
         if self is PageOverflow.SHORTEN:
             return replace(items, group_size=fetch_size).truncate()
         return replace(items, group_size=fetch_size, split_footer=chrome.split_page_footer)

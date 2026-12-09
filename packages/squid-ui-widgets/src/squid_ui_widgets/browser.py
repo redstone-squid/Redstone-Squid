@@ -76,7 +76,9 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
     Back returns to the list. Supply `on_back` to choose another destination and keep
     the session's focus. For time-sorted lists, `chronology` labels page and item steps
     Newer and Older. Each batch is one page; `overflow` says what a page that cannot
-    fit does. `show_fetch_size` adds a form for changing the page size (1 to 25) and
+    fit does. With `PageOverflow.KEEP`, each picker label doubles as the compact
+    form of its row, so shortening summaries preserves every choice.
+    `show_fetch_size` adds a form for changing the page size (1 to 25) and
     changing size returns to the beginning.
 
     The session owns navigation and focus. The detail factory runs through an atomic
@@ -232,15 +234,18 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
         items = loaded.batch.items
         extra = normalize_content(self.overview(loaded), name="Browser.overview") if self.overview is not None else ()
         if items:
+            labels = tuple(self.label(item) for item in items)
+            compact = self.overflow is PageOverflow.KEEP and self.summary is not None
             listing = (
                 self.overflow.listing(
                     bullets(
                         *(
                             bullet(
-                                self.summary(item) if self.summary is not None else self.label(item),
+                                self.summary(item) if self.summary is not None else label,
                                 key=self.identity(item),
+                                fallbacks=(label,) if compact else (),
                             )
-                            for item in items
+                            for item, label in zip(items, labels, strict=True)
                         ),
                         key=f"{self.key}.items",
                     ),
@@ -249,7 +254,7 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
                 ),
             )
             picker = choices(
-                *(choice(self.label(item), key=self.identity(item)) for item in items),
+                *(choice(label, key=self.identity(item)) for item, label in zip(items, labels, strict=True)),
                 key=f"{self.key}.open",
                 on_change=partial(self._selected, self.session.revision),
                 minimum=1,
