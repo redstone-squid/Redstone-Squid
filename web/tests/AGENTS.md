@@ -3,8 +3,8 @@
 - `tests/unit`: Vitest in jsdom with shared Svelte cleanup. See
   [autocomplete](unit/autocomplete.test.ts) for keyboard behavior and
   [API errors](unit/server-api.test.ts) for HTTP contracts with MSW.
-- `tests/e2e`: Playwright against the built site and the fixture API in `tests/fixtures/api.ts`.
-  Follow [record details](e2e/records.spec.ts) for visible page content and HTTP contracts.
+- `tests/http` checks responses from the built site against the fixture API.
+  `tests/e2e` exercises browser behavior such as [record details](e2e/records.spec.ts).
   Remove a route from the placeholder matrix when its page ships.
 - `tests/review`: axe, overflow, alignment, and recorded workflows of the design-system workbench. CI
   also compares its screenshots with master's and reports differences without failing.

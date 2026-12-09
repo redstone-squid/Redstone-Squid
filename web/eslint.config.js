@@ -426,7 +426,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ["tests/{e2e,review}/**/*.ts"],
+    files: ["tests/{e2e,review,http}/**/*.ts"],
     ...playwright.configs["flat/recommended"],
     rules: {
       ...playwright.configs["flat/recommended"].rules,
@@ -435,6 +435,11 @@ export default tseslint.config(
       "playwright/no-slowed-test": "error",
       "playwright/prefer-comparison-matcher": "error",
       "playwright/prefer-equality-matcher": "error",
+    },
+  },
+  {
+    files: ["tests/{e2e,review}/**/*.ts"],
+    rules: {
       "no-restricted-imports": [
         "error",
         {
