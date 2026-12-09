@@ -23,6 +23,7 @@ from squid.core.builds.models import Build, BuildCompatibleVersion, BuildCredit,
 from squid.core.filters import MatchMode, SetMatchMode
 from squid.core.tags.domain import TagSemanticKind
 from squid.core.tags.models import TagAssignment, TagDefinition, TagRelation, TagSlug
+from squid.core.versions.domain import Edition
 from squid.core.versions.models import Version
 
 
@@ -40,12 +41,7 @@ def filter_build_listing[S: Select[*tuple[Any, ...]]](
     if filters.categories:
         statement = statement.where(Build.category.in_(filters.categories))
     if filters.edition:
-        statement = statement.where(
-            select(BuildCompatibleVersion.build_id)
-            .join(Version, Version.id == BuildCompatibleVersion.version_id)
-            .where(BuildCompatibleVersion.build_id == Build.id, Version.edition == filters.edition)
-            .exists()
-        )
+        statement = statement.where(_in_edition(filters.edition))
     for versions in filters.version_match.groups(filters.version_ids):
         statement = statement.where(
             select(BuildCompatibleVersion.build_id)
@@ -169,6 +165,24 @@ def filter_build_listing[S: Select[*tuple[Any, ...]]](
     for group in filters.tag_match.groups(tag_conditions):
         statement = statement.where(or_(*group))
     return statement
+
+
+def _in_edition(edition: Edition) -> ColumnElement[bool]:
+    """Builds with a release in `edition` or a release claim naming it, as record candidates read editions.
+
+    A build that says nothing of Bedrock counts as Java, so builds without known releases stay listed.
+    """
+
+    def claims(name: Edition) -> ColumnElement[bool]:
+        return or_(
+            select(BuildCompatibleVersion.build_id)
+            .join(Version, Version.id == BuildCompatibleVersion.version_id)
+            .where(BuildCompatibleVersion.build_id == Build.id, Version.edition == name)
+            .exists(),
+            func.lower(func.coalesce(Build.version_spec, "")).contains(name.lower()),
+        )
+
+    return claims("Bedrock") if edition == "Bedrock" else or_(claims("Java"), ~claims("Bedrock"))
 
 
 def _has_credit(names: tuple[int, ...], accounts: tuple[uuid.UUID, ...], *, unattributed: bool) -> ColumnElement[bool]:
