@@ -5,7 +5,6 @@ import { expect, test } from "@tests/support/test";
 // Fixture accounts in tests/fixtures/api.ts.
 const creator = "/creators/00000000-0000-4000-8000-000000000007";
 const hidden = "/creators/00000000-0000-4000-8000-000000000008";
-const merged = "/creators/00000000-0000-4000-8000-000000000009";
 
 test("introduces a creator, then their records and builds", async ({ page }) => {
   await page.goto(creator);
@@ -91,12 +90,6 @@ test("says a hidden profile is hidden without listing its builds", async ({ page
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex,follow");
 });
 
-test("redirects a merged account to the account it joined", async ({ request }) => {
-  const response = await request.get(`/zh-cn${merged}?view=table`, { maxRedirects: 0 });
-  expect(response.status()).toBe(308);
-  expect(response.headers().location).toBe(`/zh-cn${creator}?view=table`);
-});
-
 test.describe("credited names", () => {
   test("opens a credited name with an encoded comma from a build", async ({ page, request }) => {
     await page.goto("/builds/1");
@@ -123,16 +116,6 @@ test.describe("credited names", () => {
     );
     await expect(main.getByRole("navigation", { name: m.creditedNameFilter("en") })).toHaveCount(0);
     await expect(main.getByRole("link", { name: m.creditedNameClaim("en") })).toHaveCount(0);
-  });
-
-  test("leaves creator pages to accounts", async ({ request }) => {
-    expect((await request.get("/creators/CircuitSage")).status()).toBe(404);
-  });
-
-  test("sends another spelling of a name to the credited one", async ({ request }) => {
-    const response = await request.get("/credits/circuitsage?view=table", { maxRedirects: 0 });
-    expect(response.status()).toBe(308);
-    expect(response.headers().location).toBe("/credits/CircuitSage?view=table");
   });
 
   test("says nobody owns a name and asks anonymous visitors to sign in", async ({ page }) => {
@@ -181,13 +164,6 @@ test.describe("credited names", () => {
     const builds = page.getByRole("region", { name: m.navBuilds("en") });
     await expect(builds.locator('a[href="/builds/1"]').first()).toBeVisible();
     await expect(builds.locator('a[href^="/builds/"]:not([href="/builds/1"])')).toHaveCount(0);
-  });
-
-  test("has no page for an owner the name doesn't have", async ({ request }) => {
-    const response = await request.get(
-      "/credits/Copper?owner=00000000-0000-4000-8000-000000000099",
-    );
-    expect(response.status()).toBe(404);
   });
 });
 

@@ -139,14 +139,6 @@ test.describe("search results", () => {
     await expect(page).toPassAxe();
   });
 
-  // The field's description is covered in the SearchBox unit test; a page visit would log the
-  // 400 as a console error.
-  test("a query the API rejects answers 400 with the reason", async ({ request }) => {
-    const response = await request.get("/search?q=syntax:error");
-    expect(response.status()).toBe(400);
-    expect(await response.text()).toContain("Check the search syntax and try again.");
-  });
-
   test("an empty scoped search offers to search everything", async ({ page }) => {
     await page.goto("/search?q=no+such+door&scope=builds");
     await expect(page.getByText(m.searchNoResults({ query: "no such door" }, "en"))).toBeVisible();

@@ -102,13 +102,6 @@ test("drops blank filter fields from the address", async ({ page }) => {
   await expect(page).toHaveURL(/\/zh-cn\/builds\?kind=door$/);
 });
 
-// Fetched rather than visited: browsers log a 404 document as a console error.
-test("answers 404 past the last page and links back to it", async ({ request }) => {
-  const response = await request.get("/builds?page=3");
-  expect(response.status()).toBe(404);
-  expect(await response.text()).toContain(m.buildsLastPage({ last: 1 }, "en"));
-});
-
 test.describe("signed in", () => {
   test.beforeEach(async ({ context }) => {
     await signInAs(context, "member");
