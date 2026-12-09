@@ -35,6 +35,7 @@ from squid.core.builds.application.queries import BuildRecordSummary
 from squid.core.builds.domain import (
     ANY_DOOR_OPENING,
     DOOR_ORIENTATION_NAMES,
+    EXTENDER_DIRECTIONS,
     FLIPPABLE_ORIENTATIONS,
     BuildStatus,
     DoorOpeningFilter,
@@ -465,7 +466,9 @@ class PostgresRecordQueries:
     async def record_category_choices(self, *, filters: RecordListFilters = ALL_RECORDS) -> RecordCategoryChoices:
         """Find structural choices without joining holders to count builds."""
         session = self._active_session()
-        broad = replace(filters, criteria=(), door_opening=ANY_DOOR_OPENING, door_orientations=())
+        broad = replace(
+            filters, criteria=(), door_opening=ANY_DOOR_OPENING, door_orientations=(), extender_directions=()
+        )
         category = RecordCategory
         dimensions = (
             TimelineCurrent.criterion,
@@ -487,7 +490,9 @@ class PostgresRecordQueries:
                 known and filters.door_opening.contains((w, h, d), flippable=flippable)
             )
             matches_criterion = not filters.criteria or criterion in filters.criteria
-            matches_orientation = not filters.door_orientations or door_type in filters.door_orientations
+            matches_orientation = (not filters.door_orientations or door_type in filters.door_orientations) and (
+                not filters.extender_directions or door_type in filters.extender_directions
+            )
             if matches_opening and matches_orientation:
                 criteria.add(criterion)
             if matches_opening and matches_criterion and door_type is not None:
@@ -507,6 +512,7 @@ class PostgresRecordQueries:
             criteria=tuple(criterion for criterion in RecordCriterion if criterion in criteria),
             openings=tuple(suggestions),
             door_orientations=tuple(door_type for door_type in DOOR_ORIENTATION_NAMES if door_type in orientations),
+            extender_directions=tuple(direction for direction in EXTENDER_DIRECTIONS if direction in orientations),
             **await self._tag_options(filters),
             creators=await self._creator_options(replace(filters, creator_name_ids=())),
         )
@@ -792,6 +798,7 @@ class PostgresRecordQueries:
                 "closing_time": entrance.c.normal_closing_time,
                 "extension_time": extender.c.extension_time,
                 "retraction_time": extender.c.retraction_time,
+                "length": extender.c.extension_length,
             }
             holder = (
                 select(TimelineOutcomeBuild.build_id)
@@ -815,6 +822,8 @@ class PostgresRecordQueries:
             statement = statement.where(_holder_has_creators(filters.creator_name_ids, filters.creator_match))
         if filters.door_orientations:
             statement = statement.where(category.orientation.in_(filters.door_orientations))
+        if filters.extender_directions:
+            statement = statement.where(category.orientation.in_(filters.extender_directions))
         return statement
 
     async def _tag_kinds(

@@ -7,7 +7,13 @@ from enum import StrEnum
 from typing import Self
 
 from squid.core.builds.application.queries import PublicBuildMention, PublicBuildSummary
-from squid.core.builds.domain import ANY_DOOR_OPENING, DoorOpeningFilter, DoorOrientationLiteral, RestrictionTypeLiteral
+from squid.core.builds.domain import (
+    ANY_DOOR_OPENING,
+    DoorOpeningFilter,
+    DoorOrientationLiteral,
+    ExtenderDirectionLiteral,
+    RestrictionTypeLiteral,
+)
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.filters import MatchMode, SetMatchMode
 from squid.core.records.application.metrics import RecordHolderSummary, RecordMetric
@@ -106,6 +112,8 @@ class RecordListFilters:
     """Setting any bound keeps only door records."""
     door_orientations: tuple[DoorOrientationLiteral, ...] = ()
     """Keeps only door records with one of these orientations."""
+    extender_directions: tuple[ExtenderDirectionLiteral, ...] = ()
+    """Keeps only extender records with one of these directions."""
     edition: Edition | None = None
     version: str | None = None
     """A release ID, an edition-specific alias, or all_time."""
@@ -133,6 +141,7 @@ class RecordListFilters:
             or self.tag_slugs
             or self.exact_tags
             or self.door_orientations
+            or self.extender_directions
             or self.pattern_slugs
             or self.unrestricted
             or self.creator_name_ids
@@ -180,6 +189,7 @@ class RecordCategoryChoices:
     criteria: tuple[RecordCriterion, ...]
     openings: tuple[str, ...]
     door_orientations: tuple[DoorOrientationLiteral, ...]
+    extender_directions: tuple[ExtenderDirectionLiteral, ...]
     patterns: tuple[RecordFilterOption, ...]
     restrictions: tuple[RecordFilterOption, ...]
     tags: tuple[RecordFilterOption, ...]

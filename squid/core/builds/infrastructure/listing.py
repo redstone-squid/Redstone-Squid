@@ -93,8 +93,16 @@ def filter_build_listing[S: Select[*tuple[Any, ...]]](
             "opening_time": entrance.c.normal_opening_time,
             "closing_time": entrance.c.normal_closing_time,
             "length": extender.c.extension_length,
+            "extension_time": extender.c.extension_time,
+            "retraction_time": extender.c.retraction_time,
         }
-        subtype_tables = {"opening_time": entrance, "closing_time": entrance, "length": extender}
+        subtype_tables = {
+            "opening_time": entrance,
+            "closing_time": entrance,
+            "length": extender,
+            "extension_time": extender,
+            "retraction_time": extender,
+        }
         for name, low, high in filters.measurements:
             column = columns[name]
             bounds = []

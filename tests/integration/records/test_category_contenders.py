@@ -1,5 +1,6 @@
 """A category's contender search lists exactly the builds its records were computed from."""
 
+from dataclasses import replace
 from functools import partial
 from unittest.mock import create_autospec
 
@@ -15,6 +16,7 @@ from squid.core.builds.models import Build, Door, Extender
 from squid.core.records.application import RecordComputationService
 from squid.core.records.application.ports import RecordBuildReader
 from squid.core.records.application.queries import PublicRecordQueryService
+from squid.core.records.application.read_models import RecordListFilters
 from squid.core.records.domain import BuildKind
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.records.models import RecordCategoryMembership
@@ -147,6 +149,15 @@ async def test_contender_search_lists_each_category_membership(
     assert slime_3x3 == {"slime", "both", "family"}
     assert any(listed == {"slime", "both", "plain", "family"} for listed in compared.values())
     assert any(listed == {"up", "up_plain"} for listed in compared.values())
+
+    async def holders(filters: RecordListFilters) -> set[str]:
+        async with factory() as uow:
+            page = await uow.record_queries.list_published_records(filters=filters, page_size=50)
+        return {names[build_id] for standing in page.items for build_id in standing.holder_build_ids}
+
+    extenders = RecordListFilters(build_kinds=(BuildKind.EXTENDER,))
+    assert await holders(replace(extenders, extender_directions=("Horizontal",))) == {"side"}
+    assert "short" not in await holders(replace(extenders, measurements=(("length", 6, None),)))
 
     service = PublicRecordQueryService(create_autospec(RecordBuildReader, instance=True), uow_factory=factory)
     (links,) = await service.build_categories(ids["both"])

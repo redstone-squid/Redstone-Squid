@@ -528,6 +528,7 @@ export type BuildTagChoices = {
     tags: Array<BuildTagChoice>;
     creators?: Array<BuildTagChoice>;
     door_orientations?: Array<'Door' | 'Skydoor' | 'Trapdoor'>;
+    extender_directions?: Array<'Horizontal' | 'Upward' | 'Downward'>;
 };
 
 /**
@@ -3824,6 +3825,7 @@ export type RecordCategoryChoices = {
     criteria: Array<RecordCriterion>;
     openings: Array<string>;
     door_orientations: Array<'Door' | 'Skydoor' | 'Trapdoor'>;
+    extender_directions: Array<'Horizontal' | 'Upward' | 'Downward'>;
     patterns: Array<RecordFilterOption>;
     restrictions: Array<RecordFilterOption>;
     tags: Array<RecordFilterOption>;
@@ -8235,6 +8237,10 @@ export type BuildsExportData = {
         closing_time_max?: number | null;
         length_min?: number | null;
         length_max?: number | null;
+        extension_time_min?: number | null;
+        extension_time_max?: number | null;
+        retraction_time_min?: number | null;
+        retraction_time_max?: number | null;
         status?: Array<BuildStatusFilter> | null;
         unattributed?: boolean;
         submitted_by?: 'me' | null;
@@ -8707,6 +8713,10 @@ export type BuildsOpeningsData = {
         closing_time_max?: number | null;
         length_min?: number | null;
         length_max?: number | null;
+        extension_time_min?: number | null;
+        extension_time_max?: number | null;
+        retraction_time_min?: number | null;
+        retraction_time_max?: number | null;
     };
     url: '/v1/builds/openings';
 };
@@ -8789,6 +8799,10 @@ export type BuildsChoicesData = {
         closing_time_max?: number | null;
         length_min?: number | null;
         length_max?: number | null;
+        extension_time_min?: number | null;
+        extension_time_max?: number | null;
+        retraction_time_min?: number | null;
+        retraction_time_max?: number | null;
         status?: Array<BuildStatusFilter> | null;
         unattributed?: boolean;
         submitted_by?: 'me' | null;
@@ -8882,6 +8896,10 @@ export type BuildsListData = {
         closing_time_max?: number | null;
         length_min?: number | null;
         length_max?: number | null;
+        extension_time_min?: number | null;
+        extension_time_max?: number | null;
+        retraction_time_min?: number | null;
+        retraction_time_max?: number | null;
         status?: Array<BuildStatusFilter> | null;
         unattributed?: boolean;
         submitted_by?: 'me' | null;
@@ -12669,6 +12687,7 @@ export type RecordsExportData = {
         tag_id?: Array<number> | null;
         tag_slug?: Array<string> | null;
         door_orientation?: Array<'Door' | 'Skydoor' | 'Trapdoor'> | null;
+        extender_direction?: Array<'Horizontal' | 'Upward' | 'Downward'> | null;
         exact_tags?: boolean;
         /**
          * Compare a selection with the values on one candidate.
@@ -12699,6 +12718,8 @@ export type RecordsExportData = {
         extension_time_max?: number | null;
         retraction_time_min?: number | null;
         retraction_time_max?: number | null;
+        length_min?: number | null;
+        length_max?: number | null;
         criterion?: Array<RecordCriterion> | null;
         status?: Array<RecordStatus> | null;
         /**
@@ -12828,6 +12849,7 @@ export type RecordsListData = {
         tag_id?: Array<number> | null;
         tag_slug?: Array<string> | null;
         door_orientation?: Array<'Door' | 'Skydoor' | 'Trapdoor'> | null;
+        extender_direction?: Array<'Horizontal' | 'Upward' | 'Downward'> | null;
         exact_tags?: boolean;
         /**
          * Compare a selection with the values on one candidate.
@@ -12858,6 +12880,8 @@ export type RecordsListData = {
         extension_time_max?: number | null;
         retraction_time_min?: number | null;
         retraction_time_max?: number | null;
+        length_min?: number | null;
+        length_max?: number | null;
         criterion?: Array<RecordCriterion> | null;
         status?: Array<RecordStatus> | null;
         /**
@@ -12934,6 +12958,7 @@ export type RecordsCategoriesData = {
         tag_id?: Array<number> | null;
         tag_slug?: Array<string> | null;
         door_orientation?: Array<'Door' | 'Skydoor' | 'Trapdoor'> | null;
+        extender_direction?: Array<'Horizontal' | 'Upward' | 'Downward'> | null;
         exact_tags?: boolean;
         /**
          * Compare a selection with the values on one candidate.
@@ -12964,6 +12989,8 @@ export type RecordsCategoriesData = {
         extension_time_max?: number | null;
         retraction_time_min?: number | null;
         retraction_time_max?: number | null;
+        length_min?: number | null;
+        length_max?: number | null;
         criterion?: Array<RecordCriterion> | null;
         q?: string;
         /**
@@ -13033,6 +13060,7 @@ export type RecordsChoicesData = {
         tag_id?: Array<number> | null;
         tag_slug?: Array<string> | null;
         door_orientation?: Array<'Door' | 'Skydoor' | 'Trapdoor'> | null;
+        extender_direction?: Array<'Horizontal' | 'Upward' | 'Downward'> | null;
         exact_tags?: boolean;
         /**
          * Compare a selection with the values on one candidate.
@@ -13063,6 +13091,8 @@ export type RecordsChoicesData = {
         extension_time_max?: number | null;
         retraction_time_min?: number | null;
         retraction_time_max?: number | null;
+        length_min?: number | null;
+        length_max?: number | null;
         criterion?: Array<RecordCriterion> | null;
     };
     url: '/v1/records/choices';
@@ -13118,6 +13148,7 @@ export type RecordsSeriesData = {
         tag_id?: Array<number> | null;
         tag_slug?: Array<string> | null;
         door_orientation?: Array<'Door' | 'Skydoor' | 'Trapdoor'> | null;
+        extender_direction?: Array<'Horizontal' | 'Upward' | 'Downward'> | null;
         exact_tags?: boolean;
         /**
          * Compare a selection with the values on one candidate.
@@ -13148,6 +13179,8 @@ export type RecordsSeriesData = {
         extension_time_max?: number | null;
         retraction_time_min?: number | null;
         retraction_time_max?: number | null;
+        length_min?: number | null;
+        length_max?: number | null;
         /**
          * A metric by which records are classified.
          */
@@ -13220,6 +13253,7 @@ export type RecordsChangesData = {
         tag_id?: Array<number> | null;
         tag_slug?: Array<string> | null;
         door_orientation?: Array<'Door' | 'Skydoor' | 'Trapdoor'> | null;
+        extender_direction?: Array<'Horizontal' | 'Upward' | 'Downward'> | null;
         exact_tags?: boolean;
         /**
          * Compare a selection with the values on one candidate.
@@ -13250,6 +13284,8 @@ export type RecordsChangesData = {
         extension_time_max?: number | null;
         retraction_time_min?: number | null;
         retraction_time_max?: number | null;
+        length_min?: number | null;
+        length_max?: number | null;
         criterion?: Array<RecordCriterion> | null;
         /**
          * Maximum number of changes to return.

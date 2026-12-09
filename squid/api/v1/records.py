@@ -39,7 +39,7 @@ from squid.api.pagination import (
 from squid.api.security import requires
 from squid.api.v1.browser_views import BrowserViews, RecordView
 from squid.api.v1.schemas.builds import DoorOpening, door_opening_filter
-from squid.core.builds.domain import DoorOrientationLiteral
+from squid.core.builds.domain import DoorOrientationLiteral, ExtenderDirectionLiteral
 from squid.core.door_ranges.application.analysis import DoorRangeQuery, DoorRangeResult
 from squid.core.door_ranges.application.points import PublishedDoorPoint
 from squid.core.door_ranges.application.ports import RangeListFilters
@@ -106,6 +106,7 @@ def record_filters(
     tag_id: FromQuery[list[int] | None] = None,
     tag_slug: FromQuery[list[str] | None] = None,
     door_orientation: FromQuery[list[DoorOrientationLiteral] | None] = None,
+    extender_direction: FromQuery[list[ExtenderDirectionLiteral] | None] = None,
     exact_tags: FromQuery[bool] = False,
     pattern_match: FromQuery[SetMatchMode] = SetMatchMode.ANY,
     pattern_slug: FromQuery[list[str] | None] = None,
@@ -130,6 +131,8 @@ def record_filters(
     extension_time_max: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
     retraction_time_min: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
     retraction_time_max: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
+    length_min: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
+    length_max: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
 ) -> RecordListFilters:
     return RecordListFilters(
         version_scope=version_scope,
@@ -139,6 +142,7 @@ def record_filters(
         tag_slugs=tuple(dict.fromkeys(tag_slug or ())),
         door_opening=door_opening,
         door_orientations=tuple(dict.fromkeys(door_orientation or ())),
+        extender_directions=tuple(dict.fromkeys(extender_direction or ())),
         exact_tags=exact_tags,
         pattern_match=pattern_match,
         pattern_slugs=tuple(dict.fromkeys(pattern_slug or ())),
@@ -157,6 +161,7 @@ def record_filters(
                 ("closing_time", closing_time_min, closing_time_max),
                 ("extension_time", extension_time_min, extension_time_max),
                 ("retraction_time", retraction_time_min, retraction_time_max),
+                ("length", length_min, length_max),
             )
             if low is not None or high is not None
         ),

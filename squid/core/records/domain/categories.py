@@ -2,10 +2,11 @@
 
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
-from typing import Self, cast, get_args
+from typing import Self, cast
 
 from squid.core.builds.domain import (
     DOOR_ORIENTATION_NAMES,
+    EXTENDER_DIRECTIONS,
     BuildCategory,
     BuildListFilters,
     DoorOpeningFilter,
@@ -140,7 +141,7 @@ class CategoryIdentity:
             # The depth keeps 3x3 apart from 3x3x2, which is another category.
             opening = "x".join(map(str, shape.opening))
             return replace(search, category=BuildCategory.DOOR, opening=opening, door_orientation=orientation)
-        if shape.type_names or shape.length is None or shape.orientation not in get_args(ExtenderDirectionLiteral):
+        if shape.type_names or shape.length is None or shape.orientation not in EXTENDER_DIRECTIONS:
             return None
         direction = cast(ExtenderDirectionLiteral, shape.orientation)
         return replace(search, extender_direction=direction, length=shape.length)

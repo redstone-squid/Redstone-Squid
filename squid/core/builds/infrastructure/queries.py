@@ -37,6 +37,7 @@ from squid.core.builds.application.queries import (
 from squid.core.builds.domain import (
     ANY_DOOR_OPENING,
     EMPTY_BUILD_FILTERS,
+    EXTENDER_DIRECTIONS,
     FLIPPABLE_ORIENTATIONS,
     BuildCategory,
     BuildListFilters,
@@ -603,7 +604,7 @@ class PostgresBuildQueries:
             .where(CreatorAlias.id.in_(select(BuildCredit.alias_id).where(BuildCredit.build_id.in_(creator_builds))))
             .order_by(CreatorAlias.normalized_name, CreatorAlias.id)
         )
-        door = Door.__table__
+        door, extender = Door.__table__, Extender.__table__
         orientations = await session.scalars(
             select(door.c.orientation)
             .distinct()
@@ -612,12 +613,20 @@ class PostgresBuildQueries:
             )
             .order_by(door.c.orientation)
         )
+        directions = set(
+            await session.scalars(
+                select(extender.c.orientation)
+                .distinct()
+                .where(extender.c.build_id.in_(candidates(replace(filters, extender_directions=()))))
+            )
+        )
         return BuildTagChoices(
             options[TagSemanticKind.PATTERN],
             options[TagSemanticKind.RESTRICTION],
             options[TagSemanticKind.SHOWCASE],
             tuple(BuildTagChoice(str(id), name, None, available=True) for id, name in creators),
             tuple(orientations),
+            tuple(direction for direction in EXTENDER_DIRECTIONS if direction in directions),
         )
 
     async def opening_choices(self, filters: BuildListFilters) -> tuple[OpeningChoice, ...]:

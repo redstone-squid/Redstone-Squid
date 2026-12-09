@@ -47,6 +47,7 @@ DOOR_ORIENTATION_NAMES = cast(Sequence[DoorOrientationLiteral], get_args(DoorOri
 FLIPPABLE_ORIENTATIONS: tuple[DoorOrientationLiteral, ...] = ("Skydoor", "Trapdoor")
 """Orientations whose openings read the same either way round, so 3x4 is also 4x3."""
 ExtenderDirectionLiteral = Literal["Horizontal", "Upward", "Downward"]
+EXTENDER_DIRECTIONS = cast(Sequence[ExtenderDirectionLiteral], get_args(ExtenderDirectionLiteral))
 RestrictionTypeLiteral = Literal["wiring-placement", "animated", "component", "miscellaneous"]
 RESTRICTIONS = cast(Sequence[RestrictionTypeLiteral], get_args(RestrictionTypeLiteral))
 # `build_links.media_type` is plain text with no CHECK constraint, so widening this needs no

@@ -1144,7 +1144,7 @@ async def test_listing_filters_extenders_by_direction_and_length(
     for name, direction, length in (("up6", "Upward", 6), ("up3", "Upward", 3), ("side6", "Horizontal", 6)):
         extender = _make_build(BuildCategory.EXTENDER, account_id)
         assert isinstance(extender, Extender)
-        extender.orientation, extender.extension_length = direction, length
+        extender.orientation, extender.extension_length, extender.extension_time = direction, length, length
         builds[name] = extender
     builds["door"] = _make_build(BuildCategory.DOOR, account_id)
     for build in builds.values():
@@ -1164,6 +1164,12 @@ async def test_listing_filters_extenders_by_direction_and_length(
     assert await listed(BuildListFilters(extender_directions=("Upward",), measurements=(("length", 4, None),))) == {
         "up6"
     }
+    assert await listed(BuildListFilters(measurements=(("extension_time", 4, None),))) == {"up6", "side6"}
+    async with repository() as uow:
+        choices = await uow.build_queries.tag_choices(
+            frozenset({BuildStatus.APPROVED}), None, BuildListFilters(measurements=(("length", 6, 6),))
+        )
+    assert choices.extender_directions == ("Horizontal", "Upward")
 
 
 # --- Property-based round trip -----------------------------------------------

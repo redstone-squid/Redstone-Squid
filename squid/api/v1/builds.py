@@ -177,6 +177,10 @@ def build_filters(
     closing_time_max: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
     length_min: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
     length_max: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
+    extension_time_min: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
+    extension_time_max: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
+    retraction_time_min: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
+    retraction_time_max: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
 ) -> BuildListFilters:
     return BuildListFilters(
         tuple(dict.fromkeys(category or ())),
@@ -204,6 +208,8 @@ def build_filters(
                 ("opening_time", opening_time_min, opening_time_max),
                 ("closing_time", closing_time_min, closing_time_max),
                 ("length", length_min, length_max),
+                ("extension_time", extension_time_min, extension_time_max),
+                ("retraction_time", retraction_time_min, retraction_time_max),
             )
             if low is not None or high is not None
         ),

@@ -249,7 +249,7 @@ class FakeRuns:
         return offset_page((), offset=selector.offset, page_size=page_size)
 
     async def record_category_choices(self, *, filters: RecordListFilters = ALL_RECORDS) -> RecordCategoryChoices:
-        return RecordCategoryChoices((), (), (), (), (), (), ())
+        return RecordCategoryChoices((), (), (), (), (), (), (), ())
 
     async def record_criteria(self, *, filters: RecordListFilters = ALL_RECORDS) -> tuple[RecordCriterion, ...]:
         return tuple(dict.fromkeys(standing.criterion for standing in self.listed))
