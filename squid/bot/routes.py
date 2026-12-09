@@ -17,6 +17,8 @@ if TYPE_CHECKING:
     from squid.bot.app import RedstoneSquid
 
 
+ACKNOWLEDGEMENT_DELAY_SECONDS = 1.0
+
 type AppRequest = sd.Request[Any, RedstoneSquid]
 
 
@@ -42,7 +44,7 @@ async def deliver(request: AppRequest, match: RouteMatch[AppRequest], proceed: P
     deferral = "public" if policy.audience == "public" else "private"
 
     async def acknowledge() -> None:
-        await anyio.sleep(1.0)
+        await anyio.sleep(ACKNOWLEDGEMENT_DELAY_SECONDS)
         if request.interaction is not None and request.interaction.response.is_done():
             return
         try:

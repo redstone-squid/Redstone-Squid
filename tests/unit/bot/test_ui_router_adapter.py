@@ -7,6 +7,7 @@ import anyio
 import discord
 import pytest
 
+import squid.bot.routes
 import squid_ui.ext.discord as sd
 from squid.bot.routes import AppRequest, deliver
 from squid_ui.ext.discord.testing import InteractionHarness
@@ -75,17 +76,22 @@ async def test_unknown_address_has_a_private_retired_control_reply() -> None:
 
 
 @pytest.mark.parametrize("audience", ["public", "personal"])
-async def test_watchdog_uses_endpoint_policy_before_delivery(audience: Literal["public", "personal"]) -> None:
+async def test_watchdog_uses_endpoint_policy_before_delivery(
+    audience: Literal["public", "personal"], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(squid.bot.routes, "ACKNOWLEDGEMENT_DELAY_SECONDS", 0)
+    clicked = InteractionHarness(user_id=77, client=make_layout_bot())
     router = Router[AppRequest]()
     router.add_middleware(deliver)
 
     @router.route("/slow", policy=sd.ResponseSpec(audience=audience))
     async def slow(request: AppRequest) -> sd.Response:
-        await anyio.sleep(2.6)
+        while not clicked.response.is_done():
+            await anyio.lowlevel.checkpoint()
         return sd.Response("Done.")
 
-    clicked = InteractionHarness(user_id=77, client=make_layout_bot())
-    await slow(cast(AppRequest, await sd.request(clicked.source)))
+    with anyio.fail_after(2):
+        await slow(cast(AppRequest, await sd.request(clicked.source)))
     assert clicked.response.defer.await_args.kwargs["ephemeral"] is (audience == "personal")
 
 
