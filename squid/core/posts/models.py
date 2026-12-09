@@ -1,6 +1,17 @@
 """Discord messages the bot publishes and updates."""
 
-from sqlalchemy import BigInteger, CheckConstraint, ForeignKey, Index, Text, func, text
+from sqlalchemy import (
+    BigInteger,
+    CheckConstraint,
+    ForeignKey,
+    Identity,
+    Index,
+    Integer,
+    Text,
+    UniqueConstraint,
+    func,
+    text,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 from whenever import Instant
 
@@ -62,3 +73,23 @@ class DiscordPost(Base, kw_only=True):
     def is_live(self) -> bool:
         """Whether this post has not been suppressed."""
         return self.suppressed_at is None
+
+
+class DiscordPostSend(Base, kw_only=True):
+    """One Discord send whose returned message has yet to be registered.
+
+    The ID doubles as an invisible Discord component ID. Starting well above the
+    IDs Discord assigns to a layout lets a retry find this bot's accepted message.
+    """
+
+    __tablename__ = "discord_post_sends"
+    __table_args__ = (
+        UniqueConstraint("resource_kind", "resource_key", "channel_id", name="discord_post_sends_resource_channel_key"),
+    )
+    id: Mapped[int] = mapped_column(Integer, Identity(start=1048576), primary_key=True, init=False)
+    resource_kind: Mapped[ResourceKind] = mapped_column(Text)
+    resource_key: Mapped[str] = mapped_column(Text)
+    channel_id: Mapped[int] = mapped_column(BigInteger)
+    surface: Mapped[Surface] = mapped_column(Text)
+    generation: Mapped[int] = mapped_column(BigInteger)
+    started_at: Mapped[Instant] = mapped_column(InstantUTC(), server_default=func.now(), init=False)

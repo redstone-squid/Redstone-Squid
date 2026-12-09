@@ -490,6 +490,7 @@ def send_to(
     files: Sequence[discord.File] = ...,
     allowed_mentions: discord.AllowedMentions | None = ...,
     delete_after: float | None = ...,
+    nonce: str | None = ...,
 ) -> MessageDestination: ...
 
 
@@ -500,6 +501,7 @@ def send_to(
     files: Sequence[discord.File] = ...,
     allowed_mentions: discord.AllowedMentions | None = ...,
     delete_after: float | None = ...,
+    nonce: str | None = ...,
 ) -> MessageDestination: ...
 
 
@@ -509,6 +511,7 @@ def send_to(
     files: Sequence[discord.File] = (),
     allowed_mentions: discord.AllowedMentions | None = None,
     delete_after: float | None = None,
+    nonce: str | None = None,
 ) -> MessageDestination:
     """Create a channel destination that retains bot-token edit authority after sending.
 
@@ -524,6 +527,8 @@ def send_to(
 
     async def send(payload: MessagePayload) -> DeliveryResult:
         fields: dict[str, Any] = payload._send_fields()
+        if nonce is not None:
+            fields["nonce"] = nonce
         if delete_after is not None:
             fields["delete_after"] = delete_after
         message = await target.send(

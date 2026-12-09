@@ -3,7 +3,7 @@
 import uuid
 from collections.abc import Callable
 
-from sqlalchemy import ColumnElement
+from sqlalchemy import ColumnElement, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from squid.core.errors import DataIntegrityError
@@ -67,12 +67,14 @@ class PostgresDiscordSyncQueue:
         return tuple(_job(row, self._queue.token_of(row)) for row in rows)
 
     async def complete(self, job: ReconciliationJob) -> bool:
-        self._session()
+        if await self._release_superseded(job):
+            return False
         outcome = await self._queue.complete(self._identity(job), job.claim_token, session=self._session())
         return outcome.applied
 
     async def fail(self, job: ReconciliationJob, error: str, *, max_attempts: int) -> bool:
-        self._session()
+        if await self._release_superseded(job):
+            return False
         outcome = await self._queue.fail(
             self._identity(job),
             job.claim_token,
@@ -82,6 +84,20 @@ class PostgresDiscordSyncQueue:
             session=self._session(),
         )
         return outcome.dead_lettered
+
+    async def _release_superseded(self, job: ReconciliationJob) -> bool:
+        # Keep the resource leased until its worker returns. Requeueing while a send is
+        # in flight must not start a second writer or discard the newer desired state.
+        row = await self._session().scalar(
+            select(DiscordSyncQueueItem)
+            .where(DiscordSyncQueueItem.id == job.id, DiscordSyncQueueItem.claim_token == job.claim_token)
+            .with_for_update()
+        )
+        if row is None or row.generation == job.generation:
+            return False
+        row.claimed_at = None
+        row.claim_token = None
+        return True
 
     @staticmethod
     def _identity(job: ReconciliationJob) -> tuple[ColumnElement[bool], ...]:

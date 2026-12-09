@@ -2,9 +2,10 @@
 
 from collections.abc import Sequence
 
+from squid.core.messages.domain import MessageSnapshot
 from squid.core.posts.application.ports import PostUnitOfWork
 from squid.core.posts.domain import PostReference, ResourceKind, Surface
-from squid.core.posts.models import DiscordPost
+from squid.core.posts.models import DiscordPost, DiscordPostSend
 from squid.core.unit_of_work import UnitOfWorkFactory
 
 
@@ -23,6 +24,39 @@ class PostService:
 
     def __init__(self, *, uow_factory: UnitOfWorkFactory[PostUnitOfWork]) -> None:
         self._uow_factory = uow_factory
+
+    async def start_send(
+        self, *, resource_kind: ResourceKind, resource_key: str, channel_id: int, surface: Surface, generation: int
+    ) -> DiscordPostSend:
+        async with self._uow_factory() as uow:
+            send = await uow.posts.start_send(
+                resource_kind=resource_kind,
+                resource_key=resource_key,
+                channel_id=channel_id,
+                surface=surface,
+                generation=generation,
+            )
+            await uow.commit()
+            return send
+
+    async def unfinished_sends(self, resource_kind: ResourceKind, resource_key: str) -> Sequence[DiscordPostSend]:
+        async with self._uow_factory() as uow:
+            return await uow.posts.unfinished_sends(resource_kind, resource_key)
+
+    async def finish_send(self, send: DiscordPostSend, message: MessageSnapshot | None) -> None:
+        """Register an accepted send, or release one confirmed absent in channel history."""
+        async with self._uow_factory() as uow:
+            if await uow.posts.discard_send(send.id) and message is not None:
+                await uow.messages.upsert_snapshot(message)
+                await uow.posts.record(
+                    message_id=message.id,
+                    channel_id=send.channel_id,
+                    resource_kind=send.resource_kind,
+                    resource_key=send.resource_key,
+                    surface=send.surface,
+                    applied_revision=send.generation,
+                )
+            await uow.commit()
 
     async def record(
         self,
@@ -84,12 +118,3 @@ class PostService:
         async with self._uow_factory() as uow:
             await uow.posts.forget(message_id)
             await uow.commit()
-
-    async def pending_generation(self, resource_kind: ResourceKind, resource_key: str) -> int | None:
-        """Return the queued generation when posts need to be created or updated.
-
-        A resource with no live posts also needs reconciliation. Return None if
-        nothing is queued or every live post has reached the queued generation.
-        """
-        async with self._uow_factory() as uow:
-            return await uow.posts.pending_generation(resource_kind, resource_key)

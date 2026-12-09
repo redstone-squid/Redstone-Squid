@@ -1,5 +1,5 @@
 -- Queue one Discord resource for a sync, or restart the request already queued for it.
--- Restarting clears the claim token so a worker that claimed the older request cannot acknowledge this one.
+-- The active worker finishes its Discord writes before handing off to the new generation.
 CREATE FUNCTION public.upsert_discord_sync_request(
     resource_kind_input text,
     source_key_input text,
@@ -24,8 +24,6 @@ BEGIN
         enqueued_at = EXCLUDED.enqueued_at,
         available_at = EXCLUDED.available_at,
         attempts = 0,
-        claimed_at = NULL,
-        claim_token = NULL,
         dead_at = NULL,
         last_error = NULL;
 END;

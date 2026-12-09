@@ -121,7 +121,6 @@ async def test_starboard_reaction_records_and_withdraws_a_vote(monkeypatch: pyte
     monkeypatch.setattr(boards, "record_vote", record)
     monkeypatch.setattr(boards, "withdraw_vote", withdraw)
     monkeypatch.setattr(boards, "is_relevant_emoji", AsyncCallRecorder(callback=lambda guild_id, emoji: emoji == "⭐"))
-    monkeypatch.setattr(posts, "pending_generation", pending)
     async with command_environment(
         starboard_extension, application=bot_application(starboards=boards, posts=posts)
     ) as (
@@ -129,6 +128,7 @@ async def test_starboard_reaction_records_and_withdraws_a_vote(monkeypatch: pyte
         env,
     ):
         allow_idle_reaction_workers(bot, env, monkeypatch)
+        monkeypatch.setattr(bot, "refresh_posts", pending)
         channel = env.guild.create_text_channel("builds")
         builder = env.guild.add_member(env.create_user("builder"))
         voter = env.guild.add_member(env.create_user("voter"))

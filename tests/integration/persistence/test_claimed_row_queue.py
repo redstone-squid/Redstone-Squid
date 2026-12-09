@@ -137,6 +137,26 @@ async def test_a_claimed_row_is_not_handed_to_a_second_worker(
     assert await transact(queue, lambda uow: uow.reconciliation.claim(limit=10), commit=True) == ()
 
 
+@pytest.mark.parametrize("failed", [False, True])
+async def test_requeue_waits_for_inflight_discord_writes_and_keeps_new_generation(
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+    failed: bool,
+) -> None:
+    await _seed_sync_job(migrated_session_factory)
+    queue = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
+    (job,) = await transact(queue, lambda uow: uow.reconciliation.claim(limit=1), commit=True)
+    async with migrated_session_factory.begin() as session:
+        await session.execute(text("SELECT upsert_discord_sync_request('build', '1', 'refresh')"))
+    assert not await transact(queue, lambda uow: uow.reconciliation.claim(limit=1), commit=True)
+    if failed:
+        assert not await transact(queue, lambda uow: uow.reconciliation.fail(job, "retry", max_attempts=1), commit=True)
+    else:
+        assert not await transact(queue, lambda uow: uow.reconciliation.complete(job), commit=True)
+    (next_job,) = await transact(queue, lambda uow: uow.reconciliation.claim(limit=1), commit=True)
+    assert next_job.generation > job.generation
+    assert next_job.attempts == 0
+
+
 async def test_a_claim_abandoned_past_the_visibility_timeout_is_reclaimed(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:

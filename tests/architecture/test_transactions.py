@@ -87,6 +87,7 @@ CROSS_PACKAGE_TRANSACTIONS = {
     ),
     "minecraft_auth.application.ports.MinecraftAuthorizationUnitOfWork": "Reads the account's verified Java identity.",
     "notifications.application.NotificationUnitOfWork": "Reads build summaries for notification text.",
+    "posts.application.ports.PostUnitOfWork": "Recording an accepted send links its message and post atomically.",
     "records.application.ports.PublicRecordUnitOfWork": "Reads registered door ranges beside records.",
     "records.application.preview.PreviewUnitOfWork": "Reads build summaries for record previews.",
     "reports.application.CatalogueReportUnitOfWork": "Reads the reporting accounts.",

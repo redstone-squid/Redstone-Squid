@@ -3,13 +3,21 @@
 from collections.abc import Sequence
 from typing import Protocol
 
+from squid.core.messages.application.ports import MessageUnitOfWork
 from squid.core.posts.domain import PostReference, ResourceKind, Surface
-from squid.core.posts.models import DiscordPost
-from squid.core.unit_of_work import UnitOfWork
+from squid.core.posts.models import DiscordPost, DiscordPostSend
 
 
 class PostRepository(Protocol):
     """Store posts and track which resource each message displays."""
+
+    async def start_send(
+        self, *, resource_kind: ResourceKind, resource_key: str, channel_id: int, surface: Surface, generation: int
+    ) -> DiscordPostSend: ...
+
+    async def unfinished_sends(self, resource_kind: ResourceKind, resource_key: str) -> Sequence[DiscordPostSend]: ...
+
+    async def discard_send(self, send_id: int) -> bool: ...
 
     async def record(
         self,
@@ -34,10 +42,8 @@ class PostRepository(Protocol):
 
     async def forget(self, message_id: int) -> None: ...
 
-    async def pending_generation(self, resource_kind: ResourceKind, resource_key: str) -> int | None: ...
 
-
-class PostUnitOfWork(UnitOfWork, Protocol):
+class PostUnitOfWork(MessageUnitOfWork, Protocol):
     """Transaction and repositories used by PostService."""
 
     @property

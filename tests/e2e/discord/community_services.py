@@ -137,10 +137,6 @@ class VotePosts(PostService):
         assert surface == "vote_card"
         self.cards[resource_key] = channel_id, message_id
 
-    @override
-    async def pending_generation(self, resource_kind: ResourceKind, resource_key: str) -> int | None:
-        return None
-
 
 class ObservedMessages(MessageService):
     def __init__(self) -> None:

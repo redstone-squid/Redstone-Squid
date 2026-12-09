@@ -12,6 +12,7 @@ import discord
 import pytest
 from whenever import Instant
 
+import squid_ui as sl
 import squid_ui.ext.discord as sd
 from squid.bot.app import MessageLookup, RedstoneSquid
 from squid.bot.posts.reconciler import PostReconciler
@@ -21,7 +22,7 @@ from squid.core.messages.application import MessageService
 from squid.core.messages.domain import MessageSnapshot
 from squid.core.posts.application import PostService
 from squid.core.posts.domain import ResourceKind, Surface
-from squid.core.posts.models import DiscordPost
+from squid.core.posts.models import DiscordPost, DiscordPostSend
 from tests.support.discord import serve
 from tests.support.services import bot_application
 from tests.support.settings import RuntimeSettingsStub
@@ -46,6 +47,7 @@ class FakeMessage:
     channel_id: int
     edits: list[object] = field(default_factory=list)
     deleted: bool = False
+    components: list[_Identified] = field(default_factory=list)
 
     @property
     def channel(self) -> Any:
@@ -78,6 +80,9 @@ class FakeMessage:
 class _Identified:
     id: int
 
+    def to_dict(self) -> dict[str, int]:
+        return {"id": self.id}
+
 
 class FakeChannel:
     """A channel that hands out message ids and remembers what was sent."""
@@ -87,19 +92,30 @@ class FakeChannel:
     def __init__(self, channel_id: int, *, explode: bool = False) -> None:
         self.id = channel_id
         self.explode = explode
+        self.lose_response = False
         self.sent: list[object] = []
         self.messages: dict[int, FakeMessage] = {}
 
-    async def send(self, *, files: object, view: object, allowed_mentions: object) -> FakeMessage:
+    async def send(self, *, files: object, view: Any, allowed_mentions: object, nonce: str) -> FakeMessage:
         del files, allowed_mentions
         if self.explode:
             msg = "discord is down"
             raise RuntimeError(msg)
         FakeChannel._next_id += 1
         message = FakeMessage(id=FakeChannel._next_id, channel_id=self.id)
+        marker = view.children[0].id
+        assert nonce == f"squid-post-{marker}"
+        message.components = [_Identified(marker)]
         self.messages[message.id] = message
         self.sent.append(view)
+        if self.lose_response:
+            self.lose_response = False
+            raise TimeoutError("response lost")
         return message
+
+    async def history(self, **kwargs: object):
+        for message in self.messages.values():
+            yield message
 
     async def fetch_message(self, message_id: int) -> FakeMessage:
         try:
@@ -115,6 +131,42 @@ class FakePosts(PostService):
 
     def __init__(self) -> None:
         self.posts: dict[int, DiscordPost] = {}
+        self.sends: dict[int, DiscordPostSend] = {}
+        self.next_id = 1048576
+
+    @override
+    async def start_send(
+        self, *, resource_kind: ResourceKind, resource_key: str, channel_id: int, surface: Surface, generation: int
+    ) -> DiscordPostSend:
+        previous = self.sends.get(channel_id)
+        send = DiscordPostSend(
+            resource_kind=resource_kind,
+            resource_key=resource_key,
+            channel_id=channel_id,
+            surface=surface,
+            generation=generation,
+        )
+        send.id = previous.id if previous else self.next_id
+        self.next_id += 1
+        send.started_at = Instant.now()
+        self.sends[channel_id] = send
+        return send
+
+    @override
+    async def unfinished_sends(self, resource_kind: ResourceKind, resource_key: str) -> Sequence[DiscordPostSend]:
+        return [s for s in self.sends.values() if s.resource_kind == resource_kind and s.resource_key == resource_key]
+
+    @override
+    async def finish_send(self, send: DiscordPostSend, message: MessageSnapshot | None) -> None:
+        if self.sends.pop(send.channel_id, None) is not None and message is not None:
+            await self.record(
+                message_id=message.id,
+                channel_id=send.channel_id,
+                resource_kind=send.resource_kind,
+                resource_key=send.resource_key,
+                surface=send.surface,
+                applied_revision=send.generation,
+            )
 
     @override
     async def list_for_resource(self, resource_kind: ResourceKind, resource_key: str) -> Sequence[DiscordPost]:
@@ -223,7 +275,7 @@ class FakeRenderer:
                 channel_id=channel.id,
                 guild_id=GUILD,
                 surface="build_card",
-                payload=sd.render_static([]),
+                payload=sd.render_static([sl.paragraph("card")]),
             )
             for channel in self.channels
         ]
@@ -235,6 +287,7 @@ class FakeRenderer:
 
 class FakeBot:
     def __init__(self, channels: Sequence[FakeChannel]) -> None:
+        self.user = _Identified(999)
         self.channels = {channel.id: channel for channel in channels}
         self.application = bot_application(posts=FakePosts(), messages=FakeMessages(), settings=RuntimeSettingsStub())
         serve(self, self.application)
@@ -246,7 +299,9 @@ class FakeBot:
         message = channel.messages.get(message_id)
         return MessageLookup(cast(discord.Message | None, message), gone=message is None)
 
-    async def get_or_fetch_messageable_channel(self, channel_id: int) -> FakeChannel | None:
+    async def get_or_fetch_messageable_channel(
+        self, channel_id: int, *, raise_if_forbidden: bool = False
+    ) -> FakeChannel | None:
         return self.channels.get(channel_id)
 
 
@@ -412,3 +467,46 @@ async def test_an_unreachable_retired_post_is_tracked_until_deletion() -> None:
     await reconciler.reconcile("build", "42", 2)
     assert posted.deleted
     assert posted.id not in reconciler.bot.application.posts.posts
+
+
+@pytest.mark.parametrize("retire", [False, True])
+async def test_uncertain_send_is_recovered_before_reconciling_new_generation(retire: bool) -> None:
+    channel = FakeChannel(1)
+    channel.lose_response = True
+    renderer = FakeRenderer([channel])
+    reconciler = _reconciler([channel], renderer)
+    with pytest.raises(TimeoutError, match="response lost"):
+        await reconciler.reconcile("build", "42", 1)
+    assert not reconciler.bot.application.posts.posts
+    message = next(iter(channel.messages.values()))
+    if retire:
+        renderer.channels = None
+    await reconciler.reconcile("build", "42", 2)
+    assert len(channel.sent) == 1
+    assert message.deleted == retire
+    assert (message.id in reconciler.bot.application.posts.posts) != retire
+    assert not reconciler.bot.application.posts.sends
+
+
+async def test_an_uncertain_send_to_a_deleted_destination_is_released() -> None:
+    channel = FakeChannel(1)
+    channel.lose_response = True
+    renderer = FakeRenderer([channel])
+    reconciler = _reconciler([channel], renderer)
+    with pytest.raises(TimeoutError):
+        await reconciler.reconcile("build", "42", 1)
+    reconciler.bot.channels.clear()
+    await reconciler.reconcile("build", "42", 2)
+    assert not reconciler.bot.application.posts.sends
+
+
+async def test_resource_deletion_forgets_previously_suppressed_posts() -> None:
+    channel = FakeChannel(1)
+    renderer = FakeRenderer([channel])
+    reconciler = _reconciler([channel], renderer)
+    await reconciler.reconcile("build", "42", 1)
+    channel.messages.clear()
+    await reconciler.reconcile("build", "42", 2)
+    renderer.channels = None
+    await reconciler.reconcile("build", "42", 3)
+    assert not reconciler.bot.application.posts.posts

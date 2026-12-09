@@ -152,40 +152,26 @@ async def test_service_returns_detached_posts(
     assert (await posts.list_for_resource("build", "42"))[0].applied_revision == 1
 
 
-async def test_pending_generation_reads_desired_state_from_the_queue(
+async def test_a_send_retains_its_marker_until_its_message_and_post_are_committed(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     await _seed_guild(migrated_session_factory)
-    await _observe(migrated_session_factory, 100, 101)
     posts = PostService(uow_factory=partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER))
-    for message_id, channel_id in ((100, CHANNEL), (101, OTHER_CHANNEL)):
-        await posts.record(
-            message_id=message_id,
-            channel_id=channel_id,
-            resource_kind="build",
-            resource_key="42",
-            surface="build_card",
-            applied_revision=1,
-        )
-
-    async with migrated_session_factory.begin() as session:
-        generation = (
-            await session.execute(
-                text(
-                    "INSERT INTO discord_sync_queue (resource_kind, source_key, action) "
-                    "VALUES ('build', '42', 'refresh') RETURNING generation"
-                )
-            )
-        ).scalar_one()
-
-    assert await posts.pending_generation("build", "42") == generation
-
-    # One post rendered, the other not: the resource is still behind.
-    await posts.mark_rendered(100, generation)
-    assert await posts.pending_generation("build", "42") == generation
-
-    await posts.mark_rendered(101, generation)
-    assert await posts.pending_generation("build", "42") is None
+    send = await posts.start_send(
+        resource_kind="build", resource_key="42", channel_id=CHANNEL, surface="build_card", generation=1
+    )
+    retry = await posts.start_send(
+        resource_kind="build", resource_key="42", channel_id=CHANNEL, surface="build_card", generation=2
+    )
+    assert send.id == retry.id
+    assert retry.generation == 2
+    assert len(await posts.unfinished_sends("build", "42")) == 1
+    await posts.finish_send(
+        retry, MessageSnapshot(id=101, channel_id=CHANNEL, author_id=7000, guild_id=4000, content=None)
+    )
+    assert await posts.unfinished_sends("build", "42") == []
+    (card,) = await posts.list_for_resource("build", "42")
+    assert (card.message_id, card.applied_revision) == (101, 2)
 
 
 async def test_a_post_cannot_outlive_its_message_snapshot(

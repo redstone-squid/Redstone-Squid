@@ -10,8 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from whenever import Instant
 
 from squid.core.posts.domain import PostReference, ResourceKind, Surface
-from squid.core.posts.models import DiscordPost
-from squid.core.sync.models import DiscordSyncQueueItem
+from squid.core.posts.models import DiscordPost, DiscordPostSend
 
 
 class PostRepository:
@@ -19,6 +18,41 @@ class PostRepository:
 
     def __init__(self, session: Callable[[], AsyncSession]) -> None:
         self._session = session
+
+    async def start_send(
+        self, *, resource_kind: ResourceKind, resource_key: str, channel_id: int, surface: Surface, generation: int
+    ) -> DiscordPostSend:
+        insert = pg_insert(DiscordPostSend).values(
+            resource_kind=resource_kind,
+            resource_key=resource_key,
+            channel_id=channel_id,
+            surface=surface,
+            generation=generation,
+        )
+        statement = insert.on_conflict_do_update(
+            constraint="discord_post_sends_resource_channel_key",
+            set_={
+                "started_at": func.now(),
+                "generation": insert.excluded.generation,
+                "surface": insert.excluded.surface,
+            },
+        ).returning(DiscordPostSend)
+        return (await self._session().scalars(statement)).one()
+
+    async def unfinished_sends(self, resource_kind: ResourceKind, resource_key: str) -> Sequence[DiscordPostSend]:
+        return (
+            await self._session().scalars(
+                select(DiscordPostSend)
+                .where(DiscordPostSend.resource_kind == resource_kind, DiscordPostSend.resource_key == resource_key)
+                .order_by(DiscordPostSend.id)
+            )
+        ).all()
+
+    async def discard_send(self, send_id: int) -> bool:
+        deleted = await self._session().scalar(
+            delete(DiscordPostSend).where(DiscordPostSend.id == send_id).returning(DiscordPostSend.id)
+        )
+        return deleted is not None
 
     async def record(
         self,
@@ -115,28 +149,3 @@ class PostRepository:
     async def forget(self, message_id: int) -> None:
         session = self._session()
         await session.execute(delete(DiscordPost).where(DiscordPost.message_id == message_id))
-
-    async def pending_generation(self, resource_kind: ResourceKind, resource_key: str) -> int | None:
-        """Return the queued generation if any live post is behind or none exist.
-
-        Treat an empty set of live posts as revision -1 so reconciliation can
-        create a replacement. Return None if there is no outstanding generation.
-        """
-        statement = (
-            select(DiscordSyncQueueItem.generation)
-            .where(
-                DiscordSyncQueueItem.resource_kind == resource_kind,
-                DiscordSyncQueueItem.source_key == resource_key,
-                DiscordSyncQueueItem.generation
-                > select(func.coalesce(func.min(DiscordPost.applied_revision), -1))
-                .where(
-                    DiscordPost.resource_kind == resource_kind,
-                    DiscordPost.resource_key == resource_key,
-                    DiscordPost.suppressed_at.is_(None),
-                )
-                .scalar_subquery(),
-            )
-            .limit(1)
-        )
-        session = self._session()
-        return await session.scalar(statement)

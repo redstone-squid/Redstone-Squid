@@ -3,13 +3,9 @@
 A resource is the application entity being shown, such as a build, voting session, or starboard
 entry. Its renderer reads the current state and describes the posts it should have in each channel.
 PostReconciler compares that answer with the post registry, then sends, edits, or removes messages.
-Commands can request an immediate refresh; ReconciliationCog runs the same workflow from durable
-queued work so failed delivery can be retried.
-
-Each refresh has a queue generation. A post's applied_revision records the generation it last
-rendered, allowing an already-current post to skip an edit. This is separate from a build's edit
-revision. Discord writes and registry writes are separate operations, so a failure after sending
-can leave a message that has not yet been recorded.
+Each claimed queue generation renders current state. Before sending, the worker records a
+send ID and puts it on the card's first component. On restart it can recognize and adopt
+a message accepted by Discord even when the response or database commit was lost.
 """
 
 import contextlib
@@ -21,12 +17,13 @@ from typing import TYPE_CHECKING
 import discord
 
 import squid_ui.ext.discord as sd
+from squid.bot._types import GuildMessageable
 from squid.bot.message_adapter import to_message_snapshot
 from squid.bot.posts.renderer import DesiredPost, PostRenderer
 from squid.core.catalogue.domain.baseline import display_baseline
 from squid.core.concurrency import DISCORD_FANOUT_LIMIT, run_all
 from squid.core.posts.domain import ResourceKind
-from squid.core.posts.models import DiscordPost
+from squid.core.posts.models import DiscordPost, DiscordPostSend
 from squid_ui.ext.discord import send_to
 
 if TYPE_CHECKING:
@@ -56,6 +53,14 @@ class PostReconciler[BotT: squid.bot.app.RedstoneSquid]:
             logger.warning("No renderer is registered for %s posts", resource_kind)
             return
         application = self.bot.current_application()
+        absent = []
+        for send in await application.posts.unfinished_sends(resource_kind, resource_key):
+            message = await self._find_sent_message(send)
+            if message is None:
+                absent.append(send)
+            else:
+                await renderer.after_send(resource_key, message)
+                await application.posts.finish_send(send, to_message_snapshot(message))
         existing = await application.posts.list_for_resource(resource_kind, resource_key)
         if resource_kind in {"build", "vote_session"}:
             baseline = await application.settings.published_baseline()
@@ -65,12 +70,13 @@ class PostReconciler[BotT: squid.bot.app.RedstoneSquid]:
             desired = await renderer.desired(resource_key)
 
         if desired is None:
+            for send in absent:
+                await application.posts.finish_send(send, None)
             await self._remove_all(existing)
             return
-
+        wanted_channels = {post.channel_id for post in desired}
         live = {post.channel_id: post for post in existing if post.is_live}
         suppressed = {post.channel_id for post in existing if not post.is_live}
-        wanted_channels = {post.channel_id for post in desired}
 
         for want in desired:
             post = live.get(want.channel_id)
@@ -84,6 +90,10 @@ class PostReconciler[BotT: squid.bot.app.RedstoneSquid]:
                 continue
             await self._send(renderer, resource_kind, resource_key, want, generation)
 
+        # Retried sends have consumed their markers. Release the rest, including
+        # destinations that disappeared while the earlier request was outstanding.
+        for send in absent:
+            await application.posts.finish_send(send, None)
         # Remove live posts from destinations the renderer no longer requests.
         await self._remove_all([post for channel_id, post in live.items() if channel_id not in wanted_channels])
 
@@ -95,28 +105,62 @@ class PostReconciler[BotT: squid.bot.app.RedstoneSquid]:
         want: DesiredPost,
         generation: int,
     ) -> None:
-        channel = await self.bot.get_or_fetch_messageable_channel(want.channel_id)
+        channel = await self.bot.get_or_fetch_messageable_channel(want.channel_id, raise_if_forbidden=True)
         if channel is None:
-            logger.debug("Skipping a post to an unreachable channel %s", want.channel_id)
             return
-        result = await send_to(channel, allowed_mentions=want.allowed_mentions)(want.payload)
+        posts = self.bot.current_application().posts
+        root = want.payload.layout.children[0]
+        send = await posts.start_send(
+            resource_kind=resource_kind,
+            resource_key=resource_key,
+            channel_id=want.channel_id,
+            surface=want.surface,
+            generation=generation,
+        )
+        # Renderers may reuse the layout in several channels. Each external send owns its marker.
+        original_id = root.id
+        root.id = send.id
+        try:
+            result = await send_to(channel, allowed_mentions=want.allowed_mentions, nonce=f"squid-post-{send.id}")(
+                want.payload
+            )
+        finally:
+            root.id = original_id
         message = result.message
         if message is None:
             detail = "channel post delivery returned no message"
             raise RuntimeError(detail)
-        # The fact has to land before the post: `discord_posts.message_id` is RESTRICT,
-        # so a post row cannot reference a message the database has not recorded yet.
-        application = self.bot.current_application()
-        await application.messages.observe(to_message_snapshot(message))
-        await application.posts.record(
-            message_id=message.id,
-            channel_id=want.channel_id,
-            resource_kind=resource_kind,
-            resource_key=resource_key,
-            surface=want.surface,
-            applied_revision=generation,
-        )
         await renderer.after_send(resource_key, message)
+        await posts.finish_send(send, to_message_snapshot(message))
+
+    async def _find_sent_message(self, send: DiscordPostSend) -> discord.Message | None:
+        channel = await self.bot.get_or_fetch_messageable_channel(send.channel_id, raise_if_forbidden=True)
+        if channel is None:
+            return None
+        if self.bot.user is None:
+            msg = f"Cannot verify pending Discord post {send.id} in channel {send.channel_id}"
+            raise RuntimeError(msg)
+        if isinstance(channel, GuildMessageable):
+            permissions = channel.permissions_for(channel.guild.me)
+            if not (permissions.view_channel and permissions.read_message_history):
+                msg = f"Cannot read channel history to verify pending Discord post {send.id}"
+                raise RuntimeError(msg)
+        # The worker bounds each attempt to four minutes. Search the original send
+        # window even after an extended outage, allowing for clock skew at either end.
+        with contextlib.suppress(discord.NotFound):
+            async for message in channel.history(
+                limit=None,
+                oldest_first=True,
+                after=send.started_at.subtract(minutes=1).to_stdlib(),
+                before=send.started_at.add(minutes=5).to_stdlib(),
+            ):
+                if (
+                    message.author.id == self.bot.user.id
+                    and message.components
+                    and message.components[0].to_dict().get("id") == send.id
+                ):
+                    return message
+        return None
 
     async def _edit(self, post: DiscordPost, want: DesiredPost, generation: int) -> bool:
         """Return whether the post needs no replacement after applying this generation.

@@ -186,7 +186,7 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
                 menu=menu,
                 scope=draft.scope,
             )
-            return f"https://discord.com/channels/{guild.id}/{channel.id}"
+            return f"https://discord.com/channels/{guild.id}/{cast(GuildMessageable, channel).id}"
 
         try:
             draft = PollDraft(

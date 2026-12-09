@@ -451,13 +451,19 @@ class RedstoneSquid(Bot):
 
         await self.extension_manager.start(super().load_extension, super().unload_extension)
 
-    async def get_or_fetch_messageable_channel(self, channel_id: int) -> MessageableChannel | None:
+    async def get_or_fetch_messageable_channel(
+        self, channel_id: int, *, raise_if_forbidden: bool = False
+    ) -> MessageableChannel | None:
         """Resolve a messageable channel from cache or Discord, if it is accessible."""
         channel = self.get_channel(channel_id)
         if channel is None:
             try:
                 channel = await self.fetch_channel(channel_id)
-            except discord.NotFound, discord.Forbidden:
+            except discord.Forbidden:
+                if raise_if_forbidden:
+                    raise
+                return None
+            except discord.NotFound:
                 return None
         if not isinstance(channel, MessageableChannel):
             logger.warning("Channel %s is not messageable.", channel_id)
