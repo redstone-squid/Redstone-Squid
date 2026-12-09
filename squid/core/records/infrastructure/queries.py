@@ -399,10 +399,11 @@ class PostgresRecordQueries:
         session = self._session()
         filters = replace(filters, criteria=(), query="")
         scope = await self._scope(filters)
-        # Tags and credits can change independently of record publication.
+        # Holder measurements, tags and credits can change independently of record publication.
         key = None
         if not (
             filters.statuses
+            or filters.measurements
             or filters.tag_ids
             or filters.tag_slugs
             or filters.pattern_slugs
