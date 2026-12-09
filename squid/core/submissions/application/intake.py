@@ -11,13 +11,14 @@ from squid.core.errors import ConflictError, NotFoundError, ValidationError
 from squid.core.media.application.jobs import (
     MediaDraftUploadAuthorization,
     MediaProcessingJobService,
+    MediaUnitOfWork,
     StagedMediaUploadSubmission,
 )
 from squid.core.media.domain import MediaKind
 from squid.core.schematics.domain.formats import SCHEMATIC_EXTENSIONS
 from squid.core.schematics.domain.models import SCHEMATIC_FILE_SCHEMA_MAX_BYTES
-from squid.core.submissions.application.drafts import DraftUnitOfWork, StoredDraft, SubmissionDraftService
-from squid.core.submissions.application.schematics import DraftSchematicService
+from squid.core.submissions.application.drafts import StoredDraft, SubmissionDraftService
+from squid.core.submissions.application.schematics import DraftSchematicService, DraftSchematicUnitOfWork
 from squid.core.submissions.domain import SubmissionAttentionIssue
 from squid.core.submissions.domain.intake import IntakeStatus
 from squid.core.submissions.domain.source_files import SubmissionSourceFile
@@ -41,7 +42,7 @@ class AttachmentIntakeRepository(Protocol):
 
     async def issues_for_draft(self, draft_id: UUID) -> tuple[SubmissionAttentionIssue, ...]: ...
     async def reserve(self, draft: StoredDraft, attachment: SuppliedAttachment) -> None: ...
-    async def list(self, draft_id: UUID) -> tuple[SuppliedAttachment, ...]: ...
+    async def list(self, draft_id: UUID, *, for_update: bool = False) -> tuple[SuppliedAttachment, ...]: ...
     async def set_status(self, draft_id: UUID, source_id: UUID, status: IntakeStatus) -> None: ...
 
 
@@ -173,20 +174,24 @@ class SubmissionAttachmentIntake:
             return await uow.attachment_intake.list(draft_id)
 
     async def discard(self, draft_id: UUID, source_id: UUID) -> None:
-        """Discard processor references before resolving the supplied-file requirement."""
-        attachment = next((item for item in await self.list(draft_id) if item.id == source_id), None)
-        if attachment is None:
-            raise NotFoundError
-        if attachment.status is IntakeStatus.DISCARDED:
-            return
-        if attachment.source is not None:
-            await self.reserve(draft_id, source_id, attachment.filename, attachment.source.content_type)
-        if attachment.kind == "schematic":
-            if any(item.id == source_id for item in await self._schematics.list(draft_id)):
-                await self._schematics.discard(draft_id, source_id)
-        elif attachment.kind in {"image", "video"} and self._media is not None:
-            await self._media.discard(draft_id, source_id)
-        await self._set_status(draft_id, source_id, IntakeStatus.DISCARDED)
+        """Discard the supplied-file requirement and its processor reference together."""
+        async with self._uow_factory() as uow:
+            files = await uow.attachment_intake.list(draft_id, for_update=True)
+            draft = await self._drafts.get_accessible_in(uow, draft_id, self._actor)
+            attachment = next((item for item in files if item.id == source_id), None)
+            if attachment is None:
+                raise NotFoundError
+            if attachment.status is IntakeStatus.DISCARDED:
+                return
+            if attachment.source is not None:
+                await uow.attachment_intake.reserve(draft, attachment)
+            if attachment.kind == "schematic":
+                if any(item.id == source_id for item in await uow.draft_schematics.list(draft_id)):
+                    await uow.draft_schematics.discard(draft, source_id)
+            elif attachment.kind in {"image", "video"}:
+                await uow.media_jobs.discard(draft_id, source_id)
+            await uow.attachment_intake.set_status(draft_id, source_id, IntakeStatus.DISCARDED)
+            await uow.commit()
 
     async def _set_status(self, draft_id: UUID, source_id: UUID, status: IntakeStatus) -> None:
         async with self._uow_factory() as uow:
@@ -201,7 +206,7 @@ class SubmissionAttachmentIntake:
             return await uow.attachment_intake.issues_for_draft(draft_id)
 
 
-class AttachmentIntakeUnitOfWork(DraftUnitOfWork, Protocol):
+class AttachmentIntakeUnitOfWork(DraftSchematicUnitOfWork, MediaUnitOfWork, Protocol):
     @property
     def attachment_intake(self) -> AttachmentIntakeRepository: ...
 

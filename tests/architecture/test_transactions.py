@@ -96,6 +96,9 @@ CROSS_PACKAGE_TRANSACTIONS = {
     "submissions.application.build_drafts.BuildDraftUnitOfWork": "Rebasing a draft locks the build it edits.",
     "submissions.application.commit.SubmissionCommitUnitOfWork": "Approval saves the build and finishes the draft.",
     "submissions.application.decisions.WithdrawalUnitOfWork": "Withdrawal rejects the build and closes its vote.",
+    "submissions.application.intake.AttachmentIntakeUnitOfWork": (
+        "Discarding a supplied file removes its media reference and resolves the intake requirement together."
+    ),
     "submissions.application.recalculation.RevisionUnitOfWork": "Accepting a proposal saves the build with it.",
     "tags.application.edits.TagAliasUnitOfWork": "An alias edit replaces the build restriction alias with it.",
     "versions.application.ports.VersionUnitOfWork": (

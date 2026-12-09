@@ -1,6 +1,7 @@
 """Persistence for supplied attachments that have not yet reached a processor."""
 
 from collections.abc import Callable
+from dataclasses import replace
 from uuid import UUID
 
 from pydantic import TypeAdapter
@@ -8,15 +9,20 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from squid.core.errors import ConflictError, NotFoundError, ValidationError
+from squid.core.media.domain.jobs import MediaJobStatus
+from squid.core.media.infrastructure.references import media_for_draft
+from squid.core.media.models import MediaProcessingJobRecord, MediaUploadRecord
 from squid.core.submissions.application.drafts import StoredDraft
 from squid.core.submissions.application.intake import SuppliedAttachment, classify_supplied_file
 from squid.core.submissions.domain import SubmissionAttentionIssue, SubmissionAttentionReason
 from squid.core.submissions.domain.intake import IntakeStatus
+from squid.core.submissions.domain.schematics import DraftSchematicState
 from squid.core.submissions.domain.source_files import SubmissionSourceFile
 from squid.core.submissions.infrastructure.finalization_repository import _locked_draft
 from squid.core.submissions.infrastructure.schematics import _changed, _editable
 from squid.core.submissions.models.entities import SubmissionDraft
 from squid.core.submissions.models.intake import SubmissionSuppliedAttachment
+from squid.core.submissions.models.schematics import DraftSchematicLink, DraftSchematicSource
 
 
 class PostgresAttachmentIntake:
@@ -66,8 +72,11 @@ class PostgresAttachmentIntake:
         if existing is None and not inferred:
             _changed(model)
 
-    async def list(self, draft_id: UUID) -> tuple[SuppliedAttachment, ...]:
+    async def list(self, draft_id: UUID, *, for_update: bool = False) -> tuple[SuppliedAttachment, ...]:
         session = self._session()
+        if for_update:
+            # Registration takes the same draft lock before adding a processor reference.
+            await _locked_draft(session, draft_id)
         rows = await session.scalars(
             select(SubmissionSuppliedAttachment)
             .where(SubmissionSuppliedAttachment.draft_id == draft_id)
@@ -95,6 +104,39 @@ class PostgresAttachmentIntake:
                     source,
                     actual.history_managed if actual is not None else False,
                 )
+        # A processor can commit the supplied bytes before intake records READY.
+        # Recover only registrations for this draft. A schematic reservation alone has no bytes.
+        unresolved = [item for item in retained.values() if item.status in {IntakeStatus.PENDING, IntakeStatus.FAILED}]
+        media_ids = [item.id for item in unresolved if item.kind in {"image", "video"}]
+        if media_ids:
+            registered = await session.execute(
+                select(MediaUploadRecord.id, MediaUploadRecord.kind)
+                .join(MediaProcessingJobRecord, MediaProcessingJobRecord.upload_id == MediaUploadRecord.id)
+                .where(
+                    MediaUploadRecord.id.in_(media_ids),
+                    media_for_draft(draft_id),
+                    MediaProcessingJobRecord.status != MediaJobStatus.DISCARDED,
+                )
+            )
+            for source_id, kind in registered:
+                if kind.value == retained[source_id].kind:
+                    retained[source_id] = replace(retained[source_id], status=IntakeStatus.READY)
+        schematic_ids = [item.id for item in unresolved if item.kind == "schematic"]
+        if schematic_ids:
+            uploaded = await session.scalars(
+                select(DraftSchematicLink.source_id)
+                .join(DraftSchematicSource, DraftSchematicSource.id == DraftSchematicLink.source_id)
+                .where(
+                    DraftSchematicLink.draft_id == draft_id,
+                    DraftSchematicLink.source_id.in_(schematic_ids),
+                    DraftSchematicLink.discarded.is_(False),
+                    DraftSchematicSource.state.in_(
+                        (DraftSchematicState.PENDING, DraftSchematicState.READY, DraftSchematicState.REJECTED)
+                    ),
+                )
+            )
+            for source_id in uploaded:
+                retained[source_id] = replace(retained[source_id], status=IntakeStatus.READY)
         return tuple(retained.values())
 
     async def set_status(self, draft_id: UUID, source_id: UUID, status: IntakeStatus) -> None:
