@@ -37,6 +37,8 @@ from squid.core.builds.application.queries import (
     COLLABORATORS_SHOWN,
     BuildAccess,
     BuildListSort,
+    BuildTagChoice,
+    BuildTagChoices,
     CreatorBuilds,
     CreatorCollaborator,
     CreatorYear,
@@ -58,6 +60,7 @@ from squid.core.builds.domain import (
     CreditRole,
     Info,
     OpeningChoice,
+    RestrictionTypeLiteral,
     UnresolvedTags,
 )
 from squid.core.builds.domain.compatibility import BuildEditions, PendingVersionResults, VersionResultStatus
@@ -94,6 +97,8 @@ from squid.core.tags.infrastructure.loading import assignment_display_options, d
 from squid.core.tags.models import (
     TagAssignment,
     TagDefinition,
+    TagRelation,
+    TagSlug,
     UnitDefinition,
 )
 from squid.core.versions.domain import ReleaseCatalogue
@@ -574,6 +579,71 @@ class BuildRepository:
             filters=filters,
         )
         return await session.scalar(statement) or 0
+
+    async def tag_choices(
+        self, statuses: frozenset[BuildStatus], submitter_account_id: int | None, filters: BuildListFilters
+    ) -> BuildTagChoices:
+        session = self._session()
+        definitions = (
+            await session.scalars(
+                select(TagDefinition)
+                .where(~TagDefinition.withdrawn, TagDefinition.moderation_status == "approved")
+                .order_by(TagDefinition.display_name, TagDefinition.id)
+            )
+        ).all()
+        kinds = dict(
+            (
+                await session.execute(
+                    select(TagDefinition.id, TagDefinition.semantic_kind).where(TagDefinition.id.in_(filters.tag_ids))
+                )
+            )
+            .tuples()
+            .all()
+        )
+        slug_kinds = dict(
+            (
+                await session.execute(
+                    select(TagSlug.slug, TagDefinition.semantic_kind)
+                    .join(TagDefinition, TagDefinition.id == TagSlug.tag_id)
+                    .where(TagSlug.slug.in_(filters.tag_slugs))
+                )
+            )
+            .tuples()
+            .all()
+        )
+        available: dict[BuildListFilters, set[int]] = {}
+        options = {}
+        for kind in TagSemanticKind:
+            others = replace(
+                filters,
+                tag_ids=tuple(i for i in filters.tag_ids if kinds.get(i) != kind),
+                tag_slugs=tuple(slug for slug in filters.tag_slugs if slug_kinds.get(slug) != kind),
+            )
+            if others not in available:
+                builds = filter_build_listing(
+                    select(Build.id), statuses=statuses, submitter_account_id=submitter_account_id, filters=others
+                )
+                used = select(TagAssignment.tag_id).where(TagAssignment.build_id.in_(builds)).cte(recursive=True)
+                # Selecting a parent also lists builds tagged with any descendant.
+                used = used.union(
+                    select(TagRelation.target_tag_id)
+                    .join(used, TagRelation.source_tag_id == used.c.tag_id)
+                    .where(TagRelation.relation_kind == "is_a")
+                )
+                available[others] = set(await session.scalars(select(used.c.tag_id)))
+            options[kind] = tuple(
+                BuildTagChoice(
+                    tag.slug,
+                    tag.display_name,
+                    cast(RestrictionTypeLiteral | None, tag.restriction_type),
+                    tag.id in available[others],
+                )
+                for tag in definitions
+                if tag.semantic_kind == kind
+            )
+        return BuildTagChoices(
+            options[TagSemanticKind.PATTERN], options[TagSemanticKind.RESTRICTION], options[TagSemanticKind.SHOWCASE]
+        )
 
     async def opening_choices(self, filters: BuildListFilters) -> tuple[OpeningChoice, ...]:
         """The suggested openings among the approved builds `filters` lists, whatever their opening."""

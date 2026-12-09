@@ -12,7 +12,7 @@ from whenever import Instant
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.models import Account, CreatorAlias
 from squid.core.actors import ActingContext, AnonymousActor
-from squid.core.builds.domain import BuildStatus, DoorOpeningFilter, DoorOrientationLiteral
+from squid.core.builds.domain import BuildListFilters, BuildStatus, DoorOpeningFilter, DoorOrientationLiteral
 from squid.core.builds.models import BuildCredit, Door
 from squid.core.filters import MatchMode, SetMatchMode
 from squid.core.i18n import localization_for
@@ -429,6 +429,12 @@ async def test_pattern_restriction_showcase_and_creator_filters(
     assert await holders(replace(exact_funnel, pattern_slugs=(funnel.slug, no_slime.slug))) == []
 
     async with factory() as uow:
+        build_choices = await uow.builds.tag_choices(
+            frozenset({BuildStatus.APPROVED}), None, BuildListFilters(tag_ids=(full.id,), tag_slugs=(no_slime.slug,))
+        )
+        assert {o.value for o in build_choices.patterns if o.available} == {funnel.slug}
+        assert not next(o for o in build_choices.restrictions if o.value == no_slime.slug).available
+        assert not next(o for o in build_choices.tags if o.value == silent.slug).available
         alternatives = replace(smallest, tag_ids=(no_slime.id,), tag_match=MatchMode.ANY)
         choices = await uow.record_queries.record_category_choices(filters=alternatives)
         assert RecordFilterOption(silent.slug, "Silent") in choices.tags

@@ -60,6 +60,7 @@ from squid.core.builds.application import (
 )
 from squid.core.builds.application.edit_answers import BuildAnswers
 from squid.core.builds.application.edits import BUILD_EDIT, build_target
+from squid.core.builds.application.queries import BuildTagChoices
 from squid.core.builds.domain import BuildCategory, BuildListFilters, BuildStatus, DoorOpeningFilter, OpeningChoice
 from squid.core.builds.errors import (
     BuildNotFoundError,
@@ -421,6 +422,33 @@ async def get_build_media(
 
 
 @get(
+    "/choices",
+    responses=responses(400, 401, 403, 422, 503),
+    response_class=ListResponse,
+    operation_id="builds_choices",
+    security=[ANONYMOUS, SERVICE, WEB, DEVICE],
+    opt=contract(cli=transport_only()),
+)
+async def list_build_tag_choices(
+    build_queries: BuildQueries,
+    permissions: Permissions,
+    caller: CurrentCaller,
+    door_opening: DoorOpening,
+    filters: BuildFilters,
+    status: FromQuery[list[BuildStatusFilter] | None] = None,
+    unattributed: FromQuery[bool] = False,
+    submitted_by: FromQuery[Literal["me"] | None] = None,
+) -> Response[BuildTagChoices]:
+    """List approved tag choices. Each tag kind ignores selections within its own kind."""
+    statuses, submitter_id, filters = await build_listing(
+        permissions, caller, door_opening, filters, status, submitted_by, unattributed=unattributed
+    )
+    choices = await build_queries.tag_choices(statuses, submitter_id, filters)
+    personal = submitter_id is not None or statuses != {BuildStatus.APPROVED}
+    return ListResponse(choices, headers={"Cache-Control": "no-store"} if personal else None)
+
+
+@get(
     "/openings",
     responses=responses(400, 422, 503),
     operation_id="builds_openings",
@@ -599,6 +627,7 @@ router = Router(
         get_thumbnail,
         get_retained_thumbnail,
         list_build_openings,
+        list_build_tag_choices,
         list_builds,
         report_compatibility,
         pending_version_results,

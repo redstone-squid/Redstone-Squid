@@ -11,7 +11,7 @@ from uuid import UUID
 from squid.core.actors import Actor, WorkerActor
 from squid.core.builds.domain import EMPTY_BUILD_FILTERS, BuildCategory, BuildListFilters, BuildStatus, OpeningChoice
 from squid.core.builds.domain.credits import CreditAttribution, CreditKind, CreditRole
-from squid.core.builds.domain.models import EditAccess
+from squid.core.builds.domain.models import EditAccess, RestrictionTypeLiteral
 from squid.core.builds.domain.models import PublicBuildPreview as PublicBuildPreview
 from squid.core.builds.domain.models import PublicBuildStatus as PublicBuildStatus
 from squid.core.builds.domain.spec import ENTRANCE_TIMINGS
@@ -82,6 +82,21 @@ class BuildListSort(StrEnum):
     FASTEST_OPEN = "fastest_open"
     SMALLEST_VOLUME = "smallest_volume"
     TITLE = "title"
+
+
+@dataclass(frozen=True, slots=True)
+class BuildTagChoice:
+    value: str
+    name: str
+    restriction_type: RestrictionTypeLiteral | None
+    available: bool
+
+
+@dataclass(frozen=True, slots=True)
+class BuildTagChoices:
+    patterns: tuple[BuildTagChoice, ...]
+    restrictions: tuple[BuildTagChoice, ...]
+    tags: tuple[BuildTagChoice, ...]
 
 
 @dataclass(frozen=True, slots=True)
@@ -401,6 +416,10 @@ class BuildQueryRepository(Protocol):
         submitter_account_id: int | None,
     ) -> int: ...
 
+    async def tag_choices(
+        self, statuses: frozenset[BuildStatus], submitter_account_id: int | None, filters: BuildListFilters
+    ) -> BuildTagChoices: ...
+
     async def opening_choices(self, filters: BuildListFilters) -> tuple[OpeningChoice, ...]: ...
 
 
@@ -642,6 +661,13 @@ class BuildQueryService:
         own_submissions = actor.linked_account_id is not None and submitter_account_id == actor.linked_account_id
         if statuses != {BuildStatus.APPROVED} and not isinstance(actor, WorkerActor) and not own_submissions:
             await self._permissions.require(actor, BUILD_SUBMISSION_VIEW_PENDING)
+
+    async def tag_choices(
+        self, statuses: frozenset[BuildStatus], submitter_account_id: int | None, filters: BuildListFilters
+    ) -> BuildTagChoices:
+        await self._require_listing(statuses, submitter_account_id)
+        async with self._uow_factory() as uow:
+            return await uow.builds.tag_choices(statuses, submitter_account_id, filters)
 
     async def opening_choices(self, filters: BuildListFilters = EMPTY_BUILD_FILTERS) -> tuple[OpeningChoice, ...]:
         """Suggest door openings for the approved builds `filters` lists, with each one's build count."""
