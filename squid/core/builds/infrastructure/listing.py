@@ -19,7 +19,7 @@ from squid.core.builds.domain import (
     DoorOpeningFilter,
 )
 from squid.core.builds.domain.opening_filter import OpeningChoice, suggested_openings
-from squid.core.builds.models import Build, BuildCompatibleVersion, BuildCredit, Door, Entrance
+from squid.core.builds.models import Build, BuildCompatibleVersion, BuildCredit, Door, Entrance, Extender
 from squid.core.filters import MatchMode, SetMatchMode
 from squid.core.tags.domain import TagSemanticKind
 from squid.core.tags.models import TagAssignment, TagDefinition, TagRelation, TagSlug
@@ -69,7 +69,14 @@ def filter_build_listing[S: Select[*tuple[Any, ...]]](
     )
     for names, accounts in credit_groups:
         statement = statement.where(_has_credit(names, accounts, unattributed=filters.unattributed))
-    entrance, door = Entrance.__table__, Door.__table__
+    entrance, door, extender = Entrance.__table__, Door.__table__, Extender.__table__
+    if filters.extender_directions:
+        statement = statement.where(
+            select(extender.c.build_id)
+            .where(extender.c.build_id == Build.id, extender.c.orientation.in_(filters.extender_directions))
+            .correlate(Build)
+            .exists()
+        )
     if filters.door_orientations:
         statement = statement.where(
             select(door.c.build_id)
@@ -85,7 +92,9 @@ def filter_build_listing[S: Select[*tuple[Any, ...]]](
             "volume": Build.catalogue_volume_order(),
             "opening_time": entrance.c.normal_opening_time,
             "closing_time": entrance.c.normal_closing_time,
+            "length": extender.c.extension_length,
         }
+        subtype_tables = {"opening_time": entrance, "closing_time": entrance, "length": extender}
         for name, low, high in filters.measurements:
             column = columns[name]
             bounds = []
@@ -93,15 +102,12 @@ def filter_build_listing[S: Select[*tuple[Any, ...]]](
                 bounds.append(column >= low)
             if high is not None:
                 bounds.append(column <= high)
-            if name in ("opening_time", "closing_time"):
-                statement = statement.where(
-                    select(entrance.c.build_id)
-                    .where(entrance.c.build_id == Build.id, *bounds)
-                    .correlate(Build)
-                    .exists()
-                )
-            else:
+            if (table := subtype_tables.get(name)) is None:
                 statement = statement.where(*bounds)
+            else:
+                statement = statement.where(
+                    select(table.c.build_id).where(table.c.build_id == Build.id, *bounds).correlate(Build).exists()
+                )
     if conditions := door_opening_conditions(
         filters.door_opening,
         entrance.c.door_width,

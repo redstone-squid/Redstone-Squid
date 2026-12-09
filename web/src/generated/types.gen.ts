@@ -8187,6 +8187,7 @@ export type BuildsExportData = {
         q?: string;
         edition?: 'Java' | 'Bedrock' | null;
         door_orientation?: Array<'Door' | 'Skydoor' | 'Trapdoor'> | null;
+        extender_direction?: Array<'Horizontal' | 'Upward' | 'Downward'> | null;
         pattern_slug?: Array<string> | null;
         /**
          * Compare a selection with the values on one candidate.
@@ -8205,6 +8206,8 @@ export type BuildsExportData = {
         opening_time_max?: number | null;
         closing_time_min?: number | null;
         closing_time_max?: number | null;
+        length_min?: number | null;
+        length_max?: number | null;
         status?: Array<BuildStatusFilter> | null;
         unattributed?: boolean;
         submitted_by?: 'me' | null;
@@ -8656,6 +8659,7 @@ export type BuildsOpeningsData = {
         q?: string;
         edition?: 'Java' | 'Bedrock' | null;
         door_orientation?: Array<'Door' | 'Skydoor' | 'Trapdoor'> | null;
+        extender_direction?: Array<'Horizontal' | 'Upward' | 'Downward'> | null;
         pattern_slug?: Array<string> | null;
         /**
          * Compare a selection with the values on one candidate.
@@ -8674,6 +8678,8 @@ export type BuildsOpeningsData = {
         opening_time_max?: number | null;
         closing_time_min?: number | null;
         closing_time_max?: number | null;
+        length_min?: number | null;
+        length_max?: number | null;
     };
     url: '/v1/builds/openings';
 };
@@ -8735,6 +8741,7 @@ export type BuildsChoicesData = {
         q?: string;
         edition?: 'Java' | 'Bedrock' | null;
         door_orientation?: Array<'Door' | 'Skydoor' | 'Trapdoor'> | null;
+        extender_direction?: Array<'Horizontal' | 'Upward' | 'Downward'> | null;
         pattern_slug?: Array<string> | null;
         /**
          * Compare a selection with the values on one candidate.
@@ -8753,6 +8760,8 @@ export type BuildsChoicesData = {
         opening_time_max?: number | null;
         closing_time_min?: number | null;
         closing_time_max?: number | null;
+        length_min?: number | null;
+        length_max?: number | null;
         status?: Array<BuildStatusFilter> | null;
         unattributed?: boolean;
         submitted_by?: 'me' | null;
@@ -8825,6 +8834,7 @@ export type BuildsListData = {
         q?: string;
         edition?: 'Java' | 'Bedrock' | null;
         door_orientation?: Array<'Door' | 'Skydoor' | 'Trapdoor'> | null;
+        extender_direction?: Array<'Horizontal' | 'Upward' | 'Downward'> | null;
         pattern_slug?: Array<string> | null;
         /**
          * Compare a selection with the values on one candidate.
@@ -8843,6 +8853,8 @@ export type BuildsListData = {
         opening_time_max?: number | null;
         closing_time_min?: number | null;
         closing_time_max?: number | null;
+        length_min?: number | null;
+        length_max?: number | null;
         status?: Array<BuildStatusFilter> | null;
         unattributed?: boolean;
         submitted_by?: 'me' | null;

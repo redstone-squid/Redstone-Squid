@@ -1135,6 +1135,37 @@ async def test_exact_opening_lists_families_where_they_compete(
     assert await listed("4x4")
 
 
+async def test_listing_filters_extenders_by_direction_and_length(
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    account_id = await _seed_catalogue(migrated_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
+    builds: dict[str, Build] = {}
+    for name, direction, length in (("up6", "Upward", 6), ("up3", "Upward", 3), ("side6", "Horizontal", 6)):
+        extender = _make_build(BuildCategory.EXTENDER, account_id)
+        assert isinstance(extender, Extender)
+        extender.orientation, extender.extension_length = direction, length
+        builds[name] = extender
+    builds["door"] = _make_build(BuildCategory.DOOR, account_id)
+    for build in builds.values():
+        build.submission_status = BuildStatus.APPROVED
+        await _resolve_and_save(migrated_session_factory, repository, build)
+    names = {build.id: name for name, build in builds.items()}
+
+    async def listed(filters: BuildListFilters) -> set[str]:
+        async with repository() as uow:
+            page = await uow.build_queries.list_page(
+                statuses=frozenset({BuildStatus.APPROVED}), filters=filters, page_size=10
+            )
+        return {names[build.id] for build in page.items}
+
+    assert await listed(BuildListFilters(extender_directions=("Upward",))) == {"up6", "up3"}
+    assert await listed(BuildListFilters(measurements=(("length", 6, 6),))) == {"up6", "side6"}
+    assert await listed(BuildListFilters(extender_directions=("Upward",), measurements=(("length", 4, None),))) == {
+        "up6"
+    }
+
+
 # --- Property-based round trip -----------------------------------------------
 
 

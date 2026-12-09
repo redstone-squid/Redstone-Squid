@@ -67,6 +67,7 @@ from squid.core.builds.domain import (
     BuildStatus,
     DoorOpeningFilter,
     DoorOrientationLiteral,
+    ExtenderDirectionLiteral,
     OpeningChoice,
 )
 from squid.core.builds.errors import (
@@ -158,6 +159,7 @@ def build_filters(
     q: Annotated[str, QueryParameter(max_length=1_000)] = "",
     edition: FromQuery[Edition | None] = None,
     door_orientation: FromQuery[list[DoorOrientationLiteral] | None] = None,
+    extender_direction: FromQuery[list[ExtenderDirectionLiteral] | None] = None,
     pattern_slug: FromQuery[list[str] | None] = None,
     pattern_match: FromQuery[SetMatchMode] = SetMatchMode.ANY,
     unrestricted: FromQuery[bool] = False,
@@ -173,6 +175,8 @@ def build_filters(
     opening_time_max: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
     closing_time_min: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
     closing_time_max: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
+    length_min: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
+    length_max: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
 ) -> BuildListFilters:
     return BuildListFilters(
         tuple(dict.fromkeys(category or ())),
@@ -186,6 +190,7 @@ def build_filters(
         query=q.strip(),
         edition=edition,
         door_orientations=tuple(dict.fromkeys(door_orientation or ())),
+        extender_directions=tuple(dict.fromkeys(extender_direction or ())),
         pattern_slugs=tuple(dict.fromkeys(pattern_slug or ())),
         pattern_match=pattern_match,
         unrestricted=unrestricted,
@@ -198,6 +203,7 @@ def build_filters(
                 ("volume", volume_min, volume_max),
                 ("opening_time", opening_time_min, opening_time_max),
                 ("closing_time", closing_time_min, closing_time_max),
+                ("length", length_min, length_max),
             )
             if low is not None or high is not None
         ),

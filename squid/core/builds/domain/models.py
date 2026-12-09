@@ -46,6 +46,7 @@ DoorOrientationLiteral = Literal["Door", "Skydoor", "Trapdoor"]
 DOOR_ORIENTATION_NAMES = cast(Sequence[DoorOrientationLiteral], get_args(DoorOrientationLiteral))
 FLIPPABLE_ORIENTATIONS: tuple[DoorOrientationLiteral, ...] = ("Skydoor", "Trapdoor")
 """Orientations whose openings read the same either way round, so 3x4 is also 4x3."""
+ExtenderDirectionLiteral = Literal["Horizontal", "Upward", "Downward"]
 RestrictionTypeLiteral = Literal["wiring-placement", "animated", "component", "miscellaneous"]
 RESTRICTIONS = cast(Sequence[RestrictionTypeLiteral], get_args(RestrictionTypeLiteral))
 # `build_links.media_type` is plain text with no CHECK constraint, so widening this needs no
@@ -179,6 +180,7 @@ class BuildListFilters:
     tag_match: MatchMode = MatchMode.ALL
     edition: Edition | None = None
     door_orientations: tuple[DoorOrientationLiteral, ...] = ()
+    extender_directions: tuple[ExtenderDirectionLiteral, ...] = ()
     pattern_slugs: tuple[str, ...] = ()
     pattern_match: SetMatchMode = SetMatchMode.ANY
     unrestricted: bool = False
