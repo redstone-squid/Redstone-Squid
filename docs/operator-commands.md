@@ -9,10 +9,10 @@ to reject an edit if another operator has changed settings in the meantime.
 Viewing and editing require their respective runtime-setting permissions; edits
 also require an account with current privacy consent.
 
-Inspect `title_baseline` to see the eligible restriction IDs. Set it to an ID to
-use that restriction in catalogue titles, or to `0` for no baseline. Changing
-the default also refreshes published Discord build and vote cards. Readers can
-override it in **Title preference** on the site or with `/title-baseline` in Discord.
+Set `title_baseline` to a JSON array of eligible restriction IDs, or `[]` for
+ordinary titles. Inspect the setting to list IDs. Changing it refreshes
+published Discord build and vote cards. Readers can follow the default or
+disable it in **Title preference** or with `/title-baseline`.
 
 The hidden owner-only prefix command `s` synchronizes application commands. Use
 the configured bot prefix before these forms:

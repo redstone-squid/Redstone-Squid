@@ -39,7 +39,7 @@ class VerifyCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT], name="verify"):
             "choice": sd.Option(
                 name=tr(t"command-title-baseline-choice-name = choice"),
                 description=tr(
-                    t"command-title-baseline-choice-help = default, none, or a restriction name. Leave empty to list them."
+                    t"command-title-baseline-choice-help = default or none. Leave empty to show your preference."
                 ),
             )
         },
@@ -48,9 +48,7 @@ class VerifyCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT], name="verify"):
         """Set a display preference without requiring a Squid account."""
         settings = self.bot.application_for(await request.client.actors.resolve(request)).settings
         prefs = await settings.baseline_preferences()
-        choices: dict[str, int | None] = {"default": None, "none": 0}
-        for item in prefs.options:
-            choices.update({name.casefold(): item.id for name in (item.name, *item.aliases)})
+        choices: dict[str, tuple[int, ...] | None] = {"default": None, "none": ()}
         choice = choice.strip().casefold()
         if choice in choices:
             await settings.save_title_preference(choices[choice])
@@ -62,8 +60,8 @@ class VerifyCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT], name="verify"):
                 ),
                 audience="personal",
             )
-        selected = prefs.effective.name if prefs.effective else "None"
-        labels = ", ".join(["default", "none", *(item.name for item in prefs.options)])
+        selected = ", ".join(item.name for item in prefs.effective.restrictions) if prefs.effective else "None"
+        labels = "default, none"
         return sd.Response(
             text_node(tr(t"title-baseline-choices = Current baseline: {selected}. Choose one of: {labels}.")),
             audience="personal",

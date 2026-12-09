@@ -30360,7 +30360,7 @@
       },
       "post": {
         "summary": "SetTitleBaseline",
-        "description": "Save the selection for this browser account. Null follows the default, zero disables it.",
+        "description": "Save the selection for this browser account. Null follows the default, an empty array disables it.",
         "operationId": "title_baseline_set",
         "parameters": [
           {
@@ -42470,7 +42470,10 @@
           "selection": {
             "oneOf": [
               {
-                "type": "integer"
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
               },
               {
                 "type": "null"
@@ -42478,7 +42481,10 @@
             ]
           },
           "default": {
-            "type": "integer"
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
           }
         },
         "type": "object",
@@ -57583,7 +57589,10 @@
             "type": "boolean"
           },
           "title_baseline": {
-            "type": "integer",
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
             "x-squid-group": "builds"
           },
           "welcome_forward_chance": {
@@ -57697,7 +57706,10 @@
           "title_baseline": {
             "oneOf": [
               {
-                "type": "integer"
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
               },
               {
                 "type": "null"
@@ -61053,7 +61065,10 @@
           "selection": {
             "oneOf": [
               {
-                "type": "integer"
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
               },
               {
                 "type": "null"

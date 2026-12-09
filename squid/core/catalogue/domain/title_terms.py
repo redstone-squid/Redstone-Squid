@@ -39,7 +39,7 @@ TITLE_TERMS = {
     "wiring": {
         "full deluxe": tr(t"catalogue-term-full-deluxe = Full Deluxe"),
         "minor dents only": tr(t"catalogue-term-minor-dents-only = Minor Dents Only"),
-        "slimeful": tr(t"catalogue-term-slimeful = Slimeful"),
+        "slime allowed": tr(t"catalogue-term-slime-allowed = Slime Allowed"),
         "weatherproof": tr(t"catalogue-term-weatherproof = Weatherproof"),
     },
     "animated": {

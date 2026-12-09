@@ -75,7 +75,7 @@ class CallerAuthenticationMiddleware(AbstractAuthenticationMiddleware):
                 async def load_shared() -> BaselinePreferences:
                     return await application.settings.baseline_preferences(shared=True)
 
-                if caller.title_baseline != 0:
+                if caller.title_baseline != ():
                     shared = await self._baselines.get("catalogue", load_shared)
                     display_baseline.set(shared.resolve(caller.title_baseline))
             else:

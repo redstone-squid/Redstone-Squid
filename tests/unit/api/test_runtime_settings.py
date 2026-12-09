@@ -25,6 +25,7 @@ from squid.core.pagination import Page
 from squid.core.settings.application.edits import RUNTIME_TARGET
 from squid.core.settings.domain.runtime import RuntimeSettings
 from tests.support.settings import RuntimeSettingsStub
+from tests.support.tags import assign_tags, official_tag
 from tests.unit.api.fakes import TEST_CONFIG, TEST_SYNERGY_SECRET, MockBuildQueries, build_app
 from tests.unit.api.test_search_routes import indexed_build
 
@@ -134,31 +135,31 @@ def test_missing_precondition_selects_latest_revision() -> None:
 
 def test_title_preference_only_changes_the_requested_catalogue_response(monkeypatch: pytest.MonkeyPatch) -> None:
     tag = BaselineRestriction(42, "No Glass", "Uses Glass", (), ("Door",))
-    shared = AsyncMock(return_value=BaselinePreferences((tag,), None, 42))
+    build = indexed_build()
+    assign_tags(build, official_tag("No Glass", "component", id=42))
+    shared = AsyncMock(return_value=BaselinePreferences((tag,), None, (42,)))
     monkeypatch.setattr(RuntimeSettingsStub, "baseline_preferences", shared)
     monkeypatch.setattr(
         MockBuildQueries,
         "list_summaries",
         # Titles take the request's baseline when summarized, so summarize per call.
         AsyncMock(
-            side_effect=lambda **_: Page(
-                items=(PublicBuildSummary.from_build(indexed_build()),), total=1, next=None, prev=None
-            )
+            side_effect=lambda **_: Page(items=(PublicBuildSummary.from_build(build),), total=1, next=None, prev=None)
         ),
     )
     web_auth = AsyncMock(spec=WebSessionService)
-    web_auth.authenticate.return_value = WebSessionIdentity("session", 1, Instant.now(), 0)
+    web_auth.authenticate.return_value = WebSessionIdentity("session", 1, Instant.now(), ())
     app, _ = build_app(web_auth=web_auth)
     with TestClient(app) as client:
 
         def title(response: Any) -> str:
             return response.json()["items"][0]["catalogue_name"]["inline"]
 
-        assert title(client.get("/v1/builds")) == "Uses Glass 2x2 Door"
+        assert title(client.get("/v1/builds")) == "2x2 Door"
         client.cookies.set("__Host-squid_session", "member")
         personal = client.get("/v1/builds")
-        assert title(personal) == "2x2 Door"
+        assert title(personal) == "No Glass 2x2 Door"
         assert personal.headers["Cache-Control"] == "no-store"
-        web_auth.authenticate.return_value = WebSessionIdentity("session", 1, Instant.now(), 999)
-        assert title(client.get("/v1/builds")) == "Uses Glass 2x2 Door"
+        web_auth.authenticate.return_value = WebSessionIdentity("session", 1, Instant.now(), (999,))
+        assert title(client.get("/v1/builds")) == "No Glass 2x2 Door"
         shared.assert_awaited_once_with(shared=True)

@@ -51,16 +51,14 @@ def document_hit(document: SearchDocument, score: float | None, *, holder_id: in
         if formatted:
             name = formatted.render()
         restriction_ids = data.get("restriction_ids")
-        if (
-            (baseline := display_baseline.get()) is not None
-            and isinstance(restriction_ids, list)
-            and baseline.applies(_string(data, "build_kind", ""))
-        ):
-            present = baseline.id in restriction_ids
-            if formatted:
-                name = baseline.render(formatted, present=present)
-            else:
-                name = baseline.display(name, present=present, criterion=criterion)
+        if (baseline := display_baseline.get()) is not None and isinstance(restriction_ids, list):
+            name = baseline.render(
+                formatted or name,
+                kind=_string(data, "build_kind", ""),
+                ids=restriction_ids,
+                record_category=True,
+                criterion=criterion,
+            )
         return RecordSearchHit(
             source_id=document.source_key,
             catalogue_name=name,
@@ -87,12 +85,14 @@ def document_hit(document: SearchDocument, score: float | None, *, holder_id: in
         if formatted:
             name = formatted.render()
         baseline = display_baseline.get()
-        if baseline is not None and baseline.applies(_string(data, "category", "")):
+        if baseline is not None:
             ids = data.get("restriction_ids")
-            present = (
-                baseline.id in ids if isinstance(ids, list) else baseline.name in _strings(data.get("restrictions"))
+            name = baseline.render(
+                formatted or name,
+                kind=_string(data, "category", ""),
+                ids=ids if isinstance(ids, list) else (),
+                labels=_strings(data.get("restrictions")),
             )
-            name = baseline.render(formatted, present=present) if formatted else baseline.display(name, present=present)
         return BuildSearchHit(
             source_id=document.source_key,
             catalogue_name=name,

@@ -3,7 +3,7 @@
 import pytest
 
 from squid.bot.catalogue.search.help import BUILD_EXAMPLES, RECORD_EXAMPLES, _entry, _reference, baseline_search_hint
-from squid.core.catalogue.domain.baseline import BaselineRestriction, display_baseline
+from squid.core.catalogue.domain.baseline import BaselineRestriction, TitleBaseline, display_baseline
 from squid.core.search.application import SearchQueryParser
 from squid.core.search.domain import SearchScope
 from squid_i18n import source_text
@@ -59,7 +59,7 @@ def test_title_search_help_uses_the_active_restriction() -> None:
     with display_baseline.set(None):
         assert baseline_search_hint() is None
     glass = BaselineRestriction(53, "No Glass", "Uses Glass", (), ("Door",))
-    with display_baseline.set(glass):
+    with display_baseline.set(TitleBaseline((glass,))):
         hint = baseline_search_hint()
         assert hint is not None
         message = source_text(hint, format="plain")

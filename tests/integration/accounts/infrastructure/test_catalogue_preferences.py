@@ -83,17 +83,17 @@ async def test_title_preference_survives_discord_link_and_shared_titles_follow_r
         """)
         )
 
-    await settings(actor=discord.effective).save_title_preference(tag_id)
+    await settings(actor=discord.effective).save_title_preference((tag_id, tag_id))
     option = (await settings(actor=discord.effective).baseline_preferences()).effective
     assert option is not None
-    assert option.opposite == "Glassful"
-    assert option.applies("door")
+    assert option.restrictions[0].opposite == "Glassful"
+    assert option.restrictions[0].applies("door")
     assert (await settings(actor=discord.effective).baseline_preferences(shared=True)).effective is None
     async with factory() as uow:
         account = await uow.accounts.get_or_create_identity(IdentityProvider.DISCORD, "12345")
         runtime = await uow.settings.runtime(RuntimeSettings(), for_update=True)
         before = RuntimeSettings.model_validate(runtime)
-        runtime.title_baseline = tag_id
+        runtime.title_baseline = (tag_id,)
         await uow.settings.record_runtime_change(account.id, before, RuntimeSettings.model_validate(runtime))
         await uow.commit()
     async with migrated_session_factory() as session:
@@ -102,9 +102,9 @@ async def test_title_preference_survives_discord_link_and_shared_titles_follow_r
         )
         assert queued.all() == [("1", "refresh")]
     browser = ActingContext.direct(UserActor(account_id=account.id))
-    assert (await settings(actor=browser.effective).baseline_preferences()).selection == tag_id
+    assert (await settings(actor=browser.effective).baseline_preferences()).selection == (tag_id,)
     assert (await settings(actor=guest.effective).baseline_preferences()).effective == option
-    await settings(actor=browser.effective).save_title_preference(0)
+    await settings(actor=browser.effective).save_title_preference(())
     linked = ActingContext.direct(UserActor(account_id=account.id, discord_user_id=12345))
     assert (await settings(actor=linked.effective).baseline_preferences()).effective is None
     assert await settings(actor=linked.effective).effective_baseline(shared=True) == option
@@ -112,5 +112,7 @@ async def test_title_preference_survives_discord_link_and_shared_titles_follow_r
     await settings(actor=linked.effective).save_title_preference(None)
     assert await settings(actor=browser.effective).effective_baseline() == option
     async with migrated_session_factory.begin() as session:
-        await session.execute(text("UPDATE accounts SET title_baseline = 987654321 WHERE id = :id"), {"id": account.id})
-    assert await settings(actor=browser.effective).effective_baseline() == option
+        await session.execute(
+            text("UPDATE accounts SET title_baseline = ARRAY[987654321] WHERE id = :id"), {"id": account.id}
+        )
+    assert await settings(actor=browser.effective).effective_baseline() is None

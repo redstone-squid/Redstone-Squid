@@ -46,7 +46,7 @@ class RuntimeSettings(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid", from_attributes=True)
 
-    title_baseline: Annotated[int, Field(ge=0, le=9223372036854775807), SettingGroup.BUILDS] = 0
+    title_baseline: Annotated[tuple[Annotated[int, _SNOWFLAKE], ...], SettingGroup.BUILDS] = ()
     welcome_forward_chance: Annotated[float, Field(ge=0, le=1), SettingGroup.WELCOME] = 0.1
     welcome_enabled: Annotated[bool, SettingGroup.WELCOME] = True
     redstoner_enabled: Annotated[bool, SettingGroup.REDSTONER] = True
@@ -67,6 +67,11 @@ class RuntimeSettings(BaseModel):
         726156829629087814,
         667401499554611210,
     )
+
+    @field_validator("title_baseline")
+    @classmethod
+    def _order_baseline(cls, value: tuple[int, ...]) -> tuple[int, ...]:
+        return tuple(sorted(set(value)))
 
     @field_validator("build_log_channel_ids")
     @classmethod

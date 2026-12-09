@@ -51,7 +51,7 @@ class Caller:
     cli_device_id: UUID | None = None
     cli_session_id: UUID | None = None
 
-    title_baseline: int | None = None
+    title_baseline: tuple[int, ...] | None = None
     browser_session_id: str | None = None
     browser_signed_in_at: Instant | None = None
     acting_context: ActingContext | None = None

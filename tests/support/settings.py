@@ -4,7 +4,7 @@ from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import replace
 from typing import override
 
-from squid.core.catalogue.domain.baseline import BaselinePreferences, BaselineRestriction
+from squid.core.catalogue.domain.baseline import BaselinePreferences, BaselineRestriction, TitleBaseline
 from squid.core.settings.application import SettingsService
 from squid.core.settings.domain.runtime import RuntimeSettings
 from squid.core.settings.models import RuntimeSetting, ServerSetting
@@ -19,10 +19,12 @@ class FakeSettingsRepository:
     async def baseline_options(self, ids: Collection[int] | None = None) -> tuple[BaselineRestriction, ...]:
         return ()
 
-    async def title_preference(self, account: int | None, discord: int | None) -> int | None:
+    async def title_preference(self, account: int | None, discord: int | None) -> tuple[int, ...] | None:
         return None
 
-    async def save_title_preference(self, account: int | None, discord: int | None, value: int | None) -> None:
+    async def save_title_preference(
+        self, account: int | None, discord: int | None, value: tuple[int, ...] | None
+    ) -> None:
         raise NotImplementedError
 
     async def runtime(self, defaults: RuntimeSettings, *, for_update: bool = False) -> RuntimeSetting:
@@ -84,7 +86,7 @@ class RuntimeSettingsStub(SettingsService):
         return BaselinePreferences((), None, self.value.title_baseline)
 
     @override
-    async def effective_baseline(self, *, shared: bool = False) -> BaselineRestriction | None:
+    async def effective_baseline(self, *, shared: bool = False) -> TitleBaseline | None:
         return (await self.baseline_preferences(shared=shared)).effective
 
     @override

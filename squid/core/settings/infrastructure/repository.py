@@ -58,14 +58,16 @@ class PostgresSettingsRepository:
             TagDefinition.value_type == "none",
             TagDefinition.moderation_status == "approved",
             TagDefinition.withdrawn.is_(False),
-            TagDefinition.opposite_names[1].is_not(None),
+        )
+        statement = statement.order_by(
+            TagDefinition.title_rank.nulls_last(), TagDefinition.display_name, TagDefinition.id
         )
         if ids is not None:
             statement = statement.where(TagDefinition.id.in_(ids)).options(
                 joinedload(TagDefinition.aliases), joinedload(TagDefinition.applicabilities)
             )
         else:
-            statement = statement.order_by(TagDefinition.display_name, TagDefinition.id).options(
+            statement = statement.options(
                 selectinload(TagDefinition.aliases), selectinload(TagDefinition.applicabilities)
             )
         rows = (await self._session().scalars(statement)).unique()
@@ -73,14 +75,14 @@ class PostgresSettingsRepository:
             BaselineRestriction(
                 row.id,
                 row.display_name,
-                row.opposite_names[0],
+                row.opposite_names[0] if row.opposite_names else f"{row.display_name} not required",
                 tuple(row.alias_names),
                 tuple(a.build_kind for a in row.applicabilities),
             )
             for row in rows
         )
 
-    async def title_preference(self, account: int | None, discord: int | None) -> int | None:
+    async def title_preference(self, account: int | None, discord: int | None) -> tuple[int, ...] | None:
         if account is not None:
             return await self._session().scalar(select(Account.title_baseline).where(Account.id == account))
         if discord is not None:
@@ -89,7 +91,9 @@ class PostgresSettingsRepository:
             )
         return None
 
-    async def save_title_preference(self, account: int | None, discord: int | None, value: int | None) -> None:
+    async def save_title_preference(
+        self, account: int | None, discord: int | None, value: tuple[int, ...] | None
+    ) -> None:
         session = self._session()
         if account is not None:
             await session.execute(update(Account).where(Account.id == account).values(title_baseline=value))

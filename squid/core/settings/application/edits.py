@@ -81,7 +81,9 @@ class RuntimeSettingsEdit(FieldCommand[SettingsEditUnitOfWork, RuntimeSetting, R
         if (
             after.title_baseline
             and after.title_baseline != before.title_baseline
-            and all(option.id != after.title_baseline for option in await uow.settings.baseline_options())
+            and set(after.title_baseline).difference(
+                option.id for option in await uow.settings.baseline_options(after.title_baseline)
+            )
         ):
             msg = "Choose an available baseline restriction."
             raise ValidationError(msg)

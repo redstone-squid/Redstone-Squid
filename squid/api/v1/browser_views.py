@@ -15,7 +15,7 @@ from squid.core.accounts.domain.profiles import PublicCreatorProfile
 from squid.core.auth.application.viewer import SessionCounts, SessionUser
 from squid.core.builds.domain.edit_policy import BuildEditMode
 from squid.core.builds.models import Build
-from squid.core.catalogue.domain.baseline import BaselineRestriction, display_baseline
+from squid.core.catalogue.domain.baseline import BaselineRestriction, baseline_search_option
 from squid.core.media.application.build_media import GalleryBuild, PublishedMediaItem
 from squid.core.notifications.domain import RecordSubscriptionFilter, SubscriptionKind, SubscriptionTarget, TagPredicate
 from squid.core.permissions.domain.catalogue import (
@@ -112,10 +112,10 @@ class BrowserViews:
                 permissions=(),
                 counts=SessionCounts(0, 0, 0, None),
                 signed_in_at=None,
-                title_baseline=display_baseline.get(),
+                title_baseline=baseline_search_option(),
             )
         user, counts, permissions = await self.application.viewer_queries.session()
-        return SessionSnapshot(user, permissions, counts, self.caller.browser_signed_in_at, display_baseline.get())
+        return SessionSnapshot(user, permissions, counts, self.caller.browser_signed_in_at, baseline_search_option())
 
     async def build(self, build: Build, request: Request) -> BuildDetail:
         """Assemble a build page; the caller must already have checked that the viewer can see `build`."""

@@ -501,7 +501,7 @@ OFFICIAL_TAGS = OfficialTags(
             record=RecordOperator.PRESENT,
             applies_to=("Door", "Entrance", "Extender", "Other", "Utility"),
             rules_anchor="/rules#2.1-piston-doors",
-            opposite=("Slimeful", "Uses Slime"),
+            opposite=("Slime Allowed",),
             aliases=(
                 "no slime",
                 "no slime block",

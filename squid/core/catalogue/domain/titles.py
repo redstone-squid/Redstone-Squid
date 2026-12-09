@@ -226,10 +226,10 @@ class FormattedTitle:
             )
         return cls(tuple(heading), tuple(subtitle))
 
-    def render(self, *, opposite: str = "", omit_criterion: bool = False) -> CatalogueName:
+    def render(self, *, opposites: tuple[str, ...] = (), omit_criterion: bool = False) -> CatalogueName:
         """Render the classified terms for the current reader."""
         if current_localization().locale in (None, "en"):
-            return self._english_name(opposite=opposite, omit_criterion=omit_criterion)
+            return self._english_name(opposite=" ".join(opposites), omit_criterion=omit_criterion)
         sections: dict[TitleSection, str] = {}
         has_eligibility = any(item.section is TitleSection.ELIGIBILITY for item in self.subtitle_tokens)
         for token in (*self.title_tokens, *self.subtitle_tokens):
@@ -267,7 +267,7 @@ class FormattedTitle:
             left, right = eligibility, misc
             misc = tr(t"catalogue-title-qualifier-join = {left}; {right}").resolve() if right else left
         notes = tr(t"catalogue-title-notes = ({misc})").resolve() if misc else ""
-        opposite = TitleToken(opposite, TitleSection.WIRING).label() if opposite else ""
+        opposite = " ".join(TitleToken(term, TitleSection.WIRING).label() for term in opposites)
 
         def line(components: str, notes: str) -> str:
             value = tr(t"catalogue-title-inline = {criterion} {opposite} {components} {category} {notes}").resolve()
@@ -281,14 +281,14 @@ class FormattedTitle:
         )
         return CatalogueName(FormalHeading(line("", ""), second or None), line(components, notes))
 
-    def without_restriction(self, labels: set[str], *, tag_id: int | None = None) -> FormattedTitle:
+    def without_restrictions(self, ids: set[int], labels: set[str]) -> FormattedTitle:
         sections = {TitleSection.WIRING, TitleSection.ANIMATED, TitleSection.EXPANSION, *_SUBTITLE_SECTIONS}
 
         def keep(token: TitleToken) -> bool:
             if token.section not in sections:
                 return True
-            if tag_id is not None and token.tag_id is not None:
-                return token.tag_id != tag_id
+            if token.tag_id is not None:
+                return token.tag_id not in ids
             return token.value.casefold() not in labels
 
         return FormattedTitle(

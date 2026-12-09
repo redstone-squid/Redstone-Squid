@@ -1,8 +1,10 @@
 """Viewer-specific wording for catalogue headings."""
 
 import re
+from collections.abc import Collection
 from contextvars import ContextVar
 from dataclasses import dataclass
+from functools import cached_property
 
 from squid.core.catalogue.domain.titles import CatalogueName, FormalHeading, FormattedTitle, criterion_term
 
@@ -17,12 +19,6 @@ class BaselineRestriction:
 
     def applies(self, kind: str) -> bool:
         return any(item.casefold() == kind.casefold() for item in self.kinds)
-
-    def render(self, title: FormattedTitle, *, present: bool, omit_criterion: bool = False) -> CatalogueName:
-        if present:
-            labels = {label.casefold() for label in (self.name, *self.aliases)}
-            return title.without_restriction(labels, tag_id=self.id).render(omit_criterion=omit_criterion)
-        return title.render(opposite=self.opposite, omit_criterion=omit_criterion)
 
     def display(self, name: CatalogueName, *, present: bool, criterion: str = "") -> CatalogueName:
         """Adapt a stored heading whose restriction terms precede the miscellaneous terms."""
@@ -51,26 +47,73 @@ class BaselineRestriction:
 
 
 @dataclass(frozen=True, slots=True)
+class TitleBaseline:
+    restrictions: tuple[BaselineRestriction, ...]
+
+    def render(
+        self,
+        title: FormattedTitle | CatalogueName,
+        *,
+        kind: str,
+        ids: Collection[int] = (),
+        labels: Collection[str] = (),
+        record_category: bool = False,
+        criterion: str = "",
+        omit_criterion: bool = False,
+    ) -> CatalogueName:
+        """A category defines allowed restrictions exhaustively. An untagged build does not."""
+        missing = []
+        omit_ids: set[int] = set()
+        omit_labels: set[str] = set()
+        for option in self.restrictions:
+            if not option.applies(kind):
+                continue
+            names = {name.casefold() for name in (option.name, *option.aliases)}
+            if (
+                (isinstance(title, FormattedTitle) and not record_category)
+                or option.id in ids
+                or any(label.casefold() in names for label in labels)
+            ):
+                if isinstance(title, FormattedTitle):
+                    omit_ids.add(option.id)
+                    omit_labels.update(names)
+                else:
+                    title = option.display(title, present=True, criterion=criterion)
+            elif record_category:
+                missing.append(option)
+        if isinstance(title, FormattedTitle):
+            if omit_ids:
+                title = title.without_restrictions(omit_ids, omit_labels)
+            return title.render(opposites=tuple(item.opposite for item in missing), omit_criterion=omit_criterion)
+        for option in reversed(missing):
+            title = option.display(title, present=False, criterion=criterion)
+        return title
+
+
+@dataclass(frozen=True)
 class BaselinePreferences:
     options: tuple[BaselineRestriction, ...]
-    selection: int | None
-    default: int
+    selection: tuple[int, ...] | None
+    default: tuple[int, ...]
 
     @property
-    def effective(self) -> BaselineRestriction | None:
+    def effective(self) -> TitleBaseline | None:
         return self.resolve(self.selection)
 
-    def resolve(self, selection: int | None) -> BaselineRestriction | None:
-        """Fall back to the catalogue default when a saved restriction has retired."""
-        if selection == 0:
-            return None
-        default = None
-        for option in self.options:
-            if option.id == selection:
-                return option
-            if option.id == self.default:
-                default = option
-        return default
+    @cached_property
+    def _by_id(self) -> dict[int, tuple[int, BaselineRestriction]]:
+        return {option.id: (rank, option) for rank, option in enumerate(self.options)}
+
+    def resolve(self, selection: tuple[int, ...] | None) -> TitleBaseline | None:
+        ids = set(self.default if selection is None else selection)
+        restrictions = tuple(option for _, option in sorted(self._by_id[id_] for id_ in ids if id_ in self._by_id))
+        return TitleBaseline(restrictions) if restrictions else None
 
 
-display_baseline: ContextVar[BaselineRestriction | None] = ContextVar("display_baseline", default=None)
+def baseline_search_option() -> BaselineRestriction | None:
+    """The existing search hint describes a single implied restriction."""
+    baseline = display_baseline.get()
+    return baseline.restrictions[0] if baseline and len(baseline.restrictions) == 1 else None
+
+
+display_baseline: ContextVar[TitleBaseline | None] = ContextVar("display_baseline", default=None)

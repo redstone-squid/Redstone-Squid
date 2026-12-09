@@ -77,7 +77,7 @@ SECTIONS = (
             "public_account_id": "id",
             "created_at": "timestamp",
             "discord_build_indexing_enabled": "boolean",
-            "title_baseline": "integer?",
+            "title_baseline": "integer[]?",
             "privacy_notice_version": "string?",
             "privacy_notice_acknowledged_at": "timestamp?",
         },

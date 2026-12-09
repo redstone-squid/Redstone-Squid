@@ -30,7 +30,7 @@ from squid.api.v1.schemas.search import (
     search_node,
 )
 from squid.core.builds.application import BuildQueryService, PublicBuildSummary
-from squid.core.catalogue.domain.baseline import display_baseline
+from squid.core.catalogue.domain.baseline import baseline_search_option
 from squid.core.errors import DataIntegrityError, ValidationError
 from squid.core.exports import ExportFormat
 from squid.core.pagination import InvalidPageCursorError
@@ -242,7 +242,7 @@ async def search(
             for field, values in bins.items()
         }
     return SearchResultPage(
-        title_baseline=display_baseline.get(),
+        title_baseline=baseline_search_option(),
         distributions=histograms,
         items=items,
         total=result.total,

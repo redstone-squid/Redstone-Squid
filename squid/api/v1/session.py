@@ -114,7 +114,7 @@ async def title_baseline(caller: CurrentCaller, application: Application) -> Bas
 
 @dataclass(frozen=True)
 class TitleBaselineChoice:
-    selection: int | None
+    selection: tuple[int, ...] | None
 
 
 @post(
@@ -132,7 +132,7 @@ async def set_title_baseline(
     *,
     _reservation: NamedDependency[SkipValidation[None]],
 ) -> TitleBaselineChoice:
-    """Save the selection for this browser account. Null follows the default, zero disables it."""
+    """Save the selection for this browser account. Null follows the default, an empty array disables it."""
     caller.browser_binding()
     await application.settings.save_title_preference(data.selection)
     return data

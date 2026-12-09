@@ -4,7 +4,7 @@ from collections.abc import Collection, Iterable, Mapping, Sequence
 from typing import cast
 
 from squid.core.actors import Actor, UserActor
-from squid.core.catalogue.domain.baseline import BaselinePreferences, BaselineRestriction
+from squid.core.catalogue.domain.baseline import BaselinePreferences, TitleBaseline
 from squid.core.errors import ValidationError
 from squid.core.permissions.application.services import PermissionService
 from squid.core.permissions.domain.catalogue import SETTINGS_RUNTIME_EDIT, SETTINGS_RUNTIME_VIEW
@@ -47,8 +47,8 @@ class SettingsService:
             await uow.commit()
             return result
 
-    async def effective_baseline(self, *, shared: bool = False) -> BaselineRestriction | None:
-        """Resolve the title baseline for display, including fallback from a retired preference."""
+    async def effective_baseline(self, *, shared: bool = False) -> TitleBaseline | None:
+        """Resolve the title baseline for display, ignoring retired restrictions."""
         return (await self._baseline_preferences(shared, all_options=False)).effective
 
     async def baseline_preferences(self, *, shared: bool = False) -> BaselinePreferences:
@@ -63,19 +63,21 @@ class SettingsService:
             if all_options:
                 options = await uow.settings.baseline_options()
             else:
-                ids = {i for i in (selection, runtime.title_baseline) if i}
-                options = await uow.settings.baseline_options(ids) if selection != 0 and ids else ()
-            if selection and all(option.id != selection for option in options):
-                selection = None
+                ids = runtime.title_baseline if selection is None else selection
+                options = await uow.settings.baseline_options(ids) if ids else ()
             result = BaselinePreferences(options, selection, runtime.title_baseline)
             await uow.commit()
             return result
 
-    async def save_title_preference(self, selection: int | None) -> None:
+    async def save_title_preference(self, selection: tuple[int, ...] | None) -> None:
         actor = self._actor.require_user()
         async with self._uow_factory() as uow:
-            if selection not in (None, 0) and all(
-                option.id != selection for option in await uow.settings.baseline_options()
+            if selection is not None:
+                selection = tuple(sorted(set(selection)))
+            if selection and (
+                selection[0] <= 0
+                or selection[-1] > 2**63 - 1
+                or set(selection).difference(option.id for option in await uow.settings.baseline_options(selection))
             ):
                 msg = "Choose an available baseline restriction."
                 raise ValidationError(msg)

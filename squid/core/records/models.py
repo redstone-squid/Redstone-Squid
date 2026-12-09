@@ -189,9 +189,13 @@ class RecordDefinition(Base, kw_only=True):
             title = FormattedTitle.from_parts(self.title_parts)
             if omit_size:
                 title = title.without_size()
-            if identity and baseline and baseline.applies(identity.kind):
+            if identity and baseline:
                 return baseline.render(
-                    title, present=baseline.id in identity.restriction_ids, omit_criterion=omit_criterion
+                    title,
+                    kind=identity.kind,
+                    ids=identity.restriction_ids,
+                    record_category=True,
+                    omit_criterion=omit_criterion,
                 )
             return title.render(omit_criterion=omit_criterion)
         name = identity.display_name(self.source_name, criterion) if identity else self.source_name

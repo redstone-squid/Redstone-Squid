@@ -1633,7 +1633,7 @@ bot-ui-you-can-t-do-that-right-now = You can't do that right now.
 # squid/bot/chrome.py:268
 bot-ui-you-chose = You chose { $label }.
 
-# squid/bot/accounts/cog.py:158
+# squid/bot/accounts/cog.py:156
 bot-verify-doesn-t-have-a-creator-page = { $user } doesn't have a creator page.
 
 # squid/bot/accounts/creator_page.py:70
@@ -2428,7 +2428,7 @@ catalogue-term-shutter = Shutter
 catalogue-term-skydoor = Skydoor
 
 # squid/core/catalogue/domain/title_terms.py:42
-catalogue-term-slimeful = Slimeful
+catalogue-term-slime-allowed = Slime Allowed
 
 # squid/core/catalogue/domain/title_terms.py:52
 catalogue-term-spiral = Spiral
@@ -2604,10 +2604,10 @@ command-access-user-help = Start with this member selected.
 # squid/bot/permissions_cog.py:51
 command-access-user-name = user
 
-# squid/bot/accounts/cog.py:74
+# squid/bot/accounts/cog.py:72
 command-account-help = Manage your account, credits, and notifications
 
-# squid/bot/accounts/cog.py:73
+# squid/bot/accounts/cog.py:71
 command-account-name = account
 
 # squid/bot/admin_cog.py:86
@@ -2772,19 +2772,19 @@ command-connection-help = Inspect the bot's gateway connection and recent reconn
 # squid/bot/diagnostics/cog.py:25
 command-connection-name = connection
 
-# squid/bot/accounts/cog.py:82
+# squid/bot/accounts/cog.py:80
 command-creator-help = Show a creator's public page
 
-# squid/bot/accounts/cog.py:81
+# squid/bot/accounts/cog.py:79
 command-creator-name = creator
 
-# squid/bot/accounts/cog.py:86
+# squid/bot/accounts/cog.py:84
 command-creator-name-help = A credited name, or a Discord mention or user ID
 
-# squid/bot/accounts/cog.py:85
+# squid/bot/accounts/cog.py:83
 command-creator-name-name = name
 
-# squid/bot/accounts/cog.py:118
+# squid/bot/accounts/cog.py:116
 command-creator-page-context = Creator Page
 
 # squid/bot/chrome.py:174
@@ -3067,7 +3067,7 @@ command-tags-name = tags
 command-title-baseline = title-baseline
 
 # squid/bot/accounts/cog.py:41
-command-title-baseline-choice-help = default, none, or a restriction name. Leave empty to list them.
+command-title-baseline-choice-help = default or none. Leave empty to show your preference.
 
 # squid/bot/accounts/cog.py:40
 command-title-baseline-choice-name = choice
@@ -3283,7 +3283,7 @@ creator-page-builds = Builds
 # squid/bot/accounts/creator_page.py:85
 creator-page-credited-as = Select a name to see the builds credited to it.
 
-# squid/bot/accounts/cog.py:102, squid/bot/accounts/creator_page.py:57
+# squid/bot/accounts/cog.py:100, squid/bot/accounts/creator_page.py:57
 creator-page-fallback-name = Creator
 
 # squid/bot/submission/ui/credits.py:111, squid/bot/submission/ui/credits.py:151
@@ -7271,10 +7271,10 @@ tags-workspace-heading = Tags
 # squid/bot/tags_view.py:200
 tags-workspace-help = Browse the tag library and propose new tags. To tag one of your builds, open the build and choose **Edit**.
 
-# squid/bot/accounts/cog.py:68
+# squid/bot/accounts/cog.py:66
 title-baseline-choices = Current baseline: { $selected }. Choose one of: { $labels }.
 
-# squid/bot/accounts/cog.py:59
+# squid/bot/accounts/cog.py:57
 title-baseline-saved = Saved. Your preference applies in DMs and when you choose private in /search or /build browse.
 
 # squid/bot/chrome.py:296

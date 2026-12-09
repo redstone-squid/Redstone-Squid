@@ -8,7 +8,7 @@ import squid_ui.ext.discord as sd
 import squid_ui_widgets as sp
 from squid.bot.ui import tr
 from squid.core.builds.domain import BuildCategory
-from squid.core.catalogue.domain.baseline import display_baseline
+from squid.core.catalogue.domain.baseline import baseline_search_option
 from squid.core.records.domain import BuildKind, RecordCriterion, RecordVersionShortcut
 from squid.core.search.application.completion import render_value
 from squid_i18n import md_tr
@@ -40,7 +40,7 @@ RECORD_EXAMPLES = (
 
 
 def baseline_search_hint() -> Text | None:
-    baseline = display_baseline.get()
+    baseline = baseline_search_option()
     if baseline is None:
         return None
     name, opposite = baseline.name, baseline.opposite

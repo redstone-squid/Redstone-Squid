@@ -254,7 +254,7 @@ class Admin[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
                 return text_node("Unknown runtime setting. Run runtime-settings to list available names.")
             if setting == "title_baseline":
                 prefs = await service.baseline_preferences(shared=True)
-                rows = [f"Current value: {settings.title_baseline} (revision {current_revision})", "0 · No baseline"]
+                rows = [f"Current value: {settings.title_baseline} (revision {current_revision})", "[] · No baseline"]
                 rows.extend(f"{tag.id} · {tag.name}" for tag in prefs.options)
                 return text_node("\n".join(rows))
             schema = type(settings).model_json_schema()["properties"][setting]

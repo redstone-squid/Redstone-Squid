@@ -5407,7 +5407,7 @@
       }
     ],
     "locations": [
-      "squid/bot/accounts/cog.py:158"
+      "squid/bot/accounts/cog.py:156"
     ]
   },
   "bot-verify-hidden-creator-page": {
@@ -7995,8 +7995,8 @@
       "squid/core/catalogue/domain/title_terms.py:33"
     ]
   },
-  "catalogue-term-slimeful": {
-    "fingerprint": "4fa0498775bd30b8e5609226667829a081f39a777f20636f7fc7de387f748a59",
+  "catalogue-term-slime-allowed": {
+    "fingerprint": "5cfa7da59b89c3cd1a1337289bb8319db1644b5d8d8463920235a53d45c833d3",
     "attributes": [],
     "has_value": true,
     "arguments": [],
@@ -8718,7 +8718,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/accounts/cog.py:74"
+      "squid/bot/accounts/cog.py:72"
     ]
   },
   "command-account-name": {
@@ -8727,7 +8727,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/accounts/cog.py:73"
+      "squid/bot/accounts/cog.py:71"
     ]
   },
   "command-archive-message-name": {
@@ -9224,7 +9224,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/accounts/cog.py:82"
+      "squid/bot/accounts/cog.py:80"
     ]
   },
   "command-creator-name": {
@@ -9233,7 +9233,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/accounts/cog.py:81"
+      "squid/bot/accounts/cog.py:79"
     ]
   },
   "command-creator-name-help": {
@@ -9242,7 +9242,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/accounts/cog.py:86"
+      "squid/bot/accounts/cog.py:84"
     ]
   },
   "command-creator-name-name": {
@@ -9251,7 +9251,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/accounts/cog.py:85"
+      "squid/bot/accounts/cog.py:83"
     ]
   },
   "command-creator-page-context": {
@@ -9260,7 +9260,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/accounts/cog.py:118"
+      "squid/bot/accounts/cog.py:116"
     ]
   },
   "command-dev-help": {
@@ -10103,7 +10103,7 @@
     ]
   },
   "command-title-baseline-choice-help": {
-    "fingerprint": "75be952bb1a19f2f472390f72f2b8ae6f25d7e39f3e1aa095cc07d34f920fa7d",
+    "fingerprint": "eb1d6b5ce110a464030d68f26702d398543e109efd000d06368d5aec0f27a209",
     "attributes": [],
     "has_value": true,
     "arguments": [],
@@ -10837,7 +10837,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/accounts/cog.py:102",
+      "squid/bot/accounts/cog.py:100",
       "squid/bot/accounts/creator_page.py:57"
     ]
   },
@@ -24322,7 +24322,7 @@
       }
     ],
     "locations": [
-      "squid/bot/accounts/cog.py:68"
+      "squid/bot/accounts/cog.py:66"
     ]
   },
   "title-baseline-saved": {
@@ -24331,7 +24331,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/accounts/cog.py:59"
+      "squid/bot/accounts/cog.py:57"
     ]
   },
   "ui-chrome-approve": {

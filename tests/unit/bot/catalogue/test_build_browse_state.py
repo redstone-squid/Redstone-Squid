@@ -28,7 +28,7 @@ from squid.core.builds.application import BuildListSort, BuildQueryService
 from squid.core.builds.application.queries import ListedBuild, PublicBuildSummary
 from squid.core.builds.domain import BuildStatus, Credit, CreditRole
 from squid.core.builds.models import Build, Door
-from squid.core.catalogue.domain.baseline import BaselineRestriction, display_baseline
+from squid.core.catalogue.domain.baseline import BaselineRestriction, TitleBaseline, display_baseline
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.messages.domain import MessageRef
 from squid.core.pagination import Page, PageAnchor, PageCursor, PageSelector
@@ -1715,7 +1715,7 @@ async def test_catalogue_reopens_with_field_filters_and_sort() -> None:
 
 async def test_search_results_explain_the_preference_on_the_visible_screen() -> None:
     baseline = BaselineRestriction(42, "No Glass", "Uses Glass", (), ("Door",))
-    with display_baseline.set(baseline):
+    with display_baseline.set(TitleBaseline((baseline,))):
         screen = _screen(initial_id=None)
         async with stage(screen, owner=object(), config=sd.Config(defaults=HOST_DEFAULTS)) as ui:
             with display_baseline.set(None):

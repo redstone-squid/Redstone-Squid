@@ -56,7 +56,9 @@ class RuntimeSetting(Revisioned, Base):
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
-    title_baseline: Mapped[int] = mapped_column(BigInteger, nullable=False, server_default=text("0"))
+    title_baseline: Mapped[tuple[int, ...]] = mapped_column(
+        ARRAY(BigInteger, as_tuple=True), nullable=False, server_default=text("'{}'")
+    )
     welcome_forward_chance: Mapped[float] = mapped_column(Float, nullable=False)
     welcome_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False)
     redstoner_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False)
@@ -81,7 +83,7 @@ class DiscordTitlePreference(Base):
 
     __tablename__ = "discord_title_preferences"
     discord_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=False)
-    title_baseline: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    title_baseline: Mapped[tuple[int, ...]] = mapped_column(ARRAY(BigInteger, as_tuple=True), nullable=False)
 
 
 class RuntimeSettingChange(Base):
