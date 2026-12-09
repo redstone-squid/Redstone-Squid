@@ -405,7 +405,7 @@ class PostgresRecordQueries:
             filters.statuses
             or filters.tag_ids
             or filters.tag_slugs
-            or filters.any_pattern_slugs
+            or filters.pattern_slugs
             or filters.creator_name_ids
         ):
             revision = await self.publication_marker()
