@@ -503,9 +503,6 @@ jobs:
       - name: Install the project
         run: uv sync --locked --dev
 
-      - name: Validate Fluent catalogs
-        run: uv run --locked squid-i18n check
-
       - name: Run unit and architecture tests
         env:
           HYPOTHESIS_PROFILE: ci

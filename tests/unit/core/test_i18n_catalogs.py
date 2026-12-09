@@ -1,13 +1,15 @@
 """Shipped catalogs are validated from source declarations, without build artifacts."""
 
+import subprocess
 from pathlib import Path
 
 from squid_i18n.catalogs import collect
-from squid_i18n.cli import run
 
 
 def test_generated_catalogs_match_declarations_and_translations_are_reviewed() -> None:
-    assert run("check", Path(".")) == []
+    result = subprocess.run(["squid-i18n", "check"], capture_output=True, text=True, check=False)
+    assert result.returncode == 0, result.stderr
+    assert not result.stdout.strip(), result.stdout
 
 
 def test_ui_frameworks_do_not_declare_translations() -> None:
