@@ -131,7 +131,7 @@ class RangePublicationService:
         return Page(items, page.total, page.next, page.prev)
 
     async def _holders(self, build_ids: Sequence[int]) -> tuple[RecordHolderSummary, ...]:
-        builds = await self._builds.get_public_summaries(build_ids) if build_ids else ()
+        builds = await self._builds.get_public_summaries(build_ids, include_record_counts=False) if build_ids else ()
         return tuple(RecordHolderSummary.from_build(build) for build in builds)
 
     async def register(self, query: DoorRangeQuery) -> int:

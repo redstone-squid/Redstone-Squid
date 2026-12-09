@@ -163,7 +163,10 @@ class SearchService:
         holder_ids = tuple(dict.fromkeys(id for record in records for id in record.holder_build_ids))
         if not holder_ids:
             return hits
-        builds = {build.id: build for build in await self._builds.get_public_summaries(holder_ids)}
+        builds = {
+            build.id: build
+            for build in await self._builds.get_public_summaries(holder_ids, include_record_counts=False)
+        }
 
         def summarize(record: RecordSearchHit) -> RecordSearchHit:
             holders = tuple(

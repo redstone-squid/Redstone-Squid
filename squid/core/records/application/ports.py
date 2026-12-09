@@ -103,14 +103,12 @@ class RecordCandidateRepository(Protocol):
 class PublicBuildSummaryReader(Protocol):
     """Load only build fields approved for public record details."""
 
-    async def get_public_summaries(self, build_ids: Sequence[int]) -> Sequence[PublicBuildSummary]: ...
-
-
-class RecordBuildReader(PublicBuildSummaryReader, Protocol):
     async def get_public_summaries(
         self, build_ids: Sequence[int], *, include_record_counts: bool = True
     ) -> Sequence[PublicBuildSummary]: ...
 
+
+class RecordBuildReader(PublicBuildSummaryReader, Protocol):
     async def get_public_mentions(self, build_ids: Sequence[int]) -> Sequence[PublicBuildMention]: ...
 
 
