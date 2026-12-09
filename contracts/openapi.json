@@ -40979,6 +40979,109 @@
         }
       }
     },
+    "/v1/tags/illustrations/{pattern}/{door_state}": {
+      "get": {
+        "tags": [
+          "tags"
+        ],
+        "summary": "IllustrationImage",
+        "description": "Return one state of a reference pattern as a PNG.",
+        "operationId": "tags_illustration",
+        "parameters": [
+          {
+            "name": "pattern",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "deprecated": false
+          },
+          {
+            "name": "door_state",
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "closed",
+                "open"
+              ]
+            },
+            "required": true,
+            "deprecated": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Additional response",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          }
+        },
+        "deprecated": false,
+        "security": [
+          {}
+        ],
+        "x-squid-cli": {
+          "classification": "transport-only"
+        }
+      }
+    },
     "/v1/tags/{tag_id}": {
       "get": {
         "tags": [
@@ -55900,6 +56003,54 @@
         ],
         "title": "PaperChallengeExchangeRequest"
       },
+      "PatternExample": {
+        "properties": {
+          "build_id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "preview": {
+            "$ref": "#/components/schemas/PublicBuildPreview"
+          }
+        },
+        "type": "object",
+        "required": [
+          "build_id",
+          "name",
+          "preview"
+        ],
+        "title": "PatternExample"
+      },
+      "PatternGroup": {
+        "type": "string",
+        "enum": [
+          "door_block_arrangement",
+          "door_block_composition",
+          "hallway_arrangement",
+          "hallway_composition",
+          "modifier"
+        ],
+        "title": "PatternGroup",
+        "description": "Pattern sections in door rules order."
+      },
+      "PatternIllustration": {
+        "properties": {
+          "closed": {
+            "type": "string"
+          },
+          "open": {
+            "type": "string"
+          }
+        },
+        "type": "object",
+        "required": [
+          "closed",
+          "open"
+        ],
+        "title": "PatternIllustration"
+      },
       "PatternMatch": {
         "properties": {
           "arrangement": {
@@ -59785,6 +59936,26 @@
           "timed_out"
         ],
         "title": "RegionAnalysisStatus"
+      },
+      "RelatedTag": {
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "slug"
+        ],
+        "title": "RelatedTag"
       },
       "ReleaseRange": {
         "properties": {
@@ -63686,6 +63857,22 @@
           "value_type": {
             "$ref": "#/components/schemas/TagValueType"
           },
+          "group": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PatternGroup"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "applies_to": {
+            "items": {
+              "$ref": "#/components/schemas/BuildCategory"
+            },
+            "type": "array"
+          },
           "restriction_type": {
             "oneOf": [
               {
@@ -63757,7 +63944,39 @@
           },
           "record_count": {
             "type": "integer",
-            "description": "Current all-time records whose title has exactly this tag. Unlike the records list's tag filter, a tag does not count records that have only its subtypes."
+            "description": "Current all-time records matching this tag or a subtype."
+          },
+          "illustration": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PatternIllustration"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "example": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PatternExample"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "broader": {
+            "items": {
+              "$ref": "#/components/schemas/RelatedTag"
+            },
+            "type": "array"
+          },
+          "narrower": {
+            "items": {
+              "$ref": "#/components/schemas/RelatedTag"
+            },
+            "type": "array"
           },
           "opposite_names": {
             "items": {
@@ -63793,16 +64012,20 @@
         "type": "object",
         "required": [
           "aliases",
+          "applies_to",
           "authority",
+          "broader",
           "build_count",
           "canonical_unit",
           "description",
           "display_unit",
           "edition",
+          "group",
           "id",
           "key",
           "kind",
           "name",
+          "narrower",
           "numeric_step",
           "opposite_names",
           "query_name",
@@ -63836,7 +64059,8 @@
         "type": "string",
         "enum": [
           "id",
-          "display"
+          "display",
+          "rules"
         ],
         "title": "TagListSort",
         "default": "display"
@@ -64063,6 +64287,22 @@
           "value_type": {
             "$ref": "#/components/schemas/TagValueType"
           },
+          "group": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PatternGroup"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "applies_to": {
+            "items": {
+              "$ref": "#/components/schemas/BuildCategory"
+            },
+            "type": "array"
+          },
           "restriction_type": {
             "oneOf": [
               {
@@ -64134,18 +64374,47 @@
           },
           "record_count": {
             "type": "integer",
-            "description": "Current all-time records whose title has exactly this tag. Unlike the records list's tag filter, a tag does not count records that have only its subtypes."
+            "description": "Current all-time records matching this tag or a subtype."
+          },
+          "illustration": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PatternIllustration"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "example": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PatternExample"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "broader": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
           }
         },
         "type": "object",
         "required": [
           "aliases",
+          "applies_to",
           "authority",
+          "broader",
           "build_count",
           "canonical_unit",
           "description",
           "display_unit",
           "edition",
+          "group",
           "id",
           "key",
           "kind",

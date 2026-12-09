@@ -3152,6 +3152,30 @@ export type PaperChallengeExchangeRequest = {
 };
 
 /**
+ * PatternExample
+ */
+export type PatternExample = {
+    build_id: number;
+    name: string;
+    preview: PublicBuildPreview;
+};
+
+/**
+ * PatternGroup
+ *
+ * Pattern sections in door rules order.
+ */
+export type PatternGroup = 'door_block_arrangement' | 'door_block_composition' | 'hallway_arrangement' | 'hallway_composition' | 'modifier';
+
+/**
+ * PatternIllustration
+ */
+export type PatternIllustration = {
+    closed: string;
+    open: string;
+};
+
+/**
  * PatternMatch
  */
 export type PatternMatch = {
@@ -4170,6 +4194,15 @@ export type RecordViewer = {
  * RegionAnalysisStatus
  */
 export type RegionAnalysisStatus = 'exact' | 'unsupported' | 'limit_exceeded' | 'timed_out';
+
+/**
+ * RelatedTag
+ */
+export type RelatedTag = {
+    id: number;
+    slug: string;
+    name: string;
+};
 
 /**
  * ReleaseRange
@@ -5257,6 +5290,8 @@ export type TagDetail = {
     authority: TagAuthority;
     kind: TagSemanticKind;
     value_type: TagValueType;
+    group: PatternGroup | null;
+    applies_to: Array<BuildCategory>;
     restriction_type: string | null;
     record_operator: RecordOperator | null;
     canonical_unit: string | null;
@@ -5266,9 +5301,13 @@ export type TagDetail = {
     description: string | null;
     build_count: number;
     /**
-     * Current all-time records whose title has exactly this tag. Unlike the records list's tag filter, a tag does not count records that have only its subtypes.
+     * Current all-time records matching this tag or a subtype.
      */
     record_count: number;
+    illustration?: PatternIllustration | null;
+    example?: PatternExample | null;
+    broader: Array<RelatedTag>;
+    narrower: Array<RelatedTag>;
     /**
      * Names for the absence of this tag, preferred title wording first.
      */
@@ -5289,7 +5328,7 @@ export type TagEditResponse = {
 /**
  * TagListSort
  */
-export type TagListSort = 'id' | 'display';
+export type TagListSort = 'id' | 'display' | 'rules';
 
 /**
  * TagModerationStatus
@@ -5359,6 +5398,8 @@ export type TagSummary = {
     authority: TagAuthority;
     kind: TagSemanticKind;
     value_type: TagValueType;
+    group: PatternGroup | null;
+    applies_to: Array<BuildCategory>;
     restriction_type: string | null;
     record_operator: RecordOperator | null;
     canonical_unit: string | null;
@@ -5368,9 +5409,12 @@ export type TagSummary = {
     description: string | null;
     build_count: number;
     /**
-     * Current all-time records whose title has exactly this tag. Unlike the records list's tag filter, a tag does not count records that have only its subtypes.
+     * Current all-time records matching this tag or a subtype.
      */
     record_count: number;
+    illustration?: PatternIllustration | null;
+    example?: PatternExample | null;
+    broader: Array<number>;
 };
 
 /**
@@ -17439,6 +17483,42 @@ export type TagsListResponses = {
 };
 
 export type TagsListResponse = TagsListResponses[keyof TagsListResponses];
+
+export type TagsIllustrationData = {
+    body?: never;
+    path: {
+        pattern: string;
+        door_state: 'closed' | 'open';
+    };
+    query?: never;
+    url: '/v1/tags/illustrations/{pattern}/{door_state}';
+};
+
+export type TagsIllustrationErrors = {
+    /**
+     * Not Found
+     */
+    404: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+};
+
+export type TagsIllustrationError = TagsIllustrationErrors[keyof TagsIllustrationErrors];
+
+export type TagsIllustrationResponses = {
+    /**
+     * Additional response
+     */
+    200: string;
+};
+
+export type TagsIllustrationResponse = TagsIllustrationResponses[keyof TagsIllustrationResponses];
 
 export type TagsGetData = {
     body?: never;
