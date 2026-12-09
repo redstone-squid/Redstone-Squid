@@ -131,6 +131,7 @@ from tests.support.acting import ActorBound
 from tests.support.database import TEST_WORKER
 from tests.support.permissions import permission_uow_factory
 from tests.support.public_builds import BuildQueryFake
+from tests.support.services import unconfigured
 from tests.support.settings import RuntimeSettingsStub
 
 
@@ -886,15 +887,15 @@ def build_application(
     rejects unknown sources. Other services use the transport fakes above.
     """
     return ApiApplication(
-        favourites=create_autospec(FavouriteService, instance=True),
-        collections=create_autospec(CollectionService, instance=True),
-        catalogue_reports=create_autospec(CatalogueReports, instance=True),
-        catalogue_exports=create_autospec(CatalogueExports, instance=True),
+        favourites=unconfigured(FavouriteService),
+        collections=unconfigured(CollectionService),
+        catalogue_reports=unconfigured(CatalogueReports),
+        catalogue_exports=unconfigured(CatalogueExports),
         account_exports=create_autospec(AccountExports, instance=True),
         impersonation=create_autospec(ImpersonationService, instance=True),
-        record_previews=create_autospec(RecordPreviews, instance=True),
-        submission_reviews=create_autospec(SubmissionReviews, instance=True),
-        viewer_queries=create_autospec(ViewerQueries, instance=True),
+        record_previews=unconfigured(RecordPreviews),
+        submission_reviews=unconfigured(SubmissionReviews),
+        viewer_queries=unconfigured(ViewerQueries),
         settings=RuntimeSettingsStub(),
         edits=MockEditRunner(),
         api_keys=None,
@@ -905,12 +906,12 @@ def build_application(
         idempotency=idempotency or MockIdempotency(),
         notifications=MockNotifications(),
         builds=MockBuilds(),
-        build_compatibility=create_autospec(BuildCompatibilityService, instance=True),
+        build_compatibility=unconfigured(BuildCompatibilityService),
         accounts=accounts or MockAccountManager(),
         build_queries=MockBuildQueries(),
         # Empty stored rules exercise the permission catalogue defaults.
         permissions=PermissionService(uow_factory=permission_uow_factory(EmptyPermissionStore())),
-        permission_admin=permission_admin or create_autospec(PermissionAdministrationService, instance=True),
+        permission_admin=permission_admin or unconfigured(PermissionAdministrationService),
         permission_epoch=MockPermissionEpoch(),
         search=MockSearch(),
         # An empty registry preserves the service's unknown-source error.
@@ -924,7 +925,7 @@ def build_application(
         public_records=MockPublicRecords(),
         catalogue_stats=catalogue_stats or MockCatalogueStats(),
         range_publication=range_publication or MockRangePublication(),
-        door_record_queries=door_record_queries or create_autospec(DoorRecordQueryService, instance=True),
+        door_record_queries=door_record_queries or unconfigured(DoorRecordQueryService),
         submission_forms=MockSubmissionForms(),
         submission_drafts=MockSubmissionDrafts(),
         submission_finalization=MockSubmissionFinalization(),
