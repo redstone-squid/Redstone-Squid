@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from squid.core.door_ranges.infrastructure.repository import RANGE_RECOMPUTE_QUEUE_SPEC
 from squid.core.events.infrastructure.repository import DOMAIN_EVENT_DELIVERY_SPEC
 from squid.core.notifications.infrastructure.repository import NOTIFICATION_DELIVERY_QUEUE_SPEC
-from squid.core.observability import record_gauge
+from squid.core.observability import active_telemetry, record_gauge
 from squid.core.persistence.queue import VISIBILITY_TIMEOUT, ClaimedRowQueue, QueueSpec
 from squid.core.records.infrastructure.queue import RECORD_RECOMPUTE_QUEUE_SPEC
 from squid.core.records.models import RecordRecomputeQueueItem
@@ -112,16 +112,6 @@ class PostgresQueueHealthMonitor:
 
     async def record(self) -> None:
         async with self._session_factory() as session:
-            rows = (await session.execute(QUEUE_HEALTH_STATEMENT)).mappings().all()
-            pending = pending_record_requests.subquery()
-            missing, age = (
-                await session.execute(
-                    select(
-                        select(func.count()).select_from(missing_current_records.subquery()).scalar_subquery(),
-                        extract("epoch", func.now() - func.min(pending.c.enqueued_at)),
-                    )
-                )
-            ).one()
             record_age, record_attempts = (
                 await session.execute(
                     select(
@@ -142,6 +132,19 @@ class PostgresQueueHealthMonitor:
                 max_attempts,
             )
         self._record_recompute_stalled = stalled
+        if active_telemetry() is None:
+            return
+        async with self._session_factory() as session:
+            rows = (await session.execute(QUEUE_HEALTH_STATEMENT)).mappings().all()
+            pending = pending_record_requests.subquery()
+            missing, age = (
+                await session.execute(
+                    select(
+                        select(func.count()).select_from(missing_current_records.subquery()).scalar_subquery(),
+                        extract("epoch", func.now() - func.min(pending.c.enqueued_at)),
+                    )
+                )
+            ).one()
         record_gauge("squid.search.missing_current_records", missing)
         record_gauge("squid.search.oldest_pending_record_age", float(age or 0))
         for row in rows:
