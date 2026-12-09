@@ -16,9 +16,11 @@ from simcord._runtime import _CallbackRecord as CallbackRecord
 
 from squid.bot.app import RedstoneSquid
 from squid.bot.extensions import Extension, ExtensionManager
+from squid.core.i18n import localization_for
 from squid.core.permissions.application.services import PermissionService
 from squid.core.settings.application import SettingsService
 from squid.runtime import BotApplication, _wait_for_wake
+from squid_i18n import localization_scope
 from tests.support.accounts import InMemoryAccountService
 from tests.support.database import TEST_WORKER
 from tests.support.runtime import ServingRuntime
@@ -57,9 +59,11 @@ class CommandTestBot(RedstoneSquid):
 
     @override
     async def setup_hook(self) -> None:
-        await self.extension_manager.start(
-            partial(commands.Bot.load_extension, self), partial(commands.Bot.unload_extension, self)
-        )
+        # Command registration resolves its source labels while loading extensions.
+        with localization_scope(localization_for("en")):
+            await self.extension_manager.start(
+                partial(commands.Bot.load_extension, self), partial(commands.Bot.unload_extension, self)
+            )
 
 
 @asynccontextmanager
