@@ -57,6 +57,7 @@ from squid.observability import configure_observability
 from squid.runtime import (
     BackgroundTaskSupervisor,
     BotApplication,
+    JobHandle,
     RuntimeJob,
     start_log_capture,
     start_permission_epoch_watch,
@@ -173,6 +174,7 @@ class RedstoneSquid(Bot):
         self.owner_server_id = config.owner_server_id
         self.source_code_url = config.source_code_url
         self.background_tasks = BackgroundTaskSupervisor()
+        self.post_refresh_job: JobHandle | None = None
         self.reactions = ReactionRouter(self, self.background_tasks)
         self._reaction_subscriptions: dict[str, ReactionSubscription] = {}
         self.post_reconciler = PostReconciler(
@@ -525,17 +527,10 @@ class RedstoneSquid(Bot):
         return lookup.message
 
     async def refresh_posts(self, resource_kind: ResourceKind, resource_key: str) -> None:
-        """Publish a topic hint and reconcile any pending generation for a resource.
-
-        Callers must first enqueue durable post work through the application service.
-        This method does not create a pending generation; background reconciliation
-        can retry one if immediate delivery fails.
-        """
+        """Refresh live panels and wake the worker that owns Discord post delivery."""
         self.topic_publisher.publish(resource_topic(resource_kind, resource_key))
-        generation = await self.current_application().posts.pending_generation(resource_kind, resource_key)
-        if generation is None:
-            return
-        await self.post_reconciler.reconcile(resource_kind, resource_key, generation)
+        if self.post_refresh_job is not None:
+            self.post_refresh_job.wake()
 
 
 async def _run_bot(

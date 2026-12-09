@@ -1,7 +1,7 @@
 from collections.abc import Mapping
-from dataclasses import dataclass, replace
+from dataclasses import replace
 from math import inf, nan
-from typing import Any, cast, override
+from typing import Any
 
 import discord
 import pytest
@@ -11,7 +11,7 @@ from squid.bot.voting.poll_wizard import format_duration, parse_option_lines, pa
 from squid.bot.voting.rendering import render_generic_poll
 from squid.core.actors import UserActor
 from squid.core.permissions.domain.catalogue import VOTE_LOG_DELETE_CAST, VOTE_POLL_CLOSE_ANY, VOTE_WEIGHT_STAFF
-from squid.core.voting.application import RoleVoteWeightPolicy, VoteService
+from squid.core.voting.application import RoleVoteWeightPolicy
 from squid.core.voting.domain import (
     DEFAULT_VOTE_MENU,
     BuildVoteTarget,
@@ -34,11 +34,7 @@ from squid.core.voting.domain import (
     validate_thresholds,
 )
 from squid.core.voting.errors import InvalidVoteConfigurationError
-from squid.runtime import BotApplication
 from squid_ui.content.text import NEUTRAL, resolve_text
-from tests.support.acting import ActorBound
-from tests.support.discord import FakeClient
-from tests.support.services import bot_application
 from tests.support.voting import GENERIC_MENU, build_snapshot, poll_snapshot
 
 STAFF = frozenset({VOTE_WEIGHT_STAFF.name})
@@ -392,73 +388,6 @@ def test_a_server_poll_is_closed_from_its_own_guild() -> None:
     )
     assert poll.can_close(UserActor(account_id=8, discord_user_id=80, guild_id=10, capabilities=close_any)) is None
     assert poll.can_close(UserActor(account_id=8, discord_user_id=80, guild_id=10)) is VoteRejection.NOT_AUTHORIZED
-
-
-async def test_publishing_a_network_poll_unscopes_its_options() -> None:
-    """Guild-scoped aliases would leave every other server's card unvotable."""
-    from squid.bot.voting.publisher import DiscordPollPublisher, PollPublication
-
-    class VoteRecorder(ActorBound, VoteService):
-        def __init__(self) -> None:
-            self.created: dict[str, object] = {}
-
-        @override
-        async def create_generic_poll(
-            self,
-            *,
-            question: str,
-            visibility: VoteVisibility,
-            duration_seconds: int,
-            menu: VoteMenu,
-            guild_id: int | None = None,
-            scope: PollScope = PollScope.GUILD,
-            now: Instant | None = None,
-        ) -> int:
-            actor = self.acting_actor()
-            self.created = {
-                "author_account_id": actor.require_account_id(),
-                "question": question,
-                "visibility": visibility,
-                "duration_seconds": duration_seconds,
-                "menu": menu,
-                "guild_id": guild_id,
-                "scope": scope,
-                "now": now,
-            }
-            return 7
-
-    @dataclass(frozen=True)
-    class Guild:
-        id: int
-
-    @dataclass(frozen=True)
-    class Channel:
-        id: int
-        guild: Guild
-
-    class PublisherRecorder(DiscordPollPublisher):
-        @override
-        async def attach(self, application: BotApplication, vote_session_id: int, channel: Any) -> PollPublication:
-            assert vote_session_id == 7
-            return PollPublication(vote_session_id, cast(discord.Message, object()))
-
-    votes = VoteRecorder()
-    channel = Channel(id=200, guild=Guild(id=10))
-    publisher = PublisherRecorder(FakeClient.serving(bot_application(votes=votes)))
-
-    await publisher.create_and_publish(
-        actor=UserActor(account_id=1, guild_id=10),
-        channel=cast(Any, channel),
-        question="Which?",
-        visibility=VoteVisibility.ANONYMOUS_LIVE,
-        duration_seconds=3600,
-        menu=GENERIC_MENU,
-        scope=PollScope.NETWORK,
-    )
-
-    assert votes.created["scope"] is PollScope.NETWORK
-    assert votes.created["guild_id"] is None
-    assert all(alias.guild_id is None for alias in cast(VoteMenu, votes.created["menu"]).aliases)
 
 
 @pytest.mark.parametrize(

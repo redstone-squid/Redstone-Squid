@@ -343,7 +343,7 @@ async def test_question_only_publishes_a_poll_with_default_settings() -> None:
 
         assert result.response is not None
         assert result.response.ephemeral
-        assert any("Poll published:" in line for line in displayed_text(result.response.message))
+        assert any("Poll created in" in line for line in displayed_text(result.response.message))
         (created,) = votes.poll_creations.records
         values = created.kwargs
         assert values["author_account_id"] == 17
@@ -353,8 +353,8 @@ async def test_question_only_publishes_a_poll_with_default_settings() -> None:
         assert values["visibility"] is VoteVisibility.ANONYMOUS_LIVE
         assert values["scope"] is PollScope.GUILD
         assert [(alias.emoji, option.label) for option, alias in values["menu"].rows()] == [("👍", "Yes"), ("👎", "No")]
-        (published,) = channel.history()
-        votes.poll_attachments.assert_awaited_once_with(42, published.id)
+        assert values["publication_channel_id"] == channel.id
+        assert channel.history() == []
 
 
 @pytest.mark.parametrize(
@@ -438,11 +438,8 @@ async def test_message_deletion_vote_posts_a_public_card_for_the_selected_messag
         assert result.response.ephemeral
         assert "Deletion vote opened." in displayed_text(result.response.message)
         assert votes.deletion_targets == [(17, env.guild.id, channel.id, target.id)]
-        card = channel.last_message
-        assert card is not None
-        assert posts.cards == {"42": (channel.id, card.id)}
-        assert [item.id for item in messages.observed] == [card.id]
-        assert not card.flags.ephemeral
+        assert channel.last_message == target
+        assert messages.observed == []
 
 
 @pytest.mark.parametrize("entry", ["link", "menu"])

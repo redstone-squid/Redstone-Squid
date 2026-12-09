@@ -419,6 +419,8 @@ class GenericPoll:
     count_attempts: int = 0
     retry_at: Instant | None = None
     unreadable_cards: tuple[int, ...] = ()
+    publication_channel_id: int | None = None
+    publication_guild_id: int | None = None
 
 
 def validate_thresholds(kind: VoteKind, pass_threshold: int | None, fail_threshold: int | None) -> None:

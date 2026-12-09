@@ -2,6 +2,7 @@
 
 import asyncio
 from typing import override
+from unittest.mock import Mock
 
 import anyio
 import pytest
@@ -9,13 +10,10 @@ import pytest
 import squid_ui as sl
 import squid_ui.ext.discord as sd
 from squid.bot.app import RedstoneSquid
-from squid.bot.posts.reconciler import PostReconciler
-from squid.core.posts.application import PostService
-from squid.core.posts.domain import ResourceKind
+from squid.runtime import JobHandle
 from squid_reactivity import CellAddress, LocalTopicBus, Topic
 from squid_ui.ext.discord import Everyone
 from squid_ui.ext.discord.testing import delivered_to, message_harness
-from tests.support.services import bot_application
 
 pytestmark = [
     pytest.mark.parametrize("discord_worker_context", ["discord.posts"], indirect=True),
@@ -57,25 +55,6 @@ async def _drain_scheduler(scheduler: sd.MessageRootScheduler) -> None:
         tasks.cancel_scope.cancel()
 
 
-class PostRecorder(PostService):
-    def __init__(self) -> None:
-        pass
-
-    @override
-    async def pending_generation(self, resource_kind: ResourceKind, resource_key: str) -> int | None:
-        assert (resource_kind, resource_key) == ("build", "42")
-        return 7
-
-
-class ReconcileRecorder(PostReconciler[RedstoneSquid]):
-    def __init__(self) -> None:
-        self.calls: list[tuple[ResourceKind, str, int]] = []
-
-    @override
-    async def reconcile(self, resource_kind: ResourceKind, resource_key: str, generation: int) -> None:
-        self.calls.append((resource_kind, resource_key, generation))
-
-
 async def test_one_resource_publish_refreshes_two_panels_without_second_post_writer() -> None:
     bus = LocalTopicBus()
     scheduler = sd.MessageRootScheduler(bus)
@@ -94,18 +73,14 @@ async def test_one_resource_publish_refreshes_two_panels_without_second_post_wri
             bus.topic("build", "42"),
         ), "following includes the resource and the topic its loader read"
 
-    posts = PostRecorder()
-    reconciler = ReconcileRecorder()
     bot = RedstoneSquid.__new__(RedstoneSquid)
     bot.topic_bus = bus
     bot.topic_publisher = bus
-    application = bot_application(posts=posts)
-    bot._open_application = lambda _context: application
-    bot.post_reconciler = reconciler
+    bot.post_refresh_job = Mock(spec=JobHandle)
     source = "after"
 
     await RedstoneSquid.refresh_posts(bot, "build", "42")
     await _drain_scheduler(scheduler)
 
     assert all("after" in str(message.edit.await_args.kwargs["view"].to_components()) for message in messages)
-    assert reconciler.calls == [("build", "42", 7)]
+    bot.post_refresh_job.wake.assert_called_once_with()

@@ -97,6 +97,8 @@ class VoteRepository(Protocol):
         menu: VoteMenu,
         guild_id: int | None = None,
         scope: PollScope = PollScope.GUILD,
+        publication_channel_id: int | None = None,
+        publication_guild_id: int | None = None,
     ) -> int: ...
 
     async def attach_message(self, vote_session_id: int, message_id: int) -> None:

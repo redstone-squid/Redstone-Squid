@@ -1,6 +1,5 @@
 """Voting commands, and the gateway listeners that keep voter memberships current."""
 
-import contextlib
 from collections.abc import Awaitable, Callable
 from dataclasses import replace
 from typing import TYPE_CHECKING, Literal, Self, cast, override
@@ -15,7 +14,7 @@ from squid.bot.accounts.identity import ensure_account
 from squid.bot.actors import has_manage_server, invocation_context
 from squid.bot.events.spec import DomainEventSubscriptions
 from squid.bot.events.spec import extension as domain_events_extension
-from squid.bot.ui import error_node, info_node, text_node
+from squid.bot.ui import error_node, text_node
 from squid.bot.voting.actors import resolve_actor
 from squid.bot.voting.controls import close_poll, my_vote, withdraw_vote
 from squid.bot.voting.event_handlers import DeleteVotedMessageHandler, PostSubmittedBuildHandler
@@ -178,7 +177,7 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
                         )
                     )
                 subject = replace(subject, capabilities=subject.capabilities | {VOTE_NETWORK_CREATE.name})
-            publication = await self.publisher.create_and_publish(
+            await self.publisher.create_and_publish(
                 actor=subject,
                 channel=cast(GuildMessageable, channel),
                 question=draft.question,
@@ -187,7 +186,7 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
                 menu=menu,
                 scope=draft.scope,
             )
-            return publication.message.jump_url
+            return f"https://discord.com/channels/{guild.id}/{channel.id}"
 
         try:
             draft = PollDraft(
@@ -210,7 +209,7 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
                 if not preview:
                     published_url = await publish(draft, menu)
                     return sd.Response(
-                        text_node(md_tr(t"bot-voting-poll-wizard-poll-published = Poll published: {published_url}")),
+                        text_node(md_tr(t"poll-created-in-channel = Poll created in {published_url}")),
                         audience="personal",
                     )
         except InvalidVoteConfigurationError as error:
@@ -339,33 +338,12 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
 
         author_account_id = await ensure_account(request)
 
-        # The card is a public artifact of a public decision, so it goes in the channel rather
-        # than into the ephemeral reply the right-click opened. The placeholder is adopted by the
-        # reconciler, which replaces it with the vote card.
-        placeholder = await self.ui.send(
-            message.channel,
-            info_node(
-                tr(t"bot-voting-vote-working = Working"),
-                tr(t"bot-voting-vote-getting-information = Getting information..."),
-            ),
-            locale=request.locale,
+        author = replace(invocation_context().effective.require_user(), account_id=author_account_id)
+        await start_delete_log_vote(
+            self.bot,
+            context=invocation_context().with_actor(author),
+            target_message=message,
         )
-        published = placeholder.delivery.message if isinstance(placeholder, sd.Sent) else None
-        if published is None:
-            detail = "a public vote needs the delivered Discord message"
-            raise RuntimeError(detail)
-        try:
-            author = replace(invocation_context().effective.require_user(), account_id=author_account_id)
-            await start_delete_log_vote(
-                self.bot,
-                context=invocation_context().with_actor(author),
-                target_message=message,
-                published_message=published,
-            )
-        except BaseException:
-            with contextlib.suppress(discord.HTTPException):
-                await published.delete()
-            raise
         return await request.respond(text_node(tr(t"bot-voting-vote-deletion-vote-opened = Deletion vote opened.")))
 
 

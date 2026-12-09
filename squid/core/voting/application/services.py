@@ -267,6 +267,7 @@ class VoteService:
         menu: VoteMenu,
         guild_id: int | None = None,
         scope: PollScope = PollScope.GUILD,
+        publication_channel_id: int | None = None,
         now: Instant | None = None,
     ) -> int:
         """Validate and persist a poll with a deadline derived from its duration.
@@ -277,6 +278,8 @@ class VoteService:
         """
         actor = self._actor.require_user()
         author_account_id = actor.require_account_id()
+        if publication_channel_id is not None and actor.guild_id is None:
+            raise AuthorizationError
         if scope is PollScope.GUILD and actor.guild_id != guild_id:
             raise AuthorizationError
         async with self._uow_factory() as uow:
@@ -309,6 +312,8 @@ class VoteService:
                 menu=menu,
                 guild_id=guild_id,
                 scope=scope,
+                publication_channel_id=publication_channel_id,
+                publication_guild_id=actor.guild_id if publication_channel_id is not None else None,
             )
             await uow.commit()
             return result

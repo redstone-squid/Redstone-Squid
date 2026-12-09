@@ -271,6 +271,8 @@ class VoteRepository:
         menu: VoteMenu,
         guild_id: int | None = None,
         scope: PollScope = PollScope.GUILD,
+        publication_channel_id: int | None = None,
+        publication_guild_id: int | None = None,
     ) -> int:
         menu = menu.validated(VoteKind.GENERIC)
         session = self._session()
@@ -280,6 +282,8 @@ class VoteRepository:
             insert(GenericVoteSession).values(
                 vote_session_id=session_id,
                 guild_id=guild_id,
+                publication_channel_id=publication_channel_id,
+                publication_guild_id=publication_guild_id,
                 question=question,
                 visibility=visibility,
                 scope=scope,
@@ -1020,6 +1024,8 @@ class VoteRepository:
                     generic.count_attempts,
                     generic.retry_at,
                     tuple(generic.unreadable_cards),
+                    generic.publication_channel_id,
+                    generic.publication_guild_id,
                 )
 
 

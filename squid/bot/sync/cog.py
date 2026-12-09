@@ -3,6 +3,7 @@
 import logging
 from typing import TYPE_CHECKING, override
 
+import anyio
 from discord.ext.commands import Cog
 
 from squid.core.actors import ActingContext
@@ -32,9 +33,11 @@ class ReconciliationCog[BotT: squid.bot.app.RedstoneSquid](Cog):
             name="discord-reconciliation",
             interval=15,
         )
+        self.bot.post_refresh_job = self._task
 
     @override
     async def cog_unload(self) -> None:
+        self.bot.post_refresh_job = None
         if self._task is not None:
             await self.bot.background_tasks.cancel(self._task)
 
@@ -42,7 +45,11 @@ class ReconciliationCog[BotT: squid.bot.app.RedstoneSquid](Cog):
         """Drain bounded Discord refresh work."""
         await self.bot.wait_until_ready()
         with trace_span("squid.background.reconciliation", {"squid.surface": TraceSurface.BACKGROUND_LOOP}):
-            for job in await self.bot.open(context).discord_reconciliation.claim():
+            for _ in range(20):
+                jobs = await self.bot.open(context).discord_reconciliation.claim(limit=1)
+                if not jobs:
+                    break
+                job = jobs[0]
                 with worker_execution("discord-reconciliation", job.claim_token) as attempt:
                     await self._process_job(job, attempt)
 
@@ -53,10 +60,12 @@ class ReconciliationCog[BotT: squid.bot.app.RedstoneSquid](Cog):
         wanting no posts, and the diff loop removes whatever is left.
         """
         try:
-            # The same reconciler the bot exposes for latency nudges, so a command and
-            # this job cannot render a resource two different ways.
             if job.resource_kind.post_kind != "submission_draft":
-                await self.bot.post_reconciler.reconcile(job.resource_kind.post_kind, job.source_key, job.generation)
+                # Stop issuing Discord writes before the five-minute queue lease can expire.
+                with anyio.fail_after(240):
+                    await self.bot.post_reconciler.reconcile(
+                        job.resource_kind.post_kind, job.source_key, job.generation
+                    )
         except Exception as error:
             dead_lettered = await self.bot.open(attempt).discord_reconciliation.fail(job, error)
             if dead_lettered:

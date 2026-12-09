@@ -86,14 +86,8 @@ async def start_delete_log_vote(
     *,
     context: ActingContext,
     target_message: discord.Message,
-    published_message: discord.Message,
 ) -> int:
-    """Open a vote on deleting a logged message, rendered into an existing message.
-
-    The card's location is a human decision — the channel the command was run in — so
-    the caller sends the message and hands it over here, rather than the renderer
-    inventing somewhere to put it.
-    """
+    """Open a deletion vote whose card belongs in the target channel."""
     if target_message.guild is None:
         msg = "Delete-log votes require a guild message."
         raise ValueError(msg)
@@ -109,6 +103,5 @@ async def start_delete_log_vote(
         server_id=target_message.guild.id,
         menu=preset.menu,
     )
-    await bot.post_reconciler.adopt(published_message, "vote_session", str(session_id), "vote_card")
     await bot.refresh_posts("vote_session", str(session_id))
     return session_id

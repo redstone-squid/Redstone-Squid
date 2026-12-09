@@ -162,10 +162,13 @@ class VoteSessionRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
                 # Deleted or unreadable: show what was stored, so voters still see what they judge.
                 stored = await self.bot.current_application().messages.get(target.message_id)
                 content = (stored.content if stored is not None else None) or ""
+        channels = await self._published_channels(snapshot)
+        if isinstance(target, DeleteLogVoteTarget) and snapshot.is_open:
+            channels[target.channel_id] = target.server_id
         layout = render_delete_log(snapshot, content)
         return [
             DesiredPost(channel_id=channel_id, guild_id=guild_id, surface="vote_card", payload=layout)
-            for channel_id, guild_id in (await self._published_channels(snapshot)).items()
+            for channel_id, guild_id in channels.items()
         ]
 
     async def _generic_poll(self, snapshot: VoteSessionSnapshot) -> Sequence[DesiredPost]:
@@ -173,6 +176,12 @@ class VoteSessionRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
             return ()
         layout = render_generic_poll(snapshot, await self._voter_discord_ids(snapshot))
         channels = await self._published_channels(snapshot)
+        if (
+            snapshot.is_open
+            and snapshot.poll.publication_channel_id is not None
+            and snapshot.poll.publication_guild_id is not None
+        ):
+            channels[snapshot.poll.publication_channel_id] = snapshot.poll.publication_guild_id
         if snapshot.poll.scope is PollScope.NETWORK and snapshot.status == "open":
             # Same fill as a build review: a guild that gains a vote channel mid-poll
             # still gets a card, and a delivery that failed is retried.

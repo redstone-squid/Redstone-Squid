@@ -25,7 +25,7 @@ from squid.bot.message_adapter import to_message_snapshot
 from squid.bot.posts.renderer import DesiredPost, PostRenderer
 from squid.core.catalogue.domain.baseline import display_baseline
 from squid.core.concurrency import DISCORD_FANOUT_LIMIT, run_all
-from squid.core.posts.domain import ResourceKind, Surface
+from squid.core.posts.domain import ResourceKind
 from squid.core.posts.models import DiscordPost
 from squid_ui.ext.discord import send_to
 
@@ -45,29 +45,6 @@ class PostReconciler[BotT: squid.bot.app.RedstoneSquid]:
     def handles(self, resource_kind: ResourceKind) -> bool:
         """Whether a renderer is registered for this kind of resource."""
         return resource_kind in self._renderers
-
-    async def adopt(
-        self,
-        message: discord.Message,
-        resource_kind: ResourceKind,
-        resource_key: str,
-        surface: Surface,
-    ) -> None:
-        """Register an already-sent message so future reconciliation can update it.
-
-        Callers use this for cards whose destination a person chose, such as a
-        delete-log vote. The initial applied revision is zero.
-        """
-        application = self.bot.current_application()
-        await application.messages.observe(to_message_snapshot(message))
-        await application.posts.record(
-            message_id=message.id,
-            channel_id=message.channel.id,
-            resource_kind=resource_kind,
-            resource_key=resource_key,
-            surface=surface,
-            applied_revision=0,
-        )
 
     async def reconcile(self, resource_kind: ResourceKind, resource_key: str, generation: int) -> None:
         """Apply one renderer snapshot using `generation` to skip already-current edits.

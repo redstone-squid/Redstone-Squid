@@ -459,7 +459,7 @@ class PollScreen(sd.Screen[str]):
             published_url = sl.text_link(self.published_url, self.published_url)
             return (
                 sl.status(
-                    md_tr(t"bot-voting-poll-wizard-poll-published = Poll published: {published_url}"),
+                    md_tr(t"poll-created-in-channel = Poll created in {published_url}"),
                     tone=sl.Tone.SUCCESS,
                 ),
             )

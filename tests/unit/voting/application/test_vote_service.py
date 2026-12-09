@@ -142,6 +142,8 @@ class FakeVoteRepository:
         menu: VoteMenu,
         guild_id: int | None = None,
         scope: PollScope = PollScope.GUILD,
+        publication_channel_id: int | None = None,
+        publication_guild_id: int | None = None,
     ) -> int:
         self.generic_create_calls.append((author_account_id, question, visibility, deadline, guild_id))
         self.generic_scopes.append(scope)

@@ -258,6 +258,10 @@ class GenericVoteSession(Base, kw_only=True):
 
     __tablename__ = "generic_vote_sessions"
     __table_args__ = (
+        CheckConstraint(
+            "(publication_channel_id IS NULL) = (publication_guild_id IS NULL)",
+            name="generic_vote_sessions_publication_destination_check",
+        ),
         Index("generic_vote_sessions_guild_idx", "guild_id"),
         CheckConstraint(
             f"visibility IN ({_VISIBILITY_VALUES})",
@@ -285,6 +289,8 @@ class GenericVoteSession(Base, kw_only=True):
         StrEnumText(PollScope), nullable=False, server_default=PollScope.GUILD.value
     )
     """Whether publication is limited to the owning guild or spans configured vote channels."""
+    publication_channel_id: Mapped[int | None] = mapped_column(BigInteger, default=None)
+    publication_guild_id: Mapped[int | None] = mapped_column(BigInteger, default=None)
     voting_ended_at: Mapped[Instant | None] = mapped_column(InstantUTC(), default=None)
     count_revision: Mapped[int] = mapped_column(default=0, server_default=text("0"))
     count_attempts: Mapped[int] = mapped_column(default=0, server_default=text("0"))

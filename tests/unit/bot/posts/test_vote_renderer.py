@@ -129,6 +129,17 @@ async def test_a_guild_poll_is_carded_only_where_it_already_is() -> None:
     assert [post.channel_id for post in posts] == [200]
 
 
+async def test_open_poll_without_cards_keeps_its_requested_channel_after_restart() -> None:
+    snapshot = poll_snapshot(guild_id=OWNER_GUILD_ID, scope=PollScope.GUILD, messages=())
+    assert snapshot.poll is not None
+    snapshot = replace(
+        snapshot, poll=replace(snapshot.poll, publication_channel_id=200, publication_guild_id=OWNER_GUILD_ID)
+    )
+    posts = await renderer_for(snapshot, {}).desired(str(snapshot.id))
+    assert posts is not None
+    assert [(post.channel_id, post.guild_id) for post in posts] == [(200, OWNER_GUILD_ID)]
+
+
 async def test_an_open_network_poll_reaches_every_configured_vote_channel() -> None:
     poll = poll_snapshot(
         guild_id=OWNER_GUILD_ID, scope=PollScope.NETWORK, messages=(VoteMessage(100, 200, OWNER_GUILD_ID),)

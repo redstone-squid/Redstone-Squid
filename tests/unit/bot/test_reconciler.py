@@ -125,7 +125,7 @@ async def test_registration_waits_for_readiness_and_unload_settles_the_job(recon
 
         assert reconciler.cog._task is not None
         assert reconciler.cog._task.finished.is_set()
-        assert reconciler.queue.claims == 1
+        assert reconciler.queue.claims == 2
 
 
 async def test_batch_renders_and_publishes_before_acknowledging(reconciler: ReconciliationHarness) -> None:

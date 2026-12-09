@@ -67,6 +67,7 @@ class CommunityVotes(ActorBound, VoteService):
         menu: VoteMenu,
         guild_id: int | None = None,
         scope: PollScope = PollScope.GUILD,
+        publication_channel_id: int | None = None,
         now: Instant | None = None,
     ) -> int:
         actor = self.acting_actor()
@@ -78,6 +79,7 @@ class CommunityVotes(ActorBound, VoteService):
             menu=menu,
             guild_id=guild_id,
             scope=scope,
+            publication_channel_id=publication_channel_id,
         )
 
     @override
