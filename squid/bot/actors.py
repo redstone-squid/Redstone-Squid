@@ -1,5 +1,6 @@
 """Resolve Discord identities and membership into application actors."""
 
+from collections import OrderedDict
 from collections.abc import AsyncGenerator, Callable
 from contextlib import asynccontextmanager
 from dataclasses import replace
@@ -27,13 +28,13 @@ class AccountIdCache:
     """Cache Discord-to-account lookups without creating accounts.
 
     Known accounts live for `ttl_seconds`; missing accounts use the shorter
-    `miss_ttl_seconds` so new links become visible sooner. Reaching `max_entries`
-    clears the whole cache rather than evicting one entry. `forget` invalidates
+    `miss_ttl_seconds` so new links become visible sooner. New entries evict the
+    least recently used mapping when the cache is full. `forget` invalidates
     a known identity change immediately.
     """
 
     def __init__(self, *, ttl_seconds: float = 300, miss_ttl_seconds: float = 30, max_entries: int = 4096) -> None:
-        self._entries: dict[int, tuple[int | None, Instant]] = {}
+        self._entries: OrderedDict[int, tuple[int | None, Instant]] = OrderedDict()
         self._ttl_seconds = ttl_seconds
         self._miss_ttl_seconds = miss_ttl_seconds
         self._max_entries = max_entries
@@ -43,13 +44,15 @@ class AccountIdCache:
         now = Instant.now()
         cached = self._entries.get(discord_id)
         if cached is not None and cached[1] > now:
+            self._entries.move_to_end(discord_id)
             return cached[0]
 
         account_id = await accounts().account_id_for_identity(IdentityProvider.DISCORD, str(discord_id))
         ttl = self._ttl_seconds if account_id is not None else self._miss_ttl_seconds
-        if len(self._entries) >= self._max_entries:
-            self._entries.clear()
         self._entries[discord_id] = (account_id, now.add(seconds=ttl))
+        self._entries.move_to_end(discord_id)
+        if len(self._entries) > self._max_entries:
+            self._entries.popitem(last=False)
         return account_id
 
     def forget(self, discord_id: int) -> None:

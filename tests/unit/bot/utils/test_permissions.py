@@ -232,6 +232,17 @@ class TestAccountIdCache:
         assert await cache.resolve(lambda: accounts, 5) == 5
         assert accounts.lookups == 1
 
+    async def test_capacity_evicts_only_the_least_recently_used_mapping(self) -> None:
+        accounts = FakeAccountService()
+        cache = AccountIdCache(max_entries=2)
+
+        for discord_id in (1, 2, 1, 3, 1, 3):
+            await cache.resolve(lambda: accounts, discord_id)
+        assert accounts.lookups == 3
+
+        await cache.resolve(lambda: accounts, 2)
+        assert accounts.lookups == 4
+
     async def test_forgetting_an_entry_forces_a_reread(self) -> None:
         accounts = FakeAccountService()
         cache = AccountIdCache()
