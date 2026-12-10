@@ -2051,9 +2051,9 @@ draft-expansion-opening-height = opening height
 draft-expansion-opening-depth = opening depth
 draft-expansion-condition = Only when
 draft-expansion-condition-hint = For example: w >= 3 and w % 2 == 1
-draft-expansion-build-width = Build width
-draft-expansion-build-height = Build height
-draft-expansion-build-depth = Build depth
+draft-expansion-build-width = Build width formula
+draft-expansion-build-height = Build height formula
+draft-expansion-build-depth = Build depth formula
 draft-expansion-build-size = build size
 draft-expansion-volume = Volume
 draft-expansion-timings = Timings

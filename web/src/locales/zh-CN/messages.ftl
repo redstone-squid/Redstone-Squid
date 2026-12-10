@@ -1960,9 +1960,9 @@ draft-expansion-opening-height = 开口高度
 draft-expansion-opening-depth = 开口深度
 draft-expansion-condition = 仅当
 draft-expansion-condition-hint = 例如：w >= 3 and w % 2 == 1
-draft-expansion-build-width = 机器宽度
-draft-expansion-build-height = 机器高度
-draft-expansion-build-depth = 机器深度
+draft-expansion-build-width = 机器宽度公式
+draft-expansion-build-height = 机器高度公式
+draft-expansion-build-depth = 机器深度公式
 draft-expansion-build-size = 机器尺寸
 draft-expansion-volume = 体积
 draft-expansion-timings = 时间

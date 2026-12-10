@@ -16457,39 +16457,39 @@ export function draftExpansionConditionHint(locale: Locale = getLocale()): strin
   }
 }
 
-/** Build width */
+/** Build width formula */
 export function draftExpansionBuildWidth(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Build width";
+      return "Build width formula";
     case "zh-CN":
-      return "机器宽度";
+      return "机器宽度公式";
     case "en-XA":
-      return "[" + "Ɓûîļđ ŵîđţĥ" + "·····]";
+      return "[" + "Ɓûîļđ ŵîđţĥ ƒöŕɱûļå" + "········]";
   }
 }
 
-/** Build height */
+/** Build height formula */
 export function draftExpansionBuildHeight(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Build height";
+      return "Build height formula";
     case "zh-CN":
-      return "机器高度";
+      return "机器高度公式";
     case "en-XA":
-      return "[" + "Ɓûîļđ ĥéîĝĥţ" + "·····]";
+      return "[" + "Ɓûîļđ ĥéîĝĥţ ƒöŕɱûļå" + "········]";
   }
 }
 
-/** Build depth */
+/** Build depth formula */
 export function draftExpansionBuildDepth(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Build depth";
+      return "Build depth formula";
     case "zh-CN":
-      return "机器深度";
+      return "机器深度公式";
     case "en-XA":
-      return "[" + "Ɓûîļđ đéþţĥ" + "·····]";
+      return "[" + "Ɓûîļđ đéþţĥ ƒöŕɱûļå" + "········]";
   }
 }
 

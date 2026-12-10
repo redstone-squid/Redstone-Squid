@@ -702,7 +702,7 @@ describe("DraftEditor states", () => {
         expect.objectContaining({ field_id: "capture_width", value: 9 }),
       ]),
     );
-    expect(screen.getByRole("textbox", { name: /Build width/ })).toHaveValue("9");
+    expect(screen.getByRole("textbox", { name: "Build width" })).toHaveValue("9");
   });
 
   it("explains a draft the bot filled in from Discord", () => {
