@@ -58,6 +58,16 @@ class HeldSource:
         return Batch(Position("second"), ("b",), previous=Position())
 
 
+async def test_returning_to_the_overview_preserves_its_pending_page() -> None:
+    session = BrowseSession(list_source(("a", "b")), identity=str, fetch_size=1)
+    await settle(session)
+    session.move("next", revision=session.revision)
+    session.back(revision=session.revision)
+    await settle(session)
+    assert session.snapshot is not None
+    assert session.snapshot.loaded.batch.items == ("b",)
+
+
 async def test_open_from_displayed_page_supersedes_pending_next() -> None:
     source = HeldSource()
     session = BrowseSession(source, identity=str, fetch_size=1)

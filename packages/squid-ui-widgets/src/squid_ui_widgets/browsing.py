@@ -117,7 +117,8 @@ class BrowseSession[ItemT](Reactive):
             self._publish(replace(current, focus=key, notice=None))
 
     def back(self, *, revision: int) -> None:
-        if revision != self.revision or self.snapshot is None:
+        """Close the focused detail, preserving page navigation already in the overview."""
+        if revision != self.revision or self.snapshot is None or self.snapshot.focus is None:
             return
         self._publish(replace(self.snapshot, focus=None, notice=None))
 
