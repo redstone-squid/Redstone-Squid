@@ -62,7 +62,8 @@
    * toggle posts to the page itself.
    *
    * A submission page shows the build under review with a status `notice` above the title,
-   * `records` in place of the records it holds, and its review as `children` at the end.
+   * `records` in place of the records it holds, and its review as `children` right after them,
+   * ahead of the reference sections reviewers rarely need first.
    */
   type Props = {
     build: BuildDetail;
@@ -446,6 +447,7 @@
       </List>
     </Section>
   {/if}
+  {@render children?.()}
   {#if versions}
     {@render versions()}
   {:else}
@@ -495,5 +497,4 @@
   {#if history.length > 0}
     <DescriptionList layout="inline" size="sm" items={history} />
   {/if}
-  {@render children?.()}
 </Layout>

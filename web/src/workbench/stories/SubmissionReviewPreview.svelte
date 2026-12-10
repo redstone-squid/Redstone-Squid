@@ -2,6 +2,7 @@
   import * as m from "@/locales/messages.gen";
   import BuildDetail from "@/features/catalogue/BuildDetail.svelte";
   import SubmissionRecords from "@/features/catalogue/SubmissionRecords.svelte";
+  import SubmissionEdit from "@/features/submissions/SubmissionEdit.svelte";
   import SubmissionReview from "@/features/submissions/SubmissionReview.svelte";
   import SubmissionStatus from "@/features/submissions/SubmissionStatus.svelte";
   import SubmissionVote from "@/features/submissions/SubmissionVote.svelte";
@@ -21,7 +22,16 @@
   description={m.storySubmissionreviewDescription()}
 >
   <div class="min-w-0 rounded-md border border-dashed border-line-strong p-4">
-    {#if review.detail.build}
+    {#if review.detail.submission.kind === "edit"}
+      <SubmissionEdit
+        title={review.detail.submission.title ?? ""}
+        detail={review.detail}
+        vote={review.vote}
+        buildHref="#"
+      >
+        <SubmissionRecords preview={previews.outcomes} />
+      </SubmissionEdit>
+    {:else if review.detail.build}
       <BuildDetail build={review.detail.build}>
         {#snippet notice()}<SubmissionStatus detail={review.detail} />{/snippet}
         {#snippet records()}<SubmissionRecords preview={previews.outcomes} />{/snippet}

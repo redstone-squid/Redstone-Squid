@@ -10966,6 +10966,53 @@ export function submissionRecordsLoses(locale: Locale = getLocale()): string {
   }
 }
 
+/** { $count -> [one] Doesn't beat 1 record *[other] Doesn't beat { $count } records } */
+export function submissionRecordsLosesSummary(
+  args: { count: number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return select(
+        locale,
+        args.count,
+        {
+          one: "Doesn't beat 1 record",
+          other: "Doesn't beat " + formatNumber(locale, args.count) + " records",
+        },
+        "other",
+      );
+    case "zh-CN":
+      return "未能打破 " + formatNumber(locale, args.count) + " 项纪录";
+    case "en-XA":
+      return (
+        "[" +
+        select(
+          locale,
+          args.count,
+          {
+            one: "Đöéšñ'ţ ƀéåţ 1 ŕéçöŕđ",
+            other: "Đöéšñ'ţ ƀéåţ " + formatNumber(locale, args.count) + " ŕéçöŕđš",
+          },
+          "other",
+        ) +
+        "·········]"
+      );
+  }
+}
+
+/** It wouldn't hold or share any record. */
+export function submissionRecordsNoneContested(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "It wouldn't hold or share any record.";
+    case "zh-CN":
+      return "不会保持或共享任何纪录。";
+    case "en-XA":
+      return "[" + "Îţ ŵöûļđñ'ţ ĥöļđ öŕ šĥåŕé åñý ŕéçöŕđ." + "···············]";
+  }
+}
+
 /** Undecided */
 export function submissionRecordsUndecided(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -14270,6 +14317,30 @@ export function submissionDecideReject(locale: Locale = getLocale()): string {
   }
 }
 
+/** Your decision closes the vote, whatever its score. */
+export function submissionDecideEditHint(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Your decision closes the vote, whatever its score.";
+    case "zh-CN":
+      return "无论当前得分如何，你的决定都会结束投票。";
+    case "en-XA":
+      return "[" + "Ýöûŕ đéçîšîöñ çļöšéš ţĥé ṽöţé, ŵĥåţéṽéŕ îţš šçöŕé." + "····················]";
+  }
+}
+
+/** Staff decision */
+export function submissionDecideTitle(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Staff decision";
+    case "zh-CN":
+      return "管理员决定";
+    case "en-XA":
+      return "[" + "Šţåƒƒ đéçîšîöñ" + "······]";
+  }
+}
+
 /** Changes in the reviewed revision */
 export function submissionReviewedChanges(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -14329,6 +14400,30 @@ export function submissionDiffReviewed(locale: Locale = getLocale()): string {
       return "审核版本";
     case "en-XA":
       return "[" + "Ŕéṽîéŵéđ" + "····]";
+  }
+}
+
+/** Current */
+export function submissionDiffCurrent(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Current";
+    case "zh-CN":
+      return "当前";
+    case "en-XA":
+      return "[" + "Çûŕŕéñţ" + "···]";
+  }
+}
+
+/** Proposed */
+export function submissionDiffProposed(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Proposed";
+    case "zh-CN":
+      return "提议";
+    case "en-XA":
+      return "[" + "Þŕöþöšéđ" + "····]";
   }
 }
 
@@ -16313,6 +16408,30 @@ export function submissionEditComment(locale: Locale = getLocale()): string {
       return "编辑说明";
     case "en-XA":
       return "[" + "Éđîţ çöɱɱéñţ" + "·····]";
+  }
+}
+
+/** Proposed changes */
+export function submissionEditChanges(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Proposed changes";
+    case "zh-CN":
+      return "提议的修改";
+    case "en-XA":
+      return "[" + "Þŕöþöšéđ çĥåñĝéš" + "·······]";
+  }
+}
+
+/** View current build */
+export function submissionEditViewBuild(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "View current build";
+    case "zh-CN":
+      return "查看当前作品";
+    case "en-XA":
+      return "[" + "Ṽîéŵ çûŕŕéñţ ƀûîļđ" + "········]";
   }
 }
 

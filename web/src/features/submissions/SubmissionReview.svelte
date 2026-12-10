@@ -13,7 +13,7 @@
   import SubmissionVote from "./SubmissionVote.svelte";
 
   /**
-   * A submission shown by its submitted details, for when there is no build page of the
+   * A new build's submission shown by its submitted details, for when there is no build page of the
    * reviewed revision to show instead: what was submitted, what the reviewed revision changed,
    * and the review. `children` follows the details, for the records approval would change.
    */
@@ -50,10 +50,7 @@
 </script>
 
 <Layout pattern="stack" gap="xl">
-  <PageHeader
-    {title}
-    eyebrow={detail.submission.kind === "edit" ? m.submissionEdit() : m.submissionNew()}
-  >
+  <PageHeader {title} eyebrow={m.submissionNew()}>
     {#snippet notice()}<SubmissionStatus {detail} />{/snippet}
   </PageHeader>
   <Layout pattern="grid" min="card-wide" gap="xl" align="start">

@@ -273,6 +273,7 @@ export type BuildChanges = {
     reported_volume?: number | null;
     reported_volume_approximate?: boolean;
     version_spec?: string | null;
+    timing_convention?: TimingConvention | null;
     versions?: Array<string>;
     patterns?: Array<string>;
     wiring_placement_restrictions?: Array<string>;
@@ -321,6 +322,7 @@ export type BuildDetail = {
     volume_conflict?: boolean;
     opening_time_approximate?: boolean;
     closing_time_approximate?: boolean;
+    timing_convention?: TimingConvention | null;
     details: DoorDetails | EntranceDetails | ExtenderDetails | GeneralDetails;
     restrictions: {
         [key: string]: Array<string>;
@@ -466,6 +468,7 @@ export type BuildSpec = {
     reported_volume?: number | null;
     reported_volume_approximate?: boolean;
     version_spec?: string | null;
+    timing_convention?: TimingConvention | null;
     versions?: Array<string>;
     patterns?: Array<string>;
     wiring_placement_restrictions?: Array<string>;
@@ -1047,6 +1050,7 @@ export type Credit = {
     username?: string | null;
     subject?: string | null;
     role?: CreditRole;
+    display_role?: string | null;
     attribution?: CreditAttribution;
     source_message_id?: number | null;
     proposed_account_id?: string | null;
@@ -2286,6 +2290,7 @@ export type GroupedReport = {
     note: string | null;
     created_at: string;
     reporter: string | null;
+    cleanup_revision?: number | null;
 };
 
 /**
@@ -3463,6 +3468,7 @@ export type PublicBuildCredit = {
     account_id: string | null;
     credit_id?: string | null;
     name_id?: number | null;
+    display_role?: string | null;
 };
 
 /**
@@ -3547,6 +3553,7 @@ export type PublicBuildSummary = {
     volume_conflict?: boolean;
     opening_time_approximate?: boolean;
     closing_time_approximate?: boolean;
+    timing_convention?: TimingConvention | null;
 };
 
 /**
@@ -5119,6 +5126,19 @@ export type SubmissionAttentionIssueResponse = {
 export type SubmissionAttentionReason = 'unknown_field' | 'required' | 'wrong_type' | 'required_value' | 'below_minimum' | 'above_maximum' | 'too_short' | 'too_long' | 'too_few_items' | 'too_many_items' | 'unknown_option' | 'incompatible_edition' | 'schema_unsupported' | 'schematic_required' | 'schematic_processing' | 'schematic_rejected' | 'schematic_primary_required' | 'media_processing' | 'media_rejected' | 'sponsor_unavailable' | 'target_rejected' | 'retry_exhausted' | 'permission_revoked';
 
 /**
+ * SubmissionChange
+ */
+export type SubmissionChange = {
+    field: string;
+    before: Array<unknown> | {
+        [key: string]: unknown;
+    } | string | boolean | number | number | null;
+    after: Array<unknown> | {
+        [key: string]: unknown;
+    } | string | boolean | number | number | null;
+};
+
+/**
  * SubmissionDecision
  */
 export type SubmissionDecision = {
@@ -5149,6 +5169,7 @@ export type SubmissionDetail = {
     can_approve?: boolean;
     can_reject?: boolean;
     comment?: string | null;
+    changes?: Array<SubmissionChange>;
 };
 
 /**
@@ -5213,6 +5234,7 @@ export type SubmissionView = {
     can_approve?: boolean;
     can_reject?: boolean;
     comment?: string | null;
+    changes?: Array<SubmissionChange>;
     build?: BuildDetail | null;
 };
 
@@ -5473,6 +5495,11 @@ export type TagViewer = {
 export type TakeDown = {
     feedback?: string | null;
 };
+
+/**
+ * TimingConvention
+ */
+export type TimingConvention = 'oldest' | 'mid' | 'newest';
 
 /**
  * TitleBaselineChoice

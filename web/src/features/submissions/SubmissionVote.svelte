@@ -4,6 +4,7 @@
   import type { SubmissionDetail, VoteSessionDetail } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
   import Button from "@/ui/actions/Button.svelte";
+  import Heading from "@/ui/content/Heading.svelte";
   import Text from "@/ui/content/Text.svelte";
   import Progress from "@/ui/feedback/Progress.svelte";
   import TextareaField from "@/ui/forms/TextareaField.svelte";
@@ -78,6 +79,11 @@
         <form method="post">
           <input type="hidden" name="revision" value={detail.review_revision} />
           <Layout pattern="stack" gap="md">
+            <!-- Kept apart from the ballot above, whose buttons also approve and reject. -->
+            <Heading level={3} size="sm">{m.submissionDecideTitle()}</Heading>
+            {#if detail.submission.kind === "edit"}
+              <Text size="sm" tone="muted">{m.submissionDecideEditHint()}</Text>
+            {/if}
             {#if detail.can_reject === true}
               <TextareaField
                 label={m.submissionFeedback()}

@@ -2,6 +2,7 @@ import { durationText } from "@/locales/durations";
 import { formatList } from "@/locales/format";
 import * as m from "@/locales/messages.gen";
 import { recordFactLabel } from "@/locales/vocabulary.gen";
+import type { SubmissionChange } from "@/generated/types.gen";
 
 const STATUSES = {
   approved: { label: m.creatorClaimApproved, tone: "success" },
@@ -21,6 +22,7 @@ export const statusTone = (value: string) => status(value).tone;
 
 const FIELD_LABELS: Record<string, () => string> = {
   title: m.submissionFieldTitle,
+  display_name: m.submissionFieldTitle,
   description: m.submissionFieldDescription,
   creators: m.buildCreators,
   dimensions: m.buildDimensions,
@@ -60,6 +62,14 @@ function display(key: string, value: unknown): string | null {
   if (typeof value === "number" && key === "reported_volume")
     return m.buildBlocks({ count: value });
   if (typeof value === "string" || typeof value === "number") return String(value);
+  // A build's dimensions are [width, height, depth] in edits and an object in submitted facts.
+  if (key === "dimensions" && Array.isArray(value) && value.length === 3) {
+    const side = (index: number) => {
+      const length: unknown = value[index];
+      return typeof length === "number" ? length : m.buildDimensionUnknown();
+    };
+    return m.buildSize({ width: side(0), height: side(1), depth: side(2) });
+  }
   if (isRecord(value) && ["width", "height", "depth"].every((side) => side in value)) {
     const side = (name: string) => {
       const length = value[name];
@@ -103,5 +113,30 @@ export function factRows(
         },
       ];
     return isRecord(value) ? factRows(value, term) : [];
+  });
+}
+
+/**
+ * An edit's changes as `Diff` rows, labelled and formatted like submitted facts. A value this
+ * site cannot format reads as JSON rather than as missing.
+ */
+export function changeRows(changes: SubmissionChange[]) {
+  const shown = (key: string, value: unknown) =>
+    display(key, value) ??
+    (value == null || (Array.isArray(value) && value.length === 0) ? null : JSON.stringify(value));
+  return changes.map(({ field, before, after }) => {
+    const was = shown(field, before);
+    const now = shown(field, after);
+    return {
+      label: fieldLabel(field),
+      before: was,
+      after: now,
+      kind:
+        was === null
+          ? ("added" as const)
+          : now === null
+            ? ("removed" as const)
+            : ("changed" as const),
+    };
   });
 }

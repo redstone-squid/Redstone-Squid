@@ -1545,6 +1545,11 @@ submission-records-holds = Would hold
 submission-records-shares = Would share
 submission-records-ties = Would tie
 submission-records-loses = Would lose
+submission-records-loses-summary = { $count ->
+    [one] Doesn't beat 1 record
+   *[other] Doesn't beat { $count } records
+}
+submission-records-none-contested = It wouldn't hold or share any record.
 submission-records-undecided = Undecided
 submission-records-current-holder = Current record:
 workbench-submissions-description = Draft attachments, submission reviews, and record outcomes.
@@ -1852,11 +1857,15 @@ submission-score-range = { NUMBER($score, signDisplay: "exceptZero") } · approv
 submission-tally = { NUMBER($up) } approve · { NUMBER($down) } reject
 submission-decide-approve = Approve submission
 submission-decide-reject = Reject submission
+submission-decide-edit-hint = Your decision closes the vote, whatever its score.
+submission-decide-title = Staff decision
 submission-reviewed-changes = Changes in the reviewed revision
 submission-reviewed-same = The reviewed revision matches the submitted details.
 submission-diff-field = Field
 submission-diff-submitted = Submitted
 submission-diff-reviewed = Reviewed
+submission-diff-current = Current
+submission-diff-proposed = Proposed
 submission-diff-empty = Not given
 submission-diff-added = Added
 submission-diff-removed = Removed
@@ -2041,6 +2050,8 @@ draft-suggestions-apply = Use these values
 draft-submit-title = Submit
 draft-changes-title = Your changes
 submission-edit-comment = Edit comment
+submission-edit-changes = Proposed changes
+submission-edit-view-build = View current build
 draft-edit-comment = Public edit comment (optional)
 draft-changes-caption = Changes to { $build }
 draft-diff-before = Now

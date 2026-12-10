@@ -65740,6 +65740,74 @@
         "title": "SubmissionAttentionReason",
         "description": "Stable repair reasons shared by every submission transport."
       },
+      "SubmissionChange": {
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "before": {
+            "oneOf": [
+              {
+                "items": {},
+                "type": "array"
+              },
+              {
+                "additionalProperties": {},
+                "type": "object"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "after": {
+            "oneOf": [
+              {
+                "items": {},
+                "type": "array"
+              },
+              {
+                "additionalProperties": {},
+                "type": "object"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "after",
+          "before",
+          "field"
+        ],
+        "title": "SubmissionChange"
+      },
       "SubmissionDecision": {
         "properties": {
           "revision": {
@@ -65892,6 +65960,13 @@
                 "type": "null"
               }
             ]
+          },
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/SubmissionChange"
+            },
+            "type": "array",
+            "default": []
           }
         },
         "type": "object",
@@ -66133,6 +66208,13 @@
                 "type": "null"
               }
             ]
+          },
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/SubmissionChange"
+            },
+            "type": "array",
+            "default": []
           },
           "build": {
             "oneOf": [

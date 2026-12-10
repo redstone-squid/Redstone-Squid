@@ -99,8 +99,23 @@ export function submissionScenarios() {
       vote: vote(),
     },
     voted: {
-      detail: submission({ kind: "edit" }, { vote_session_id: 1 }),
-      vote: vote({ own_selection: { option_id: "up" } }),
+      detail: submission(
+        { kind: "edit" },
+        {
+          vote_session_id: 1,
+          base_revision: 4,
+          review_revision: 4,
+          can_approve: true,
+          can_reject: true,
+          comment: m.storyAFastFlush55Door(),
+          changes: [
+            { field: "dimensions", before: [9, 7, 4], after: [9, 6, 4] },
+            { field: "normal_opening_time", before: 12, after: 8 },
+            { field: "description", before: null, after: m.storyAFastFlush55Door() },
+          ],
+        },
+      ),
+      vote: vote({ kind: "build_edit", own_selection: { option_id: "up" } }),
     },
     submitter: { detail: submission(), vote: null },
     published: {
@@ -179,6 +194,10 @@ export function previewScenarios(): Record<"outcomes" | "missingFacts", RecordPr
           release: { version_id: 7, major: 1, minor: 21, patch: 7 },
         }),
         previewed(m.storySlimExtender(), "ties_later"),
+        previewed(m.storySmallestIris(), "loses"),
+        previewed(m.storySlimExtender(), "loses", {
+          release: { version_id: 7, major: 1, minor: 21, patch: 7 },
+        }),
         previewed(m.storyCopperBolt55(), "loses", {
           current_holders: [
             {

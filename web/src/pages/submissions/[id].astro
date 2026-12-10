@@ -1,9 +1,10 @@
 ---
-import { submissionRoute } from "@/navigation/builds";
+import { buildRoute, submissionRoute } from "@/navigation/builds";
 import BuildDetail from "@/features/catalogue/BuildDetail.svelte";
 import BuildMedia from "@/features/catalogue/BuildMedia.svelte";
 import { buildName } from "@/features/catalogue/presentation";
 import SubmissionRecords from "@/features/catalogue/SubmissionRecords.svelte";
+import SubmissionEdit from "@/features/submissions/SubmissionEdit.svelte";
 import SubmissionReview from "@/features/submissions/SubmissionReview.svelte";
 import SubmissionStatus from "@/features/submissions/SubmissionStatus.svelte";
 import SubmissionVote from "@/features/submissions/SubmissionVote.svelte";
@@ -21,9 +22,9 @@ import * as m from "@/locales/messages.gen";
 import { load } from "@/server/api";
 import { requireSession, writeHeaders } from "@/server/session";
 
-// The submitter and reviewers read the submission here. While the reviewed revision is the
-// build's current one, the API sends it as a build page, which this page shows; otherwise it
-// falls back to the submitted details. The vote and decision forms post here and redirect back.
+// The submitter and reviewers read the submission here. An edit shows what it changes. A new
+// build shows its build page while the reviewed revision is the build's current one, and its
+// submitted details otherwise. The vote and decision forms post here and redirect back.
 const client = Astro.locals.api;
 const headers = { Cookie: requireSession(Astro) };
 const { review_session_id: reviewSession } = submissionRoute.read(Astro.url);
@@ -83,7 +84,11 @@ const schematic = primary
 ---
 
 <CatalogueLayout {title} noindex>
-  {build ? (
+  {row.kind === "edit" ? (
+    <SubmissionEdit {title} {detail} {vote} buildHref={buildRoute({ id: row.build_id }).href()}>
+      <SubmissionRecords preview={records} />
+    </SubmissionEdit>
+  ) : build ? (
     <BuildDetail {build}>
       <SubmissionStatus slot="notice" {detail} />
       <BuildMedia
