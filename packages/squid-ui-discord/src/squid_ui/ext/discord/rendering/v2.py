@@ -8,11 +8,9 @@ routed controls carry their route ID and are dispatched separately by a Router.
 
 from collections.abc import Callable, Hashable
 from dataclasses import dataclass
-from datetime import datetime
 from typing import Any
 
 import discord
-from squid_ui.content.temporal import ZonedDateTime
 from squid_ui.content.text import discord_text
 from squid_ui.errors import DrawInvariantError
 from squid_ui.ext.discord import scene
@@ -28,12 +26,7 @@ from squid_ui.ext.discord.rendering.controls import Control as Control
 from squid_ui.ext.discord.rendering.controls import RoutedItem as RoutedItem
 from squid_ui.ext.discord.rendering.controls import RoutedSelectItem as RoutedSelectItem
 from squid_ui.ext.discord.rendering.controls import Wire as Wire
-from squid_ui.ext.discord.rendering.controls import (
-    draw_control,
-    draw_link,
-    draw_routed_button,
-    draw_routed_select,
-)
+from squid_ui.ext.discord.rendering.controls import draw_control
 from squid_ui.ext.discord.target import DISCORD_V2_DPY27
 from squid_ui.ext.discord.target_types import DiscordPyAdapter
 from squid_ui.planning.resources import ResourceIdentity
@@ -53,11 +46,6 @@ class _V2Text:
 
 
 @dataclass(frozen=True, slots=True)
-class _V2File:
-    node: scene.File
-
-
-@dataclass(frozen=True, slots=True)
 class _V2Panel:
     node: scene.Panel
     children: tuple[_V2Instruction, ...]
@@ -66,87 +54,21 @@ class _V2Panel:
 @dataclass(frozen=True, slots=True)
 class _V2Section:
     texts: tuple[str, ...]
-    accessory: _V2Instruction
-
-
-@dataclass(frozen=True, slots=True)
-class _V2Separator:
-    node: scene.Separator
-
-
-@dataclass(frozen=True, slots=True)
-class _V2Row:
-    children: tuple[_V2Instruction, ...]
-
-
-@dataclass(frozen=True, slots=True)
-class _V2ControlRow:
-    node: Control
-
-
-@dataclass(frozen=True, slots=True)
-class _V2RoutedSelect:
-    node: scene.RoutedSelect
-
-
-@dataclass(frozen=True, slots=True)
-class _V2Gallery:
-    node: scene.Gallery
-
-
-@dataclass(frozen=True, slots=True)
-class _V2Thumbnail:
-    node: scene.Thumbnail
-
-
-@dataclass(frozen=True, slots=True)
-class _V2Link:
-    node: scene.Link
-
-
-@dataclass(frozen=True, slots=True)
-class _V2Premium:
-    node: scene.PremiumButton
-
-
-@dataclass(frozen=True, slots=True)
-class _V2Control:
-    node: Control
-
-
-@dataclass(frozen=True, slots=True)
-class _V2RoutedButton:
-    node: scene.RoutedButton
-
-
-@dataclass(frozen=True, slots=True)
-class _V2Extension:
-    node: scene.Extension
+    accessory: Accessory
 
 
 type _V2Instruction = (
     _V2Text
-    | _V2File
     | _V2Panel
     | _V2Section
-    | _V2Separator
-    | _V2Row
-    | _V2ControlRow
-    | _V2RoutedSelect
-    | _V2Gallery
-    | _V2Thumbnail
-    | _V2Link
-    | _V2Premium
-    | _V2Control
-    | _V2RoutedButton
-    | _V2Extension
+    | scene.File
+    | scene.Separator
+    | scene.Row
+    | scene.Gallery
+    | scene.Thumbnail
+    | scene.Control
 )
-"""One drawing step, holding the exact scene node it draws.
-
-A tag plus a widened `source: scene.Node` would make `_execute` re-assert a node type the
-compiler already proved, once per arm. Each step carrying its own node means the match
-narrows and the arms read what they were handed.
-"""
+"""Text and nested layouts are compiled once. Leaf controls and media already carry their drawing inputs."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -167,57 +89,35 @@ class StaticView(discord.ui.LayoutView):
         super().__init__(timeout=None)
 
 
-def _compile_accessory(node: Accessory) -> _V2Instruction:
-    match node:
-        case scene.Thumbnail():
-            return _V2Thumbnail(node)
-        case scene.Link():
-            return _V2Link(node)
-        case scene.PremiumButton():
-            return _V2Premium(node)
-        case scene.RoutedButton():
-            return _V2RoutedButton(node)
-        case scene.Button():
-            return _V2Control(node)
-        case scene.Extension():
-            return _V2Extension(node)
-    message = f"unsupported Components V2 accessory {type(node).__name__}"
-    raise DrawInvariantError(message)
-
-
 def _compile_item(node: scene.Node) -> _V2Instruction:
     match node:
         case scene.Text() as text:
             return _V2Text(discord_text(text))
-        case scene.Time(instant=instant, style=style, prefix=prefix):
-            unix = int(datetime.fromisoformat(instant).timestamp())
-            return _V2Text(f"{prefix or ''}<t:{unix}:{style}>")
-        case scene.ZonedTime(instant=instant, timezone=timezone, prefix=prefix):
-            value = ZonedDateTime(datetime.fromisoformat(instant), timezone)
-            return _V2Text(f"{prefix or ''}{value.isoformat()}")
-        case scene.File():
-            return _V2File(node)
+        case scene.Time() | scene.ZonedTime():
+            return _V2Text((node.prefix or "") + node.display)
         case scene.Panel(children=children):
             return _V2Panel(node, tuple(map(_compile_item, children)))
         case scene.Section(texts=texts, accessory=accessory):
             return _V2Section(
                 tuple(discord_text(text) for text in texts),
-                _compile_accessory(accessory),
+                accessory,
             )
-        case scene.Separator():
-            return _V2Separator(node)
-        case scene.Row(items=items):
-            return _V2Row(tuple(map(_compile_accessory, items)))
-        case scene.Select() | scene.EntitySelect():
-            return _V2ControlRow(node)
-        case scene.RoutedSelect():
-            return _V2RoutedSelect(node)
-        case scene.Gallery():
-            return _V2Gallery(node)
-        case scene.Thumbnail() | scene.Link() | scene.PremiumButton() | scene.Button() | scene.RoutedButton():
-            return _compile_accessory(node)
-        case scene.Extension():
-            return _V2Extension(node)
+        case (
+            scene.File()
+            | scene.Separator()
+            | scene.Row()
+            | scene.Select()
+            | scene.EntitySelect()
+            | scene.RoutedSelect()
+            | scene.Gallery()
+            | scene.Thumbnail()
+            | scene.Link()
+            | scene.PremiumButton()
+            | scene.Button()
+            | scene.RoutedButton()
+            | scene.Extension()
+        ):
+            return node
     message = f"unsupported Components V2 scene node {type(node).__name__}"
     raise DrawInvariantError(message)
 
@@ -225,10 +125,12 @@ def _compile_item(node: scene.Node) -> _V2Instruction:
 def _opaque(instruction: _V2Instruction) -> bool:
     """Return whether a native extension prevents reuse of the program's audit result."""
     match instruction:
-        case _V2Extension():
+        case scene.Extension():
             return True
-        case _V2Panel(children=children) | _V2Row(children=children):
+        case _V2Panel(children=children):
             return any(map(_opaque, children))
+        case scene.Row(items=items):
+            return any(map(_opaque, items))
         case _V2Section(accessory=accessory):
             return _opaque(accessory)
         case _:
@@ -350,34 +252,28 @@ class V2Renderer:
         match instruction:
             case _V2Text(text=text):
                 return discord.ui.TextDisplay(text)
-            case _V2File():
-                return self._draw_file(instruction.node, plan=plan)
+            case scene.File():
+                return self._draw_file(instruction, plan=plan)
             case _V2Panel():
                 return self._draw_panel(instruction, plan=plan, wire=wire)
             case _V2Section():
                 return self._draw_section(instruction, plan=plan, wire=wire)
-            case _V2Separator():
-                return self._draw_separator(instruction.node)
-            case _V2Row(children=children):
-                return discord.ui.ActionRow(*(self._execute(child, plan=plan, wire=wire) for child in children))
-            case _V2ControlRow(node=node):
-                return discord.ui.ActionRow(draw_control(node, plan=plan, wire=wire))
-            case _V2RoutedSelect():
-                return discord.ui.ActionRow(draw_routed_select(instruction.node))
-            case _V2Gallery():
-                return self._draw_gallery(instruction.node)
-            case _V2Thumbnail(node=node):
-                return discord.ui.Thumbnail(node.url, description=node.description, spoiler=node.spoiler)
-            case _V2Link():
-                return draw_link(instruction.node)
-            case _V2Premium(node=node):
-                return discord.ui.Button(sku_id=node.sku_id)
-            case _V2Control(node=node):
-                return draw_control(node, plan=plan, wire=wire)
-            case _V2RoutedButton():
-                return draw_routed_button(instruction.node)
-            case _V2Extension(node=node):
-                return self._extension(node, plan)
+            case scene.Separator():
+                return self._draw_separator(instruction)
+            case scene.Row(items=items):
+                return discord.ui.ActionRow(*(self._execute(child, plan=plan, wire=wire) for child in items))
+            case scene.Select() | scene.EntitySelect() | scene.RoutedSelect():
+                return discord.ui.ActionRow(draw_control(instruction, plan=plan, wire=wire))
+            case scene.Gallery():
+                return self._draw_gallery(instruction)
+            case scene.Thumbnail():
+                return discord.ui.Thumbnail(
+                    instruction.url, description=instruction.description, spoiler=instruction.spoiler
+                )
+            case scene.Link() | scene.PremiumButton() | scene.Button() | scene.RoutedButton():
+                return draw_control(instruction, plan=plan, wire=wire)
+            case scene.Extension():
+                return self._extension(instruction, plan)
 
     def _draw_file(self, node: scene.File, plan: PlanResult[scene.ComponentsV2] | None) -> discord.ui.Item[Any]:
         resource = plan.asset(node.asset_key) if plan is not None else None

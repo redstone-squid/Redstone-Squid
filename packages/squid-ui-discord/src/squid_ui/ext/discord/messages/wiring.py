@@ -21,6 +21,7 @@ from squid_ui.content.entity import ConversationType, EntityKind, EntityRef, Ent
 from squid_ui.errors import DrawInvariantError
 from squid_ui.ext.discord import scene
 from squid_ui.ext.discord.emoji import discord_emoji
+from squid_ui.ext.discord.rendering.controls import select_option
 from squid_ui.interactions import ActionBinding
 
 if TYPE_CHECKING:
@@ -131,16 +132,7 @@ class _WiredSelect(discord.ui.Select[AnyMountedView]):
             max_values=node.max_values,
             disabled=node.disabled,
             custom_id=control_id(message_root.id, generation, key),
-            options=[
-                discord.SelectOption(
-                    label=option.label,
-                    value=option.value,
-                    description=option.description,
-                    default=option.default,
-                    emoji=discord_emoji(option.emoji),
-                )
-                for option in node.options
-            ],
+            options=[select_option(option) for option in node.options],
         )
         self._root = message_root
         self._key = key

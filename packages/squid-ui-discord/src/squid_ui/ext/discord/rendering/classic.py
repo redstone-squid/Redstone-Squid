@@ -22,64 +22,13 @@ from squid_ui.ext.discord.messages.payload import MessagePayload
 from squid_ui.ext.discord.rendering.cache import RenderProgramCache
 from squid_ui.ext.discord.rendering.controls import Control as Control
 from squid_ui.ext.discord.rendering.controls import Wire as Wire
-from squid_ui.ext.discord.rendering.controls import (
-    draw_control,
-    draw_link,
-    draw_routed_button,
-    draw_routed_select,
-)
+from squid_ui.ext.discord.rendering.controls import draw_control
 from squid_ui.ext.discord.target import DISCORD_V1_DPY27
 from squid_ui.ext.discord.target_types import DiscordPyAdapter
 from squid_ui.planning.result import PlanResult
 from squid_ui.planning.target import AdapterProfileView
 
 type ClassicViewFactory = Callable[[], discord.ui.View]
-
-
-@dataclass(frozen=True, slots=True)
-class _ClassicLink:
-    node: scene.Link
-
-
-@dataclass(frozen=True, slots=True)
-class _ClassicPremium:
-    node: scene.PremiumButton
-
-
-@dataclass(frozen=True, slots=True)
-class _ClassicRoutedButton:
-    node: scene.RoutedButton
-
-
-@dataclass(frozen=True, slots=True)
-class _ClassicRoutedSelect:
-    node: scene.RoutedSelect
-
-
-@dataclass(frozen=True, slots=True)
-class _ClassicControlItem:
-    node: Control
-
-
-@dataclass(frozen=True, slots=True)
-class _ClassicExtension:
-    node: scene.Extension
-
-
-type _ClassicControlInstruction = (
-    _ClassicLink
-    | _ClassicPremium
-    | _ClassicRoutedButton
-    | _ClassicRoutedSelect
-    | _ClassicControlItem
-    | _ClassicExtension
-)
-"""One control-drawing step, holding the exact scene node it draws.
-
-The V2 renderer's `_V2Instruction` carries the same shape and for the same reason: a tag
-beside a widened `scene.Control` makes every arm of `_control` re-assert what the compiler
-already proved.
-"""
 
 
 @dataclass(frozen=True, slots=True)
@@ -92,7 +41,7 @@ class _ClassicEmbedInstruction:
 class _ClassicProgram:
     content: str | None
     embeds: tuple[_ClassicEmbedInstruction, ...]
-    rows: tuple[tuple[_ClassicControlInstruction, ...], ...]
+    rows: tuple[scene.ClassicRow, ...]
     opaque: bool = False
 
     @classmethod
@@ -104,8 +53,6 @@ class _ClassicProgram:
             )
             for embed in body.embeds
         )
-        rows: list[tuple[_ClassicControlInstruction, ...]] = []
-        opaque = False
         for index, row in enumerate(body.rows):
             selects = sum(
                 isinstance(control, scene.Select | scene.RoutedSelect | scene.EntitySelect) for control in row.controls
@@ -121,24 +68,8 @@ class _ClassicProgram:
             if not row.controls:
                 message = f"row {index} is empty; planning should not have produced it"
                 raise DrawInvariantError(message)
-            instructions: list[_ClassicControlInstruction] = []
-            for control in row.controls:
-                match control:
-                    case scene.Link():
-                        instructions.append(_ClassicLink(control))
-                    case scene.PremiumButton():
-                        instructions.append(_ClassicPremium(control))
-                    case scene.RoutedButton():
-                        instructions.append(_ClassicRoutedButton(control))
-                    case scene.RoutedSelect():
-                        instructions.append(_ClassicRoutedSelect(control))
-                    case scene.Button() | scene.Select() | scene.EntitySelect():
-                        instructions.append(_ClassicControlItem(control))
-                    case scene.Extension():
-                        instructions.append(_ClassicExtension(control))
-                        opaque = True
-            rows.append(tuple(instructions))
-        return cls(body.content, embeds, tuple(rows), opaque)
+        opaque = any(isinstance(control, scene.Extension) for row in body.rows for control in row.controls)
+        return cls(body.content, embeds, body.rows, opaque)
 
 
 class StaticClassicView(discord.ui.View):
@@ -283,8 +214,11 @@ class ClassicRenderer:
             return None
         view = self.view_factory()
         for index, row in enumerate(program.rows):
-            for instruction in row:
-                item = self._control(instruction, index, plan=plan, wire=wire)
+            for control in row.controls:
+                if isinstance(control, scene.Extension):
+                    item = self._draw_extension(control, row=index)
+                else:
+                    item = draw_control(control, plan=plan, wire=wire)
                 item.row = index
                 try:
                     view.add_item(item)
@@ -295,28 +229,6 @@ class ClassicRenderer:
                     message = f"row {index} could not be placed after planning: {error}"
                     raise DrawInvariantError(message) from error
         return view
-
-    def _control(
-        self,
-        instruction: _ClassicControlInstruction,
-        row: int,
-        *,
-        plan: PlanResult[scene.ClassicMessage] | None,
-        wire: Wire | None,
-    ) -> discord.ui.Item[Any]:
-        match instruction:
-            case _ClassicLink():
-                return draw_link(instruction.node)
-            case _ClassicPremium(node=node):
-                return discord.ui.Button(sku_id=node.sku_id)
-            case _ClassicRoutedButton():
-                return draw_routed_button(instruction.node)
-            case _ClassicRoutedSelect():
-                return draw_routed_select(instruction.node)
-            case _ClassicControlItem():
-                return draw_control(instruction.node, plan=plan, wire=wire)
-            case _ClassicExtension():
-                return self._draw_extension(instruction.node, row=row)
 
     def _draw_extension(self, node: scene.Extension, row: int) -> discord.ui.Item[Any]:
         message = f"a classic message cannot draw the Discord extension {node.kind!r} in row {row}"

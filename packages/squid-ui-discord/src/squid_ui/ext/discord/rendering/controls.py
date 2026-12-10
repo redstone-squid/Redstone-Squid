@@ -48,40 +48,40 @@ class RoutedSelectItem(discord.ui.Select[Any]):
         return False
 
 
-def draw_link(node: scene.Link) -> discord.ui.Item[Any]:
-    return discord.ui.Button(
-        style=discord.ButtonStyle.link,
-        label=node.label,
-        url=node.url,
-        emoji=discord_emoji(node.emoji),
-        disabled=node.disabled,
-    )
-
-
-def draw_routed_button(node: scene.RoutedButton) -> discord.ui.Item[Any]:
-    return RoutedItem(
-        style=getattr(discord.ButtonStyle, node.style.value),
-        label=node.label,
-        custom_id=node.route_id,
-        emoji=discord_emoji(node.emoji),
-        disabled=node.disabled,
-    )
-
-
-def draw_routed_select(node: scene.RoutedSelect) -> discord.ui.Item[Any]:
-    return RoutedSelectItem(
-        options=[_option(option) for option in node.options],
-        custom_id=node.route_id,
-        placeholder=node.placeholder,
-        min_values=node.min_values,
-        max_values=node.max_values,
-        disabled=node.disabled,
-    )
-
-
 def draw_control[BodyT: scene.Body](
-    node: Control, *, plan: PlanResult[BodyT] | None, wire: Wire | None
+    node: Control | scene.Link | scene.PremiumButton | scene.RoutedButton | scene.RoutedSelect,
+    *,
+    plan: PlanResult[BodyT] | None,
+    wire: Wire | None,
 ) -> discord.ui.Item[Any]:
+    """Build a fresh native control, resolving local bindings from this draw's plan."""
+    if isinstance(node, scene.Link):
+        return discord.ui.Button(
+            style=discord.ButtonStyle.link,
+            label=node.label,
+            url=node.url,
+            emoji=discord_emoji(node.emoji),
+            disabled=node.disabled,
+        )
+    if isinstance(node, scene.RoutedButton):
+        return RoutedItem(
+            style=getattr(discord.ButtonStyle, node.style.value),
+            label=node.label,
+            custom_id=node.route_id,
+            emoji=discord_emoji(node.emoji),
+            disabled=node.disabled,
+        )
+    if isinstance(node, scene.RoutedSelect):
+        return RoutedSelectItem(
+            options=[select_option(option) for option in node.options],
+            custom_id=node.route_id,
+            placeholder=node.placeholder,
+            min_values=node.min_values,
+            max_values=node.max_values,
+            disabled=node.disabled,
+        )
+    if isinstance(node, scene.PremiumButton):
+        return discord.ui.Button(sku_id=node.sku_id)
     if plan is None or wire is None:
         message = "interactive scene controls require a mounted Discord frontend"
         raise TypeError(message)
@@ -92,7 +92,7 @@ def draw_control[BodyT: scene.Body](
     return wire(node, binding)
 
 
-def _option(option: scene.Option) -> discord.SelectOption:
+def select_option(option: scene.Option) -> discord.SelectOption:
     return discord.SelectOption(
         label=option.label,
         value=option.value,
