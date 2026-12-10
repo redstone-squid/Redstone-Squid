@@ -8,6 +8,7 @@
   import TextareaField from "@/ui/forms/TextareaField.svelte";
   import TextField from "@/ui/forms/TextField.svelte";
   import UnitField from "@/ui/forms/UnitField.svelte";
+  import CompatibilityField from "./CompatibilityField.svelte";
   import CreditsField from "./CreditsField.svelte";
   import LinksField from "./LinksField.svelte";
   import { readStrings, type DraftField, type DraftForm, type FieldValue } from "./draft-form";
@@ -150,7 +151,20 @@
   }
 </script>
 
-{#if field.control === "boolean"}
+{#if field.control === "compatibility"}
+  <CompatibilityField
+    label={field.label}
+    {detail}
+    {hint}
+    error={shown}
+    {disabled}
+    {value}
+    options={catalogue}
+    labels={comboboxLabels}
+    onedit={(next) => commit(next, "now")}
+    {onerror}
+  />
+{:else if field.control === "boolean"}
   <CheckField
     label={field.label}
     hint={field.help_text ?? undefined}

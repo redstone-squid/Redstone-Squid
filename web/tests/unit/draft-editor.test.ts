@@ -130,6 +130,40 @@ it("follows a finalization to the submission or the published build", () => {
 });
 
 describe("DraftEditor", () => {
+  it("saves Bedrock with an unknown release and then accepts an exact Bedrock release", async () => {
+    const scenario = scenarios.edit;
+    const sent = acceptChanges(scenario.draft);
+    render(DraftEditor, { baseUrl, categoryLabel: "Door", ...scenario });
+    await userEvent.click(screen.getByRole("checkbox", { name: "Bedrock" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Java" }));
+    await vi.waitFor(() =>
+      expect(sent.flatMap((change) => change.operations)).toContainEqual(
+        expect.objectContaining({
+          field_id: "compatibility",
+          value: { editions: [{ edition: "Bedrock", claims: [] }] },
+        }),
+      ),
+    );
+    const bedrock = within(screen.getByRole("group", { name: "Known releases · Bedrock" }));
+    await userEvent.click(bedrock.getByRole("button", { name: "Add release or range" }));
+    const release = bedrock.getByRole("combobox");
+    await userEvent.click(release);
+    expect(screen.queryByRole("option", { name: "1.21.4" })).toBeNull();
+    await userEvent.type(release, "1.21.50");
+    await userEvent.click(await screen.findByText("1.21.50", { selector: "span" }));
+    await userEvent.click(bedrock.getByRole("button", { name: "Apply selection" }));
+    await vi.waitFor(() =>
+      expect(sent.flatMap((change) => change.operations)).toContainEqual(
+        expect.objectContaining({
+          field_id: "compatibility",
+          value: {
+            editions: [{ edition: "Bedrock", claims: [{ kind: "exact", first: "1.21.50" }] }],
+          },
+        }),
+      ),
+    );
+  });
+
   it("lists missing answers on submit instead of submitting", async () => {
     let started = false;
     server.use(http.post(`${drafts}/attempts`, () => ((started = true), HttpResponse.json({}))));

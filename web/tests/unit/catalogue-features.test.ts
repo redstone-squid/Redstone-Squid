@@ -452,6 +452,7 @@ it("names each edition once and ends a span at the newest release open-ended", (
   render(BuildDetailPage, {
     build: {
       ...door,
+      editions: ["Java", "Bedrock"],
       version_ranges: [
         { first: java(16, 0), last: java(20, 4) },
         { first: java(21, 2), last: java(21, 5), through_newest: true },
@@ -462,7 +463,8 @@ it("names each edition once and ends a span at the newest release open-ended", (
       ],
     },
   });
-  expect(screen.getByText("Java 1.16.0 – 1.20.4 and 1.21.2+ · Bedrock 1.20.0")).toBeVisible();
+  expect(screen.getByText("Java 1.16.0 – 1.20.4 and 1.21.2+")).toBeVisible();
+  expect(screen.getByText("Bedrock 1.20.0")).toBeVisible();
 });
 
 it("joins releases with the same result and names the evidence for each part", () => {

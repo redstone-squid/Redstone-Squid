@@ -43,6 +43,7 @@ function build(
     tags: [],
     preview: null,
     version_spec: null,
+    editions: ["Java"],
     versions: [],
     version_ranges: [],
     opening_time: 8,

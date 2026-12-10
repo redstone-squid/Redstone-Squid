@@ -277,7 +277,8 @@
     if (message === null) local.delete(field.id);
     else {
       local.set(field.id, message);
-      sync.revert(field.id);
+      // A release under construction is separate from the last applied declaration.
+      if (field.control !== "compatibility") sync.revert(field.id);
     }
   }
 

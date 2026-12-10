@@ -23,7 +23,6 @@ import type {
   SeriesRecord,
   CollectionVisibility,
 } from "@/generated/types.gen";
-import { groupBy } from "es-toolkit";
 import { formatList } from "@/locales/format";
 import { durationText, TICKS_PER_SECOND, timeUnit, type TimeUnit } from "@/locales/durations";
 import type { TimeText } from "@/ui/content/types";
@@ -158,20 +157,19 @@ export function releaseRangeText(range: ReleaseRange, exact = false): string {
     : m.buildReleaseRange({ first, last });
 }
 
-/**
- * A build's releases, each edition named once: "Java 1.16.0 – 1.20.4 and 1.21.2+". Without
- * ranges, the submitter's own description, which is all there is when it never resolved.
- */
-export function buildVersions(build: Pick<PublicBuildSummary, "version_ranges" | "version_spec">) {
-  if (build.version_ranges.length === 0) return build.version_spec;
-  return Object.entries(groupBy(build.version_ranges, (range) => range.first.edition))
-    .map(([edition, ranges]) =>
-      m.buildEditionReleases({
-        edition: editionLabel(edition as Edition),
-        releases: formatList(ranges.map((range) => releaseRangeText(range))),
-      }),
-    )
-    .join(" · ");
+/** Summarize each declared edition, including those without a known release. */
+export function buildVersionLines(
+  build: Pick<PublicBuildSummary, "version_ranges" | "editions">,
+): string[] {
+  return (build.editions ?? []).map((edition) => {
+    const releases = build.version_ranges.filter((range) => range.first.edition === edition);
+    return releases.length > 0
+      ? m.buildEditionReleases({
+          edition: editionLabel(edition),
+          releases: formatList(releases.map((range) => releaseRangeText(range))),
+        })
+      : m.buildEditionUnknown({ edition: editionLabel(edition) });
+  });
 }
 
 /** The builds credited under a name, whoever owns them. */

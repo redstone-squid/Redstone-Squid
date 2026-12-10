@@ -20,7 +20,7 @@
   import TextField from "@/ui/forms/TextField.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import Section from "@/ui/patterns/Section.svelte";
-  import { buildVersions, editionLabel, releaseNumber, releaseRangeText } from "./presentation";
+  import { buildVersionLines, editionLabel, releaseNumber, releaseRangeText } from "./presentation";
 
   /** What the build page's version forms need: who is reading and the last post's outcome. */
   export type VersionForm = {
@@ -37,7 +37,7 @@
    * results; both post to the build page itself.
    */
   type Props = {
-    build: Pick<BuildDetail, "id" | "compatibility_evidence" | "version_ranges" | "version_spec">;
+    build: Pick<BuildDetail, "id" | "compatibility_evidence" | "version_ranges" | "editions">;
     results?: VersionResults;
     form?: VersionForm;
   };
@@ -132,6 +132,9 @@
   <Layout pattern="stack" gap="md">
     {#if form?.notice}<Notice tone="success" role="status">{form.notice}</Notice>{/if}
     {#if form?.failure}<Notice tone="danger" role="alert">{form.failure}</Notice>{/if}
+    {#each buildVersionLines(build) as summary (summary)}
+      <Text>{summary}</Text>
+    {/each}
     {#if runs.length > 0 || pending.length > 0}
       <List>
         {#each runs as run, index (JSON.stringify([run.releases, run.only_on]))}
@@ -196,9 +199,6 @@
           </ListItem>
         {/each}
       </List>
-    {:else}
-      <!-- Without evidence, the submitter's own words, which is all there is when they never resolved. -->
-      <Text>{buildVersions(build) ?? m.buildVersionsNone()}</Text>
     {/if}
     {#if pending.length > 0}
       <Text size="sm" tone="muted">{m.buildVersionsWaitingDescription()}</Text>

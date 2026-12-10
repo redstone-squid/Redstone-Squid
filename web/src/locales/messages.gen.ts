@@ -12268,18 +12268,6 @@ export function reportsNeedsJavascript(locale: Locale = getLocale()): string {
   }
 }
 
-/** None confirmed yet */
-export function buildVersionsNone(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "None confirmed yet";
-    case "zh-CN":
-      return "尚无已确认的版本";
-    case "en-XA":
-      return "[" + "Ñöñé çöñƒîŕɱéđ ýéţ" + "········]";
-  }
-}
-
 /** Members’ results count once a maintainer or moderator confirms them. */
 export function buildVersionsWaitingDescription(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -19352,5 +19340,241 @@ export function tagsCommunityEmpty(locale: Locale = getLocale()): string {
       return "还没有社区标签。";
     case "en-XA":
       return "[" + "Ñö çöɱɱûñîţý ţåĝš ýéţ." + "·········]";
+  }
+}
+
+/** Release unknown */
+export function buildReleaseUnknown(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Release unknown";
+    case "zh-CN":
+      return "具体版本未知";
+    case "en-XA":
+      return "[" + "Ŕéļéåšé ûñķñöŵñ" + "······]";
+  }
+}
+
+/** Known releases · { $edition } */
+export function draftCompatibilityKnown(
+  args: { edition: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Known releases · " + formatValue(locale, args.edition);
+    case "zh-CN":
+      return "已知兼容版本 · " + formatValue(locale, args.edition);
+    case "en-XA":
+      return "[" + "Ķñöŵñ ŕéļéåšéš · " + formatValue(locale, args.edition) + "·······]";
+  }
+}
+
+/** Release selection */
+export function draftCompatibilityKind(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Release selection";
+    case "zh-CN":
+      return "版本选择方式";
+    case "en-XA":
+      return "[" + "Ŕéļéåšé šéļéçţîöñ" + "·······]";
+  }
+}
+
+/** Exact release */
+export function draftCompatibilityExact(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Exact release";
+    case "zh-CN":
+      return "指定版本";
+    case "en-XA":
+      return "[" + "Éẋåçţ ŕéļéåšé" + "······]";
+  }
+}
+
+/** From release onward */
+export function draftCompatibilityFrom(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "From release onward";
+    case "zh-CN":
+      return "从某个版本起";
+    case "en-XA":
+      return "[" + "Ƒŕöɱ ŕéļéåšé öñŵåŕđ" + "········]";
+  }
+}
+
+/** Between releases */
+export function draftCompatibilityBetween(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Between releases";
+    case "zh-CN":
+      return "版本范围";
+    case "en-XA":
+      return "[" + "Ɓéţŵééñ ŕéļéåšéš" + "·······]";
+  }
+}
+
+/** Starting release */
+export function draftCompatibilityFirst(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Starting release";
+    case "zh-CN":
+      return "起始版本";
+    case "en-XA":
+      return "[" + "Šţåŕţîñĝ ŕéļéåšé" + "·······]";
+  }
+}
+
+/** Ending release (inclusive) */
+export function draftCompatibilityLast(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Ending release (inclusive)";
+    case "zh-CN":
+      return "结束版本（含）";
+    case "en-XA":
+      return "[" + "Éñđîñĝ ŕéļéåšé (îñçļûšîṽé)" + "···········]";
+  }
+}
+
+/** Choose a release */
+export function draftCompatibilityChoose(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Choose a release";
+    case "zh-CN":
+      return "选择版本";
+    case "en-XA":
+      return "[" + "Çĥööšé å ŕéļéåšé" + "·······]";
+  }
+}
+
+/** Advanced */
+export function draftCompatibilityAdvanced(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Advanced";
+    case "zh-CN":
+      return "高级选项";
+    case "en-XA":
+      return "[" + "Åđṽåñçéđ" + "····]";
+  }
+}
+
+/** Exclude these releases */
+export function draftCompatibilityExclude(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Exclude these releases";
+    case "zh-CN":
+      return "排除这些版本";
+    case "en-XA":
+      return "[" + "Éẋçļûđé ţĥéšé ŕéļéåšéš" + "·········]";
+  }
+}
+
+/** Except { $range } */
+export function draftCompatibilityExcept(
+  args: { range: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Except " + formatValue(locale, args.range);
+    case "zh-CN":
+      return "排除 " + formatValue(locale, args.range);
+    case "en-XA":
+      return "[" + "Éẋçéþţ " + formatValue(locale, args.range) + "···]";
+  }
+}
+
+/** Add release or range */
+export function draftCompatibilityAdd(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Add release or range";
+    case "zh-CN":
+      return "添加版本或范围";
+    case "en-XA":
+      return "[" + "Åđđ ŕéļéåšé öŕ ŕåñĝé" + "········]";
+  }
+}
+
+/** Apply selection */
+export function draftCompatibilityApply(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Apply selection";
+    case "zh-CN":
+      return "应用选择";
+    case "en-XA":
+      return "[" + "Åþþļý šéļéçţîöñ" + "······]";
+  }
+}
+
+/** Apply or cancel the open release selection. */
+export function draftCompatibilityFinish(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Apply or cancel the open release selection.";
+    case "zh-CN":
+      return "请应用或取消当前的版本选择。";
+    case "en-XA":
+      return "[" + "Åþþļý öŕ çåñçéļ ţĥé öþéñ ŕéļéåšé šéļéçţîöñ." + "··················]";
+  }
+}
+
+/** This edit removes the following { $edition } claims: { $releases }. */
+export function draftCompatibilityRemoving(
+  args: { edition: string | number; releases: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return (
+        "This edit removes the following " +
+        formatValue(locale, args.edition) +
+        " claims: " +
+        formatValue(locale, args.releases) +
+        "."
+      );
+    case "zh-CN":
+      return (
+        "本次修改将移除以下 " +
+        formatValue(locale, args.edition) +
+        " 兼容版本：" +
+        formatValue(locale, args.releases) +
+        "。"
+      );
+    case "en-XA":
+      return (
+        "[" +
+        "Ţĥîš éđîţ ŕéɱöṽéš ţĥé ƒöļļöŵîñĝ " +
+        formatValue(locale, args.edition) +
+        " çļåîɱš: " +
+        formatValue(locale, args.releases) +
+        "." +
+        "·················]"
+      );
+  }
+}
+
+/** { $edition } · Release unknown */
+export function buildEditionUnknown(
+  args: { edition: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return formatValue(locale, args.edition) + " · Release unknown";
+    case "zh-CN":
+      return formatValue(locale, args.edition) + " · 具体版本未知";
+    case "en-XA":
+      return "[" + formatValue(locale, args.edition) + " · Ŕéļéåšé ûñķñöŵñ" + "········]";
   }
 }

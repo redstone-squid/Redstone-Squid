@@ -13,6 +13,8 @@ import { formatList } from "@/locales/format";
 import * as m from "@/locales/messages.gen";
 import { creditRoleLabel } from "@/locales/vocabulary.gen";
 
+import { editionSummary, readCompatibility } from "./compatibility";
+
 type Answers = StoredDraftResponse["answers"];
 export type FieldValue = Answers[string] | undefined;
 export type DraftField = FormFieldResponse;
@@ -28,6 +30,7 @@ export const WEB_CAPABILITIES = [
   "repeatable_text",
   "showcase_tag_values",
   "link_list",
+  "compatibility",
 ];
 
 /** Lists this long or shorter show every option at once; longer ones become a combobox. */
@@ -248,6 +251,10 @@ export class DraftForm {
       return field.control === "duration" ? durationText(value) : String(value);
     const label = (key: string) => this.options(field).find((o) => o.value === key)?.label ?? key;
     if (typeof value === "string") return field.control === "choice" ? label(value) : value;
+    if (field.control === "compatibility") {
+      const entries = readCompatibility(value);
+      return entries.length > 0 ? entries.map(editionSummary).join("\n") : null;
+    }
     if (field.control === "credits")
       return formatList(
         readCredits(value).map((credit) =>

@@ -15,7 +15,7 @@
     buildHref,
     buildName,
     buildSize,
-    buildVersions,
+    buildVersionLines,
     catalogueVolume,
     measurement,
     tableLabels,
@@ -103,7 +103,7 @@
     {
       id: "versions",
       header: m.recordVersionScope(),
-      value: (build) => buildVersions(build) ?? "",
+      value: (build) => buildVersionLines(build).join(" · "),
       hideable: true,
     },
     {

@@ -313,6 +313,7 @@ function field(
     duration: "game_ticks",
     boolean: "boolean",
     credits: "credit_list",
+    compatibility: "compatibility",
     showcase_tags: "showcase_tag_list",
     links: "link_list",
   } as const satisfies Record<FormFieldResponse["control"], FormFieldResponse["value_kind"]>;
@@ -564,6 +565,11 @@ export function draftEditorScenarios() {
       { value: "java-1.21.4", label: "Java 1.21.4", value_type: null },
       { value: "java-1.20.6", label: "Java 1.20.6", value_type: null },
     ],
+    approved_source_versions: ["Java 1.21.4", "Java 1.20.6", "Bedrock 1.21.50"].map((value) => ({
+      value,
+      label: value,
+      value_type: null,
+    })),
     approved_restrictions: [
       { value: "slimeless", label: "Slimeless", value_type: null },
       { value: "observerless", label: "Observerless", value_type: null },
@@ -571,6 +577,7 @@ export function draftEditorScenarios() {
   };
   const files = draftAttachmentScenarios().uploaded;
   const published = {
+    compatibility: { editions: [{ edition: "Java", claims: [] }] },
     display_name: null,
     description: "A seamless 2×2 piston door.",
     opening_width: 2,
@@ -591,7 +598,20 @@ export function draftEditorScenarios() {
     edit: {
       manifest: {
         ...manifest,
-        common_sections: publicEdit(manifest.common_sections),
+        revision: 18,
+        common_sections: publicEdit(manifest.common_sections).map((section) =>
+          section.id === "versions"
+            ? {
+                ...section,
+                fields: [
+                  field("compatibility", "Minecraft compatibility", "compatibility", {
+                    required: true,
+                    option_source: "approved_source_versions",
+                  }),
+                ],
+              }
+            : section,
+        ),
         categories: manifest.categories.map((category) => ({
           ...category,
           sections: publicEdit(category.sections),
@@ -600,6 +620,7 @@ export function draftEditorScenarios() {
       files: draftAttachmentScenarios().empty,
       options,
       draft: storedDraft({
+        schema_revision: 18,
         source_build_id: 1,
         source_revision: 4,
         source_answers: published,
