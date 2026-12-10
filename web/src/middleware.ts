@@ -91,11 +91,12 @@ const catalogueRequest = defineMiddleware(async (context, next) => {
       forwardedFor(context.request, peerAddress(context)),
     );
     // A rewrite to an error page keeps the session the first pass loaded.
+    const previousSession = inherited.session;
     context.locals.session =
-      inherited.session === undefined ? await loadSession(context) : inherited.session;
+      previousSession === undefined ? await loadSession(context) : previousSession;
     // Error rewrites turn POSTs into GETs. Only a fresh navigation may restore the token.
     if (
-      inherited.session === undefined &&
+      previousSession === undefined &&
       context.request.method === "GET" &&
       context.locals.session?.user
     )
