@@ -8,6 +8,7 @@ from squid_ui.errors import UnsolvableLayoutError
 from squid_ui.ext.discord import DISCORD_V1_DPY27
 from squid_ui.ext.discord import scene as discord_scene
 from squid_ui.ext.discord.limits import CLASSIC_LIMITS, DiscordAxis
+from squid_ui.ext.discord.planning.native import CardSlot
 from squid_ui.ext.discord.primitives import (
     Card,
     CardAuthor,
@@ -26,6 +27,7 @@ from squid_ui.ext.discord.primitives import (
 from squid_ui.ext.discord.target import classic
 from squid_ui.planning import plan
 from squid_ui.planning.errors import CompositionInfeasibleError, CompositionUnsupportedError
+from squid_ui.planning.semantic_index import SemanticIndexer
 
 
 def body(document, target=DISCORD_V1_DPY27) -> discord_scene.ClassicMessage:
@@ -66,6 +68,18 @@ class TestClassicShape:
         assert embed.author is not None and embed.author.name == "Redstone Squid"
         assert embed.colour == 0x00FF00
         assert embed.image is not None and embed.image.description == "the door"
+
+    def test_field_roles_survive_opaque_refs(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        add = SemanticIndexer.add
+
+        def opaque_add(indexer, value, path, parent, **kwargs):
+            if isinstance(value, CardSlot):
+                path = (*path[:-1], f"slot-{len(indexer.units)}")
+            return add(indexer, value, path, parent, **kwargs)
+
+        monkeypatch.setattr(SemanticIndexer, "add", opaque_add)
+        card = Card(fields=(CardField("Width", "2"), CardField("Height", "3")))
+        assert [(field.name, field.value) for field in body(card).embeds[0].fields] == [("Width", "2"), ("Height", "3")]
 
     def test_description_blocks_join_deterministically(self) -> None:
         """One rule, so one card always produces one string and one fingerprint."""

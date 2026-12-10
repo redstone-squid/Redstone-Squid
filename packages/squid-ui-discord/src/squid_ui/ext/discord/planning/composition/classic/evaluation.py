@@ -124,29 +124,33 @@ def evaluate_candidate[RenderTargetT](
                     violations.append(ConstraintViolation(identity, "a message permits one top-level Content field"))
                 for child in part.children:
                     visit(child, output, embedded=embedded)
-            case CardRealization(node=card):
+            case CardRealization(node=card) as layout:
                 if embedded:
                     violations.append(ConstraintViolation(identity, "native cards cannot be nested"))
-                slots: dict[str, str] = {}
+                slots: dict[SemanticRef, str] = {}
                 for child in part.children:
                     pieces: list[str] = []
                     visit(child, pieces, embedded=True)
-                    slots[child.offer.occurrence.reference.keys[-1]] = "\n\n".join(pieces)
+                    slots[child.offer.occurrence.reference] = "\n\n".join(pieces)
                 if len(embeds) != embed_start or len(rows) != row_start:
                     violations.append(ConstraintViolation(identity, "card descriptions must contain text blocks"))
+                title = slots[layout.title] if layout.title is not None else ""
+                footer = slots[layout.footer] if layout.footer is not None else ""
+                author = slots[layout.author] if layout.author is not None else ""
+                description = slots[layout.description]
                 entries = [
                     scene.EmbedField(
-                        name=slots[f"@field-{index}-name"],
-                        value=slots[f"@field-{index}-value"],
+                        name=slots[name_ref],
+                        value=slots[value_ref],
                         inline=field.inline,
                     )
-                    for index, field in enumerate(card.fields)
+                    for (name_ref, value_ref), field in zip(layout.fields, card.fields, strict=True)
                 ]
                 for name, size, cap in (
-                    ("embed.title", len(slots.get("@title", "")), limits.embeds.title),
-                    ("embed.description", len(slots.get("@description", "")), limits.embeds.description),
-                    ("embed.footer", len(slots.get("@footer", "")), limits.embeds.footer),
-                    ("embed.author", len(slots.get("@author", "")), limits.embeds.author),
+                    ("embed.title", len(title), limits.embeds.title),
+                    ("embed.description", len(description), limits.embeds.description),
+                    ("embed.footer", len(footer), limits.embeds.footer),
+                    ("embed.author", len(author), limits.embeds.author),
                     ("embed.fields", len(entries), limits.embeds.fields),
                 ):
                     limit(name, size, cap)
@@ -184,17 +188,15 @@ def evaluate_candidate[RenderTargetT](
                 timestamp = card.timestamp.instant if isinstance(card.timestamp, ZonedDateTime) else card.timestamp
                 embeds.append(
                     scene.Embed(
-                        title=slots.get("@title") or None,
+                        title=title or None,
                         url=card.url,
-                        description=slots.get("@description") or None,
+                        description=description or None,
                         fields=tuple(entries),
-                        footer=scene.EmbedFooter(text=slots.get("@footer", ""), icon_url=card.footer.icon_url)
-                        if card.footer and slots.get("@footer")
+                        footer=scene.EmbedFooter(text=footer, icon_url=card.footer.icon_url)
+                        if card.footer and footer
                         else None,
-                        author=scene.EmbedAuthor(
-                            name=slots.get("@author", ""), url=card.author.url, icon_url=card.author.icon_url
-                        )
-                        if card.author and slots.get("@author")
+                        author=scene.EmbedAuthor(name=author, url=card.author.url, icon_url=card.author.icon_url)
+                        if card.author and author
                         else None,
                         colour=card.accent,
                         image=media["image"],

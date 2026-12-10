@@ -5,6 +5,7 @@ from typing import Any, cast
 
 from squid_i18n import tree
 from squid_ui.authoring import semantic as sem
+from squid_ui.authoring.presentations import SemanticRef
 from squid_ui.content.assets import Asset
 from squid_ui.content.text import resolve_text
 from squid_ui.ext.discord import scene
@@ -242,23 +243,46 @@ def _primitive_container_offers[RenderTargetT](
         )
         for ref in occurrence.graph.children.get(occurrence.reference, ())
     )
+    payload: Realization
+    if isinstance(value, primitive.Card):
+        title = footer = author = description = None
+        names: list[SemanticRef] = []
+        values: list[SemanticRef] = []
+        for child in children:
+            ref = child.reference
+            slot = occurrence.graph.units[ref].value
+            match slot:
+                case sem.Group():
+                    description = ref
+                case CardSlot(kind="title"):
+                    title = ref
+                case CardSlot(kind="footer"):
+                    footer = ref
+                case CardSlot(kind="author"):
+                    author = ref
+                case CardSlot(kind="field_name"):
+                    names.append(ref)
+                case CardSlot(kind="field_value"):
+                    values.append(ref)
+        assert description is not None
+        payload = CardRealization(value, description, title, footer, author, tuple(zip(names, values, strict=True)))
+    elif isinstance(value, primitive.Content):
+        payload = ClassicContentRealization(
+            sum(isinstance(unit.value, primitive.Content) for unit in occurrence.graph.units.values())
+        )
+    elif isinstance(value, primitive.Row):
+        payload = RowRealization()
+    elif isinstance(value, primitive.ControlGroup):
+        payload = ActionsRealization()
+    elif isinstance(value, primitive.Section):
+        payload = NativeSectionRealization()
+    else:
+        payload = PanelRealization(value.accent, spoiler=value.spoiler)
     return (
         RealizationOffer[RenderTargetT, Realization](
             occurrence,
             "native-layout",
-            CardRealization(value)
-            if isinstance(value, primitive.Card)
-            else ClassicContentRealization(
-                sum(isinstance(unit.value, primitive.Content) for unit in occurrence.graph.units.values())
-            )
-            if isinstance(value, primitive.Content)
-            else RowRealization()
-            if isinstance(value, primitive.Row)
-            else ActionsRealization()
-            if isinstance(value, primitive.ControlGroup)
-            else NativeSectionRealization()
-            if isinstance(value, primitive.Section)
-            else PanelRealization(value.accent, spoiler=value.spoiler),
+            payload,
             children,
             flow=isinstance(value, primitive.ControlGroup | primitive.Panel),
         ),

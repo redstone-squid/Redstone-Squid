@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass, replace
 
+from squid_ui.authoring.presentations import SemanticRef
 from squid_ui.content.assets import Asset
 from squid_ui.ext.discord import scene
 from squid_ui.ext.discord.planning.native_extensions import NativeComposition
@@ -44,6 +45,11 @@ class ClassicContentRealization(NativeRealization):
 @dataclass(frozen=True, slots=True)
 class CardRealization(NativeRealization):
     node: primitive.Card
+    description: SemanticRef
+    title: SemanticRef | None
+    footer: SemanticRef | None
+    author: SemanticRef | None
+    fields: tuple[tuple[SemanticRef, SemanticRef], ...]
 
 
 @dataclass(frozen=True, slots=True)
