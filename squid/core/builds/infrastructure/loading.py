@@ -122,6 +122,7 @@ class BuildLoader:
             BuildCredit.username,
             BuildCredit.subject,
             BuildCredit.role,
+            BuildCredit.display_role,
             BuildCredit.attribution,
             BuildCredit.source_message_id,
             linked.c.account_id.label("linked_account"),
@@ -150,6 +151,7 @@ class BuildLoader:
                     username=row.username,
                     subject=row.subject,
                     role=row.role,
+                    display_role=row.display_role,
                     attribution=row.attribution,
                     source_message_id=row.source_message_id,
                 )
