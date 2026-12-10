@@ -56,8 +56,8 @@ class SemanticCapture:
                 ends[parent] = max(ends[parent], ends[i])
         return TreeIndex.capture(tuple(matches), tuple(parents), tuple(ends), self._token)
 
-    def elements(
-        self, target: ElementRef[object], *, owner: str | None = None, within: RegionRef | None = None
+    def elements[T](
+        self, target: ElementRef[T], *, owner: str | None = None, within: RegionRef | None = None
     ) -> tuple[SemanticRef, ...]:
         """Resolve authored keys in a component placement or beneath a region."""
         matches = query(self.index, select(target.kind)).all()
