@@ -43,5 +43,8 @@ def assert_imports_without(imports: str | Sequence[str], *blocked: str) -> None:
 
 
 if __name__ == "__main__":
+    if not sys.flags.safe_path:
+        # Resolve application modules from the caller's directory as python -c does.
+        sys.path[0] = str(Path.cwd())
     end = 2 + int(sys.argv[1])
     _isolated_import(sys.argv[2:end], *sys.argv[end:])

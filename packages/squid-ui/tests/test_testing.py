@@ -1,6 +1,7 @@
 """Contracts for tree queries, responder doubles, event factories, and import isolation."""
 
 import subprocess
+from pathlib import Path
 from typing import override
 
 import pytest
@@ -177,6 +178,14 @@ class TestManualClock:
 
 
 class TestImportIsolation:
+    def test_it_resolves_application_modules_in_the_working_directory(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        (tmp_path / "example_screen.py").write_text("import squid_ui\n", encoding="utf-8")
+        monkeypatch.chdir(tmp_path)
+
+        st.assert_imports_without("example_screen", "discord")
+
     def test_it_fails_when_the_package_needs_what_was_blocked(self) -> None:
         with pytest.raises(subprocess.CalledProcessError):
             st.assert_imports_without("squid_ui", "squid_reactivity")
