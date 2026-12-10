@@ -6,6 +6,7 @@ from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.config import SchematicConfig
 from squid.core.actors import Actor
 from squid.core.artifacts import ArtifactStore
+from squid.core.media.domain.framing import PREVIEW_RATIO
 from squid.core.permissions.application import PermissionService
 from squid.core.schematics.application import RenderRequest, SchematicJobService, SchematicService
 from squid.core.schematics.application.preview_storage import SchematicPreviewStorage
@@ -104,7 +105,7 @@ def create_schematic_service(
         resource_pack=resource_pack,
         render_request=RenderRequest(
             width=config.render_width,
-            height=config.render_height,
+            height=round(config.render_width / PREVIEW_RATIO),
             background=config.render_background,
         ),
         render_max_block_count=config.render_max_block_count,

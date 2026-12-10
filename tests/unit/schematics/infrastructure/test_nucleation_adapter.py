@@ -68,7 +68,7 @@ def test_render_config_applies_defaults_in_reset_safe_order(monkeypatch: pytest.
         ("create", (640, 480)),
         ("set_isometric", ()),
         ("set_orthographic", (True,)),
-        ("set_sphere_fit", (True,)),
+        ("set_sphere_fit", (False,)),
         ("set_background", (0.0, 0.0, 0.0, 0.0)),
     ]
 
@@ -89,7 +89,7 @@ def test_render_config_applies_projection_and_camera_overrides(monkeypatch: pyte
 
     assert isinstance(config, RecordingRenderConfig)
     assert RecordingRenderConfig.calls == [
-        ("create", (768, 768)),
+        ("create", (1280, 800)),
         ("set_isometric", ()),
         ("set_orthographic", (False,)),
         ("set_sphere_fit", (False,)),

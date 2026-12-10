@@ -307,7 +307,7 @@ class FfmpegMediaProcessor:
         )
 
     async def generate_previews(self, source: Path, square: Path, medium: Path) -> None:
-        """Encode an 80px square and a medium preview that exactly fills an 8:5 frame.
+        """Encode an 80px square and a medium preview that exactly fills the `PREVIEW_RATIO` frame.
 
         Both are framed by `PreviewFraming`. A letterboxed medium sits on a blurred, dimmed copy of
         itself, or on transparency when its border was transparent.
@@ -580,9 +580,17 @@ def _parse_pam(data: bytes) -> Raster:
     """Read an RGBA PAM image, the format FFmpeg writes `rgba` frames to a pipe in."""
     header, separator, pixels = data.partition(b"ENDHDR\n")
     fields = dict(line.split(b" ", 1) for line in header.splitlines()[1:] if b" " in line)
-    if not separator or not header.startswith(b"P7") or fields.get(b"TUPLTYPE") != b"RGB_ALPHA":
+    width, height = int(fields.get(b"WIDTH", 0)), int(fields.get(b"HEIGHT", 0))
+    if (
+        not separator
+        or not header.startswith(b"P7")
+        or fields.get(b"TUPLTYPE") != b"RGB_ALPHA"
+        or width <= 0
+        or height <= 0
+        or len(pixels) != width * height * 4
+    ):
         raise MediaProcessingError(MediaFailureReason.OUTPUT_INVALID, operation="sample_preview_source")
-    return Raster(int(fields[b"WIDTH"]), int(fields[b"HEIGHT"]), pixels)
+    return Raster(width, height, pixels)
 
 
 def _validate_poster_output(output: MediaProbe) -> None:

@@ -14,6 +14,9 @@ from squid.core.schematics.domain.values import Vector3 as Vector3
 SCHEMATIC_FILE_SCHEMA_MAX_BYTES = 16 * 1024 * 1024
 """Fixed compressed-byte ceiling encoded in the database schema."""
 
+PREVIEW_RENDER_WIDTH = 1280
+"""The default width of a build's preview render; its height follows `PREVIEW_RATIO`."""
+
 
 class SchematicFormat(StrEnum):
     """A schematic container format this application can read."""

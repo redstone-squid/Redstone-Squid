@@ -5,7 +5,8 @@ from typing import Literal
 
 from squid.core.errors import ValidationError
 from squid.core.i18n import tr
-from squid.core.schematics.domain.models import SchematicFormat, Vector3
+from squid.core.media.domain.framing import PREVIEW_RATIO
+from squid.core.schematics.domain.models import PREVIEW_RENDER_WIDTH, SchematicFormat, Vector3
 from squid.core.schematics.domain.values import RgbaColor
 from squid_i18n import md_tr
 
@@ -36,14 +37,16 @@ MAX_RENDER_EXTENT = 4096
 class RenderRequest:
     """Camera and framing for one headless render.
 
-    The defaults produce a rotation-stable isometric view on a transparent background, which
-    reads correctly against both Discord themes.
+    The defaults produce the build's preview: an isometric view on a transparent background,
+    which reads correctly against both Discord themes, in the website's preview frame. The camera
+    fits the build's silhouette rather than its bounding sphere, so a thin door fills the frame
+    instead of floating in empty air; the cost is that the scale varies with the camera angle.
     """
 
-    width: int = 768
-    height: int = 768
+    width: int = PREVIEW_RENDER_WIDTH
+    height: int = round(PREVIEW_RENDER_WIDTH / PREVIEW_RATIO)
     projection: Literal["orthographic", "perspective"] = "orthographic"
-    sphere_fit: bool = True
+    sphere_fit: bool = False
     yaw: float | None = None
     pitch: float | None = None
     zoom: float | None = None

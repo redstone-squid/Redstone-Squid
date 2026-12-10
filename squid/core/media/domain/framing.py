@@ -8,10 +8,15 @@ from itertools import accumulate
 SAMPLE_SIZE = 128
 """The long edge of the downscaled copy `PreviewFraming.analyse` reads."""
 
-MEDIUM_RATIO = Fraction(8, 5)
-"""The ratio of the web catalogue's wide frame, which medium previews fill exactly."""
+PREVIEW_RATIO = Fraction(8, 5)
+"""The shape of the website's build preview frame, which medium previews and schematic renders fill.
 
-# A medium preview crops content whose ratio is within this factor of `MEDIUM_RATIO`, losing at
+The website sizes the frame with `PREVIEW_FRAME` in `web/src/features/catalogue/preview-frame.ts`;
+change both together. Stored previews and renders keep the old shape until they are regenerated:
+raise `PREVIEW_VERSION` and re-queue schematic renders in a migration.
+"""
+
+# A medium preview crops content whose ratio is within this factor of `PREVIEW_RATIO`, losing at
 # most a sixth of it; anything further is letterboxed, since cropping would cut into the build.
 _CROP_TOLERANCE = 1.2
 # Channel distance within which a pixel matches the border colour, loose enough for JPEG noise.
@@ -38,11 +43,6 @@ class Raster:
     height: int
     pixels: bytes
 
-    def __post_init__(self) -> None:
-        if self.width <= 0 or self.height <= 0 or len(self.pixels) != self.width * self.height * 4:
-            msg = "Raster size does not match its pixels"
-            raise ValueError(msg)
-
 
 @dataclass(frozen=True, slots=True)
 class PreviewFraming:
@@ -50,7 +50,7 @@ class PreviewFraming:
 
     `content` drops a border of one flat colour or transparency, such as the empty space around
     a render. The square crops the busiest part of the content, judged by edges and saturation.
-    The medium region has the `MEDIUM_RATIO` ratio: it crops the content the same way when the
+    The medium region has the `PREVIEW_RATIO` ratio: it crops the content the same way when the
     content is already close to that ratio, and otherwise encloses it to be letterboxed.
     """
 
@@ -85,14 +85,14 @@ class PreviewFraming:
             y = min(content.y + round(offset * scale_y), content.y + content.height - size)
             return Box(content.x, y, content.width, size)
 
-        mismatch = Fraction(content.width, content.height) / MEDIUM_RATIO
+        mismatch = Fraction(content.width, content.height) / PREVIEW_RATIO
         if 1 / _CROP_TOLERANCE <= mismatch <= _CROP_TOLERANCE:
-            medium = crop(MEDIUM_RATIO)
+            medium = crop(PREVIEW_RATIO)
         elif mismatch > 1:
-            band = round(content.width / MEDIUM_RATIO)
+            band = round(content.width / PREVIEW_RATIO)
             medium = Box(content.x, content.y - (band - content.height) // 2, content.width, band)
         else:
-            band = round(content.height * MEDIUM_RATIO)
+            band = round(content.height * PREVIEW_RATIO)
             medium = Box(content.x - (band - content.width) // 2, content.y, band, content.height)
         return cls(content, crop(Fraction(1)), medium, analysis.transparent)
 

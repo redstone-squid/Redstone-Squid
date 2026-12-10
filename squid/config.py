@@ -47,7 +47,7 @@ from sqlalchemy import make_url
 
 from squid.core.accounts.domain import IdentityProvider
 from squid.core.errors import ConfigurationError
-from squid.core.schematics.domain.models import SCHEMATIC_FILE_SCHEMA_MAX_BYTES
+from squid.core.schematics.domain.models import PREVIEW_RENDER_WIDTH, SCHEMATIC_FILE_SCHEMA_MAX_BYTES
 from squid.core.schematics.domain.values import RgbaColor
 
 if TYPE_CHECKING:
@@ -735,8 +735,8 @@ class SchematicConfig(_FrozenModel):
     render_public_base_url: AnyHttpUrl | None = None
     """Public API origin used for schematic download links and worker-published PNG URLs."""
     render_cache_dir: Path = Field(default_factory=default_render_cache_dir)
-    render_width: int = Field(default=768, ge=64, le=4096)
-    render_height: int = Field(default=768, ge=64, le=4096)
+    render_width: int = Field(default=PREVIEW_RENDER_WIDTH, ge=64, le=4096)
+    """The preview render's width; its height follows the website's preview frame."""
     render_max_block_count: int = Field(default=400_000, ge=1)
     render_max_bounding_volume: int = Field(default=2_000_000, ge=1)
     render_background: RgbaColor = RgbaColor(0.0, 0.0, 0.0, 0.0)
