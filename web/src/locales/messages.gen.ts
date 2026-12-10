@@ -16011,6 +16011,21 @@ export function draftExpansionAdjustable(locale: Locale = getLocale()): string {
   }
 }
 
+/** Always { $size } blocks */
+export function draftExpansionFixedAt(
+  args: { size: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Always " + formatValue(locale, args.size) + " blocks";
+    case "zh-CN":
+      return "始终为 " + formatValue(locale, args.size) + " 格";
+    case "en-XA":
+      return "[" + "Åļŵåýš " + formatValue(locale, args.size) + " ƀļöçķš" + "······]";
+  }
+}
+
 /** From */
 export function draftExpansionFrom(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -16442,18 +16457,39 @@ export function draftExpansionConditionHint(locale: Locale = getLocale()): strin
   }
 }
 
-/** Build { $axis } */
-export function draftExpansionBuildAxis(
-  args: { axis: string | number },
-  locale: Locale = getLocale(),
-): string {
+/** Build width */
+export function draftExpansionBuildWidth(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Build " + formatValue(locale, args.axis);
+      return "Build width";
     case "zh-CN":
-      return "机器" + formatValue(locale, args.axis);
+      return "机器宽度";
     case "en-XA":
-      return "[" + "Ɓûîļđ " + formatValue(locale, args.axis) + "···]";
+      return "[" + "Ɓûîļđ ŵîđţĥ" + "·····]";
+  }
+}
+
+/** Build height */
+export function draftExpansionBuildHeight(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Build height";
+    case "zh-CN":
+      return "机器高度";
+    case "en-XA":
+      return "[" + "Ɓûîļđ ĥéîĝĥţ" + "·····]";
+  }
+}
+
+/** Build depth */
+export function draftExpansionBuildDepth(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Build depth";
+    case "zh-CN":
+      return "机器深度";
+    case "en-XA":
+      return "[" + "Ɓûîļđ đéþţĥ" + "·····]";
   }
 }
 

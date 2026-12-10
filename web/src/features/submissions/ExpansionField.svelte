@@ -80,6 +80,11 @@
     height: m.draftExpansionHeight,
     depth: m.draftExpansionDepth,
   } satisfies Record<OpeningAxis, () => string>;
+  const buildLabels = {
+    width: m.draftExpansionBuildWidth,
+    height: m.draftExpansionBuildHeight,
+    depth: m.draftExpansionBuildDepth,
+  } satisfies Record<OpeningAxis, () => string>;
   const methods = [
     "opening",
     "opening_visible",
@@ -355,11 +360,14 @@
           ]}
           onchange={(kind) => setKind(axis, index, kind)}
         />
+        {#if size.kind === "fixed" && size.size !== null && doc !== null}
+          <Text size="sm" tone="muted">{m.draftExpansionFixedAt({ size: size.size })}</Text>
+        {/if}
         {#if size.kind === "adjustable"}
           <Layout pattern="cluster" align="start">
             <TextField
               label={m.draftExpansionFrom()}
-              width="xs"
+              width="sm"
               inputmode="numeric"
               suffix={m.draftUnitBlocks()}
               {disabled}
@@ -371,7 +379,7 @@
               <TextField
                 label={m.draftExpansionTo()}
                 hint={m.draftExpansionToHint()}
-                width="xs"
+                width="sm"
                 inputmode="numeric"
                 suffix={m.draftUnitBlocks()}
                 {disabled}
@@ -382,7 +390,7 @@
             {/if}
             <TextField
               label={m.draftExpansionStep()}
-              width="xs"
+              width="sm"
               inputmode="numeric"
               suffix={m.draftUnitBlocks()}
               {disabled}
@@ -478,7 +486,7 @@
           <Layout pattern="cluster" align="start">
             {#each OPENING_AXES as axis (axis)}
               <TextField
-                label={m.draftExpansionBuildAxis({ axis: axisLabels[axis]() })}
+                label={buildLabels[axis]()}
                 width="sm"
                 {disabled}
                 value={branch.build_dimensions?.[axis] ?? ""}
