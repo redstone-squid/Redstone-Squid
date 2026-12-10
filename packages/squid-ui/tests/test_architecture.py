@@ -1,6 +1,7 @@
 """Keep shared values below the runtime and planner implementations."""
 
 import ast
+from importlib.util import resolve_name
 from pathlib import Path
 
 import pytest
@@ -13,21 +14,28 @@ from squid_ui.planning.result import PlanResult
 from squid_ui.presentation_state import PresentationState, SessionUpdate
 from squid_ui.scene.model import ActionMode
 
-SOURCE = Path(sl.__file__).parent
+SOURCE = Path(__file__).resolve().parents[1] / "src" / "squid_ui"
 
 
-def runtime_imports(path: Path) -> set[str]:
-    """Find executable imports, including imports nested inside functions."""
+def source_imports(path: Path, *, include_type_checking: bool = False) -> set[str]:
+    """Find imports, including relative imports and those nested inside functions."""
+    package = ".".join(("squid_ui", *path.parent.relative_to(SOURCE).parts))
     imports: set[str] = set()
 
     def visit(node: ast.AST) -> None:
-        if isinstance(node, ast.If) and isinstance(node.test, ast.Name) and node.test.id == "TYPE_CHECKING":
+        if (
+            not include_type_checking
+            and isinstance(node, ast.If)
+            and isinstance(node.test, ast.Name)
+            and node.test.id == "TYPE_CHECKING"
+        ):
             for child in node.orelse:
                 visit(child)
             return
-        if isinstance(node, ast.ImportFrom) and node.module:
-            imports.add(node.module)
-            imports.update(f"{node.module}.{alias.name}" for alias in node.names)
+        if isinstance(node, ast.ImportFrom):
+            module = resolve_name("." * node.level + (node.module or ""), package)
+            imports.add(module)
+            imports.update(f"{module}.{alias.name}" for alias in node.names)
         elif isinstance(node, ast.Import):
             imports.update(alias.name for alias in node.names)
         for child in ast.iter_child_nodes(node):
@@ -42,23 +50,23 @@ def test_shared_contracts_and_planning_do_not_import_runtime() -> None:
     paths.extend((SOURCE / "planning").rglob("*.py"))
     violations = {
         str(path.relative_to(SOURCE)): sorted(
-            name for name in runtime_imports(path) if name.startswith("squid_ui.runtime")
+            name for name in source_imports(path) if name.startswith("squid_ui.runtime")
         )
         for path in paths
-        if any(name.startswith("squid_ui.runtime") for name in runtime_imports(path))
+        if any(name.startswith("squid_ui.runtime") for name in source_imports(path))
     }
     assert not violations
 
 
 def test_search_explorers_do_not_import_each_other_or_the_coordinator() -> None:
     for explorer, other in (("offers", "partitions"), ("partitions", "offers")):
-        imports = runtime_imports(SOURCE / "planning" / "search" / f"{explorer}.py")
+        imports = source_imports(SOURCE / "planning" / "search" / f"{explorer}.py")
         assert f"squid_ui.planning.search.{other}" not in imports
         assert "squid_ui.planning.search.coordinator" not in imports
 
 
 def test_allocation_frontier_does_not_import_search_or_explorers() -> None:
-    imports = runtime_imports(SOURCE / "planning" / "allocation_frontier.py")
+    imports = source_imports(SOURCE / "planning" / "allocation_frontier.py")
     assert not imports & {
         "squid_ui.planning.search.coordinator",
         "squid_ui.planning.search.offers",
@@ -111,9 +119,9 @@ def test_scene_sources_do_not_depend_on_live_execution() -> None:
         "squid_ui.interactions",
     )
     violations = {
-        str(path.relative_to(SOURCE)): sorted(name for name in runtime_imports(path) if name.startswith(forbidden))
+        str(path.relative_to(SOURCE)): sorted(name for name in source_imports(path) if name.startswith(forbidden))
         for path in (SOURCE / "scene").glob("*.py")
-        if any(name.startswith(forbidden) for name in runtime_imports(path))
+        if any(name.startswith(forbidden) for name in source_imports(path))
     }
     assert not violations
 
@@ -146,39 +154,19 @@ def test_planning_owns_live_results_and_scene_preserves_action_modes() -> None:
     ),
 )
 def test_component_execution_dependencies_flow_toward_the_contract(module: str, forbidden: tuple[str, ...]) -> None:
-    imports = runtime_imports(SOURCE / "runtime" / f"{module}.py")
+    imports = source_imports(SOURCE / "runtime" / f"{module}.py")
     assert not {name for name in imports if name.startswith(forbidden)}
 
 
 def test_handler_composition_does_not_import_planning_or_runtime() -> None:
-    imports = runtime_imports(SOURCE / "interactions" / "handlers.py")
+    imports = source_imports(SOURCE / "interactions" / "handlers.py")
     assert not {name for name in imports if name.startswith(("squid_ui.planning", "squid_ui.runtime"))}
-
-
-def test_core_does_not_import_target_implementations() -> None:
-    adapters = ("squid_ui.ext.discord", "squid_ui.ext.slack", "squid_ui.ext.html")
-    violations = {
-        str(path.relative_to(SOURCE)): sorted(name for name in runtime_imports(path) if name.startswith(adapters))
-        for path in SOURCE.rglob("*.py")
-        if any(name.startswith(adapters) for name in runtime_imports(path))
-    }
-    assert not violations
 
 
 def test_core_has_no_target_package_imports() -> None:
     violations = {}
     for path in SOURCE.rglob("*.py"):
-        imports = {
-            node.module
-            for node in ast.walk(ast.parse(path.read_text()))
-            if isinstance(node, ast.ImportFrom) and node.module
-        }
-        imports.update(
-            alias.name
-            for node in ast.walk(ast.parse(path.read_text()))
-            if isinstance(node, ast.Import)
-            for alias in node.names
-        )
+        imports = source_imports(path, include_type_checking=True)
         forbidden = sorted(name for name in imports if name.startswith("squid_ui.ext."))
         if forbidden:
             violations[str(path.relative_to(SOURCE))] = forbidden
