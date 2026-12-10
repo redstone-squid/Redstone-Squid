@@ -87,8 +87,6 @@ async def test_review_destinations_follow_the_session(
         [(200, 10), (201, 10)] if vote_status is VoteStatus.OPEN else [(200, 10)]
     )
     assert settings.requested == (["Vote"] if vote_status is VoteStatus.OPEN else [])
-    if kind is VoteKind.BUILD_EDIT:
-        assert [asset.name for asset in posts[0].payload.assets] == ["build-7-proposed-changes.json"]
 
 
 @pytest.mark.parametrize("status", [BuildStatus.PENDING, BuildStatus.APPROVED, BuildStatus.REJECTED, None])

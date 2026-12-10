@@ -234,7 +234,9 @@ class FakeVoteRepository:
         self.clear_calls.append((vote_session_id, voter, change))
         return self.mutation
 
-    async def close(self, vote_session_id: int) -> StoredVoteMutation | None:
+    async def close(
+        self, vote_session_id: int, result: VoteSessionResult = VoteSessionResult.CANCELLED
+    ) -> StoredVoteMutation | None:
         return self.mutation
 
     async def transition_poll(

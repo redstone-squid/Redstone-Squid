@@ -8,12 +8,14 @@ import pytest
 import squid_ui as sl
 import squid_ui.ext.discord as sd
 from squid.bot.starboard.render import starboard_layout
-from squid.bot.voting.rendering import render_build_review, render_delete_log, render_generic_poll
+from squid.bot.voting.rendering import render_build_edit, render_build_review, render_delete_log, render_generic_poll
+from squid.core.builds.models import OtherBuild
 from squid.core.messages.models import Message
 from squid.core.starboard.application import EntryState
 from squid.core.starboard.models import OriginMessage, StarboardConfig, StarboardEntry
 from squid.core.voting.domain import (
     DEFAULT_VOTE_MENU,
+    BuildEditVoteTarget,
     VoteAlias,
     VoteChoice,
     VoteKind,
@@ -119,3 +121,44 @@ def test_threshold_votes_lead_with_the_net_score_they_close_on() -> None:
 
     assert "**Score +1** · passes at +3" in rendered
     assert "2 accept, 1 deny" in rendered
+
+
+def test_an_edit_card_names_each_change_and_quotes_the_reason() -> None:
+    target = BuildEditVoteTarget(
+        7,
+        1,
+        {},
+        (
+            ("dimensions", [9, 7, 4], [9, None, 4]),
+            ("normal_opening_time", 12, 80),
+            ("credits", [], [{"name": "*Sam*"}]),
+            ("normal_opening_time_approximate", False, True),
+        ),
+        comment="Remeasured\nin game",
+    )
+    snapshot = build_snapshot(kind=VoteKind.BUILD_EDIT, target=target)
+
+    rendered = text_displays(render_build_review(render_build_edit(OtherBuild(id=7), target), snapshot, None))
+
+    assert "> Remeasured in game" in rendered
+    assert "**Build dimensions**: 9 x 7 x 4 → 9 x ? x 4" in rendered
+    # Both timings share the unit the longer one needs.
+    assert "**Opening time**: 0.6 s → 4 s" in rendered
+    assert r"**Credits**: — → \*Sam\*" in rendered
+    assert "**Opening time is approximate**: No → Yes" in rendered
+
+
+@pytest.mark.parametrize(
+    ("result", "net", "heading"),
+    [
+        (VoteSessionResult.APPROVED, 1, "### Approved by staff · score +1"),
+        (VoteSessionResult.DENIED, 1, "### Denied by staff · score +1"),
+        (VoteSessionResult.APPROVED, 3, "### Approved · final score +3"),
+    ],
+)
+def test_a_closed_review_says_when_staff_decided_it(result: VoteSessionResult, net: int, heading: str) -> None:
+    snapshot = build_snapshot(status=VoteStatus.CLOSED, result=result, votes={1: net})
+
+    rendered = text_displays(render_build_review(sl.section("Build", accent=None), snapshot, None))
+
+    assert heading in rendered

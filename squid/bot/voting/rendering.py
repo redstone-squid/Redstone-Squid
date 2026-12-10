@@ -1,14 +1,28 @@
 """Render vote snapshots into cards without fetching or editing Discord messages."""
 
 import dataclasses
+import json
 from collections.abc import Mapping
 
 import squid_ui as sl
 import squid_ui.ext.discord as sd
-from squid.bot.ui import render_payload
+from squid.bot.catalogue.build_label import build_label
+from squid.bot.submission.parse import format_dimensions
+from squid.bot.ui import render_payload, truncate_display_text, user_inline_text
 from squid.bot.voting.controls import CHOICE_VERBS, vote_controls
 from squid.bot.voting.poll_display import poll_choices, poll_question
-from squid.core.voting.domain import VoteChoice, VoteOption, Voter, VoteSessionResult, VoteSessionSnapshot, VoteStatus
+from squid.core.builds.application.durations import TimeUnit
+from squid.core.builds.models import Build
+from squid.core.i18n import tr
+from squid.core.voting.domain import (
+    BuildEditVoteTarget,
+    VoteChoice,
+    VoteOption,
+    Voter,
+    VoteSessionResult,
+    VoteSessionSnapshot,
+    VoteStatus,
+)
 from squid_i18n import Text, discord_markup
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
@@ -63,7 +77,20 @@ def render_build_review(
             "cancelled": "Closed without a decision",
             "pending": "Closed without a decision",
         }[snapshot.result]
-        state.append(sl.paragraph(sl.md(t"### {result_label} · final score {snapshot.net_votes:+g}")))
+        # A result the tally never reached was decided by staff, which closes the vote early.
+        decided_by_staff = (
+            snapshot.result is VoteSessionResult.APPROVED
+            and snapshot.pass_threshold is not None
+            and snapshot.net_votes < snapshot.pass_threshold
+        ) or (
+            snapshot.result is VoteSessionResult.DENIED
+            and snapshot.fail_threshold is not None
+            and snapshot.net_votes > snapshot.fail_threshold
+        )
+        if decided_by_staff:
+            state.append(sl.paragraph(sl.md(t"### {result_label} by staff · score {snapshot.net_votes:+g}")))
+        else:
+            state.append(sl.paragraph(sl.md(t"### {result_label} · final score {snapshot.net_votes:+g}")))
         instructions = None
     else:
         score, instructions = _threshold_progress(snapshot, guild_id)
@@ -83,6 +110,81 @@ def render_build_review(
         # Other node types have no container children to extend.
         post = sl.stack(card, *state)
     return render_payload([post, *vote_controls(snapshot)])
+
+
+def render_build_edit(build: Build, target: BuildEditVoteTarget) -> sl.semantic.Section[ComponentsV2Target, sd.Request]:
+    """Compose a proposed edit: the build it changes, the submitter's reason, then each change.
+
+    Only the change list may shrink; the full diff is on the submission's web page.
+    """
+    lines = [
+        sl.md(t"**{_edit_field_label(field)}**: {before} → {after}")
+        for field, before, after in target.changes
+        for before, after in [_edit_values(field, before, after)]
+    ]
+    reason = (sl.paragraph(sl.md(t"> {user_inline_text(target.comment)}")).truncate(),) if target.comment else ()
+    return sl.section(
+        sl.paragraph(sl.md(t"**{build_label(build)}**")),
+        *reason,
+        sl.paragraph(Text.join("\n", lines)).truncate(),
+        title=tr(t"build-edit-vote-title = Proposed edit"),
+        accent=None,
+    )
+
+
+def _edit_field_label(field: str) -> Text:
+    """Name a field of the build edit document; an `_approximate` flag is named after its value."""
+    if field.endswith("_approximate"):
+        base = _edit_field_label(field.removesuffix("_approximate"))
+        return tr(t"build-edit-field-approximate = {base} is approximate")
+    labels = {
+        "display_name": tr(t"build-edit-field-display-name = Name"),
+        "description": tr(t"build-edit-field-description = Description"),
+        "credits": tr(t"build-edit-field-credits = Credits"),
+        "dimensions": tr(t"build-edit-field-dimensions = Build dimensions"),
+        "door_dimensions": tr(t"build-edit-field-door-dimensions = Door size"),
+        "reported_volume": tr(t"build-edit-field-reported-volume = Volume"),
+        "normal_opening_time": tr(t"build-edit-field-opening = Opening time"),
+        "normal_closing_time": tr(t"build-edit-field-closing = Closing time"),
+        "visible_opening_time": tr(t"build-edit-field-visible-opening = Visible opening time"),
+        "visible_closing_time": tr(t"build-edit-field-visible-closing = Visible closing time"),
+        "version_spec": tr(t"build-edit-field-versions = Versions"),
+        "links": tr(t"build-edit-field-links = Links"),
+        "details_verified": tr(t"build-edit-field-verified = Details checked"),
+        "draft_files": tr(t"build-edit-field-files = Files"),
+    }
+    return labels.get(field) or Text(field.replace("_", " ").capitalize())
+
+
+def _edit_values(field: str, before: object, after: object) -> tuple[Text, Text]:
+    """Format both sides of a change alike; timings share one unit so they compare at a glance."""
+    if field.endswith("_time") and isinstance(before, int | None) and isinstance(after, int | None):
+        unit = TimeUnit.for_timings((before, after))
+        return (
+            Text("—") if before is None else unit.text(before),
+            Text("—") if after is None else unit.text(after),
+        )
+    return _edit_value(field, before), _edit_value(field, after)
+
+
+def _edit_value(field: str, value: object) -> Text:
+    if value is None or value == [] or value == "":
+        return Text("—")
+    if isinstance(value, bool):
+        return Text("Yes" if value else "No")
+    if field.endswith("dimensions") and isinstance(value, list) and len(value) == 3:
+        return Text(format_dimensions(tuple(side if isinstance(side, int) else None for side in value)))
+    if field == "reported_volume" and isinstance(value, int):
+        return tr(t"build-edit-volume = {value} blocks")
+    if isinstance(value, list) and all(isinstance(item, dict) for item in value):
+        # Credits name people and links carry a URL; other entries fall back to JSON below.
+        names = [name for item in value if isinstance(name := item.get("name") or item.get("url"), str)]
+        if len(names) == len(value):
+            return user_inline_text(truncate_display_text(", ".join(names), 140))
+    if isinstance(value, list) and all(isinstance(item, str | int) for item in value):
+        return user_inline_text(truncate_display_text(", ".join(map(str, value)), 140))
+    text = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
+    return user_inline_text(truncate_display_text(text, 140))
 
 
 def _threshold_progress(snapshot: VoteSessionSnapshot, guild_id: int | None = None) -> tuple[Text, sl.semantic.Note]:

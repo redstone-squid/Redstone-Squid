@@ -1,6 +1,5 @@
 """Deciding where a vote session's cards live and what they say."""
 
-import json
 import logging
 from collections.abc import Sequence
 from typing import TYPE_CHECKING, final, override
@@ -11,7 +10,7 @@ import squid_ui as sl
 from squid.bot.catalogue.build_label import build_label
 from squid.bot.posts.renderer import DesiredPost, PostRenderer
 from squid.bot.submission.build_card import render_build_card
-from squid.bot.voting.rendering import render_build_review, render_delete_log, render_generic_poll
+from squid.bot.voting.rendering import render_build_edit, render_build_review, render_delete_log, render_generic_poll
 from squid.bot.voting.sessions import configured_vote_channels
 from squid.core.accounts.domain import IdentityProvider
 from squid.core.concurrency import DISCORD_FANOUT_LIMIT, TaskFailure, settle_all
@@ -25,7 +24,6 @@ from squid.core.voting.domain import (
     Voter,
     VoteSessionSnapshot,
 )
-from squid_i18n import Text
 
 if TYPE_CHECKING:
     import squid.bot.app
@@ -101,28 +99,18 @@ class VoteSessionRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
             channels.update({channel.id: channel.guild.id for channel in await configured_vote_channels(self.bot)})
 
         if isinstance(target, BuildEditVoteTarget):
-            lines = [
-                sl.md(t"**{field.replace('_', ' ').capitalize()}**\n{_vote_value(before)} → {_vote_value(after)}")
-                for field, before, after in target.changes
-            ]
+            card = render_build_edit(build, target)
+        elif target.reviewed_revision is not None and target.reviewed_revision != build.revision:
+            # The build changed after review began, which closes this vote; its card stops
+            # describing a revision nobody can see any more.
             card = sl.section(
-                sl.heading(tr(t"build-edit-vote-title = Proposed build edit")),
-                sl.paragraph(sl.md(t"{build_label(build)}")),
-                *((sl.paragraph(sl.md(t"{target.comment}")),) if target.comment else ()),
-                sl.paragraph(Text.join("\n", lines[:6])).truncate(),
-                sl.download(
-                    sl.file(
-                        json.dumps(target.changes, indent=2, ensure_ascii=False).encode(),
-                        filename=f"build-{target.build_id}-proposed-changes.json",
-                    ),
-                    label="",
-                    key="proposed-changes",
+                sl.paragraph(sl.md(t"**{build_label(build)}**")),
+                sl.note(
+                    tr(
+                        t"build-review-superseded = The build changed after this review started, so the vote was closed."
+                    )
                 ),
                 accent=None,
-            )
-        elif target.reviewed_revision is not None and target.reviewed_revision != build.revision:
-            card = sl.section(
-                sl.heading(sl.md(t"Build #{target.build_id} · revision {target.reviewed_revision}")), accent=None
             )
         else:
             card = await render_build_card(
@@ -223,11 +211,3 @@ def _add_reaction(message: discord.Message, emoji: str):
         await message.add_reaction(emoji)
 
     return add
-
-
-def _vote_value(value: object) -> str:
-    """Present an old or new value as text within the vote card's display budget."""
-    if value is None:
-        return "—"
-    text = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
-    return text if len(text) <= 140 else text[:139] + "…"
