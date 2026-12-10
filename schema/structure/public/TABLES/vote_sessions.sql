@@ -7,6 +7,7 @@ CREATE TABLE public.vote_sessions (
     pass_threshold smallint,
     result text DEFAULT 'pending'::text NOT NULL,
     author_account_id integer NOT NULL,
+    decided_by_staff boolean DEFAULT false NOT NULL,
     CONSTRAINT vote_sessions_kind_check CHECK ((kind = ANY (ARRAY['build'::text, 'build_edit'::text, 'delete_log'::text, 'generic'::text]))),
     CONSTRAINT vote_sessions_result_check CHECK ((result = ANY (ARRAY['approved'::text, 'denied'::text, 'cancelled'::text, 'pending'::text]))),
     CONSTRAINT vote_sessions_status_check CHECK ((status = ANY (ARRAY['open'::text, 'closed'::text, 'counting'::text, 'review'::text, 'void'::text]))),
@@ -24,6 +25,8 @@ COMMENT ON COLUMN public.vote_sessions.fail_threshold IS 'Negative net score req
 COMMENT ON COLUMN public.vote_sessions.pass_threshold IS 'Positive net score required for approval, or None for a generic poll.';
 
 COMMENT ON COLUMN public.vote_sessions.result IS 'Pending until closure; threshold outcomes are approved or denied, and other closures are cancelled.';
+
+COMMENT ON COLUMN public.vote_sessions.decided_by_staff IS 'Whether staff closed the session with their own result rather than its tally deciding.';
 
 ALTER TABLE ONLY public.vote_sessions
     ADD CONSTRAINT vote_sessions_pkey PRIMARY KEY (id);
