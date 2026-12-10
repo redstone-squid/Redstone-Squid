@@ -1076,7 +1076,7 @@ class _Presenter[RenderTargetT: DiscordTarget]:
             except discord.NotFound:
                 pass
 
-    def stop(self) -> None:
+    def close(self) -> None:
         """Forget queued expiry UI and stop every message's view, once the root has closed."""
         self._expiry_arm_requested = None
         self.publication.close()

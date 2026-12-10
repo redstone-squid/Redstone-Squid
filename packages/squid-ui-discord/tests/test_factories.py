@@ -154,7 +154,7 @@ class TestParity:
         assert sl.heading("H", level=3) == sl.semantic.Heading(sl.plain("H"), 3)
         assert sl.paragraph("p") == sl.semantic.Paragraph(sl.plain("p"))
         assert sl.status("s", tone=sl.Tone.DANGER) == sl.semantic.Status(sl.plain("s"), sl.Tone.DANGER)
-        assert sl.code("x = 1", language="python") == sl.semantic.Code("x = 1", "python")
+        assert sl.code("x = 1", language="python") == sl.semantic.Code(sl.plain("x = 1"), "python")
         assert sl.quote("q", attribution="me") == sl.semantic.Quote(sl.plain("q"), sl.plain("me"))
         assert sl.progress(0.5, label="L") == sl.semantic.ProgressBar(0.5, sl.plain("L"))
         assert sl.metric(3, "Blocks", unit="s") == sl.semantic.Metric(3, sl.plain("Blocks"), "s")

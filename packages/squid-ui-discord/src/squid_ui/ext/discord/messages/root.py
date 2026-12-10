@@ -813,7 +813,7 @@ class MessageRoot[
         if self._unwatch_expiry is not None:
             cleanup.append(self._unwatch_expiry)
             self._unwatch_expiry = None
-        cleanup.append(self._presenter.stop)
+        cleanup.append(self._presenter.close)
         cleanup.extend((self._subscriptions.close, self.runtime.finish))
         errors: list[Exception] = []
         for callback in cleanup:

@@ -243,6 +243,7 @@ SAME_CONCEPT_TWO_LAYERS = {
     # Semantic nodes and their planned primitives share names across namespaces.
     "Code",
     "Heading",
+    "Lines",
     "Section",
     # Widget components wrap the same-named state machines in the machines namespace.
     "Tabs",

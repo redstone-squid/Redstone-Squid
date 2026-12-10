@@ -156,7 +156,7 @@ class _Message:
         except StaleHandleError, discord.NotFound:
             logger.debug("mount %s could not delete a message it no longer needs", mount_id, exc_info=True)
 
-    def stop(self) -> None:
+    def close(self) -> None:
         if self.view is not None:
             self.view.stop()
 
@@ -434,7 +434,7 @@ class _MessagePublication[RenderTargetT: DiscordTarget]:
             if not (index in delivery.missed and message.needs_repair):
                 message.status = _MessageStatus.MISSED if index in delivery.missed else _MessageStatus.CURRENT
         for dropped in self.messages[len(candidate.drawn) :]:
-            dropped.stop()
+            dropped.close()
         del self.messages[len(candidate.drawn) :]
         if 0 in delivery.written:
             self._activate(candidate)
@@ -569,7 +569,7 @@ class _MessagePublication[RenderTargetT: DiscordTarget]:
         """
         while len(self.messages) > max(count, 1):
             message = self.messages.pop()
-            message.stop()
+            message.close()
             await message.delete(self._mount_id)
         if count == 0:
             await self.messages[0].delete(self._mount_id)
@@ -579,5 +579,5 @@ class _MessagePublication[RenderTargetT: DiscordTarget]:
         self.supersede()
         self.plans.exact.clear()
         for message in self.messages:
-            message.stop()
+            message.close()
             message.view = None
