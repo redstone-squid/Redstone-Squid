@@ -52,7 +52,7 @@ class InferenceClaim:
 
 @dataclass(frozen=True, slots=True)
 class RetainedCandidates:
-    """A run's candidates, and whether staff still need to choose a category for one of them."""
+    """A run's candidates, and whether staff still need to choose a build kind for one of them."""
 
     owner_account_id: int
     candidates: tuple[InferenceCandidate, ...]

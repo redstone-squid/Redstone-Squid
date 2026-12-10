@@ -679,7 +679,7 @@ def _match_note(hit: SearchHit, shared_filters: frozenset[tuple[str, str]]) -> T
     note: Text | None = None
     if (holder := next((match for match in shown if match.holder_build_id is not None), None)) is not None:
         assert holder.holder_build_id is not None
-        label = tr(t"search-match-holder = Holder")
+        label = tr(t"search-match-holder = Record-holding build")
         note = Text(t"↳ {label} {build_row(holder.holder_build_id, _excerpt(holder), (None, None, None))}")
     elif not any(match.field in _HEADING_FIELDS for match in shown) and (
         other := next((match for match in shown if match.field not in _HEADING_FIELDS), None)
@@ -734,7 +734,7 @@ def _hit_label(hit: SearchHit) -> Text:
 def _result_label(hit: SearchHit, request: SearchRequest) -> str:
     title = _hit_label(hit).resolve()
     if isinstance(hit, BuildSearchHit) and request.group_by_build:
-        # Tied holders can share the same heading; keep their picker labels distinct.
+        # Builds sharing this record can share the same heading; keep their picker labels distinct.
         if request.scope is SearchScope.RECORDS and hit.records:
             title = hit.records[0].catalogue_name.inline
         suffix = f" · #{hit.source_id}"

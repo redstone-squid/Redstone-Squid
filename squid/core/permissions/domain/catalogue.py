@@ -170,7 +170,7 @@ BUILD_SUBMISSION_EDIT = _b.node(
 BUILD_SUBMISSION_RECLASSIFY = _b.node(
     "build.submission.reclassify",
     NodeScope.GLOBAL,
-    tr(t"permissions-reclassify-build = Change a saved build's category."),
+    tr(t"permissions-reclassify-build = Change a saved build's kind."),
     tags=(Tag.MODERATION,),
 )
 BUILD_SUBMISSION_APPROVE = _b.node(

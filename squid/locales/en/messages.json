@@ -4055,7 +4055,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/browse.py:1227"
+      "squid/bot/catalogue/browse.py:1223"
     ]
   },
   "bot-submission-build-browse-cancel": {
@@ -4134,7 +4134,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/browse.py:1225"
+      "squid/bot/catalogue/browse.py:1221"
     ]
   },
   "bot-submission-build-browse-open-by-id": {
@@ -4423,7 +4423,7 @@
       }
     ],
     "locations": [
-      "squid/bot/catalogue/search/results.py:797"
+      "squid/bot/catalogue/search/results.py:801"
     ]
   },
   "bot-submission-search-view-creator": {
@@ -4447,7 +4447,7 @@
       }
     ],
     "locations": [
-      "squid/bot/catalogue/search/results.py:831"
+      "squid/bot/catalogue/search/results.py:835"
     ]
   },
   "bot-submission-search-view-metrics": {
@@ -4467,7 +4467,7 @@
       }
     ],
     "locations": [
-      "squid/bot/catalogue/search/results.py:808"
+      "squid/bot/catalogue/search/results.py:812"
     ]
   },
   "bot-submission-search-view-pattern": {
@@ -4528,7 +4528,7 @@
       }
     ],
     "locations": [
-      "squid/bot/catalogue/search/results.py:820"
+      "squid/bot/catalogue/search/results.py:824"
     ]
   },
   "bot-submission-search-view-tag": {
@@ -4557,7 +4557,7 @@
       }
     ],
     "locations": [
-      "squid/bot/catalogue/search/results.py:840"
+      "squid/bot/catalogue/search/results.py:844"
     ]
   },
   "bot-submission-search-view-value": {
@@ -4577,7 +4577,7 @@
       }
     ],
     "locations": [
-      "squid/bot/catalogue/search/results.py:848"
+      "squid/bot/catalogue/search/results.py:852"
     ]
   },
   "bot-submission-search-view-version": {
@@ -4608,7 +4608,7 @@
     ]
   },
   "bot-submission-submit-check-door-size": {
-    "fingerprint": "7a724f127f5323bee6550cbb5b89e72b9a0317e9cda6a5dd88549c4534aa78d6",
+    "fingerprint": "8304f93417435ef1254514f718ca5d8b0df0e2a3104cfd462dfe80814b1553b9",
     "attributes": [],
     "has_value": true,
     "arguments": [],
@@ -6008,7 +6008,7 @@
     ]
   },
   "build-category-choose": {
-    "fingerprint": "5e01919c5ea2f9b12ad37642e9ffed6a1866713a23ff441d7f74ffd6611c4f4a",
+    "fingerprint": "5b670822c91ae60ad4b5250fa55c6b9dd812c47ea89f771b3b932938475e44c9",
     "attributes": [],
     "has_value": true,
     "arguments": [],
@@ -6017,7 +6017,7 @@
     ]
   },
   "build-category-closing-ticks": {
-    "fingerprint": "72a710eb4db25cccb44153b6866a27b4f8939c652daeedbb5d28ff2a78b9df17",
+    "fingerprint": "7cfe9d7bdf9a25c468414dc650d7ab0b9019c3d36f6f31f834abcab2cd4cbb87",
     "attributes": [],
     "has_value": true,
     "arguments": [],
@@ -6026,7 +6026,7 @@
     ]
   },
   "build-category-confirm": {
-    "fingerprint": "d9d9702e1e2e679a8f1aeff9b7c884fd8b2dd37b496decf3a08f5dbf8b6ee79d",
+    "fingerprint": "8bd6242e0e73fbef6469fb93b47aafff92497bd8e5326eeb4538dc2cda05514f",
     "attributes": [],
     "has_value": true,
     "arguments": [],
@@ -6035,7 +6035,7 @@
     ]
   },
   "build-category-conflict": {
-    "fingerprint": "0125199830dff727f6082e5f61838bf0e873bbc7b0a57f093d6ac620b35fbee0",
+    "fingerprint": "9a3e3a37f0170eea23a77e6d5e8c47a0731c4e5e12de97e798d8e23f4ebee80d",
     "attributes": [],
     "has_value": true,
     "arguments": [],
@@ -6044,7 +6044,7 @@
     ]
   },
   "build-category-current": {
-    "fingerprint": "465ba1b369ae69677475f96c16515d5e0b9081e8a41866eaf44315a256aa53b2",
+    "fingerprint": "29c611f5ae308c35b54ddfd02cc0d833a9e2086f29014f1271ee25e317ff051a",
     "attributes": [],
     "has_value": true,
     "arguments": [
@@ -6059,7 +6059,7 @@
     ]
   },
   "build-category-destination": {
-    "fingerprint": "3ed041ef3a8aba6a08092bfd84ea7a92498675abb2148b5827bfbe126d99bbd2",
+    "fingerprint": "2adb9846a4a26aa1a921c2fb7b10a6c8956a67ee5eaa972fb5f9553a5b0f19f1",
     "attributes": [],
     "has_value": true,
     "arguments": [
@@ -6110,7 +6110,7 @@
     ]
   },
   "build-category-heading": {
-    "fingerprint": "ed6e456112c421c33967ff030acce8b7d929428f5a82e6b8a73acbd058fa2f87",
+    "fingerprint": "3401c0e83da15b64342c8906ded97e7efe41fb640641549a5552e0afdeaaecb6",
     "attributes": [],
     "has_value": true,
     "arguments": [
@@ -6125,7 +6125,7 @@
     ]
   },
   "build-category-history": {
-    "fingerprint": "9f1ecf9e083389bd5071d564fd63703e2cd5c76114448ec8e99f68a9122652c6",
+    "fingerprint": "27604ab0dc214ea962c49e0ef170aeec3e4ef27ac70148822a6ed8b117d7f5c8",
     "attributes": [],
     "has_value": true,
     "arguments": [],
@@ -6134,7 +6134,7 @@
     ]
   },
   "build-category-new-details": {
-    "fingerprint": "5e35315b7284cc04c8a3a301ddd1f51aa726f8a3dc5bd9d6a3c0bdb5b56aac4c",
+    "fingerprint": "0f4314d8e0a5aa84b40149b9db19efa1e4a9c7dd8f7171ef3160c139b30f8379",
     "attributes": [],
     "has_value": true,
     "arguments": [],
@@ -6143,7 +6143,7 @@
     ]
   },
   "build-category-opening-ticks": {
-    "fingerprint": "c7892a8cb6363a60bace17c73653d6765745d0a6ab1bc38a6810b79cc6c66b51",
+    "fingerprint": "2b94ac3793c476882507ce6db0357f308acf8e20a610a0ed7aa8d7bb698756b0",
     "attributes": [],
     "has_value": true,
     "arguments": [],
@@ -6152,7 +6152,7 @@
     ]
   },
   "build-category-preserved": {
-    "fingerprint": "e575de9c25cb892876411a47cf30cd9449e6a7d73071787e6bfd2569ade3edc3",
+    "fingerprint": "41f8085f135f0a7c50772b1a1ede17060bf4822dd600e2eefb26bde3806a097e",
     "attributes": [],
     "has_value": true,
     "arguments": [],
@@ -6170,7 +6170,7 @@
     ]
   },
   "build-category-saved": {
-    "fingerprint": "128a0baf0399c9aad9cb7030c7faab0eec6663b0b1699209065872c224369bbd",
+    "fingerprint": "efa4b8d00d8283fd93b3d940f83b9cbdaf4ff2e6d56ac152aff943fd34c3eb24",
     "attributes": [],
     "has_value": true,
     "arguments": [],
@@ -6179,7 +6179,7 @@
     ]
   },
   "build-category-visible-closing-ticks": {
-    "fingerprint": "639f9dc267d369e35218fe913b8a5561ee549d2d1e09cc8721bfd635bac73cd9",
+    "fingerprint": "ab3f12f787aaf3959c32fb9e2faf769aa7563b51400dd415b1e2526c8fc8504b",
     "attributes": [],
     "has_value": true,
     "arguments": [],
@@ -6188,7 +6188,7 @@
     ]
   },
   "build-category-visible-opening-ticks": {
-    "fingerprint": "28b03a548623fcc91c3444c76a004c944bf4ca07665bb6b029b10ec20ab12dca",
+    "fingerprint": "08b87037f5ffb95ef2af5483429e0856aff982021d8b4f0ab40595c999496e0b",
     "attributes": [],
     "has_value": true,
     "arguments": [],
@@ -6364,7 +6364,7 @@
     ]
   },
   "build-drafts-uncategorized": {
-    "fingerprint": "42aff236c0e6f40edb7a75e6c6580d229dd205be1cfaa8f130e93cf6bb4fc31e",
+    "fingerprint": "d6c185376327e37bb40451a967d507947ada99ea2b0e378beb89f4b52543e26c",
     "attributes": [],
     "has_value": true,
     "arguments": [],
@@ -6637,7 +6637,7 @@
     ]
   },
   "build-editor-category-changed": {
-    "fingerprint": "0be72f9a05e5ee7309d78da657930d03e7fd9414fb5a8a1232b6199f24cad457",
+    "fingerprint": "816454dd43cfc52546a1ff010a38bf419c0093a0ccff6245d794e8dc5c975499",
     "attributes": [],
     "has_value": true,
     "arguments": [],
@@ -6794,7 +6794,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/build_card.py:281"
+      "squid/bot/submission/build_card.py:286"
     ]
   },
   "build-input-extender-orientation": {
@@ -6863,7 +6863,7 @@
     ]
   },
   "build-report-category": {
-    "fingerprint": "599e330a2c4558f9fd6d74d38034e6f45e3698f1f35d422af1192a1d9874a2eb",
+    "fingerprint": "24801348cc28d9eff8a0d5fd901c7133a6942f692b814d84b9e625cfccd88a9b",
     "attributes": [],
     "has_value": true,
     "arguments": [],
@@ -6968,7 +6968,7 @@
     ]
   },
   "build-report-wrong-category": {
-    "fingerprint": "d403658e6010c5aa6f9454038116d1c96915728af27b69a5d362522770431812",
+    "fingerprint": "160696b7a917f0cf565176d152dcfa661d151647002306388089fd0bd1a058ad",
     "attributes": [],
     "has_value": true,
     "arguments": [],
@@ -6977,7 +6977,7 @@
     ]
   },
   "build-report-wrong-category-title": {
-    "fingerprint": "4f77de381e85a1440aa50ac1f44b5fffb38d9565c1fa0c42c8a6fc6a740849f5",
+    "fingerprint": "273ead92af0ee630d016750a48675cff4cdcfe2f150191f8b3f372445bd5ef97",
     "attributes": [],
     "has_value": true,
     "arguments": [],
@@ -7436,7 +7436,7 @@
       }
     ],
     "locations": [
-      "squid/bot/submission/build_card.py:473"
+      "squid/bot/submission/build_card.py:478"
     ]
   },
   "builds-alias-restriction": {
@@ -7687,7 +7687,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/catalogue/domain/titles.py:366"
+      "squid/core/catalogue/domain/titles.py:377"
     ]
   },
   "catalogue-search-help": {
@@ -8149,7 +8149,7 @@
       }
     ],
     "locations": [
-      "squid/core/catalogue/domain/titles.py:257"
+      "squid/core/catalogue/domain/titles.py:268"
     ]
   },
   "catalogue-title-high": {
@@ -8199,7 +8199,7 @@
       }
     ],
     "locations": [
-      "squid/core/catalogue/domain/titles.py:273"
+      "squid/core/catalogue/domain/titles.py:284"
     ]
   },
   "catalogue-title-join": {
@@ -8219,7 +8219,7 @@
       }
     ],
     "locations": [
-      "squid/core/catalogue/domain/titles.py:243"
+      "squid/core/catalogue/domain/titles.py:254"
     ]
   },
   "catalogue-title-notes": {
@@ -8234,7 +8234,7 @@
       }
     ],
     "locations": [
-      "squid/core/catalogue/domain/titles.py:269"
+      "squid/core/catalogue/domain/titles.py:280"
     ]
   },
   "catalogue-title-opening-formulas": {
@@ -8263,8 +8263,8 @@
       }
     ],
     "locations": [
-      "squid/core/catalogue/domain/titles.py:241",
-      "squid/core/catalogue/domain/titles.py:268"
+      "squid/core/catalogue/domain/titles.py:252",
+      "squid/core/catalogue/domain/titles.py:279"
     ]
   },
   "catalogue-title-subtitle": {
@@ -8284,7 +8284,7 @@
       }
     ],
     "locations": [
-      "squid/core/catalogue/domain/titles.py:278"
+      "squid/core/catalogue/domain/titles.py:289"
     ]
   },
   "catalogue-title-token-blank": {
@@ -8780,7 +8780,7 @@
     ]
   },
   "command-build-browse-help": {
-    "fingerprint": "d61dae0eedd96d0a2547d405de85780f3d838305878584a16bcd2f78642483e6",
+    "fingerprint": "64c809c7d3e314672dec65ff9642e71cdfe3a5a85b37e0d631332e6e7bbb5e5b",
     "attributes": [],
     "has_value": true,
     "arguments": [],
@@ -8798,7 +8798,7 @@
     ]
   },
   "command-build-category-help": {
-    "fingerprint": "a668a9977e1ca221425475d11b6ce385721ef84e516889026ddbe072f8d68dc9",
+    "fingerprint": "ba5fa66b74acafb32172563ee5c2aa5ff430f41f1a46d30918536a76b920421b",
     "attributes": [],
     "has_value": true,
     "arguments": [],
@@ -8807,7 +8807,7 @@
     ]
   },
   "command-build-category-id": {
-    "fingerprint": "39d09b226ce7afa281591c4f18e112101fe67b38034ed9e6311548c6527f422b",
+    "fingerprint": "77af50bab3dafe7d494ee3dce8ad72b73844a6e50dcdfc4d3a6102513725d092",
     "attributes": [],
     "has_value": true,
     "arguments": [],
@@ -9419,7 +9419,7 @@
     ]
   },
   "command-fastest-help": {
-    "fingerprint": "5a0276f694c4af75651211c294e9ffc80302693277fce14702e7b52f540f871c",
+    "fingerprint": "698efb67a46126e0769c87addfaebfb53c781768b58ad2ea18c402ec17f6ed3d",
     "attributes": [],
     "has_value": true,
     "arguments": [],
@@ -9689,7 +9689,7 @@
     ]
   },
   "command-records-browse-help": {
-    "fingerprint": "149674845ed3effc28fba5433f94349d10cc80aa9d072ade2bbf71a1c36d5ecd",
+    "fingerprint": "89c4cd9208dc4310e8202381eefbe97e872e1c1ad84292b2c0681e4d102c4548",
     "attributes": [],
     "has_value": true,
     "arguments": [],
@@ -9988,7 +9988,7 @@
     ]
   },
   "command-smallest-help": {
-    "fingerprint": "b8e683c085d9ddd23733e03afae8d98109377af3e641dfa1b8663a316fa27767",
+    "fingerprint": "65d9da357955df480b303077572c00ef9a7742e9303a5965f3e8499fafc39625",
     "attributes": [],
     "has_value": true,
     "arguments": [],
@@ -11513,7 +11513,7 @@
     ]
   },
   "draft-editor-door-size": {
-    "fingerprint": "1638e77a594a0dcc32ed39156776904dd97e262605dac30c3880a0ad0917048d",
+    "fingerprint": "9fa06c221dfbffa37a3bd38e2c58468be75bcf8a3b659024d63390e1d2de1389",
     "attributes": [],
     "has_value": true,
     "arguments": [],
@@ -14402,7 +14402,7 @@
     ]
   },
   "inference-candidate-uncategorized": {
-    "fingerprint": "1b9f2092db545911f1b8561df4570dc78adf9438131ec74405a03e4910f3ebfb",
+    "fingerprint": "0476be2170bdfe830ed0d07f7a95a4055774110cd484f4a3a05adbed733ffcb1",
     "attributes": [],
     "has_value": true,
     "arguments": [
@@ -16476,7 +16476,7 @@
     ]
   },
   "notifications-frontier-summary": {
-    "fingerprint": "380a2e02b8cb046f51a823923041285c56eb4feb18290af5e4c805f5e50e7297",
+    "fingerprint": "eb0182d7d1a4d91b0e67cb7162febd74c1f41acee7d78194bd5288d024923c72",
     "attributes": [],
     "has_value": true,
     "arguments": [
@@ -17620,7 +17620,7 @@
     ]
   },
   "permissions-reclassify-build": {
-    "fingerprint": "b630866a45828426f5d197829c9402de6e0be0d32691118eaa995dc76d83cccf",
+    "fingerprint": "dff52370d0a7811249508ab4a5d6a54ee396e9266df5c19250638b385c59ba7a",
     "attributes": [],
     "has_value": true,
     "arguments": [],
@@ -18583,7 +18583,7 @@
     ]
   },
   "record-browse-no-holders": {
-    "fingerprint": "42393faa5f5b9eaa6529def74ae0055123671521481361741945e0464ee74e46",
+    "fingerprint": "a79d0d5209ce28b98b7a74c665d932be66cba5bd748b6a74efa3bf558905daea",
     "attributes": [],
     "has_value": true,
     "arguments": [],
@@ -18617,7 +18617,7 @@
     ]
   },
   "record-browse-tie-count": {
-    "fingerprint": "d7db073f2d12b11c78de67184045c92b693f91930130f3addd36c39cdb11ea95",
+    "fingerprint": "f0a3779ed3321be42ae666eaa76dee5fb563d4e726e0566ca9129f97f7034ae0",
     "attributes": [],
     "has_value": true,
     "arguments": [
@@ -18749,7 +18749,7 @@
     ]
   },
   "records-category-purpose": {
-    "fingerprint": "6a120dbb56b95fa2a2716b1518229817621a6bfeca8a19b6cff15d038d704c4a",
+    "fingerprint": "4423fae544300bf7607ab447a945426c93580bda8255aa0b4f24e01d77b4488e",
     "attributes": [],
     "has_value": true,
     "arguments": [],
@@ -19139,7 +19139,7 @@
     ]
   },
   "records-opening-length": {
-    "fingerprint": "8bcc75cd2578ebb544cec79101f4d3fa026b95f9088a7a5aa37a19e11547a0d0",
+    "fingerprint": "c96393d2fb8fa9480409ed118ebc8e9990f53a4dbdb15cc02761a0c003421cfe",
     "attributes": [],
     "has_value": true,
     "arguments": [],
@@ -19450,7 +19450,7 @@
     ]
   },
   "report-inbox-change-category": {
-    "fingerprint": "a502b780f6c9112603cea8a8552ec990a7e2fd856ac5b65067994548ffb60634",
+    "fingerprint": "c739482e68064fe958495c045d5bf4814daddf2e59f13ffc13dfa7f75facde2b",
     "attributes": [],
     "has_value": true,
     "arguments": [],
@@ -19786,7 +19786,7 @@
     ]
   },
   "report-inbox-wrong-category": {
-    "fingerprint": "ca643800814accf4c3a7cd2cb1aa1eeb339391cc8116fb80d1b95a1016136490",
+    "fingerprint": "3e48fdde038ba9d961e2b039d6e490778cdc798a9b484cc4af9ee8f8cc61ae5c",
     "attributes": [],
     "has_value": true,
     "arguments": [
@@ -19810,7 +19810,7 @@
     ]
   },
   "reports-category-required": {
-    "fingerprint": "69ec514267ee1d535f2f4c865b432f5a171751a2ec9e1edf42f64e4a1fbc416c",
+    "fingerprint": "35cefd6b96282d5f8ca69a228263341776af216fef37e4e363feed2307e3fe50",
     "attributes": [],
     "has_value": true,
     "arguments": [],
@@ -20699,7 +20699,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/search/results.py:689"
+      "squid/bot/catalogue/search/results.py:693"
     ]
   },
   "search-duplicate-search-field": {
@@ -21052,7 +21052,7 @@
       }
     ],
     "locations": [
-      "squid/bot/catalogue/search/results.py:781"
+      "squid/bot/catalogue/search/results.py:785"
     ]
   },
   "search-grouped-records": {
@@ -21080,7 +21080,7 @@
     ]
   },
   "search-grouped-tied-holders": {
-    "fingerprint": "55d00e8c38e43db94fe3d898101dc8a922b0975739e02fbd6e4b2d20077d06b7",
+    "fingerprint": "2e5c861e7ff63f729331e03b86e26ad94c4885abb29ac3a63347b7ac8e2bf801",
     "attributes": [],
     "has_value": true,
     "arguments": [],
@@ -21098,12 +21098,12 @@
     ]
   },
   "search-match-holder": {
-    "fingerprint": "399a2ceee5cfa21d71056e1204c9c1baadc255f75c16342adfb41fd33936d76f",
+    "fingerprint": "e2a15b788c52939b0f8687a82e92b699f4ec0ee835c7f53eac90c8768faffa74",
     "attributes": [],
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/search/results.py:678"
+      "squid/bot/catalogue/search/results.py:682"
     ]
   },
   "search-query-incompatible-scope": {
@@ -21317,7 +21317,7 @@
     ]
   },
   "search-reference-label-holder-measurements": {
-    "fingerprint": "d6e71eb9fcad94d459872828addd0918ed4eab481d1929c680effd11235ca439",
+    "fingerprint": "9cc60d97fc16a398f384ecac9c29cc9d8bc843d028b7977703122372b419cd68",
     "attributes": [],
     "has_value": true,
     "arguments": [],
@@ -22143,7 +22143,7 @@
     ]
   },
   "submissions-application-forms-door-geometry": {
-    "fingerprint": "b1d7eb0aeb08843d1ccfd5aa2cc2431f148219b6412c24210a686dec5fe01097",
+    "fingerprint": "e2e4a7539fd6f2525ee41b88946ae8596cfd7ae143be5c99c466c273d55637f7",
     "attributes": [],
     "has_value": true,
     "arguments": [],
@@ -22724,7 +22724,7 @@
     ]
   },
   "submissions-door-type-opening": {
-    "fingerprint": "7d5cdd1dc3f7137bab58d7f53898492ff9772dc5155f82687b200529abcae943",
+    "fingerprint": "a6e581c4bdcac65df34e49b8a1ae0cf751f07e121da39c38a818425c04624940",
     "attributes": [],
     "has_value": true,
     "arguments": [],
@@ -23930,7 +23930,7 @@
     ]
   },
   "submit-door-dimensions-help": {
-    "fingerprint": "6cb9fe8301fa4e0bb779ddc79a0bb5002762296e7f2ac810d4fa30d1041481c5",
+    "fingerprint": "13cb76b9898f1effd8d80fef463569b83d9f080d2f1648b112d7088d9c0f98e3",
     "attributes": [],
     "has_value": true,
     "arguments": [],
@@ -23939,7 +23939,7 @@
     ]
   },
   "submit-door-options-only": {
-    "fingerprint": "559126a6f415781f96ee6b244c6c21ee0b0ee7ef849557da5b2d66bde826bf83",
+    "fingerprint": "f7f4c4466c126b8351331e98524196545e9a778cb2e4d7df4d2d195c8500e8a9",
     "attributes": [],
     "has_value": true,
     "arguments": [],

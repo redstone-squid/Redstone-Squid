@@ -200,7 +200,7 @@ class InferenceCandidatesScreen(sd.Screen[None, Any, "RedstoneSquid"]):
 
 def _candidate_label(number: int, candidate: InferenceCandidate) -> sl.TextLike:
     if candidate.spec.category is None:
-        return md_tr(t"inference-candidate-uncategorized = Candidate {number}: choose a category")
+        return md_tr(t"inference-candidate-uncategorized = Candidate {number}: choose a build kind")
     category = candidate.spec.category.value
     return md_tr(t"inference-candidate = Candidate {number}: {category}")
 

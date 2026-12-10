@@ -34,7 +34,7 @@ def notification_summary(message: NotificationMessage) -> Text:
             return tr(t"notifications-review-summary = {build} is awaiting staff review.")
         case NotificationKind.RECORD_GAINED:
             if any(record.frontier_gains for record in message.records):
-                return tr(t"notifications-frontier-summary = Record standings changed for {build}.")
+                return tr(t"notifications-frontier-summary = Record results changed for {build}.")
             return tr(t"""
                 notifications-record-summary = {{ $count ->
                     [one] {build} gained {count} record.

@@ -5,7 +5,7 @@ compiler's rules: bare words match any field that bare text searches, a field
 clause only that field's own values, words may match the search's close spellings
 outside NOT, phrases stay within one value, and keywords compare whole values.
 
-Holder measurements follow SQL's three-valued logic, because the compiler reads them
+Record-holding build measurements follow SQL's three-valued logic, because the compiler reads them
 through scalar subqueries: an absent measurement is unknown, and so is its negation.
 A record with holder clauses matches through its first holder that satisfies the
 whole query, or else through its category alone.

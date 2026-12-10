@@ -281,7 +281,7 @@ class RecordsScreen(sd.Screen[None, Any, RedstoneSquid]):
                     sl.heading(tr(t"records-exact-heading = Category without a record")),
                     sl.note(
                         tr(
-                            t"records-category-purpose = Choose restrictions, then apply them to an existing category or enter a new opening."
+                            t"records-category-purpose = Choose restrictions, then apply them to an existing category or enter a new door size."
                         )
                     ),
                     sl.actions(
@@ -468,7 +468,7 @@ class _LookupForm(sl.forms.Form[sd.Request[Any, Any]]):
             )
         ),
     )
-    size = sl.forms.TextField(label=tr(t"records-opening-length = Door opening or extender length"), maximum=100)
+    size = sl.forms.TextField(label=tr(t"records-opening-length = Door size or extender length"), maximum=100)
     patterns = sl.forms.TextField(
         label=tr(t"records-patterns = Pattern IDs or extender type names"), required=False, maximum=300
     )

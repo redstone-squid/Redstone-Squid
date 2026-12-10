@@ -1,6 +1,6 @@
 """Editing a build form's sections in Discord, shared by draft and saved-build editors.
 
-A build form groups its fields into sections such as "Name and creators" or "Opening size and door type"
+A build form groups its fields into sections such as "Name and creators" or "Door size and door type"
 (see `squid.core.builds.form`). An editor shows one row per section with an Edit
 button. Editing a section opens either a modal, when its fields fit one (at most five typed
 fields), or a separate private message (SectionEditorScreen) with paged select menus for
@@ -81,7 +81,7 @@ DIMENSION_GROUPS = (
     ),
     DimensionGroup(
         "opening_size",
-        tr(t"draft-editor-door-size = Opening size"),
+        tr(t"draft-editor-door-size = Door size"),
         ("opening_width", "opening_height", "opening_depth"),
     ),
 )

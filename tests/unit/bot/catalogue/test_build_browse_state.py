@@ -620,7 +620,7 @@ async def test_records_open_holders_and_preserve_the_selected_record() -> None:
         await ui.press("linked-build.back")
         assert "## Smallest 2x2 door" in ui.texts()
         assert any("Lowest volume" in text for text in ui.texts())
-        assert any("Tied holders" in text for text in ui.texts())
+        assert any("Builds sharing this record" in text for text in ui.texts())
         assert not any("unresolved" in text or "no_candidate" in text for text in ui.texts())
         ui.control("holder-9")
         await ui.press("all-builds")

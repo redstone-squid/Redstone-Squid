@@ -149,7 +149,7 @@ class ReportInboxScreen(sd.Screen[None, Any, RedstoneSquid]):
             and group.kind is ReportKind.WRONG_CATEGORY
             and BUILD_SUBMISSION_RECLASSIFY in self.grants
             and sl.routed_action(
-                tr(t"report-inbox-change-category = Change category"),
+                tr(t"report-inbox-change-category = Change build kind"),
                 BuildCategoryEditor.open.custom_id(build_id=build.id),
                 key="change-category",
             ),
@@ -283,8 +283,8 @@ def _summary(group: ReportGroup) -> Text:
         case ReportKind.WRONG_CATEGORY:
             return tr(t"""
                 report-inbox-wrong-category = {{ $count ->
-                    [one] Wrong category, reported once
-                   *[other] Wrong category, reported {count} times
+                    [one] Wrong build kind, reported once
+                   *[other] Wrong build kind, reported {count} times
                 }}
             """)
         case ReportKind.INVALID:

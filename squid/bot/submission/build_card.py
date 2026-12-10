@@ -258,7 +258,7 @@ def build_card(
             fields,
             fallbacks,
             {
-                "Dimensions",
+                "Build dimensions",
                 "Volume",
                 "Sample dimensions",
                 "Sample volume",
@@ -468,7 +468,7 @@ def build_metadata_fields(build: Build) -> dict[str, str]:
     fields: dict[str, str] = {}
     parameterized = isinstance(build, Door) and build.parameterization is not None
     if any(axis is not None for axis in build.dimensions) or (not parameterized and build.reported_volume is None):
-        fields["Sample dimensions" if parameterized else "Dimensions"] = dimension_text
+        fields["Sample dimensions" if parameterized else "Build dimensions"] = dimension_text
     volume, approximate = build.catalogue_volume
     if volume is not None:
         fields["Sample volume" if parameterized else "Volume"] = f"{'≈' if approximate else ''}{volume}"
@@ -502,9 +502,9 @@ def build_metadata_fields(build: Build) -> dict[str, str]:
             if branch.volume:
                 volumes.append(prefix + branch.volume)
         if openings:
-            fields["Opening formulas"] = "\n".join(openings)
+            fields["Door size formulas"] = "\n".join(openings)
         elif build.parameterization.raw_description:
-            fields["Opening formulas"] = build.parameterization.raw_description
+            fields["Door size formulas"] = build.parameterization.raw_description
         if dimensions:
             fields["Reported dimensions"] = "\n".join(dimensions)
         if volumes:

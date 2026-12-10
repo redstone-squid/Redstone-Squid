@@ -373,7 +373,7 @@ async def test_required_fields_are_counted_until_the_draft_is_ready() -> None:
     editor = await open_editor(application, drafts)
     text = rendered_text(editor)
     assert "5 required fields are empty" in text
-    assert "Opening size: ⚠️ *Required*" in text
+    assert "Door size: ⚠️ *Required*" in text
     assert "Build dimensions" not in text
     assert not find(editor.render(), sl.semantic.Action, key="submit").available
 
@@ -460,12 +460,12 @@ async def test_door_size_may_omit_depth_but_not_width() -> None:
         form = await ui.press_for_form("door_geometry.edit")
         await form.submit({"opening_size": "2 x 3", "door_orientation": "door"})
         assert "opening_depth" not in drafts.current.snapshot.answers
-        assert any("Opening size: 2 x 3 x ?" in text for text in ui.texts())
-        assert not any("Opening size: 2 x 3 x ? —" in text for text in ui.texts())
+        assert any("Door size: 2 x 3 x ?" in text for text in ui.texts())
+        assert not any("Door size: 2 x 3 x ? —" in text for text in ui.texts())
 
         form = await ui.press_for_form("door_geometry.edit")
         await form.submit({"opening_size": "? x 3", "door_orientation": "door"})
-        assert any("Opening size: ? x 3 x ? — ⚠️" in text for text in ui.texts())
+        assert any("Door size: ? x 3 x ? — ⚠️" in text for text in ui.texts())
 
 
 def test_size_input_rejects_text_that_is_not_a_size() -> None:
@@ -582,7 +582,7 @@ async def test_door_editor_pages_after_adding_a_schematic() -> None:
         ui.control("preview")
         ui.control("submit")
         ui.control("edit-undo")
-        assert any("Door type and opening" in text for text in ui.texts())
+        assert any("Door type and size" in text for text in ui.texts())
         await ui.press(selector='Button[label="Next"]')
         assert any("door.litematic" in text for text in ui.texts())
         ui.control("edit_files")

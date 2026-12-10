@@ -428,7 +428,7 @@ def test_record_result_summarizes_tied_holders() -> None:
     description = source_text(_result_description(record, SearchRequest("smallest")), format="plain")
     assert description.splitlines() == [
         "Smallest 2x2 Door (Java Edition)",
-        "\u200b\u300048 blocks · 2 tied builds",
+        "\u200b\u300048 blocks · 2 builds share this record",
     ]
 
 
@@ -465,7 +465,7 @@ def test_a_record_found_through_its_holder_names_the_holder() -> None:
 
     description = source_text(_result_description(record, SearchRequest("furnaces")), format="plain")
 
-    assert "\u200b\u3000↳ Holder #57 No Furnaces Door" in description.splitlines()
+    assert "\u200b\u3000↳ Record-holding build #57 No Furnaces Door" in description.splitlines()
 
 
 def test_a_build_found_by_its_name_shows_the_name_and_marks_close_spellings() -> None:
@@ -622,5 +622,5 @@ async def test_many_grouped_records_and_ties_remain_browsable_within_discord_lim
             load.assert_awaited_once()
             await ui.select("search-records.open", ["result:3"])
             assert any("Lowest volume" in text for text in ui.texts())
-            assert any("Tied holders" in text for text in ui.texts())
+            assert any("Builds sharing this record" in text for text in ui.texts())
             ui.assert_within_limits()

@@ -434,7 +434,7 @@ class PostgresRecordQueries:
         session = self._active_session()
         filters = replace(filters, criteria=(), query="")
         scope = await self._scope(filters)
-        # Holder measurements, tags and credits can change independently of record publication.
+        # Record-holding build measurements, tags and credits can change independently of record publication.
         key = None
         if not (
             filters.statuses

@@ -61,7 +61,7 @@ class SavedDraftsScreen(sd.Screen):
         nodes.extend(
             sl.cluster(
                 sl.paragraph(
-                    md_tr(t"build-drafts-uncategorized = **Build-log post with a build that needs a category**")
+                    md_tr(t"build-drafts-uncategorized = **Build-log post with a build that needs a build kind**")
                     if inbox
                     else md_tr(t"build-drafts-detected = **Builds found in your build-log posts**")
                 ),

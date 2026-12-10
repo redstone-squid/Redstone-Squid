@@ -30,7 +30,7 @@ def test_category_preview_keeps_old_facts_visible_and_shows_destination_facts() 
     payload = commit_render(sd.MessageRoot(screen, access=sd.Owner(7), timeout=None))
     assert_within_limits(payload)
     text = "\n".join(payload_texts(payload))
-    assert "Current category: Door" in text
+    assert "Current build kind: Door" in text
     assert "Opening width: 3" in text
-    assert "New category: Extender" in text
+    assert "New build kind: Extender" in text
     assert "Extension length: 5" in text

@@ -129,7 +129,7 @@ class CatalogueReports:
             raise ValidationError(tr(t"reports-note-required = Say what is wrong so it can be fixed."))
         build = await self.builds.get_public(build_id)
         if (kind is ReportKind.WRONG_CATEGORY) != (category is not None) or category == build.category:
-            raise ValidationError(tr(t"reports-category-required = Choose the category this build belongs in instead."))
+            raise ValidationError(tr(t"reports-category-required = Choose the correct build kind."))
         return await self._file(
             CatalogueReport(build_id=build_id, kind=kind, category=category, note=note, reporter_id=reporter_id)
         )

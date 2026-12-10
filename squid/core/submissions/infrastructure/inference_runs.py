@@ -116,7 +116,7 @@ class PostgresInferenceRunRepository(InferenceRunRepository):
         row.candidates = [_CANDIDATE.dump_python(candidate, mode="json") for candidate in inferred]
         row.state = "completed"
         if row.inputs.get("purpose") == "submission" and any(candidate.spec.category is None for candidate in inferred):
-            # Staff must choose a category before the candidate can become a draft, so keep it until they have.
+            # Staff must choose a build kind before the candidate can become a draft, so keep it until they have.
             row.expires_at = None
         row.claim_token = None
         row.claim_expires_at = None

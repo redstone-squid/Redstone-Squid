@@ -558,7 +558,7 @@ def test_build_card_shows_reported_estimate_as_volume_when_dimensions_are_missin
 
     assert metadata["Volume"] == "≈96"
     assert "Reported volume" not in metadata
-    assert "Dimensions" not in metadata
+    assert "Build dimensions" not in metadata
 
 
 def test_build_card_explains_the_discrepancy_between_exact_volumes(display_build: Build) -> None:

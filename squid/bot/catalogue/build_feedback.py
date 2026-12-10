@@ -87,11 +87,11 @@ class BuildReportScreen(sd.Screen[None, Any, RedstoneSquid]):
             ),
         )
         category = sl.forms.FormSpec(
-            tr(t"build-report-wrong-category-title = Report the wrong category"),
+            tr(t"build-report-wrong-category-title = Report the wrong build kind"),
             (
                 sl.forms.ChoiceField[BuildCategory](
                     key="category",
-                    label=tr(t"build-report-category = Which category does it belong in?"),
+                    label=tr(t"build-report-category = Which build kind does it belong to?"),
                     options=tuple(
                         sl.forms.ChoiceOption(c.value, c.value, c)
                         for c in BuildCategory
@@ -118,7 +118,7 @@ class BuildReportScreen(sd.Screen[None, Any, RedstoneSquid]):
                     on_submit=self._incorrect_data,
                 ),
                 sl.form_trigger(
-                    tr(t"build-report-wrong-category = Wrong category"),
+                    tr(t"build-report-wrong-category = Wrong build kind"),
                     category,
                     key="wrong-category",
                     on_submit=self._wrong_category,

@@ -57,7 +57,7 @@ if TYPE_CHECKING:
 type OptionLoader = Callable[[str], Awaitable[tuple[ChoiceOption, ...]]]
 """Fetch the current choices of one option source, such as `approved_restrictions`."""
 
-_CATEGORY_CHANGED = tr(t"build-editor-category-changed = This build's category changed. Open a new editor.")
+_CATEGORY_CHANGED = tr(t"build-editor-category-changed = This build's kind changed. Open a new editor.")
 _MAX_SELECT_OPTIONS = 25
 
 

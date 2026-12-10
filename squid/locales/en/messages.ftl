@@ -1220,7 +1220,7 @@ bot-submission-build-browse-approve = Approve
 # squid/bot/catalogue/browse.py:487
 bot-submission-build-browse-build-catalogue = Build catalogue
 
-# squid/bot/catalogue/browse.py:1227
+# squid/bot/catalogue/browse.py:1223
 bot-submission-build-browse-build-id = Build ID
 
 # squid/bot/catalogue/browse.py:361
@@ -1244,7 +1244,7 @@ bot-submission-build-browse-edit = Edit
 # squid/bot/catalogue/browse.py:256
 bot-submission-build-browse-loading-build = Loading build.
 
-# squid/bot/catalogue/browse.py:1225
+# squid/bot/catalogue/browse.py:1221
 bot-submission-build-browse-open-build = Open build
 
 # squid/bot/catalogue/browse.py:706
@@ -1319,7 +1319,7 @@ bot-submission-schematics-tick-gt-after-input = tick { $tick } ({ $duration } gt
 # squid/bot/submission/cog.py:170
 bot-submission-search-open-this-build-directly = Open this build directly.
 
-# squid/bot/catalogue/search/results.py:797
+# squid/bot/catalogue/search/results.py:801
 bot-submission-search-view-build-base-title =
     { "*" }*Build**
     { $build_title } ({ $build_id })
@@ -1329,12 +1329,12 @@ bot-submission-search-view-build-base-title =
 # squid/bot/catalogue/search/results.py:625
 bot-submission-search-view-creator = Creator
 
-# squid/bot/catalogue/search/results.py:831
+# squid/bot/catalogue/search/results.py:835
 bot-submission-search-view-kind =
     { "*" }*Kind**
     { $kind }
 
-# squid/bot/catalogue/search/results.py:808
+# squid/bot/catalogue/search/results.py:812
 bot-submission-search-view-metrics =
     { $fields }
     { "*" }*Metrics**
@@ -1355,7 +1355,7 @@ bot-submission-search-view-search-results = Search results
 # squid/bot/catalogue/search/results.py:623
 bot-submission-search-view-showcase-tag = Showcase tag
 
-# squid/bot/catalogue/search/results.py:820
+# squid/bot/catalogue/search/results.py:824
 bot-submission-search-view-status =
     { "*" }*Status**
     { $status }
@@ -1363,13 +1363,13 @@ bot-submission-search-view-status =
 # squid/bot/catalogue/search/results.py:629
 bot-submission-search-view-tag = Tag
 
-# squid/bot/catalogue/search/results.py:840
+# squid/bot/catalogue/search/results.py:844
 bot-submission-search-view-tags =
     { $fields }
     { "*" }*Tags**
     { $tags }
 
-# squid/bot/catalogue/search/results.py:848
+# squid/bot/catalogue/search/results.py:852
 bot-submission-search-view-value =
     { $description }
     { $fields }
@@ -1384,7 +1384,7 @@ bot-submission-search-view-view-build = Expand
 bot-submission-submit-check-build-size = Check the build dimensions
 
 # squid/bot/submission/form.py:71
-bot-submission-submit-check-door-size = Check the opening size
+bot-submission-submit-check-door-size = Check the door size
 
 # squid/bot/submission/cog.py:281
 bot-submission-submit-door-skydoor-or-trapdoor = Door, skydoor, or trapdoor.
@@ -1829,22 +1829,22 @@ build-browser-close-search = Done
 build-browser-edit-search = Edit search
 
 # squid/bot/submission/ui/category_change.py:96
-build-category-choose = Choose the new category
+build-category-choose = Choose the new build kind
 
 # squid/bot/submission/ui/category_change.py:242
-build-category-closing-ticks = Closing (game ticks)
+build-category-closing-ticks = Closing time (game ticks)
 
 # squid/bot/submission/ui/category_change.py:138
-build-category-confirm = Change category
+build-category-confirm = Change build kind
 
 # squid/bot/submission/ui/category_change.py:79
-build-category-conflict = This build changed. Open the category editor again to review the latest build.
+build-category-conflict = This build changed. Open the build kind editor again to review the latest build.
 
 # squid/bot/submission/ui/category_change.py:71
-build-category-current = Current category: { $current }
+build-category-current = Current build kind: { $current }
 
 # squid/bot/submission/ui/category_change.py:107
-build-category-destination = New category: { $destination }
+build-category-destination = New build kind: { $destination }
 
 # squid/bot/submission/ui/category_change.py:256
 build-category-door-timings = Door timings
@@ -1859,31 +1859,31 @@ build-category-edit-timings = Edit door timings
 build-category-extension-ticks = Extension (game ticks)
 
 # squid/bot/submission/ui/category_change.py:73
-build-category-heading = Change category for build #{ $build_id }
+build-category-heading = Change build kind for build #{ $build_id }
 
 # squid/bot/submission/ui/category_change.py:269
-build-category-history = Change build category
+build-category-history = Change build kind
 
 # squid/bot/submission/ui/category_change.py:230
-build-category-new-details = New category details
+build-category-new-details = New build kind details
 
 # squid/bot/submission/ui/category_change.py:241
-build-category-opening-ticks = Opening (game ticks)
+build-category-opening-ticks = Opening time (game ticks)
 
 # squid/bot/submission/ui/category_change.py:115
-build-category-preserved = The build ID, credits, links, overall dimensions, and tags carry over. Facts specific to the old category stay in edit history.
+build-category-preserved = The build ID, credits, links, overall dimensions, and tags carry over. Facts specific to the old build kind stay in edit history.
 
 # squid/bot/submission/ui/category_change.py:216
 build-category-retraction-ticks = Retraction (game ticks)
 
 # squid/bot/submission/ui/category_change.py:67
-build-category-saved = Build category changed.
+build-category-saved = Build kind changed.
 
 # squid/bot/submission/ui/category_change.py:244
-build-category-visible-closing-ticks = Visible closing (game ticks)
+build-category-visible-closing-ticks = Visible closing time (game ticks)
 
 # squid/bot/submission/ui/category_change.py:243
-build-category-visible-opening-ticks = Visible opening (game ticks)
+build-category-visible-opening-ticks = Visible opening time (game ticks)
 
 # squid/bot/catalogue/build_feedback.py:251, squid/bot/submission/cog.py:431
 build-compatibility-fails = Does not work
@@ -1937,7 +1937,7 @@ build-drafts-state-needs-changes = Needs changes
 build-drafts-state-waiting = Waiting for files
 
 # squid/bot/submission/ui/saved_drafts.py:64
-build-drafts-uncategorized = **Build-log post with a build that needs a category**
+build-drafts-uncategorized = **Build-log post with a build that needs a build kind**
 
 # squid/core/builds/application/durations.py:32
 build-duration-game-ticks = { NUMBER($ticks) } gt
@@ -2018,7 +2018,7 @@ build-edit-vote-title = Proposed build edit
 build-editor-build-deleted = That build no longer exists.
 
 # squid/bot/submission/ui/build_edit.py:60
-build-editor-category-changed = This build's category changed. Open a new editor.
+build-editor-category-changed = This build's kind changed. Open a new editor.
 
 # squid/bot/submission/ui/build_edit.py:379
 build-editor-concurrent-change = This build changed while you were editing. Reload the latest version; your staged changes will be discarded.
@@ -2062,7 +2062,7 @@ build-editor-unlisted = Not in the catalogue: { $names }
 # squid/bot/catalogue/browse.py:755, squid/bot/catalogue/browse.py:953
 build-id-not-visible = No visible build has that ID.
 
-# squid/bot/submission/build_card.py:281
+# squid/bot/submission/build_card.py:286
 build-import-needs-verification = 🤖 A language model imported these build details. Verification is pending.
 
 # squid/core/builds/application/input.py:46
@@ -2087,7 +2087,7 @@ build-post-report = Report
 build-post-versions = Versions
 
 # squid/bot/catalogue/build_feedback.py:94
-build-report-category = Which category does it belong in?
+build-report-category = Which build kind does it belong to?
 
 # squid/bot/catalogue/build_feedback.py:106
 build-report-heading = Report { $title }
@@ -2120,10 +2120,10 @@ build-report-what-is-wrong = What is wrong?
 build-report-what-is-wrong-help = For example: the door is 3x3, not 2x2.
 
 # squid/bot/catalogue/build_feedback.py:121
-build-report-wrong-category = Wrong category
+build-report-wrong-category = Wrong build kind
 
 # squid/bot/catalogue/build_feedback.py:90
-build-report-wrong-category-title = Report the wrong category
+build-report-wrong-category-title = Report the wrong build kind
 
 # squid/bot/catalogue/browse.py:333
 build-review-approve-effect = The build becomes visible in the public catalogue.
@@ -2250,7 +2250,7 @@ build-versions-waiting = Waiting for confirmation
 # squid/bot/catalogue/build_feedback.py:206
 build-versions-works = Works in: { $works }
 
-# squid/bot/submission/build_card.py:473
+# squid/bot/submission/build_card.py:478
 build-volume-discrepancy = Dimensions imply { $calculated } blocks. Submitted volume is { $submitted } blocks.
 
 # squid/core/builds/errors.py:116
@@ -2325,7 +2325,7 @@ catalogue-command-private = Only show the results to you, using your title prefe
 # squid/bot/submission/cog.py:163, squid/bot/submission/cog.py:84
 catalogue-command-private-name = private
 
-# squid/core/catalogue/domain/titles.py:366
+# squid/core/catalogue/domain/titles.py:377
 catalogue-piston-extender-length = Piston extender length must be positive.
 
 # squid/bot/catalogue/browse.py:839, squid/bot/catalogue/search/help.py:225
@@ -2463,28 +2463,28 @@ catalogue-term-weatherproof = Weatherproof
 # squid/core/catalogue/domain/titles.py:110
 catalogue-title-even = { $parameter } even
 
-# squid/core/catalogue/domain/titles.py:257
+# squid/core/catalogue/domain/titles.py:268
 catalogue-title-formal = { $wiring } { $animated } { $size } { $expansion } { $orientation_prefix } { $length } { $pattern } { $noun }
 
 # squid/core/catalogue/domain/titles.py:104
 catalogue-title-high = { $number } high
 
-# squid/core/catalogue/domain/titles.py:273
+# squid/core/catalogue/domain/titles.py:284
 catalogue-title-inline = { $criterion } { $opposite } { $components } { $category } { $notes }
 
-# squid/core/catalogue/domain/titles.py:243
+# squid/core/catalogue/domain/titles.py:254
 catalogue-title-join = { $left } { $right }
 
-# squid/core/catalogue/domain/titles.py:269
+# squid/core/catalogue/domain/titles.py:280
 catalogue-title-notes = ({ $misc })
 
 # squid/core/catalogue/domain/titles.py:107
 catalogue-title-opening-formulas = see opening formulas
 
-# squid/core/catalogue/domain/titles.py:241, squid/core/catalogue/domain/titles.py:268
+# squid/core/catalogue/domain/titles.py:252, squid/core/catalogue/domain/titles.py:279
 catalogue-title-qualifier-join = { $left }; { $right }
 
-# squid/core/catalogue/domain/titles.py:278
+# squid/core/catalogue/domain/titles.py:289
 catalogue-title-subtitle = { $components } { $misc }
 
 # squid/core/catalogue/domain/titles.py:76
@@ -2629,16 +2629,16 @@ command-bug-name = bug
 command-build-browse-build-id-name = id
 
 # squid/bot/submission/cog.py:160
-command-build-browse-help = Browse builds and record holders.
+command-build-browse-help = Browse builds and the records they hold.
 
 # squid/bot/submission/cog.py:159
 command-build-browse-name = browse
 
 # squid/bot/submission/cog.py:395
-command-build-category-help = Change the category of a saved build.
+command-build-category-help = Change the kind of a saved build.
 
 # squid/bot/submission/cog.py:400
-command-build-category-id = Build whose category you want to change.
+command-build-category-id = Build whose kind you want to change.
 
 # squid/bot/submission/cog.py:394
 command-build-category-name = change-category
@@ -2842,7 +2842,7 @@ command-errors-reference-help = The error reference, full ID, or ID prefix to op
 command-errors-reference-name = reference
 
 # squid/bot/submission/cog.py:206
-command-fastest-help = Browse fastest records and their holder builds
+command-fastest-help = Browse fastest records and the builds that hold them
 
 # squid/bot/submission/cog.py:205
 command-fastest-name = fastest
@@ -2932,7 +2932,7 @@ command-poll-review-name = poll-review
 command-recalculate-build-name = Scan Build Message
 
 # squid/bot/submission/cog.py:186
-command-records-browse-help = Browse records and their holder builds
+command-records-browse-help = Browse records and the builds that hold them
 
 # squid/bot/submission/cog.py:185
 command-records-name = records
@@ -3031,7 +3031,7 @@ command-settings-help = Configure this server
 command-settings-name = settings
 
 # squid/bot/submission/cog.py:221
-command-smallest-help = Browse smallest records and their holder builds
+command-smallest-help = Browse smallest records and the builds that hold them
 
 # squid/bot/submission/cog.py:220
 command-smallest-name = smallest
@@ -3497,7 +3497,7 @@ draft-editor-choose-file = Choose a file to manage…
 draft-editor-done = Done
 
 # squid/bot/submission/ui/sections.py:84
-draft-editor-door-size = Opening size
+draft-editor-door-size = Door size
 
 # squid/bot/submission/ui/drafts.py:631, squid/bot/submission/ui/editor.py:40, squid/bot/submission/ui/sections.py:224
 draft-editor-edit = Edit
@@ -4355,7 +4355,7 @@ impersonation-started = Debugging session { $session_id } is open for 15 minutes
 inference-candidate = Candidate { $number }: { $category }
 
 # squid/bot/submission/ui/inference.py:203
-inference-candidate-uncategorized = Candidate { $number }: choose a category
+inference-candidate-uncategorized = Candidate { $number }: choose a build kind
 
 # squid/bot/submission/ui/inference.py:69
 inference-candidates-empty = No retained candidates are available yet. Reopen this run to refresh.
@@ -5000,7 +5000,7 @@ notifications-frontier-performance = { $volume } blocks · { $ticks } gt
 notifications-frontier-restored = Now on the frontier · { $performance }
 
 # squid/bot/notification_text.py:37
-notifications-frontier-summary = Record standings changed for { $build }.
+notifications-frontier-summary = Record results changed for { $build }.
 
 # squid/bot/notification_text.py:59
 notifications-frontier-unknown-timing = { $volume } blocks · Timing unknown
@@ -5344,7 +5344,7 @@ permissions-read-stored-error = Read a stored error report by the reference its 
 permissions-rebuild-record-table = Rebuild the record table from scratch.
 
 # squid/core/permissions/domain/catalogue.py:173
-permissions-reclassify-build = Change a saved build's category.
+permissions-reclassify-build = Change a saved build's kind.
 
 # squid/core/permissions/domain/catalogue.py:197
 permissions-recompute-build-derived = Recompute a build's derived attributes.
@@ -5647,7 +5647,7 @@ record-browse-empty = No published records are available.
 record-browse-frontier-count = { $count } builds on the frontier
 
 # squid/bot/catalogue/record_display.py:48, squid/bot/catalogue/record_display.py:89
-record-browse-no-holders = No record holders yet.
+record-browse-no-holders = No build holds this record yet.
 
 # squid/bot/catalogue/record_display.py:78
 record-browse-open-holder = Open build #{ $build_id }
@@ -5656,7 +5656,7 @@ record-browse-open-holder = Open build #{ $build_id }
 record-browse-pending = Newer inputs are waiting to be checked.
 
 # squid/bot/catalogue/record_display.py:39
-record-browse-tie-count = { $count } tied builds
+record-browse-tie-count = { $count } builds share this record
 
 # squid/bot/catalogue/record_browser.py:142, squid/bot/catalogue/search/results.py:434
 record-browse-title = Records
@@ -5695,7 +5695,7 @@ records-candidate-no-typed = Candidate { $build_id } has no typed category facts
 records-category-not-found-title = Record category not found
 
 # squid/bot/catalogue/records.py:283
-records-category-purpose = Choose restrictions, then apply them to an existing category or enter a new opening.
+records-category-purpose = Choose restrictions, then apply them to an existing category or enter a new door size.
 
 # squid/bot/catalogue/records.py:265, squid/bot/catalogue/records.py:356
 records-choose-definition = Recompute a category
@@ -5803,7 +5803,7 @@ records-no-maintenance-actions = No maintenance actions are available.
 records-no-titles-need-review = Every active record title uses known terms.
 
 # squid/bot/catalogue/records.py:471
-records-opening-length = Door opening or extender length
+records-opening-length = Door size or extender length
 
 # squid/core/door_ranges/application/points.py:76
 records-opening-width-invalid = Opening width must be a positive 32-bit integer.
@@ -5882,7 +5882,7 @@ report-inbox-better-build =
 report-inbox-build = { $title }
 
 # squid/bot/catalogue/report_inbox.py:152
-report-inbox-change-category = Change category
+report-inbox-change-category = Change build kind
 
 # squid/bot/catalogue/report_inbox.py:159, squid/bot/catalogue/report_inbox.py:175
 report-inbox-dismiss = Dismiss
@@ -5970,15 +5970,15 @@ report-inbox-unknown-reporter = a member without Discord
 # squid/bot/catalogue/report_inbox.py:284
 report-inbox-wrong-category =
     { $count ->
-        [one] Wrong category, reported once
-       *[other] Wrong category, reported { $count } times
+        [one] Wrong build kind, reported once
+       *[other] Wrong build kind, reported { $count } times
     }
 
 # squid/core/reports/application.py:145
 reports-better-build-required = Say which build should hold this record.
 
 # squid/core/reports/application.py:132
-reports-category-required = Choose the category this build belongs in instead.
+reports-category-required = Choose the correct build kind.
 
 # squid/core/reports/application.py:273
 reports-human-check-failed = Show that you're a person, or sign in to report.
@@ -6218,7 +6218,7 @@ search-branch-limit-positive = branch_limit must be positive
 # squid/bot/catalogue/search/results.py:234
 search-build-load-failed = Could not load this build.
 
-# squid/bot/catalogue/search/results.py:689
+# squid/bot/catalogue/search/results.py:693
 search-close-match = close spelling
 
 # squid/core/search/application/fields.py:61
@@ -6299,7 +6299,7 @@ search-grouped-loading-build = Loading build…
 # squid/bot/catalogue/search/results.py:268
 search-grouped-matching-records = Matching records
 
-# squid/bot/catalogue/search/results.py:781
+# squid/bot/catalogue/search/results.py:785
 search-grouped-more-records = +{ $count } more records
 
 # squid/bot/catalogue/search/results.py:270
@@ -6309,13 +6309,13 @@ search-grouped-records = Records
 search-grouped-result-count = { $total } results
 
 # squid/bot/catalogue/record_display.py:72
-search-grouped-tied-holders = Tied holders
+search-grouped-tied-holders = Builds sharing this record
 
 # squid/core/search/application/ranking.py:73
 search-k-positive = k must be positive
 
-# squid/bot/catalogue/search/results.py:678
-search-match-holder = Holder
+# squid/bot/catalogue/search/results.py:682
+search-match-holder = Record-holding build
 
 # squid/core/search/domain/query.py:197
 search-query-incompatible-scope = This query contains filters that cannot be used in { $scope }.
@@ -6378,7 +6378,7 @@ search-reference-label-credit = Creator and version
 search-reference-label-dates = Dates
 
 # squid/bot/catalogue/search/help.py:88
-search-reference-label-holder-measurements = Holder measurements
+search-reference-label-holder-measurements = Record-holding build measurements
 
 # squid/bot/catalogue/search/help.py:119, squid/bot/catalogue/search/help.py:70
 search-reference-label-kind = Kind
@@ -6630,7 +6630,7 @@ submissions-application-forms-display-name = Build name
 submissions-application-forms-door = Door
 
 # squid/core/builds/form/manifest.py:577
-submissions-application-forms-door-geometry = Opening size and door type
+submissions-application-forms-door-geometry = Door size and door type
 
 # squid/bot/submission/ui/category_change.py:164, squid/core/builds/form/manifest.py:556
 submissions-application-forms-door-orientation = Door type
@@ -6813,7 +6813,7 @@ submissions-dimensions-approximate = Dimensions are approximate
 submissions-dimensions-versions = Size and version
 
 # squid/core/builds/form/manifest.py:575
-submissions-door-type-opening = Door type and opening
+submissions-door-type-opening = Door type and size
 
 # squid/core/submissions/errors.py:34
 submissions-draft-account-required = No linked account was found for this request.
@@ -7167,10 +7167,10 @@ submit-confirmed-version-prompt = A Minecraft release the build works in, e.g. J
 submit-credit-reference-prompt = Credits, comma separated: Name, discord:@user, java:IGN, bedrock:Name.
 
 # squid/bot/submission/cog.py:275
-submit-door-dimensions-help = Opening size as width x height x depth, e.g. `2x2x1`. Depth is optional.
+submit-door-dimensions-help = Door size as width x height x depth, e.g. `2x2x1`. Depth is optional.
 
 # squid/bot/submission/form.py:55
-submit-door-options-only = Opening size and orientation can only be supplied for doors.
+submit-door-options-only = Door size and orientation can only be supplied for doors.
 
 # squid/bot/submission/form.py:72
 submit-door-size-format = Write it as width x height x depth, such as `2x2x1` or `2x2`.

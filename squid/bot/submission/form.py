@@ -52,7 +52,7 @@ async def open_submission_form(
     if category != "Door" and (door_size is not None or door_type is not None):
         return error_node(
             tr(t"submit-inapplicable-options = Options do not apply"),
-            tr(t"submit-door-options-only = Opening size and orientation can only be supplied for doors."),
+            tr(t"submit-door-options-only = Door size and orientation can only be supplied for doors."),
         )
     if category not in {"Door", "Extender"} and patterns is not None:
         return error_node(
@@ -68,7 +68,7 @@ async def open_submission_form(
             door_dimensions = parse_hallway_dimensions(door_size)
         except ValueError:
             return error_node(
-                tr(t"bot-submission-submit-check-door-size = Check the opening size"),
+                tr(t"bot-submission-submit-check-door-size = Check the door size"),
                 md_tr(
                     t"submit-door-size-format = Write it as width x height x depth, such as `2x2x1` or `2x2`.",
                 ),

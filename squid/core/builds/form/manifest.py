@@ -572,9 +572,9 @@ def _door_form(localize: Callable[[Text], str], revision: int) -> CategoryForm:
             FormSection(
                 id=DOOR_GEOMETRY_SECTION_ID,
                 title=localize(
-                    tr(t"submissions-door-type-opening = Door type and opening")
+                    tr(t"submissions-door-type-opening = Door type and size")
                     if ordered
-                    else tr(t"submissions-application-forms-door-geometry = Opening size and door type")
+                    else tr(t"submissions-application-forms-door-geometry = Door size and door type")
                 ),
                 fields=(door_type, *opening) if ordered else (*opening, door_type),
             ),

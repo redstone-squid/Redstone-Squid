@@ -36,7 +36,7 @@ def record_result_line(record: PublicRecordSummary | RecordSearchHit) -> Text:
         parts.append(
             tr(t"record-browse-frontier-count = {count} builds on the frontier")
             if record.criterion == RecordCriterion.FRONTIER
-            else tr(t"record-browse-tie-count = {count} tied builds")
+            else tr(t"record-browse-tie-count = {count} builds share this record")
         )
     elif holders and holders[0].creators:
         parts.append(", ".join(creator.name for creator in holders[0].creators))
@@ -45,7 +45,7 @@ def record_result_line(record: PublicRecordSummary | RecordSearchHit) -> Text:
     elif isinstance(record, RecordSearchHit) and record.build_id:
         parts.append(f"#{record.build_id}")
     else:
-        parts.append(tr(t"record-browse-no-holders = No record holders yet."))
+        parts.append(tr(t"record-browse-no-holders = No build holds this record yet."))
     return Text.join(" · ", parts)
 
 
@@ -69,7 +69,7 @@ def record_standings(
         sl.note(Text(t"{BUILD_KINDS[build_kind]} · {scope}") if build_kind else scope),
         sl.paragraph(rule) if (rule := _comparison_rule(criterion)) else None,
         *details,
-        sl.note(tr(t"search-grouped-tied-holders = Tied holders"))
+        sl.note(tr(t"search-grouped-tied-holders = Builds sharing this record"))
         if len(holders) > 1 and criterion is not RecordCriterion.FRONTIER
         else None,
         sl.actions(
@@ -86,7 +86,7 @@ def record_standings(
         )
         if others
         else None,
-        sl.note(tr(t"record-browse-no-holders = No record holders yet.")) if not holders else None,
+        sl.note(tr(t"record-browse-no-holders = No build holds this record yet.")) if not holders else None,
         title=sl.heading(render_line(heading.first_line)),
     )
 

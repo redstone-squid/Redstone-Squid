@@ -1,7 +1,7 @@
 """The private Discord panel for filling in and submitting a build draft.
 
 A submission draft stores answers keyed by the field IDs of a pinned FormManifest. The
-manifest groups fields into sections such as "Name and creators" or "Opening size and door type".
+manifest groups fields into sections such as "Name and creators" or "Door size and door type".
 The draft panel (DraftEditorScreen) is one message: a row per section listing every answer
 in it with an Edit button beside the row, a Files row, and the Submit button.
 
@@ -284,7 +284,7 @@ class DraftWorkspace(sl.Reactive):
     def missing_required(self) -> tuple[str, ...]:
         """IDs of empty required fields, with a size reported once under its group key.
 
-        The count matches what the summary flags: one "Opening size" line rather than its parts.
+        The count matches what the summary flags: one "Door size" line rather than its parts.
         """
         answers = self.answers
         missing = [field.id for field in self.fields if field.required and is_empty(answers.get(field.id))]
@@ -1186,7 +1186,7 @@ def _files_text(ws: DraftWorkspace, *, heading: bool = True) -> Text:
 
 
 def field_names(manifest: FormManifest, category: str, field_ids: Iterable[str]) -> Text:
-    """Join field labels for a sentence, naming a size once (as "Opening size") instead of its parts."""
+    """Join field labels for a sentence, naming a size once (as "Door size") instead of its parts."""
     labels = {field.id: field.label for field in manifest.fields_for(category)}
     names: list[TextLike] = []
     for field_id in field_ids:

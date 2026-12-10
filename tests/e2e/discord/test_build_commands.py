@@ -121,7 +121,7 @@ async def test_submit_names_values_the_form_cannot_use() -> None:
         assert result.response is not None
         assert result.response.ephemeral
         assert any(
-            "Some values from the command could not be used: Opening size." in line
+            "Some values from the command could not be used: Door size." in line
             for line in displayed_text(result.response.message)
         )
         assert drafts.current is not None
@@ -132,8 +132,8 @@ async def test_submit_names_values_the_form_cannot_use() -> None:
 @pytest.mark.parametrize(
     ("options", "detail"),
     [
-        ({"opening_size": "two by two"}, "Check the opening size"),
-        ({"kind": "Extender", "opening_size": "2x2"}, "Opening size and orientation can only be supplied for doors."),
+        ({"opening_size": "two by two"}, "Check the door size"),
+        ({"kind": "Extender", "opening_size": "2x2"}, "Door size and orientation can only be supplied for doors."),
         ({"kind": "Utility", "patterns": "Regular"}, "Patterns can only be supplied for doors and extenders."),
     ],
 )

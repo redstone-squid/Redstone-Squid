@@ -157,7 +157,7 @@ class BuildCommands[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
 
     @build_group.command(
         name=tr(t"command-build-browse-name = browse"),
-        description=tr(t"command-build-browse-help = Browse builds and record holders."),
+        description=tr(t"command-build-browse-help = Browse builds and the records they hold."),
         options={
             "private": sd.Option(
                 name=tr(t"catalogue-command-private-name = private"),
@@ -175,7 +175,7 @@ class BuildCommands[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
     async def browse_builds(
         self, request: sd.Request[Self, BotT], build_id: int | None = None, private: bool = False
     ) -> sd.CommandResult:
-        """Browse builds and record holders."""
+        """Browse builds and the records they hold."""
         await request.defer("private" if private else "public")
         if build_id is None:
             return await BuildBrowseScreen.open_index(request)
@@ -183,7 +183,7 @@ class BuildCommands[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
 
     @sd.command(
         name=tr(t"command-records-name = records"),
-        description=tr(t"command-records-browse-help = Browse records and their holder builds"),
+        description=tr(t"command-records-browse-help = Browse records and the builds that hold them"),
         options={
             "query": sd.Option(
                 name=tr(t"command-records-query-name = query"),
@@ -203,7 +203,7 @@ class BuildCommands[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
 
     @sd.command(
         name=tr(t"command-fastest-name = fastest"),
-        description=tr(t"command-fastest-help = Browse fastest records and their holder builds"),
+        description=tr(t"command-fastest-help = Browse fastest records and the builds that hold them"),
         defer="public",
         options={
             "query": sd.Option(
@@ -218,7 +218,7 @@ class BuildCommands[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
 
     @sd.command(
         name=tr(t"command-smallest-name = smallest"),
-        description=tr(t"command-smallest-help = Browse smallest records and their holder builds"),
+        description=tr(t"command-smallest-help = Browse smallest records and the builds that hold them"),
         defer="public",
         options={
             "query": sd.Option(
@@ -273,7 +273,7 @@ class BuildCommands[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
             "door_size": sd.Option(
                 name=tr(t"command-build-submit-door-size-name = opening_size"),
                 description=md_tr(
-                    t"submit-door-dimensions-help = Opening size as width x height x depth, e.g. `2x2x1`. Depth is optional.",
+                    t"submit-door-dimensions-help = Door size as width x height x depth, e.g. `2x2x1`. Depth is optional.",
                 ),
             ),
             "door_type": sd.Option(
@@ -392,12 +392,12 @@ class BuildCommands[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
 
     @build_group.command(
         name=tr(t"command-build-category-name = change-category"),
-        description=tr(t"command-build-category-help = Change the category of a saved build."),
+        description=tr(t"command-build-category-help = Change the kind of a saved build."),
         defer="private",
         options={
             "build_id": sd.Option(
                 name=tr(t"command-build-browse-build-id-name = id"),
-                description=tr(t"command-build-category-id = Build whose category you want to change."),
+                description=tr(t"command-build-category-id = Build whose kind you want to change."),
                 autocomplete=suggests("builds"),
             ),
         },

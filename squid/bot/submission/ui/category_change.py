@@ -64,20 +64,20 @@ class BuildCategoryEditor(sd.Screen[int]):
     @override
     def render(self) -> tuple[sd.ScreenNode, ...]:
         if self.outcome is not None:
-            return (sl.status(tr(t"build-category-saved = Build category changed.")),)
+            return (sl.status(tr(t"build-category-saved = Build kind changed.")),)
         current = self.build.category.value
         build_id = self.build.id
         change = self.change
-        saved = Text.join("\n", (tr(t"build-category-current = Current category: {current}"), *_facts(self.build)))
+        saved = Text.join("\n", (tr(t"build-category-current = Current build kind: {current}"), *_facts(self.build)))
         nodes: list[sd.ScreenNode] = [
-            sl.heading(tr(t"build-category-heading = Change category for build #{build_id}")),
+            sl.heading(tr(t"build-category-heading = Change build kind for build #{build_id}")),
             sl.paragraph(saved),
         ]
         if self.conflict:
             nodes.append(
                 sl.status(
                     tr(
-                        t"build-category-conflict = This build changed. Open the category editor again to review the latest build."
+                        t"build-category-conflict = This build changed. Open the build kind editor again to review the latest build."
                     ),
                     tone=sl.Tone.WARNING,
                 )
@@ -93,7 +93,7 @@ class BuildCategoryEditor(sd.Screen[int]):
                 on_change=self._choose,
                 selection=(change.category.value,) if change is not None else (),
                 key="category",
-                placeholder=tr(t"build-category-choose = Choose the new category"),
+                placeholder=tr(t"build-category-choose = Choose the new build kind"),
             )
         )
         if change is not None:
@@ -104,7 +104,7 @@ class BuildCategoryEditor(sd.Screen[int]):
                     Text.join(
                         "\n",
                         (
-                            tr(t"build-category-destination = New category: {destination}"),
+                            tr(t"build-category-destination = New build kind: {destination}"),
                             *_facts(staged),
                         ),
                     )
@@ -114,7 +114,7 @@ class BuildCategoryEditor(sd.Screen[int]):
                 sl.paragraph(
                     tr(
                         t"build-category-preserved = The build ID, credits, links, overall dimensions, and tags carry over. "
-                        t"Facts specific to the old category stay in edit history."
+                        t"Facts specific to the old build kind stay in edit history."
                     )
                 )
             )
@@ -135,7 +135,7 @@ class BuildCategoryEditor(sd.Screen[int]):
                 )
             controls.append(
                 sl.action(
-                    tr(t"build-category-confirm = Change category"),
+                    tr(t"build-category-confirm = Change build kind"),
                     sd.on_press(self._apply),
                     key="confirm",
                     tone=sl.Tone.WARNING,
@@ -227,7 +227,7 @@ class BuildCategoryEditor(sd.Screen[int]):
         else:
             return
         await event.present_form(
-            sl.forms.FormSpec(tr(t"build-category-new-details = New category details"), fields),
+            sl.forms.FormSpec(tr(t"build-category-new-details = New build kind details"), fields),
             key="category-details",
             on_submit=submitted,
         )
@@ -238,10 +238,10 @@ class BuildCategoryEditor(sd.Screen[int]):
             return
         door = base.door or DoorChanges()
         labels = {
-            "normal_opening_time": tr(t"build-category-opening-ticks = Opening (game ticks)"),
-            "normal_closing_time": tr(t"build-category-closing-ticks = Closing (game ticks)"),
-            "visible_opening_time": tr(t"build-category-visible-opening-ticks = Visible opening (game ticks)"),
-            "visible_closing_time": tr(t"build-category-visible-closing-ticks = Visible closing (game ticks)"),
+            "normal_opening_time": tr(t"build-category-opening-ticks = Opening time (game ticks)"),
+            "normal_closing_time": tr(t"build-category-closing-ticks = Closing time (game ticks)"),
+            "visible_opening_time": tr(t"build-category-visible-opening-ticks = Visible opening time (game ticks)"),
+            "visible_closing_time": tr(t"build-category-visible-closing-ticks = Visible closing time (game ticks)"),
         }
 
         async def submitted(event: sl.SubmitEvent) -> None:
@@ -266,7 +266,7 @@ class BuildCategoryEditor(sd.Screen[int]):
         try:
             await self.controller.bind(BUILD_CATEGORY_EDIT, build_target(build_id), self.build.revision).save(
                 EditValues.of(self.change.model_dump(mode="json", exclude_unset=True)),
-                tr(t"build-category-history = Change build category"),
+                tr(t"build-category-history = Change build kind"),
             )
         except RevisionConflictError:
             self.conflict = True
