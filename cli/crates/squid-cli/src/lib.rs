@@ -46,7 +46,7 @@ use squid_cli_core::profile::{
 use squid_cli_core::submission::{
     ControlKind, DraftChangeRequest, DraftList, DraftSummary, FieldOperation, FieldOperationKind,
     FormManifest, FormOptionSet, StoredDraft, SubmissionApi, SubmissionContractError,
-    SubmissionFinalization, compatibility_answer,
+    SubmissionFinalization,
 };
 use squid_cli_core::terminal::sanitize_terminal_text;
 use squid_cli_core::transport::{
@@ -1262,26 +1262,22 @@ fn edit_draft_interactively(
             Err(SubmissionContractError::UnsupportedControl) if !field.required => continue,
             Err(error) => return Err(submission_contract_failure(error).into()),
         };
-        if field.control == ControlKind::Compatibility {
-            adapted.field.description =
-                Some(locale.message(MessageKey::FormCompatibility).to_owned());
+        let instructions = match field.control {
+            ControlKind::Compatibility => Some(MessageKey::FormCompatibility),
+            ControlKind::Credits => Some(MessageKey::FormCredits),
+            _ => None,
+        };
+        if let Some(key) = instructions {
+            adapted.field.description = Some(locale.message(key).to_owned());
         }
+        let options = option_set
+            .as_ref()
+            .map_or(&[][..], |set| set.options.as_slice());
         let answer = loop {
             let input = read_form_answer(session.profile.editor, &adapted.field, locale)?;
             let Some(answer) = input else { break None };
-            if field.control == ControlKind::Compatibility {
-                if let FormAnswer::Text(text) = &answer {
-                    let options = option_set
-                        .as_ref()
-                        .map_or(&[][..], |s| s.options.as_slice());
-                    if let Ok(value) = compatibility_answer(text, options) {
-                        break Some(value);
-                    }
-                }
-            } else if field.constraints.must_equal.is_null()
-                || answer.to_json() == field.constraints.must_equal
-            {
-                break Some(answer.to_json());
+            if let Ok(value) = field.answer_value(&answer, options) {
+                break Some(value);
             }
             let mut stderr = io::stderr().lock();
             writeln!(stderr, "{}", locale.message(MessageKey::FormAnswerInvalid))?;

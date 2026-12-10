@@ -40,6 +40,12 @@ impl Locale {
     #[must_use]
     pub const fn message(self, key: MessageKey) -> &'static str {
         match (self, key) {
+            (Self::En, MessageKey::FormCredits) => {
+                "Enter one person per line. A name alone credits a creator. For another role, enter designer: Name, layout: Name, or contributor: Name. Use creator: Name for a name containing a colon."
+            }
+            (Self::ZhCn, MessageKey::FormCredits) => {
+                "每行填写一人。只填写名字表示作者；其他角色请写 designer: 名字、layout: 名字或 contributor: 名字。如果名字含有冒号，请写 creator: 名字。"
+            }
             (Self::En, MessageKey::FormCompatibility) => {
                 "Enter Java or Bedrock. For both, separate editions with ;. Optional releases: Java 1.20.4, 1.21.0..1.21.2, !1.21.1; Bedrock 1.20.0+"
             }
@@ -543,6 +549,7 @@ pub enum MessageKey {
     SuggestedContinueOnWeb,
     FormInteractionRequired,
     FormCompatibility,
+    FormCredits,
     FormAnswerInvalid,
     FormEditingCancelled,
     FinalizationWaitTimedOut,

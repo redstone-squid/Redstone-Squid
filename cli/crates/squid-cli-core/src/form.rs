@@ -31,6 +31,7 @@ const CAPABILITY_INTEGER: &str = "cli.control.integer.v1";
 const CAPABILITY_BOOLEAN: &str = "cli.control.boolean.v1";
 const CAPABILITY_SINGLE_CHOICE: &str = "cli.control.single_choice.v1";
 const CAPABILITY_MULTIPLE_CHOICE: &str = "cli.control.multiple_choice.v1";
+const CAPABILITY_TYPED_CREDITS: &str = "typed_credits";
 const CAPABILITY_RELEASE_CLAIMS: &str = "release_claims";
 const CAPABILITY_REPEATABLE_TEXT: &str = "repeatable_text";
 
@@ -273,6 +274,7 @@ impl RendererCapabilities {
             CAPABILITY_BOOLEAN,
             CAPABILITY_SINGLE_CHOICE,
             CAPABILITY_MULTIPLE_CHOICE,
+            CAPABILITY_TYPED_CREDITS,
             CAPABILITY_RELEASE_CLAIMS,
             CAPABILITY_REPEATABLE_TEXT,
         ]);
@@ -293,6 +295,7 @@ impl RendererCapabilities {
             CAPABILITY_BOOLEAN,
             CAPABILITY_SINGLE_CHOICE,
             CAPABILITY_MULTIPLE_CHOICE,
+            CAPABILITY_TYPED_CREDITS,
             CAPABILITY_RELEASE_CLAIMS,
             CAPABILITY_REPEATABLE_TEXT,
         ]))
@@ -307,11 +310,15 @@ impl RendererCapabilities {
     /// Stable server form capabilities accepted in draft-creation request bodies.
     #[must_use]
     pub fn submission_capabilities(&self) -> Vec<String> {
-        [CAPABILITY_RELEASE_CLAIMS, CAPABILITY_REPEATABLE_TEXT]
-            .into_iter()
-            .filter(|capability| self.0.contains(capability))
-            .map(String::from)
-            .collect()
+        [
+            CAPABILITY_RELEASE_CLAIMS,
+            CAPABILITY_REPEATABLE_TEXT,
+            CAPABILITY_TYPED_CREDITS,
+        ]
+        .into_iter()
+        .filter(|capability| self.0.contains(capability))
+        .map(String::from)
+        .collect()
     }
 
     /// Report unsupported capabilities, separating required ones from optional ones.
@@ -820,14 +827,16 @@ mod tests {
             RendererCapabilities::tui().submission_capabilities(),
             [
                 String::from("release_claims"),
-                String::from("repeatable_text")
+                String::from("repeatable_text"),
+                String::from("typed_credits")
             ],
         );
         assert_eq!(
             RendererCapabilities::prompt(false).submission_capabilities(),
             [
                 String::from("release_claims"),
-                String::from("repeatable_text")
+                String::from("repeatable_text"),
+                String::from("typed_credits")
             ],
         );
     }

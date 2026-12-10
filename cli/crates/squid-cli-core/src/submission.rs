@@ -14,8 +14,8 @@ use uuid::Uuid;
 
 use crate::credential::SecretBytes;
 use crate::form::{
-    CapabilityAssessment, CapabilityRequirement, ChoiceOption, FormCode, FormControl, FormError,
-    FormField, RendererCapabilities,
+    CapabilityAssessment, CapabilityRequirement, ChoiceOption, FormAnswer, FormCode, FormControl,
+    FormError, FormField, RendererCapabilities,
 };
 use crate::transport::{ApiClient, ApiMethod, ApiRequest, ApiResponse, TransportError};
 use crate::version::{MAXIMUM_PROTOCOL, MINIMUM_PROTOCOL};
@@ -60,6 +60,7 @@ pub enum ControlKind {
     Number,
     Choice,
     Compatibility,
+    Credits,
     MultiChoice,
     Duration,
     Boolean,
@@ -77,6 +78,7 @@ pub enum ValueKind {
     Boolean,
     StringList,
     Compatibility,
+    CreditList,
     GameTicks,
     #[serde(other)]
     Unknown,
@@ -310,6 +312,46 @@ impl FormFieldSchema {
         }
     }
 
+    /// Convert a rendered answer into the shape the draft API expects.
+    pub fn answer_value(
+        &self,
+        answer: &FormAnswer,
+        options: &[FormOption],
+    ) -> Result<Value, FormError> {
+        let value = match (self.control, answer) {
+            (ControlKind::Credits, FormAnswer::Texts(lines)) => {
+                let mut credits = Vec::with_capacity(lines.len());
+                for line in lines {
+                    let (role, name) = line.split_once(':').unwrap_or(("creator", line));
+                    let name = name.trim();
+                    let role = role.trim();
+                    if !matches!(role, "creator" | "designer" | "layout" | "contributor")
+                        || name.is_empty()
+                        || self
+                            .constraints
+                            .max_length
+                            .is_some_and(|max| name.chars().count() > max)
+                    {
+                        return Err(FormError::InvalidAnswer);
+                    }
+                    credits.push(serde_json::json!({"name": name, "role": role}));
+                }
+                Value::Array(credits)
+            }
+            (ControlKind::Compatibility, FormAnswer::Text(text)) => {
+                compatibility_answer(text, options)?
+            }
+            (ControlKind::Credits | ControlKind::Compatibility, _) => {
+                return Err(FormError::InvalidAnswer);
+            }
+            _ => answer.to_json(),
+        };
+        if !self.constraints.must_equal.is_null() && value != self.constraints.must_equal {
+            return Err(FormError::InvalidAnswer);
+        }
+        Ok(value)
+    }
+
     /// Convert a supported control/value pair into a validated CLI field.
     ///
     /// Supplied dynamic options replace inline options. The caller resolves option sources
@@ -327,11 +369,7 @@ impl FormFieldSchema {
                 .iter()
                 .map(|option| {
                     Ok(ChoiceOption {
-                        code: if self.option_source.as_deref() == Some("approved_source_versions") {
-                            FormCode::option(&option.value)?
-                        } else {
-                            FormCode::parse(&option.value)?
-                        },
+                        code: FormCode::option(&option.value)?,
                         label: option.label.clone(),
                     })
                 })
@@ -340,6 +378,13 @@ impl FormFieldSchema {
         let minimum = integer_constraint(self.constraints.minimum.as_ref())?;
         let maximum = integer_constraint(self.constraints.maximum.as_ref())?;
         let control = match (self.control, self.value_kind, self.repeatable) {
+            (ControlKind::Credits, ValueKind::CreditList, false) => FormControl::RepeatableText {
+                minimum_items: self.constraints.min_items,
+                maximum_items: self.constraints.max_items,
+                minimum_characters: Some(1),
+                // The optional role prefix is separate from the server's name limit.
+                maximum_characters: None,
+            },
             (ControlKind::Compatibility, ValueKind::Compatibility, false) => FormControl::Text {
                 minimum_characters: Some(1),
                 maximum_characters: Some(4000),
@@ -369,7 +414,10 @@ impl FormFieldSchema {
                 FormControl::MultipleChoice {
                     options: choices()?,
                     minimum_selections: self.constraints.min_items,
-                    maximum_selections: self.constraints.max_items,
+                    maximum_selections: self
+                        .constraints
+                        .max_items
+                        .map(|limit| limit.min(options.len())),
                 }
             }
             _ => return Err(SubmissionContractError::UnsupportedControl),
@@ -842,6 +890,56 @@ mod tests {
             orientation.field.control,
             FormControl::SingleChoice { .. }
         ));
+        Ok(())
+    }
+
+    #[test]
+    fn both_renderers_advertise_and_collect_typed_credits() -> Result<(), Box<dyn Error>> {
+        let mut manifest = manifest()?;
+        let credits = &mut manifest.common_sections[0].fields[0];
+        credits.id = "credits".to_owned();
+        credits.control = super::ControlKind::Credits;
+        credits.value_kind = super::ValueKind::CreditList;
+        credits.repeatable = false;
+        credits.required_capability = Some("typed_credits".to_owned());
+        for renderer in [
+            RendererCapabilities::prompt(false),
+            RendererCapabilities::tui(),
+        ] {
+            assert!(
+                renderer
+                    .submission_capabilities()
+                    .iter()
+                    .any(|cap| cap == "typed_credits")
+            );
+            assert!(
+                !manifest
+                    .assess_capabilities("door", &BTreeMap::new(), &renderer)?
+                    .web_continuation_required
+            );
+        }
+        let field = &manifest.common_sections[0].fields[0];
+        let prompt = crate::form::PromptRenderer::new(crate::form::InteractionMode::Interactive);
+        let mut lines = std::io::Cursor::new("Alice\ndesigner: Bob\ncreator: C:D\n\n");
+        let answer = prompt
+            .read_answer(&field.adapt(None)?.field, &mut lines, &mut Vec::new())?
+            .ok_or("missing answer")?;
+        assert_eq!(
+            field.answer_value(&answer, &[])?,
+            json!([
+                {"name": "Alice", "role": "creator"},
+                {"name": "Bob", "role": "designer"},
+                {"name": "C:D", "role": "creator"},
+            ])
+        );
+        assert!(
+            field
+                .answer_value(
+                    &crate::form::FormAnswer::Texts(vec!["designer: ".to_owned()]),
+                    &[]
+                )
+                .is_err()
+        );
         Ok(())
     }
 
