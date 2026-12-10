@@ -2,10 +2,10 @@
 
 import base64
 import re
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 
 from squid_ui import scene
-from squid_ui.content.assets import StoredAsset
+from squid_ui.content.assets import Asset, StoredAsset
 from squid_ui.ext.html.safety import safe_url
 from squid_ui.planning.result import PlanResult
 from squid_ui.planning.target import AssetResolver
@@ -23,7 +23,7 @@ class AssetUrls:
         self._by_name: dict[str, scene.Asset | None] = {}
         for asset in self._by_key.values():
             self._by_name[asset.name] = None if asset.name in self._by_name else asset
-        self._source = plan.asset if plan is not None else None
+        self._source: Callable[[str], Asset | None] | None = plan.asset if plan is not None else None
         self._resolver = resolver
 
     def by_key(self, key: str, name: str, media_type: str) -> str | None:
