@@ -58,6 +58,7 @@ from squid.core.submissions.domain import (
     SubmissionAttentionReason,
 )
 from squid.core.submissions.domain.build_edit import EditFileSelection
+from squid.core.versions.domain import Edition
 
 StableIdentifier = Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]{0,63}$")]
 ClientInstanceIdentifier = Annotated[str, Field(min_length=1, max_length=128, pattern=r"^[A-Za-z0-9_.:-]+$")]
@@ -103,6 +104,7 @@ class ChoiceOptionResponse(StrictSchema):
     # Tag options use stable keys, but version options are names such as "Java 1.21.4".
     value: Annotated[str, Field(min_length=1, max_length=120)]
     label: str
+    edition: Edition | None = None
     value_type: OptionValueType | None
     """The value a showcase tag option takes with it; null when it takes none."""
 
@@ -111,6 +113,7 @@ class ChoiceOptionResponse(StrictSchema):
         return cls(
             value=option.value,
             label=option.label,
+            edition=option.edition,
             # ChoiceOption validates its value type against the same three names.
             value_type=cast(OptionValueType | None, option.value_type),
         )

@@ -47701,6 +47701,16 @@
             "type": "boolean",
             "default": false
           },
+          "compatibility": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/BuildCompatibility"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "version_spec": {
             "oneOf": [
               {
@@ -47839,6 +47849,21 @@
         "required": [],
         "title": "BuildChanges"
       },
+      "BuildCompatibility": {
+        "properties": {
+          "editions": {
+            "items": {
+              "$ref": "#/components/schemas/EditionClaims"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object",
+        "required": [
+          "editions"
+        ],
+        "title": "BuildCompatibility"
+      },
       "BuildDetail": {
         "properties": {
           "id": {
@@ -47958,6 +47983,16 @@
           "details_need_verification": {
             "type": "boolean",
             "default": false
+          },
+          "compatibility": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/BuildCompatibility"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "record_summary": {
             "$ref": "#/components/schemas/BuildRecordSummary"
@@ -48659,6 +48694,16 @@
           "reported_volume_approximate": {
             "type": "boolean",
             "default": false
+          },
+          "compatibility": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/BuildCompatibility"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "version_spec": {
             "oneOf": [
@@ -49485,6 +49530,17 @@
           },
           "label": {
             "type": "string"
+          },
+          "edition": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "enum": [
+              "Java",
+              "Bedrock",
+              null
+            ]
           },
           "value_type": {
             "oneOf": [
@@ -50439,7 +50495,8 @@
           "boolean",
           "credits",
           "showcase_tags",
-          "links"
+          "links",
+          "compatibility"
         ],
         "title": "ControlKind",
         "description": "Control types a submission client may render."
@@ -53190,6 +53247,29 @@
         "type": "object",
         "required": [],
         "title": "EditFileSelection"
+      },
+      "EditionClaims": {
+        "properties": {
+          "edition": {
+            "type": "string",
+            "enum": [
+              "Java",
+              "Bedrock"
+            ]
+          },
+          "claims": {
+            "items": {
+              "$ref": "#/components/schemas/ReleaseClaim"
+            },
+            "type": "array",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "edition"
+        ],
+        "title": "EditionClaims"
       },
       "EmptyParams": {
         "additionalProperties": false,
@@ -59928,6 +60008,16 @@
             "type": "boolean",
             "default": false
           },
+          "compatibility": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/BuildCompatibility"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "record_summary": {
             "$ref": "#/components/schemas/BuildRecordSummary"
           },
@@ -62531,6 +62621,41 @@
           "slug"
         ],
         "title": "RelatedTag"
+      },
+      "ReleaseClaim": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "exact",
+              "from",
+              "between"
+            ]
+          },
+          "first": {
+            "type": "string"
+          },
+          "last": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "exclude": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "first",
+          "kind"
+        ],
+        "title": "ReleaseClaim"
       },
       "ReleaseRange": {
         "properties": {
@@ -67570,6 +67695,7 @@
           "game_ticks",
           "credit_list",
           "showcase_tag_list",
+          "compatibility",
           "link_list"
         ],
         "title": "ValueKind",

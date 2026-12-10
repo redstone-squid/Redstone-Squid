@@ -272,6 +272,7 @@ export type BuildChanges = {
     dimensions_approximate?: boolean;
     reported_volume?: number | null;
     reported_volume_approximate?: boolean;
+    compatibility?: BuildCompatibility | null;
     version_spec?: string | null;
     timing_convention?: TimingConvention | null;
     versions?: Array<string>;
@@ -288,6 +289,13 @@ export type BuildChanges = {
     server_coordinates?: string | null;
     server_command?: string | null;
     details?: DoorChanges | ExtenderChanges | EntranceChanges;
+};
+
+/**
+ * BuildCompatibility
+ */
+export type BuildCompatibility = {
+    editions: Array<EditionClaims>;
 };
 
 /**
@@ -312,6 +320,7 @@ export type BuildDetail = {
     created_at: string | null;
     updated_at: string | null;
     details_need_verification?: boolean;
+    compatibility?: BuildCompatibility | null;
     record_summary?: BuildRecordSummary;
     credits?: Array<PublicBuildCredit>;
     dimensions_approximate?: boolean;
@@ -467,6 +476,7 @@ export type BuildSpec = {
     dimensions_approximate?: boolean;
     reported_volume?: number | null;
     reported_volume_approximate?: boolean;
+    compatibility?: BuildCompatibility | null;
     version_spec?: string | null;
     timing_convention?: TimingConvention | null;
     versions?: Array<string>;
@@ -683,6 +693,7 @@ export type ChannelType = 'text' | 'announcement' | 'forum' | 'media' | 'voice' 
 export type ChoiceOptionResponse = {
     value: string;
     label: string;
+    edition?: 'Java' | 'Bedrock' | null;
     value_type: 'text' | 'numeric' | 'boolean' | null;
 };
 
@@ -969,7 +980,7 @@ export type CompatibilityRun = {
  *
  * Control types a submission client may render.
  */
-export type ControlKind = 'text' | 'number' | 'choice' | 'multi_choice' | 'duration' | 'boolean' | 'credits' | 'showcase_tags' | 'links';
+export type ControlKind = 'text' | 'number' | 'choice' | 'multi_choice' | 'duration' | 'boolean' | 'credits' | 'showcase_tags' | 'links' | 'compatibility';
 
 /**
  * CreatorAliasDetail
@@ -1781,6 +1792,14 @@ export type EditFileSelection = {
     remove_media?: Array<string>;
     remove_schematics?: Array<number>;
     schematic_policy?: SchematicRightsPolicy;
+};
+
+/**
+ * EditionClaims
+ */
+export type EditionClaims = {
+    edition: 'Java' | 'Bedrock';
+    claims?: Array<ReleaseClaim>;
 };
 
 /**
@@ -3544,6 +3563,7 @@ export type PublicBuildSummary = {
     created_at: string | null;
     updated_at: string | null;
     details_need_verification?: boolean;
+    compatibility?: BuildCompatibility | null;
     record_summary?: BuildRecordSummary;
     credits?: Array<PublicBuildCredit>;
     dimensions_approximate?: boolean;
@@ -4234,6 +4254,16 @@ export type RelatedTag = {
     id: number;
     slug: string;
     name: string;
+};
+
+/**
+ * ReleaseClaim
+ */
+export type ReleaseClaim = {
+    kind: 'exact' | 'from' | 'between';
+    first: string;
+    last?: string | null;
+    exclude?: boolean;
 };
 
 /**
@@ -5697,7 +5727,7 @@ export type ValidationProblemDetail = {
  *
  * Canonical JSON value expected from a field.
  */
-export type ValueKind = 'string' | 'integer' | 'number' | 'boolean' | 'string_list' | 'game_ticks' | 'credit_list' | 'showcase_tag_list' | 'link_list';
+export type ValueKind = 'string' | 'integer' | 'number' | 'boolean' | 'string_list' | 'game_ticks' | 'credit_list' | 'showcase_tag_list' | 'compatibility' | 'link_list';
 
 /**
  * ValueType
