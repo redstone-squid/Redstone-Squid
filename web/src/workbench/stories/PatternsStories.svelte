@@ -398,6 +398,11 @@
     <FilterButton label={m.storyDepth()} value={m.storyFilterbuttonAny()} muted>
       {m.storyFilterbuttonMutedPanel()}
     </FilterButton>
+  </Layout>
+</Story>
+
+<Story name="FilterMore" source="patterns/FilterMore">
+  <Layout pattern="cluster" gap="xs">
     <FilterMore labels={{ more: m.recordsFilterMore(), fewer: m.recordsFilterFewer() }} />
     <FilterButton label={m.storyWidth()} value={m.storyFilterbuttonAny()} folded>
       {m.storyFilterbuttonPanel()}
