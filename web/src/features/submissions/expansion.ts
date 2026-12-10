@@ -30,9 +30,9 @@ export type AdjustableAxis = {
   step: number | null;
 };
 /** An expression, or a parameter with uneven steps. */
-export type FormulaAxis = { kind: "formula"; expression: string };
+type FormulaAxis = { kind: "formula"; expression: string };
 /** Variants disagree, so each variant states its own formula. */
-export type VariedAxis = { kind: "varied" };
+type VariedAxis = { kind: "varied" };
 export type AxisSize = FixedAxis | AdjustableAxis | FormulaAxis | VariedAxis;
 
 const AXIS_PARAMETERS: Record<OpeningAxis, string> = { width: "w", height: "h", depth: "d" };
@@ -161,7 +161,7 @@ export function freeName(name: string, taken: Set<string>): string {
 }
 
 /** Parameter names used by the branch's formulas, conditions, volume and timings. */
-export function names(branch: ExpansionBranch): string[] {
+function names(branch: ExpansionBranch): string[] {
   const dimensions = branch.build_dimensions;
   const texts = [
     branch.opening_width,
