@@ -1,0 +1,161 @@
+"""Text, numeric, boolean and scale fields."""
+
+import math
+from collections.abc import Mapping
+from dataclasses import dataclass
+from typing import Literal, override
+
+from squid_ui.content.text import TextLike
+from squid_ui.interactions.forms.fields import FormField, _invalid
+
+
+@dataclass(frozen=True, slots=True)
+class TextField[RequiredT: (Literal[True], Literal[False]) = Literal[True]](FormField[str, RequiredT]):
+    """A single-line text value."""
+
+    placeholder: TextLike | None = None
+    minimum: int | None = None
+    maximum: int | None = None
+    strip: bool = True
+
+    @override
+    def parse(self, raw: object) -> str | None:
+        if self._optional(raw):
+            return None
+        value = str(raw)
+        if self.strip:
+            value = value.strip()
+        if self.required and not value:
+            _invalid(self.chrome.form_required)
+        if self.minimum is not None and len(value) < self.minimum:
+            minimum = self.minimum
+            _invalid(self.chrome.form_text_minimum(minimum))
+        if self.maximum is not None and len(value) > self.maximum:
+            maximum = self.maximum
+            _invalid(self.chrome.form_text_maximum(maximum))
+        return value
+
+
+@dataclass(frozen=True, slots=True)
+class TextAreaField[RequiredT: (Literal[True], Literal[False]) = Literal[True]](TextField[RequiredT]):
+    """A multi-line text value."""
+
+
+@dataclass(frozen=True, slots=True)
+class IntField[RequiredT: (Literal[True], Literal[False]) = Literal[True]](FormField[int, RequiredT]):
+    """An integer constrained by optional inclusive bounds."""
+
+    minimum: int | None = None
+    maximum: int | None = None
+    placeholder: TextLike | None = None
+
+    @override
+    def parse(self, raw: object) -> int | None:
+        if self._optional(raw):
+            return None
+        try:
+            value = int(str(raw).strip())
+        except ValueError:
+            _invalid(self.chrome.form_integer_format)
+        if self.minimum is not None and value < self.minimum:
+            minimum = self.minimum
+            _invalid(self.chrome.form_number_minimum(minimum))
+        if self.maximum is not None and value > self.maximum:
+            maximum = self.maximum
+            _invalid(self.chrome.form_number_maximum(maximum))
+        return value
+
+
+@dataclass(frozen=True, slots=True)
+class FloatField[RequiredT: (Literal[True], Literal[False]) = Literal[True]](FormField[float, RequiredT]):
+    """A finite floating-point number constrained by optional inclusive bounds."""
+
+    minimum: float | None = None
+    maximum: float | None = None
+    placeholder: TextLike | None = None
+
+    @override
+    def parse(self, raw: object) -> float | None:
+        if self._optional(raw):
+            return None
+        try:
+            value = float(str(raw).strip())
+        except ValueError:
+            _invalid(self.chrome.form_number_format)
+        if not math.isfinite(value):
+            _invalid(self.chrome.form_number_finite)
+        if self.minimum is not None and value < self.minimum:
+            minimum = self.minimum
+            _invalid(self.chrome.form_number_minimum(minimum))
+        if self.maximum is not None and value > self.maximum:
+            maximum = self.maximum
+            _invalid(self.chrome.form_number_maximum(maximum))
+        return value
+
+
+@dataclass(frozen=True, slots=True)
+class ScaleField[RequiredT: (Literal[True], Literal[False]) = Literal[True]](FormField[int, RequiredT]):
+    """One point on an inclusive ordinal scale, such as a 1-5 rating.
+
+    Portable by construction: a target with a radio-group shape draws the whole span, and one
+    without draws a number the reader types. `labels` names individual points — the endpoints
+    are the usual case — and unnamed points show their number.
+    """
+
+    minimum: int = 1
+    maximum: int = 5
+    labels: Mapping[int, TextLike] | None = None
+
+    def __post_init__(self) -> None:
+        if self.maximum <= self.minimum:
+            message = f"ScaleField {self.key!r} needs maximum greater than minimum"
+            raise ValueError(message)
+
+    @property
+    def points(self) -> tuple[int, ...]:
+        """Every value on the scale, low to high."""
+        return tuple(range(self.minimum, self.maximum + 1))
+
+    def label_for(self, value: int) -> TextLike:
+        """The reader-facing text for one point."""
+        named = None if self.labels is None else self.labels.get(value)
+        return str(value) if named is None else named
+
+    @override
+    def parse(self, raw: object) -> int | None:
+        if self._optional(raw):
+            return None
+        try:
+            value = int(str(raw).strip())
+        except ValueError:
+            minimum = self.minimum
+            maximum = self.maximum
+            _invalid(self.chrome.form_scale_integer(minimum, maximum))
+        if not self.minimum <= value <= self.maximum:
+            minimum = self.minimum
+            maximum = self.maximum
+            _invalid(self.chrome.form_scale_range(minimum, maximum))
+        return value
+
+    @override
+    def format(self, value: object) -> str | None:
+        # A string either way: it is the radio option's value and the text input's default.
+        return None if value is None else str(value)
+
+
+@dataclass(frozen=True, slots=True)
+class BoolField[RequiredT: (Literal[True], Literal[False]) = Literal[True]](FormField[bool, RequiredT]):
+    """Parse a checkbox value; missing input means False even when required is True."""
+
+    @override
+    def parse(self, raw: object) -> bool:
+        if isinstance(raw, bool):
+            return raw
+        if raw is None or raw == "":
+            return False
+        normalized = str(raw).strip().casefold()
+        if normalized in {"1", "true", "yes", "on"}:
+            return True
+        if normalized in {"0", "false", "no", "off"}:
+            return False
+        return _invalid(self.chrome.form_invalid_boolean)
