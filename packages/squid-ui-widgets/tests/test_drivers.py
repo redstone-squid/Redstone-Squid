@@ -44,7 +44,8 @@ class Probe:
 
     key = "probe"
 
-    def __init__(self, *, embed: bool = False) -> None:
+    def __init__(self, *, embed: bool = False, picker_available: bool = True) -> None:
+        self.picker_available = picker_available
         self.child = Echo() if embed else None
 
     @property
@@ -57,14 +58,12 @@ class Probe:
         controls: sp.MachineControls[sp.TabsState, ComponentsV2Target],
     ) -> sl.DocumentLike[ComponentsV2Target]:
         content = controls.content([self.child] if self.child is not None else [sl.paragraph(state.selected)])
-        # Mounted forms are layout nodes; routed forms belong inside action controls.
         trigger = controls.form(_form(), "edit", key="probe.edit", label="Edit")
         return sl.stack(
             *content,
-            trigger if isinstance(trigger, FormTrigger) else None,
             sl.actions(
                 controls.action("Go", "go", key="probe.go"),
-                trigger if isinstance(trigger, RoutedAction) else None,
+                trigger,
                 key="probe.actions",
                 overflow="menu",
             ),
@@ -75,6 +74,8 @@ class Probe:
                 selected=("one",),
                 minimum=1,
                 maximum=1,
+                placeholder="Pick a value",
+                available=self.picker_available,
             ),
         )
 
@@ -139,15 +140,14 @@ class TestWhatEachShellInjects:
         # A routed form has no in-process submit handler, so it lowers to a plain routed control.
         assert isinstance(engine.find(nodes, RoutedAction, key="probe.edit"), RoutedAction)
 
-    def test_a_form_trigger_is_content_in_one_shell_and_a_control_in_the_other(self) -> None:
-        """Drivers expose forms at different levels of the layout tree.
+    def test_disabling_a_picker_preserves_its_options_and_prompt_in_both_shells(self) -> None:
+        machine = Probe(picker_available=False)
+        mounted = engine.find(wt.mounted(machine).nodes, Choices, key="probe.pick")
+        routed = engine.find(wt.routed(machine).nodes, RoutedChoices, key="probe.pick")
 
-        ComponentDriver returns a FormTrigger that the frontend can present as a modal.
-        RouteDriver returns a button carrying a routing ID, which needs a control group.
-        Machines that display forms must place each result in the appropriate container.
-        """
-        assert isinstance(engine.find(wt.mounted(Probe()).nodes, FormTrigger, key="probe.edit"), FormTrigger)
-        assert isinstance(engine.find(wt.routed(Probe()).nodes, RoutedAction, key="probe.edit"), RoutedAction)
+        assert mounted.choices == routed.choices
+        assert mounted.placeholder == routed.placeholder == sl.plain("Pick a value")
+        assert not mounted.available and not routed.available
 
     def test_both_shells_expose_the_same_control_keys(self) -> None:
         keyed = (Action, Choices, FormTrigger, RoutedAction, RoutedChoices)

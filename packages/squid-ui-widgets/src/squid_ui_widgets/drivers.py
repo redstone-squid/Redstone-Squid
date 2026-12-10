@@ -30,7 +30,6 @@ from squid_ui.chrome import CHROME_CONTEXT, DEFAULT_CHROME, Chrome
 from squid_ui.content.text import TextLike
 from squid_ui.factories import (
     action,
-    choice,
     choices,
     form_trigger,
     routed_action,
@@ -131,8 +130,8 @@ class FormPresentingMachine[StateT, RenderTargetT: RenderTarget = RenderTarget, 
 class MachineControls[StateT, RenderTargetT: RenderTarget = RenderTarget, ContextT = object](Protocol):
     """Control and content construction injected into a pure machine render.
 
-    A mounted form is a layout-level FormTrigger; a routed form is a control that
-    must be placed inside an action-controls container.
+    Place the result of form() in an Actions group to support both mounted forms
+    and route-backed triggers.
     """
 
     @property
@@ -324,21 +323,19 @@ class _ComponentControls[StateT, RenderTargetT: RenderTarget, ContextT = object]
         available: bool = True,
     ) -> Choices:
         """Bind mounted choices to machine dispatch."""
-        del placeholder
 
         async def choose(event: ChoiceEvent) -> None:
             await self.owner._dispatch(event, action_name, values=event.selected)
 
-        visible = tuple(
-            entry if available else choice(entry.label, key=entry.key, available=False) for entry in entries
-        )
         return choices(
-            *visible,
+            *entries,
             key=key,
             selection=selected,
             on_change=choose,
             minimum=minimum,
             maximum=maximum,
+            placeholder=placeholder,
+            available=available,
         )
 
     def form(

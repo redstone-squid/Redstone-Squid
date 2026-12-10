@@ -6,7 +6,7 @@ from enum import StrEnum
 from types import MappingProxyType
 from typing import Any
 
-from squid_ui.authoring.semantic import ControlOverflow, DocumentLike, FormTrigger, Tone
+from squid_ui.authoring.semantic import ControlOverflow, DocumentLike, Tone
 from squid_ui.chrome import DEFAULT_CHROME, Chrome
 from squid_ui.content.text import Text, TextLike
 from squid_ui.factories import actions as build_actions
@@ -131,7 +131,7 @@ class CollectionEditor:
         async def changed(event: TransitionEvent[CollectionState]) -> None:
             if on_change is None or event.state.entries == event.previous.entries:
                 return
-            await on_change(event, tuple(self._mapping(entry) for entry in event.state.entries))
+            await on_change(event, self.values(event.state))
 
         if initial is None:
             return ComponentDriver(self, on_change=changed)
@@ -265,16 +265,6 @@ class CollectionEditor:
             if edit_form is not None
             else controls.action(controls.chrome.edit, _Action.EDIT.value, key=f"{self.key}.edit", available=False)
         )
-        add_node = (
-            add
-            if isinstance(add, FormTrigger)
-            else build_actions(add, key=f"{self.key}.add-action", overflow=ControlOverflow.WRAP)
-        )
-        edit_node = (
-            edit
-            if isinstance(edit, FormTrigger)
-            else build_actions(edit, key=f"{self.key}.edit-action", overflow=ControlOverflow.WRAP)
-        )
         entry_actions = build_actions(
             controls.action(
                 controls.chrome.remove,
@@ -302,8 +292,8 @@ class CollectionEditor:
             heading(self.title),
             *(status(message, tone=Tone.DANGER) for message in self.errors(state, chrome=controls.chrome)),
             picker,
-            edit_node,
+            build_actions(edit, key=f"{self.key}.edit-action", overflow=ControlOverflow.WRAP),
             entry_actions,
-            add_node,
+            build_actions(add, key=f"{self.key}.add-action", overflow=ControlOverflow.WRAP),
             *window.navigation(controls, self.key, previous=_Action.PREVIOUS.value, next=_Action.NEXT.value),
         )
