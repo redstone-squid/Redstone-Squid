@@ -3,7 +3,8 @@ CREATE TABLE public.retained_media_previews (
     attempts integer NOT NULL,
     retry_at timestamp with time zone NOT NULL,
     square_content bytea,
-    medium_content bytea
+    medium_content bytea,
+    preview_version smallint DEFAULT '0'::smallint NOT NULL
 );
 
 COMMENT ON TABLE public.retained_media_previews IS 'Bounded WebP previews and retry state for a retained output.';

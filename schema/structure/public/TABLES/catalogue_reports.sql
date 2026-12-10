@@ -10,7 +10,9 @@ CREATE TABLE public.catalogue_reports (
     status text DEFAULT 'open'::text NOT NULL,
     resolved_at timestamp with time zone,
     record_id bigint,
+    cleanup_revision bigint,
     CONSTRAINT catalogue_reports_category_check CHECK (((kind = 'wrong_category'::text) = (category IS NOT NULL))),
+    CONSTRAINT catalogue_reports_cleanup_revision_check CHECK (((cleanup_revision IS NULL) OR ((cleanup_revision > 0) AND (kind = 'incorrect_data'::text) AND (reporter_id IS NULL)))),
     CONSTRAINT catalogue_reports_kind_check CHECK ((kind = ANY (ARRAY['incorrect_data'::text, 'invalid'::text, 'wrong_category'::text, 'better_build'::text]))),
     CONSTRAINT catalogue_reports_resolved_check CHECK (((status = 'open'::text) = (resolved_at IS NULL))),
     CONSTRAINT catalogue_reports_status_check CHECK ((status = ANY (ARRAY['open'::text, 'actioned'::text, 'dismissed'::text]))),
@@ -25,6 +27,8 @@ ALTER TABLE ONLY public.catalogue_reports ALTER COLUMN id SET DEFAULT nextval('p
 
 ALTER TABLE ONLY public.catalogue_reports
     ADD CONSTRAINT catalogue_reports_pkey PRIMARY KEY (id);
+
+CREATE UNIQUE INDEX catalogue_reports_cleanup_revision_key ON public.catalogue_reports USING btree (build_id, cleanup_revision) WHERE (cleanup_revision IS NOT NULL);
 
 CREATE INDEX catalogue_reports_open_idx ON public.catalogue_reports USING btree (build_id, kind, id) WHERE (status = 'open'::text);
 

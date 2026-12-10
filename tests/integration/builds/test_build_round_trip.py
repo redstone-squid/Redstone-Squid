@@ -38,6 +38,7 @@ from squid.core.builds.domain import (
 )
 from squid.core.builds.domain.compatibility import CompatibilityChoice
 from squid.core.builds.domain.credits import name_credits
+from squid.core.builds.domain.timing import TimingConvention
 from squid.core.builds.errors import InvalidBuildError
 from squid.core.builds.infrastructure.repository import PostgresBuildRepository
 from squid.core.builds.models import BUILD_CLASS_BY_CATEGORY, Build, BuildLink, Door, Entrance, Extender, OtherBuild
@@ -423,6 +424,7 @@ async def test_update_round_trip_preserves_category_fields(
     if isinstance(build, Door):
         build.door_width = 4
         build.normal_opening_time = 20
+        build.timing_convention = TimingConvention.MID
     elif isinstance(build, Extender):
         build.extension_length = 11
         build.extension_time = 30
@@ -431,6 +433,8 @@ async def test_update_round_trip_preserves_category_fields(
     loaded = await transact(repository, lambda uow: uow.builds.get(build.id))
     assert loaded is not None
     _assert_round_trip(build, loaded)
+    if isinstance(loaded, Door):
+        assert loaded.timing_convention is TimingConvention.MID
 
 
 async def test_credit_ids_follow_credits_through_edits(
@@ -446,11 +450,12 @@ async def test_credit_ids_follow_credits_through_edits(
     assert alice.credit_id is not None
     assert bob.credit_id is not None
     edited = loaded.copy_for_edit()
-    edited.credits = [bob, *name_credits(["Charlie"])]
+    edited.credits = [replace(bob, display_role="ROM programming"), *name_credits(["Charlie"])]
     await _resolve_and_save(migrated_session_factory, repository, edited)
     saved = await transact(repository, lambda uow: uow.builds.get(build.id))
     assert saved is not None
     assert saved.credits[0].credit_id == bob.credit_id
+    assert saved.credits[0].display_role == "ROM programming"
     assert saved.credits[1].credit_id not in {None, alice.credit_id, bob.credit_id}
 
 

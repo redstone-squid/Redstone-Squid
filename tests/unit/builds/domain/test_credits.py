@@ -11,6 +11,7 @@ from squid.core.builds.domain.credits import (
     name_credits,
 )
 from squid.core.errors import ValidationError
+from squid.core.submissions.application.credit_text import format_credit, parse_credit_lines
 
 
 def test_same_name_keeps_distinct_provider_references() -> None:
@@ -29,6 +30,15 @@ def test_names_remain_untyped_and_preserve_spelling_and_roles() -> None:
     assert creator_names(credits) == ["_Reds_XD", "Tưởng"]
     assert credits[0].attribution is CreditAttribution.LEGACY
     assert credits[0].kind is CreditKind.NAME
+
+
+def test_display_role_round_trips_without_changing_primary_attribution() -> None:
+    credit = Credit(name="Alex", role=CreditRole.CONTRIBUTOR, display_role=" ROM programming ")
+
+    assert Credit.from_json(credit.to_json()) == credit
+    assert parse_credit_lines(format_credit(credit)) == [credit]
+    assert credit.display_role == "ROM programming"
+    assert creator_names([credit]) == []
 
 
 def test_sender_default_preserves_discord_subject_and_source() -> None:

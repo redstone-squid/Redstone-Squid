@@ -12,7 +12,8 @@ CREATE TABLE public.build_image_mirrors (
     thumbnail_url text,
     thumbnail_content bytea,
     medium_url text,
-    medium_content bytea
+    medium_content bytea,
+    preview_version smallint DEFAULT '0'::smallint NOT NULL
 );
 
 COMMENT ON TABLE public.build_image_mirrors IS 'A bounded copy of an image retained for the lifetime of its source link.';

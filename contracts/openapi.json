@@ -47711,6 +47711,16 @@
               }
             ]
           },
+          "timing_convention": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TimingConvention"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "versions": {
             "items": {
               "type": "string"
@@ -48002,6 +48012,16 @@
           "closing_time_approximate": {
             "type": "boolean",
             "default": false
+          },
+          "timing_convention": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TimingConvention"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "details": {
             "oneOf": [
@@ -48644,6 +48664,16 @@
             "oneOf": [
               {
                 "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "timing_convention": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TimingConvention"
               },
               {
                 "type": "null"
@@ -50631,6 +50661,16 @@
           },
           "role": {
             "$ref": "#/components/schemas/CreditRole"
+          },
+          "display_role": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "attribution": {
             "$ref": "#/components/schemas/CreditAttribution"
@@ -55326,6 +55366,16 @@
                 "type": "null"
               }
             ]
+          },
+          "cleanup_revision": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -59497,6 +59547,16 @@
                 "type": "null"
               }
             ]
+          },
+          "display_role": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -59904,6 +59964,16 @@
           "closing_time_approximate": {
             "type": "boolean",
             "default": false
+          },
+          "timing_convention": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TimingConvention"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -66995,6 +67065,15 @@
         "type": "object",
         "required": [],
         "title": "TakeDown"
+      },
+      "TimingConvention": {
+        "type": "string",
+        "enum": [
+          "oldest",
+          "mid",
+          "newest"
+        ],
+        "title": "TimingConvention"
       },
       "TitleBaselineChoice": {
         "properties": {

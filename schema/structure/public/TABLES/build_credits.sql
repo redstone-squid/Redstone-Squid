@@ -13,6 +13,7 @@ CREATE TABLE public.build_credits (
     account_id integer,
     proposed_account_id integer,
     account_source text DEFAULT 'automatic'::text NOT NULL,
+    display_role text,
     CONSTRAINT build_credits_account_source_check CHECK ((account_source = ANY (ARRAY['automatic'::text, 'reviewed'::text, 'conflict'::text]))),
     CONSTRAINT build_credits_attribution_valid CHECK ((attribution = ANY (ARRAY['explicit'::text, 'assumed_sender'::text, 'confirmed'::text, 'legacy'::text]))),
     CONSTRAINT build_credits_generic_reference CHECK (((kind <> 'name'::text) OR ((subject IS NULL) AND (username IS NULL)))),
