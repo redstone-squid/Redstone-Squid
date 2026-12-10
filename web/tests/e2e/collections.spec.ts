@@ -112,6 +112,7 @@ test.describe("signed in", () => {
         }),
       );
       const title = page.getByRole("textbox", { name: m.collectionTitle("en") });
+      await expect(page.locator("astro-island[ssr]").filter({ has: title })).toHaveCount(0);
       await title.fill("Doors to try");
       await page.getByRole("button", { name: m.collectionSave("en") }).click();
       const notice = page.getByRole("alert");
@@ -143,6 +144,7 @@ test.describe("signed in", () => {
       await route.fallback();
     });
     const note = entries.first().getByRole("textbox", { name: m.collectionNote("en") });
+    await expect(page.locator("astro-island[ssr]").filter({ has: note })).toHaveCount(0);
     await note.fill("Fastest.");
     await entries
       .first()
