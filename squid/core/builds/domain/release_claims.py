@@ -97,14 +97,22 @@ class BuildCompatibility:
         releases: Iterable[MinecraftVersion],
         *,
         reported_versions: Iterable[str] = (),
+        preserve_declared: bool = False,
     ) -> BuildCompatibility:
         """Recover declarations from catalogue rows and interpretable parts of the old text.
 
         Reports identify an edition without becoming declarations. Keep the original text
         in migration history for labels and freeform notes outside the catalogue.
+        With preserve_declared, concrete legacy declarations take precedence over a
+        conflicting text range. This preserves the starting points for inferred releases.
         """
         declared = tuple(versions)
         known = BuildEditions.from_compatibility(spec, (*declared, *reported_versions))
+        if preserve_declared and spec:
+            # Historical catalogue and record filters also recognized edition names
+            # inside freeform text, such as "Java and Bedrock".
+            text = CompatibilityChoice.parse(spec.strip()).version.casefold()
+            known = BuildEditions((*known, *(name for name in ("Java", "Bedrock") if name.lower() in text)))
         groups: dict[Edition, list[ReleaseClaim]] = {}
         for edition in ("Java", "Bedrock"):
             if edition in known:
@@ -122,6 +130,22 @@ class BuildCompatibility:
                         groups.setdefault(edition, []).append(claim)
         if not groups:
             groups["Java"] = []
+        if preserve_declared:
+            saved = set(declared)
+            for edition, claims in groups.items():
+                reconciled: list[ReleaseClaim] = []
+                for item in claims:
+                    selected = item.select(edition, catalogue)
+                    if item.exclude and saved.intersection(selected):
+                        # A concrete legacy declaration overrode an exclusion at this release.
+                        reconciled.extend(
+                            ReleaseClaim("exact", catalogue[name].number, exclude=True)
+                            for name in selected
+                            if name not in saved
+                        )
+                    elif item.exclude or saved.issuperset(selected):
+                        reconciled.append(item)
+                groups[edition] = reconciled
         provisional = cls(tuple(EditionClaims(edition, tuple(claims)) for edition, claims in groups.items()))
         covered = set(provisional.resolve(catalogue.values()))
         for name in dict.fromkeys(declared):

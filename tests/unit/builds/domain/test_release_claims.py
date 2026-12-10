@@ -81,3 +81,20 @@ def test_legacy_fallback_does_not_turn_server_only_evidence_into_general_compati
     assert BuildCompatibility.from_legacy("server-only:hub:Bedrock 1.20.0", (), RELEASES).editions == (
         EditionClaims("Bedrock"),
     )
+
+
+def test_preserving_legacy_rows_keeps_the_release_after_an_exclusion_assumed() -> None:
+    declaration = BuildCompatibility.from_legacy(
+        "Java 1.20+, !1.20.4", ("Java 1.20.0",), RELEASES, preserve_declared=True
+    )
+    assert declaration.editions == (
+        EditionClaims("Java", (ReleaseClaim("exact", "1.20.4", exclude=True), ReleaseClaim("exact", "1.20.0"))),
+    )
+    assert declaration.resolve(RELEASES) == ("Java 1.20.0",)
+
+
+def test_freeform_legacy_edition_claims_and_contradictory_rows_are_preserved() -> None:
+    declaration = BuildCompatibility.from_legacy("Java and Bedrock", (), RELEASES, preserve_declared=True)
+    assert declaration.editions == (EditionClaims("Java"), EditionClaims("Bedrock"))
+    declaration = BuildCompatibility.from_legacy("Java !1.20", ("Java 1.20.4",), RELEASES, preserve_declared=True)
+    assert declaration.resolve(RELEASES) == ("Java 1.20.4",)
