@@ -508,7 +508,7 @@ async def get_draft(
 ) -> Response[StoredDraftResponse]:
     """Return a draft to its owner or an authorized correction editor."""
     response_headers: dict[str, str] = {}
-    draft = await drafts.get_accessible(draft_id)
+    draft = await drafts.open_editor(draft_id)
     response_headers["ETag"] = revision_etag(Revision(draft_target(draft_id), draft.snapshot.revision))
     content = StoredDraftResponse.from_domain(
         draft, await drafts.progress(draft), context.effective.require_account_id()

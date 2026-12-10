@@ -545,7 +545,7 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
         """
         actor = await resolve_actor()
         application = client.application_for(actor)
-        draft = await application.submission_drafts.get_accessible(draft_id)
+        draft = await application.submission_drafts.open_editor(draft_id)
         manifest = await application.submission_forms.manifest_revision(
             draft.snapshot.schema_id, draft.snapshot.schema_revision, locale=None
         )

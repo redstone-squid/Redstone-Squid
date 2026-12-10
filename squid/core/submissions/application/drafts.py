@@ -520,6 +520,37 @@ class SubmissionDraftService:
         async with self._uow_factory() as uow:
             return await self.get_accessible_in(uow, draft_id, actor, owner_only=owner_only)
 
+    async def open_editor(self, draft_id: UUID) -> StoredDraft:
+        """Bring an editable draft up to the current form in one transaction."""
+        async with self._uow_factory() as uow:
+            draft = await self.get_accessible_in(uow, draft_id, self._actor)
+            if draft.snapshot.status not in {DraftStatus.EDITING, DraftStatus.NEEDS_ATTENTION}:
+                return draft
+            latest = await self._manifests.current(locale=None)
+            if draft.snapshot.schema_revision == latest.revision:
+                return draft
+            if draft.snapshot.schema_revision > latest.revision:
+                raise DraftSchemaUnsupportedError((draft.snapshot.schema_id,))
+            source = await self._pinned_manifest(draft, None)
+            for revision in range(source.revision + 1, latest.revision + 1):
+                target = await self._manifests.get(source.schema_id, revision, locale=None)
+                if target is None:
+                    raise DraftSchemaUnsupportedError((source.schema_id,))
+                answers = self._revision_migration.migrate(draft, source, target)
+                upgraded = await uow.submission_drafts.upgrade_manifest(
+                    draft_id,
+                    draft.snapshot.owner_account_id,
+                    expected_revision=draft.snapshot.revision,
+                    target_schema_revision=revision,
+                    answers=answers,
+                    updated_at=draft.updated_at,
+                    expires_at=draft.expires_at,
+                )
+                draft = upgraded.draft
+                source = target
+            await uow.commit()
+            return draft
+
     async def get_accessible_in(
         self, uow: DraftUnitOfWork, draft_id: UUID, actor: Actor, *, owner_only: bool = False
     ) -> StoredDraft:
