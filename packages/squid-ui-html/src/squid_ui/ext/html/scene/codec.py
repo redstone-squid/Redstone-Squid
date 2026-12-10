@@ -4,12 +4,11 @@ from typing import Any
 
 from pydantic import TypeAdapter, ValidationError
 
-from squid_ui.ext.html.scene import model
 from squid_ui.ext.html.scene import model as m
 from squid_ui.ext.html.scene.model import HtmlBody, HtmlElement, HtmlNode, HtmlText
 from squid_ui.scene.codec import CodecError, JsonObject, JsonReader, SceneDialect, SceneSchema
 
-SCHEMA = SceneSchema(
+SCHEMA = SceneSchema[HtmlBody](
     tagged=(
         (m.HtmlText, m.HtmlText.KIND, m.HtmlText.KIND),
         (m.HtmlElement, m.HtmlElement.KIND, m.HtmlElement.KIND),
@@ -94,15 +93,4 @@ def _html_node_from_dict(raw: JsonObject) -> HtmlNode:
         raise CodecError(str(error)) from error
 
 
-DIALECT = SceneDialect[Any](
-    "html",
-    (HtmlBody,),
-    _body_to_dict,
-    _body_from_dict,
-    SCHEMA.fragment,
-    query_types={
-        f"scene.{name}": value
-        for name, value in vars(model).items()
-        if isinstance(value, type) and value.__module__ == model.__name__
-    },
-)
+DIALECT = SceneDialect[HtmlBody].from_schema("html", m, SCHEMA, _body_to_dict, _body_from_dict)

@@ -4,42 +4,24 @@ These objects use the scene vocabulary, not Slack API request shapes. The Slack
 frontend performs that final conversion after resolving actions and assets.
 """
 
-from typing import Any
-
 from pydantic import TypeAdapter, ValidationError
 
 from squid_ui.ext.slack.scene import model as m
 from squid_ui.ext.slack.scene.model import (
     SlackActions,
-    SlackAlert,
     SlackBlock,
     SlackBody,
-    SlackButton,
     SlackCard,
     SlackCarousel,
-    SlackCheckboxes,
-    SlackContext,
-    SlackDatePicker,
-    SlackDivider,
     SlackElement,
-    SlackHeader,
-    SlackHomeView,
-    SlackImage,
     SlackInput,
-    SlackMessage,
-    SlackModalView,
-    SlackNumberInput,
-    SlackRadioButtons,
     SlackSection,
     SlackSelect,
     SlackSelectKind,
-    SlackTable,
-    SlackTextInput,
-    SlackTimePicker,
 )
 from squid_ui.scene.codec import CodecError, JsonObject, JsonReader, SceneDialect, SceneSchema
 
-SCHEMA = SceneSchema(
+SCHEMA = SceneSchema[SlackBody](
     tagged=(
         (m.SlackButton, "slack_button", "button"),
         (m.SlackSelect, "slack_select", "select"),
@@ -124,57 +106,14 @@ class SlackSceneCodecError(CodecError):
 _json = JsonReader(SlackSceneCodecError)
 
 
-_ELEMENT_TYPES = {
-    "button": SlackButton,
-    "select": SlackSelect,
-    "text_input": SlackTextInput,
-    "number_input": SlackNumberInput,
-    "date_picker": SlackDatePicker,
-    "time_picker": SlackTimePicker,
-    "checkboxes": SlackCheckboxes,
-    "radio_buttons": SlackRadioButtons,
-}
-
-
-_BLOCK_TYPES = {
-    "section": SlackSection,
-    "header": SlackHeader,
-    "context": SlackContext,
-    "divider": SlackDivider,
-    "image": SlackImage,
-    "actions": SlackActions,
-    "input": SlackInput,
-    "table": SlackTable,
-    "card": SlackCard,
-    "carousel": SlackCarousel,
-    "alert": SlackAlert,
-}
-
-
-_ELEMENT_ADAPTERS = {kind: TypeAdapter(model) for kind, model in _ELEMENT_TYPES.items()}
-
-
-_BLOCK_ADAPTERS = {kind: TypeAdapter(model) for kind, model in _BLOCK_TYPES.items()}
-
-
-_ELEMENT_KINDS = {model: kind for kind, model in _ELEMENT_TYPES.items()}
-
-
-_BLOCK_KINDS = {model: kind for kind, model in _BLOCK_TYPES.items()}
-
-
-_BODY_TYPES = {
-    SlackMessage.KIND: SlackMessage,
-    SlackModalView.KIND: SlackModalView,
-    SlackHomeView.KIND: SlackHomeView,
-}
-
-
-_BODY_ADAPTERS = {kind: TypeAdapter(model) for kind, model in _BODY_TYPES.items()}
+_KINDS = {model: kind for model, _, kind in SCHEMA.tagged}
+_ELEMENT_ADAPTERS = {_KINDS[model]: TypeAdapter(model) for model in SCHEMA.unions["slack_element"]}
+_BLOCK_ADAPTERS = {_KINDS[model]: TypeAdapter(model) for model in SCHEMA.unions["slack_block"]}
+_BODY_ADAPTERS = {_KINDS[model]: TypeAdapter(model) for model in SCHEMA.bodies}
 
 
 def _element(value: SlackElement) -> dict[str, object]:
-    kind = _ELEMENT_KINDS[type(value)]
+    kind = _KINDS[type(value)]
     payload = _ELEMENT_ADAPTERS[kind].dump_python(value, mode="json")
     if isinstance(value, SlackSelect):
         payload["select_kind"] = payload.pop("kind")
@@ -198,7 +137,7 @@ def _element_from(value: object) -> SlackElement:
 
 
 def _block(value: SlackBlock) -> dict[str, object]:
-    kind = _BLOCK_KINDS[type(value)]
+    kind = _KINDS[type(value)]
     payload = _BLOCK_ADAPTERS[kind].dump_python(value, mode="json")
     if isinstance(value, SlackSection) and value.accessory is not None:
         payload["accessory"] = _element(value.accessory)
@@ -259,9 +198,7 @@ def slack_body_from_dict(raw: JsonObject) -> SlackBody:
         raise SlackSceneCodecError(str(error)) from error
 
 
-DIALECT = SceneDialect[Any](
-    "slack", (SlackMessage, SlackModalView, SlackHomeView), slack_body_to_dict, slack_body_from_dict, SCHEMA.fragment
-)
+DIALECT = SceneDialect[SlackBody].from_schema("slack", m, SCHEMA, slack_body_to_dict, slack_body_from_dict)
 
 
 __all__ = ["SlackSceneCodecError", "slack_body_from_dict", "slack_body_to_dict"]

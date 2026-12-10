@@ -6,6 +6,7 @@ import pytest
 from squid_ui import scene
 from squid_ui.content.entity import ConversationType
 from squid_ui.ext.slack import scene as slack_scene
+from squid_ui.selectors import query
 
 
 def _document(body: slack_scene.SlackBody) -> scene.Scene[slack_scene.SlackBody]:
@@ -54,6 +55,13 @@ def test_slack_message_scene_round_trips_and_validates() -> None:
 
     assert scene.Codec.loads(scene.Codec.dumps(document)) == document
     jsonschema.validate(encoded, scene.Codec.schema())
+
+
+def test_selector_resolves_slack_scene_types() -> None:
+    header = slack_scene.SlackHeader(slack_scene.SlackText("Heading"))
+    document = _document(slack_scene.SlackHomeView((header,)))
+
+    assert query(document, "scene.SlackHeader").one().node is header
 
 
 def test_slack_text_decode_rejects_non_boolean_flags() -> None:

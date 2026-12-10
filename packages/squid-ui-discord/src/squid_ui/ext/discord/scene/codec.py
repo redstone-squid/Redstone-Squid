@@ -7,7 +7,6 @@ from pydantic import BaseModel, TypeAdapter, ValidationError
 
 from squid_ui.content.emoji import Emoji
 from squid_ui.content.entity import EntityRef
-from squid_ui.ext.discord.scene import model
 from squid_ui.ext.discord.scene import model as m
 from squid_ui.ext.discord.scene.model import (
     Button,
@@ -35,7 +34,7 @@ from squid_ui.ext.discord.scene.model import (
 )
 from squid_ui.scene.codec import CodecError, JsonObject, JsonReader, SceneDialect, SceneSchema
 
-SCHEMA = SceneSchema(
+SCHEMA = SceneSchema[ComponentsV2 | ClassicMessage](
     tagged=(
         (m.Text, m.Text.KIND, m.Text.KIND),
         (m.Time, m.Time.KIND, m.Time.KIND),
@@ -257,15 +256,4 @@ def _leaf_node_from_dict(kind: str, raw: JsonObject) -> Node:
         raise CodecError(str(error)) from error
 
 
-DIALECT = SceneDialect[Any](
-    "discord",
-    (ComponentsV2, ClassicMessage),
-    _body_to_dict,
-    _body_from_dict,
-    SCHEMA.fragment,
-    query_types={
-        f"scene.{name}": value
-        for name, value in vars(model).items()
-        if isinstance(value, type) and value.__module__ == model.__name__
-    },
-)
+DIALECT = SceneDialect[ComponentsV2 | ClassicMessage].from_schema("discord", m, SCHEMA, _body_to_dict, _body_from_dict)

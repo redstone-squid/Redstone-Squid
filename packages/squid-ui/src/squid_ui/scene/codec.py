@@ -5,7 +5,8 @@ import json
 from collections.abc import Callable, Mapping
 from copy import deepcopy
 from dataclasses import dataclass, field
-from typing import Any, ClassVar, Never, cast
+from types import ModuleType
+from typing import Any, ClassVar, Never, Self, cast
 
 from pydantic import TypeAdapter, ValidationError
 
@@ -97,11 +98,11 @@ class JsonReader:
 
 
 @dataclass(frozen=True, slots=True)
-class SceneSchema:
+class SceneSchema[BodyT: Body = Body]:
     """JSON schema declarations for one target's scene vocabulary."""
 
     tagged: tuple[tuple[type, str, str], ...]
-    bodies: tuple[type, ...]
+    bodies: tuple[type[BodyT], ...]
     plain: tuple[tuple[str, Any], ...] = ()
     required: Mapping[type, tuple[str, ...]] = field(default_factory=dict)
     unions: Mapping[str, tuple[type, ...]] = field(default_factory=dict)
@@ -196,6 +197,23 @@ class SceneDialect[BodyT: Body]:
     decode: Callable[[JsonObject], BodyT]
     schema: Callable[[], dict[str, Any]]
     query_types: Mapping[str, type] = field(default_factory=dict)
+
+    @classmethod
+    def from_schema(
+        cls,
+        dialect_id: str,
+        model: ModuleType,
+        schema: SceneSchema[BodyT],
+        encode: Callable[[BodyT], dict[str, Any]],
+        decode: Callable[[JsonObject], BodyT],
+    ) -> Self:
+        """Register the schema's body types and expose its model module to scene selectors."""
+        query_types = {
+            f"scene.{name}": value
+            for name, value in vars(model).items()
+            if isinstance(value, type) and value.__module__ == model.__name__
+        }
+        return cls(dialect_id, schema.bodies, encode, decode, schema.fragment, query_types)
 
     @staticmethod
     def validate[ValueT](adapter: TypeAdapter[ValueT], payload: JsonObject) -> ValueT:
