@@ -34,27 +34,36 @@ class AddressParts:
 
     @classmethod
     def parse(cls, address: str) -> AddressParts:
-        if any(character.isspace() for character in address) or "%" in address.partition("#")[0]:
+        if not address.startswith("/") or address.startswith("//") or any(c.isspace() for c in address):
             msg = "Expected a relative address"
             raise InvalidAddress(msg)
-        if not address.startswith("/") or address.startswith("//"):
-            message = "Expected a relative address"
-            raise InvalidAddress(message)
         parsed = urlsplit(address)
-        if parsed.scheme or parsed.netloc or not parsed.path.startswith("/"):
-            msg = "Expected a relative address"
+        if "%" in parsed.path:
+            msg = "Escaped paths are unsupported"
+            raise InvalidAddress(msg)
+        if "#" in parsed.fragment or re.search(r"%(?![0-9a-fA-F]{2})", address):
+            msg = "Invalid address encoding"
             raise InvalidAddress(msg)
         try:
-            pairs = parse_qsl(parsed.query, keep_blank_values=True, strict_parsing=True)
+            pairs = parse_qsl(parsed.query, keep_blank_values=True, strict_parsing=True, errors="strict")
+            fragment = unquote(parsed.fragment, errors="strict") if "#" in address else None
         except ValueError as error:
-            msg = "Invalid query parameters"
+            msg = "Invalid address encoding"
             raise InvalidAddress(msg) from error
         query = dict(pairs)
         if len(query) != len(pairs):
             msg = "Duplicate query parameter"
             raise InvalidAddress(msg)
-        fragment = parsed.fragment if "#" in address else None
         return cls(parsed.path, query, fragment)
+
+    def format(self) -> str:
+        """Encode query values and the optional fragment for transport."""
+        address = self.path
+        if self.query:
+            address += "?" + urlencode(self.query)
+        if self.fragment is not None:
+            address += "#" + quote(self.fragment, safe="")
+        return address
 
 
 class AddressRoute:
@@ -163,15 +172,7 @@ class AddressRoute:
         if parts.fragment:
             name = self.fragment
             assert name is not None
-            if "#" in parts.fragment or re.search(r"%(?![0-9a-fA-F]{2})", parts.fragment):
-                msg = "Invalid fragment encoding"
-                raise InvalidAddress(msg)
-            try:
-                fragment = unquote(parts.fragment, errors="strict")
-            except UnicodeDecodeError as error:
-                msg = "Invalid fragment encoding"
-                raise InvalidAddress(msg) from error
-            values[name] = self.converters[name].parse(fragment)
+            values[name] = self.converters[name].parse(parts.fragment)
         for name, value in parts.query.items():
             values[name] = self.converters[name].parse(value)
         return values
@@ -193,18 +194,15 @@ class AddressRoute:
         """Build an address, omitting default query values and absent fragments."""
         values = self.arguments(args, kwargs)
         path = "/" + self.pattern.build(**{name: values[name] for name in self.pattern.params})
-        query = urlencode(
-            [
-                (name, self.converters[name].build(values[name]))
-                for name in self.query
-                if values[name] != self.defaults[name]
-            ]
-        )
-        address = f"{path}?{query}" if query else path
+        query = {
+            name: self.converters[name].build(values[name])
+            for name in self.query
+            if values[name] != self.defaults[name]
+        }
+        fragment = None
         if self.fragment is not None and values[self.fragment] is not None:
             fragment = self.converters[self.fragment].build(values[self.fragment])
             if not fragment:
                 msg = "Fragment must not be empty"
                 raise InvalidAddress(msg)
-            address += "#" + quote(fragment, safe="")
-        return address
+        return AddressParts(path, query, fragment).format()

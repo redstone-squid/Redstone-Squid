@@ -107,3 +107,21 @@ def test_optional_path_parameter_hidden_by_alias_is_rejected() -> None:
 
     with pytest.raises(ValueError, match="Path parameters must be required"):
         AddressRoute("/builds/{build_id}", inspect.signature(destination), {"build_id": OptionalID})
+
+
+def test_query_and_fragment_keep_reserved_characters_as_data() -> None:
+    def destination(filter: Literal["a+b & c"] | None = None, tab: Literal["a#b"] | None = None) -> None:
+        pass
+
+    route = AddressRoute("/browse", inspect.signature(destination), get_type_hints(destination), fragment="tab")
+    address = route.build(filter="a+b & c", tab="a#b")
+    assert address == "/browse?filter=a%2Bb+%26+c#a%23b"
+    parts = AddressParts.parse(address)
+    assert parts.format() == address
+    assert route.decode(parts, {}) == {"filter": "a+b & c", "tab": "a#b"}
+
+
+@pytest.mark.parametrize("query", ["a=%FF", "a=%zz", "a=x&%61=y"])
+def test_query_requires_valid_encoding_and_unique_decoded_names(query: str) -> None:
+    with pytest.raises(InvalidAddress):
+        AddressParts.parse(f"/browse?{query}")
