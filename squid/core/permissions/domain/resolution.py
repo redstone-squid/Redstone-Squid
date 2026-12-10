@@ -372,8 +372,9 @@ def _ordering(rule: Rule) -> tuple[object, ...]:
     Allow/deny ties already agree on the verdict; stable ordering makes their
     explanation independent of database row order.
     """
-    negated_rank = tuple(-component for component in rule.rank()[1:])
-    negated_specificity = tuple(-component for component in rule.rank()[0])
+    rank = rule.rank()
+    negated_rank = tuple(-component for component in rank[1:])
+    negated_specificity = tuple(-component for component in rank[0])
     return (negated_specificity, *negated_rank, rule.source, rule.pattern.raw, int(rule.effect))
 
 
@@ -412,17 +413,17 @@ def resolve(
 
     candidates = [rule for rule in rules if _applicable(rule, resolved, subject, instant)]
 
-    forbidding = sorted((rule for rule in candidates if rule.effect is Effect.FORBID), key=_ordering)
-    if forbidding:
-        trace = tuple(TraceStep(rule, rule.rank(), decisive=index == 0) for index, rule in enumerate(forbidding))
-        return Decision(resolved.name, allowed=False, reason=Reason.FORBIDDEN, trace=trace)
-
     if not candidates:
         return Decision(
             resolved.name,
             allowed=resolved.default is Default.ALLOW,
             reason=Reason.DEFAULT,
         )
+
+    forbidding = sorted((rule for rule in candidates if rule.effect is Effect.FORBID), key=_ordering)
+    if forbidding:
+        trace = tuple(TraceStep(rule, rule.rank(), decisive=index == 0) for index, rule in enumerate(forbidding))
+        return Decision(resolved.name, allowed=False, reason=Reason.FORBIDDEN, trace=trace)
 
     ranked = [(rule.rank(), rule) for rule in sorted(candidates, key=_ordering)]
     winning_rank, winner = ranked[0]
