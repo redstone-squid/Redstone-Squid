@@ -151,6 +151,8 @@ def test_lists_and_details_cannot_be_null() -> None:
     for invalid in (
         {"showcase_tags": ["compact"]},
         {"versions": None},
+        {"compatibility": None},
+        {"compatibility": {"editions": [{"edition": "Java"}]}, "version_spec": "Bedrock"},
         {"showcase_tags": None},
         {"patterns": None},
         {"details": None},

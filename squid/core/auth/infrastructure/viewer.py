@@ -174,6 +174,8 @@ class PostgresViewerRepository:
                     for key in ("display_name", "description", "category", "width", "height", "depth", "version_spec")
                     if build.get(key) is not None
                 }
+                if declaration := build.get("release_declaration"):
+                    reviewed_facts["compatibility"] = declaration
             for key in ("doors", "entrances", "extenders"):
                 if reviewed.get(key):
                     reviewed_facts[key] = reviewed[key]

@@ -25,6 +25,7 @@ from squid.core.builds.application.tag_service import BuildTagService
 from squid.core.builds.domain import BuildCategory, BuildListFilters, BuildStatus, DoorSpec, ExtenderSpec, MediaLink
 from squid.core.builds.domain.compatibility import CompatibilityChoice, PendingVersionResults
 from squid.core.builds.domain.credits import Credit, CreditKind, CreditRole
+from squid.core.builds.domain.release_claims import BuildCompatibility, EditionClaims
 from squid.core.builds.errors import InvalidBuildError
 from squid.core.builds.form import SubmissionOrigin
 from squid.core.builds.infrastructure.compatibility import load_versions
@@ -361,6 +362,20 @@ async def test_submission_target_persists_only_the_exact_canonical_source_versio
     assert invalid_build.id is None
     async with migrated_session_factory() as session:
         assert await session.scalar(select(func.count()).select_from(Build)) == 1
+
+    submission = normalized_submission(account_id, uuid.uuid4(), "Java 1.21.0")
+    declared = BuildCompatibility((EditionClaims("Bedrock"),))
+    result = await _execute_submission(
+        target,
+        migrated_session_factory,
+        replace(submission, schema_revision=18, spec=replace(submission.spec, compatibility=declared)),
+    )
+    assert isinstance(result, FinalizedBuild)
+    persisted = await transact(repository, lambda uow: uow.builds.get(result.build_id))
+    assert persisted is not None
+    assert persisted.compatibility == declared
+    assert persisted.versions == []
+    assert persisted.effective_version_names == []
 
 
 async def test_concurrent_source_draft_writes_publish_and_materialize_one_submission_event(

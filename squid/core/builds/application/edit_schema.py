@@ -4,7 +4,9 @@ Every field is optional. An omitted field stays as it is and a supplied one repl
 build's value, so `document` returns only the supplied fields for `BuildState.edited`.
 """
 
-from pydantic import BaseModel, ConfigDict, Field
+from typing import Self
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from squid.core.builds.domain import Dimensions, DoorOrientationLiteral, MediaLink, ShowcaseTag
 from squid.core.builds.domain.credits import Credit
@@ -12,7 +14,7 @@ from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.domain.release_claims import BuildCompatibility
 from squid.core.builds.domain.spec import MAX_REPORTED_VOLUME, UNKNOWN_DIMENSIONS
 from squid.core.builds.domain.timing import TimingConvention
-from squid.core.errors import JSONValue
+from squid.core.errors import JSONValue, ValidationError
 
 
 class _Changes(BaseModel):
@@ -98,3 +100,14 @@ class BuildChanges(_Changes):
     server_command: str | None = None
     details: DoorChanges | ExtenderChanges | EntranceChanges = Field(default_factory=EntranceChanges)
     """Changes to the fields particular to the build's category. Omitted fields stay as they are."""
+
+    @model_validator(mode="after")
+    def validate_compatibility(self) -> Self:
+        if "compatibility" in self.model_fields_set:
+            if self.compatibility is None:
+                msg = "Select at least one Minecraft edition."
+                raise ValidationError(msg)
+            if self.model_fields_set & {"version_spec", "versions"}:
+                msg = "Send the compatibility declaration without the legacy version fields."
+                raise ValidationError(msg)
+        return self

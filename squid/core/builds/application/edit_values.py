@@ -9,6 +9,7 @@ from pydantic import ValidationError as PydanticValidationError
 
 from squid.core.builds.application.input import normalize_extender_orientation
 from squid.core.builds.domain import BuildSpec, ShowcaseTag, UnresolvedTags, read_showcase_tags
+from squid.core.builds.domain.release_claims import BuildCompatibility, EditionClaims
 from squid.core.builds.domain.tags import RESTRICTION_FIELDS
 from squid.core.builds.models import Build
 from squid.core.edits.domain import EditValues
@@ -105,7 +106,8 @@ class BuildState:
                 and spec.version_spec
                 and spec.version_spec.strip().casefold() in {"java", "bedrock"}
             ):
-                spec = replace(spec, versions=())
+                edition = "Bedrock" if spec.version_spec.strip().casefold() == "bedrock" else "Java"
+                spec = replace(spec, compatibility=BuildCompatibility((EditionClaims(edition),)), versions=())
         replaced = changes.keys() & {*RESTRICTION_FIELDS, "patterns"}
         if replaced and "unresolved" not in changes:
             # Saving resolves unresolved names again with the listed ones, which would bring a

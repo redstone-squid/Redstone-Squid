@@ -39,6 +39,13 @@ def test_omitted_fields_stay_and_supplied_nulls_clear() -> None:
     assert build.display_name is None
 
 
+def test_bare_edition_edit_replaces_previous_release_claims() -> None:
+    build = Door(version_spec="Java", versions=["Java 1.21.0"])
+    _edit(build, {"version_spec": "Bedrock"})
+    assert build.release_declaration == {"editions": [{"edition": "Bedrock", "claims": []}]}
+    assert build.versions == []
+
+
 def test_clearing_measurements_clears_their_approximation_flags() -> None:
     build = Door(
         width=4,
