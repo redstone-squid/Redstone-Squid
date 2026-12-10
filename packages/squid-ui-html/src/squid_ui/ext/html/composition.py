@@ -49,7 +49,7 @@ from squid_ui.planning.realizations import (
     TimeRealization,
     record_text,
 )
-from squid_ui.planning.resources import EMPTY_COST, ResourceCost
+from squid_ui.planning.resources import ResourceCost
 from squid_ui.target_types import Axis
 
 _INLINE = frozenset(
@@ -105,9 +105,7 @@ class HtmlCompositionRules[RenderTargetT]:
         self, candidate: CandidateComposition[RenderTargetT, Realization], context: PlanningContext
     ) -> Evaluation[Asset, scene.HtmlBody]:
         texts: list[str] = []
-        uses: list[SharedUse[Asset]] = [
-            SharedUse(ResourceIdentity("attachment", asset.key), asset, EMPTY_COST) for asset in context.assets
-        ]
+        uses: list[SharedUse[Asset]] = [SharedUse.attachment(asset) for asset in context.assets]
         violations: list[CandidateViolation] = []
         effects: list[FidelityEffect] = []
         interactions: set[SemanticRef] = set()
@@ -484,7 +482,7 @@ class HtmlCompositionRules[RenderTargetT]:
                 case ImageRealization() as media:
                     asset = media.source if isinstance(media.source, Asset) else None
                     if asset is not None:
-                        uses.append(SharedUse(ResourceIdentity("attachment", asset.key), asset, EMPTY_COST))
+                        uses.append(SharedUse.attachment(asset))
                     return (
                         scene.HtmlElement(
                             scene.HtmlTag.IMG,
@@ -505,7 +503,7 @@ class HtmlCompositionRules[RenderTargetT]:
                     )
                 case DownloadRealization() as download:
                     asset = download.asset
-                    uses.append(SharedUse(ResourceIdentity("attachment", asset.key), asset, EMPTY_COST))
+                    uses.append(SharedUse.attachment(asset))
                     label = download.label or (tree.literal(asset.name),)
                     link = scene.HtmlElement(
                         scene.HtmlTag.A,

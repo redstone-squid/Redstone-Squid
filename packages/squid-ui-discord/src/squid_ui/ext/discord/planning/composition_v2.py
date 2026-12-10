@@ -424,8 +424,7 @@ class V2CompositionRules[RenderTargetT]:
         scopes: dict[OccurrenceId, ResourceCost] = {}
         scoped_resources: dict[OccurrenceId, frozenset[ResourceIdentity]] = {}
         uses: list[SharedUse[object]] = [
-            SharedUse(
-                ResourceIdentity("attachment", asset.key),
+            SharedUse.attachment(
                 asset,
                 ResourceCost({Axis.ATTACHMENTS: int(asset.url is None)}),
             )
@@ -672,8 +671,7 @@ class V2CompositionRules[RenderTargetT]:
                         violations.append(ConstraintViolation(identity, "file must match one declared asset"))
                     else:
                         uses.append(
-                            SharedUse(
-                                ResourceIdentity("attachment", node.asset_key),
+                            SharedUse.attachment(
                                 matches[0],
                                 ResourceCost({Axis.ATTACHMENTS: 1}),
                             )
@@ -714,8 +712,7 @@ class V2CompositionRules[RenderTargetT]:
                                 )
                             else:
                                 uses.append(
-                                    SharedUse(
-                                        ResourceIdentity("attachment", matches[0].key),
+                                    SharedUse.attachment(
                                         matches[0],
                                         ResourceCost({Axis.ATTACHMENTS: 1}),
                                     )
@@ -749,8 +746,7 @@ class V2CompositionRules[RenderTargetT]:
                     asset = media.source if isinstance(media.source, Asset) else None
                     if asset is not None:
                         uses.append(
-                            SharedUse(
-                                ResourceIdentity("attachment", asset.key),
+                            SharedUse.attachment(
                                 asset,
                                 ResourceCost({Axis.ATTACHMENTS: int(asset.url is None)}),
                             )
@@ -773,8 +769,7 @@ class V2CompositionRules[RenderTargetT]:
                 case DownloadRealization() as download:
                     components += 1
                     uses.append(
-                        SharedUse(
-                            ResourceIdentity("attachment", download.asset.key),
+                        SharedUse.attachment(
                             download.asset,
                             ResourceCost({Axis.ATTACHMENTS: int(download.asset.url is None)}),
                         )

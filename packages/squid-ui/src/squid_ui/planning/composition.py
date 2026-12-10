@@ -439,6 +439,11 @@ class SharedUse[ResourceT]:
     value: ResourceT
     cost: ResourceCost
 
+    @staticmethod
+    def attachment(asset: Asset, cost: ResourceCost = EMPTY_COST) -> SharedUse[Asset]:
+        """Declare a delivery asset and the capacity it consumes on this target."""
+        return SharedUse(ResourceIdentity("attachment", asset.key), asset, cost)
+
 
 class SharedResourceConflictError(LayoutInvariantError):
     """Two declarations cannot coexist in one visible resource scope."""

@@ -107,8 +107,7 @@ class ClassicCompositionRules[RenderTargetT]:
         embeds: list[scene.Embed] = []
         rows: list[scene.ClassicRow] = []
         uses = [
-            SharedUse(
-                ResourceIdentity("attachment", asset.key),
+            SharedUse.attachment(
                 asset,
                 ResourceCost({Axis.ATTACHMENTS: int(asset.url is None)}),
             )
@@ -219,8 +218,7 @@ class ClassicCompositionRules[RenderTargetT]:
                                 )
                             else:
                                 uses.append(
-                                    SharedUse(
-                                        ResourceIdentity("attachment", matches[0].key),
+                                    SharedUse.attachment(
                                         matches[0],
                                         ResourceCost({Axis.ATTACHMENTS: 1}),
                                     )
@@ -416,8 +414,7 @@ class ClassicCompositionRules[RenderTargetT]:
                     asset = image.source if isinstance(image.source, Asset) else None
                     if asset is not None:
                         uses.append(
-                            SharedUse(
-                                ResourceIdentity("attachment", asset.key),
+                            SharedUse.attachment(
                                 asset,
                                 ResourceCost({Axis.ATTACHMENTS: int(asset.url is None)}),
                             )
@@ -438,8 +435,7 @@ class ClassicCompositionRules[RenderTargetT]:
                     )
                 case DownloadRealization() as download:
                     uses.append(
-                        SharedUse(
-                            ResourceIdentity("attachment", download.asset.key),
+                        SharedUse.attachment(
                             download.asset,
                             ResourceCost({Axis.ATTACHMENTS: int(download.asset.url is None)}),
                         )

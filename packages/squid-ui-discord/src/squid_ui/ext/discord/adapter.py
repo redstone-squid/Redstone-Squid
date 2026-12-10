@@ -21,7 +21,7 @@ from squid_ui.ext.discord.planning.native_extensions import NativeComposition, N
 from squid_ui.ext.discord.primitives.nodes import RawItem
 from squid_ui.ext.discord.target_types import DiscordPy27Adapter, DiscordPyAdapter
 from squid_ui.interactions.forms import FormSpec
-from squid_ui.planning.composition import AtomicContract, PlanningContext, ResourceIdentity, SharedUse
+from squid_ui.planning.composition import AtomicContract, PlanningContext, SharedUse
 from squid_ui.planning.resources import ResourceCost
 from squid_ui.planning.target import (
     AdapterProfile,
@@ -92,10 +92,7 @@ class _DiscordItemExtension:
                         raise LayoutInvariantError(message)
                     asset = declared[name]
                     assets[asset.key] = asset
-        uses = tuple(
-            SharedUse(ResourceIdentity("attachment", asset.key), asset, ResourceCost({Axis.ATTACHMENTS: 1}))
-            for asset in assets.values()
-        )
+        uses = tuple(SharedUse.attachment(asset, ResourceCost({Axis.ATTACHMENTS: 1})) for asset in assets.values())
         return RawItem(
             lambda: item,
             text_cost=prepared.cost.get(Axis.DISPLAY_TEXT),

@@ -52,7 +52,7 @@ from squid_ui.planning.realizations import (
     TimeRealization,
     record_text,
 )
-from squid_ui.planning.resources import EMPTY_COST, ResourceCost, ResourceIdentity
+from squid_ui.planning.resources import ResourceCost
 from squid_ui.target_types import Capability
 
 # Slack's <!date> tokens nearest to each portable style.
@@ -151,7 +151,7 @@ class SlackCompositionRules[RenderTargetT, BodyT: scene.SlackBody]:
         texts: list[str] = []
         scopes: dict[OccurrenceId, ResourceCost] = {}
         violations: list[CandidateViolation] = []
-        uses = [SharedUse(ResourceIdentity("attachment", asset.key), asset, EMPTY_COST) for asset in context.assets]
+        uses = [SharedUse.attachment(asset) for asset in context.assets]
         effects: list[FidelityEffect] = []
         interactions: set[SemanticRef] = set()
         limits = self.surface.limits
@@ -458,9 +458,7 @@ class SlackCompositionRules[RenderTargetT, BodyT: scene.SlackBody]:
                     label = text(download.label or resolve_text(context.chrome.download, context.localization).nodes)
                     if download.spoiler:
                         violations.append(UnsupportedCapability(identity, "Slack download spoilers"))
-                    uses.append(
-                        SharedUse(ResourceIdentity("attachment", download.asset.key), download.asset, EMPTY_COST)
-                    )
+                    uses.append(SharedUse.attachment(download.asset))
                     emit(
                         scene.SlackActions(
                             (
