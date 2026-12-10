@@ -258,6 +258,24 @@ def test_modal_rejects_a_second_form_in_an_item() -> None:
         sl.planning.plan(document, target=MODAL)
 
 
+@pytest.mark.parametrize("nested_in", ["content", "candidate"])
+def test_modal_validates_selector_hidden_presentations(nested_in: str) -> None:
+    spec = forms.FormSpec("Edit", (forms.TextField("Name", "name"),))
+    extra = sl.form_trigger("Rename", spec, key="rename", on_submit=_submitted)
+    paragraph = sl.paragraph("Description")
+    variants = sl.presentations.alternatives(
+        sl.presentations.alternative(
+            extra if nested_in == "candidate" else paragraph, key="compact", fidelity=sl.presentations.equivalent()
+        ),
+        content=extra if nested_in == "content" else paragraph,
+        key="variants",
+    )
+    document = sl.Document((sl.form_trigger("Edit", spec, key="edit", on_submit=_submitted), variants))
+
+    with pytest.raises(sl.LayoutInvariantError, match="must be top-level"):
+        sl.planning.plan(document, target=MODAL)
+
+
 def test_block_reservation_and_strict_degradation() -> None:
     document = sl.stack(*(sl.paragraph(f"Block {index}").optional() for index in range(3)))
     result = sl.planning.plan(document, target=MESSAGE, reservation=ResourceCost({SlackAxis.BLOCKS: 49}))

@@ -45,7 +45,7 @@ def test_a_new_structural_node_must_declare_its_children() -> None:
 )
 def test_every_node_field_is_declared_in_structure(kind: type) -> None:
     structure: Structure = getattr(kind, "STRUCTURE", Structure())
-    declared = {*structure.layout, *(field for field, _ in structure.nested), *structure.query_fields}
+    declared = set(structure.child_fields())
     names = {field.name for field in fields(kind)}
     assert declared <= names, f"{kind.__name__} declares fields it does not have: {sorted(declared - names)}"
     annotations = {

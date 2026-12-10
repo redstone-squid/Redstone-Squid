@@ -35,7 +35,7 @@ def _scene_values(path: str, value: object) -> Iterator[tuple[str, object]]:
 
 
 def ui_children(node: object) -> Iterable[tuple[str, object]]:
-    """The query edges each class declares in `Structure`, including controls and authored alternatives.
+    """The query edges each class declares in `Structure`, in display order.
 
     Application records, callbacks, and state ownership objects are leaves. Custom trees
     can also supply their own adapter to index_tree.
@@ -43,12 +43,7 @@ def ui_children(node: object) -> Iterable[tuple[str, object]]:
     if isinstance(node, SceneNode):
         yield from scene_children(node)
         return
-    for name in Structure.of(node).query_fields:
-        value = getattr(node, name)
-        if isinstance(value, tuple | list):
-            yield from ((f"{name}.{index}", item) for index, item in enumerate(value))
-        elif value is not None:
-            yield name, value
+    yield from Structure.children(node, query_only=True)
 
 
 @dataclass(frozen=True, slots=True)

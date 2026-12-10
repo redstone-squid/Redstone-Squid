@@ -1,5 +1,6 @@
 """Dependency-leaf vocabulary shared by portable nodes, the planner, and target packages."""
 
+from collections.abc import Iterator
 from dataclasses import dataclass, fields, is_dataclass
 from enum import StrEnum
 from typing import ClassVar, Generic, TypeVar, override
@@ -113,9 +114,22 @@ class Structure:
     nested: tuple[tuple[str, str], ...] = ()
     query: tuple[str, ...] | None = None
 
-    @property
-    def query_fields(self) -> tuple[str, ...]:
-        return self.query if self.query is not None else (*self.layout, *(field for field, _ in self.nested))
+    def child_fields(self, *, query_only: bool = False) -> tuple[str, ...]:
+        """Names of declared child fields, optionally restricted to selector-visible edges."""
+        if query_only and self.query is not None:
+            return self.query
+        layout = (*self.layout, *(field for field, _ in self.nested))
+        return layout if self.query is None else tuple(dict.fromkeys((*self.query, *layout)))
+
+    @classmethod
+    def children(cls, node: object, *, query_only: bool = False) -> Iterator[tuple[str, object]]:
+        """Yield named edges, including selector-hidden presentations during validation."""
+        for name in cls.of(node).child_fields(query_only=query_only):
+            value = getattr(node, name)
+            if isinstance(value, tuple | list):
+                yield from ((f"{name}.{index}", item) for index, item in enumerate(value))
+            elif value is not None:
+                yield name, value
 
     @classmethod
     def of(cls, value: object) -> Structure:

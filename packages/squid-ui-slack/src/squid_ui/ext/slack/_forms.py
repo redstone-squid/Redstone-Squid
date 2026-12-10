@@ -12,11 +12,11 @@ from squid_ui.errors import LayoutInvariantError
 from squid_ui.ext.slack import scene
 from squid_ui.ext.slack.limits import SlackModalLimits
 from squid_ui.interactions import forms
-from squid_ui.selectors import ui_children
+from squid_ui.target_types import Structure
 
 
 def _nested_form(node: object) -> bool:
-    return isinstance(node, FormTrigger) or any(_nested_form(child) for _, child in ui_children(node))
+    return isinstance(node, FormTrigger) or any(_nested_form(child) for _, child in Structure.children(node))
 
 
 def modal_form(rendered: DocumentLike[Any]) -> FormTrigger:
