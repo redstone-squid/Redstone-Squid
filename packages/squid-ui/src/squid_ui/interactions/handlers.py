@@ -129,8 +129,11 @@ class _HandlerBinder:
 
         return self.cached(callback, resolve)
 
-    def composition[CompositionT: _HandlerComposition](self, value: CompositionT) -> CompositionT:
-        return self.cached(value, lambda: value._bind_handlers(self))
+    def composition[T](self, value: T) -> T:
+        """Bind framework-owned callbacks of any signature, preserving application callbacks."""
+        if isinstance(value, _HandlerComposition):
+            return self.cached(value, lambda: value._bind_handlers(self))
+        return value
 
     def _mapping[ValueT](self, values: Mapping[str, ValueT], bind: Callable[[ValueT], ValueT]) -> Mapping[str, ValueT]:
         def resolve() -> Mapping[str, ValueT]:

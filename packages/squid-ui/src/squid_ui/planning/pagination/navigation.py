@@ -33,12 +33,8 @@ class SeekPageSelection(_HandlerComposition):
 
     @override
     def _bind_handlers(self, binder: _HandlerBinder) -> Self:
-        # A component's own seek method needs no binding; a pager's commit may hold a
-        # frontend-specific on_change.
-        if isinstance(self.seek, _HandlerComposition):
-            seek = binder.composition(self.seek)
-            return replace(self, seek=seek) if seek is not self.seek else self
-        return self
+        seek = binder.composition(self.seek)
+        return replace(self, seek=seek) if seek is not self.seek else self
 
     async def __call__(self, event: ChoiceEvent) -> None:
         if event.selected:
@@ -51,10 +47,8 @@ class SubmitPageJump(_HandlerComposition):
 
     @override
     def _bind_handlers(self, binder: _HandlerBinder) -> Self:
-        if isinstance(self.seek, _HandlerComposition):
-            seek = binder.composition(self.seek)
-            return replace(self, seek=seek) if seek is not self.seek else self
-        return self
+        seek = binder.composition(self.seek)
+        return replace(self, seek=seek) if seek is not self.seek else self
 
     async def __call__(self, event: SubmitEvent) -> None:
         await self.seek(event, cast(int, event.values["page"]) - 1)
@@ -175,10 +169,8 @@ class SubmitFetchSize(_HandlerComposition):
 
     @override
     def _bind_handlers(self, binder: _HandlerBinder) -> Self:
-        if isinstance(self.change, _HandlerComposition):
-            change = binder.composition(self.change)
-            return replace(self, change=change) if change is not self.change else self
-        return self
+        change = binder.composition(self.change)
+        return replace(self, change=change) if change is not self.change else self
 
     async def __call__(self, event: SubmitEvent) -> None:
         await self.change(event, cast(int, event.values["fetch_size"]))
