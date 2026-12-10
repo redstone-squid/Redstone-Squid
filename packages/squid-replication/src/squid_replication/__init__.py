@@ -8,18 +8,20 @@ so undo can reverse one action without restoring the whole document to an old co
 """
 
 from squid_replication.backends.loro import LoroBackend
-from squid_replication.document import (
-    PreparedReplicationInverse,
-    Replica,
-    ReplicaClosedError,
+from squid_replication.containers import (
     ReplicatedCounter,
-    ReplicatedDocument,
     ReplicatedList,
     ReplicatedMap,
     ReplicatedMovableList,
     ReplicatedSet,
     ReplicatedText,
     ReplicatedTree,
+)
+from squid_replication.document import (
+    PreparedReplicationInverse,
+    Replica,
+    ReplicaClosedError,
+    ReplicatedDocument,
     ReplicationBackendIntegrityError,
     ReplicationChangeToken,
     ReplicationCorruptUpdateError,
