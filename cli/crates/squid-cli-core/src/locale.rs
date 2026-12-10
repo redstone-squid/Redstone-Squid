@@ -40,6 +40,12 @@ impl Locale {
     #[must_use]
     pub const fn message(self, key: MessageKey) -> &'static str {
         match (self, key) {
+            (Self::En, MessageKey::FormCompatibility) => {
+                "Enter Java or Bedrock. For both, separate editions with ;. Optional releases: Java 1.20.4, 1.21.0..1.21.2, !1.21.1; Bedrock 1.20.0+"
+            }
+            (Self::ZhCn, MessageKey::FormCompatibility) => {
+                "输入 Java 或 Bedrock，两个版本用 ; 分隔。可指定发布版本，例如 Java 1.20.4, 1.21.0..1.21.2, !1.21.1; Bedrock 1.20.0+"
+            }
             (Self::En, MessageKey::VersionLine) => {
                 "squid {version} ({target}; submission protocol {minimum}..={maximum})"
             }
@@ -536,6 +542,7 @@ pub enum MessageKey {
     FormRequiresWeb,
     SuggestedContinueOnWeb,
     FormInteractionRequired,
+    FormCompatibility,
     FormAnswerInvalid,
     FormEditingCancelled,
     FinalizationWaitTimedOut,

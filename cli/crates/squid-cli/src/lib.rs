@@ -44,8 +44,9 @@ use squid_cli_core::profile::{
     EditorPreference, Profile, ProfileConfig, ProfileError, ProfileName, ProfileStore,
 };
 use squid_cli_core::submission::{
-    DraftChangeRequest, DraftList, DraftSummary, FieldOperation, FieldOperationKind, FormManifest,
-    FormOptionSet, StoredDraft, SubmissionApi, SubmissionContractError, SubmissionFinalization,
+    ControlKind, DraftChangeRequest, DraftList, DraftSummary, FieldOperation, FieldOperationKind,
+    FormManifest, FormOptionSet, StoredDraft, SubmissionApi, SubmissionContractError,
+    SubmissionFinalization, compatibility_answer,
 };
 use squid_cli_core::terminal::sanitize_terminal_text;
 use squid_cli_core::transport::{
@@ -1222,19 +1223,28 @@ fn edit_draft_interactively(
     {
         if !field.is_visible(&draft.answers)
             || draft.answers.contains_key(&field.id)
-            || !field.default.is_null()
+            || (!field.default.is_null() && field.control != ControlKind::Compatibility)
         {
             continue;
         }
         let option_set = if let Some(source) = field.option_source.as_deref() {
+            let editions = draft
+                .answers
+                .get("compatibility")
+                .and_then(|v| v["editions"].as_array());
+            let edition = match editions.map(Vec::as_slice) {
+                Some([entry]) => entry["edition"].as_str(),
+                None => draft
+                    .answers
+                    .get("version_compatibility")
+                    .and_then(Value::as_str),
+                _ => None,
+            };
             let response = session.request(|client, token| {
                 SubmissionApi::new(client).form_options(
                     source,
                     &draft.category,
-                    draft
-                        .answers
-                        .get("version_compatibility")
-                        .and_then(|v| v.as_str()),
+                    edition,
                     Some(token),
                 )
             })?;
@@ -1243,7 +1253,7 @@ fn edit_draft_interactively(
         } else {
             None
         };
-        let adapted = match field.adapt(
+        let mut adapted = match field.adapt(
             option_set
                 .as_ref()
                 .map(|options| options.options.as_slice()),
@@ -1252,13 +1262,26 @@ fn edit_draft_interactively(
             Err(SubmissionContractError::UnsupportedControl) if !field.required => continue,
             Err(error) => return Err(submission_contract_failure(error).into()),
         };
+        if field.control == ControlKind::Compatibility {
+            adapted.field.description =
+                Some(locale.message(MessageKey::FormCompatibility).to_owned());
+        }
         let answer = loop {
-            let answer = read_form_answer(session.profile.editor, &adapted.field, locale)?;
-            if answer.as_ref().is_none_or(|answer| {
-                field.constraints.must_equal.is_null()
-                    || answer.to_json() == field.constraints.must_equal
-            }) {
-                break answer;
+            let input = read_form_answer(session.profile.editor, &adapted.field, locale)?;
+            let Some(answer) = input else { break None };
+            if field.control == ControlKind::Compatibility {
+                if let FormAnswer::Text(text) = &answer {
+                    let options = option_set
+                        .as_ref()
+                        .map_or(&[][..], |s| s.options.as_slice());
+                    if let Ok(value) = compatibility_answer(text, options) {
+                        break Some(value);
+                    }
+                }
+            } else if field.constraints.must_equal.is_null()
+                || answer.to_json() == field.constraints.must_equal
+            {
+                break Some(answer.to_json());
             }
             let mut stderr = io::stderr().lock();
             writeln!(stderr, "{}", locale.message(MessageKey::FormAnswerInvalid))?;
@@ -1269,7 +1292,7 @@ fn edit_draft_interactively(
                 draft.id,
                 field.id.clone(),
                 FieldOperationKind::Set,
-                Some(answer.to_json()),
+                Some(answer),
             )?;
             draft = updated;
             require_renderer_capabilities(session, &manifest, &draft.category, &draft.answers)?;

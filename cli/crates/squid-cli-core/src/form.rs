@@ -55,6 +55,17 @@ impl FormCode {
         Ok(Self(String::from(value)))
     }
 
+    /// Catalogue option values include edition-qualified labels such as "Java 1.20.4".
+    pub fn option(value: &str) -> Result<Self, FormError> {
+        if value.is_empty()
+            || value.len() > MAXIMUM_FIELD_CODE_BYTES
+            || !value.bytes().all(|b| b.is_ascii_graphic() || b == b' ')
+        {
+            return Err(FormError::InvalidCode);
+        }
+        Ok(Self(value.to_owned()))
+    }
+
     /// Validated identifier value.
     #[must_use]
     pub fn as_str(&self) -> &str {

@@ -59,6 +59,7 @@ pub enum ControlKind {
     Text,
     Number,
     Choice,
+    Compatibility,
     MultiChoice,
     Duration,
     Boolean,
@@ -75,9 +76,55 @@ pub enum ValueKind {
     Number,
     Boolean,
     StringList,
+    Compatibility,
     GameTicks,
     #[serde(other)]
     Unknown,
+}
+
+/// Parse the edition groups used by terminal and in-game commands.
+pub fn compatibility_answer(input: &str, options: &[FormOption]) -> Result<Value, FormError> {
+    let mut editions = Vec::new();
+    let mut seen = BTreeSet::new();
+    for group in input.split(';') {
+        let (edition, ranges) = group
+            .trim()
+            .split_once(char::is_whitespace)
+            .unwrap_or((group.trim(), ""));
+        let edition = match edition.to_ascii_lowercase().as_str() {
+            "java" => "Java",
+            "bedrock" => "Bedrock",
+            _ => return Err(FormError::InvalidAnswer),
+        };
+        if !seen.insert(edition) {
+            return Err(FormError::InvalidAnswer);
+        }
+        let mut claims = Vec::new();
+        if !ranges.trim().is_empty() {
+            for part in ranges.split(',').map(str::trim) {
+                let excluded = part.starts_with('!');
+                let range = part.strip_prefix('!').unwrap_or(part).trim();
+                let (kind, first, last) = if let Some((a, b)) = range.split_once("..") {
+                    ("between", a.trim(), Some(b.trim()))
+                } else if let Some(a) = range.strip_suffix('+') {
+                    ("from", a.trim(), None)
+                } else {
+                    ("exact", range, None)
+                };
+                for bound in std::iter::once(first).chain(last) {
+                    let qualified = format!("{edition} {bound}");
+                    if !options.iter().any(|o| o.value == qualified) {
+                        return Err(FormError::InvalidAnswer);
+                    }
+                }
+                claims.push(
+                    serde_json::json!({"kind":kind,"first":first,"last":last,"exclude":excluded}),
+                );
+            }
+        }
+        editions.push(serde_json::json!({"edition":edition,"claims":claims}));
+    }
+    Ok(serde_json::json!({"editions":editions}))
 }
 
 /// One inline or dynamically fetched stable choice.
@@ -280,7 +327,11 @@ impl FormFieldSchema {
                 .iter()
                 .map(|option| {
                     Ok(ChoiceOption {
-                        code: FormCode::parse(&option.value)?,
+                        code: if self.option_source.as_deref() == Some("approved_source_versions") {
+                            FormCode::option(&option.value)?
+                        } else {
+                            FormCode::parse(&option.value)?
+                        },
                         label: option.label.clone(),
                     })
                 })
@@ -289,6 +340,10 @@ impl FormFieldSchema {
         let minimum = integer_constraint(self.constraints.minimum.as_ref())?;
         let maximum = integer_constraint(self.constraints.maximum.as_ref())?;
         let control = match (self.control, self.value_kind, self.repeatable) {
+            (ControlKind::Compatibility, ValueKind::Compatibility, false) => FormControl::Text {
+                minimum_characters: Some(1),
+                maximum_characters: Some(4000),
+            },
             (ControlKind::Text, ValueKind::String, false) => FormControl::Text {
                 minimum_characters: self.constraints.min_length,
                 maximum_characters: self.constraints.max_length,
@@ -687,6 +742,28 @@ mod tests {
 
     use super::{FormManifest, FormOption, SubmissionContractError};
     use crate::form::{FormControl, RendererCapabilities};
+
+    #[test]
+    fn compatibility_accepts_bare_editions_and_checks_release_bounds() -> Result<(), Box<dyn Error>>
+    {
+        let releases = ["1.20.0", "1.20.4", "1.21.0"].map(|v| FormOption {
+            value: format!("Java {v}"),
+            label: v.to_owned(),
+        });
+        let value =
+            super::compatibility_answer("Java 1.20.0..1.20.4, !1.21.0+; Bedrock", &releases)?;
+        assert_eq!(
+            value["editions"][1],
+            json!({"edition":"Bedrock","claims":[]})
+        );
+        assert_eq!(
+            value["editions"][0]["claims"][1],
+            json!({"kind":"from","first":"1.21.0","last":null,"exclude":true})
+        );
+        assert!(super::compatibility_answer("Bedrock 1.20.4", &releases).is_err());
+        assert!(super::compatibility_answer("Bedrock; Bedrock", &releases).is_err());
+        Ok(())
+    }
 
     fn manifest() -> Result<FormManifest, serde_json::Error> {
         serde_json::from_value(json!({
