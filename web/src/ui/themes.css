@@ -38,6 +38,7 @@
   --discord-hover: light-dark(oklch(49.67% 0.176 273.91), oklch(49.67% 0.176 273.91));
   --on-discord: oklch(100% 0 0);
   --highlight: light-dark(oklch(92% 0.11 95), oklch(48% 0.09 90));
+  --favourite: light-dark(oklch(78% 0.16 80), oklch(85% 0.16 90));
   --focus: light-dark(oklch(49.52% 0.1691 261.27), oklch(79.81% 0.1014 263.22));
   --overlay: oklch(23.03% 0.0195 166.98 / 0.702);
   --pressed: oklch(19.79% 0.0198 144.78 / 0.2);

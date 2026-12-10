@@ -62,14 +62,16 @@
    * start icon for a spinner, and announces `pendingLabel`. A disabled link renders without
    * an `href`. `iconOnly` hides the text and requires `label`, which becomes its name.
    * `externalLabel` marks a link to another site as `Link` does, with the external icon as
-   * the end icon unless `iconEnd` is given. `badge` is a short count on the top end corner,
-   * such as unread notifications; it is hidden from assistive technology, so say it in `label`.
+   * the end icon unless `iconEnd` is given. `iconClass` styles the start icon, such as filling
+   * it. `badge` is a short count on the top end corner, such as unread notifications; it is
+   * hidden from assistive technology, so say it in `label`.
    */
   type Props = ButtonVariants &
     Omit<HTMLButtonAttributes, "children"> &
     Omit<HTMLAnchorAttributes, keyof HTMLButtonAttributes | "children"> & {
       href?: string;
       icon?: LucideIcon;
+      iconClass?: string;
       iconEnd?: LucideIcon;
       iconOnly?: boolean;
       label?: string;
@@ -85,6 +87,7 @@
     variant,
     size = "md",
     icon: StartIcon,
+    iconClass: startIconClass,
     iconEnd,
     iconOnly = false,
     label,
@@ -108,7 +111,7 @@
       className: cn(fullWidth && "w-full", className),
     }),
   );
-  const iconClass = $derived(
+  const iconSize = $derived(
     size === "xs" ? "size-3.5" : size === "sm" ? "size-4" : "size-[1.125rem]",
   );
   const externalNote = $derived(
@@ -120,10 +123,10 @@
 
 {#snippet content()}
   {#if pending}<Spinner />{:else if StartIcon}<StartIcon
-      class={cn("shrink-0", iconClass)}
+      class={cn("shrink-0", iconSize, startIconClass)}
       aria-hidden="true"
     />{/if}{#if !iconOnly}{@render children?.()}{/if}{#if EndIcon}<EndIcon
-      class={cn("shrink-0", iconClass)}
+      class={cn("shrink-0", iconSize)}
       aria-hidden="true"
     />{/if}{#if externalNote !== undefined && !iconOnly}<VisuallyHidden
       >{externalNote}</VisuallyHidden

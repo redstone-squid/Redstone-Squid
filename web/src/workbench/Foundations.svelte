@@ -23,6 +23,7 @@
     danger: "bg-danger",
     "danger-soft": "bg-danger-soft",
     highlight: "bg-highlight",
+    favourite: "bg-favourite",
     focus: "bg-focus",
     "chart-1": "bg-chart-1",
     "chart-2": "bg-chart-2",

@@ -314,6 +314,7 @@
               name="favourite"
               value={favourite === true ? "remove" : "add"}
               icon={Star}
+              iconClass={favourite === true ? "fill-favourite text-favourite" : undefined}
             >
               {favourite === true ? m.favouritesAdded() : m.favouritesAdd()}
             </Button>
