@@ -3,8 +3,10 @@
 import importlib
 import importlib.abc
 import importlib.machinery
+import subprocess
 import sys
 from collections.abc import Sequence
+from pathlib import Path
 from typing import override
 
 
@@ -32,3 +34,14 @@ def _isolated_import(imports: Sequence[str], *blocked: str) -> None:
         module for module in sys.modules if any(module == name or module.startswith(f"{name}.") for name in blocked)
     }
     assert not leaked, f"{list(imports)} pulled in {sorted(leaked)}"
+
+
+def assert_imports_without(imports: str | Sequence[str], *blocked: str) -> None:
+    """Import modules in a fresh interpreter with the named packages blocked."""
+    names = (imports,) if isinstance(imports, str) else tuple(imports)
+    subprocess.run([sys.executable, str(Path(__file__)), str(len(names)), *names, *blocked], check=True)
+
+
+if __name__ == "__main__":
+    end = 2 + int(sys.argv[1])
+    _isolated_import(sys.argv[2:end], *sys.argv[end:])
