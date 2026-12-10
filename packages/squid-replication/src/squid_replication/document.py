@@ -7,7 +7,7 @@ import weakref
 from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any, Literal
+from typing import Any, Literal, override
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
@@ -169,6 +169,7 @@ class ReplicationChangeToken(RetainsHistory):
         participant = document._participant()
         participant.branch.stage_inverse(inverse.payload)
 
+    @override
     def retain(self) -> ReplicationHistoryLease:
         """Retain the backend history needed by this token until the returned lease releases it."""
         document = self.document()
@@ -186,6 +187,7 @@ class ReplicationHistoryLease(HistoryLease):
     document: weakref.ReferenceType[ReplicatedDocument]
     retention: object | None
 
+    @override
     def release(self) -> None:
         """Release this token's compaction boundary; repeated calls do nothing."""
         retention = self.retention
