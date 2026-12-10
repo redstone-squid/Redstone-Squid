@@ -13,7 +13,7 @@ from squid_ui.palette import DEFAULT_PALETTE, Palette
 from squid_ui.planning.allocation_policy import RegionPolicy
 from squid_ui.planning.composition import CertificateScope, OccurrenceId, TargetRules
 from squid_ui.planning.identity import FingerprintCache
-from squid_ui.planning.pagination.navigation import PlannedNav
+from squid_ui.planning.pagination.navigation import NavFactory
 from squid_ui.planning.resources import EMPTY_COST, ResourceCost
 from squid_ui.planning.target import PlanningTarget
 from squid_ui.presentation_state import PresentationState
@@ -113,7 +113,7 @@ class StaticPlanOptions(TypedDict, total=False):
     localization: Localization
     palette: Palette
     strict: bool
-    nav: PlannedNav | None
+    nav: NavFactory | None
     reservation: ResourceCost
     inspect_layout: bool
     composition: CompositionOptions | None
@@ -153,7 +153,7 @@ class PlanRequest[BodyT: scene.Body, RenderTargetT, AdapterT]:
     """Reject omissions and shortenings, unlike `strict`, which rejects every fidelity effect."""
     reservation: ResourceCost = EMPTY_COST
     positions: Mapping[str, PagePosition] | None = None
-    nav: PlannedNav | None = None
+    nav: NavFactory | None = None
     session: PresentationState | None = None
     composition: Composition[RenderTargetT, BodyT] | None = None
     mount: bool | None = None
@@ -179,7 +179,7 @@ class PlanRequest[BodyT: scene.Body, RenderTargetT, AdapterT]:
         object.__setattr__(self, "mounted", self.composition is None if self.mount is None else self.mount)
 
     @property
-    def navigation(self) -> PlannedNav | None:
+    def navigation(self) -> NavFactory | None:
         """The requested navigation, or a mounted view's dialect default."""
         if self.nav is None and self.mounted:
             return self.target.dialect.navigation

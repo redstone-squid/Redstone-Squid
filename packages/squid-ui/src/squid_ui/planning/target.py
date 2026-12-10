@@ -21,7 +21,7 @@ if TYPE_CHECKING:
     from squid_ui.interactions.forms import FormSpec
     from squid_ui.planning.composition import TargetRules
     from squid_ui.planning.composition_input import InputPreparation
-    from squid_ui.planning.pagination.navigation import PlannedNav
+    from squid_ui.planning.pagination.navigation import NavFactory
     from squid_ui.planning.result import PlanResult
     from squid_ui.target_types import Renderable
 
@@ -147,7 +147,7 @@ class TargetDialect[LimitsT: TargetLimits, BodyT: scene.Body, RenderTargetT](Pro
     realizes_extensions: bool
 
     @property
-    def navigation(self) -> PlannedNav | None: ...
+    def navigation(self) -> NavFactory | None: ...
 
     def input_policy(self, limits: LimitsT) -> InputPolicy: ...
 

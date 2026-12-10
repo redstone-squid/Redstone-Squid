@@ -9,7 +9,7 @@ from squid_ui.planning.pagination.navigation import SEEK_OPTION_LIMIT, seek_page
 
 @pytest.mark.parametrize(
     ("page", "extent"),
-    [(0, 2), (0, 25), (12, 26), (0, 200), (137, 200), (199, 200), (500, 5000)],
+    [(0, 2), (0, 25), (12, 26), (0, 200), (137, 200), (199, 200), (500, 5000), (12, 2**64), (1, 10**400)],
 )
 def test_a_jump_select_always_fits_and_always_offers_the_visible_page(page: int, extent: int) -> None:
     pages = seek_pages(page, extent)

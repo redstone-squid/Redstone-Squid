@@ -35,7 +35,7 @@ from squid_ui.planning.composition_input import RootRegion
 from squid_ui.planning.interaction_handlers import PresentForm
 from squid_ui.planning.interaction_semantics import DisclosureToggle, ItemBack, NavigationChoice
 from squid_ui.planning.offers.choices import choice_select
-from squid_ui.planning.pagination.navigation import PlannedNav, default_nav
+from squid_ui.planning.pagination.navigation import NavFactory, default_nav
 from squid_ui.planning.realizations import (
     ActionsRealization,
     ControlRealization,
@@ -50,7 +50,7 @@ _FORM_CAPABILITIES = frozenset({Capability.FORMS_MODAL, Capability.FORMS_INLINE}
 
 @dataclass(frozen=True, slots=True)
 class _PaginationContent:
-    factory: PlannedNav | None
+    factory: NavFactory | None
     footer: Callable[[LayoutContext], TextLike] | None
     page_footer: Callable[[int, int], TextLike] | None = None
 

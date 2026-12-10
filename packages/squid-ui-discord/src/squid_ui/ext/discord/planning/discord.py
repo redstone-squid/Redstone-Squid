@@ -8,7 +8,7 @@ from squid_ui.ext.discord.planning.composition.classic import ClassicComposition
 from squid_ui.ext.discord.planning.composition.v2 import V2CompositionRules
 from squid_ui.ext.discord.planning.input import ClassicInput, V2Input
 from squid_ui.ext.discord.target_types import ClassicTarget, ComponentsV2Target, DiscordAdapter
-from squid_ui.planning.pagination.navigation import PlannedNav
+from squid_ui.planning.pagination.navigation import NavFactory
 from squid_ui.planning.target import AdapterProfile, InputPolicy, Target
 from squid_ui.target_types import Capability
 
@@ -38,7 +38,7 @@ class ClassicDialect:
     realizes_extensions = False
 
     @property
-    def navigation(self) -> PlannedNav | None:
+    def navigation(self) -> NavFactory | None:
         return None
 
     def input_policy(self, limits: ClassicLimits) -> InputPolicy:
@@ -77,7 +77,7 @@ class V2Dialect:
     realizes_extensions = True
 
     @property
-    def navigation(self) -> PlannedNav | None:
+    def navigation(self) -> NavFactory | None:
         return None
 
     def input_policy(self, limits: V2Limits) -> InputPolicy:

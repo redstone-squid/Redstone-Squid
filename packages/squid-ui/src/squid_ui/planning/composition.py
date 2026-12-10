@@ -23,7 +23,7 @@ from squid_ui.interactions import ActionBinding
 from squid_ui.interactions.forms import FormBinding
 from squid_ui.pages import FIRST_PAGE, PageOwnership, PagePosition
 from squid_ui.palette import DEFAULT_PALETTE, Palette
-from squid_ui.planning.pagination.navigation import PlannedNav
+from squid_ui.planning.pagination.navigation import NavFactory
 from squid_ui.planning.resources import EMPTY_COST, ResourceCost, TargetLimits
 from squid_ui.planning.resources import ResourceIdentity as ResourceIdentity
 from squid_ui.planning.semantic_correspondence import SourceScope, budget_floor
@@ -407,7 +407,7 @@ class PlanningContext:
     capabilities: frozenset[str] = frozenset()
     capacities: Mapping[Axis, int] = field(default_factory=dict)
     chrome: Chrome = DEFAULT_CHROME
-    navigation: PlannedNav | None = None
+    navigation: NavFactory | None = None
     mounted: bool = False
     assets: tuple[Asset, ...] = ()
     escape_text: Callable[[str], str] | None = None

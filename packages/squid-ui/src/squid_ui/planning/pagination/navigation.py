@@ -5,10 +5,6 @@ and available movements. `NavigationContext` adds handlers so a factory can buil
 buttons or a jump menu without knowing how the content is loaded. Page numbers
 are separate from cursor offsets: a source cursor may address items, not pages.
 
-A materialized pager is one whose content the planner already holds, such as a
-`.paged()` region or an option window. contextual chrome builds its controls during
-planning, and `PageCommit` sends each page turn to whoever owns the page: the
-presentation session, or the application through `Controlled.on_change`.
 """
 
 from collections.abc import Awaitable, Callable, Sequence
@@ -21,70 +17,12 @@ from squid_ui.authoring import semantic as sem
 from squid_ui.chrome import DEFAULT_CHROME, Chrome
 from squid_ui.content.text import TextLike
 from squid_ui.context_keys import ContextKey
-from squid_ui.interactions import ActionEvent, ActionMode, ChoiceEvent, PressEvent, SubmitEvent
+from squid_ui.interactions import ActionEvent, ActionMode, ChoiceEvent, SubmitEvent
 from squid_ui.interactions.forms import FormSpec, IntField
 from squid_ui.interactions.handlers import _HandlerBinder, _HandlerComposition
-from squid_ui.interactions.ownership import Controlled, Ownership, Uncontrolled, bind_ownership
-from squid_ui.layout import Fact, Known, PageCoordinate
-from squid_ui.pages import FIRST_PAGE, PageEvent, PageOwnership, PagePosition, RoutedPage
-from squid_ui.presentation_state import PresentationState
+from squid_ui.interactions.ownership import Controlled
 from squid_ui.sources import CountPrecision
 from squid_ui.target_types import Renderable
-
-MATERIALIZED_PREVIOUS_KEY = "__cursor_previous"
-MATERIALIZED_NEXT_KEY = "__cursor_next"
-MATERIALIZED_SEEK_KEY = "__cursor_seek"
-
-
-@dataclass(frozen=True, slots=True)
-class PageCommit(_HandlerComposition):
-    """Send a page turn on one materialized pager to whoever owns its page.
-
-    An uncontrolled page request is staged until delivery commits the display.
-    A controlled page goes to the application's `on_change`, which decides whether
-    to accept it.
-    """
-
-    owner: Ownership[int, PageEvent]
-    key: str
-    extent: int
-    session: PresentationState
-
-    @override
-    def _bind_handlers(self, binder: _HandlerBinder) -> Self:
-        owner = bind_ownership(self.owner, binder)
-        return replace(self, owner=owner) if owner is not self.owner else self
-
-    async def __call__(self, event: ActionEvent, page: int) -> None:
-        page = max(0, min(page, self.extent - 1))
-        match self.owner:
-            case Controlled(on_change=on_change):
-                await on_change(event.recast(PageEvent, page))
-            case Uncontrolled():
-                # No explicit acknowledgement: the frontend answers the press by editing the
-                # message in place, so a page turn costs one response instead of two.
-                self.session.request_cursor(self.key, PagePosition(page=page))
-                event.invalidate()
-
-
-@dataclass(frozen=True, slots=True)
-class TurnPage(_HandlerComposition):
-    """Move to a page fixed when the button was drawn.
-
-    Previous and Next step from the page on screen, not from the stored cursor, so a
-    press always means "the page next to the one the reader sees".
-    """
-
-    commit: PageCommit
-    page: int
-
-    @override
-    def _bind_handlers(self, binder: _HandlerBinder) -> Self:
-        commit = binder.composition(self.commit)
-        return replace(self, commit=commit) if commit is not self.commit else self
-
-    async def __call__(self, event: PressEvent) -> None:
-        await self.commit(event, self.page)
 
 
 @dataclass(frozen=True, slots=True)
@@ -200,8 +138,6 @@ class NavigationContext:
 type NavNode = Renderable[Any]
 """Portable or target-owned navigation supplied by a host."""
 type NavFactory = Callable[[NavigationContext], Sequence[NavNode]]
-type PlannedNav = Callable[[NavigationContext], Sequence[NavNode]]
-"""A navigation factory used during planning, which may also return V2 structures."""
 
 NAV_FACTORY_CONTEXT = ContextKey[NavFactory]("nav_factory")
 
@@ -268,66 +204,7 @@ def fetch_size_form(fetch_size: int, *, maximum: int | None = None, chrome: Chro
     )
 
 
-def materialized_navigation(
-    key: str,
-    position: PagePosition,
-    extent: int,
-    selection: PageCoordinate | None,
-    count: Fact[int],
-    chrome: Chrome,
-    session: PresentationState,
-    owner: PageOwnership = FIRST_PAGE,
-    *,
-    route_prefix: str | None = None,
-) -> NavigationContext:
-    """Bind legal destinations while exposing only established ordinal/count facts."""
-    page = position.page
-    state = NavigationState(
-        key=key,
-        has_previous=page > 0,
-        has_next=page < extent - 1,
-        backward=True,
-        previous_label=chrome.previous,
-        next_label=chrome.next,
-        previous_key=f"{MATERIALIZED_PREVIOUS_KEY}.{key}",
-        next_key=f"{MATERIALIZED_NEXT_KEY}.{key}",
-        index=selection.index.value if selection is not None and isinstance(selection.index, Known) else None,
-        extent=count.value if isinstance(count, Known) else None,
-        seek_key=f"{MATERIALIZED_SEEK_KEY}.{key}",
-        seek_label=chrome.jump_to_page,
-        page_option=chrome.page_option,
-    )
-    seekable = state.index is not None and state.extent is not None
-    if route_prefix is not None:
-        return NavigationContext(
-            state,
-            f"{route_prefix}.{max(0, page - 1)}",
-            f"{route_prefix}.{min(extent - 1, page + 1)}",
-            chrome=chrome,
-        )
-    if isinstance(owner, RoutedPage):
-        return NavigationContext(
-            state,
-            owner.route(max(0, page - 1)),
-            owner.route(min(extent - 1, page + 1)),
-            owner.seek_route() if seekable and owner.seek_route is not None else None,
-            owner.jump_route(page, extent) if seekable and owner.jump_route is not None else None,
-            chrome=chrome,
-        )
-    commit = PageCommit(owner, key, extent, session)
-    return NavigationContext(
-        state,
-        TurnPage(commit, page - 1),
-        TurnPage(commit, page + 1),
-        commit if seekable else None,
-        chrome=chrome,
-    )
-
-
 __all__ = [
-    "MATERIALIZED_NEXT_KEY",
-    "MATERIALIZED_PREVIOUS_KEY",
-    "MATERIALIZED_SEEK_KEY",
     "NAV_FACTORY_CONTEXT",
     "SEEK_OPTION_LIMIT",
     "NavFactory",
@@ -335,15 +212,11 @@ __all__ = [
     "NavigationContext",
     "NavigationState",
     "NavigationUnit",
-    "PageCommit",
-    "PlannedNav",
     "SeekPageSelection",
     "SubmitPageJump",
-    "TurnPage",
     "default_nav",
     "fetch_size_button",
     "fetch_size_form",
-    "materialized_navigation",
     "page_jump_form",
     "page_jump_nav",
     "page_select_nav",
@@ -421,12 +294,12 @@ def seek_pages(page: int, extent: int) -> list[int]:
     if extent <= SEEK_OPTION_LIMIT:
         return list(range(extent))
     # Spread jump choices across the whole range so distant pages remain accessible.
-    step = (extent - 1) / (SEEK_OPTION_LIMIT - 1)
-    ladder = {round(index * step) for index in range(SEEK_OPTION_LIMIT)}
+    intervals = SEEK_OPTION_LIMIT - 1
+    ladder = {(index * (extent - 1) + intervals // 2) // intervals for index in range(SEEK_OPTION_LIMIT)}
     if page not in ladder:
         # Trade the nearest rung for the visible page, so the menu can show it as selected
         # without growing past the option limit. The ends stay: they are the whole range.
-        ladder.discard(min(ladder - {0, extent - 1}, key=lambda rung: abs(rung - page)))
+        ladder.discard(min(ladder - {0, extent - 1}, key=lambda rung: (abs(rung - page), rung)))
         ladder.add(page)
     return sorted(ladder)
 

@@ -17,10 +17,12 @@ from squid_ui.authoring.semantic import Action, Choices, FormTrigger, List
 from squid_ui.ext.discord import Everyone, MessageRoot
 from squid_ui.ext.discord.target_types import DiscordTarget
 from squid_ui.ext.discord.testing import commit_render, interaction_harness
-from squid_ui.planning.pagination.navigation import (
+from squid_ui.planning.pagination.materialized import (
     MATERIALIZED_NEXT_KEY,
     MATERIALIZED_PREVIOUS_KEY,
     MATERIALIZED_SEEK_KEY,
+)
+from squid_ui.planning.pagination.navigation import (
     page_select_nav,
 )
 from squid_ui.profiling import ActionStatus, MemoryProfiler, OperationKind

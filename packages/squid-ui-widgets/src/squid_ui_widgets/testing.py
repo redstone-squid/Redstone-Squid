@@ -30,7 +30,7 @@ from squid_ui.authoring.semantic import (
 from squid_ui.chrome import DEFAULT_CHROME, Chrome
 from squid_ui.planning import PlanResult, Target, plan
 from squid_ui.planning.identity import has_routed_page
-from squid_ui.planning.pagination.navigation import PlannedNav, default_nav
+from squid_ui.planning.pagination.navigation import NavFactory, default_nav
 from squid_ui.scene.model import RoutedSceneNode, SceneNode
 from squid_ui.target_types import RenderTarget
 from squid_ui_widgets.drivers import (
@@ -222,7 +222,7 @@ def routed[StateT, RenderTargetT: RenderTarget, ContextT = object](
     *,
     chrome: Chrome = DEFAULT_CHROME,
     target: Target[Any, Any, Any, Any] | None = None,
-    nav: PlannedNav = default_nav,
+    nav: NavFactory = default_nav,
 ) -> RoutedRender[StateT, RenderTargetT, ContextT]: ...
 
 
@@ -233,7 +233,7 @@ def routed[StateT, RenderTargetT: RenderTarget, ContextT = object](
     *,
     chrome: Chrome = DEFAULT_CHROME,
     target: Target[Any, Any, Any, Any] | None = None,
-    nav: PlannedNav = default_nav,
+    nav: NavFactory = default_nav,
 ) -> RoutedRender[StateT, RenderTargetT, ContextT]: ...
 
 
@@ -243,7 +243,7 @@ def routed[StateT, RenderTargetT: RenderTarget, ContextT = object](
     *,
     chrome: Chrome = DEFAULT_CHROME,
     target: Target[Any, Any, Any, Any] | None = None,
-    nav: PlannedNav = default_nav,
+    nav: NavFactory = default_nav,
 ) -> RoutedRender[StateT, RenderTargetT, ContextT]:
     """Record routes, planning when a target is supplied or the tree has routed pagination.
 

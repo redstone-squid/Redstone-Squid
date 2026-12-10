@@ -43,7 +43,7 @@ from squid_ui.planning.identity import (
     planning_fingerprints,
     stable_fingerprint,
 )
-from squid_ui.planning.pagination.navigation import PlannedNav
+from squid_ui.planning.pagination.navigation import NavFactory
 from squid_ui.planning.request import (
     DEFAULT_SEARCH_BUDGET,
     AutomaticComposition,
@@ -77,7 +77,7 @@ def plan[RenderTargetT, AdapterT, BodyT: scene.Body](
     strict: bool = False,
     reservation: ResourceCost = EMPTY_COST,
     positions: Mapping[str, PagePosition] | None = None,
-    nav: PlannedNav | None = None,
+    nav: NavFactory | None = None,
     session: PresentationState | None = None,
     cache: PartitionHintCache | None = None,
     snapshot: ExactPlanCache[BodyT] | None = None,

@@ -15,7 +15,8 @@ from squid_ui.planning import CompositionOptions, OccurrenceId, plan
 from squid_ui.planning.caches import PartitionHintCache
 from squid_ui.planning.composition import CertificateScope
 from squid_ui.planning.identity import stable_fingerprint
-from squid_ui.planning.pagination.navigation import TurnPage, default_nav
+from squid_ui.planning.pagination.materialized import TurnPage
+from squid_ui.planning.pagination.navigation import default_nav
 from squid_ui.planning.result import PlanReuse
 from squid_ui.planning.target import AdapterProfile
 from squid_ui.presentation_state import PresentationState

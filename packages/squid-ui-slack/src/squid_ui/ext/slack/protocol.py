@@ -33,7 +33,7 @@ from squid_ui.ext.slack.limits import (
 )
 from squid_ui.ext.slack.surfaces import HomeSurface, MessageSurface, ModalSurface
 from squid_ui.ext.slack.target_types import SlackAdapter, SlackHomeTarget, SlackMessageTarget, SlackModalTarget
-from squid_ui.planning.pagination.navigation import PlannedNav, default_nav
+from squid_ui.planning.pagination.navigation import NavFactory, default_nav
 from squid_ui.planning.target import AdapterProfile, InputPolicy, Target
 from squid_ui.target_types import Capability
 
@@ -65,7 +65,7 @@ class SlackMessageDialect:
     realizes_extensions = False
 
     @property
-    def navigation(self) -> PlannedNav | None:
+    def navigation(self) -> NavFactory | None:
         return default_nav
 
     def input_policy(self, limits: SlackMessageLimits) -> InputPolicy:
@@ -89,7 +89,7 @@ class SlackModalDialect:
     realizes_extensions = False
 
     @property
-    def navigation(self) -> PlannedNav | None:
+    def navigation(self) -> NavFactory | None:
         return None
 
     def input_policy(self, limits: SlackModalLimits) -> InputPolicy:
@@ -115,7 +115,7 @@ class SlackHomeDialect:
     realizes_extensions = False
 
     @property
-    def navigation(self) -> PlannedNav | None:
+    def navigation(self) -> NavFactory | None:
         return default_nav
 
     def input_policy(self, limits: SlackHomeLimits) -> InputPolicy:

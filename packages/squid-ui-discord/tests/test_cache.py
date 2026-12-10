@@ -41,7 +41,8 @@ from squid_ui.planning import CompositionOptions, ExactPlanCache, PartitionHintC
 from squid_ui.planning.composition import CertificateScope
 from squid_ui.planning.errors import CompositionInfeasibleError
 from squid_ui.planning.interaction_handlers import SelectDestination
-from squid_ui.planning.pagination.navigation import TurnPage, default_nav
+from squid_ui.planning.pagination.materialized import TurnPage
+from squid_ui.planning.pagination.navigation import default_nav
 from squid_ui.planning.result import PlanReuse
 from squid_ui.runtime import PresentationState
 from tests.support.planning import retained_allocation

@@ -18,7 +18,8 @@ from squid_ui.interactions.ownership import Controlled, Uncontrolled
 from squid_ui.pages import PagePosition
 from squid_ui.planning import CompositionOptions, OccurrenceId, plan
 from squid_ui.planning.composition import CertificateScope
-from squid_ui.planning.pagination.navigation import TurnPage, default_nav, page_select_nav
+from squid_ui.planning.pagination.materialized import TurnPage
+from squid_ui.planning.pagination.navigation import default_nav, page_select_nav
 from squid_ui.planning.resources import TargetLimits
 from squid_ui.planning.target import AdapterProfile, Target
 from squid_ui.presentation_state import PresentationState

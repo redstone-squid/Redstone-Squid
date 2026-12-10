@@ -8,7 +8,7 @@ from squid_ui.authoring.semantic import DocumentLike
 from squid_ui.ext.html import scene
 from squid_ui.ext.html.composition import HtmlCompositionRules
 from squid_ui.ext.html.target_types import HtmlAdapter, HtmlAdapterCapability, HtmlTarget
-from squid_ui.planning.pagination.navigation import PlannedNav, page_select_nav
+from squid_ui.planning.pagination.navigation import NavFactory, page_select_nav
 from squid_ui.planning.target import AdapterProfile, InputPolicy, Target
 from squid_ui.target_types import Axis, Capability
 
@@ -56,7 +56,7 @@ class HtmlDialect:
     realizes_extensions = False
 
     @property
-    def navigation(self) -> PlannedNav | None:
+    def navigation(self) -> NavFactory | None:
         return page_select_nav
 
     def input_policy(self, limits: HtmlLimits) -> InputPolicy:

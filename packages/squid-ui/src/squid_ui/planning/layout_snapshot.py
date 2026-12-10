@@ -33,7 +33,7 @@ from squid_ui.planning.composition import (
     Placement,
     PlanningContext,
 )
-from squid_ui.planning.pagination.navigation import materialized_navigation
+from squid_ui.planning.pagination.materialized import materialized_navigation
 from squid_ui.planning.semantic_capture import ScopeReader, SemanticCapture
 from squid_ui.planning.semantic_index import semantic_graph
 from squid_ui.selectors import Match, Query, Selector
