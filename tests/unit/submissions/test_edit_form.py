@@ -11,9 +11,10 @@ SUBMISSION_ONLY = {
     "restriction_proposals",
     "pattern_proposals",
     "source_version",
+    "tested_server",
 }
-EDIT_ONLY = {"versions", "server_ip", "coordinates", "details_verified"}
-SHARED_LINKS = {"links"}
+EDIT_ONLY = {"server_ip", "coordinates", "details_verified"}
+SHARED_FIELDS = {"links", "compatibility"}
 
 
 def _field_ids(manifest: FormManifest, category: str) -> set[str]:
@@ -28,8 +29,8 @@ def test_each_projection_shows_only_its_own_fields() -> None:
         expected = SUBMISSION_ONLY if category in {"door", "extender"} else SUBMISSION_ONLY - {"pattern_proposals"}
         assert _field_ids(submission, category) >= expected
         assert not EDIT_ONLY & _field_ids(submission, category)
-        assert _field_ids(edit, category) >= EDIT_ONLY | SHARED_LINKS
-        assert _field_ids(submission, category) >= SHARED_LINKS
+        assert _field_ids(edit, category) >= EDIT_ONLY | SHARED_FIELDS
+        assert _field_ids(submission, category) >= SHARED_FIELDS
         assert not SUBMISSION_ONLY & _field_ids(edit, category)
 
 

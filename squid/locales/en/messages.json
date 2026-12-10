@@ -23047,7 +23047,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/drafts.py:335"
+      "squid/core/submissions/application/drafts.py:348"
     ]
   },
   "submissions-draft-change-duplicate-field": {
@@ -23095,7 +23095,7 @@
       }
     ],
     "locations": [
-      "squid/core/submissions/application/drafts.py:481"
+      "squid/core/submissions/application/drafts.py:494"
     ]
   },
   "submissions-draft-expiry-limit": {
@@ -23104,7 +23104,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/drafts.py:591"
+      "squid/core/submissions/application/drafts.py:604"
     ]
   },
   "submissions-draft-json-compatible": {
@@ -23196,7 +23196,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/drafts.py:377"
+      "squid/core/submissions/application/drafts.py:390"
     ]
   },
   "submissions-draft-staff-unconfigured": {
@@ -23687,7 +23687,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/drafts.py:415"
+      "squid/core/submissions/application/drafts.py:428"
     ]
   },
   "submissions-paper-may-retain": {
@@ -23696,7 +23696,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/drafts.py:128"
+      "squid/core/submissions/application/drafts.py:132"
     ]
   },
   "submissions-propose-animation-restrictions": {
@@ -23966,7 +23966,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/application/drafts.py:294"
+      "squid/core/submissions/application/drafts.py:298"
     ]
   },
   "submissions-submission-retain-sponsor": {

@@ -9,9 +9,12 @@ from uuid import UUID, uuid7
 from whenever import Instant
 
 from squid.core.actors import Actor
+from squid.core.builds.domain.compatibility import CompatibilityChoice
 from squid.core.builds.domain.credits import name_credits
 from squid.core.builds.domain.expansion import DoorParameterization
+from squid.core.builds.domain.release_claims import BuildCompatibility, EditionClaims, ReleaseClaim
 from squid.core.builds.form import IMPORT_PROVENANCE_REVISION, FormManifest, FormProgress, SubmissionOrigin
+from squid.core.builds.form.manifest import RELEASE_CLAIMS_REVISION
 from squid.core.errors import InvalidStateError, JSONValue, ValidationError
 from squid.core.i18n import tr
 from squid.core.messages.domain import MessageSnapshot
@@ -36,6 +39,7 @@ from squid.core.submissions.errors import (
 )
 from squid.core.unit_of_work import UnitOfWorkFactory
 from squid.core.validation import FieldErrorCode, SimpleIssue
+from squid.core.versions.domain import MinecraftVersion
 from squid_i18n import md_tr
 
 DEFAULT_DRAFT_RETENTION_DAYS = 7
@@ -310,6 +314,15 @@ class CheckedInFormRevisionMigration:
             answers["showcase_tags"] = [{"key": key} if isinstance(key, str) else key for key in keys]
         if source.revision < IMPORT_PROVENANCE_REVISION <= target.revision:
             answers.pop("ai_generated", None)
+        if target.revision == RELEASE_CLAIMS_REVISION and draft.edit_source is None:
+            value = answers.pop("version_compatibility", None)
+            if isinstance(value, str):
+                choice = CompatibilityChoice.parse(value)
+                release = MinecraftVersion.parse(choice.version)
+                claims = () if choice.server_only else (ReleaseClaim("exact", release.number),)
+                answers["compatibility"] = BuildCompatibility((EditionClaims(release.edition, claims),)).to_json()
+                if choice.server_key:
+                    answers["tested_server"] = choice.option_value
         removed_answers = answers.keys() & (source_fields - target_fields)
         if removed_answers:
             errors = tuple(

@@ -418,22 +418,27 @@ async def test_modal_sections_open_in_place_and_keep_the_overview() -> None:
     assert len(drafts.changes) == 1
 
 
-async def test_compatibility_prompt_saves_an_exact_release() -> None:
+async def test_compatibility_editor_can_remove_java_without_picking_a_bedrock_release() -> None:
     application, drafts = setup()
     editor = await open_editor(application, drafts)
-    async with stage(editor) as ui:
-        await ui.press("versions.edit")
-        (root,) = ui.root._lifetime.roots()
-        section = root.component
-        assert isinstance(section, SectionEditorScreen)
-        assert "Works in" in rendered_text(section)
-        with transaction() as tx:
-            await section._select_value(
-                "version_compatibility",
-                Mock(spec=sl.ChoiceEvent, transaction=tx, selected=("Java 1.21.0",)),
-                visible=("Java 1.21.0",),
-            )
-    assert drafts.current.snapshot.answers["version_compatibility"] == "Java 1.21.0"
+    child = SectionEditorScreen(editor.workspace, "versions")
+    async with stage(child) as ui:
+        await ui.select("editions", ["Bedrock"])
+        assert any("Bedrock · Release unknown" in text for text in ui.texts())
+    assert drafts.current.snapshot.answers["compatibility"] == {"editions": [{"edition": "Bedrock", "claims": []}]}
+
+
+async def test_compatibility_editor_adds_a_closed_release_range() -> None:
+    application, drafts = setup()
+    editor = await open_editor(application, drafts)
+    await editor.workspace.load_options(editor.workspace.fields)
+    child = SectionEditorScreen(editor.workspace, "versions")
+    async with stage(child) as ui:
+        modal = await ui.press_for_form("add_Java")
+        await modal.submit({"kind": ["between"], "first": "1.20.0", "last": "1.21.0", "exclude": ["include"]})
+        assert any("1.20.0" in text and "1.21.0" in text for text in ui.texts())
+        await ui.select("remove_Java_0", ["0"])
+    assert drafts.current.snapshot.answers["compatibility"] == {"editions": [{"edition": "Java", "claims": []}]}
 
 
 async def test_a_choice_in_an_editor_message_redraws_the_panel() -> None:

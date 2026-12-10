@@ -665,6 +665,24 @@ async def test_manifest_upgrade_to_revision_nine_turns_showcase_keys_into_tags()
 
 
 @pytest.mark.asyncio
+async def test_manifest_upgrade_preserves_server_only_evidence_without_declaring_a_release() -> None:
+    repository = FakeDraftRepository()
+    service = await _service_with_draft(repository)
+    draft = repository.drafts[DRAFT_ID]
+    choice = "server-only:workshop:Java 1.21.4"
+    repository.drafts[DRAFT_ID] = replace(
+        draft, snapshot=replace(draft.snapshot, schema_revision=17, answers={"version_compatibility": choice})
+    )
+
+    upgraded = await service(actor=UserActor(account_id=7)).upgrade_manifest(
+        DRAFT_ID, expected_revision=0, target_revision=18, locale="en"
+    )
+    assert upgraded.draft.snapshot.answers == {
+        "compatibility": {"editions": [{"edition": "Java", "claims": []}]},
+        "tested_server": choice,
+    }
+
+
 async def test_manifest_upgrade_failure_does_not_touch_the_draft() -> None:
     repository = FakeDraftRepository()
     service = partial(

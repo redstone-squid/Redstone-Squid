@@ -104,7 +104,7 @@ class ChoiceOptionResponse(StrictSchema):
     # Tag options use stable keys, but version options are names such as "Java 1.21.4".
     value: Annotated[str, Field(min_length=1, max_length=120)]
     label: str
-    edition: Edition | None = None
+    edition: Edition | None = Field(default=None, exclude_if=lambda value: value is None)
     value_type: OptionValueType | None
     """The value a showcase tag option takes with it; null when it takes none."""
 
