@@ -68,24 +68,25 @@ type NamedBuild = Pick<
   "catalogue_name" | "given_name" | "status" | "details_need_verification"
 >;
 
+/**
+ * A build's heading: the creator's name when it has one, else its catalogue name. `subtitle` is
+ * the catalogue name under a creator's name, for screens about builds; screens about a record
+ * already show the category and leave it out.
+ */
 export function buildLabelParts(build: NamedBuild, formal = false) {
-  const name = formal ? build.catalogue_name.formal.first_line : build.catalogue_name.inline;
+  const name =
+    build.given_name ??
+    (formal ? build.catalogue_name.formal.first_line : build.catalogue_name.inline);
   const title =
     build.status === "pending" || build.status === "rejected"
       ? m.buildReviewLabel({ status: buildStatusLabel(build.status), name })
       : name;
-  const author =
-    !formal && build.given_name != null && build.given_name !== "" && build.given_name !== name
-      ? build.given_name
-      : "";
-  return { title, author, needsVerification: build.details_need_verification === true };
+  const subtitle = build.given_name == null ? null : build.catalogue_name.inline;
+  return { title, subtitle, needsVerification: build.details_need_verification === true };
 }
 
 /** Text equivalent for selectors, image descriptions, and other string-only contexts. */
-export function buildName(build: NamedBuild): string {
-  const { title, author } = buildLabelParts(build);
-  return [title, author].filter(Boolean).join(" · ");
-}
+export const buildName = (build: NamedBuild): string => buildLabelParts(build).title;
 
 export const buildHref = (id: number): string => buildRoute({ id }).href();
 

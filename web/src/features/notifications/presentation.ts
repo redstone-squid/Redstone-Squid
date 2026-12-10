@@ -10,7 +10,7 @@ import * as m from "@/locales/messages.gen";
 import type { TimeText } from "@/ui/content/types";
 
 const buildText = (build: NotifiedBuildDetail): string =>
-  build.catalogue_name?.inline ?? m.submissionBuildNumber({ id: build.id });
+  build.given_name ?? build.catalogue_name?.inline ?? m.submissionBuildNumber({ id: build.id });
 
 // Records named before titles were stored carry only the label they had then.
 const recordsText = (records: NotifiedRecordDetail[]): string =>
@@ -31,12 +31,9 @@ export function notificationText({ payload }: InboxNotificationDetail): {
       return { title: m.notificationsBuildDenied(), description: buildText(payload.build) };
     }
     case "creator_build_confirmed": {
-      const author = payload.build.given_name;
+      // The notification names the build, not who posted it.
       return {
-        title:
-          author == null || author === ""
-            ? m.notificationsCreatorBuildUnnamed()
-            : m.notificationsCreatorBuild({ author }),
+        title: m.notificationsCreatorBuildUnnamed(),
         description: buildText(payload.build),
       };
     }

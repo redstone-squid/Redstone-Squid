@@ -81,6 +81,7 @@
                 <Link href={buildHref(holder.build_id)}>
                   {#if holder.catalogue_name}<BuildLabel
                       build={{ ...holder, catalogue_name: holder.catalogue_name }}
+                      subtitle={false}
                     />{:else}{m.submissionBuildNumber({ id: holder.build_id })}{/if}
                 </Link>
               </Text>

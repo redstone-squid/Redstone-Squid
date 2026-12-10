@@ -17328,21 +17328,6 @@ export function notificationsBuildDenied(locale: Locale = getLocale()): string {
   }
 }
 
-/** { $author } posted a new build */
-export function notificationsCreatorBuild(
-  args: { author: string | number },
-  locale: Locale = getLocale(),
-): string {
-  switch (locale) {
-    case "en":
-      return formatValue(locale, args.author) + " posted a new build";
-    case "zh-CN":
-      return formatValue(locale, args.author) + " 发布了新作品";
-    case "en-XA":
-      return "[" + formatValue(locale, args.author) + " þöšţéđ å ñéŵ ƀûîļđ" + "········]";
-  }
-}
-
 /** A creator you follow posted a new build */
 export function notificationsCreatorBuildUnnamed(locale: Locale = getLocale()): string {
   switch (locale) {

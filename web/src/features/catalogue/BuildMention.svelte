@@ -9,7 +9,8 @@
 
   /**
    * A build named by its thumbnail and linked title, wherever a build is referred to rather
-   * than shown: a record's holder, a history period, a record preview. `inline` sits in a line of
+   * than shown: a record's holder, a history period, a record preview. The record around it
+   * already names the category, so only the build's heading shows. `inline` sits in a line of
    * text; `block` adds the creators underneath, for a holder under a record card.
    */
   type Props = { build: BuildIdentity; layout?: "inline" | "block"; showThumbnail?: boolean };
@@ -28,7 +29,9 @@
   <!-- A flex column, not a grid: a grid of truncated text beside the square thumbnail sends
        Chromium's intrinsic sizing into minutes of layout at narrow widths. -->
   <span class="flex min-w-0 flex-col">
-    <Link href={buildHref(build.id)} variant="standalone"><BuildLabel {build} /></Link>
+    <Link href={buildHref(build.id)} variant="standalone"
+      ><BuildLabel {build} subtitle={false} /></Link
+    >
     {#if layout === "block" && build.creators?.length}
       <CreatorLinks as="span" size="xs" creators={build.creators} />
     {/if}

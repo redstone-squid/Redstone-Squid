@@ -2037,7 +2037,6 @@ notifications-inbox-off = 你的收件箱已关闭，新通知不会出现在这
 notifications-inbox-turn-on = 开启收件箱
 notifications-build-confirmed = 你的作品已通过
 notifications-build-denied = 你的作品未通过
-notifications-creator-build = { $author } 发布了新作品
 notifications-creator-build-unnamed = 你关注的创作者发布了新作品
 notifications-draft-shared = 你受邀编辑 { $draft }
 notifications-draft-shared-untitled = 你受邀编辑一份草稿

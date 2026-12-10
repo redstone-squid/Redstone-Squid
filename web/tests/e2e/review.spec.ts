@@ -51,9 +51,7 @@ test("a moderator compares a record report with the record's holder and marks it
     "href",
     "/records/java/11-fastest-smallest-observerless-5-5-seamless-door-directional",
   );
-  await expect(
-    group.getByText(m.reportsHeldBy({ build: "Copper Bolt 5×5 · Copper Bolt" }, "en")),
-  ).toBeVisible();
+  await expect(group.getByText(m.reportsHeldBy({ build: "Thunderbolt" }, "en"))).toBeVisible();
   await expect(group.getByText("A 4-tick version on my server")).toBeVisible();
   await group.getByRole("button", { name: m.reportsFixed("en") }).click();
 
@@ -98,7 +96,9 @@ test("a moderator reads a submitted build from the queue and votes on it", async
   await page.getByRole("main").getByRole("link", { name: "Copper Bolt 5×5" }).click();
   await expect(page).toHaveURL(/\/submissions\/00000000-0000-4000-8000-000000000031$/);
   const main = page.getByRole("main");
-  await expect(main.getByRole("heading", { level: 1 })).toContainText("Copper Bolt 5×5");
+  // The creator's name heads the page and the catalogue name sits under it.
+  await expect(main.getByRole("heading", { level: 1 })).toContainText("Thunderbolt");
+  await expect(main.getByText("Copper Bolt 5×5", { exact: true })).toBeVisible();
   await expect(main.getByText(m.creatorClaimPending("en"), { exact: true })).toBeVisible();
   // Nobody can report a build before it is approved.
   await expect(main.getByRole("button", { name: m.buildMore("en") })).toHaveCount(0);

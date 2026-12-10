@@ -149,9 +149,10 @@ describe("catalogue", () => {
     expect(
       screen.getByRole("heading", { level: 1, name: fastest.catalogue_name.formal.first_line }),
     ).toBeVisible();
+    // jsdom joins the block subtitle without a space; browsers separate it.
     const featured = screen.getByRole("heading", {
       level: 2,
-      name: `${holder.catalogue_name.inline} · Vault`,
+      name: `Vault${holder.catalogue_name.inline}`,
     });
     expect(within(featured).getByRole("link")).toHaveAttribute("href", `/builds/${holder.id}`);
     const contenders = screen.getByRole("region", { name: m.recordContenders() });
@@ -160,9 +161,7 @@ describe("catalogue", () => {
     ).toBeVisible();
     const ties = screen.getByRole("region", { name: m.recordTied() });
     expect(within(ties).getByRole("link", { name: tied.catalogue_name.inline })).toBeVisible();
-    expect(
-      within(ties).queryByRole("link", { name: `${holder.catalogue_name.inline} · Vault` }),
-    ).toBeNull();
+    expect(within(ties).queryByRole("link", { name: "Vault" })).toBeNull();
     unmount();
 
     render(RecordDetail, { record: recordDetail(smallest, []) });

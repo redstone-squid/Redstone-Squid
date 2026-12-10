@@ -119,7 +119,12 @@
         }),
     ]);
   });
-  const subtitle = $derived(build.catalogue_name.formal.second_line);
+  // A creator's name heads the page, so the catalogue name moves to the description.
+  const subtitle = $derived(
+    build.given_name == null
+      ? build.catalogue_name.formal.second_line
+      : build.catalogue_name.inline,
+  );
   const details = $derived(build.details);
   const timings = $derived.by(() => {
     const items = [
@@ -279,9 +284,8 @@
 <Layout pattern="stack" gap="xl">
   <Layout pattern="stack" gap="md">
     <PageHeader description={subtitle ?? undefined} {notice}>
-      {#snippet title()}<BuildLabel {build} formal />{/snippet}
+      {#snippet title()}<BuildLabel {build} formal subtitle={false} />{/snippet}
       {#snippet meta()}
-        {#if build.given_name}<Text as="span" size="sm">{build.given_name}</Text>{/if}
         <Text as="span" size="sm" tone="muted">{categoryLabel(build.category)}</Text>
         {#if build.records_held && build.records_held.length > 0 && !recordsSection}
           <Link href="#build-records"

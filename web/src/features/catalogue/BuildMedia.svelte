@@ -18,7 +18,7 @@
     schematic?: { url: string; resourcePackUrl: string };
   };
   let { build, schematic }: Props = $props();
-  const title = $derived(build.catalogue_name.formal.first_line);
+  const title = $derived(build.given_name ?? build.catalogue_name.formal.first_line);
   const preview = $derived(previewUrl(build.preview));
   const gallery = $derived([
     ...(schematic

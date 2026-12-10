@@ -23,7 +23,7 @@ test("shows a record's classification and holders", async ({ page }) => {
   await expect(page.getByText("Observerless Directional", { exact: true })).toBeVisible();
   await expect(
     page
-      .getByRole("heading", { level: 2, name: "Copper Bolt 5×5 · Copper Bolt", exact: true })
+      .getByRole("heading", { level: 2, name: "Thunderbolt Copper Bolt 5×5", exact: true })
       .getByRole("link"),
   ).toHaveAttribute("href", "/builds/1");
   // The holder's gallery opens a lightbox, so a button leads to the build.
@@ -57,7 +57,7 @@ test("renders records in the visitor's locale", async ({ page }) => {
   await expect(page.locator("html")).toHaveAttribute("lang", "zh-CN");
   await expect(page.getByText(versionScopeLabel("all_time", "zh-CN"))).toBeVisible();
   await expect(
-    page.getByRole("link", { name: "Copper Bolt 5×5 · Copper Bolt", exact: true }),
+    page.getByRole("link", { name: "Thunderbolt Copper Bolt 5×5", exact: true }),
   ).toBeVisible();
   await expect(page).toPassAxe();
 });
@@ -376,9 +376,10 @@ test("shows who holds a smallest door record at other opening sizes", async ({ p
     "en",
   );
   await expect(regions.getByText(opening, { exact: true })).toBeVisible();
-  await expect(
-    regions.getByRole("link", { name: "Copper Bolt 5×5 · Copper Bolt" }),
-  ).toHaveAttribute("href", "/builds/1");
+  await expect(regions.getByRole("link", { name: "Thunderbolt" })).toHaveAttribute(
+    "href",
+    "/builds/1",
+  );
   await expect(page).toPassAxe();
 });
 
@@ -392,7 +393,7 @@ test("reports that a build nobody has submitted should hold a record", async ({
   // A problem with the holder itself goes to the holder's own form.
   await expect(
     page.getByRole("link", {
-      name: m.recordReportHolder({ build: "Copper Bolt 5×5 · Copper Bolt" }, "en"),
+      name: m.recordReportHolder({ build: "Thunderbolt" }, "en"),
     }),
   ).toHaveAttribute("href", "/builds/1/report");
   await page

@@ -62,7 +62,7 @@ const builds = [
     id: 1,
     revision: 3,
     catalogue_name: fixtureName("Copper Bolt 5×5"),
-    given_name: "Copper Bolt",
+    given_name: "Thunderbolt",
     status: "approved",
     category: "Door",
     dimensions: { width: 9, height: 7, depth: 4 },

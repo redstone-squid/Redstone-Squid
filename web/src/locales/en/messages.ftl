@@ -2127,7 +2127,6 @@ notifications-inbox-off = Your inbox is off, so new notifications won't appear h
 notifications-inbox-turn-on = Turn on inbox
 notifications-build-confirmed = Your build was accepted
 notifications-build-denied = Your build was declined
-notifications-creator-build = { $author } posted a new build
 notifications-creator-build-unnamed = A creator you follow posted a new build
 notifications-draft-shared = You were invited to edit { $draft }
 notifications-draft-shared-untitled = You were invited to edit a draft

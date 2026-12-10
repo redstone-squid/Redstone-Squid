@@ -23,8 +23,8 @@ test("a favourite reaches the favourites page and comes back after undo", async 
   await expect(main.getByRole("link", { name: /Copper Bolt 5×5/ })).toBeVisible();
   await expect(page).toPassAxe();
 
-  await main.getByRole("button", { name: /Copper Bolt 5×5/ }).click();
-  await expect(main.getByRole("status")).toContainText("Copper Bolt 5×5");
+  await main.getByRole("button", { name: /Thunderbolt/ }).click();
+  await expect(main.getByRole("status")).toContainText("Thunderbolt");
   await expect(main.getByText(m.favouritesEmpty("en"))).toBeVisible();
 
   await main.getByRole("button", { name: m.commonUndo("en") }).click();
