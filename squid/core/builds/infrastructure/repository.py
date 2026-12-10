@@ -92,10 +92,12 @@ class PostgresBuildRepository:
     async def apply_files(self, build: Build, files: DraftFileEdit, author_account_id: int) -> None:
         await BuildFileEditor(self._active_session).apply(build, files, author_account_id)
 
-    async def get(self, build_id: int) -> Build | None:
+    async def get(self, build_id: int, *, approved_only: bool = False) -> Build | None:
         """Load a build and its related display facts, or return None if missing."""
         session = self._active_session()
         statement = select(Build).where(Build.id == build_id).options(*BuildLoader.load_options())
+        if approved_only:
+            statement = statement.where(Build.submission_status == BuildStatus.APPROVED)
         result = await session.execute(statement)
         build = result.unique().scalar_one_or_none()
         if build is None:

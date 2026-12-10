@@ -139,6 +139,8 @@ def test_public_build_shows_only_its_most_specific_restriction() -> None:
     build = catalogue_build(42)
     assign_tags(build, *(official_tag(name, "wiring-placement") for name in ("Full Seamless", "Quart Seamless")))
     detail = BuildDetail.from_domain(build, BuildRecords())
+    listing = PublicBuildSummary.from_build(build, include_broader_tags=True)
+    assert [tag.name for tag in listing.tags] == ["Full Seamless", "Quart Seamless"]
     assert [tag.name for tag in detail.tags] == ["Full Seamless"]
     assert detail.restrictions["wiring_placement_restrictions"] == ["Full Seamless"]
     assert "Full Seamless" in detail.catalogue_name.inline

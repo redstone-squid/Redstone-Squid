@@ -162,6 +162,11 @@ async def test_iteration_receipt_preserves_lineage_and_review_visibility(
         assert child.predecessor_id == parent.id
         assert child.iteration_note == "Moved the reset circuit."
         assert not await uow.build_queries.approved_successors(parent.id)
+        assert await uow.build_queries.approved_measurements(child.id) is None
+        assert await uow.builds.get(child.id, approved_only=True) is None
+        measurements = await uow.build_queries.approved_measurements(parent.id)
+        assert measurements is not None
+        assert measurements["Width", "blocks"] == parent.width
         child.submission_status = BuildStatus.APPROVED
         await uow.commit()
     async with factory() as uow:

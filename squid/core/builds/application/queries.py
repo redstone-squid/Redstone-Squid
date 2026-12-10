@@ -231,7 +231,7 @@ class PublicBuildSummary:
     timing_convention: TimingConvention | None = None
 
     @classmethod
-    def from_build(cls, build: Build) -> PublicBuildSummary:
+    def from_build(cls, build: Build, *, include_broader_tags: bool = False) -> PublicBuildSummary:
         """Copy display fields from a persisted build.
 
         The caller must check visibility first; this method does not require the
@@ -291,7 +291,7 @@ class PublicBuildSummary:
                     value=assignment.presentation_value,
                     unit=assignment.presentation_unit.key if assignment.presentation_unit else None,
                 )
-                for assignment in build.display_tags
+                for assignment in (build.tags if include_broader_tags else build.display_tags)
             ),
             preview=_public_preview(build),
             compatibility=build.compatibility,
@@ -347,38 +347,46 @@ class MeasurementChange:
     after: int | None
 
 
-def iteration_measurements(build: Build) -> dict[tuple[str, str], int | None]:
-    spec = build.spec()
-    values = {
-        (axis, "blocks"): value for axis, value in zip(("Width", "Height", "Depth"), spec.dimensions, strict=True)
-    }
-    values["Reported volume", "blocks"] = spec.reported_volume
-    if spec.entrance:
-        values.update(
-            {
-                (f"Opening {axis}", "blocks"): value
-                for axis, value in zip(("width", "height", "depth"), spec.entrance.door_dimensions, strict=True)
-            }
-        )
-        timings = ENTRANCE_TIMINGS
-    elif spec.extender:
-        values["Extension length", "blocks"] = spec.extender.extension_length
-        timings = ("extension_time", "retraction_time", "extension_reset_time", "retraction_reset_time")
-    else:
-        return values
-    for name in timings:
-        values[name.removeprefix("normal_").replace("_", " ").capitalize(), "game ticks"] = getattr(spec.details, name)
+_BUILD_MEASUREMENTS = ("width", "height", "depth", "reported_volume")
+_ENTRANCE_MEASUREMENTS = ("door_width", "door_height", "door_depth", *ENTRANCE_TIMINGS)
+_EXTENDER_MEASUREMENTS = (
+    "extension_length",
+    "extension_time",
+    "retraction_time",
+    "extension_reset_time",
+    "retraction_reset_time",
+)
+
+
+def measurement_fields(category: BuildCategory) -> tuple[str, ...]:
+    if category in (BuildCategory.DOOR, BuildCategory.ENTRANCE):
+        return _BUILD_MEASUREMENTS + _ENTRANCE_MEASUREMENTS
+    if category is BuildCategory.EXTENDER:
+        return _BUILD_MEASUREMENTS + _EXTENDER_MEASUREMENTS
+    return _BUILD_MEASUREMENTS
+
+
+def iteration_measurements(
+    category: BuildCategory, fields: Mapping[str, int | None]
+) -> dict[tuple[str, str], int | None]:
+    values = {}
+    for field_name in measurement_fields(category):
+        label = field_name.replace("door_", "opening ").removeprefix("normal_").replace("_", " ").capitalize()
+        unit = "game ticks" if field_name.endswith("_time") else "blocks"
+        values[label, unit] = fields[field_name]
     return values
 
 
 class BuildReader(Protocol):
-    async def get(self, build_id: int) -> Build | None: ...
+    async def get(self, build_id: int, *, approved_only: bool = False) -> Build | None: ...
 
     async def get_many(self, build_ids: Sequence[int]) -> list[Build]: ...
 
 
 class BuildQueries(Protocol):
     """Build persistence queries required by search workflows."""
+
+    async def approved_measurements(self, build_id: int) -> dict[tuple[str, str], int | None] | None: ...
 
     async def approved_successors(self, build_id: int) -> Sequence[int]: ...
 
@@ -525,19 +533,22 @@ class BuildQueryService:
         lookup does not reveal builds awaiting review.
         """
         async with self._uow_factory() as uow:
-            build = await uow.builds.get(build_id)
-            if build is None or build.submission_status is not BuildStatus.APPROVED:
+            build = await uow.builds.get(build_id, approved_only=True)
+            if build is None:
                 raise BuildNotFoundError(build_id)
             return build
 
     async def iterations(self, build: Build) -> tuple[tuple[int, ...], tuple[MeasurementChange, ...]]:
         async with self._uow_factory() as uow:
             successors = tuple(await uow.build_queries.approved_successors(build.id))
-            parent = await uow.builds.get(build.predecessor_id) if build.predecessor_id else None
-        if parent is None or parent.submission_status is not BuildStatus.APPROVED:
+            before = (
+                await uow.build_queries.approved_measurements(build.predecessor_id) if build.predecessor_id else None
+            )
+        if before is None:
             return successors, ()
-        before = iteration_measurements(parent)
-        after = iteration_measurements(build)
+        after = iteration_measurements(
+            build.category, {name: getattr(build, name) for name in measurement_fields(build.category)}
+        )
         return successors, tuple(
             MeasurementChange(label, unit, before.get((label, unit)), value)
             for (label, unit), value in after.items()

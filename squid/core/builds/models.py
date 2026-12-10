@@ -29,11 +29,10 @@ from sqlalchemy import (
     case,
     desc,
     func,
-    select,
     text,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
-from sqlalchemy.orm import Mapped, column_property, mapped_column, relationship
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 from whenever import Instant
 
 from squid.config import EMBEDDING_DIMENSION
@@ -1099,6 +1098,17 @@ class BuildCompatibleVersion(Base):
     )
 
 
+@Base.registry.mapped
+class _LinkMirror:
+    """URL projection for rendering links without fetching the stored images."""
+
+    __table__ = BuildImageMirror.__table__
+    __mapper_args__ = {"include_properties": ("id", "build_id", "url", "public_url", "thumbnail_url", "medium_url")}
+    public_url: Mapped[str | None]
+    thumbnail_url: Mapped[str | None]
+    medium_url: Mapped[str | None]
+
+
 class BuildLink(Base):
     """A URL associated with a build, such as an image, schematic, or world download."""
 
@@ -1113,35 +1123,21 @@ class BuildLink(Base):
     url: Mapped[str] = mapped_column(Text, nullable=False, primary_key=True)
     media_type: Mapped[MediaTypeLiteral | None] = mapped_column(Text, default=None)  # TODO: nullable
 
-    mirrored_url: Mapped[str | None] = column_property(
-        select(BuildImageMirror.public_url)
-        .where(BuildImageMirror.build_id == build_id, BuildImageMirror.url == url)
-        .correlate_except(BuildImageMirror)
-        .scalar_subquery(),
-        init=False,
-        repr=False,
-        compare=False,
+    mirror: Mapped[_LinkMirror | None] = relationship(
+        viewonly=True, lazy="joined", init=False, repr=False, compare=False
     )
 
-    thumbnail_url: Mapped[str | None] = column_property(
-        select(BuildImageMirror.thumbnail_url)
-        .where(BuildImageMirror.build_id == build_id, BuildImageMirror.url == url)
-        .correlate_except(BuildImageMirror)
-        .scalar_subquery(),
-        init=False,
-        repr=False,
-        compare=False,
-    )
+    @property
+    def mirrored_url(self) -> str | None:
+        return self.mirror.public_url if self.mirror else None
 
-    medium_url: Mapped[str | None] = column_property(
-        select(BuildImageMirror.medium_url)
-        .where(BuildImageMirror.build_id == build_id, BuildImageMirror.url == url)
-        .correlate_except(BuildImageMirror)
-        .scalar_subquery(),
-        init=False,
-        repr=False,
-        compare=False,
-    )
+    @property
+    def thumbnail_url(self) -> str | None:
+        return self.mirror.thumbnail_url if self.mirror else None
+
+    @property
+    def medium_url(self) -> str | None:
+        return self.mirror.medium_url if self.mirror else None
 
     build: Mapped[Build] = relationship(back_populates="links", lazy="raise_on_sql", init=False, repr=False)
 

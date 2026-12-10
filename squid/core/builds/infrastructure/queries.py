@@ -32,7 +32,8 @@ from squid.core.builds.application.queries import (
     PublicBuildMention,
     PublicBuildPreview,
     PublicBuildSummary,
-    PublicBuildTag,
+    iteration_measurements,
+    measurement_fields,
 )
 from squid.core.builds.domain import (
     ANY_DOOR_OPENING,
@@ -90,7 +91,6 @@ def _public_summary_from_selected_row(
     versions: Sequence[str],
     catalogue: ReleaseCatalogue,
     links: Sequence[BuildLink],
-    tags: Sequence[PublicBuildTag],
     title_tags: Mapping[str, Sequence[str]],
     assignments: Sequence[TagAssignment],
 ) -> PublicBuildSummary:
@@ -164,7 +164,7 @@ def _public_summary_from_selected_row(
     build.retained_preview = retained_preview
     build.release_catalogue = catalogue
     try:
-        return replace(PublicBuildSummary.from_build(build), tags=tuple(tags))
+        return PublicBuildSummary.from_build(build, include_broader_tags=True)
     except InvalidBuildError as exc:
         msg = "A public build cannot be rendered from its persisted category metadata."
         raise DataIntegrityError(msg, context={"build_id": row["id"]}) from exc
@@ -229,6 +229,31 @@ class PostgresBuildQueries:
         """
         by_id = await self._summaries(build_ids, approved_only=True)
         return tuple(by_id[build_id].summary for build_id in build_ids if build_id in by_id)
+
+    async def approved_measurements(self, build_id: int) -> dict[tuple[str, str], int | None] | None:
+        builds, entrances, extenders = Build.__table__, Entrance.__table__, Extender.__table__
+        columns = {column.key: column for table in (builds, entrances, extenders) for column in table.c}
+        names = dict.fromkeys(name for category in BuildCategory for name in measurement_fields(category))
+        row = (
+            (
+                await self._active_session().execute(
+                    select(builds.c.category, *(columns[name].label(name) for name in names))
+                    .select_from(
+                        builds.outerjoin(entrances, entrances.c.build_id == builds.c.id).outerjoin(
+                            extenders, extenders.c.build_id == builds.c.id
+                        )
+                    )
+                    .where(builds.c.id == build_id, builds.c.submission_status == BuildStatus.APPROVED)
+                )
+            )
+            .mappings()
+            .one_or_none()
+        )
+        return (
+            None
+            if row is None
+            else iteration_measurements(BuildCategory(row["category"]), cast(Mapping[str, Any], row))
+        )
 
     async def approved_successors(self, build_id: int) -> Sequence[int]:
         return (
@@ -338,30 +363,14 @@ class PostgresBuildQueries:
             versions[build_id].append(f"{edition} {label}")
 
         links: dict[int, list[BuildLink]] = defaultdict(list)
-        for build_id, url, media_type, mirrored_url, thumbnail_url, medium_url in await session.execute(
-            select(
-                BuildLink.build_id,
-                BuildLink.url,
-                BuildLink.media_type,
-                BuildLink.mirrored_url,
-                BuildLink.thumbnail_url,
-                BuildLink.medium_url,
-            )
-            .where(
-                BuildLink.build_id.in_(found_ids),
-                BuildLink.media_type.in_(("render", "image")),
-            )
+        for link in await session.scalars(
+            select(BuildLink)
+            .where(BuildLink.build_id.in_(found_ids), BuildLink.media_type.in_(("render", "image")))
             .order_by(BuildLink.build_id, BuildLink.url)
         ):
-            if media_type in {"render", "image"}:
-                link = BuildLink(url=url, media_type=media_type)
-                link.mirrored_url = mirrored_url
-                link.thumbnail_url = thumbnail_url
-                link.medium_url = medium_url
-                links[build_id].append(link)
+            links[link.build_id].append(link)
 
         assignments: dict[int, list[TagAssignment]] = defaultdict(list)
-        public_tags: dict[int, list[PublicBuildTag]] = defaultdict(list)
         title_tags: dict[int, dict[str, list[str]]] = defaultdict(
             lambda: {
                 "patterns": [],
@@ -386,16 +395,6 @@ class PostgresBuildQueries:
         for assignment in tag_rows.scalars():
             assignments[assignment.build_id].append(assignment)
             tag_row = assignment.definition
-            value = assignment.presentation_value
-            public_tags[assignment.build_id].append(
-                PublicBuildTag(
-                    key=tag_row.stable_key,
-                    edition=tag_row.edition,
-                    name=tag_row.display_name,
-                    value=value,
-                    unit=assignment.presentation_unit.key if assignment.presentation_unit else None,
-                )
-            )
             if tag_row.semantic_kind == TagSemanticKind.PATTERN:
                 title_tags[assignment.build_id]["patterns"].append(tag_row.display_name)
             elif tag_row.semantic_kind == TagSemanticKind.RESTRICTION and tag_row.restriction_type is not None:
@@ -414,7 +413,6 @@ class PostgresBuildQueries:
                     versions=versions[row["id"]],
                     catalogue=catalogue,
                     links=links[row["id"]],
-                    tags=public_tags[row["id"]],
                     title_tags=title_tags[row["id"]],
                     assignments=assignments[row["id"]],
                 ),
