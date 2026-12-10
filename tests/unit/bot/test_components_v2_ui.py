@@ -507,12 +507,12 @@ async def test_build_editor_turns_a_revision_conflict_into_a_reload_choice(
 
 def test_build_card_isolates_submitter_markdown(display_build: Build) -> None:
     description = ">>> Uses *two* observers\n\nSecond paragraph with an unmatched **"
-    build = replace(display_build, description=description, miscellaneous_restrictions=["Locational"])
+    build = replace(display_build, description=description, miscellaneous_restrictions=["Locational With Fixes"])
 
     payload = render_payload([build_card_module.build_card(build)]).layout.to_components()
     contents = [child["content"] for child in payload[0]["components"] if "content" in child]
     assert any("*two*" in content and r"unmatched \*\*" in content for content in contents)
-    assert "**Locational**." in contents
+    assert "**Locational** with known fixes for each location." in contents
     assert any(content.endswith("Submission ID: 7") for content in contents)
 
 

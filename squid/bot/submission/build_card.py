@@ -444,14 +444,10 @@ def _build_restrictions(build: Build) -> Text | None:
     """Describe locational and directional restrictions when present."""
     desc: list[sl.TextLike] = []
 
-    if "Locational" in build.miscellaneous_restrictions:
-        desc.append(sl.md("**Locational**."))
-    elif "Locational with fixes" in build.miscellaneous_restrictions:
+    restrictions = {name.casefold() for name in build.miscellaneous_restrictions}
+    if "locational with fixes" in restrictions:
         desc.append(sl.md("**Locational** with known fixes for each location."))
-
-    if "Directional" in build.miscellaneous_restrictions:
-        desc.append(sl.md("**Directional**."))
-    elif "Directional with fixes" in build.miscellaneous_restrictions:
+    if "directional with fixes" in restrictions:
         desc.append(sl.md("**Directional** with known fixes for each direction."))
 
     return Text.join("\n", desc) if desc else None

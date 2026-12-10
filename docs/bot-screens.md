@@ -15,8 +15,8 @@ prefix and AI marker. Use `formal=True` for a detail heading. On screens about b
 lists and the build card, put `build_subtitle(build)` on the next line. Record rows lead with
 the record's `catalogue_name.inline` and name holders by `build_label` alone.
 
-For example, **Smallest Observerless 2x2 Door (Directional)** has the formal
-first line **Smallest 2x2 Door** and second line **Observerless Directional**.
+For example, **Smallest Observerless 2x2 Door (Not Directional)** has the formal
+first line **Smallest 2x2 Door** and second line **Observerless Not Directional**.
 
 ## Rows of controls
 

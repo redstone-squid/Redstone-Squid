@@ -991,7 +991,7 @@ OFFICIAL_TAGS = OfficialTags(
             restriction="miscellaneous",
             rank=1,
             record=RecordOperator.PRESENT,
-            applies_to=("Door",),
+            applies_to=("Door", "Entrance", "Extender", "Other", "Utility"),
             description="the door functions in any given location",
             rules_anchor="/rules#2.1.7-miscellaneous-restrictions",
             aliases=("non loc", "non locational", "non-loc", "non-locational", "nonloc", "nonlocational", "not loc"),
@@ -1020,6 +1020,7 @@ OFFICIAL_TAGS = OfficialTags(
             rules_anchor="/rules#2.1.7-miscellaneous-restrictions",
             aliases=("dir",),
             translations=(("zh-CN", "有方向性"),),
+            archived=True,
         ),
         OfficialTag(
             key="directional_with_fixes",
@@ -1046,6 +1047,7 @@ OFFICIAL_TAGS = OfficialTags(
             rules_anchor="/rules#2.1.7-miscellaneous-restrictions",
             aliases=("loc",),
             translations=(("zh-CN", "有位置性"),),
+            archived=True,
         ),
         OfficialTag(
             key="not_directional",
@@ -1053,7 +1055,7 @@ OFFICIAL_TAGS = OfficialTags(
             kind=TagSemanticKind.RESTRICTION,
             restriction="miscellaneous",
             record=RecordOperator.PRESENT,
-            applies_to=("Door",),
+            applies_to=("Door", "Entrance", "Extender", "Other", "Utility"),
             description="the door functions in any given direction.",
             rules_anchor="/rules#2.1.7-miscellaneous-restrictions",
             aliases=("non dir", "non directional", "non-dir", "non-directional", "nondir", "nondirectional", "not dir"),
