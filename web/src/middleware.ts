@@ -91,7 +91,7 @@ const catalogueRequest = defineMiddleware(async (context, next) => {
     let response: Response;
     try {
       const cookie = context.locals.session?.user ? apiSessionCookie(context) : undefined;
-      if (cookie) context.locals.api.setConfig({ headers: { Cookie: cookie } });
+      if (cookie !== undefined) context.locals.api.setConfig({ headers: { Cookie: cookie } });
       response = await withRequestLocale(locale, () =>
         prefixed === undefined ? next() : next(unprefixedPath(pathname) + search),
       );

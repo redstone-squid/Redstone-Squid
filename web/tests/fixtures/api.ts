@@ -765,7 +765,7 @@ async function routeRequest(request: Request): Promise<Response> {
     session(request).user === null ? null : (cookie(request, "__Host-squid_session") ?? null);
   if (
     cookie(request, "__Host-squid_session") === "expired" &&
-    /^\/v1\/(builds\/\d+|collections)(?:\/|$)/.test(url.pathname)
+    /^\/v1\/(?:builds\/\d+|collections)(?:\/|$)/.test(url.pathname)
   )
     return problem(request, 401, "UNAUTHORIZED");
   // Islands may only write with the CSRF token the API issued.

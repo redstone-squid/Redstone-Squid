@@ -137,7 +137,7 @@ test.describe("signed in", () => {
 
     // Clicking the move button blurs the note and starts its autosave. Hold that request
     // open while the move is submitted so both edits must use their own revision.
-    const noteCanSave = Promise.withResolvers<void>();
+    const noteCanSave = Promise.withResolvers<undefined>();
     await page.route("**/entries/*/note", async (route) => {
       await noteCanSave.promise;
       await route.fallback();
@@ -148,7 +148,7 @@ test.describe("signed in", () => {
       .first()
       .getByRole("button", { name: /^Move .+ down$/ })
       .click();
-    noteCanSave.resolve();
+    noteCanSave.resolve(undefined);
     await expect(entries.nth(1)).toContainText("Copper Bolt 5×5");
     await expect(entries.nth(1).getByRole("textbox", { name: m.collectionNote("en") })).toHaveValue(
       "Fastest.",
