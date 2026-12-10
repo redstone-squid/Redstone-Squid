@@ -13,7 +13,7 @@ from squid_ui.errors import DrawInvariantError
 from squid_ui.ext.discord import primitives
 from squid_ui.ext.discord import scene as discord_scene
 from squid_ui.ext.discord.limits import V2Limits
-from squid_ui.ext.discord.planning.composition_v2 import V2CompositionRules
+from squid_ui.ext.discord.planning.composition.v2 import V2CompositionRules
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.ext.html import scene as html_scene
 from squid_ui.ext.html.composition import HtmlCompositionRules
@@ -224,7 +224,7 @@ def test_v2_constructs_and_validates_without_serializing_again(monkeypatch: pyte
     assert isinstance(candidate, CandidateComposition)
     evaluated = rules.evaluate(candidate, context)
     assert evaluated.preparation is not None
-    monkeypatch.setattr("squid_ui.ext.discord.planning.composition_v2.tree.markdown", reject_reserialization)
+    monkeypatch.setattr("squid_ui.ext.discord.planning.composition.v2.evaluation.tree.markdown", reject_reserialization)
     body = rules.build(evaluated.preparation, context)
     rules.validate(body, evaluated, context)
     assert body is evaluated.preparation

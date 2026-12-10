@@ -13,7 +13,7 @@ from squid_ui.content.text import NEUTRAL, Localization
 from squid_ui.errors import DrawInvariantError
 from squid_ui.ext.discord import scene as discord_scene
 from squid_ui.ext.discord.limits import V2Limits
-from squid_ui.ext.discord.planning.composition_v2 import V2CompositionRules
+from squid_ui.ext.discord.planning.composition.v2 import V2CompositionRules
 from squid_ui.ext.html import scene as html_scene
 from squid_ui.ext.html.composition import HtmlCompositionRules
 from squid_ui.ext.slack import scene as slack_scene

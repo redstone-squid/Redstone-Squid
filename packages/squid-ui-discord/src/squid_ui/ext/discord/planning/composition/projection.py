@@ -1,0 +1,92 @@
+"""Project text and controls into Discord scene values."""
+
+from collections.abc import Callable
+from datetime import datetime
+
+import discord
+from squid_i18n import tree
+from squid_ui.ext.discord import scene
+from squid_ui.planning import controls
+from squid_ui.planning.realizations import (
+    ControlRealization,
+    TextRealization,
+    TimeRealization,
+)
+
+
+def escape_text(value: str) -> str:
+    """Use discord.py for Markdown escaping; channel references also stay literal."""
+    return discord.utils.escape_markdown(discord.utils.escape_mentions(value), ignore_links=False).replace(
+        "<#", "<\u200b#"
+    )
+
+
+def discord_text(payload: TextRealization, escape: Callable[[str], str] | None = None) -> str:
+    if isinstance(payload, TimeRealization):
+        prefix = discord_time_prefix(payload, escape)
+        if payload.timezone is not None:
+            return prefix + payload.display
+        return prefix + f"<t:{int(datetime.fromisoformat(payload.instant).timestamp())}:{payload.style}>"
+    if payload.shortening is not None and not payload.visible_nodes:
+        return ""
+    if payload.role == "code":
+        content = "".join(tree.plain(node) for node in payload.visible_nodes).replace("```", "``\u200b`")
+        return f"```{payload.language}\n{content}\n```"
+    content = tree.markdown(payload.visible_nodes, discord=True, escape=escape)
+    if payload.role == "heading":
+        return "#" * payload.level + " " + content
+    if payload.role == "note":
+        return "-# " + content
+    if payload.role == "quote":
+        return "\n".join("> " + line for line in content.splitlines())
+    return content
+
+
+def discord_time_prefix(payload: TimeRealization, escape: Callable[[str], str] | None = None) -> str:
+    if payload.native_prefix is not None:
+        return payload.native_prefix
+    # Serialize the label separately so a trailing space cannot become an HTML entity.
+    return tree.markdown(payload.prefix[:-1], discord=True, escape=escape) + " " if payload.prefix else ""
+
+
+def resolve_select(
+    node: controls.Select | controls.EntitySelect,
+) -> scene.Select | scene.RoutedSelect | scene.EntitySelect:
+    """Draw a portable resolved choice using Discord's scene vocabulary."""
+    if isinstance(node, controls.EntitySelect):
+        return scene.EntitySelect(
+            node.entity_type,
+            node.action,
+            node.placeholder,
+            node.default_values,
+            node.conversation_types,
+            node.min_values,
+            node.max_values,
+            node.disabled,
+            node.mode,
+        )
+    options = tuple(
+        scene.Option(item.label, item.value, item.description, item.default, item.emoji) for item in node.options
+    )
+    match node.destination:
+        case controls.Route(route_id):
+            return scene.RoutedSelect(
+                options, route_id, node.placeholder, node.min_values, node.max_values, node.disabled
+            )
+        case controls.Action(key, mode):
+            return scene.Select(options, key, node.placeholder, node.min_values, node.max_values, node.disabled, mode)
+
+
+def resolve_button(control: ControlRealization) -> scene.Button | scene.RoutedButton | scene.Link:
+    """Draw a portable resolved button using Discord's scene vocabulary."""
+    match control.destination:
+        case controls.Action(key, mode):
+            return scene.Button(
+                control.label, key, control.style, emoji=control.emoji, disabled=control.disabled, mode=mode
+            )
+        case controls.Route(route_id):
+            return scene.RoutedButton(
+                control.label, route_id, control.style, emoji=control.emoji, disabled=control.disabled
+            )
+        case controls.Url(url):
+            return scene.Link(control.label or None, url, emoji=control.emoji, disabled=control.disabled)

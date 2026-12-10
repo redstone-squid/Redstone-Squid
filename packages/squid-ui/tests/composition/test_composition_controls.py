@@ -7,7 +7,7 @@ import pytest
 
 import squid_ui as sl
 from squid_ui.authoring.presentations import alternative, alternatives, equivalent, losses, omit, ref
-from squid_ui.ext.discord.planning.composition_v2 import V2CompositionRules
+from squid_ui.ext.discord.planning.composition.v2 import V2CompositionRules
 from squid_ui.ext.html.composition import HtmlCompositionRules
 from squid_ui.ext.slack.composition import SlackCompositionRules
 from squid_ui.ext.slack.scene import SlackMessage

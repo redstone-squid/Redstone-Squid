@@ -16,7 +16,7 @@ from squid_ui.ext.discord.capabilities import DiscordAdapterCapability
 from squid_ui.ext.discord.form_planning import DiscordFormPlan, plan_form
 from squid_ui.ext.discord.inspection import _walk, audit_items, cost
 from squid_ui.ext.discord.limits import V2Limits
-from squid_ui.ext.discord.planning.composition_discord import escape_text
+from squid_ui.ext.discord.planning.composition.projection import escape_text
 from squid_ui.ext.discord.planning.native_extensions import NativeComposition, NativePlacement
 from squid_ui.ext.discord.primitives.nodes import RawItem
 from squid_ui.ext.discord.target_types import DiscordPy27Adapter, DiscordPyAdapter

@@ -11,7 +11,7 @@ from squid_ui.authoring.presentations import AtomicNode
 from squid_ui.content.assets import Asset
 from squid_ui.errors import DrawInvariantError
 from squid_ui.ext.discord import scene as discord_scene
-from squid_ui.ext.discord.planning.composition_v2 import V2CompositionRules
+from squid_ui.ext.discord.planning.composition.v2 import V2CompositionRules
 from squid_ui.ext.discord.planning.discord import components_v2_target
 from squid_ui.ext.discord.target_types import ComponentsV2Target, DiscordAdapter
 from squid_ui.planning import (

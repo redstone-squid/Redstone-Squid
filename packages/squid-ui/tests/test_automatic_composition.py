@@ -11,7 +11,7 @@ from squid_ui import scene
 from squid_ui.chrome import Chrome
 from squid_ui.ext.discord import scene as discord_scene
 from squid_ui.ext.discord.limits import V2Limits
-from squid_ui.ext.discord.planning.composition_v2 import V2CompositionRules
+from squid_ui.ext.discord.planning.composition.v2 import V2CompositionRules
 from squid_ui.ext.discord.planning.discord import classic_target, components_v2_target
 from squid_ui.ext.discord.target_types import ComponentsV2Target, DiscordAdapter
 from squid_ui.ext.slack.target_types import SlackAdapter

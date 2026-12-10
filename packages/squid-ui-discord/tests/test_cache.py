@@ -31,7 +31,7 @@ from squid_ui.content.text import Localization, Markup
 from squid_ui.ext.discord import DISCORD_V1_DPY27, DISCORD_V2_DPY27, render_message
 from squid_ui.ext.discord import scene as discord_scene
 from squid_ui.ext.discord import testing as sd
-from squid_ui.ext.discord.planning.composition_v2 import V2CompositionRules
+from squid_ui.ext.discord.planning.composition.v2 import V2CompositionRules
 from squid_ui.ext.discord.primitives import Button, Lines, Panel, Row, Text, Variant, Variants
 from squid_ui.ext.html.target_types import HtmlAdapterCapability
 from squid_ui.interactions.forms import FormSpec, TextField
@@ -537,7 +537,7 @@ def test_equivalent_sections_skip_discovery_and_bind_the_current_action(monkeypa
         def unexpected(*args):
             pytest.fail("unchanged section rediscovered its paragraph")
 
-        patch.setattr("squid_ui.ext.discord.planning.composition_v2.paragraph_offers", unexpected)
+        patch.setattr("squid_ui.ext.discord.planning.composition.v2.sections.paragraph_offers", unexpected)
         second = plan(document("After", _second), target=DISCORD_V2_DPY27, snapshot=cache)
     assert (
         first.scene.expect_body(discord_scene.ComponentsV2).children[-1]

@@ -1,0 +1,223 @@
+"""Components V2 offer discovery and composition rules."""
+
+from dataclasses import dataclass, replace
+
+from squid_ui.authoring import semantic as sem
+from squid_ui.ext.discord import scene
+from squid_ui.ext.discord.limits import V2Limits
+from squid_ui.ext.discord.planning.composition.constraints import constrain_offers
+from squid_ui.ext.discord.planning.composition.projection import (
+    discord_text,
+)
+from squid_ui.ext.discord.planning.composition.v2.evaluation import CandidateEvaluator
+from squid_ui.ext.discord.planning.composition.v2.sections import COMPONENT_COSTS, action_section_offers
+from squid_ui.ext.discord.planning.composition.v2.validation import validate_scene
+from squid_ui.ext.discord.planning.native_offers import gallery_offers
+from squid_ui.ext.discord.planning.policy import DiscordOfferPolicy
+from squid_ui.ext.discord.planning.realizations import (
+    FileRealization,
+    NativeSectionRealization,
+    PremiumRealization,
+    SeparatorRealization,
+    ThumbnailRealization,
+)
+from squid_ui.ext.discord.primitives import nodes as primitive
+from squid_ui.interactions.ownership import Uncontrolled
+from squid_ui.planning.composition import (
+    CandidateComposition,
+    Evaluation,
+    OfferDiscovery,
+    PlanningContext,
+    RealizationOffer,
+    SemanticOccurrence,
+)
+from squid_ui.planning.offers import semantic_offers
+from squid_ui.planning.realizations import (
+    ActionsRealization,
+    ControlRealization,
+    DividerRealization,
+    DownloadRealization,
+    EntityRealization,
+    FlowRealization,
+    ImageRealization,
+    PanelRealization,
+    Realization,
+    RowRealization,
+    SelectRealization,
+    TableForm,
+    TextRealization,
+    TextSequenceRealization,
+)
+from squid_ui.planning.semantic_index import StructuralGroup
+
+
+@dataclass(frozen=True, slots=True)
+class V2CompositionRules[RenderTargetT]:
+    limits: V2Limits = V2Limits()
+
+    @property
+    def policy(self) -> DiscordOfferPolicy:
+        return DiscordOfferPolicy(
+            table_forms=(TableForm.RECORDS, TableForm.MATRIX),
+            panels=True,
+            nested_panels=False,
+            character_budgets=True,
+            native_controls=True,
+            native_v2=True,
+            row_controls=self.limits.components.row_buttons,
+            select_options_per_page=self.limits.components.select_options or None,
+        )
+
+    def independent_page_parts(
+        self, root: CandidateComposition[RenderTargetT, Realization], context: PlanningContext
+    ) -> tuple[CandidateComposition[RenderTargetT, Realization], ...] | None:
+        """Split a flow root into top-level text and uncontrolled pagers.
+
+        Transparent groups around them flatten away. Each part's V2 components and
+        characters then add up, so the joined message needs no further checks.
+        """
+        if (
+            context.assets
+            or context.capacities != self.limits.capacities
+            or type(root.offer.payload) is not FlowRealization
+        ):
+            return None
+
+        parts: list[CandidateComposition[RenderTargetT, Realization]] = []
+        pending = [(child, True) for child in reversed(root.children)]
+        while pending:
+            context.work.consume()
+            part, top_level = pending.pop()
+            offer = part.offer
+            value = offer.occurrence.graph.units[offer.occurrence.reference].value
+            if offer.effects or offer.atomic is not None or offer.binding is not None or offer.form is not None:
+                return None
+            if offer.region is not None:
+                if (
+                    not top_level
+                    or type(value) is not sem.Paginated
+                    or not isinstance(offer.region.owner, Uncontrolled)
+                ):
+                    return None
+            elif not isinstance(
+                value, sem.Group | sem.Stack | StructuralGroup | sem.Paragraph | sem.Heading | sem.Note
+            ):
+                return None
+            if type(offer.payload) not in (FlowRealization, TextRealization):
+                return None
+            standalone = offer.region is not None or isinstance(offer.payload, TextRealization)
+            if top_level and standalone:
+                parts.append(part)
+            pending.extend((child, top_level and not standalone) for child in reversed(part.children))
+
+        return tuple(parts)
+
+    def join_independent_pages(self, parts: tuple[scene.ComponentsV2, ...]) -> scene.ComponentsV2:
+        return scene.ComponentsV2(tuple(node for part in parts for node in part.children))
+
+    def offers(
+        self, occurrence: SemanticOccurrence[RenderTargetT], context: PlanningContext
+    ) -> OfferDiscovery[RenderTargetT, Realization]:
+        value = occurrence.graph.units[occurrence.reference].value
+        if isinstance(value, sem.Cluster) and value.key is not None and occurrence.fragment is None:
+            fixed = action_section_offers(self.limits, self.policy, occurrence, context)
+            if fixed is not None:
+                return fixed
+        return self._ordinary_offers(occurrence, context)
+
+    def _ordinary_offers(
+        self, occurrence: SemanticOccurrence[RenderTargetT], context: PlanningContext
+    ) -> OfferDiscovery[RenderTargetT, Realization]:
+        value = occurrence.graph.units[occurrence.reference].value
+        if isinstance(value, primitive.Section) and not 1 <= len(value.texts) <= self.limits.section_texts:
+            context.work.consume()
+            return OfferDiscovery(())
+        offers = (
+            gallery_offers(occurrence, context, value)
+            if (isinstance(value, sem.Media) and value.display is sem.MediaDisplay.COLLECTION and value.items)
+            else semantic_offers(
+                occurrence,
+                context,
+                self.policy,
+            )
+        )
+
+        checked = OfferDiscovery.of(constrain_offers(offers, context, self.limits.components, v2=self.limits))
+        return replace(checked, offers=tuple(self._bound_offer(offer, context) for offer in checked.offers))
+
+    def _bound_offer(
+        self, offer: RealizationOffer[RenderTargetT, Realization], context: PlanningContext
+    ) -> RealizationOffer[RenderTargetT, Realization]:
+        match offer.payload:
+            case NativeSectionRealization():
+                accessory = offer.children[-1]
+                # A valid section must realize at least one text component.
+                # An opaque accessory can declare its own component cost.
+                known_accessory = isinstance(
+                    accessory.graph.units[accessory.reference].value,
+                    primitive.Button
+                    | primitive.RoutedButton
+                    | primitive.LinkButton
+                    | primitive.PremiumButton
+                    | primitive.Thumbnail,
+                )
+                return replace(
+                    offer, minimum_cost=COMPONENT_COSTS[1], minimum_subtree_cost=COMPONENT_COSTS[2 + known_accessory]
+                )
+            case RowRealization() | ControlRealization() | PremiumRealization():
+                count = 1
+            case (
+                ThumbnailRealization()
+                | DividerRealization()
+                | SeparatorRealization()
+                | FileRealization()
+                | ImageRealization()
+                | DownloadRealization()
+            ):
+                count = 1
+            case SelectRealization() | EntityRealization():
+                count = 2
+            case PanelRealization(framed=framed, thumbnail=thumbnail):
+                count = int(framed) + (2 if thumbnail is not None else 0)
+            case ActionsRealization():
+                # Direct controls require a row. Count the row once even when
+                # several controls can share it.
+                count = int(
+                    any(
+                        isinstance(
+                            child.graph.units[child.reference].value,
+                            sem.Action
+                            | sem.RoutedAction
+                            | sem.Link
+                            | sem.Toggle
+                            | sem.FormTrigger
+                            | primitive.Button
+                            | primitive.RoutedButton
+                            | primitive.LinkButton
+                            | primitive.PremiumButton,
+                        )
+                        for child in offer.children
+                    )
+                )
+            case TextRealization() as payload:
+                count = int(bool(discord_text(payload, context.escape_text)))
+            case FlowRealization() | TextSequenceRealization():
+                count = 0
+            case _:
+                return offer
+        return replace(offer, minimum_cost=COMPONENT_COSTS[count])
+
+    def evaluate(
+        self, candidate: CandidateComposition[RenderTargetT, Realization], context: PlanningContext
+    ) -> Evaluation[object, scene.ComponentsV2]:
+        evaluator: CandidateEvaluator[RenderTargetT] = CandidateEvaluator(self.limits, context)
+        return evaluator.evaluate(candidate)
+
+    def build(self, preparation: scene.ComponentsV2, context: PlanningContext) -> scene.ComponentsV2:
+        context.work.consume()
+        return preparation
+
+    def validate(
+        self, body: scene.ComponentsV2, expected: Evaluation[object, scene.ComponentsV2], context: PlanningContext
+    ) -> None:
+        validate_scene(self.limits, body, expected, context)

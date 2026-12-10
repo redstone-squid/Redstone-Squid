@@ -17,7 +17,7 @@ from squid_ui.authoring.presentations import (
 )
 from squid_ui.content.text import NEUTRAL, Localization
 from squid_ui.errors import LayoutInvariantError
-from squid_ui.ext.discord.planning.composition_v2 import V2CompositionRules
+from squid_ui.ext.discord.planning.composition.v2 import V2CompositionRules
 from squid_ui.ext.html.composition import HtmlCompositionRules
 from squid_ui.ext.slack.composition import SlackCompositionRules
 from squid_ui.ext.slack.scene import SlackMessage

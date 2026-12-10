@@ -4,8 +4,8 @@ from squid_ui.authoring.semantic import DocumentLike
 from squid_ui.ext.discord import scene
 from squid_ui.ext.discord.capabilities import DiscordCapability
 from squid_ui.ext.discord.limits import CLASSIC_LIMITS, LIMITS, ClassicLimits, V2Limits
-from squid_ui.ext.discord.planning.composition_classic import ClassicCompositionRules
-from squid_ui.ext.discord.planning.composition_v2 import V2CompositionRules
+from squid_ui.ext.discord.planning.composition.classic import ClassicCompositionRules
+from squid_ui.ext.discord.planning.composition.v2 import V2CompositionRules
 from squid_ui.ext.discord.planning.input import ClassicInput, V2Input
 from squid_ui.ext.discord.target_types import ClassicTarget, ComponentsV2Target, DiscordAdapter
 from squid_ui.planning.pagination.navigation import PlannedNav

@@ -3,7 +3,7 @@ import pytest
 import squid_ui as sl
 from squid_ui.authoring.presentations import ref
 from squid_ui.errors import LayoutInvariantError
-from squid_ui.ext.discord.planning.composition_v2 import V2CompositionRules
+from squid_ui.ext.discord.planning.composition.v2 import V2CompositionRules
 from squid_ui.ext.html.composition import HtmlCompositionRules
 from squid_ui.ext.slack.composition import SlackCompositionRules
 from squid_ui.ext.slack.scene import SlackMessage
@@ -13,6 +13,7 @@ from squid_ui.planning.composition import (
     BuiltComposition,
     CandidateComposition,
     OccurrenceId,
+    Placement,
     PlanningContext,
     SemanticOccurrence,
     TargetRules,
@@ -100,11 +101,7 @@ def test_navigation_is_real_target_content() -> None:
     family = PageFamily.from_cuts(candidate, (fragment_tree(candidate, context),), ((1, 2),), context)
     coordinates, visible = next(family.combinations(context))
     resolved = family.contextualize(visible, FamilyLayout(family, context).for_view(dict(coordinates)), context)
-    chrome = tuple(
-        child
-        for child in resolved.children
-        if child.offer.occurrence.placement == sl.planning.composition.Placement.NAVIGATION
-    )
+    chrome = tuple(child for child in resolved.children if child.offer.occurrence.placement == Placement.NAVIGATION)
     assert len(chrome) == 2  # Slack cannot represent disabled buttons; the previous control is absent.
     for child in chrome:
         assert child.offer.occurrence.sources == frozenset()

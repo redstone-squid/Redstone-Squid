@@ -8,7 +8,7 @@ import squid_ui as sl
 from squid_ui.authoring.semantic import Paragraph
 from squid_ui.errors import DrawInvariantError
 from squid_ui.ext.discord import scene as discord_scene
-from squid_ui.ext.discord.planning.composition_v2 import V2CompositionRules
+from squid_ui.ext.discord.planning.composition.v2 import V2CompositionRules
 from squid_ui.planning.allocation_policy import SearchCompletion
 from squid_ui.planning.composition import (
     BuiltComposition,
