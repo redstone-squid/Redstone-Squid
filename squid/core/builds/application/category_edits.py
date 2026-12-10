@@ -59,9 +59,12 @@ class BuildCategoryChange(BaseModel):
             )
         target = Build.from_spec(spec)
         target.id = current.id
-        problems = _edit_manifest().answer_issues(
-            self.category.value.lower(), BuildAnswers.of(target).answers, origin=SubmissionOrigin.DISCORD
-        )
+        manifest = _edit_manifest()
+        category = self.category.value.lower()
+        fields = {field.id for field in manifest.fields_for(category)}
+        # A reclassification can preserve facts the destination editor does not expose.
+        answers = {key: value for key, value in BuildAnswers.of(target).answers.items() if key in fields}
+        problems = manifest.answer_issues(category, answers, origin=SubmissionOrigin.DISCORD)
         if problems:
             raise BuildEditValidationError(problems)
         return target
