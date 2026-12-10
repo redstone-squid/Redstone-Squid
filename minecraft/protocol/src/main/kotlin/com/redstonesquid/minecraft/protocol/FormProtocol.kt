@@ -44,7 +44,9 @@ public data class ChoiceOption(
     public val label: String,
 ) {
     init {
-        requireStableId(value, "choice value")
+        require(value.isNotBlank() && value.length <= 256 && value.none(Char::isISOControl)) {
+            "choice value must be printable and at most 256 characters"
+        }
         require(label.isNotBlank()) { "choice label must not be blank" }
     }
 }

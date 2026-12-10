@@ -17,6 +17,21 @@ import kotlin.test.assertFailsWith
 
 class DraftFieldValueParserTest {
     @Test
+    fun `compatibility accepts bare editions and scopes ranges to an edition`() {
+        val compatibility = field("compatibility", "compatibility")
+        val releases = listOf("1.20.0", "1.20.4", "1.21.0").map { ChoiceOption("Java $it", it) }
+        val value = DraftFieldValueParser.parse(compatibility, "Java 1.20.0..1.20.4, !1.21.0+; Bedrock", releases)
+        val editions = value.jsonObject.getValue("editions").jsonArray
+        assertEquals(Json.parseToJsonElement("""{"edition":"Bedrock","claims":[]}"""), editions[1])
+        assertEquals(
+            Json.parseToJsonElement("""{"kind":"from","first":"1.21.0","exclude":true}"""),
+            editions[0].jsonObject.getValue("claims").jsonArray[1],
+        )
+        assertFailsWith<IllegalArgumentException> { DraftFieldValueParser.parse(compatibility, "Bedrock 1.20.4", releases) }
+        assertFailsWith<IllegalArgumentException> { DraftFieldValueParser.parse(compatibility, "Java; java", releases) }
+    }
+
+    @Test
     fun `parser handles bounded typed manifest values`() {
         assertEquals(JsonPrimitive(30), DraftFieldValueParser.parse(field("game_ticks", "duration"), "1.5s"))
         assertEquals(JsonPrimitive(true), DraftFieldValueParser.parse(field("boolean", "boolean"), "yes"))

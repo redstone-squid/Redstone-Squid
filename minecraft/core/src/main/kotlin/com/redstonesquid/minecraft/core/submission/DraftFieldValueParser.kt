@@ -24,6 +24,7 @@ public object DraftFieldValueParser {
     public fun parse(field: FormField, rawValue: String, dynamicOptions: List<ChoiceOption>? = null): JsonElement {
         require(rawValue.length <= 4_000) { "value is longer than the in-game editor supports" }
         val value = when (field.valueKind) {
+            "compatibility" -> compatibility(field, rawValue, dynamicOptions ?: field.options)
             "string" -> JsonPrimitive(rawValue)
             "integer" -> JsonPrimitive(rawValue.toLongOrNull() ?: invalid(field, "expected a whole number"))
             "number" -> {
@@ -63,6 +64,45 @@ public object DraftFieldValueParser {
         validateConstraints(field, value)
         validateOptions(field, value, dynamicOptions)
         return value
+    }
+
+    private fun compatibility(field: FormField, rawValue: String, options: List<ChoiceOption>): JsonElement {
+        val known = options.mapTo(mutableSetOf(), ChoiceOption::value)
+        val seen = mutableSetOf<String>()
+        val editions = rawValue.split(';').map { group ->
+            val parts = group.trim().split(Regex("\\s+"), limit = 2)
+            val edition = when (parts.first().lowercase()) {
+                "java" -> "Java"
+                "bedrock" -> "Bedrock"
+                else -> invalid(field, "enter Java or Bedrock, for example Java 1.20.4, !1.21.0+; Bedrock")
+            }
+            require(seen.add(edition)) { "Choose each edition once." }
+            val claims = parts.getOrNull(1)?.split(',').orEmpty().map { part ->
+                val range = part.trim().removePrefix("!").trim()
+                val ends = range.split("..", limit = 2)
+                val kind = when {
+                    ends.size == 2 -> "between"
+                    range.endsWith("+") -> "from"
+                    else -> "exact"
+                }
+                val first = (if (kind == "from") range.dropLast(1) else ends.first()).trim()
+                val last = ends.getOrNull(1)?.trim()
+                for (bound in listOfNotNull(first, last)) {
+                    require("$edition $bound" in known) { "Unknown $edition release '$bound'." }
+                }
+                buildJsonObject {
+                    put("kind", kind)
+                    put("first", first)
+                    if (last != null) put("last", last)
+                    put("exclude", part.trim().startsWith("!"))
+                }
+            }
+            buildJsonObject {
+                put("edition", edition)
+                put("claims", JsonArray(claims))
+            }
+        }
+        return buildJsonObject { put("editions", JsonArray(editions)) }
     }
 
     private fun parseBoolean(field: FormField, rawValue: String): Boolean = when (rawValue.lowercase()) {

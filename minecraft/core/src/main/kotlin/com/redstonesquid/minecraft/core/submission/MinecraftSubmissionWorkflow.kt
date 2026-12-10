@@ -39,6 +39,7 @@ import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.JsonElement
@@ -868,7 +869,14 @@ public class MinecraftSubmissionWorkflow(
             parseAndApply(session, client, draft, field, checkNotNull(rawValue), null, notify)
             return
         }
-        val compatibility = (draft.answers["version_compatibility"] as? JsonPrimitive)?.contentOrNull
+        val declaration = draft.answers["compatibility"] as? JsonObject
+        val editions = declaration?.get("editions") as? JsonArray
+        val entry = editions?.singleOrNull() as? JsonObject
+        val compatibility = if (editions == null) {
+            (draft.answers["version_compatibility"] as? JsonPrimitive)?.contentOrNull
+        } else {
+            (entry?.get("edition") as? JsonPrimitive)?.contentOrNull
+        }
         client.options(optionSource, draft.category, compatibility).whenComplete { optionSet, failure ->
             dispatch {
                 if (failure != null) {
@@ -1145,7 +1153,7 @@ public class MinecraftSubmissionWorkflow(
     )
 
     private companion object {
-        val SUPPORTED_CONTROLS: Set<String> = setOf("text", "number", "choice", "multi_choice", "duration", "boolean", "credits")
+        val SUPPORTED_CONTROLS: Set<String> = setOf("text", "number", "choice", "multi_choice", "duration", "boolean", "credits", "compatibility")
         val CLIENT_CAPABILITIES: Set<String> = setOf("repeatable_text", "typed_credits")
         val EDITABLE_DRAFT_STATUSES: Set<String> = setOf("editing", "needs_attention")
         const val MAX_CREATE_ATTEMPTS: Int = 4

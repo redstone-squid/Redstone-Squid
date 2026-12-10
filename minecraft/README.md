@@ -67,8 +67,9 @@ Available synchronized-draft commands are:
 - `/squid status` and `/squid cancel`
 
 List values use comma-separated stable values. Durations require an explicit
-unit such as `20t`, `10rt`, or `1.5s`. This text editor is intentionally small;
-the backend remains authoritative for validation.
+unit such as `20t`, `10rt`, or `1.5s`. Use `/squid set compatibility Bedrock`
+to select an edition with no known release. For multiple editions or ranges, use
+`/squid set compatibility Java 1.20.0..1.20.4, !1.20.1; Bedrock 1.20.0+`.
 
 `/squid submit` reads at most ten compact active-draft summaries from the backend.
 It resumes a sole compatible editable draft, lists multiple drafts without guessing,
