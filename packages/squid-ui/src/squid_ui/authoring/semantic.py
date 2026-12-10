@@ -13,7 +13,6 @@ application objects need not be.
 
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from contextvars import ContextVar
-from dataclasses import Field as DataclassField
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import IntEnum, StrEnum
@@ -139,26 +138,20 @@ FIRST_OPTION: NavOwnership = Uncontrolled(None)
 # --- Nodes --------------------------------------------------------------------------------
 
 
+@dataclass(frozen=True, slots=True)
 class Container[RenderTargetT = RenderTarget, ContextT = object](Adaptable[RenderTargetT, ContextT]):
     """A node that arranges ``children`` without adding semantics of its own.
 
     Section and Article also carry a heading, and Paginated carries header and footer slots.
     """
 
-    __slots__ = ()
-    __dataclass_fields__: ClassVar[dict[str, DataclassField[Any]]]
     STRUCTURE: ClassVar[Structure] = Structure(layout=("children",))
 
-    if TYPE_CHECKING:
-        # Read-only to match the frozen subclasses. A runtime property would become their default.
-        @property
-        def children(self) -> tuple[LayoutNode[RenderTargetT, ContextT], ...]: ...
+    children: tuple[LayoutNode[RenderTargetT, ContextT], ...]
 
 
 @dataclass(frozen=True, slots=True)
 class Group[RenderTargetT = RenderTarget, ContextT = object](Container[RenderTargetT, ContextT]):
-    children: tuple[LayoutNode[RenderTargetT, ContextT], ...]
-
     key: str | None = None
 
 
@@ -226,14 +219,11 @@ class PreparedSlot[RenderTargetT = RenderTarget, ContextT = object](ComponentPla
 
 @dataclass(frozen=True, slots=True)
 class Stack[RenderTargetT = RenderTarget, ContextT = object](Container[RenderTargetT, ContextT]):
-    children: tuple[LayoutNode[RenderTargetT, ContextT], ...]
-
     key: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
 class Cluster[RenderTargetT = RenderTarget, ContextT = object](Container[RenderTargetT, ContextT]):
-    children: tuple[LayoutNode[RenderTargetT, ContextT], ...]
     key: str | None = None
 
 
@@ -241,12 +231,19 @@ class Cluster[RenderTargetT = RenderTarget, ContextT = object](Container[RenderT
 class Themed[RenderTargetT = RenderTarget, ContextT = object](Container[RenderTargetT, ContextT]):
     """A subtree planned with a presentation palette override."""
 
-    children: tuple[LayoutNode[RenderTargetT, ContextT], ...]
     palette: Palette
 
 
+@dataclass(frozen=True)
+class _SectionHeading:
+    # Section and Article place the heading before the inherited children. Their
+    # slotted dataclasses allocate the storage for this field.
+    __slots__ = ()
+    heading: Heading | None
+
+
 @dataclass(frozen=True, slots=True)
-class Section[RenderTargetT = RenderTarget, ContextT = object](Container[RenderTargetT, ContextT]):
+class Section[RenderTargetT = RenderTarget, ContextT = object](Container[RenderTargetT, ContextT], _SectionHeading):
     """A titled block of related content.
 
     ``accent`` accepts a `Tone`, custom `Role`, or `AccentRole.BRAND`, resolved through the active palette.
@@ -261,8 +258,6 @@ class Section[RenderTargetT = RenderTarget, ContextT = object](Container[RenderT
 
     STRUCTURE: ClassVar[Structure] = Structure(layout=("children", "footer"), query=("heading", "children", "footer"))
 
-    heading: Heading | None
-    children: tuple[LayoutNode[RenderTargetT, ContextT], ...]
     accent: Accent = INHERIT
     thumbnail: str | None = None
 
@@ -271,20 +266,18 @@ class Section[RenderTargetT = RenderTarget, ContextT = object](Container[RenderT
 
 
 @dataclass(frozen=True, slots=True)
-class Article[RenderTargetT = RenderTarget, ContextT = object](Container[RenderTargetT, ContextT]):
+class Article[RenderTargetT = RenderTarget, ContextT = object](Container[RenderTargetT, ContextT], _SectionHeading):
     """A self-contained block that stands on its own; see `Section` for the extras."""
 
     STRUCTURE: ClassVar[Structure] = Structure(layout=("children",), query=("heading", "children"))
 
     heading: Heading
-    children: tuple[LayoutNode[RenderTargetT, ContextT], ...]
     accent: Accent = INHERIT
     thumbnail: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
 class Aside[RenderTargetT = RenderTarget, ContextT = object](Container[RenderTargetT, ContextT]):
-    children: tuple[LayoutNode[RenderTargetT, ContextT], ...]
     tone: Tone | Role = Tone.NEUTRAL
 
 
@@ -884,7 +877,6 @@ class Paginated[RenderTargetT = RenderTarget, ContextT = object](Container[Rende
 
     STRUCTURE: ClassVar[Structure] = Structure(layout=("header", "children", "footer"))
 
-    children: tuple[LayoutNode[RenderTargetT, ContextT], ...]
     key: str
     title: TextLike
     header: tuple[LayoutNode[RenderTargetT, ContextT], ...] = ()
