@@ -210,6 +210,8 @@ class PostgresRecordCandidateRepository:
 
 
 def _editions(build: Door | Extender, versions: frozenset[int], bedrock: frozenset[int]) -> frozenset[Edition]:
+    if declaration := build.compatibility:
+        return frozenset(entry.edition for entry in declaration.editions)
     release = CompatibilityChoice.parse(build.version_spec or "").version.lower()
     editions: set[Edition] = set()
     if versions & bedrock or "bedrock" in release:

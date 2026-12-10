@@ -82,7 +82,7 @@ def _embedding_text(build: Build) -> str:
         "creators": build.creators_ign,
         "dimensions": build.dimensions,
         "versions": build.versions,
-        "version_compatibility": build.version_spec,
+        "version_compatibility": build.release_declaration or build.version_spec,
         "patterns": [*build.patterns, *unresolved.patterns],
         "restrictions": {
             field: [*(names or ()), *unresolved.restriction_names(field)] for field, names in build.restrictions.items()

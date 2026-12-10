@@ -560,8 +560,17 @@ def build_metadata_fields(build: Build) -> dict[str, str]:
                 _SPONSOR_WEBSITE_MAX_CHARACTERS,
             )
 
-    ranges = build.release_catalogue.ranges(build.versions)
-    fields["Versions"] = ", ".join(map(str, ranges)) or build.version_spec or "Unknown"
+    ranges = build.release_catalogue.ranges(
+        build.versions if build.effective_version_names is None else build.effective_version_names
+    )
+    if declaration := build.compatibility:
+        fields["Versions"] = "\n".join(
+            ", ".join(str(item) for item in ranges if item.first.edition == entry.edition)
+            or f"{entry.edition} · Release unknown"
+            for entry in declaration.editions
+        )
+    else:
+        fields["Versions"] = ", ".join(map(str, ranges)) or build.version_spec or "Unknown"
 
     showcase = [
         assignment.rendered

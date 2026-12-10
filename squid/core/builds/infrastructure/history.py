@@ -170,6 +170,7 @@ class BuildHistoryQueries:
                     "dimensions_approximate": "dimensions_approximate",
                     "reported_volume": "reported_volume",
                     "reported_volume_approximate": "reported_volume_approximate",
+                    "release_declaration": "compatibility",
                     "version_spec": "version_compatibility",
                     "timing_convention": "timing_convention",
                     "category": "category",

@@ -8,6 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from whenever import Instant
 
+from squid.core.builds.models import Build
 from squid.core.errors import ConflictError
 from squid.core.i18n import tr
 from squid.core.records.infrastructure.reads import RecordVersionAlias
@@ -67,6 +68,8 @@ class PostgresVersionRepository:
         )
         previous_label = row.name
         edition_changed = row.edition != entry.version.edition
+        if row.name != str(entry.version) and await self._used_as_claim_bound(row):
+            raise VersionInUseError(row.id)
         if edition_changed:
             # The automatic shortcut can be recalculated; staff must retarget a custom alias.
             await self._active_session().execute(
@@ -117,15 +120,35 @@ class PostgresVersionRepository:
         await self._active_session().execute(
             select(func.pg_advisory_xact_lock(func.hashtextextended("build compatibility", 0)))
         )
+        if await self._used_as_claim_bound(row):
+            raise VersionInUseError(row.id)
         await session.delete(row)
         try:
             await session.flush()
         except IntegrityError as error:
-            if getattr(error.orig, "sqlstate", None) == _FOREIGN_KEY_VIOLATION:
+            if getattr(error.orig, "sqlstate", None) in {_FOREIGN_KEY_VIOLATION, "23001"}:
                 raise VersionInUseError(version_id) from error
             raise
         await session.execute(select(func.refresh_build_compatibility(None)))
         return True
+
+    async def _used_as_claim_bound(self, row: Version) -> bool:
+        return bool(
+            await self._active_session().scalar(
+                select(
+                    select(Build.id)
+                    .where(
+                        Build.release_declaration.contains(
+                            {"editions": [{"edition": row.edition, "claims": [{"first": row.label}]}]}
+                        )
+                        | Build.release_declaration.contains(
+                            {"editions": [{"edition": row.edition, "claims": [{"last": row.label}]}]}
+                        )
+                    )
+                    .exists()
+                )
+            )
+        )
 
     async def list(self, edition: Edition) -> builtins.list[VersionEntry]:
         statement = select(Version).where(Version.edition == edition).order_by(Version.sort_order)

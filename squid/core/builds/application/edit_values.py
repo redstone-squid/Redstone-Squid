@@ -96,6 +96,16 @@ class BuildState:
         # Untouched fields keep their values, which JSON does not carry whole, such as the
         # identities of stored credits.
         spec = replace(self.spec, **{name: getattr(decoded, name) for name in changes if hasattr(decoded, name)})
+        if changes.get("compatibility") is not None:
+            spec = replace(spec, versions=(), version_spec=None)
+        elif {"versions", "version_spec"} & changes.keys():
+            spec = replace(spec, compatibility=None)
+            if (
+                "versions" not in changes
+                and spec.version_spec
+                and spec.version_spec.strip().casefold() in {"java", "bedrock"}
+            ):
+                spec = replace(spec, versions=())
         replaced = changes.keys() & {*RESTRICTION_FIELDS, "patterns"}
         if replaced and "unresolved" not in changes:
             # Saving resolves unresolved names again with the listed ones, which would bring a
@@ -117,6 +127,11 @@ class BuildState:
         """
         mine, theirs = self.document(), other.document()
         changed = {key for key, value in theirs.items() if mine[key] != value}
+        if "compatibility" in changed:
+            if other.spec.compatibility is None:
+                changed.remove("compatibility")
+            else:
+                changed -= {"versions", "version_spec"}
         if changed & {*RESTRICTION_FIELDS, "patterns"}:
             changed.add("unresolved")
         return {key: theirs[key] for key in changed}

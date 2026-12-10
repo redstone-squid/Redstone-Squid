@@ -85,7 +85,11 @@ async def apply_build_tags(build: Build, resolver: BuildTagResolver) -> None:
     ]
     build.tags = [*retained, *resolution.assignments]
 
-    editions = BuildEditions.from_compatibility(build.version_spec, (*build.versions, *build.reported_versions))
+    editions = (
+        BuildEditions(entry.edition for entry in declaration.editions)
+        if (declaration := build.compatibility)
+        else BuildEditions.from_compatibility(build.version_spec, (*build.versions, *build.reported_versions))
+    )
     validate_tag_editions([assignment.definition for assignment in build.tags], editions)
 
     resolved = [assignment.definition for assignment in resolution.assignments]

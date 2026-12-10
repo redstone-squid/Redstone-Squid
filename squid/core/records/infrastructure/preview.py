@@ -81,7 +81,8 @@ class PostgresPreviewReader:
             for d in definitions.values()
             if d.moderation_status == TagModerationStatus.APPROVED and not d.withdrawn
         }
-        versions = {v.name: v.id for v in await session.scalars(select(Version))}
+        catalogue = (await session.scalars(select(Version))).all()
+        versions = {v.name: v.id for v in catalogue}
         # Project onto transient objects. No changes to tags or builds belong in this transaction.
         session.expunge_all()
         changes: dict[str, JSONValue] | None = None
@@ -130,6 +131,11 @@ class PostgresPreviewReader:
         if not isinstance(build, Door | Extender):
             return RecordPreview(revision, at, (), (), build.catalogue_name if build is not None else None)
         build.id = build_id
+        if declaration := build.compatibility:
+            try:
+                build.versions = list(declaration.resolve(v.release for v in catalogue))
+            except InvalidVersionError:
+                return RecordPreview(revision, at, ("compatibility",), ())
         compatible = frozenset(versions[name] for name in build.versions if name in versions)
         if changes:
             selected: dict[str, set[str]] = {}
@@ -245,6 +251,8 @@ def _historical_build(history: dict[str, Any], definitions: dict[int, TagDefinit
     build.dimensions_approximate = common.get("dimensions_approximate", False)
     build.reported_volume = common.get("reported_volume")
     build.reported_volume_approximate = common.get("reported_volume_approximate", False)
+    build.release_declaration = common.get("release_declaration")
+    build.version_spec = common.get("version_spec")
     build.extra_info = common.get("extra_info") or {}
     build.completion_at = (
         Instant(datetime.fromisoformat(common["completion_at"])) if common.get("completion_at") else None

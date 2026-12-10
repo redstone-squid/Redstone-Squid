@@ -57,6 +57,7 @@ from squid.core.builds.domain.credits import (
 )
 from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.domain.models import PublicBuildPreview, freeze_fields, frozen_field
+from squid.core.builds.domain.release_claims import BuildCompatibility
 from squid.core.builds.domain.spec import BuildSpec, DoorSpec, EntranceSpec, ExtenderSpec, MediaLink
 from squid.core.builds.domain.tags import RESTRICTION_FIELDS
 from squid.core.builds.domain.timing import TimingConvention
@@ -64,7 +65,7 @@ from squid.core.builds.errors import InvalidBuildError
 from squid.core.builds.persistence_types import DoorParameterizationJSON
 from squid.core.catalogue.domain.baseline import display_baseline
 from squid.core.catalogue.domain.titles import CatalogueName
-from squid.core.errors import InvalidStateError
+from squid.core.errors import InvalidStateError, JSONValue
 from squid.core.i18n import tr
 from squid.core.media.models import BuildImageMirror
 from squid.core.messages.domain import MessageRef
@@ -196,6 +197,16 @@ class Build(Base, kw_only=True):
         nullable=False,
         default=None,
     )
+    release_declaration: Mapped[dict[str, JSONValue] | None] = mapped_column(JSONB(none_as_null=True), default=None)
+
+    @property
+    def compatibility(self) -> BuildCompatibility | None:
+        return BuildCompatibility.from_json(self.release_declaration) if self.release_declaration is not None else None
+
+    @compatibility.setter
+    def compatibility(self, value: BuildCompatibility | None) -> None:
+        self.release_declaration = value.to_json() if value is not None else None
+
     version_spec: Mapped[str | None] = mapped_column(Text, default=None)
     timing_convention: Mapped[TimingConvention | None] = mapped_column(StrEnumText(TimingConvention), default=None)
     # Builds load without the vector; read and write it through the build vector index.

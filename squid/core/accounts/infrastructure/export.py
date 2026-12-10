@@ -147,10 +147,11 @@ SECTIONS = (
             "width": "integer?",
             "height": "integer?",
             "depth": "integer?",
+            "compatibility": "json",
             "version_spec": "string?",
             "submission_time": "timestamp?",
         },
-        "SELECT id, source_submission_draft_id, category, display_name, description, submission_status, width, height, depth, version_spec, submission_time "
+        "SELECT id, source_submission_draft_id, category, display_name, description, submission_status, width, height, depth, release_declaration AS compatibility, version_spec, submission_time "
         "FROM builds WHERE submitter_account_id = :account ORDER BY id",
     ),
     Section(

@@ -38,6 +38,7 @@ from squid.core.builds.domain import (
 )
 from squid.core.builds.domain.compatibility import CompatibilityChoice
 from squid.core.builds.domain.credits import name_credits
+from squid.core.builds.domain.release_claims import BuildCompatibility, EditionClaims
 from squid.core.builds.domain.timing import TimingConvention
 from squid.core.builds.errors import InvalidBuildError
 from squid.core.builds.infrastructure.repository import PostgresBuildRepository
@@ -1423,29 +1424,40 @@ async def test_edition_edit_rechecks_assigned_tags(migrated_session_factory: asy
         definition.edition = "Bedrock"
     repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     build = _make_build(BuildCategory.DOOR, account)
-    build.versions = []
-    build.version_spec = None
+    build.compatibility = BuildCompatibility((EditionClaims("Bedrock"),))
     await _resolve_and_save(migrated_session_factory, repository, build)
 
-    with pytest.raises(InvalidBuildError, match=r"Observerless .*Bedrock only"):
-        await transact(
-            repository,
-            lambda uow: uow.version_reports.report(
-                build.id, "Java 1.21.0", compatible=True, account_id=account, confirmed=True
-            ),
-            commit=True,
-        )
-    build.version_spec = "Java"
+    build.compatibility = BuildCompatibility((EditionClaims("Java"),))
     with pytest.raises(InvalidBuildError, match=r"Observerless .*Bedrock only"):
         await _resolve_and_save(migrated_session_factory, repository, build)
     loaded = await transact(repository, lambda uow: uow.builds.get(build.id))
     assert loaded is not None
-    assert loaded.version_spec is None
-    assert not loaded.compatibility_evidence
+    assert loaded.compatibility == BuildCompatibility((EditionClaims("Bedrock"),))
+    assert loaded.versions == []
 
-    build.version_spec = "Bedrock"
-    build.versions = ["Java 1.21.0"]
-    await _resolve_and_save(migrated_session_factory, repository, build)
-    build.version_spec = "Java"
     build.component_restrictions = []
     await _resolve_and_save(migrated_session_factory, repository, build)
+
+
+async def test_edition_correction_clears_declared_releases_and_updates_listing(
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    account = await _seed_catalogue(migrated_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
+    build = OtherBuild(submitter_account_id=account, versions=["Java 1.21.0"])
+    await transact(repository, lambda uow: uow.builds.save(build), commit=True)
+    await transact(repository, lambda uow: uow.builds.approve(build), commit=True)
+    build.compatibility = BuildCompatibility((EditionClaims("Bedrock"),))
+    await transact(repository, lambda uow: uow.builds.save(build), commit=True)
+    async with repository() as uow:
+        bedrock = await uow.build_queries.list_page(
+            filters=BuildListFilters(edition="Bedrock"), statuses=frozenset({BuildStatus.APPROVED}), page_size=10
+        )
+        java = await uow.build_queries.list_page(
+            filters=BuildListFilters(edition="Java"), statuses=frozenset({BuildStatus.APPROVED}), page_size=10
+        )
+        assert java.total == 0
+        (listed,) = bedrock.items
+        assert listed.id == build.id
+        assert listed.compatibility == BuildCompatibility((EditionClaims("Bedrock"),))
+        assert listed.effective_version_names == []

@@ -17,6 +17,7 @@ from pydantic import BeforeValidator, Discriminator, PlainSerializer, Tag, TypeA
 from squid.core.builds.domain.credits import Credit
 from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.domain.models import BuildCategory, DoorOrientationLiteral, MediaTypeLiteral
+from squid.core.builds.domain.release_claims import BuildCompatibility
 from squid.core.builds.domain.tags import RestrictionField, UnresolvedTags
 from squid.core.builds.domain.timing import TimingConvention
 from squid.core.builds.errors import InvalidBuildError
@@ -193,6 +194,7 @@ class BuildSpec:
     dimensions_approximate: bool = False
     reported_volume: int | None = None
     reported_volume_approximate: bool = False
+    compatibility: BuildCompatibility | None = None
     version_spec: str | None = None
     timing_convention: TimingConvention | None = None
     versions: tuple[str, ...] = ()

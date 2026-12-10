@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from squid.core.builds.application.tags import validate_tag_editions
 from squid.core.builds.domain.compatibility import BuildEditions, PendingVersionResults, VersionResultStatus
+from squid.core.builds.domain.release_claims import BuildCompatibility
 from squid.core.builds.errors import BuildNotFoundError, InvalidBuildError
 from squid.core.builds.models import (
     Build,
@@ -162,7 +163,13 @@ async def _validate_tag_editions(session: AsyncSession, build_id: int) -> None:
         )
     ).all()
     if scoped:
-        spec = await session.scalar(select(Build.version_spec).where(Build.id == build_id))
+        spec, declaration = (
+            await session.execute(select(Build.version_spec, Build.release_declaration).where(Build.id == build_id))
+        ).one()
+        if declaration is not None:
+            selected = BuildCompatibility.from_json(declaration)
+            validate_tag_editions(scoped, BuildEditions(entry.edition for entry in selected.editions))
+            return
         editions = await session.scalars(
             select(Version.edition)
             .join(BuildCompatibleVersion, BuildCompatibleVersion.version_id == Version.id)

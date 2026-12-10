@@ -19,6 +19,7 @@ from squid.core.builds.domain.models import (
 )
 from squid.core.builds.domain.models import PublicBuildPreview as PublicBuildPreview
 from squid.core.builds.domain.models import PublicBuildStatus as PublicBuildStatus
+from squid.core.builds.domain.release_claims import BuildCompatibility
 from squid.core.builds.domain.spec import ENTRANCE_TIMINGS
 from squid.core.builds.domain.timing import TimingConvention
 from squid.core.builds.errors import BuildNotFoundError
@@ -216,6 +217,7 @@ class PublicBuildSummary:
     created_at: datetime | None
     updated_at: datetime | None
     details_need_verification: bool = False
+    compatibility: BuildCompatibility | None = None
     record_summary: BuildRecordSummary = BuildRecordSummary()
     credits: tuple[PublicBuildCredit, ...] = ()
     dimensions_approximate: bool = False
@@ -292,6 +294,7 @@ class PublicBuildSummary:
                 for assignment in build.display_tags
             ),
             preview=_public_preview(build),
+            compatibility=build.compatibility,
             version_spec=build.version_spec,
             versions=versions,
             version_ranges=build.release_catalogue.ranges(versions),

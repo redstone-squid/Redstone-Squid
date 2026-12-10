@@ -34,6 +34,7 @@ from squid.core.builds.domain import (
     Info,
 )
 from squid.core.builds.domain.events import BuildEdited
+from squid.core.builds.domain.release_claims import BuildCompatibility
 from squid.core.builds.errors import BuildRevisionMismatchError, InvalidBuildError
 from squid.core.builds.history import BuildEditActor, BuildEditContext, HistoryOperation
 from squid.core.builds.infrastructure.compatibility import load_versions, refresh_compatibility
@@ -42,6 +43,7 @@ from squid.core.builds.infrastructure.loading import BuildLoader
 from squid.core.builds.infrastructure.queries import load_build_access
 from squid.core.builds.models import (
     Build,
+    BuildCompatibleVersion,
     BuildCredit,
     BuildSourceMessage,
     BuildVersion,
@@ -63,6 +65,7 @@ from squid.core.tags.models import (
     TagDefinition,
     UnitDefinition,
 )
+from squid.core.versions.models import Version
 
 logger = logging.getLogger(__name__)
 
@@ -453,8 +456,48 @@ class PostgresBuildRepository:
 
         await self._setup_tag_assignments(build, session, sql_build)
 
-        version_objects = await load_versions(session, build.versions)
-        sql_build.build_versions.extend(BuildVersion(version_id=version.id) for version in version_objects)
+        releases = {row.name: row for row in await session.scalars(select(Version))}
+        declaration = build.compatibility
+        if declaration is None:
+            missing = set(build.versions) - releases.keys()
+            if missing:
+                message = f"Unknown canonical Minecraft versions: {sorted(missing)}"
+                raise InvalidBuildError(message)
+            declaration = BuildCompatibility.from_legacy(
+                build.compatibility_attestation.option_value if build.compatibility_attestation else build.version_spec,
+                build.versions,
+                (row.release for row in releases.values()),
+                reported_versions=build.reported_versions,
+                preserve_declared=True,
+            )
+            build.compatibility = sql_build.compatibility = declaration
+        selected = {entry.edition for entry in declaration.editions}
+        conflicts = (
+            (
+                await session.scalars(
+                    select(Version.edition + " " + Version.label)
+                    .join(BuildCompatibleVersion, BuildCompatibleVersion.version_id == Version.id)
+                    .where(
+                        BuildCompatibleVersion.build_id == build.id,
+                        BuildCompatibleVersion.origin == "attested",
+                        Version.edition.not_in(selected),
+                    )
+                )
+            ).all()
+            if build.id is not None
+            else ()
+        )
+        if conflicts:
+            message = (
+                f"Resolve the confirmed compatibility result for {', '.join(conflicts)} before removing its edition."
+            )
+            raise InvalidBuildError(message)
+        try:
+            build.versions = list(declaration.resolve(row.release for row in releases.values()))
+        except ValueError as error:
+            raise InvalidBuildError(str(error)) from error
+        sql_build.versions = build.versions
+        sql_build.build_versions.extend(BuildVersion(version_id=releases[name].id) for name in build.versions)
 
     async def _setup_tag_assignments(
         self,

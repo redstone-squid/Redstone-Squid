@@ -12,6 +12,7 @@ from squid.core.builds.models import Build
 from squid.core.errors import (
     AuthorizationError,
     NotFoundError,
+    ValidationError,
 )
 from squid.core.pagination import Page, PageSelector
 from squid.core.permissions.application.services import PermissionService
@@ -54,7 +55,7 @@ class BuildCompatibilityService:
                 raise BuildNotFoundError(build_id)
             await uow.version_reports.report(
                 build_id,
-                _release_name(build, version),
+                _release_name(build, version, confirming=confirmed and compatible),
                 compatible=compatible,
                 account_id=account_id,
                 confirmed=confirmed,
@@ -100,7 +101,10 @@ class BuildCompatibilityService:
             if not await self._settles_results(build, actor, uow):
                 raise AuthorizationError
             reporters = await uow.version_reports.settle_reports(
-                build_id, _release_name(build, version), compatible=compatible, reviewer_id=reviewer_id
+                build_id,
+                _release_name(build, version, confirming=compatible is True),
+                compatible=compatible,
+                reviewer_id=reviewer_id,
             )
             if not reporters:
                 raise NotFoundError
@@ -113,10 +117,19 @@ class BuildCompatibilityService:
         return (await self._permissions.check(actor, BUILD_SUBMISSION_EDIT, uow=uow)).allowed
 
 
-def _release_name(build: Build, version: str) -> str:
+def _release_name(build: Build, version: str, *, confirming: bool = False) -> str:
     version = version.strip()
     if version.split(" ", 1)[0].casefold() in {"java", "bedrock"}:
+        if confirming and (declaration := build.compatibility):
+            edition = version.split(" ", 1)[0].title()
+            if all(entry.edition != edition for entry in declaration.editions):
+                msg = f"Add {edition} to the build before confirming a working release."
+                raise ValidationError(msg)
         return version
-    editions = BuildEditions.from_compatibility(build.version_spec, build.versions)
+    editions = (
+        BuildEditions(entry.edition for entry in declaration.editions)
+        if (declaration := build.compatibility)
+        else BuildEditions.from_compatibility(build.version_spec, build.versions)
+    )
     edition = next(iter(editions)) if len(editions) == 1 else "Java"
     return f"{edition} {version}"

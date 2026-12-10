@@ -221,7 +221,11 @@ def _in_edition(edition: Edition) -> ColumnElement[bool]:
             func.lower(func.coalesce(Build.version_spec, "")).contains(name.lower()),
         )
 
-    return claims("Bedrock") if edition == "Bedrock" else or_(claims("Java"), ~claims("Bedrock"))
+    legacy = claims("Bedrock") if edition == "Bedrock" else or_(claims("Java"), ~claims("Bedrock"))
+    return or_(
+        Build.release_declaration.contains({"editions": [{"edition": edition}]}),
+        Build.release_declaration.is_(None) & legacy,
+    )
 
 
 def _has_credit(names: tuple[int, ...], accounts: tuple[uuid.UUID, ...], *, unattributed: bool) -> ColumnElement[bool]:
