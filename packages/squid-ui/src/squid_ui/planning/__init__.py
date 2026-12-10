@@ -32,7 +32,7 @@ from squid_ui.planning.request import (
     CompositionOptions,
     FixedComposition,
 )
-from squid_ui.planning.resources import ResourceCost
+from squid_ui.planning.resources import ResourceCost, ResourceIdentity
 from squid_ui.planning.result import (
     PlanEvent,
     PlanMetrics,
@@ -76,6 +76,7 @@ __all__ = [
     "RenderTarget",
     "Renderable",
     "ResourceCost",
+    "ResourceIdentity",
     "SearchCompletion",
     "SearchDiagnostics",
     "Target",

@@ -183,7 +183,7 @@ def test_renderer_resolves_media_assets(figure: bool) -> None:
     asset = sl.assets.Asset("image", "image.png", "image/png", sl.assets.InlineAsset(b"image"))
     document = sl.figure(asset) if figure else sl.media(asset, key="image")
     result = sl.planning.plan(document, target=squid_ui.ext.html.target())
-    assert result.resources["asset:image"] == asset
+    assert result.asset("image") == asset
     assert 'src="data:image/png;base64,aW1hZ2U="' in Renderer().draw(result.scene, plan=result)
 
 

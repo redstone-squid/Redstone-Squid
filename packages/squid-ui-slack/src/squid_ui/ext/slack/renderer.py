@@ -52,7 +52,7 @@ from slack_sdk.models.blocks import (
 )
 from slack_sdk.models.views import View
 
-from squid_ui.content.assets import Asset, StoredAsset
+from squid_ui.content.assets import StoredAsset
 from squid_ui.content.entity import ConversationType
 from squid_ui.errors import DrawInvariantError
 from squid_ui.ext.slack import scene
@@ -437,8 +437,8 @@ class _Drawer:
             raise DrawInvariantError(message)
         resolved = self.asset_resolver(metadata) if self.asset_resolver is not None else None
         if resolved is None and self.plan is not None:
-            resource = self.plan.resources.get(f"asset:{reference.key}")
-            if isinstance(resource, Asset) and isinstance(resource.source, StoredAsset):
+            resource = self.plan.asset(reference.key)
+            if resource is not None and isinstance(resource.source, StoredAsset):
                 resolved = resource.source.reference
         safe = None if resolved is None else _safe_url(resolved, https_only=True)
         if safe is None:

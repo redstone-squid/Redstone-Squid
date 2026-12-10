@@ -1,6 +1,6 @@
 """Opaque widgets participate only through declared, independently checked contracts."""
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import override
 
 import pytest
@@ -32,11 +32,13 @@ from squid_ui.planning.composition import (
     RealizationOffer,
     ResourceIdentity,
     SemanticOccurrence,
+    SharedResources,
+    SharedUse,
     UnsupportedCapability,
 )
 from squid_ui.planning.errors import CompositionUnsupportedError
 from squid_ui.planning.realizations import DownloadRealization, Realization, TextRealization
-from squid_ui.planning.resources import ResourceCost
+from squid_ui.planning.resources import EMPTY_COST, ResourceCost
 from squid_ui.planning.target import AdapterProfile
 from squid_ui.target_types import Axis
 from tests.support.planning import retained_allocation
@@ -136,6 +138,29 @@ def test_custom_atomic_rules_use_the_public_composition_boundary() -> None:
     assert rules.calls == ["prepare", "build", "validate"]
 
 
+def test_delivery_resources_keep_their_kind_when_keys_overlap() -> None:
+    palette = ResourceIdentity("palette", "default")
+    font = ResourceIdentity("font", "default")
+
+    class ResourceRules(BadgeRules):
+        @override
+        def evaluate(
+            self, candidate: CandidateComposition[ComponentsV2Target, Realization], context: PlanningContext
+        ) -> Evaluation[object, discord_scene.ComponentsV2]:
+            result = super().evaluate(candidate, context)
+            return replace(
+                result,
+                resources=SharedResources.combine(
+                    (SharedUse(palette, "blue", EMPTY_COST), SharedUse(font, "mono", EMPTY_COST))
+                ),
+            )
+
+    result = sl.planning.plan(sl.paragraph("Ready"), target=TARGET, composition=FixedComposition(ResourceRules()))
+    assert result.resources == {palette: "blue", font: "mono"}
+    assert result.asset("default") is None
+    assert result.scene.assets == ()
+
+
 def test_atomic_declared_cost_must_match_evaluation() -> None:
     rules = BadgeRules(cost_error=1)
     with pytest.raises(DrawInvariantError, match="atomic evaluation"):
@@ -164,7 +189,7 @@ def test_atomic_shared_resources_deduplicate_and_obey_enclosing_budgets() -> Non
     result = sl.planning.plan(content, target=TARGET, composition=FixedComposition(BadgeRules()))
     assert result.cost.get(Axis.ATTACHMENTS) == 1
     assert result.cost.get(Axis.COMPONENTS) == 2
-    assert result.resources[f"asset:{asset.key}"] is asset
+    assert result.asset(asset.key) is asset
 
 
 def test_composition_search_rejects_atomic_capabilities_during_discovery() -> None:

@@ -1,6 +1,6 @@
 import logging
 from dataclasses import replace
-from typing import Any, Literal
+from typing import Any
 
 import pytest
 
@@ -25,7 +25,7 @@ from squid_ui.planning import (
 from squid_ui.planning.caches import ExactPlanCache
 from squid_ui.planning.composition import CertificateScope, OccurrenceId
 from squid_ui.planning.resources import ResourceCost
-from squid_ui.planning.target import AdapterProfile
+from squid_ui.planning.target import AdapterProfile, Target
 from squid_ui.presentation_state import PresentationState
 from squid_ui.target_types import Axis
 from tests.support.planning import retained_allocation
@@ -34,8 +34,8 @@ V2 = components_v2_target(AdapterProfile(DiscordAdapter, "joint.discord", ">=1")
 SLACK = squid_ui.ext.slack.message_target(adapter=AdapterProfile(SlackAdapter, "joint.slack", ">=1"))
 
 
-@pytest.mark.parametrize("target", ["v2", "slack", "html"])
-def test_public_automatic_planning_and_page_selection(target: Literal["v2", "slack", "html"]) -> None:
+@pytest.mark.parametrize("target", [V2, SLACK, squid_ui.ext.html.target()], ids=["v2", "slack", "html"])
+def test_public_automatic_planning_and_page_selection[BodyT: scene.Body](target: Target[Any, BodyT, Any, Any]) -> None:
     node = sl.paginated(
         sl.table(
             sl.columns(sl.column("Name", key="name")),
@@ -47,13 +47,7 @@ def test_public_automatic_planning_and_page_selection(target: Literal["v2", "sla
     )
     identity = OccurrenceId(("root", "r"))
     options = CompositionOptions(automatic=True, partitions={identity: (1, 3)}, pages={identity: 1})
-    match target:
-        case "v2":
-            result = sl.planning.plan(node, target=V2, composition=options)
-        case "slack":
-            result = sl.planning.plan(node, target=SLACK, composition=options)
-        case "html":
-            result = sl.planning.plan(node, target=squid_ui.ext.html.target(), composition=options)
+    result = sl.planning.plan(node, target=target, composition=options)
     assert result.report.search is not None and result.report.search.optimal
     assert result.certificate is CertificateScope.FAMILY
     assert retained_allocation(result).regions[identity].cuts == (1, 3)
@@ -189,7 +183,7 @@ def test_shared_html_assets_reach_the_delivery_renderer() -> None:
         composition=CompositionOptions(automatic=True),
     )
 
-    assert result.resources[f"asset:{asset.key}"] is asset
+    assert result.asset(asset.key) is asset
     assert "data:text/plain;base64," in squid_ui.ext.html.Renderer().draw(result.scene, plan=result)
 
 
@@ -202,7 +196,7 @@ def test_shared_downloads_retain_the_delivery_asset(target: Any) -> None:
         composition=CompositionOptions(automatic=True),
     )
 
-    assert result.resources[f"asset:{asset.key}"] is asset
+    assert result.asset(asset.key) is asset
     assert result.scene.assets == (scene.Asset(key=asset.key, name=asset.name, media_type=asset.media_type),)
     assert "Report" in scene.Codec.dumps(result.scene)
 

@@ -111,7 +111,7 @@ def test_assets_are_scene_resources_not_visual_children() -> None:
         discord_scene.Text("summary", markup=Markup.DISCORD_MARKDOWN),
     )
     assert result.scene.assets[0].key == "report"
-    assert result.resources["asset:report"] is asset
+    assert result.asset("report") is asset
 
 
 def test_action_group_chunks_controls_without_dropping_any() -> None:

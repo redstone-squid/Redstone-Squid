@@ -161,5 +161,5 @@ class TestDownloads:
         document = Download("dl", "Schematic", Asset("s", "s.litematic", "application/octet-stream", InlineAsset(b"x")))
 
         result = plan(document, target=DISCORD_V1_DPY27)
-        assert result.resources["asset:s"] is document.asset
+        assert result.asset("s") is document.asset
         assert result.scene.assets[0].name == "s.litematic"

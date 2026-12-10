@@ -40,7 +40,7 @@ def test_download_factory_hoists_its_asset_and_preserves_file_metadata() -> None
         discord_scene.File(asset_key="report", name="report.txt", media_type="text/plain"),
     )
     assert result.scene.assets == (sl.scene.Asset(key="report", name="report.txt", media_type="text/plain"),)
-    assert result.resources["asset:report"] is asset
+    assert result.asset("report") is asset
 
 
 def test_download_uses_localized_chrome_when_the_explicit_label_is_none() -> None:

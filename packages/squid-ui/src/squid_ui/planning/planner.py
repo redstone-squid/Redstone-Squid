@@ -485,19 +485,15 @@ def _output[RenderTargetT, AdapterT, BodyT: scene.Body, ResourceT, PreparationT]
     if not isinstance(built.body, request.target.body_type):
         message = "composition rules constructed a body for another target"
         raise LayoutInvariantError(message)
-    resources = {
-        f"asset:{identity.key}" if identity.kind == "attachment" else identity.key: use.value
-        for identity, use in built.evaluation.resources.uses.items()
-    }
-    if len(resources) != len(built.evaluation.resources.uses):
-        message = "composition resources have colliding delivery keys"
-        raise LayoutInvariantError(message)
-    assets = tuple(
-        scene.Asset(key=value.key, name=value.name, media_type=value.media_type)
-        for value in resources.values()
-        if isinstance(value, Asset)
-    )
-    output = scene.Scene(scene.Codec.protocol, request.target.id, request.target.version, built.body, assets)
+    resources = {identity: use.value for identity, use in built.evaluation.resources.uses.items()}
+    assets: list[scene.Asset] = []
+    for identity, value in resources.items():
+        if identity.kind == "attachment":
+            if not isinstance(value, Asset) or identity.key != value.key:
+                message = f"attachment {identity.key!r} must supply an Asset with the same key"
+                raise LayoutInvariantError(message)
+            assets.append(scene.Asset(key=value.key, name=value.name, media_type=value.media_type))
+    output = scene.Scene(scene.Codec.protocol, request.target.id, request.target.version, built.body, tuple(assets))
     effects = built.evaluation.effects
     events.extend(
         PlanEvent("composition.effect", "/".join(effect.source.keys), type(effect).__name__, PlanSeverity.DEGRADATION)

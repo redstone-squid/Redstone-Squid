@@ -17,6 +17,7 @@ from squid_ui.planning import ExactPlanCache, PartitionHintCache, ResourceCost
 from squid_ui.planning.errors import CompositionInfeasibleError, CompositionUnsupportedError
 from squid_ui.planning.planner import plan_request
 from squid_ui.planning.request import PlanRequest
+from squid_ui.planning.resources import ResourceIdentity
 from squid_ui.planning.result import PlanReuse, PlanSeverity
 from squid_ui.planning.target import AdapterProfile
 from squid_ui.runtime import PresentationState
@@ -378,7 +379,7 @@ def test_shared_slack_cache_rebuilds_handlers_and_preserves_document_assets() ->
     assert second.report == first.report
     assert second.bindings["run"].handler is replacement
     assert first.bindings["run"].handler is _pressed
-    assert second.resources == {"asset:report": asset}
+    assert second.resources == {ResourceIdentity("attachment", "report"): asset}
     assert second.scene.assets == (scene.Asset(key="report", name="report.txt", media_type="text/plain"),)
     assert retained_allocation(second) is not retained_allocation(first)
 

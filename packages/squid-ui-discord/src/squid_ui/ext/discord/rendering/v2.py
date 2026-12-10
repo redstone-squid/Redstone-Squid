@@ -10,10 +10,8 @@ from collections.abc import Callable, Hashable
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
-from urllib.parse import urlsplit
 
 import discord
-from squid_ui.content.assets import Asset, StoredAsset
 from squid_ui.content.temporal import ZonedDateTime
 from squid_ui.content.text import discord_text
 from squid_ui.errors import DrawInvariantError
@@ -38,6 +36,7 @@ from squid_ui.ext.discord.rendering.controls import (
 )
 from squid_ui.ext.discord.target import DISCORD_V2_DPY27
 from squid_ui.ext.discord.target_types import DiscordPyAdapter
+from squid_ui.planning.resources import ResourceIdentity
 from squid_ui.planning.result import PlanResult
 from squid_ui.planning.target import AdapterProfileView
 
@@ -335,7 +334,7 @@ class V2Renderer:
             message = f"unsupported Discord scene extension {node.kind!r}"
             raise DrawInvariantError(message)
         key = node.payload.get("resource")
-        item = plan.resources.get(key) if isinstance(key, str) else None
+        item = plan.resources.get(ResourceIdentity("native", key)) if isinstance(key, str) else None
         if not isinstance(item, discord.ui.Item):
             message = f"Discord extension resource {key!r} is not an Item"
             raise DrawInvariantError(message)
@@ -381,18 +380,12 @@ class V2Renderer:
                 return self._extension(node, plan)
 
     def _draw_file(self, node: scene.File, plan: PlanResult[scene.ComponentsV2] | None) -> discord.ui.Item[Any]:
-        resource = plan.resources.get(f"asset:{node.asset_key}") if plan is not None else None
-        if isinstance(resource, Asset) and isinstance(resource.source, StoredAsset):
-            parsed = urlsplit(resource.source.reference)
-            if parsed.scheme in {"http", "https"} and parsed.netloc:
-                if node.spoiler:
-                    message = "stored-file link conversion cannot preserve spoiler metadata"
-                    raise DrawInvariantError(message)
-                return discord.ui.Button(
-                    style=discord.ButtonStyle.link,
-                    label=node.name,
-                    url=resource.source.reference,
-                )
+        resource = plan.asset(node.asset_key) if plan is not None else None
+        if resource is not None and (url := resource.url) is not None:
+            if node.spoiler:
+                message = "stored-file link conversion cannot preserve spoiler metadata"
+                raise DrawInvariantError(message)
+            return discord.ui.Button(style=discord.ButtonStyle.link, label=node.name, url=url)
         return discord.ui.File(f"attachment://{node.name}", spoiler=node.spoiler)
 
     def _draw_panel(

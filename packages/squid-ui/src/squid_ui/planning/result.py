@@ -13,12 +13,13 @@ from typing import TYPE_CHECKING, Any, override
 
 from squid_ui.authoring.presentations import FidelityEffect
 from squid_ui.authoring.semantic import Document
+from squid_ui.content.assets import Asset
 from squid_ui.interactions import ActionBinding
 from squid_ui.interactions.forms import FormBinding
 from squid_ui.interactions.handlers import bind_handlers
 from squid_ui.planning.allocation_policy import SearchDiagnostics
 from squid_ui.planning.composition import CertificateScope, OccurrenceId
-from squid_ui.planning.resources import EMPTY_COST, ResourceCost
+from squid_ui.planning.resources import EMPTY_COST, ResourceCost, ResourceIdentity
 from squid_ui.presentation_state import SessionUpdate
 from squid_ui.scene import Body, Codec, Scene
 
@@ -150,7 +151,7 @@ class PlanResult[BodyT = Body]:
     """What each declared form key presents right now, for resolving a late submission."""
     form_plans: Mapping[str, object] = field(default_factory=dict, kw_only=True)
     """Adapter-owned presentation plans, prepared after frontend callbacks are bound."""
-    resources: Mapping[str, object] = field(default_factory=dict)
+    resources: Mapping[ResourceIdentity, object] = field(default_factory=dict)
     metrics: PlanMetrics = field(default_factory=PlanMetrics)
     cost: ResourceCost = field(default=EMPTY_COST, kw_only=True)
     effects: tuple[FidelityEffect, ...] = field(default=(), kw_only=True)
@@ -177,6 +178,11 @@ class PlanResult[BodyT = Body]:
         encoding = self.report.encoding
         if encoding is None or encoding.scene is not self.scene:
             object.__setattr__(self, "report", replace(self.report, encoding=SceneEncoding(self.scene)))
+
+    def asset(self, key: str) -> Asset | None:
+        """Return the delivery source of the scene asset with this key."""
+        resource = self.resources.get(ResourceIdentity("attachment", key))
+        return resource if isinstance(resource, Asset) else None
 
     @property
     def lossless(self) -> bool:

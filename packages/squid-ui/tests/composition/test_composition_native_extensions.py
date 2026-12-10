@@ -78,7 +78,7 @@ def test_registered_extension_participates_in_regions_and_delivers_its_resource(
     assert isinstance(extension, discord_scene.Extension)
     resource_key = extension.payload["resource"]
     assert isinstance(resource_key, str)
-    assert result.resources[resource_key] == "Ready"
+    assert result.resources[ResourceIdentity("native", resource_key)] == "Ready"
     assert extension.version == 1
     assert result.cost.get(Axis.DISPLAY_TEXT) == 5
 
@@ -98,7 +98,7 @@ def test_opaque_shared_assets_are_charged_once_across_siblings() -> None:
     )
     assert result.cost.get(Axis.ATTACHMENTS) == 1
     assert result.cost.get(Axis.COMPONENTS) == 2
-    assert result.resources[f"asset:{asset.key}"] is asset
+    assert result.asset(asset.key) is asset
 
 
 def test_opaque_cost_is_checked_against_independent_native_measurement() -> None:

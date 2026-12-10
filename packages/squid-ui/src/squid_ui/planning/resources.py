@@ -75,10 +75,15 @@ class TargetLimits(Protocol):
     def digest(self) -> tuple[tuple[str, object], ...]: ...
 
 
-__all__ = ["EMPTY_COST", "ResourceCost", "TargetLimits"]
-
-
 @dataclass(frozen=True, slots=True)
 class ResourceIdentity:
+    """Identify a live resource by kind and key from planning through delivery.
+
+    The attachment kind holds an Asset whose key matches the identity.
+    """
+
     kind: str
     key: str
+
+
+__all__ = ["EMPTY_COST", "ResourceCost", "ResourceIdentity", "TargetLimits"]

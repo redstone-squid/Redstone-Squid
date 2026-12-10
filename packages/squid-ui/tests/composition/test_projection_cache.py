@@ -22,7 +22,7 @@ from squid_ui.planning import CompositionOptions, OccurrenceId, composition_stat
 from squid_ui.planning.action_projection import ActionGroupSlot, ActionSlot, BoundAllocation, ControlTable, DetachedPage
 from squid_ui.planning.allocation import AllocationSnapshot, CertifiedPage, RegionPages
 from squid_ui.planning.request import PlanRequest
-from squid_ui.planning.resources import EMPTY_COST
+from squid_ui.planning.resources import EMPTY_COST, ResourceIdentity
 from squid_ui.planning.result import PlanResult
 from squid_ui.planning.target import AdapterProfile
 from squid_ui.presentation_state import PresentationState
@@ -393,15 +393,16 @@ def test_detached_page_keeps_forms_providers_and_unsupported_actions() -> None:
     owner = Owner()
     form = FormBinding("form", FormSpec("Name", (TextField(key="name", label="Name"),), on_submit=owner.submit))
     original = plan(sl.paragraph("Hello"), target=TARGET)
+    resource = ResourceIdentity("provider", "resource")
     original = replace(
         original,
         bindings={"unsupported": ActionBinding("unsupported", owner.press)},
         form_bindings={"form": form},
-        resources={"resource": owner},
+        resources={resource: owner},
     )
     page = DetachedPage.detach(original, controls(ignored))
     assert not page.slots
     bound = page.bind(controls(ignored), REQUEST)
     assert bound.bindings["unsupported"].handler == owner.press
     assert bound.form_bindings["form"] is form
-    assert bound.resources["resource"] is owner
+    assert bound.resources[resource] is owner

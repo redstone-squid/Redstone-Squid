@@ -21,7 +21,7 @@ def attachment_assets[BodyT](plan: PlanResult[BodyT] | None) -> tuple[Asset, ...
     assets = tuple(
         asset
         for scene_asset in plan.scene.assets
-        if isinstance(asset := plan.resources.get(f"asset:{scene_asset.key}"), Asset) and asset.url is None
+        if (asset := plan.asset(scene_asset.key)) is not None and asset.url is None
     )
 
     names: set[str] = set()

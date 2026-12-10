@@ -6,7 +6,7 @@ import re
 from collections.abc import Iterable
 from html import escape
 
-from squid_ui.content.assets import Asset, InlineAsset, LocalAsset, StoredAsset
+from squid_ui.content.assets import InlineAsset, LocalAsset, StoredAsset
 from squid_ui.content.text import Markup
 from squid_ui.errors import DrawInvariantError
 from squid_ui.ext.html import scene
@@ -222,8 +222,8 @@ class Renderer:
             return None
         if self.asset_resolver is not None and (resolved := self.asset_resolver(metadata)) is not None:
             return _safe_url(resolved)
-        resource = plan.resources.get(f"asset:{reference.key}") if plan is not None else None
-        if not isinstance(resource, Asset):
+        resource = plan.asset(reference.key) if plan is not None else None
+        if resource is None:
             return None
         if isinstance(resource.source, InlineAsset | LocalAsset) and _MEDIA_TYPE.fullmatch(resource.media_type):
             encoded = base64.b64encode(resource.read()).decode("ascii")

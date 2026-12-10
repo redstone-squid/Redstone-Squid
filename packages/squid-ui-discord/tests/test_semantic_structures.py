@@ -379,7 +379,7 @@ def test_media_collects_assets_and_renders_attachment_previews(media_type: str) 
     )
     result = plan(document, target=DISCORD_V2_DPY27)
     assert len(result.scene.assets) == 1
-    assert result.resources["asset:preview"] == asset
+    assert result.asset("preview") == asset
     assert scene.Codec.loads(scene.Codec.dumps(result.scene)) == result.scene
     gallery = next(
         node

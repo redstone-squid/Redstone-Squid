@@ -8,7 +8,7 @@ from datetime import datetime
 import htpy as h
 from markupsafe import Markup as SafeHtml
 
-from squid_ui.content.assets import Asset, InlineAsset, LocalAsset, StoredAsset
+from squid_ui.content.assets import InlineAsset, LocalAsset, StoredAsset
 from squid_ui.content.temporal import ZonedDateTime
 from squid_ui.content.text import Markup
 from squid_ui.errors import DrawInvariantError
@@ -76,8 +76,8 @@ class DiscordPreviewRenderer:
                 return None
             if self.asset_resolver is not None and (resolved := self.asset_resolver(metadata)) is not None:
                 return resolved
-            resource = plan.resources.get(f"asset:{metadata.key}") if plan is not None else None
-            if not isinstance(resource, Asset):
+            resource = plan.asset(metadata.key) if plan is not None else None
+            if resource is None:
                 return None
             if isinstance(resource.source, InlineAsset | LocalAsset):
                 encoded = base64.b64encode(resource.read()).decode("ascii")

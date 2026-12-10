@@ -19,6 +19,7 @@ from squid_ui.ext.slack.target_types import SlackAdapter
 from squid_ui.planning import CompositionOptions, OccurrenceId, plan
 from squid_ui.planning.composition import CertificateScope
 from squid_ui.planning.pagination.navigation import default_nav
+from squid_ui.planning.resources import ResourceIdentity
 from squid_ui.planning.target import AdapterProfile, Target
 from squid_ui.presentation_state import PresentationState
 from tests.support.planning import retained_allocation
@@ -221,7 +222,7 @@ def test_repeated_media_deduplicates_its_attachment(target: Target[Any, Any, Any
     )
     result = plan(node, target=target)
     assert result.certificate is CertificateScope.FAMILY
-    assert tuple(result.resources) == ("asset:image",)
+    assert tuple(result.resources) == (ResourceIdentity("attachment", "image"),)
     assert len(result.scene.assets) == 1
 
 
