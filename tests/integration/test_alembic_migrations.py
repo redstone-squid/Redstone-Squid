@@ -3195,6 +3195,94 @@ def test_untyped_doors_and_extenders_gain_regular_without_history(
         engine.dispose()
 
 
+def test_build_independence_backfill_preserves_each_axis(
+    migration_database_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("SQUID_DATABASE_URL", migration_database_url)
+    config = Config(toml_file="pyproject.toml")
+    command.upgrade(config, "a1b7c901ed34")
+    engine = create_engine(migration_database_url)
+    try:
+        with engine.begin() as connection:
+            _begin_build_edit(connection)
+            account = connection.scalar(text("INSERT INTO accounts DEFAULT VALUES RETURNING id"))
+            connection.execute(
+                text("""
+                INSERT INTO tag_definitions (
+                    stable_key, display_name, normalized_name, authority, semantic_kind, restriction_type,
+                    value_type, render_template, moderation_status
+                )
+                VALUES ('directional', 'Directional', 'directional', 'official', 'restriction',
+                        'miscellaneous', 'none', '{name}', 'approved'),
+                       ('locational_with_fixes', 'Locational With Fixes', 'locational with fixes',
+                        'official', 'restriction', 'miscellaneous', 'none', '{name}', 'approved'),
+                       ('not_directional', 'Not Directional', 'not directional', 'official', 'restriction',
+                        'miscellaneous', 'none', '{name}', 'approved')
+                """)
+            )
+            connection.execute(
+                text("""
+                WITH inserted AS (
+                    INSERT INTO builds (submission_status, category, submitter_account_id, ai_generated, display_name,
+                                        extra_info)
+                    VALUES
+                        (1, 'Other', :account, false, 'untagged', '{}'),
+                        (1, 'Door', :account, false, 'directional', '{}'),
+                        (1, 'Door', :account, false, 'fixes', '{}'),
+                        (1, 'Door', :account, false, 'unresolved',
+                         '{"unknown_restrictions":{"miscellaneous_restrictions":["LoC"]}}')
+                    RETURNING id, category
+                ), entrance_rows AS (
+                    INSERT INTO entrances (build_id) SELECT id FROM inserted WHERE category = 'Door'
+                    RETURNING build_id
+                ), door_rows AS (
+                    INSERT INTO doors (build_id) SELECT build_id FROM entrance_rows
+                )
+                INSERT INTO other_builds (build_id) SELECT id FROM inserted WHERE category = 'Other'
+                """),
+                {"account": account},
+            )
+            connection.execute(
+                text("""
+                INSERT INTO build_tag_assignments (build_id, tag_id, value_type, origin)
+                SELECT b.id, t.id, 'none', 'submitted'
+                FROM builds b
+                JOIN tag_definitions t ON
+                    (b.display_name = 'directional' AND t.stable_key = 'directional')
+                    OR (b.display_name = 'fixes' AND t.stable_key IN ('locational_with_fixes', 'not_directional'))
+                """)
+            )
+
+        command.upgrade(config, "51df2b8a90ce")
+
+        with engine.connect() as connection:
+            assert set(
+                connection.execute(
+                    text("""
+                SELECT b.display_name, t.stable_key, a.origin
+                FROM builds b
+                JOIN build_tag_assignments a ON a.build_id = b.id
+                JOIN tag_definitions t ON t.id = a.tag_id
+                """)
+                )
+            ) == {
+                ("untagged", "not_directional", "inferred"),
+                ("untagged", "not_locational", "inferred"),
+                ("directional", "not_locational", "inferred"),
+                ("fixes", "locational_with_fixes", "submitted"),
+                ("fixes", "not_directional", "submitted"),
+                ("unresolved", "not_directional", "inferred"),
+            }
+            assert (
+                connection.scalar(
+                    text("SELECT moderation_status FROM tag_definitions WHERE stable_key = 'directional'")
+                )
+                == "archived"
+            )
+    finally:
+        engine.dispose()
+
+
 def test_title_rank_backfill_uses_heading_precedence(
     november_database_url: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:

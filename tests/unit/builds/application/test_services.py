@@ -191,7 +191,7 @@ class FakeTagResolver:
     ) -> None:
         self.known_restrictions = known_restrictions or {
             "Seamless": "wiring-placement",
-            "Locational": "miscellaneous",
+            "Not Locational": "miscellaneous",
             "Locational with fixes": "miscellaneous",
             "Directional": "miscellaneous",
             "Directional with fixes": "miscellaneous",
@@ -303,7 +303,7 @@ def existing_build() -> Door:
         id=42,
         submitter_account_id=1,
         submission_status=BuildStatus.PENDING,
-        miscellaneous_restrictions=["Locational", "Directional with fixes", "Other"],
+        miscellaneous_restrictions=["Not Locational", "Directional with fixes", "Other"],
         description="old",
         server_address="old.example",
         server_coordinates="1 2 3",
@@ -608,12 +608,15 @@ async def test_permission_revoked_during_preparation_prevents_commit(
 
 
 async def test_unresolved_names_are_kept_until_an_official_tag_matches_them() -> None:
-    build = Door(component_restrictions=["No Slime"], patterns=["Spiral"])
+    build = Door(
+        component_restrictions=["No Slime"], patterns=["Spiral"], miscellaneous_restrictions=["Locational", "dir"]
+    )
 
     await apply_build_tags(build, FakeTagResolver())
 
     assert build.component_restrictions == []
     assert build.patterns == []
+    assert build.miscellaneous_restrictions == []
     assert build.extra_info == {
         "unknown_restrictions": {"component_restrictions": ["No Slime"]},
         "unknown_patterns": ["Spiral"],
@@ -660,7 +663,7 @@ async def test_showcase_tags_are_replaced_keeping_existing_assignments(existing_
     # "3.0" is the stored value, so the assignment is kept as it was.
     assert showcase[1].display_unit == "ticks"
     # Restriction tags come from the build's names, which the patch did not touch.
-    assert {tag.definition.display_name for tag in result.tags} >= {"Locational", "Directional with fixes"}
+    assert {tag.definition.display_name for tag in result.tags} >= {"Not Locational", "Directional with fixes"}
 
 
 async def test_showcase_tags_can_be_added_with_values_and_have_values_changed(existing_build: Door) -> None:

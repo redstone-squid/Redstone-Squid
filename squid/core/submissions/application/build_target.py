@@ -15,7 +15,7 @@ from squid.core.builds.domain import (
     read_showcase_tags,
 )
 from squid.core.builds.domain.compatibility import BuildEditions, CompatibilityChoice
-from squid.core.builds.domain.tags import RESTRICTION_FIELD_BY_TYPE
+from squid.core.builds.domain.tags import IMPLICIT_RESTRICTION_KEYS, RESTRICTION_FIELD_BY_TYPE
 from squid.core.builds.errors import InvalidBuildError
 from squid.core.builds.form import COMPATIBILITY_ATTESTATION_REVISION
 from squid.core.builds.form.binding import spec_from_answers
@@ -185,6 +185,8 @@ class SubmissionBuildPreparation:
         for field_id, (keys, expected_kind) in requested.items():
             invalid = False
             for key in keys:
+                if expected_kind is TagSemanticKind.RESTRICTION and key in IMPLICIT_RESTRICTION_KEYS:
+                    continue
                 definition = definitions.get(key)
                 if definition is None or definition.semantic_kind is not expected_kind:
                     invalid = True

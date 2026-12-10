@@ -7,7 +7,7 @@ build keeps it as an unresolved name instead of dropping it, so a bad inference 
 term stays visible to reviewers and in titles.
 
 Each save retries the build's unresolved names, so a name stops being unresolved once an official
-tag for it exists. Nothing else removes them.
+tag for it exists. The implicit location and direction defaults are omitted.
 
 Unresolved names are stored in the build's `extra_info` JSON under `unknown_restrictions` (names
 grouped by restriction field) and `unknown_patterns`. `UnresolvedTags` is the only code that
@@ -38,6 +38,9 @@ RESTRICTION_FIELD_BY_TYPE: dict[str, RestrictionField] = {
     "miscellaneous": "miscellaneous_restrictions",
 }
 """The restriction list that holds each restriction type's tags."""
+
+IMPLICIT_RESTRICTION_KEYS = frozenset({"locational", "directional"})
+_IMPLICIT_RESTRICTION_NAMES = IMPLICIT_RESTRICTION_KEYS | {"loc", "dir"}
 
 
 def normalize_tag_name(value: str) -> str:
@@ -111,7 +114,11 @@ class UnresolvedTags:
     ) -> Self:
         """Return these names followed by any new ones; names already present keep their place."""
         return type(self)(
-            restrictions=tuple(_unique([*self.restrictions, *restrictions], key=lambda item: item[1])),
+            restrictions=tuple(
+                item
+                for item in _unique([*self.restrictions, *restrictions], key=lambda item: item[1])
+                if normalize_tag_name(item[1]) not in _IMPLICIT_RESTRICTION_NAMES
+            ),
             patterns=tuple(_unique([*self.patterns, *patterns], key=lambda name: name)),
             showcase=tuple(_unique([*self.showcase, *showcase], key=lambda name: name)),
         )
