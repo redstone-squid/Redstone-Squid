@@ -8,10 +8,7 @@ from squid_ui.presentation_state import (
     PresentationState,
     SessionUpdate,
 )
-from squid_ui.runtime.continuations import ActionDiscardedError, Discarded, PostCommitOperation
-from squid_ui.runtime.definition import Component
-from squid_ui.runtime.histories import (
-    CompensatedReversal,
+from squid_ui.runtime.compensation import (
     CompensationClaim,
     CompensationExecution,
     CompensationIntent,
@@ -21,6 +18,13 @@ from squid_ui.runtime.histories import (
     CompensationRetryPolicy,
     CompensationSpec,
     CompensationStatus,
+    MemoryCompensationOutbox,
+    TransactionalCompensationOutbox,
+)
+from squid_ui.runtime.continuations import ActionDiscardedError, Discarded, PostCommitOperation
+from squid_ui.runtime.definition import Component
+from squid_ui.runtime.histories import (
+    CompensatedReversal,
     History,
     HistoryEntry,
     HistoryEntrySnapshot,
@@ -30,13 +34,11 @@ from squid_ui.runtime.histories import (
     HistoryResult,
     HistoryResultStatus,
     HistorySnapshot,
-    MemoryCompensationOutbox,
     OperationReversal,
     RedoResult,
     Reversal,
     ReversibleOperation,
     StateReversal,
-    TransactionalCompensationOutbox,
     UndoPlan,
     UndoResult,
     history,

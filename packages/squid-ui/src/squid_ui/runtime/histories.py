@@ -10,18 +10,13 @@ runs first, then history attempts the state undo and records whether the two agr
 """
 
 import asyncio
-import json
-import logging
 import time
 import uuid
-from collections import OrderedDict
-from collections.abc import Awaitable, Callable, Iterable
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from enum import Enum
-from typing import Any, Literal, Protocol, Self, overload
-
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from typing import Any, Protocol, Self, overload
 
 from squid_reactivity import (
     FrameworkIntegrityError,
@@ -30,14 +25,8 @@ from squid_reactivity import (
     ReactiveWriteError,
     Signal,
 )
-from squid_reactivity.diagnostics import (
-    OperationEventSnapshot,
-    emit_causal_event,
-    has_event_observers,
-)
 from squid_reactivity.operations import OperationContext
 from squid_reactivity.transactions import (
-    CausalRef,
     CellPatchSet,
     ChangeToken,
     ConditionalCellPatch,
@@ -50,13 +39,10 @@ from squid_reactivity.transactions import (
     TransactionContext,
     TransactionContribution,
     TransactionId,
-    TransactionParticipant,
     TransactionPurpose,
     TransactionRelation,
-    TransactionView,
     apply_conditional_patches,
     current_transaction,
-    enlist,
     fresh_transaction,
 )
 from squid_ui.authoring.semantic import ActionRow
@@ -65,8 +51,21 @@ from squid_ui.content.text import TextLike, source_text
 from squid_ui.errors import SquidUiError
 from squid_ui.factories import action, action_row
 from squid_ui.interactions import ActionEvent
-
-logger = logging.getLogger(__name__)
+from squid_ui.runtime.compensation import (
+    CompensationClaim,
+    CompensationExecution,
+    CompensationIntent,
+    CompensationOutbox,
+    CompensationRecord,
+    CompensationRecordCodec,
+    CompensationRetryPolicy,
+    CompensationSpec,
+    CompensationStatus,
+    MemoryCompensationOutbox,
+    TransactionalCompensationOutbox,
+)
+from squid_ui.runtime.compensation.outbox import SETTLED_COMPENSATIONS as SETTLED_COMPENSATIONS
+from squid_ui.runtime.compensation.outbox import claim_intent
 
 
 class ReversibleOperation(Protocol):
@@ -104,327 +103,6 @@ class HistoryResultStatus(Enum):
     CONFLICT = "conflict"
     FAILED = "failed"
     NEEDS_RECONCILIATION = "needs_reconciliation"
-
-
-@dataclass(frozen=True, slots=True)
-class CompensationSpec:
-    """Describe external undo work that can be retried with the same idempotency key.
-
-    The application operation must make repeated calls safe. Retry limits count explicit
-    undo attempts; the history does not run an automatic retry loop.
-    """
-
-    operation: Callable[[str], Awaitable[None]]
-    idempotency_key: Callable[[TransactionCommit], str]
-    retry: CompensationRetryPolicy = field(default_factory=lambda: CompensationRetryPolicy())
-
-
-@dataclass(frozen=True, slots=True)
-class CompensationRetryPolicy:
-    """Explicit retry limit for separately requested compensation executions."""
-
-    max_attempts: int | None = None
-
-    def __post_init__(self) -> None:
-        if self.max_attempts is not None and self.max_attempts < 1:
-            message = "compensation max_attempts must be positive or None"
-            raise ValueError(message)
-
-
-class CompensationStatus(Enum):
-    """Progress of external undo work and the state undo that follows it."""
-
-    REVERTING = "reverting"
-    EXTERNAL_SUCCEEDED = "external_succeeded"
-    REVERTED = "reverted"
-    FAILED = "failed"
-    CANCELLED = "cancelled"
-    CONFLICT = "conflict"
-    NEEDS_RECONCILIATION = "needs_reconciliation"
-
-
-@dataclass(slots=True)
-class CompensationExecution:
-    """One compensation attempt. Reaching a terminal status ends the execution."""
-
-    context: OperationContext
-    idempotency_key: str
-    status: CompensationStatus = CompensationStatus.REVERTING
-    error: Exception | None = None
-
-    @property
-    def execution_id(self) -> uuid.UUID:
-        return self.context.execution_id
-
-    def transition(self, status: CompensationStatus, error: Exception | None = None) -> None:
-        """Record an inspectable transition without changing any transactional domain state."""
-        self.status = status
-        self.error = error
-        if not has_event_observers():
-            return
-        report = None if error is None else ExceptionReport.capture(error)
-        emit_causal_event(
-            OperationEventSnapshot(
-                str(self.context.execution_id),
-                None if self.context.root_transaction_id is None else str(self.context.root_transaction_id),
-                self.context.cause,
-                self.context.name,
-                status.value,
-                datetime.now(UTC),
-                report,
-            )
-        )
-
-
-@dataclass(frozen=True, slots=True)
-class CompensationIntent:
-    """Record which transaction needs external undo work and the key used to deduplicate it."""
-
-    context: OperationContext
-    original_transaction_id: uuid.UUID
-    idempotency_key: str
-    started_at: datetime
-
-
-@dataclass(frozen=True, slots=True)
-class CompensationRecord:
-    """The latest saved outcome and attempt count for external undo work."""
-
-    intent: CompensationIntent
-    status: CompensationStatus
-    attempts: int
-    updated_at: datetime
-    error: ExceptionReport | None = None
-
-
-@dataclass(frozen=True, slots=True)
-class CompensationClaim:
-    """An outbox decision to dispatch or skip an already completed external effect."""
-
-    dispatch: bool
-    attempts: int
-    status: CompensationStatus
-
-
-class CompensationOutbox(Protocol):
-    """Application-owned persistence and deduplication for compensation intents."""
-
-    async def claim(self, intent: CompensationIntent, retry: CompensationRetryPolicy) -> CompensationClaim: ...
-
-    async def update(
-        self,
-        intent: CompensationIntent,
-        status: CompensationStatus,
-        error: ExceptionReport | None = None,
-    ) -> None: ...
-
-
-class TransactionalCompensationOutbox(CompensationOutbox, Protocol):
-    """An outbox that saves an intent when the action requesting compensation commits.
-
-    The participant joins that action's reactive transaction. If the transaction
-    rolls back, neither its intent nor its action record is published, and history
-    does not start the external undo work.
-    """
-
-    def participant(self, intent: CompensationIntent) -> TransactionParticipant[CompensationRecord | None]: ...
-
-
-SETTLED_COMPENSATIONS = frozenset(
-    {
-        CompensationStatus.EXTERNAL_SUCCEEDED,
-        CompensationStatus.REVERTED,
-        CompensationStatus.NEEDS_RECONCILIATION,
-    }
-)
-"""The statuses that answer "has this compensation already happened?" with yes.
-
-A record in one of these is the outbox's entire reason to exist. Forgetting one turns the next
-claim into a second execution of an external effect that already ran.
-"""
-
-
-class MemoryCompensationOutbox:
-    """Bounded in-memory compensation records for tests or one-process use.
-
-    Records deduplicate completed external effects while retained. Claims for unfinished
-    records count as new attempts; this is not an exclusive worker claim. Updates move
-    records to the newest position, and overflow evicts the least recently written one,
-    including an in-flight record. dropped_records counts only evicted settled records.
-
-    Restoring records can simulate a restart. Durable deduplication requires an
-    application-owned outbox and an idempotent external operation.
-    """
-
-    def __init__(self, *, limit: int = 100, records: Iterable[CompensationRecord] = ()) -> None:
-        if limit < 1:
-            message = "a compensation outbox needs room for at least one record"
-            raise ValueError(message)
-        self.limit = limit
-        self._records: OrderedDict[str, CompensationRecord] = OrderedDict()
-        self._dropped = 0
-        for record in records:
-            self._put(record)
-
-    @property
-    def records(self) -> tuple[CompensationRecord, ...]:
-        return tuple(self._records.values())
-
-    @property
-    def dropped_records(self) -> int:
-        """How many settled answers the bound has discarded, each one a possible repeat."""
-        return self._dropped
-
-    async def claim(self, intent: CompensationIntent, retry: CompensationRetryPolicy) -> CompensationClaim:
-        existing = self._records.get(intent.idempotency_key)
-        if existing is not None and existing.status in SETTLED_COMPENSATIONS:
-            return CompensationClaim(dispatch=False, attempts=existing.attempts, status=existing.status)
-        attempts = 1 if existing is None else existing.attempts + 1
-        if retry.max_attempts is not None and attempts > retry.max_attempts:
-            return CompensationClaim(
-                dispatch=False,
-                attempts=existing.attempts if existing is not None else 0,
-                status=CompensationStatus.FAILED,
-            )
-        self._put(CompensationRecord(intent, CompensationStatus.REVERTING, attempts, datetime.now(UTC)))
-        return CompensationClaim(dispatch=True, attempts=attempts, status=CompensationStatus.REVERTING)
-
-    async def update(
-        self,
-        intent: CompensationIntent,
-        status: CompensationStatus,
-        error: ExceptionReport | None = None,
-    ) -> None:
-        existing = self._records.get(intent.idempotency_key)
-        # One is a floor, not a count, for a key the bound already forgot: the attempt being
-        # reported is evidence of at least itself, and nothing here remembers the rest. The
-        # status is what callers act on, and that is carried exactly.
-        attempts = 1 if existing is None else existing.attempts
-        self._put(CompensationRecord(intent, status, attempts, datetime.now(UTC), error))
-
-    def participant(self, intent: CompensationIntent) -> _CompensationIntentParticipant:
-        """Stage first-seen intent persistence in the same local commit as its action record."""
-        return _CompensationIntentParticipant(self, intent)
-
-    def _put(self, record: CompensationRecord) -> None:
-        self._records.pop(record.intent.idempotency_key, None)
-        self._records[record.intent.idempotency_key] = record
-        while len(self._records) > self.limit:
-            # Evict by last write, not status; neither settled nor in-flight records are pinned.
-            key, evicted = self._records.popitem(last=False)
-            if evicted.status in SETTLED_COMPENSATIONS:
-                self._dropped += 1
-                logger.warning(
-                    "compensation outbox is full at %d records and forgot a settled one (%s, %s); "
-                    "a later claim for that key will dispatch its external effect again",
-                    self.limit,
-                    key,
-                    evicted.status.value,
-                )
-
-
-class _CompensationIntentParticipant:
-    """Reference participant that installs a first compensation intent at the commit point."""
-
-    def __init__(self, outbox: MemoryCompensationOutbox, intent: CompensationIntent) -> None:
-        self.outbox = outbox
-        self.intent = intent
-
-    def prepare(self, view: TransactionView) -> CompensationRecord | None:
-        if self.intent.idempotency_key in self.outbox._records:
-            return None
-        return CompensationRecord(self.intent, CompensationStatus.REVERTING, 0, datetime.now(UTC))
-
-    def apply(self, prepared: CompensationRecord | None) -> None:
-        if prepared is not None:
-            self.outbox._put(prepared)
-
-    def describe_change(self, prepared: CompensationRecord | None) -> None:
-        return None
-
-    def abort(self, prepared: CompensationRecord | None, cause: BaseException) -> None:
-        return None
-
-    def finalize(self, prepared: CompensationRecord | None) -> None:
-        return None
-
-
-class _CompensationRecordWire(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-    version: Literal[1] = Field(default=1, alias="schema")
-    execution_id: uuid.UUID
-    cause: CausalRef | None
-    root_action_id: uuid.UUID | None
-    name: str
-    original_action_id: uuid.UUID
-    idempotency_key: str
-    started_at: datetime
-    status: CompensationStatus
-    attempts: int
-    updated_at: datetime
-    error: ExceptionReport | None
-
-
-class CompensationRecordCodec:
-    """JSON schema 1 codec for application-owned durable compensation records."""
-
-    # Schema 1 retains its original JSON keys so saved records remain readable.
-    schema_version = 1
-    max_encoded_bytes = 65_536
-
-    def encode(self, record: CompensationRecord) -> bytes:
-        context = record.intent.context
-        wire = _CompensationRecordWire(
-            execution_id=context.execution_id,
-            cause=context.cause,
-            root_action_id=context.root_transaction_id,
-            name=context.name,
-            original_action_id=record.intent.original_transaction_id,
-            idempotency_key=record.intent.idempotency_key,
-            started_at=record.intent.started_at,
-            status=record.status,
-            attempts=record.attempts,
-            updated_at=record.updated_at,
-            error=record.error,
-        )
-        return json.dumps(wire.model_dump(mode="json", by_alias=True), sort_keys=True, separators=(",", ":")).encode()
-
-    def decode(self, data: bytes) -> CompensationRecord:
-        if len(data) > self.max_encoded_bytes:
-            message = "compensation record exceeds the maximum encoded size"
-            raise ValueError(message)
-        try:
-            wire = _CompensationRecordWire.model_validate_json(data, strict=True)
-        except ValidationError as error:
-            try:
-                payload = json.loads(data)
-            except UnicodeDecodeError, json.JSONDecodeError:
-                payload = None
-            if isinstance(payload, dict) and payload.get("schema") != self.schema_version:
-                message = f"unsupported compensation record schema {payload.get('schema')!r}"
-                raise ValueError(message) from error
-            message = "compensation record has a corrupt schema"
-            raise ValueError(message) from error
-        context = OperationContext(
-            wire.execution_id,
-            wire.cause,
-            wire.root_action_id,
-            wire.name,
-        )
-        intent = CompensationIntent(
-            context,
-            wire.original_action_id,
-            wire.idempotency_key,
-            wire.started_at,
-        )
-        return CompensationRecord(
-            intent,
-            wire.status,
-            wire.attempts,
-            wire.updated_at,
-            wire.error,
-        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -855,23 +533,13 @@ class History:
         reversal.execution = execution
         entry.state = HistoryEntryState.REVERSING
         self._signal.notify()
-        intent_context = TransactionContext.create(
-            f"Begin compensation for {source_text(entry.label)}",
-            kind=TransactionPurpose.COMPENSATION,
-            cause=operation_context.causal_ref(),
-            root_transaction_id=original.root_transaction_id,
-            relation=TransactionRelation("compensates", original.transaction_id),
-        )
         try:
-            with fresh_transaction(transaction_context=intent_context):
-                participant = getattr(self._compensation_outbox, "participant", None)
-                if participant is not None:
-                    joined = enlist(
-                        (self._compensation_outbox, key),
-                        lambda: participant(intent),
-                    )
-                    assert joined is not None
-            claim = await self._compensation_outbox.claim(intent, reversal.spec.retry)
+            claim = await claim_intent(
+                self._compensation_outbox,
+                intent,
+                reversal.spec.retry,
+                name=f"Begin compensation for {source_text(entry.label)}",
+            )
         except asyncio.CancelledError:
             execution.transition(CompensationStatus.CANCELLED)
             entry.state = HistoryEntryState.FAILED
@@ -935,13 +603,7 @@ class History:
                 entry.last_result = result
                 self._signal.notify()
                 return result
-        compensation_context = TransactionContext.create(
-            f"Apply compensation for {source_text(entry.label)}",
-            kind=TransactionPurpose.COMPENSATION,
-            cause=operation_context.causal_ref(),
-            root_transaction_id=original.root_transaction_id,
-            relation=TransactionRelation("compensates", original.transaction_id),
-        )
+        compensation_context = intent.transaction_context(f"Apply compensation for {source_text(entry.label)}")
         result = self._undo_state(entry, reversal, transaction_context=compensation_context)
         if result.status in {HistoryResultStatus.CONFLICT, HistoryResultStatus.FAILED}:
             execution.transition(CompensationStatus.NEEDS_RECONCILIATION)
