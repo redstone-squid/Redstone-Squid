@@ -31,9 +31,8 @@ export function writePreference(
 
 /**
  * The cookies the API sets at sign-in: the session and the token that browser writes echo in
- * a `CSRF-Token` header. The site forwards them when it calls the API for the visitor and
- * never sets them itself, but clears them on sign-out, since the API's own clearing headers
- * reach the server rather than the browser.
+ * a `CSRF-Token` header. The site forwards them to the API, restores a missing write token
+ * on a signed-in page load, and clears both on sign-out.
  */
 const API_SESSION = "__Host-squid_session";
 const API_CSRF = "squid_csrf";
@@ -50,6 +49,11 @@ export function apiSessionCookie({ cookies }: Cookies): string | undefined {
 
 export function apiCsrfToken({ cookies }: Cookies): string | undefined {
   return cookies.get(API_CSRF)?.value;
+}
+
+export function restoreApiCsrfToken(context: Cookies): void {
+  if (apiCsrfToken(context) !== undefined) return;
+  context.cookies.set(API_CSRF, crypto.randomUUID(), { path: "/", secure: true, sameSite: "lax" });
 }
 
 export function clearApiSession({ cookies }: Cookies): void {

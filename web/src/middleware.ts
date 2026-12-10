@@ -5,9 +5,14 @@ import { defineMiddleware, sequence } from "astro:middleware";
 import { DEFAULT_LOCALE, localeFromPath, localizePath, unprefixedPath } from "@/locales/locale";
 import { createApiClient, forwardedFor } from "@/server/api";
 import { ApiError } from "@/api-client/api-error";
-import { apiSessionCookie, clearApiSession, readPreference } from "@/server/cookies";
+import {
+  apiSessionCookie,
+  clearApiSession,
+  readPreference,
+  restoreApiCsrfToken,
+} from "@/server/cookies";
 import { getRuntimeConfig } from "@/server/config";
-import { loadSession } from "@/server/session";
+import { loadSession, WriteTokenRequired } from "@/server/session";
 import { findRedirect } from "@/server/redirects";
 import { withRequestLocale } from "@/server/request-locale";
 import { traceHttp } from "@/server/telemetry";
@@ -88,6 +93,13 @@ const catalogueRequest = defineMiddleware(async (context, next) => {
     // A rewrite to an error page keeps the session the first pass loaded.
     context.locals.session =
       inherited.session === undefined ? await loadSession(context) : inherited.session;
+    // Error rewrites turn POSTs into GETs. Only a fresh navigation may restore the token.
+    if (
+      inherited.session === undefined &&
+      context.request.method === "GET" &&
+      context.locals.session?.user
+    )
+      restoreApiCsrfToken(context);
     let response: Response;
     try {
       const cookie = context.locals.session?.user ? apiSessionCookie(context) : undefined;
@@ -97,7 +109,15 @@ const catalogueRequest = defineMiddleware(async (context, next) => {
       );
     } catch (error) {
       if (!(error instanceof ApiError)) throw error;
-      if (error.status === 401 && context.locals.requiresSession) {
+      if (error instanceof WriteTokenRequired) {
+        response = context.redirect(
+          signInRoute.href(
+            { query: { redirect_to: context.locals.requestedPath, reauth: "1" } },
+            { locale },
+          ),
+          303,
+        );
+      } else if (error.status === 401 && context.locals.requiresSession) {
         if (apiSessionCookie(context) !== undefined) clearApiSession(context);
         response = context.redirect(
           signInRoute.href({ query: { redirect_to: context.locals.requestedPath } }, { locale }),

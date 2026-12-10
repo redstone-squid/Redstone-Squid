@@ -47,8 +47,14 @@ export function requireSession(context: Context): string {
 export function requireWriteSession(context: Context): Record<string, string> {
   requireSession(context);
   const headers = writeHeaders(context);
-  if (headers === undefined) throw new ApiError(401);
+  if (headers === undefined) throw new WriteTokenRequired();
   return headers;
+}
+
+export class WriteTokenRequired extends ApiError {
+  constructor() {
+    super(403);
+  }
 }
 
 /**

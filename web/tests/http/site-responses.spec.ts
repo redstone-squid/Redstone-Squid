@@ -85,6 +85,33 @@ test("an expired session can read a shared collection and sign in to edit", asyn
   }
 });
 
+test("a valid session gets a new write token after a browser restart", async ({ request }) => {
+  const path = "/builds/1";
+  const session = "__Host-squid_session=member:restored-write-token";
+  const form = { favourite: "add", build_id: "1" };
+  const missing = await request.post(path, {
+    headers: { Cookie: session },
+    form,
+    maxRedirects: 0,
+  });
+  expect(missing.status()).toBe(303);
+  expect(missing.headers().location).toBe(
+    `/sign-in?redirect_to=${encodeURIComponent(path)}&reauth=1`,
+  );
+  expect(missing.headers()["set-cookie"]).toBeUndefined();
+
+  const build = await request.get(path, { headers: { Cookie: session } });
+  expect(build.status()).toBe(200);
+  const token = build.headers()["set-cookie"]?.match(/^squid_csrf=([^;]+)/)?.[1];
+  expect(token).toBeTruthy();
+  const headers = { Cookie: `${session}; squid_csrf=${token}` };
+  const saved = await request.post(path, { headers, form, maxRedirects: 0 });
+  expect(saved.status()).toBe(303);
+  expect(saved.headers().location).toBe(path);
+  const updated = await request.get(path, { headers });
+  expect(await updated.text()).toContain(m.favouritesAdded("en"));
+});
+
 test("a settings POST without a CSRF token renders access denied", async ({ request }) => {
   const response = await request.post("/settings/connections", {
     headers: { Cookie: "__Host-squid_session=member" },
