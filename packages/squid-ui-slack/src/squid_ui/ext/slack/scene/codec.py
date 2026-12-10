@@ -21,6 +21,30 @@ from squid_ui.ext.slack.scene.model import (
 )
 from squid_ui.scene.codec import CodecError, JsonObject, JsonReader, SceneDialect, SceneSchema
 
+_ELEMENT_TYPES: tuple[type[SlackElement], ...] = (
+    m.SlackButton,
+    m.SlackSelect,
+    m.SlackTextInput,
+    m.SlackNumberInput,
+    m.SlackDatePicker,
+    m.SlackTimePicker,
+    m.SlackCheckboxes,
+    m.SlackRadioButtons,
+)
+_BLOCK_TYPES: tuple[type[SlackBlock], ...] = (
+    m.SlackSection,
+    m.SlackHeader,
+    m.SlackContext,
+    m.SlackDivider,
+    m.SlackImage,
+    m.SlackActions,
+    m.SlackInput,
+    m.SlackTable,
+    m.SlackCard,
+    m.SlackCarousel,
+    m.SlackAlert,
+)
+
 SCHEMA = SceneSchema[SlackBody](
     tagged=(
         (m.SlackButton, "slack_button", "button"),
@@ -62,16 +86,7 @@ SCHEMA = SceneSchema[SlackBody](
         m.SlackAssetRef: ("key", "name", "media_type"),
     },
     unions={
-        "slack_element": (
-            m.SlackButton,
-            m.SlackSelect,
-            m.SlackTextInput,
-            m.SlackNumberInput,
-            m.SlackDatePicker,
-            m.SlackTimePicker,
-            m.SlackCheckboxes,
-            m.SlackRadioButtons,
-        ),
+        "slack_element": _ELEMENT_TYPES,
         "slack_input_element": (
             m.SlackSelect,
             m.SlackTextInput,
@@ -81,19 +96,7 @@ SCHEMA = SceneSchema[SlackBody](
             m.SlackCheckboxes,
             m.SlackRadioButtons,
         ),
-        "slack_block": (
-            m.SlackSection,
-            m.SlackHeader,
-            m.SlackContext,
-            m.SlackDivider,
-            m.SlackImage,
-            m.SlackActions,
-            m.SlackInput,
-            m.SlackTable,
-            m.SlackCard,
-            m.SlackCarousel,
-            m.SlackAlert,
-        ),
+        "slack_block": _BLOCK_TYPES,
     },
     renames={m.SlackSelect: {"kind": "select_kind"}},
 )
@@ -107,8 +110,8 @@ _json = JsonReader(SlackSceneCodecError)
 
 
 _KINDS = {model: kind for model, _, kind in SCHEMA.tagged}
-_ELEMENT_ADAPTERS = {_KINDS[model]: TypeAdapter(model) for model in SCHEMA.unions["slack_element"]}
-_BLOCK_ADAPTERS = {_KINDS[model]: TypeAdapter(model) for model in SCHEMA.unions["slack_block"]}
+_ELEMENT_ADAPTERS = {_KINDS[model]: TypeAdapter(model) for model in _ELEMENT_TYPES}
+_BLOCK_ADAPTERS = {_KINDS[model]: TypeAdapter(model) for model in _BLOCK_TYPES}
 _BODY_ADAPTERS = {_KINDS[model]: TypeAdapter(model) for model in SCHEMA.bodies}
 
 
