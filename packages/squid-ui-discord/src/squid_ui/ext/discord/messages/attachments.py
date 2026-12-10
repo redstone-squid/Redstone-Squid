@@ -36,6 +36,10 @@ def _check_uploads(assets: Sequence[Asset], additional: Sequence[discord.File]) 
         raise LimitViolationError([message])
     names = {file.filename for file in additional}
     for asset in assets:
+        if asset.name.startswith("SPOILER_SPOILER_"):
+            # discord.File collapses repeated prefixes, breaking the scene's attachment:// URL.
+            message = f"Discord attachment {asset.name!r} must use at most one SPOILER_ filename prefix"
+            raise LayoutInvariantError(message)
         if asset.name in names:
             message = f"different attachments share filename {asset.name!r}; give them distinct filename= values"
             raise LayoutInvariantError(message)

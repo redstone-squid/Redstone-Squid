@@ -296,6 +296,15 @@ class TestDestinations:
         finally:
             host.close()
 
+    async def test_spoiler_filename_must_survive_sdk_normalization(self) -> None:
+        ctx = _Replyable()
+        with pytest.raises(sl.errors.LayoutInvariantError, match="at most one SPOILER_"):
+            await delivery.reply_to(ctx)(v2(assets=(an_asset("SPOILER_SPOILER_report"),)))
+        assert ctx.sent == {}
+
+        await delivery.reply_to(ctx)(v2(assets=(an_asset("SPOILER_report"),)))
+        assert ctx.sent["files"][0].filename == "SPOILER_report.txt"
+
     async def test_attachment_overflow_is_refused_before_discord_sees_it(self) -> None:
         ctx = _Replyable()
         assets = tuple(an_asset(f"report{index}") for index in range(LIMITS.attachments))
