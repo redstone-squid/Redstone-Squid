@@ -42,7 +42,8 @@ from squid_i18n import Text, localization_scope
 
 DOOR_GEOMETRY_SECTION_ID: Final = "door_geometry"
 
-PRIVATE_EDIT_FIELDS = frozenset({"credits", "creators", "server_ip", "coordinates", "command_to_get_to_build"})
+LOCATION_FIELDS = frozenset({"server_ip", "coordinates", "command_to_get_to_build"})
+"""How to reach a build on a server, which only people who may edit it directly see."""
 
 CURRENT_SUBMISSION_PROTOCOL = 1
 CURRENT_SUBMISSION_SCHEMA = "build_submission.v1"
@@ -79,9 +80,7 @@ class CheckedInFormManifestRegistry:
     ) -> FormManifest | None:
         """Return a pinned schema when its exact immutable revision is still available."""
         if schema_id == f"{CURRENT_SUBMISSION_SCHEMA}.edit" and revision in _CHECKED_IN_REVISIONS:
-            return build_edit_manifest(locale, revision=revision).for_purpose(
-                FormPurpose.EDIT, exclude=PRIVATE_EDIT_FIELDS
-            )
+            return build_edit_manifest(locale, revision=revision)
         if schema_id != CURRENT_SUBMISSION_SCHEMA or revision not in _CHECKED_IN_REVISIONS:
             return None
         return build_submission_manifest(locale, revision=revision)

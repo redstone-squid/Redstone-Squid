@@ -122,7 +122,10 @@ export function readStrings(value: FieldValue): string[] {
   return Array.isArray(value) ? value.filter((item) => typeof item === "string") : [];
 }
 
-/** A draft's form: the manifest revision it is pinned to, narrowed to its category and origin. */
+/**
+ * A draft's form: the manifest revision it is pinned to, narrowed to its category and origin.
+ * An edit draft also leaves out fields its source answers lack, which its editor may not see.
+ */
 export class DraftForm {
   readonly sections: readonly FormSectionResponse[];
   readonly #fields: ReadonlyMap<string, DraftField>;
@@ -132,7 +135,8 @@ export class DraftForm {
 
   constructor(
     manifest: FormManifestResponse,
-    draft: Pick<StoredDraftResponse, "category" | "origin">,
+    draft: Pick<StoredDraftResponse, "category" | "origin"> &
+      Partial<Pick<StoredDraftResponse, "source_answers">>,
     options: OptionSets,
   ) {
     const category = manifest.categories.find((item) => item.code === draft.category);
@@ -147,7 +151,8 @@ export class DraftForm {
         fields: section.fields.filter(
           (field) =>
             field.id !== "ai_generated" && // Older pinned manifests still have the retired question.
-            field.origins.includes(draft.origin),
+            field.origins.includes(draft.origin) &&
+            (draft.source_answers == null || field.id in draft.source_answers),
         ),
       }))
       .filter((section) => section.fields.length > 0);

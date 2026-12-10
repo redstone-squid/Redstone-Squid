@@ -23,6 +23,7 @@ from typing import Any, Self, cast
 
 from squid.core.builds.application.edit_values import BuildState
 from squid.core.builds.domain import UnresolvedTags, read_showcase_tags
+from squid.core.builds.domain.credits import restore_credits
 from squid.core.builds.domain.spec import LINK_KINDS
 from squid.core.builds.domain.tags import RESTRICTION_FIELDS, RestrictionField, normalize_tag_name
 from squid.core.builds.form import CURRENT_SUBMISSION_SCHEMA_REVISION, ChoiceOption, match_choice
@@ -123,6 +124,9 @@ class BuildAnswers:
         unresolved = self._unresolved(after)
         edited = spec_from_answers(spec.category, after)
         fields: dict[str, Any] = {name: getattr(edited, name) for name, ids in SPEC_FIELDS.items() if changed(ids)}
+        if "credits" in fields:
+            # Answers may hold credits without their identities; see `Credit.public_json`.
+            fields["credits"] = restore_credits(fields["credits"], spec.credits)
         if "links" in fields:
             # The form edits only some media types; keep the others.
             fields["links"] = (

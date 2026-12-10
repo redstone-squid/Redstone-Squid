@@ -640,7 +640,8 @@ export function draftEditorScenarios() {
         schema_revision: 19,
         source_build_id: 1,
         source_revision: 4,
-        source_answers: published,
+        // The server lists every field the editor may change, unanswered ones as null.
+        source_answers: { capture_width: null, ...published },
         answers: { ...published, opening_time: 7 },
         progress: null,
       }),

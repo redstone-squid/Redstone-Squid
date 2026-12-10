@@ -19,9 +19,10 @@ from squid.core.builds.application.edits import (
 from squid.core.builds.application.services import BuildService
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.credits import Credit
+from squid.core.builds.domain.edit_policy import BuildEditDecision
 from squid.core.builds.errors import BuildNotFoundError
 from squid.core.builds.form import CURRENT_SUBMISSION_SCHEMA_REVISION, SubmissionOrigin
-from squid.core.builds.form.manifest import PRIVATE_EDIT_FIELDS
+from squid.core.builds.form.manifest import LOCATION_FIELDS
 from squid.core.builds.models import Build
 from squid.core.edits.domain import EditCommand, EditValues, Revision, RevisionConflictError
 from squid.core.errors import AuthorizationError, JSONValue, ValidationError
@@ -85,11 +86,20 @@ class BuildDraftEditor:
         self.handler = BuildFieldsEdit(builds, suggestions=True)
 
     @staticmethod
-    def public_answers(build: Build, *, revision: int = CURRENT_SUBMISSION_SCHEMA_REVISION) -> BuildAnswers:
+    def public_answers(
+        build: Build, *, revision: int = CURRENT_SUBMISSION_SCHEMA_REVISION, location: bool = False
+    ) -> BuildAnswers:
+        """The answers an edit draft starts from.
+
+        Credits leave out who they identify, and the server location is there only with
+        `location`, for maintainers and moderators. An edit draft can change only the fields its answers hold.
+        """
         saved = BuildAnswers.of(build, revision=revision)
-        # Credits retain provider subjects; server directions may also be private.
-        for key in PRIVATE_EDIT_FIELDS:
-            saved.answers.pop(key, None)
+        if "credits" in saved.answers:
+            saved.answers["credits"] = [credit.public().to_json() for credit in build.spec().credits]
+        if not location:
+            for key in LOCATION_FIELDS:
+                saved.answers.pop(key, None)
         return saved
 
     async def create(
@@ -134,7 +144,8 @@ class BuildDraftEditor:
                 iteration_note=note,
                 initial_answers=prefill.answers,
             )
-        answers = self.public_answers(build).answers
+        decision = await self.builds.edit_decision(build, {"server_address"}, actor=actor)
+        answers = self.public_answers(build, location=decision is not BuildEditDecision.DENY).answers
         return await self.drafts.create(
             owner_account_id=actor.require_account_id(),
             category=category,
@@ -166,7 +177,11 @@ class BuildDraftEditor:
             if build.revision == source.revision:
                 return current
             newer = DraftEditSource(
-                build.id, build.revision, self.public_answers(build, revision=current.snapshot.schema_revision).answers
+                build.id,
+                build.revision,
+                self.public_answers(
+                    build, revision=current.snapshot.schema_revision, location=source.answers.keys() >= LOCATION_FIELDS
+                ).answers,
             )
             rebased = await uow.submission_drafts.rebase_edit(
                 draft_id,
@@ -197,7 +212,9 @@ class BuildDraftEditor:
             if build is None or build.submission_status is not BuildStatus.APPROVED:
                 raise BuildNotFoundError(source.build_id)
             expected = Revision(build_target(build.id), source.revision)
-            saved = self.public_answers(build, revision=current.snapshot.schema_revision)
+            saved = self.public_answers(
+                build, revision=current.snapshot.schema_revision, location=source.answers.keys() >= LOCATION_FIELDS
+            )
             if build.revision != source.revision:
                 changes = [
                     {"field": key, "before": source.answers.get(key), "after": saved.answers.get(key)}

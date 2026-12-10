@@ -1,7 +1,7 @@
 """Typed build attribution, independently of account ownership and identity verification."""
 
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from enum import StrEnum
 from uuid import UUID
 
@@ -119,6 +119,22 @@ class Credit:
             "source_message_id": self.source_message_id,
         }
 
+    def public(self) -> Credit:
+        """This credit for someone who may not see who it identifies.
+
+        Leaves out the provider subject, username and proposed account; `restore_credits` puts
+        them back when the credit comes back unchanged apart from its role.
+        """
+        return replace(
+            self,
+            username=None,
+            subject=None,
+            proposed_account_id=None,
+            attribution=CreditAttribution.EXPLICIT
+            if self.attribution is CreditAttribution.ASSUMED_SENDER
+            else self.attribution,
+        )
+
     @classmethod
     def from_json(cls, value: Mapping[str, JSONValue]) -> Credit:
         """Decode a credit without accepting coercions of names or numeric identifiers."""
@@ -169,6 +185,24 @@ def creator_names(credits: Iterable[Credit]) -> list[str]:
     return list(
         dict.fromkeys(credit.name for credit in credits if credit.role in {CreditRole.CREATOR, CreditRole.DESIGNER})
     )
+
+
+def restore_credits(edited: Iterable[Credit], stored: Iterable[Credit]) -> tuple[Credit, ...]:
+    """`edited`, with each stored credit that came back in its public form restored.
+
+    A restored credit keeps its edited role and display role. Credits edited in any other
+    way, or sent with their identity, stay as sent.
+    """
+    by_id = {credit.credit_id: credit for credit in stored if credit.credit_id is not None}
+
+    def restored(credit: Credit) -> Credit:
+        original = by_id.get(credit.credit_id) if credit.credit_id is not None else None
+        if original is None:
+            return credit
+        role = {"role": credit.role, "display_role": credit.display_role}
+        return replace(original, **role) if replace(original.public(), **role) == credit else credit
+
+    return tuple(map(restored, edited))
 
 
 def read_credits(value: JSONValue) -> list[Credit]:

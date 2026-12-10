@@ -1,5 +1,6 @@
 import { render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
+import { omit } from "es-toolkit";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -78,11 +79,15 @@ describe("DraftForm", () => {
     expect(form().visible(license, { schematic_visibility: "public_download" })).toBe(true);
   });
 
-  it("shows all fields in the edit manifest, including unanswered public fields", () => {
+  it("shows an edit only the fields its source answers hold, answered or not", () => {
     const { manifest, draft, options } = scenarios.edit;
-    const edit = new DraftForm(manifest, draft, options);
-    expect(edit.field("capture_width")).toBeDefined();
-    expect(edit.field("credits")).toBeUndefined();
+    expect(new DraftForm(manifest, draft, options).field("capture_width")).toBeDefined();
+
+    // A field the viewer may not see, such as the server location, is missing from the source.
+    const source = omit(draft.source_answers ?? {}, ["capture_width"]);
+    expect(
+      new DraftForm(manifest, { ...draft, source_answers: source }, options).field("capture_width"),
+    ).toBeUndefined();
   });
 
   it("reports out-of-bounds values with the field's limits", () => {
@@ -172,6 +177,10 @@ describe("DraftEditor", () => {
     const draft = {
       ...scenario.draft,
       answers: { ...scenario.draft.answers, restrictions: ["observerless", "slimeless"] },
+      source_answers: {
+        ...scenario.draft.source_answers,
+        ...Object.fromEntries(tagSection.fields.map((field) => [field.id, null])),
+      },
     };
     const sent = acceptChanges(draft);
     render(DraftEditor, {

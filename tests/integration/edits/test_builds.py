@@ -5,7 +5,7 @@ from collections.abc import Callable
 from decimal import Decimal
 from functools import partial
 from pathlib import Path
-from typing import Literal
+from typing import Literal, cast
 from unittest.mock import AsyncMock
 from uuid import uuid4
 
@@ -1000,6 +1000,10 @@ async def test_finalize_edit_draft_once_or_retain_it_on_revision_conflict(
     draft = await editor(actor=actor).create(build.id, "other", caps, "en")
     resumed = await editor(actor=actor).create(build.id, "other", caps, "en")
     assert resumed.snapshot.id == draft.snapshot.id
+    assert draft.edit_source is not None
+    # Only someone who may edit the build directly sees how to reach it on a server.
+    assert ("server_ip" in draft.edit_source.answers) is not contributor
+    assert all(credit["subject"] is None for credit in cast(list[dict], draft.edit_source.answers["credits"]))
     change = DraftChange(
         0,
         "web:browser",

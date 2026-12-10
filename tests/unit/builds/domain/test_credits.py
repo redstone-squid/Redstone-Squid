@@ -1,5 +1,8 @@
 """Attribution retains provider boundaries, source evidence, and observed names."""
 
+from dataclasses import replace
+from uuid import uuid4
+
 import pytest
 
 from squid.core.builds.domain.credits import (
@@ -9,6 +12,7 @@ from squid.core.builds.domain.credits import (
     CreditRole,
     creator_names,
     name_credits,
+    restore_credits,
 )
 from squid.core.errors import ValidationError
 from squid.core.submissions.application.credit_text import format_credit, parse_credit_lines
@@ -68,3 +72,26 @@ def test_generic_label_cannot_be_promoted_to_a_verified_provider_identity() -> N
         Credit(name="Alex", username="alex")
     with pytest.raises(ValidationError):
         Credit(name="Alex", attribution=CreditAttribution.ASSUMED_SENDER)
+
+
+def test_a_public_credit_comes_back_with_its_identity_and_edited_role() -> None:
+    stored = Credit(
+        name="Alice",
+        kind=CreditKind.DISCORD,
+        subject="42",
+        attribution=CreditAttribution.ASSUMED_SENDER,
+        source_message_id=7,
+        credit_id=uuid4(),
+    )
+    public = Credit.from_json(stored.public().to_json())
+    assert public.subject is None
+
+    edited = replace(public, role=CreditRole.DESIGNER)
+    renamed = replace(public, name="Alicia")
+    relinked = replace(stored, subject="43")
+
+    assert restore_credits([edited, renamed, relinked], [stored]) == (
+        replace(stored, role=CreditRole.DESIGNER),
+        renamed,
+        relinked,
+    )
