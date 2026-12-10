@@ -49,6 +49,7 @@ class Credit:
     username: str | None = None
     subject: str | None = None
     role: CreditRole = CreditRole.CREATOR
+    display_role: str | None = None
     attribution: CreditAttribution = CreditAttribution.EXPLICIT
     source_message_id: int | None = None
     proposed_account_id: UUID | None = None
@@ -63,6 +64,12 @@ class Credit:
             msg = "A credit needs a name of 1-255 characters."
             raise ValidationError(msg)
         object.__setattr__(self, "name", name)
+        if self.display_role is not None:
+            display_role = self.display_role.strip()
+            if not display_role or len(display_role) > 100 or len(display_role.splitlines()) != 1:
+                msg = "A display role needs one line of 1-100 characters."
+                raise ValidationError(msg)
+            object.__setattr__(self, "display_role", display_role)
         if self.username is not None:
             username = self.username.strip()
             if not username or len(username) > 255 or self.kind is CreditKind.NAME:
@@ -107,6 +114,7 @@ class Credit:
             "username": self.username,
             "subject": self.subject,
             "role": self.role.value,
+            **({"display_role": self.display_role} if self.display_role is not None else {}),
             "attribution": self.attribution.value,
             "source_message_id": self.source_message_id,
         }
@@ -120,12 +128,14 @@ class Credit:
         credit_id = value.get("credit_id")
         proposed = value.get("proposed_account_id")
         message_id = value.get("source_message_id")
+        display_role = value.get("display_role")
         if (
             not isinstance(name, str)
             or (credit_id is not None and not isinstance(credit_id, str))
             or (proposed is not None and not isinstance(proposed, str))
             or (username is not None and not isinstance(username, str))
             or (subject is not None and not isinstance(subject, str))
+            or (display_role is not None and not isinstance(display_role, str))
             or (message_id is not None and (not isinstance(message_id, int) or isinstance(message_id, bool)))
         ):
             msg = "Invalid credit values."
@@ -139,6 +149,7 @@ class Credit:
                 username=username,
                 subject=subject,
                 role=CreditRole(value.get("role", "creator")),
+                display_role=display_role,
                 attribution=CreditAttribution(value.get("attribution", "explicit")),
                 source_message_id=message_id,
             )

@@ -934,6 +934,7 @@ class BuildCredit(Base):
     username: Mapped[str | None] = mapped_column(Text, default=None)
     subject: Mapped[str | None] = mapped_column(Text, default=None)
     role: Mapped[CreditRole] = mapped_column(StrEnumText(CreditRole), default=CreditRole.CREATOR)
+    display_role: Mapped[str | None] = mapped_column(Text, default=None)
     attribution: Mapped[CreditAttribution] = mapped_column(
         StrEnumText(CreditAttribution), default=CreditAttribution.EXPLICIT
     )
@@ -966,6 +967,7 @@ class BuildCredit(Base):
             username=self.username,
             subject=self.subject,
             role=self.role,
+            display_role=self.display_role,
             attribution=self.attribution,
             source_message_id=self.source_message_id,
         )

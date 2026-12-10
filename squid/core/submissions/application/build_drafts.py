@@ -116,7 +116,7 @@ class BuildDraftEditor:
                 raise ValidationError(message)
             source = replace(
                 build.spec(),
-                credits=tuple(Credit(name=c.name, role=c.role) for c in build.credits),
+                credits=tuple(Credit(name=c.name, role=c.role, display_role=c.display_role) for c in build.credits),
                 completion_time=None,
                 links=(),
                 server_address=None,

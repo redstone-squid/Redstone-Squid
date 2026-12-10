@@ -443,6 +443,7 @@ class PostgresBuildRepository:
             row.username = credit.username
             row.subject = credit.subject
             row.role = credit.role
+            row.display_role = credit.display_role
             row.attribution = credit.attribution
             row.source_message_id = credit.source_message_id
             row.alias_id = aliases[fold_creator_name(credit.name)]

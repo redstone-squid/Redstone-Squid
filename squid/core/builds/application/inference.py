@@ -142,6 +142,7 @@ class InferredCredit(BaseModel):
     )
     kind: CreditKind
     role: CreditRole
+    display_role: str | None = Field(default=None, description="Specific contribution in the author's own words.")
     source_message_id: int
     username: str | None = None
     subject: str | None = None
@@ -506,10 +507,14 @@ class BuildInferenceService:
                 if username is not None and len(username) > 255:
                     username = None
             try:
+                display_role = (value.display_role or "").strip()
+                if len(display_role) > 100 or len(display_role.splitlines()) > 1 or display_role not in message.content:
+                    display_role = ""
                 credit = Credit(
                     name=name,
                     kind=value.kind,
                     role=value.role,
+                    display_role=display_role or None,
                     username=username,
                     source_message_id=message.message_id,
                 )

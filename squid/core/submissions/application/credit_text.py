@@ -16,11 +16,13 @@ def format_credit(credit: Credit) -> str:
         reference = f"{prefix}:{identifier}"
         if identifier != credit.name:
             reference += f" ({credit.name})"
+    if credit.display_role is not None:
+        return f"{reference} | {credit.role.value} | {credit.display_role}"
     return reference if credit.role is CreditRole.CREATOR else f"{reference} | {credit.role.value}"
 
 
 def parse_credit_lines(text: str, previous: Sequence[Credit] = ()) -> list[Credit]:
-    """Accept names, discord:IDs/usernames, java:IGNs, bedrock:gamertags and optional '| role'."""
+    """Accept a name or provider reference, optionally followed by category and display role."""
     retained = {format_credit(credit): credit for credit in previous}
     credits: list[Credit] = []
     for line in text.splitlines():
@@ -30,18 +32,17 @@ def parse_credit_lines(text: str, previous: Sequence[Credit] = ()) -> list[Credi
         if line in retained:
             credits.append(retained[line])
             continue
-        reference, separator, role_text = line.rpartition(" | ")
-        if not separator:
-            reference, role_text = line, "creator"
+        reference, _, role_and_label = line.partition(" | ")
+        role_text, _, display_role = role_and_label.partition(" | ")
         try:
-            role = CreditRole(role_text)
+            role = CreditRole(role_text or "creator")
         except ValueError as error:
             message = "Choose creator, designer, layout, or contributor after ' | '."
             raise ValidationError(message) from error
         prefix, colon, identifier = reference.partition(":")
         kind = _PREFIXES.get(prefix) if colon else None
         if kind is None:
-            credits.append(Credit(name=reference, role=role))
+            credits.append(Credit(name=reference, role=role, display_role=display_role or None))
             continue
         identifier, label_separator, label = identifier.partition(" (")
         name = label.removesuffix(")") if label_separator else identifier
@@ -55,6 +56,7 @@ def parse_credit_lines(text: str, previous: Sequence[Credit] = ()) -> list[Credi
                 name=name,
                 kind=kind,
                 role=role,
+                display_role=display_role or None,
                 subject=identifier if is_subject else None,
                 username=None if is_subject else identifier.removeprefix("@"),
             )

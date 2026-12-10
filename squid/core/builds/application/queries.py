@@ -152,6 +152,7 @@ class PublicBuildCredit:
     account_id: UUID | None
     credit_id: UUID | None = None
     name_id: int | None = None
+    display_role: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -273,6 +274,7 @@ class PublicBuildSummary:
                     username=credit.username,
                     role=credit.role,
                     attribution=credit.attribution,
+                    display_role=credit.display_role,
                 )
                 for credit in build.credits
             ),
