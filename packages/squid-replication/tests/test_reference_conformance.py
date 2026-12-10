@@ -654,15 +654,48 @@ def test_outbound_overflow_requires_a_resync_before_draining_again() -> None:
     with pytest.raises(ReplicationResyncRequiredError, match="dropped 5 outbound updates"):
         document.drain_updates()
 
-    peer.import_update(document.export_since())
-    document.acknowledge_resync()
+    resync = document.prepare_resync(peer.version())
+    with transaction():
+        document.counter("votes").increment(3)
+    peer.import_update(resync.payload)
+    document.acknowledge_resync(resync)
 
     assert peer.counter("votes").value == 1_005
-    assert document.drain_updates() == ()
+    (later,) = document.drain_updates()
+    peer.import_update(later.encode())
+    assert peer.counter("votes").value == 1_008
     assert document.dropped_update_count == 0
     assert document.resync_required is False
     with transaction():
         document.counter("votes").increment(1)
+    assert len(document.drain_updates()) == 1
+
+
+def test_resync_acknowledgment_leaves_new_overflow_and_accepts_reordered_delivery() -> None:
+    document = Replica("source").open("project")
+    other = Replica("source").open("project")
+    with transaction():
+        document.counter("votes").increment(1)
+    first = document.prepare_resync()
+
+    for _ in range(1_002):
+        with transaction():
+            document.counter("votes").increment(1)
+
+    with pytest.raises(ValueError, match="different document"):
+        other.acknowledge_resync(first)
+    document.acknowledge_resync(first)
+    assert document.dropped_update_count == 2
+    with pytest.raises(ReplicationResyncRequiredError):
+        document.drain_updates()
+
+    second = document.prepare_resync()
+    with transaction():
+        document.counter("votes").increment(2)
+    document.acknowledge_resync(second)
+    document.acknowledge_resync(first)
+    document.acknowledge_resync(second)
+    assert document.dropped_update_count == 0
     assert len(document.drain_updates()) == 1
 
 

@@ -52,7 +52,17 @@ adapter. A history entry automatically leases the frontier needed by its action 
 `document.compact_history()` emits a shallow in-memory document no newer than the oldest lease; a
 released token beyond that boundary returns a typed conflict. `document.checkpoint()` returns a full
 transport envelope suitable for host-owned authenticated storage, and `document.version()` supplies the
-opaque value used by `export_since(version)` during resynchronization.
+opaque value used by `export_since(version)` for incremental transfers.
+
+When `drain_updates()` raises `ReplicationResyncRequiredError`, capture a resync for the peer.
+Omit the version to send a full checkpoint. Acknowledge successful delivery with the same local
+receipt. Later commits stay queued, and a further overflow requires another resync.
+
+```python
+resync = document.prepare_resync(peer_version)
+await transport.deliver(resync.payload)
+document.acknowledge_resync(resync)
+```
 
 Undo policy is type-aware. Text reversals use a frontier diff filtered to the affected text roots;
 counters and sets emit semantic inverse operations; maps, replacements, and moves require their recorded

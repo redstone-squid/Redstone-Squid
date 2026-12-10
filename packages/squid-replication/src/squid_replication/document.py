@@ -86,6 +86,15 @@ class UnsupportedReplicationContainerError(ReplicationError, TypeError):
     """The explicitly selected backend does not implement a requested container class."""
 
 
+@dataclass(frozen=True, slots=True, eq=False)
+class ReplicationResync:
+    """A transport envelope and its local outbound position. Send only payload to the peer."""
+
+    payload: bytes
+    _document: weakref.ReferenceType[ReplicatedDocument]
+    _sequence: int
+
+
 @dataclass(frozen=True, slots=True)
 class PreparedReplicationInverse:
     """An opaque semantic inverse tied to the backend-history generation that planned it."""
@@ -283,8 +292,8 @@ class ReplicatedDocument:
         self._seen_updates: deque[str] = deque(maxlen=_DEDUP_LIMIT)
         self._seen_update_ids: set[str] = set()
         self._token_epoch = 0
-        self._dropped_updates = 0
-        self._resync_required = False
+        self._outbound_sequence = 0
+        self._acknowledged_sequence = 0
 
     @property
     def identity(self) -> str:
@@ -303,12 +312,12 @@ class ReplicatedDocument:
     @property
     def resync_required(self) -> bool:
         """Whether outbound overflow has left the pending buffer unable to carry a peer forward."""
-        return self._resync_required
+        return self.dropped_update_count > 0
 
     @property
     def dropped_update_count(self) -> int:
         """Return how many outbound updates overflow discarded since the last acknowledged resync."""
-        return self._dropped_updates
+        return self._outbound_sequence - self._acknowledged_sequence - len(self._pending_updates)
 
     @property
     def subscription_count(self) -> int:
@@ -451,31 +460,46 @@ class ReplicatedDocument:
     def drain_updates(self) -> tuple[ReplicationUpdate, ...]:
         """Take and clear retained local updates for an application-owned transport.
 
-        Raise ReplicationResyncRequiredError if the bounded buffer has overflowed. Recover
-        with export_since from the peer's version, or a checkpoint if needed, then call
-        acknowledge_resync. Subscribers receive updates independently of this buffer.
+        On ReplicationResyncRequiredError, call prepare_resync with the peer's version
+        or request a full checkpoint. Acknowledge the export after delivery.
         """
         self._ensure_open()
-        if self._resync_required:
+        if self.resync_required:
             message = (
-                f"replicated document {self.document_id!r} dropped {self._dropped_updates} outbound "
+                f"replicated document {self.document_id!r} dropped {self.dropped_update_count} outbound "
                 "updates; export from the peer's version and acknowledge the resync"
             )
             raise ReplicationResyncRequiredError(message)
         updates = tuple(self._pending_updates)
         self._pending_updates.clear()
+        self._acknowledged_sequence = self._outbound_sequence
         return updates
 
-    def acknowledge_resync(self) -> None:
-        """Clear the overflow flag and discard all currently buffered updates.
+    def prepare_resync(self, version: object | None = None) -> ReplicationResync:
+        """Capture a peer update and the position it covers in this document's outbound buffer.
 
-        Call after delivering a resync that covers those updates. The host must coordinate
-        export and acknowledgement so intervening local commits are delivered too.
+        Pass a peer version for an incremental export, or omit it for a full checkpoint.
+        Send the payload and keep the result locally until delivery succeeds.
+        """
+        sequence = self._outbound_sequence
+        return ReplicationResync(self.export_since(version), weakref.ref(self), sequence)
+
+    def acknowledge_resync(self, resync: ReplicationResync) -> None:
+        """Retire updates covered by a delivered export. Repeated acknowledgments are harmless.
+
+        Later updates stay queued. If any of those have already overflowed, draining
+        still requires a newer export. The receipt belongs to the document that issued it.
         """
         self._ensure_open()
-        self._pending_updates.clear()
-        self._dropped_updates = 0
-        self._resync_required = False
+        if resync._document() is not self:
+            message = "resync belongs to a different document"
+            raise ValueError(message)
+        if resync._sequence <= self._acknowledged_sequence:
+            return
+        remaining = self._outbound_sequence - resync._sequence
+        while len(self._pending_updates) > remaining:
+            self._pending_updates.popleft()
+        self._acknowledged_sequence = resync._sequence
 
     def compact_history(self) -> None:
         """Compact backend history without crossing any retained token lease."""
@@ -506,8 +530,7 @@ class ReplicatedDocument:
         self._pending_updates.clear()
         self._seen_updates.clear()
         self._seen_update_ids.clear()
-        self._dropped_updates = 0
-        self._resync_required = False
+        self._acknowledged_sequence = self._outbound_sequence
 
     def _participant(self) -> _ReplicationParticipant:
         self._ensure_open()
@@ -530,10 +553,7 @@ class ReplicatedDocument:
             payload=self.engine.encode_prepared(prepared),
             origin_transaction_id=context.transaction_id,
         )
-        if len(self._pending_updates) == _PENDING_UPDATE_LIMIT:
-            # Deque eviction is silent; remember the gap so drain_updates requires a resync.
-            self._dropped_updates += 1
-            self._resync_required = True
+        self._outbound_sequence += 1
         self._pending_updates.append(update)
         for callback in tuple(self._update_listeners):
             callback(update)

@@ -27,6 +27,7 @@ from squid_replication.document import (
     ReplicationCorruptUpdateError,
     ReplicationError,
     ReplicationHistoryLease,
+    ReplicationResync,
     ReplicationResyncRequiredError,
     UnsupportedReplicationContainerError,
 )
@@ -71,6 +72,7 @@ __all__ = [
     "ReplicationEngine",
     "ReplicationError",
     "ReplicationHistoryLease",
+    "ReplicationResync",
     "ReplicationResyncRequiredError",
     "ReplicationUpdate",
     "UnsupportedReplicationContainerError",
