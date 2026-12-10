@@ -21,6 +21,7 @@
   } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
   import { collectionRoute, creatorRoute } from "@/navigation/accounts";
+  import { signInRoute } from "@/navigation/site";
   import Button from "@/ui/actions/Button.svelte";
   import Link from "@/ui/content/Link.svelte";
   import Text from "@/ui/content/Text.svelte";
@@ -71,6 +72,8 @@
   let etag = $derived(props.etag);
   let failure = $derived(props.failure);
   let removed = $derived(props.removed);
+  let sessionEnded = $state(false);
+  let pending = Promise.resolve();
   // False in the server's HTML, so the forms post until the island takes over.
   let live = $state(false);
   onMount(() => {
@@ -131,6 +134,9 @@
         return;
       }
       case "remove": {
+        const index = collection.entries.findIndex((entry) => entry.id === entry_id);
+        const note = collection.entries[index]?.note ?? null;
+        const before = collection.entries[index + 1]?.id ?? null;
         await send((headers) =>
           collectionsEntriesRemove({ client, headers, path: { ...path, entry_id } }),
         );
@@ -143,9 +149,9 @@
         if (target !== null)
           removed = {
             target,
-            note: text("note") === "" ? null : text("note"),
+            note,
             title: text("title"),
-            before: text("restore_before") === "" ? null : text("restore_before"),
+            before,
           };
         return;
       }
@@ -182,13 +188,19 @@
     );
   }
 
-  async function run(work: Promise<unknown>) {
-    failure = null;
-    try {
-      await work;
-    } catch (caught) {
-      failure = errorMessage(ApiError.from(caught));
-    }
+  function run(work: () => Promise<unknown>) {
+    // A note can autosave just before another edit. Each write needs the preceding ETag.
+    pending = pending.then(async () => {
+      if (sessionEnded) return;
+      failure = null;
+      try {
+        await work();
+      } catch (caught) {
+        const error = ApiError.from(caught);
+        sessionEnded = error.status === 401;
+        failure = sessionEnded ? m.errorSignedOut() : errorMessage(error);
+      }
+    });
   }
 
   function onsubmit(event: SubmitEvent) {
@@ -197,7 +209,7 @@
     const data = new FormData(form, event.submitter);
     if (data.get("action") === "delete") return;
     event.preventDefault();
-    void run(apply(data));
+    run(() => apply(data));
   }
 
   // A note saves when its field loses focus, if it changed.
@@ -232,10 +244,12 @@
     dragged = null;
     if (moving === null || over === null || over === moving) return;
     event.preventDefault();
-    const ids = collection.entries.map((entry) => entry.id);
-    const before =
-      ids.indexOf(moving) < ids.indexOf(over) ? (ids[ids.indexOf(over) + 1] ?? null) : over;
-    void run(moveEntry(moving, before));
+    run(() => {
+      const ids = collection.entries.map((entry) => entry.id);
+      const before =
+        ids.indexOf(moving) < ids.indexOf(over) ? (ids[ids.indexOf(over) + 1] ?? null) : over;
+      return moveEntry(moving, before);
+    });
   }
 </script>
 
@@ -279,7 +293,18 @@
   </PageHeader>
 
   {#if failure}
-    <Notice tone="danger" role="alert">{failure}</Notice>
+    <Notice tone="danger" role="alert">
+      {failure}
+      {#snippet actions()}
+        {#if sessionEnded}
+          <Link
+            href={signInRoute.href({
+              query: { redirect_to: route.href({ query: { edit: "1" } }), reauth: "1" },
+            })}>{m.signInTitle()}</Link
+          >
+        {/if}
+      {/snippet}
+    </Notice>
   {/if}
 
   {#if confirmingDelete}

@@ -97,7 +97,34 @@ test.describe("signed in", () => {
     await expect(page.getByText(m.collectionEmpty("en"))).toBeVisible();
   });
 
-  test("writes notes, reorders, and puts a removed entry back", async ({ page }) => {
+  test.describe("expired editor", () => {
+    test.use({ expectedStatuses: [401] });
+
+    test("offers to sign in again and return to editing", async ({ page }) => {
+      await createCollection(page, "Doors");
+      const edit = new URL(page.url());
+      await page.route("**/v1/auth/csrf", (route) =>
+        route.continue({
+          headers: {
+            ...route.request().headers(),
+            "x-fixture-cookie": "__Host-squid_session=expired",
+          },
+        }),
+      );
+      const title = page.getByRole("textbox", { name: m.collectionTitle("en") });
+      await title.fill("Doors to try");
+      await page.getByRole("button", { name: m.collectionSave("en") }).click();
+      const notice = page.getByRole("alert");
+      await expect(notice).toContainText(m.errorSignedOut("en"));
+      await expect(notice.getByRole("link", { name: m.signInTitle("en") })).toHaveAttribute(
+        "href",
+        `/sign-in?redirect_to=${encodeURIComponent(edit.pathname + edit.search)}&reauth=1`,
+      );
+      await expect(title).toHaveValue("Doors to try");
+    });
+  });
+
+  test("saves a note while reordering and puts a removed entry back", async ({ page }) => {
     await createCollection(page, "Doors");
     await addBuild(page, 1, ["Doors"]);
     await addBuild(page, 2, ["Doors"]);
@@ -108,22 +135,20 @@ test.describe("signed in", () => {
     await expect(entries).toHaveCount(2);
     await expect(page).toPassAxe();
 
-    // A note saves when its field loses focus.
+    // Clicking the move button blurs the note and starts its autosave. Hold that request
+    // open while the move is submitted so both edits must use their own revision.
+    const noteCanSave = Promise.withResolvers<void>();
+    await page.route("**/entries/*/note", async (route) => {
+      await noteCanSave.promise;
+      await route.fallback();
+    });
     const note = entries.first().getByRole("textbox", { name: m.collectionNote("en") });
     await note.fill("Fastest.");
-    const saved = page.waitForResponse(
-      (response) => response.url().includes("/note") && response.ok(),
-    );
-    await note.blur();
-    await saved;
-    await page.reload();
-    await expect(entries.first().getByRole("textbox")).toHaveValue("Fastest.");
-
-    // Copper Bolt goes below Observerless Iris, keeping its note.
     await entries
       .first()
       .getByRole("button", { name: /^Move .+ down$/ })
       .click();
+    noteCanSave.resolve();
     await expect(entries.nth(1)).toContainText("Copper Bolt 5×5");
     await expect(entries.nth(1).getByRole("textbox", { name: m.collectionNote("en") })).toHaveValue(
       "Fastest.",

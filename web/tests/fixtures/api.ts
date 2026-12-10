@@ -758,6 +758,8 @@ function csrfMatches(request: Request): boolean {
 async function routeRequest(request: Request): Promise<Response> {
   const url = new URL(request.url);
   if (url.pathname === "/livez") return new Response("ok");
+  if (url.pathname === "/v1/auth/csrf" && cookie(request, "__Host-squid_session") === "expired")
+    return problem(request, 401, "UNAUTHORIZED");
   if (url.pathname === "/v1/auth/csrf") return json({ csrf_token: "fixture-csrf" });
   const signedIn =
     session(request).user === null ? null : (cookie(request, "__Host-squid_session") ?? null);
