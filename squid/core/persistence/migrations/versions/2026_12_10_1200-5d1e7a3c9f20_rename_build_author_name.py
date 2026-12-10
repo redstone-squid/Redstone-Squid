@@ -19,7 +19,7 @@ def _rename(old: str, new: str) -> None:
         SET payload = jsonb_set(
             payload,
             '{{build_snapshot}}',
-            (payload -> 'build_snapshot' - '{old}')
+            ((payload -> 'build_snapshot') - '{old}')
                 || jsonb_build_object('{new}', payload -> 'build_snapshot' -> '{old}')
         )
         WHERE payload -> 'build_snapshot' ? '{old}'
