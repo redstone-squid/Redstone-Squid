@@ -77,7 +77,7 @@ class EditorSection(Generic[StateT, ValueT, RenderTargetT, ContextT]):
 
     ``load`` builds state from a value; ``dump`` extracts the value to summarize or commit.
     A nested picker can therefore retain its current page without including that page in
-    the edited value. Use ``from_form`` for a form or ``from_pattern`` for a nested machine.
+    the edited value. Use ``from_form`` for a form or ``from_machine`` for a nested machine.
     """
 
     def __init__(
@@ -159,7 +159,7 @@ class EditorSection(Generic[StateT, ValueT, RenderTargetT, ContextT]):
         )
 
     @classmethod
-    def from_pattern(
+    def from_machine(
         cls,
         key: str,
         label: TextLike,
@@ -348,9 +348,9 @@ class Editor[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
             sections=tuple(replacement if slot.key == replacement.key else slot for slot in state.sections),
         )
 
-    def _commit_valid(self, state: EditorState) -> EditorState:
-        """Commit valid dirty values when using immediate mode."""
-        if self.commit is CommitMode.EXPLICIT or self.issues(state):
+    def _commit_changes(self, state: EditorState) -> EditorState:
+        """Record all valid changes as one commit."""
+        if self.issues(state):
             return state
         dirty = self.dirty_sections(state)
         if not dirty:
@@ -382,17 +382,7 @@ class Editor[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
         if action == "back":
             return replace(state, editing=None)
         if action == "save" and self.commit is CommitMode.EXPLICIT:
-            if self.issues(state):
-                return state
-            dirty = self.dirty_sections(state)
-            if not dirty:
-                return state
-            return replace(
-                state,
-                sections=tuple(
-                    self._sections[slot.key].committed(slot) if slot.key in dirty else slot for slot in state.sections
-                ),
-            )
+            return self._commit_changes(state)
         if (key := match_keyed_action(action, "edit")) is not None:
             section = self._sections.get(key)
             return replace(state, editing=key) if section is not None and section.machine is not None else state
@@ -401,22 +391,20 @@ class Editor[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
             slot = self._slot(state, key)
             if section is None or section.form is None or slot is None:
                 return state
-            changed = self._replace_slot(state, replace(slot, state=section.load(submitted)))
-            return self._commit_valid(changed)
-        nested = self._nested_action(action)
-        if nested is None:
-            return state
-        section, nested_action = nested
-        slot = self._slot(state, section.key)
-        assert slot is not None and section.machine is not None
-        nested_state = section.machine.transition(
-            section.state_of(slot),
-            nested_action,
-            values=values,
-            submitted=submitted,
-        )
-        changed = self._replace_slot(state, replace(slot, state=nested_state))
-        return self._commit_valid(changed)
+            updated = section.load(submitted)
+        else:
+            nested = self._nested_action(action)
+            if nested is None:
+                return state
+            section, nested_action = nested
+            slot = self._slot(state, section.key)
+            if slot is None or section.machine is None:
+                return state
+            updated = section.machine.transition(
+                section.state_of(slot), nested_action, values=values, submitted=submitted
+            )
+        changed = self._replace_slot(state, replace(slot, state=updated))
+        return self._commit_changes(changed) if self.commit is CommitMode.IMMEDIATE else changed
 
     def form_for(self, state: EditorState, action: str) -> FormSpec[Any] | None:
         """Resolve direct and nested routed form actions."""
@@ -450,20 +438,23 @@ class Editor[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
             section = self._sections.get(state.editing)
             slot = self._slot(state, state.editing)
             if section is not None and section.machine is not None and slot is not None:
-                nested = section.machine.render(
-                    section.state_of(slot),
-                    _NestedControls(controls, self.key, section.key, section.machine.key),
+                nested = Document.of(
+                    section.machine.render(
+                        section.state_of(slot),
+                        _NestedControls(controls, self.key, section.key, section.machine.key),
+                    )
                 )
-                return stack(
+                workspace = stack(
                     heading(self.title),
                     heading(section.label, level=3),
-                    *Document.of(nested).children,
+                    *nested.children,
                     build_actions(
                         controls.action(controls.chrome.back, "back", key=f"{self.key}.back"),
                         key=f"{self.key}.workspace",
                         overflow=ControlOverflow.WRAP,
                     ),
                 )
+                return replace(nested, children=(workspace,))
 
         current_values = self.values(state)
         preview = (
@@ -531,12 +522,12 @@ class _NestedControls[ParentStateT, ChildStateT, RenderTargetT: RenderTarget, Co
         parent: MachineControls[ParentStateT, RenderTargetT, ContextT],
         editor_key: str,
         section_key: MachineKeySegment,
-        pattern_key: str,
+        machine_key: str,
     ) -> None:
         self.parent = parent
         self.editor_key = editor_key
         self.section_key = section_key
-        self.pattern_key = pattern_key
+        self.machine_key = machine_key
         self.chrome = parent.chrome
 
     def _action(self, action: str) -> str:
@@ -545,7 +536,7 @@ class _NestedControls[ParentStateT, ChildStateT, RenderTargetT: RenderTarget, Co
 
     def _key(self, key: str) -> str:
         """Namespace a child control key under its editor section."""
-        key = key.removeprefix(f"{self.pattern_key}.")
+        key = key.removeprefix(f"{self.machine_key}.")
         return f"{self.editor_key}.{self.section_key}.{key}"
 
     def content(

@@ -118,7 +118,7 @@ class ProfileEditor(sl.Component[ComponentsV2Target, sd.Request]):
             minimum=0,
             maximum=MAX_PROFILE_LINKS,
         )
-        links_section = sp.EditorSection.from_pattern(
+        links_section = sp.EditorSection.from_machine(
             "links",
             tr(t"account-view-links-2 = Links"),
             links,

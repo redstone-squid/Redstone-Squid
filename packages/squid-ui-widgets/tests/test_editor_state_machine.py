@@ -123,7 +123,7 @@ def _collection_section() -> tuple[
     def load(value: tuple[sp.FormValues, ...]) -> sp.CollectionState:
         return collection.initial_from(value)
 
-    section = sp.EditorSection.from_pattern(
+    section = sp.EditorSection.from_machine(
         "links",
         "Links",
         collection,
@@ -191,3 +191,21 @@ def test_editor_render_shows_unsaved_status_and_gates_save_on_validation() -> No
 
     assert not save.available
     assert query(tree, "FormTrigger").exists()
+
+
+def test_nested_machine_keeps_document_assets_and_key_in_both_drivers(monkeypatch: pytest.MonkeyPatch) -> None:
+    collection, section = _collection_section()
+    asset = sl.file(b"attachment", filename="links.txt")
+    nested = sl.Document((sl.paragraph("Link details"),), assets=(asset,), key="link-detail")
+    monkeypatch.setattr(collection, "render", lambda _state, _controls: nested)
+    editor = sp.Editor("Account", (section,))
+    editing = editor.transition(editor.initial_state, "edit:links")
+
+    for result in (
+        editor.build_component(initial=editing).render(),
+        sp.RouteDriver(lambda _request: "route").render(editor, editing),
+    ):
+        document = sl.Document.of(result)
+        assert document.assets == (asset,)
+        assert document.key == "link-detail"
+        assert "Link details" in engine.texts(document)
