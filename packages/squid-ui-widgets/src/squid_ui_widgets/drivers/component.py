@@ -103,10 +103,8 @@ class ComponentDriver[StateT, RenderTargetT: RenderTarget = RenderTarget, Contex
     def render(self) -> DocumentLike[RenderTargetT, ContextT]:
         """Render the current machine state with mounted controls."""
         chrome = self.inject(CHROME_CONTEXT, DEFAULT_CHROME)
-        # `MachineControls` never mentions `StateT` in a member, so BasedPyright cannot solve it
-        # while matching a control object structurally and leaves it unbound. Pyrefly solves it.
         controls = _ComponentControls(self, chrome)
-        return self.machine.render(self.machine_state, controls)  # pyright: ignore[reportArgumentType]
+        return self.machine.render(self.machine_state, controls)
 
     async def _dispatch(
         self,

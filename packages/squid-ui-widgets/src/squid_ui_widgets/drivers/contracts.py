@@ -81,7 +81,7 @@ class StateMachine[StateT, RenderTargetT: RenderTarget = RenderTarget, ContextT 
     def initial_state(self) -> StateT: ...
 
     def render(
-        self, state: StateT, controls: MachineControls[StateT, RenderTargetT, ContextT]
+        self, state: StateT, controls: MachineControls[RenderTargetT, ContextT]
     ) -> DocumentLike[RenderTargetT, ContextT]: ...
 
     def transition(
@@ -107,7 +107,7 @@ class FormPresentingMachine[StateT, RenderTargetT: RenderTarget = RenderTarget, 
     def form_for(self, state: StateT, action: str) -> FormSpec[Any] | None: ...
 
 
-class MachineControls[StateT, RenderTargetT: RenderTarget = RenderTarget, ContextT = object](Protocol):
+class MachineControls[RenderTargetT: RenderTarget = RenderTarget, ContextT = object](Protocol):
     """Control and content construction injected into a pure machine render.
 
     Place the result of form() in an Actions group to support both mounted forms

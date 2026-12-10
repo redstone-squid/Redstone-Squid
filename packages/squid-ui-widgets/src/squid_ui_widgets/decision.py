@@ -105,7 +105,7 @@ class Decision[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
         return DecisionState(key) if key in {option.key for option in self.options} else state
 
     def render(
-        self, state: DecisionState, controls: MachineControls[DecisionState, RenderTargetT, ContextT]
+        self, state: DecisionState, controls: MachineControls[RenderTargetT, ContextT]
     ) -> DocumentLike[RenderTargetT, ContextT]:
         """Render the prompt, options, and optional decision result."""
         options = self._options(controls)
@@ -130,7 +130,7 @@ class Decision[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
             status(controls.chrome.decided(selected.label), tone=selected.tone) if selected is not None else None,
         )
 
-    def _options(self, controls: MachineControls[DecisionState, RenderTargetT, ContextT]) -> tuple[DecisionOption, ...]:
+    def _options(self, controls: MachineControls[RenderTargetT, ContextT]) -> tuple[DecisionOption, ...]:
         """Return the options to render, allowing specializations to localize labels."""
         del controls
         return self.options
@@ -162,7 +162,7 @@ class _Confirmation[RenderTargetT: RenderTarget = RenderTarget, ContextT = objec
         self.cancel_label = cancel_label
 
     @override
-    def _options(self, controls: MachineControls[DecisionState, RenderTargetT, ContextT]) -> tuple[DecisionOption, ...]:
+    def _options(self, controls: MachineControls[RenderTargetT, ContextT]) -> tuple[DecisionOption, ...]:
         """Resolve default confirmation labels from the current chrome."""
         return (
             DecisionOption(

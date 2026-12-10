@@ -76,35 +76,6 @@ def match_keyed_action(action: str, verb: str) -> MachineKeySegment | None:
 
 
 @dataclass(frozen=True, slots=True)
-class NestedAction:
-    """An action namespaced under one validated machine key."""
-
-    key: MachineKeySegment
-    action: str
-
-    def __post_init__(self) -> None:
-        if not self.action:
-            message = "nested action must not be empty"
-            raise ValueError(message)
-
-    def encode(self) -> str:
-        """Encode the namespaced action for a parent machine."""
-        return f"section:{self.key}:{self.action}"
-
-    @classmethod
-    def parse(cls, action: str) -> Self | None:
-        """Parse an exact nested action, or return `None`."""
-        match action.split(":", 2):
-            case ["section", raw_key, nested] if nested:
-                try:
-                    return cls(MachineKeySegment(raw_key), nested)
-                except ValueError:
-                    return None
-            case _:
-                return None
-
-
-@dataclass(frozen=True, slots=True)
 class WindowSelection:
     """The available-option window a rendered picker replaces."""
 

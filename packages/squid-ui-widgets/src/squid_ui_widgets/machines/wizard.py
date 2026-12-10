@@ -280,7 +280,7 @@ class Wizard[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
     def _render_review(
         self,
         state: WizardState,
-        controls: MachineControls[WizardState, RenderTargetT, ContextT],
+        controls: MachineControls[RenderTargetT, ContextT],
         review: WizardReview[RenderTargetT, ContextT],
     ) -> DocumentLike[RenderTargetT, ContextT]:
         """Render live answers and controls for the review screen."""
@@ -338,7 +338,7 @@ class Wizard[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
         return () if self.actions is None else self.actions()
 
     def render(
-        self, state: WizardState, controls: MachineControls[WizardState, RenderTargetT, ContextT]
+        self, state: WizardState, controls: MachineControls[RenderTargetT, ContextT]
     ) -> DocumentLike[RenderTargetT, ContextT]:
         """Render the current step or configured review screen."""
         if self.review is not None and state.current == REVIEW_STEP:

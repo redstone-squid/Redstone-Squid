@@ -7,7 +7,7 @@ import pytest
 import squid_ui as sl
 import squid_ui_widgets as sp
 from squid_ui import testing as engine
-from squid_ui.authoring.semantic import Action, RoutedAction
+from squid_ui.authoring.semantic import Action, FormTrigger, RoutedAction
 from squid_ui.selectors import index_tree, query, select
 
 
@@ -166,8 +166,9 @@ def test_nested_forms_keep_router_shell_parity() -> None:
 
     rendered = sp.RouteDriver(route).render(editor, state)
 
-    add = select(RoutedAction).attr_ends_with("key", "links.add")
-    assert query(index_tree(rendered), add).exists()
+    assert query(index_tree(rendered), select(RoutedAction).key("editor.links.add")).exists()
+    mounted = editor.build_component(initial=state).render()
+    assert query(index_tree(mounted), select(FormTrigger).key("editor.links.add")).exists()
     request = next(route for route in routes if route.action == "section:links:add")
     assert request.phase == "input"
     assert editor.form_for(state, "section:links:add") is not None

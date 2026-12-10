@@ -175,7 +175,7 @@ class RankedList[EntryT, RenderTargetT: RenderTarget = RenderTarget, ContextT = 
         self,
         hook: ContentHook[RenderTargetT, ContextT],
         total: int,
-        controls: MachineControls[RankedListState, RenderTargetT, ContextT],
+        controls: MachineControls[RenderTargetT, ContextT],
         *,
         name: str,
     ) -> tuple[LayoutNode[RenderTargetT, ContextT], ...]:
@@ -184,7 +184,7 @@ class RankedList[EntryT, RenderTargetT: RenderTarget = RenderTarget, ContextT = 
         return controls.content(normalize_content(value, name=name))
 
     def render(
-        self, state: RankedListState, controls: MachineControls[RankedListState, RenderTargetT, ContextT]
+        self, state: RankedListState, controls: MachineControls[RenderTargetT, ContextT]
     ) -> DocumentLike[RenderTargetT, ContextT]:
         """Render the ranking, leaving the page slice to the driver's pager."""
         displayed = self.entries if self.top_n is None else self.entries[: self.top_n]

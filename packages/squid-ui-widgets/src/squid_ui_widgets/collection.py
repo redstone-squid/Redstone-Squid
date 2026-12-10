@@ -236,7 +236,7 @@ class CollectionEditor:
         form = self.edit(values)
         return form.spec() if isinstance(form, Form) else form
 
-    def render(self, state: CollectionState, controls: MachineControls[CollectionState]) -> DocumentLike:
+    def render(self, state: CollectionState, controls: MachineControls) -> DocumentLike:
         """Render the visible window and record actions."""
         window = self._window(state)
         selected_index = self._selected_index(state)

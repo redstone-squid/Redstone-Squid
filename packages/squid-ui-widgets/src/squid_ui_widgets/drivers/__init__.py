@@ -19,14 +19,17 @@ from squid_ui_widgets.drivers.contracts import (
     TransitionRoute,
 )
 from squid_ui_widgets.drivers.routed import RouteDriver
+from squid_ui_widgets.drivers.scoped import NestedAction, ScopedDriver
 
 __all__ = [
     "ComponentDriver",
     "FormPresentingMachine",
     "FormValues",
     "MachineControls",
+    "NestedAction",
     "RouteDriver",
     "RouteEncoder",
+    "ScopedDriver",
     "StateMachine",
     "TransitionEvent",
     "TransitionHandler",

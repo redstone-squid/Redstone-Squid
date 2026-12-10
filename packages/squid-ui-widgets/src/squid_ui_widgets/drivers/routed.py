@@ -56,10 +56,8 @@ class RouteDriver[StateT, RenderTargetT: RenderTarget = RenderTarget, ContextT =
         self, machine: StateMachine[StateT, RenderTargetT, ContextT], state: StateT
     ) -> DocumentLike[RenderTargetT, ContextT]:
         """Render `state` with route-backed controls."""
-        # As in `ComponentDriver.render`: `MachineControls`'s unused `StateT` is unsolvable for
-        # BasedPyright when it matches a control object structurally.
         controls = _RoutedControls(machine, state, self.route, self.chrome, self.jump_route)
-        return machine.render(state, controls)  # pyright: ignore[reportArgumentType]
+        return machine.render(state, controls)
 
     def transition(
         self,

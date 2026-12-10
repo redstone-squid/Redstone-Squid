@@ -316,7 +316,7 @@ class MultiChoice:
             prefill={"selection": tuple(key for key in state.staged if key in self._available)},
         )
 
-    def render(self, state: MultiChoiceState, controls: MachineControls[MultiChoiceState]) -> DocumentLike:
+    def render(self, state: MultiChoiceState, controls: MachineControls) -> DocumentLike:
         """Render grouped windows, errors, and the commit control."""
         group_nodes = []
         staged = set(state.staged)

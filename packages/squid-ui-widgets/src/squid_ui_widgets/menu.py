@@ -170,7 +170,7 @@ class Menu[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
         return MenuState((*state.path, destination))
 
     def render(
-        self, state: MenuState, controls: MachineControls[MenuState, RenderTargetT, ContextT]
+        self, state: MenuState, controls: MachineControls[RenderTargetT, ContextT]
     ) -> DocumentLike[RenderTargetT, ContextT]:
         """Render the current destination and navigation chrome."""
         current, entries = self._resolve_path(state.path)

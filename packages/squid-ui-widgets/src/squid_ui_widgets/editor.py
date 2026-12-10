@@ -1,31 +1,22 @@
 """Section-oriented editing over forms and nested pure machines."""
 
-from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Iterable, Mapping
 from dataclasses import dataclass, replace
 from types import MappingProxyType
 from typing import Any, Generic, TypeVar, cast
 
 from squid_ui.authoring.semantic import (
-    Action,
-    Choice,
-    Choices,
     ControlOverflow,
     Document,
     DocumentLike,
-    Emphasis,
-    FormTrigger,
-    LayoutNode,
-    RoutedAction,
-    RoutedChoices,
     Tone,
 )
 from squid_ui.content.text import Text, TextLike
 from squid_ui.factories import actions as build_actions
 from squid_ui.factories import heading, paragraph, stack, status
 from squid_ui.interactions.forms import Form, FormField, FormIssue, FormLike, FormSpec
-from squid_ui.palette import Role
 from squid_ui.target_types import RenderTarget
-from squid_ui_widgets._actions import MachineKeySegment, NestedAction, keyed_action, match_keyed_action
+from squid_ui_widgets._actions import MachineKeySegment, keyed_action, match_keyed_action
 from squid_ui_widgets._content import ContentLike, display_text, normalize_content, require_key
 from squid_ui_widgets.commit import CommitMode
 from squid_ui_widgets.drivers import (
@@ -33,6 +24,8 @@ from squid_ui_widgets.drivers import (
     FormPresentingMachine,
     FormValues,
     MachineControls,
+    NestedAction,
+    ScopedDriver,
     StateMachine,
     TransitionEvent,
 )
@@ -431,7 +424,7 @@ class Editor[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
         return frozenset(slot.key for slot in state.sections if before.get(slot.key) != slot.committed)
 
     def render(
-        self, state: EditorState, controls: MachineControls[EditorState, RenderTargetT, ContextT]
+        self, state: EditorState, controls: MachineControls[RenderTargetT, ContextT]
     ) -> DocumentLike[RenderTargetT, ContextT]:
         """Render the section overview or active nested workspace."""
         if state.editing is not None:
@@ -439,9 +432,8 @@ class Editor[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
             slot = self._slot(state, state.editing)
             if section is not None and section.machine is not None and slot is not None:
                 nested = Document.of(
-                    section.machine.render(
-                        section.state_of(slot),
-                        _NestedControls(controls, self.key, section.key, section.machine.key),
+                    ScopedDriver(section.machine, controls, parent_key=self.key, scope=section.key).render(
+                        section.state_of(slot)
                     )
                 )
                 workspace = stack(
@@ -511,108 +503,6 @@ class Editor[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
             status(controls.chrome.unsaved, tone=Tone.INFO) if dirty else None,
             *(status(issue.message, tone=Tone.DANGER) for issue in issues),
             commit,
-        )
-
-
-class _NestedControls[ParentStateT, ChildStateT, RenderTargetT: RenderTarget, ContextT = object]:
-    """Namespace child-machine controls through an Editor transition."""
-
-    def __init__(
-        self,
-        parent: MachineControls[ParentStateT, RenderTargetT, ContextT],
-        editor_key: str,
-        section_key: MachineKeySegment,
-        machine_key: str,
-    ) -> None:
-        self.parent = parent
-        self.editor_key = editor_key
-        self.section_key = section_key
-        self.machine_key = machine_key
-        self.chrome = parent.chrome
-
-    def _action(self, action: str) -> str:
-        """Namespace a child action under its editor section."""
-        return NestedAction(self.section_key, action).encode()
-
-    def _key(self, key: str) -> str:
-        """Namespace a child control key under its editor section."""
-        key = key.removeprefix(f"{self.machine_key}.")
-        return f"{self.editor_key}.{self.section_key}.{key}"
-
-    def content(
-        self, content: Sequence[LayoutNode[RenderTargetT, ContextT]]
-    ) -> tuple[LayoutNode[RenderTargetT, ContextT], ...]:
-        """Delegate content validation without changing child identity."""
-        return self.parent.content(content)
-
-    def action(
-        self,
-        label: TextLike,
-        action_name: str,
-        *,
-        key: str,
-        tone: Tone | Role = Tone.NEUTRAL,
-        emphasis: Emphasis = Emphasis.NORMAL,
-        available: bool = True,
-    ) -> Action[ContextT] | RoutedAction:
-        """Delegate a child action through namespaced action and control keys."""
-        return self.parent.action(
-            label,
-            self._action(action_name),
-            key=self._key(key),
-            tone=tone,
-            emphasis=emphasis,
-            available=available,
-        )
-
-    def choices(
-        self,
-        entries: Sequence[Choice],
-        action_name: str,
-        *,
-        key: str,
-        selected: tuple[str, ...],
-        minimum: int,
-        maximum: int,
-        placeholder: TextLike | None = None,
-        available: bool = True,
-    ) -> Choices | RoutedChoices:
-        """Delegate child choices through namespaced action and control keys."""
-        return self.parent.choices(
-            entries,
-            self._action(action_name),
-            key=self._key(key),
-            selected=selected,
-            minimum=minimum,
-            maximum=maximum,
-            placeholder=placeholder,
-            available=available,
-        )
-
-    def paged_lines(
-        self, lines: Sequence[TextLike], action_name: str, *, key: str, page: int, per: int
-    ) -> tuple[LayoutNode[RenderTarget, ContextT], ...]:
-        """Delegate child paging through namespaced action and control keys."""
-        return self.parent.paged_lines(lines, self._action(action_name), key=self._key(key), page=page, per=per)
-
-    def form(
-        self,
-        spec: FormLike[Any],
-        action_name: str,
-        *,
-        key: str,
-        label: TextLike,
-        tone: Tone | Role = Tone.NEUTRAL,
-        emphasis: Emphasis = Emphasis.NORMAL,
-    ) -> FormTrigger[ContextT] | RoutedAction:
-        """Delegate a child form through namespaced action and control keys."""
-        return self.parent.form(
-            spec,
-            self._action(action_name),
-            key=self._key(key),
-            label=label,
-            tone=tone,
-            emphasis=emphasis,
         )
 
 

@@ -55,7 +55,7 @@ class Probe:
     def render(
         self,
         state: sp.TabsState,
-        controls: sp.MachineControls[sp.TabsState, ComponentsV2Target],
+        controls: sp.MachineControls[ComponentsV2Target],
     ) -> sl.DocumentLike[ComponentsV2Target]:
         content = controls.content([self.child] if self.child is not None else [sl.paragraph(state.selected)])
         trigger = controls.form(_form(), "edit", key="probe.edit", label="Edit")
@@ -106,7 +106,7 @@ class OptionalProbe:
     def render(
         self,
         state: str | None,
-        controls: sp.MachineControls[str | None, ComponentsV2Target],
+        controls: sp.MachineControls[ComponentsV2Target],
     ) -> sl.DocumentLike[ComponentsV2Target]:
         del controls
         return sl.paragraph(repr(state))

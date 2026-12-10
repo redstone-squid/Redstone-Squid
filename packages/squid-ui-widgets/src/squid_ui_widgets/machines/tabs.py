@@ -89,7 +89,7 @@ class Tabs[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
         return TabsState(selected)
 
     def render(
-        self, state: TabsState, controls: MachineControls[TabsState, RenderTargetT, ContextT]
+        self, state: TabsState, controls: MachineControls[RenderTargetT, ContextT]
     ) -> DocumentLike[RenderTargetT, ContextT]:
         """Render the selected tab and an adaptive selector."""
         current = next((tab for tab in self.tabs if tab.key == state.selected), self.tabs[0])
