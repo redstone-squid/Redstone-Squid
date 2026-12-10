@@ -9,6 +9,7 @@ from contextlib import closing
 from datetime import timedelta
 from os import PathLike
 from pathlib import Path
+from typing import override
 
 import anyio
 
@@ -164,6 +165,7 @@ class SQLiteSessionStore(_SQLiteStore):
         await self._initialize()
         return await asyncio.to_thread(self._abandon, reservation)
 
+    @override
     def _create_schema(self, connection: sqlite3.Connection) -> None:
         connection.execute(
             f"""
@@ -466,6 +468,7 @@ class SQLiteScopedStore(_SQLiteStore):
         await self._initialize()
         return await asyncio.to_thread(self._purge_expired)
 
+    @override
     def _create_schema(self, connection: sqlite3.Connection) -> None:
         connection.execute(
             f"""
