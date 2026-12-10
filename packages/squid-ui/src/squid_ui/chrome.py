@@ -9,7 +9,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, fields, replace
 from functools import wraps
 from math import ceil
-from typing import Any
+from typing import Any, cast
 
 from squid_ui.content.text import Localization, TextLike, md, resolve_text
 from squid_ui.context_keys import ContextKey
@@ -332,7 +332,7 @@ def localize_chrome(chrome: Chrome, localization: Localization) -> Chrome:
 
     wording: dict[str, Any] = {}
     for field in fields(Chrome):
-        value = getattr(chrome, field.name)
+        value = cast(TextLike | Callable[..., TextLike], getattr(chrome, field.name))
         wording[field.name] = localized(value) if callable(value) else resolve_text(value, localization).content
     return replace(chrome, **wording)
 
