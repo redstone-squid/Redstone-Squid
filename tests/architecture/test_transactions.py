@@ -84,8 +84,8 @@ CROSS_PACKAGE_TRANSACTIONS = {
     ),
     (
         "builds.application.edits.BuildReviewUnitOfWork",
-        ("builds", "submissions"),
-    ): "A build status decision records feedback on the submission.",
+        ("builds", "submissions", "voting"),
+    ): "A build status decision records submission feedback and closes any active vote.",
     (
         "builds.application.queries.BuildQueryUnitOfWork",
         ("builds", "records"),
@@ -143,9 +143,9 @@ CROSS_PACKAGE_TRANSACTIONS = {
         ("builds", "submissions"),
     ): "Approval saves the build and finishes the draft.",
     (
-        "submissions.application.decisions.WithdrawalUnitOfWork",
+        "submissions.application.decisions.ReviewUnitOfWork",
         ("builds", "submissions", "voting"),
-    ): "Withdrawal rejects the build and closes its vote.",
+    ): "A direct decision or withdrawal updates the submission, build and vote together.",
     ("submissions.application.intake.AttachmentIntakeUnitOfWork", ("media", "submissions")): (
         "Discarding a supplied file removes its media reference and resolves the intake requirement together."
     ),

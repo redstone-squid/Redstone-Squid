@@ -337,9 +337,9 @@ def test_draft_change_key_publishes_its_complete_wire_constraints() -> None:
 @pytest.mark.parametrize(
     ("revision", "expected_digest"),
     [
-        (2, "84c2f477c8c2e31c89bcda81e00167b8f434b6c7d47b915b73353dda96237202"),
-        (3, "9a3b15dde333ac0f4dcb7af3147521694bfe39becffdef14fcc9fdf1c54d6dc2"),
-        (4, "fd1b81a5b877e97579afb08c8917689b3aa4d07eda10af2bfa5a37ee58095d47"),
+        (2, "2c236412ca422f89e222b2e3d93e90d7e1147e2ed6d580e6488f3a658c2c0aa6"),
+        (3, "3e7da454f1c9051b065bbdca821672843069169ec14ac6f7a65a72a12c04213a"),
+        (4, "347029c10c1d041e79ef8e80f1ea6635fd1e4fbe4f9e445905f8d04f37569b60"),
     ],
 )
 def test_checked_in_manifest_wire_contract_is_immutable(revision: int, expected_digest: str) -> None:

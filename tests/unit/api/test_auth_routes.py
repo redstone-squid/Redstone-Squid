@@ -221,6 +221,7 @@ def test_expired_session_returns_anonymous_snapshot(login: BrowserLogin) -> None
         "permissions": [],
         "counts": {"unread_notifications": 0, "drafts": 0, "drafts_needing_attention": 0, "review_queue": None},
         "signed_in_at": None,
+        "title_baseline": None,
     }
 
 

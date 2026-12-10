@@ -69,6 +69,7 @@ class PermissionEdits(ActorBound, EditRunner):
         self.revision = revision
         self.commands: list[EditCommand] = []
         self.admin = AsyncMock(spec=PermissionAdministrationService)
+        self.admin.resolve_actor.return_value = UserActor(account_id=1, highest_permission_rank=100)
         self.admin.revision.side_effect = lambda: self.revision
         self.admin.roles.return_value = ()
         self.admin.audit.return_value = ()
@@ -265,6 +266,7 @@ async def test_rule_form_keeps_subject_and_scope_after_switching_targets() -> No
 @pytest.mark.parametrize("page", ["home", "edit", "roles", "audit"])
 async def test_access_tasks_render_in_discord(page: str) -> None:
     admin = AsyncMock(spec=PermissionAdministrationService)
+    admin.resolve_actor.return_value = UserActor(account_id=1, highest_permission_rank=100)
     admin.roles.return_value = ()
     admin.audit.return_value = ()
     admin.revision.return_value = 7

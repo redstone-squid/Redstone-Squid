@@ -435,6 +435,7 @@ def test_tag_and_version_collections_use_page_envelope(
             "description": "No visible gaps while closed.",
             "illustration": None,
             "example": None,
+            "family": None,
             "group": None,
             "applies_to": [],
             "broader": [],

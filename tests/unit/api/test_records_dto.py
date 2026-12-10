@@ -391,6 +391,7 @@ async def test_record_detail_serializes_the_application_read_model() -> None:
                 "volume_conflict": False,
                 "opening_time_approximate": False,
                 "closing_time_approximate": False,
+                "timing_convention": None,
                 "details_need_verification": True,
             }
         ],
