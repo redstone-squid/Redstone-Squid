@@ -292,13 +292,7 @@
           <StatGroup layout="inline" size="lg" lead items={measurements} />
           <Layout as="ul" pattern="grid">
             {#each record.holder_builds as build, index (build.id)}
-              <BuildCard
-                {build}
-                category={kind}
-                as="li"
-                priority={index === 0}
-                missingFacts={missing(build.id)}
-              />
+              <BuildCard {build} as="li" priority={index === 0} missingFacts={missing(build.id)} />
             {/each}
           </Layout>
         </Layout>

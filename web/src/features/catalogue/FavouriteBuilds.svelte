@@ -17,7 +17,7 @@
   import BuildCard from "./BuildCard.svelte";
   import BuildTable from "./BuildTable.svelte";
   import type { CreatorView } from "./creator-route";
-  import { buildName, categoryLabel } from "./presentation";
+  import { buildName } from "./presentation";
 
   /**
    * The visitor's favourite builds, newest first, as cards or a table. Each card can be
@@ -82,7 +82,7 @@
       <Layout as="ul" pattern="grid">
         {#each builds.items as build (build.id)}
           <Layout as="li" pattern="stack" gap="xs">
-            <BuildCard {build} category={categoryLabel(build.category)} headingLevel={2} />
+            <BuildCard {build} headingLevel={2} />
             <form method="post">
               <input type="hidden" name="build_id" value={build.id} />
               <Button type="submit" name="favourite" value="remove" variant="quiet" size="sm">

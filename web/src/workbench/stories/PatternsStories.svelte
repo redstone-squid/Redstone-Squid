@@ -49,7 +49,6 @@
 
   let { forms }: { forms: ReturnType<typeof workbench.patternForms> } = $props();
 
-  const categories = [m.trialDoor(), m.storySeamlessDoor(), m.storyExtender()];
   // A frame readers can drag narrower, to watch a layout collapse at its own width. It clips
   // rather than scrolls, so the wheel keeps scrolling the page.
   const resizableFrame =
@@ -494,8 +493,8 @@
   >
     {#snippet cards()}
       <Layout as="ul" pattern="grid">
-        {#each buildFixtures() as build, index (build.id)}
-          <BuildCard {build} category={categories[index] ?? ""} as="li" />
+        {#each buildFixtures() as build (build.id)}
+          <BuildCard {build} as="li" />
         {/each}
       </Layout>
     {/snippet}

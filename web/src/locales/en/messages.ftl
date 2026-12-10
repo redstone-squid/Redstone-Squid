@@ -875,7 +875,6 @@ story-pending-review-by-staff = Pending review by staff.
 story-view-all = View all
 story-page-header-description = Breadcrumbs, the page's h1, media, meta, actions, and a notice.
 story-a-fast-flush-5-5-door = A fast flush 5×5 door.
-story-seamless-door = Seamless door
 story-data-table-description = Compare rows and change their sort order.
 story-sorted-by-opening-linked-rows-custom-cells = sorted by opening, linked rows, custom cells
 story-door-builds = Door builds

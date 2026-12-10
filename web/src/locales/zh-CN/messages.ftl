@@ -853,7 +853,6 @@ story-pending-review-by-staff = 等待工作人员审核。
 story-view-all = 查看全部
 story-page-header-description = 面包屑、页面主标题、媒体、元信息、操作和通知。
 story-a-fast-flush-5-5-door = 一扇快速的 5×5 平墙门。
-story-seamless-door = 无痕门
 story-data-table-description = 对比各行数据并更改排序。
 story-sorted-by-opening-linked-rows-custom-cells = 按开启时间排序，行带链接，自定义单元格
 story-door-builds = 门类作品

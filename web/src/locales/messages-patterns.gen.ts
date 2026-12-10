@@ -54,18 +54,6 @@ export function storyPageHeaderDescription(locale: Locale = getLocale()): string
   }
 }
 
-/** Seamless door */
-export function storySeamlessDoor(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Seamless door";
-    case "zh-CN":
-      return "无痕门";
-    case "en-XA":
-      return "[" + "Šéåɱļéšš đööŕ" + "······]";
-  }
-}
-
 /** The site header's home link, sections, actions, and the status pinned to its end. */
 export function storyNavbarDescription(locale: Locale = getLocale()): string {
   switch (locale) {

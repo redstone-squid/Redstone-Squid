@@ -36,7 +36,7 @@
   import BuildCard from "./BuildCard.svelte";
   import PatternPicture from "./PatternPicture.svelte";
   import RecordRow from "./RecordRow.svelte";
-  import { buildHref, categoryLabel } from "./presentation";
+  import { buildHref } from "./presentation";
   import { appliesToText, broaderTiers } from "./tags";
 
   /**
@@ -211,7 +211,7 @@
       {:else}
         <Layout as="ul" pattern="grid" min="card" gap="md">
           {#each builds as build (build.id)}
-            <BuildCard {build} category={categoryLabel(build.category)} as="li" compact />
+            <BuildCard {build} as="li" compact />
           {/each}
         </Layout>
       {/if}

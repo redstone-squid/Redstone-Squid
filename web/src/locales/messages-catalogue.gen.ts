@@ -870,5 +870,4 @@ export {
   storyFirstIris,
   storyNoPreview,
   storyRecordHolder,
-  trialDoor,
 } from "./messages.gen";

@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { CreditedNameSummary } from "@/generated/types.gen";
   import * as m from "@/locales/messages-catalogue.gen";
-  import { buildKindLabel, recordCriterionLabel, recordFactLabel } from "@/locales/vocabulary.gen";
+  import { recordCriterionLabel, recordFactLabel } from "@/locales/vocabulary.gen";
   import BuildCard from "@/features/catalogue/BuildCard.svelte";
   import BuildDetail from "@/features/catalogue/BuildDetail.svelte";
   import BuildFacts from "@/features/catalogue/BuildFacts.svelte";
@@ -160,32 +160,31 @@
 >
   <Layout pattern="grid">
     <Variant label={m.storyComplete()}>
-      <BuildCard build={builds.standard} category={m.trialDoor()} />
+      <BuildCard build={builds.standard} />
     </Variant>
     <Variant label={m.storyNoPreview()}>
-      <BuildCard build={builds.noPreview} category={m.trialDoor()} />
+      <BuildCard build={builds.noPreview} />
     </Variant>
     <Variant label={m.storyFailedToLoad()}>
-      <BuildCard build={builds.unavailableImage} category={m.trialDoor()} />
+      <BuildCard build={builds.unavailableImage} />
     </Variant>
     <Variant label={m.storyUnknownSizeAndTiming()}>
-      <BuildCard build={builds.unknownMeasurements} category={buildKindLabel("extender")} />
+      <BuildCard build={builds.unknownMeasurements} />
     </Variant>
     <Variant label={m.storyMissingFacts()}>
       <BuildCard
         build={builds.unknownMeasurements}
-        category={buildKindLabel("extender")}
         missingFacts={[recordFactLabel("extension"), recordFactLabel("retraction")]}
       />
     </Variant>
     <Variant label={m.storyLongTitleManyCreators()}>
-      <BuildCard build={builds.crowded} category={m.trialDoor()} />
+      <BuildCard build={builds.crowded} />
     </Variant>
   </Layout>
   <Variant label={m.storyCompactGallery()}>
     <Layout as="ul" pattern="grid" min="tile">
       {#each [builds.standard, builds.crowded, builds.unknownMeasurements, builds.noPreview] as build (build.id)}
-        <BuildCard {build} category={m.trialDoor()} as="li" compact />
+        <BuildCard {build} as="li" compact />
       {/each}
     </Layout>
   </Variant>

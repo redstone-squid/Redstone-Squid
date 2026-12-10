@@ -13,7 +13,6 @@
   import BuildCard from "./BuildCard.svelte";
   import BuildTable from "./BuildTable.svelte";
   import type { CreatorView } from "./creator-route";
-  import { categoryLabel } from "./presentation";
 
   /**
    * One page of a creator's or a name's builds, as cards or a table. `filters` sits above the
@@ -71,7 +70,7 @@
       {:else}
         <Layout as="ul" pattern="grid">
           {#each builds.items as build (build.id)}
-            <BuildCard {build} category={categoryLabel(build.category)} as="li" />
+            <BuildCard {build} as="li" />
           {/each}
         </Layout>
       {/if}

@@ -11,14 +11,13 @@
   import { buildHref } from "./presentation";
 
   /**
-   * A public build as a card linking to its page. `category` is the label for its kind;
-   * `priority` loads the preview first, for the first card above the fold. `missingFacts`
-   * names facts the build lacks for a comparison the card is shown in. `compact` keeps the
-   * image, title, and creators, for galleries where the measurements would crowd the grid.
+   * A public build as a card linking to its page. `priority` loads the preview first, for the
+   * first card above the fold. `missingFacts` names facts the build lacks for a comparison the
+   * card is shown in. `compact` keeps the image, title, and creators, for galleries where the
+   * measurements would crowd the grid.
    */
   type Props = {
     build: PublicBuildSummary;
-    category: string;
     as?: "article" | "li";
     headingLevel?: 2 | 3;
     priority?: boolean;
@@ -27,7 +26,6 @@
   };
   let {
     build,
-    category,
     as = "article",
     headingLevel = 3,
     priority = false,
@@ -42,7 +40,6 @@
   {#snippet media()}
     <BuildPreview {build} {priority} />
   {/snippet}
-  <Text size="sm" tone="muted">{category}</Text>
   {#if compact}
     {#if build.creators.length > 0}<CreatorLinks creators={build.creators} />{/if}
   {:else}

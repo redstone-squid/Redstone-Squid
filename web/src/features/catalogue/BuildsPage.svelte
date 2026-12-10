@@ -21,7 +21,6 @@
     type BuildSort,
     type BuildsState,
   } from "./builds-route";
-  import { categoryLabel } from "./presentation";
   import { BUILD_KINDS, hasFilters, NO_FILTERS } from "./records-route";
   import { searchRoute } from "./search-route";
 
@@ -103,13 +102,7 @@
         </ResultsToolbar>
         <Layout as="ul" pattern="grid">
           {#each listing.items as build, index (build.id)}
-            <BuildCard
-              {build}
-              category={categoryLabel(build.category)}
-              as="li"
-              headingLevel={2}
-              priority={index === 0}
-            />
+            <BuildCard {build} as="li" headingLevel={2} priority={index === 0} />
           {/each}
         </Layout>
         <Pagination
