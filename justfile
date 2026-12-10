@@ -113,8 +113,8 @@ test-all:
     uv run --locked pytest tests packages
 
 framework-dist output="dist":
-    uv run --locked python scripts/build_squid_ui_dist.py "{{output}}"
-    uv run --locked python scripts/check_squid_ui_dist.py "{{output}}"
+    uv run --locked python -m scripts.build_squid_ui_dist "{{output}}"
+    uv run --locked python -m scripts.check_squid_ui_dist "{{output}}"
 
 fuzz-parsers:
     uv run --locked pytest tests/fuzz/test_parsers.py --no-cov

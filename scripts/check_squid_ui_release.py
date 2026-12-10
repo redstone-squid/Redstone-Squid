@@ -5,7 +5,7 @@ import re
 import tomllib
 from pathlib import Path
 
-from squid_ui_release import DISTRIBUTIONS, VERSION_PATTERN
+from scripts.squid_ui_release import DISTRIBUTIONS, VERSION_PATTERN
 
 TAG_PREFIX = "squid-ui-v"
 

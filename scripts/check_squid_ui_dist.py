@@ -7,7 +7,7 @@ import tarfile
 import zipfile
 from pathlib import Path
 
-from squid_ui_release import DISTRIBUTIONS, current_version
+from scripts.squid_ui_release import DISTRIBUTIONS, current_version
 
 
 def _requirement_name_and_specifier(raw: str) -> tuple[str, str]:

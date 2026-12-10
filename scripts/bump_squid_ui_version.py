@@ -13,7 +13,7 @@ import re
 import sys
 from pathlib import Path
 
-from squid_ui_release import DISTRIBUTIONS, VERSION_PATTERN, current_version
+from scripts.squid_ui_release import DISTRIBUTIONS, VERSION_PATTERN, current_version
 
 # Files that must carry the release version literal: the manifests and the metadata
 # tests that pin them. One of these losing the literal means the release process moved

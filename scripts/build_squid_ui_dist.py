@@ -4,7 +4,7 @@ import argparse
 import subprocess
 from pathlib import Path
 
-from squid_ui_release import DISTRIBUTIONS
+from scripts.squid_ui_release import DISTRIBUTIONS
 
 
 def main() -> None:
