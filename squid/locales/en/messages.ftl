@@ -7126,6 +7126,10 @@ submissions-visible-closing-time-approximate = Visible closing time is approxima
 
 # squid/core/builds/form/manifest.py:603
 submissions-visible-opening-time = Visible opening time
+submissions-timing-convention = Timing convention
+submissions-timing-oldest = Oldest terms
+submissions-timing-mid = New or mid terms
+submissions-timing-newest = Newest terms
 
 # squid/core/builds/form/manifest.py:637
 submissions-visible-opening-time-approximate = Visible opening time is approximate

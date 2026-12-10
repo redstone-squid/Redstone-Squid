@@ -20,6 +20,7 @@ from squid.core.builds.domain.models import (
 from squid.core.builds.domain.models import PublicBuildPreview as PublicBuildPreview
 from squid.core.builds.domain.models import PublicBuildStatus as PublicBuildStatus
 from squid.core.builds.domain.spec import ENTRANCE_TIMINGS
+from squid.core.builds.domain.timing import TimingConvention
 from squid.core.builds.errors import BuildNotFoundError
 from squid.core.builds.history import BuildPublication, HistoryActor, PublicBuildRevision
 from squid.core.builds.models import Build, BuildLink, Entrance
@@ -225,6 +226,7 @@ class PublicBuildSummary:
     volume_conflict: bool = False
     opening_time_approximate: bool = False
     closing_time_approximate: bool = False
+    timing_convention: TimingConvention | None = None
 
     @classmethod
     def from_build(cls, build: Build) -> PublicBuildSummary:
@@ -257,6 +259,7 @@ class PublicBuildSummary:
             volume_conflict=build.volume_conflict,
             opening_time_approximate=isinstance(build, Entrance) and build.normal_opening_time_approximate,
             closing_time_approximate=isinstance(build, Entrance) and build.normal_closing_time_approximate,
+            timing_convention=build.timing_convention,
             creators=tuple(
                 dict.fromkeys(
                     PublicBuildCreator(credit.name, credit.account_id)

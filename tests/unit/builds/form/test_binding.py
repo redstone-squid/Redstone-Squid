@@ -2,6 +2,7 @@
 
 from squid.core.builds.domain import BuildCategory, BuildSpec, DoorSpec, ExtenderSpec, MediaLink
 from squid.core.builds.domain.credits import name_credits
+from squid.core.builds.domain.timing import TimingConvention
 from squid.core.builds.form import build_edit_manifest
 from squid.core.builds.form.binding import answers_from_spec, spec_from_answers
 
@@ -10,6 +11,7 @@ def _door() -> BuildSpec:
     return BuildSpec(
         category=BuildCategory.DOOR,
         display_name="Vault",
+        timing_convention=TimingConvention.MID,
         dimensions=(9, 8, None),
         versions=("Java 1.20.4",),
         credits=tuple(name_credits(["Alice"], legacy=True)),
@@ -19,6 +21,8 @@ def _door() -> BuildSpec:
             orientation="Skydoor",
             door_dimensions=(3, 3, 1),
             normal_opening_time=20,
+            normal_closing_time=6,
+            visible_closing_time=15,
             closing_reset_time=4,
         ),
     )
@@ -42,6 +46,8 @@ def test_door_and_extender_round_trip_through_answers() -> None:
 def test_answers_use_form_names_and_encodings() -> None:
     answers = answers_from_spec(_door())
     assert (answers["door_orientation"], answers["opening_time"], answers["closing_reset_time"]) == ("skydoor", 20, 4)
+    assert answers["timing_convention"] == "mid"
+    assert (answers["closing_time"], answers["visible_closing_time"]) == (6, 15)
     assert answers["links"] == [{"url": "https://example.com/a.png", "kind": "image"}]
     assert answers.keys() <= {field.id for field in build_edit_manifest().fields_for("door")}
 
@@ -50,6 +56,7 @@ def test_revision_fifteen_lists_links_by_kind() -> None:
     answers = answers_from_spec(_door(), revision=15)
     assert answers["image_urls"] == ["https://example.com/a.png"]
     assert "links" not in answers
+    assert "timing_convention" not in answers
     assert spec_from_answers(BuildCategory.DOOR, answers).links == _door().links
 
 

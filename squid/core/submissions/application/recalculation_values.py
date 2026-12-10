@@ -10,6 +10,7 @@ from whenever import Instant
 from squid.core.builds.application.edit_values import BuildState
 from squid.core.builds.domain import BuildSpec, Dimensions, UnresolvedTags
 from squid.core.builds.domain.spec import ENTRANCE_TIMINGS, UNKNOWN_DIMENSIONS
+from squid.core.builds.domain.timing import TimingConvention
 from squid.core.builds.models import Build
 from squid.core.errors import JSONValue, ValidationError
 
@@ -102,13 +103,29 @@ class RecalculationProposal:
             **restrictions,
         )
         if (entrance := current.entrance) is not None and (inferred := found.entrance) is not None:
+            movement_fields = ENTRANCE_TIMINGS[:4]
+            old_expansion = current.door.parameterization if current.door is not None else None
+            new_expansion = found.door.parameterization if found.door is not None else None
+            convention = current.timing_convention
+            if new_expansion is not None or (
+                old_expansion is None and not any(getattr(entrance, name) is not None for name in movement_fields)
+            ):
+                convention = found.timing_convention
             timings: dict[str, Any] = {}
             for name in ENTRANCE_TIMINGS:
-                if (value := getattr(inferred, name)) is not None:
+                value = getattr(inferred, name)
+                if value is not None:
+                    if name in movement_fields:
+                        value = TimingConvention.convert_ticks(value, found.timing_convention, convention)
                     timings[name] = value
                     timings[f"{name}_approximate"] = getattr(inferred, f"{name}_approximate")
+                elif name in movement_fields and convention != current.timing_convention:
+                    timings[name] = TimingConvention.convert_ticks(
+                        getattr(entrance, name), current.timing_convention, convention
+                    )
             spec = replace(
                 spec,
+                timing_convention=convention,
                 details=replace(
                     entrance, door_dimensions=_fill(inferred.door_dimensions, entrance.door_dimensions), **timings
                 ),

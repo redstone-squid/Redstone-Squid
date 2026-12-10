@@ -25,6 +25,7 @@ from squid.core.builds.domain import (
 )
 from squid.core.builds.domain.credits import Credit, CreditAttribution, CreditKind, CreditRole
 from squid.core.builds.domain.spec import MAX_REPORTED_VOLUME
+from squid.core.builds.domain.timing import TimingConvention
 from squid.core.concurrency import run_all_awaitables
 from squid.core.errors import ValidationError
 from squid.core.messages.domain import MessageSnapshot
@@ -154,6 +155,9 @@ class InferredBuild(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     source_message_ids: list[int]
+    timing_convention: TimingConvention | None = Field(
+        default=None, description="Convention of the reported door timings, when established by the source."
+    )
     build_category: Literal["Piston Door", "Entrance", "Piston Extender", "Utility"] | None = Field(
         description="Category of the whole primary build. A standalone feedtape is Utility; a piston door using one is Piston Door. "
         "Unrelated preceding doors do not establish this build's category. "
@@ -769,6 +773,7 @@ class BuildInferenceService:
             reported_volume=reported_volume,
             reported_volume_approximate=reported_volume is not None and reported_volume_approximate,
             version_spec=version_spec,
+            timing_convention=inferred.timing_convention if spec.entrance is not None else None,
             versions=versions,
             display_name=inferred.display_name,
             completion_time=(inferred.completion_time or "").strip() or None,

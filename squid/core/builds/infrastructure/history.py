@@ -171,6 +171,7 @@ class BuildHistoryQueries:
                     "reported_volume": "reported_volume",
                     "reported_volume_approximate": "reported_volume_approximate",
                     "version_spec": "version_compatibility",
+                    "timing_convention": "timing_convention",
                     "category": "category",
                 },
             ),

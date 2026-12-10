@@ -118,6 +118,7 @@ def _public_summary_from_selected_row(
         "submission_status": status,
         "versions": list(versions),
         "version_spec": row["version_spec"],
+        "timing_convention": row["timing_convention"],
         "width": row["width"],
         "height": row["height"],
         "depth": row["depth"],
@@ -278,6 +279,7 @@ class PostgresBuildQueries:
                         builds.c.reported_volume.label("reported_volume"),
                         builds.c.display_name.label("display_name"),
                         builds.c.version_spec.label("version_spec"),
+                        builds.c.timing_convention.label("timing_convention"),
                         builds.c.submission_time.label("submission_time"),
                         builds.c.edited_time.label("edited_time"),
                         builds.c.ai_generated.label("ai_generated"),
@@ -772,7 +774,12 @@ def _build_order(sort: BuildListSort) -> KeysetOrder:
             return KeysetOrder(sort, Build.edited_time, Build.id, descending=True)
         case BuildListSort.FASTEST_OPEN:
             entrances = Entrance.__table__.c
-            opening = select(entrances.normal_opening_time).where(entrances.build_id == Build.id).scalar_subquery()
+            opening = (
+                select(Build.newest_timing_expression(entrances.normal_opening_time))
+                .where(entrances.build_id == Build.id)
+                .correlate(Build)
+                .scalar_subquery()
+            )
             return KeysetOrder(sort, opening, Build.id, descending=False)
         case BuildListSort.SMALLEST_VOLUME:
             return KeysetOrder(sort, Build.catalogue_volume_order(), Build.id, descending=False)

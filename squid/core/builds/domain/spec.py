@@ -18,6 +18,7 @@ from squid.core.builds.domain.credits import Credit
 from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.domain.models import BuildCategory, DoorOrientationLiteral, MediaTypeLiteral
 from squid.core.builds.domain.tags import RestrictionField, UnresolvedTags
+from squid.core.builds.domain.timing import TimingConvention
 from squid.core.builds.errors import InvalidBuildError
 from squid.core.errors import JSONValue, ValidationError
 
@@ -193,6 +194,7 @@ class BuildSpec:
     reported_volume: int | None = None
     reported_volume_approximate: bool = False
     version_spec: str | None = None
+    timing_convention: TimingConvention | None = None
     versions: tuple[str, ...] = ()
     patterns: tuple[str, ...] = ()
     wiring_placement_restrictions: tuple[str, ...] = ()

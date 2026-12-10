@@ -27,6 +27,7 @@ from sqlalchemy.orm import selectinload
 from squid.core.accounts.infrastructure.attribution import attributed_credits, public_account_ids
 from squid.core.accounts.models import CreatorAlias
 from squid.core.builds.domain import BuildStatus
+from squid.core.builds.domain.timing import TimingConvention
 from squid.core.builds.domain.titles import format_build_category
 from squid.core.builds.errors import InvalidBuildError
 from squid.core.builds.infrastructure.loading import BuildLoader
@@ -497,6 +498,8 @@ class SearchProjectionLoader:
                 values.append(FieldValue("type", build.extender_type))
         for column, name in _BUILD_TIMINGS:
             value = getattr(build, column, None)
+            if column not in {"extension_time", "retraction_time"}:
+                value = TimingConvention.convert_ticks(value, build.timing_convention)
             if value is not None:
                 values.append(FieldValue(name, Decimal(value)))
         if build.completion_at is not None:

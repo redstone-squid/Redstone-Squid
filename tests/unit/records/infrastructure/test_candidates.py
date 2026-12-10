@@ -1,5 +1,6 @@
 import pytest
 
+from squid.core.builds.domain.timing import TimingConvention
 from squid.core.builds.models import Door, Extender
 from squid.core.records.domain import TimingVariant
 from squid.core.records.infrastructure.candidates import door_candidate, extender_candidate
@@ -20,6 +21,26 @@ def test_an_extender_competes_on_its_own_timings() -> None:
 
     assert candidate is not None
     assert candidate.candidate.timing_variants == (TimingVariant((6, 4, None, None)),)
+
+
+@pytest.mark.parametrize(
+    ("convention", "offset"),
+    [(TimingConvention.OLDEST, 2), (TimingConvention.MID, -1), (TimingConvention.NEWEST, 0), (None, 0)],
+)
+def test_door_records_compare_in_newest_terms(convention: TimingConvention | None, offset: int) -> None:
+    door = Door(
+        id=1,
+        orientation="Door",
+        door_width=2,
+        door_height=2,
+        timing_convention=convention,
+        normal_opening_time=12,
+        visible_closing_time=20,
+        closing_reset_time=-1,
+    )
+    source = door_candidate(door, versions=frozenset(), bedrock=frozenset())
+    assert source.candidate.timing_variants == (TimingVariant((12 + offset, None, None, 20 + offset, None, -1)),)
+    assert (door.normal_opening_time, door.visible_closing_time) == (12, 20)
 
 
 @pytest.mark.parametrize(

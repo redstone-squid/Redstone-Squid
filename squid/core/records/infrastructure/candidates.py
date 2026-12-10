@@ -19,6 +19,7 @@ from sqlalchemy.orm import defer, selectinload
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.compatibility import CompatibilityChoice
 from squid.core.builds.domain.expansion_evaluation import NormalizedExpansion
+from squid.core.builds.domain.timing import TimingConvention
 from squid.core.builds.models import Build, BuildCompatibleVersion, Door, Extender
 from squid.core.catalogue.domain import TitleTerm
 from squid.core.records.application.candidates import CandidateBuild, CandidateTag
@@ -258,13 +259,16 @@ def door_candidate(
     assert door.orientation is not None
     assert size is not None or (door.door_width is not None and door.door_height is not None)
     timing = TimingVariant(
-        (
-            None if door.normal_opening_time_approximate else door.normal_opening_time,
-            None if door.visible_opening_time_approximate else door.visible_opening_time,
-            None if door.normal_closing_time_approximate else door.normal_closing_time,
-            None if door.visible_closing_time_approximate else door.visible_closing_time,
-            None if door.opening_reset_time_approximate else door.opening_reset_time,
-            None if door.closing_reset_time_approximate else door.closing_reset_time,
+        TimingConvention.newest_door_timings(
+            (
+                None if door.normal_opening_time_approximate else door.normal_opening_time,
+                None if door.visible_opening_time_approximate else door.visible_opening_time,
+                None if door.normal_closing_time_approximate else door.normal_closing_time,
+                None if door.visible_closing_time_approximate else door.visible_closing_time,
+                None if door.opening_reset_time_approximate else door.opening_reset_time,
+                None if door.closing_reset_time_approximate else door.closing_reset_time,
+            ),
+            door.timing_convention,
         )
     )
     restrictions = _restriction_tags(door.tags)
@@ -287,6 +291,7 @@ def door_candidate(
         kind=BuildKind.DOOR,
         candidate=candidate,
         parameterization=door.parameterization,
+        timing_convention=door.timing_convention,
         door_opening=(door.door_width, door.door_height, door.door_depth or 1)
         if door.parameterization is None and door.door_width is not None and door.door_height is not None
         else None,

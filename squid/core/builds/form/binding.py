@@ -23,11 +23,13 @@ from squid.core.builds.domain import (
 )
 from squid.core.builds.domain.credits import name_credits, read_credits
 from squid.core.builds.domain.spec import ENTRANCE_TIMINGS, LINK_KINDS
+from squid.core.builds.domain.timing import TimingConvention
 from squid.core.builds.form.manifest import (
     CURRENT_SUBMISSION_SCHEMA_REVISION,
     EXTENDER_RESET_TIMES_REVISION,
     GROUPED_CONTROLS_REVISION,
     MEASUREMENT_PRECISION_REVISION,
+    TIMING_CONVENTION_REVISION,
 )
 from squid.core.errors import JSONValue, ValidationError
 
@@ -48,6 +50,7 @@ SPEC_FIELDS: Mapping[str, tuple[str, ...]] = {
     "reported_volume_approximate": ("reported_volume_approximate", "reported_volume"),
     "versions": ("versions", "source_version"),
     "version_spec": ("version_compatibility",),
+    "timing_convention": ("timing_convention",),
     "completion_time": ("completion",),
     "links": ("links", *LINK_FIELDS),
     "server_address": ("server_ip",),
@@ -110,6 +113,8 @@ def answers_from_spec(spec: BuildSpec, *, revision: int = CURRENT_SUBMISSION_SCH
         }
         if (entrance := spec.entrance) is not None:
             answers |= {field_id: getattr(entrance, name) or None for name, field_id in _APPROXIMATION_FIELDS.items()}
+    if revision >= TIMING_CONVENTION_REVISION and spec.entrance is not None:
+        answers["timing_convention"] = spec.timing_convention
     if revision >= 5:
         answers["credits"] = [credit.to_json() for credit in spec.credits]
     else:
@@ -177,6 +182,7 @@ def spec_from_answers(category: BuildCategory | None, answers: Mapping[str, JSON
         return tuple(readable)
 
     source_version = text("source_version")
+    convention = text("timing_convention")
     spec = BuildSpec(
         category=category,
         display_name=text("display_name"),
@@ -187,6 +193,9 @@ def spec_from_answers(category: BuildCategory | None, answers: Mapping[str, JSON
         reported_volume_approximate=answers.get("reported_volume_approximate") is True,
         versions=strings("versions") or ((source_version,) if source_version is not None else ()),
         version_spec=text("version_compatibility"),
+        timing_convention=TimingConvention(convention)
+        if convention is not None and convention in TimingConvention
+        else None,
         credits=tuple(
             read_credits(answers["credits"]) if "credits" in answers else name_credits(strings("creators"), legacy=True)
         ),

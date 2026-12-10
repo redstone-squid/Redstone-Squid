@@ -10,6 +10,7 @@ from squid.core.builds.domain import Dimensions, DoorOrientationLiteral, MediaLi
 from squid.core.builds.domain.credits import Credit
 from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.domain.spec import MAX_REPORTED_VOLUME, UNKNOWN_DIMENSIONS
+from squid.core.builds.domain.timing import TimingConvention
 from squid.core.errors import JSONValue
 
 
@@ -75,6 +76,7 @@ class BuildChanges(_Changes):
     reported_volume: int | None = Field(default=None, gt=0, le=MAX_REPORTED_VOLUME)
     reported_volume_approximate: bool = False
     version_spec: str | None = None
+    timing_convention: TimingConvention | None = None
     versions: list[str] = Field(default_factory=list)
     """Canonical version names, such as "Java 1.20.4"."""
     patterns: list[str] = Field(default_factory=list, max_length=100)

@@ -128,7 +128,7 @@ label. The examples also cover shorthand, formulas, and captions with no fixed l
   Keep input delay, cooldown, and timing ranges in the description.
   Store one convention for the build's reported timings. To compare in newest terms, add 2 game
   ticks to oldest terms, subtract 1 from new or mid terms, and use newest or unknown as reported.
-  Confirm which timing fields use these offsets before applying them to standings.
+  Apply these offsets to full and visible opening and closing. Keep reset times as measured.
   The [exact-match cleanup](../scripts/deduplicate_build_timings.sql) found no standalone opening
   or closing values eligible for removal in the approved catalogue on 2026-12-10.
 - [ ] **Dimensions and volume.** Backfill stated dimensions and `Reported volume:` (158) when the
@@ -160,5 +160,6 @@ label. The examples also cover shorthand, formulas, and captions with no fixed l
   warnings, limitations, and feature headings for facts above. Keep the author's prose and
   verify the original posts before removing generated labels or migrating values.
 
-For volume and expansion reviews, include the build ID, source excerpt, stored values, and the
-decision needed. Keep the excerpt on the build until the review is resolved.
+Use the [review importer](../scripts/queue_build_description_reviews.py) to file volume and
+expansion cases in the staff Reports inbox. Include the build revision, source excerpt, and
+decision needed. Keep the excerpt on the build while the review is open.

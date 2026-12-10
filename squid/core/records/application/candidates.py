@@ -6,6 +6,7 @@ from decimal import Decimal
 
 from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.domain.expansion_evaluation import ExpansionDiagnostic, NormalizedExpansion, PointStatus
+from squid.core.builds.domain.timing import TimingConvention
 from squid.core.catalogue.domain.titles import TitleTag
 from squid.core.records.domain import BuildKind, Candidate, DoorCategory, ExtenderCategory
 from squid.core.records.domain.door_evidence import LiveDoorConfiguration
@@ -77,6 +78,7 @@ class CandidateBuild:
     parameterization: DoorParameterization | None = None
     door_opening: tuple[int, int, int] | None = None
     editions: frozenset[Edition] = frozenset({"Java"})
+    timing_convention: TimingConvention | None = None
 
     def configurations_at(self, opening: tuple[int, int, int], *, first_id: int = 0) -> Iterator[LiveDoorConfiguration]:
         """Yield point evidence with consecutive IDs, including unresolved branch claims."""
@@ -119,7 +121,10 @@ class CandidateBuild:
                 configuration.status,
                 parameters=configuration.parameters,
                 volume=configuration.volume,
-                timing_variants=configuration.timing_variants,
+                timing_variants=tuple(
+                    TimingConvention.newest_door_timings(values, self.timing_convention)
+                    for values in configuration.timing_variants
+                ),
                 completion_at=date,
                 diagnostics=diagnostics,
             )

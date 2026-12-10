@@ -59,6 +59,7 @@ from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.domain.models import PublicBuildPreview, freeze_fields, frozen_field
 from squid.core.builds.domain.spec import BuildSpec, DoorSpec, EntranceSpec, ExtenderSpec, MediaLink
 from squid.core.builds.domain.tags import RESTRICTION_FIELDS
+from squid.core.builds.domain.timing import TimingConvention
 from squid.core.builds.errors import InvalidBuildError
 from squid.core.builds.persistence_types import DoorParameterizationJSON
 from squid.core.catalogue.domain.baseline import display_baseline
@@ -100,6 +101,7 @@ class Build(Base, kw_only=True):
         CheckConstraint("category IN ('Door','Extender','Utility','Entrance','Other')", name="builds_category_check"),
         CheckConstraint("revision > 0", name="builds_revision_positive"),
         CheckConstraint("reported_volume > 0", name="builds_reported_volume_positive"),
+        CheckConstraint("timing_convention IN ('oldest', 'mid', 'newest')", name="builds_timing_convention_check"),
         CheckConstraint(
             "NOT reported_volume_approximate OR reported_volume IS NOT NULL", name="builds_reported_volume_precision"
         ),
@@ -195,6 +197,7 @@ class Build(Base, kw_only=True):
         default=None,
     )
     version_spec: Mapped[str | None] = mapped_column(Text, default=None)
+    timing_convention: Mapped[TimingConvention | None] = mapped_column(StrEnumText(TimingConvention), default=None)
     # Builds load without the vector; read and write it through the build vector index.
     embedding: Mapped[list[float] | None] = mapped_column(
         VECTOR(EMBEDDING_DIMENSION), default=None, compare=False, deferred_raiseload=True
@@ -436,6 +439,14 @@ class Build(Base, kw_only=True):
                 func.coalesce(cls.reported_volume, calculated),
             ),
             else_=func.coalesce(calculated, cls.reported_volume),
+        )
+
+    @classmethod
+    def newest_timing_expression(cls, ticks: ColumnElement[int]) -> ColumnElement[int]:
+        return ticks + case(
+            {convention: TimingConvention.NEWEST.offset - convention.offset for convention in TimingConvention},
+            value=cls.timing_convention,
+            else_=0,
         )
 
     @property

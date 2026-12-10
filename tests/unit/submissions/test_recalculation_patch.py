@@ -8,6 +8,7 @@ from whenever import Instant
 from squid.core.builds.application.edit_values import BuildState
 from squid.core.builds.domain import BuildCategory, BuildSpec, BuildStatus, DoorSpec
 from squid.core.builds.domain.expansion import DoorParameterization
+from squid.core.builds.domain.timing import TimingConvention
 from squid.core.builds.models import Door
 from squid.core.errors import ValidationError
 from squid.core.submissions.application.recalculation_values import RecalculationProposal
@@ -28,6 +29,24 @@ def test_missing_inferred_dimensions_preserve_existing_values() -> None:
     build.apply_spec(proposal(spec).applied_to(build).spec)
     assert build.dimensions == (10, 8, 9)
     assert build.door_dimensions == (4, 3, 1)
+
+
+def test_partial_recalculation_keeps_opening_and_closing_in_one_convention() -> None:
+    build = Door(id=12, timing_convention=TimingConvention.OLDEST, normal_opening_time=10)
+    inferred = BuildSpec(
+        category=BuildCategory.DOOR,
+        timing_convention=TimingConvention.MID,
+        details=DoorSpec(normal_closing_time=12, closing_reset_time=2),
+    )
+    updated = proposal(inferred).applied_to(build).spec
+
+    assert updated.timing_convention is TimingConvention.OLDEST
+    assert updated.door is not None
+    assert (updated.door.normal_opening_time, updated.door.normal_closing_time, updated.door.closing_reset_time) == (
+        10,
+        9,
+        2,
+    )
 
 
 def test_recalculation_preserves_identity_owner_and_moderation_status() -> None:

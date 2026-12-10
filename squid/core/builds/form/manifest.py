@@ -17,6 +17,7 @@ from typing import Final
 
 from squid.core.builds.domain import MediaLink
 from squid.core.builds.domain.spec import MAX_REPORTED_VOLUME
+from squid.core.builds.domain.timing import TimingConvention
 from squid.core.builds.form.fields import (
     CategoryForm,
     ChoiceOption,
@@ -53,7 +54,8 @@ RESET_TIMES_REVISION = 14
 MEASUREMENT_PRECISION_REVISION = 15
 GROUPED_CONTROLS_REVISION = 16
 EXTENDER_RESET_TIMES_REVISION = 17
-CURRENT_SUBMISSION_SCHEMA_REVISION = EXTENDER_RESET_TIMES_REVISION
+TIMING_CONVENTION_REVISION = 18
+CURRENT_SUBMISSION_SCHEMA_REVISION = TIMING_CONVENTION_REVISION
 _CHECKED_IN_REVISIONS = frozenset(range(2, CURRENT_SUBMISSION_SCHEMA_REVISION + 1))
 
 
@@ -588,10 +590,26 @@ def _door_form(localize: Callable[[Text], str], revision: int) -> CategoryForm:
 
 
 def _entrance_timing_section(localize: Callable[[Text], str], revision: int) -> FormSection:
+    timings = _door_timing_fields(localize, revision)
+    if revision >= TIMING_CONVENTION_REVISION:
+        timings += (
+            FormField(
+                id="timing_convention",
+                label=localize(tr(t"submissions-timing-convention = Timing convention")),
+                control=ControlKind.CHOICE,
+                value_kind=ValueKind.STRING,
+                detail=True,
+                options=(
+                    ChoiceOption(TimingConvention.OLDEST, localize(tr(t"submissions-timing-oldest = Oldest terms"))),
+                    ChoiceOption(TimingConvention.MID, localize(tr(t"submissions-timing-mid = New or mid terms"))),
+                    ChoiceOption(TimingConvention.NEWEST, localize(tr(t"submissions-timing-newest = Newest terms"))),
+                ),
+            ),
+        )
     return FormSection(
         id="door_timing",
         title=localize(tr(t"submissions-optional-default-timing = Timings")),
-        fields=_door_timing_fields(localize, revision),
+        fields=timings,
     )
 
 

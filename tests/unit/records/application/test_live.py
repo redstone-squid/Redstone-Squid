@@ -15,6 +15,7 @@ from squid.core.builds.domain.expansion import (
     ExpansionTiming,
 )
 from squid.core.builds.domain.expansion_evaluation import PointStatus
+from squid.core.builds.domain.timing import TimingConvention
 from squid.core.door_ranges.application.analysis import analyze_door_widths
 from squid.core.records.application.candidates import CandidateBuild
 from squid.core.records.application.doors.live import DoorRecordLookup, LiveDoorRecord, evaluate_door_record
@@ -90,6 +91,13 @@ def test_family_competes_in_fixed_size_category(title: RecordCriterion) -> None:
     assert configuration.volume == 60
     assert configuration.timing_variants[0][0] == 6
     assert configuration.completion_at is None
+
+
+def test_family_compares_evaluated_formulas_in_newest_terms() -> None:
+    source = replace(family(), timing_convention=TimingConvention.OLDEST)
+    (configuration,) = tuple(source.configurations_at((6, 3, 1)))
+
+    assert configuration.timing_variants == ((8, 2, 2, 2, 0, 0),)
 
 
 def test_family_does_not_borrow_sample_measurements_or_completion() -> None:
