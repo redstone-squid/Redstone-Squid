@@ -1,10 +1,16 @@
 # Record computation
 
-A **category** groups eligible builds by edition, kind, and features such as opening
-and restrictions. Each is a `record_categories` row whose columns listings filter
-and sort by. The **criterion** says how to compare them, such as smallest or
-fastest. A **title** is one criterion in one category, with a stable public ID.
-Its wording lives in `title_definitions`, one row per rules revision.
+**Build kind** distinguishes doors, extenders, and other mechanisms. A **record
+category** defines which builds qualify by edition, kind, size, orientation,
+pattern, and restrictions. For example, Java 3×3 seamless doors form a category.
+A **criterion** says how to compare those builds, such as smallest or fastest.
+A **record** (a `title` in core) pairs one category with one criterion and has a
+stable public ID. Its wording lives in `title_definitions`, one row per rules revision.
+
+**By category** shows the records for one set of eligibility rules side by side.
+**Across sizes** compares one criterion in a **size series** of categories that
+differ only in door size or extender length. A **collection** is a list that
+someone curates.
 
 A **scope** is all-time or one concrete release. A title's **standing** in a
 scope is its outcome there: holders with their measurements, ties, gaps in the
