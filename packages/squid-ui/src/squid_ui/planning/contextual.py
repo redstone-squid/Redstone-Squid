@@ -17,7 +17,7 @@ from squid_ui.layout import (
     RegionRef,
 )
 from squid_ui.planning.composition import CertificateScope, OccurrenceId, WorkBudget
-from squid_ui.planning.composition_search import CompositionInfeasibleError
+from squid_ui.planning.errors import CompositionInfeasibleError
 from squid_ui.planning.identity import stable_fingerprint
 from squid_ui.planning.layout_snapshot import ScopeReader, SemanticCapture
 from squid_ui.planning.request import CompositionOptions

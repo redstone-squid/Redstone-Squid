@@ -13,7 +13,7 @@ from squid_ui.ext.discord import testing as sd
 from squid_ui.ext.discord.primitives import Fidelity, Panel, Text, Variant, Variants
 from squid_ui.planning import plan
 from squid_ui.planning.composition import CertificateScope
-from squid_ui.planning.composition_search import CompositionInfeasibleError
+from squid_ui.planning.errors import CompositionInfeasibleError
 
 TARGET = sd.target_profile("test")
 

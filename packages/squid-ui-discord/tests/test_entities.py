@@ -16,7 +16,7 @@ from squid_ui.ext.discord.primitives import EntitySelect
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.ext.discord.testing import commit_render, interaction_harness, query, without_capabilities
 from squid_ui.interactions import Visibility
-from squid_ui.planning.composition_search import CompositionUnsupportedError
+from squid_ui.planning.errors import CompositionUnsupportedError
 from squid_ui.selectors import select as select_node
 
 

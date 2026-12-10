@@ -32,7 +32,7 @@ from squid_ui.planning import plan
 from squid_ui.planning.allocation import AllocationSnapshot
 from squid_ui.planning.allocation_policy import SearchCompletion
 from squid_ui.planning.composition import CertificateScope
-from squid_ui.planning.composition_search import CompositionSearchExhaustedError
+from squid_ui.planning.errors import CompositionSearchExhaustedError
 from squid_ui.planning.result import PlanResult
 from squid_ui.runtime import PresentationState
 from squid_ui.selectors import query, select

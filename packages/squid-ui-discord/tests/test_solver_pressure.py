@@ -9,7 +9,7 @@ from squid_ui.ext.discord.limits import V2Limits
 from squid_ui.ext.discord.primitives import Lines
 from squid_ui.ext.discord.target import v2
 from squid_ui.planning.composition import CertificateScope
-from squid_ui.planning.composition_search import CompositionInfeasibleError
+from squid_ui.planning.errors import CompositionInfeasibleError
 from squid_ui.planning.result import PlanResult
 from tests.support.planning import retained_allocation
 

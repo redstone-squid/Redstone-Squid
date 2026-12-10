@@ -33,7 +33,7 @@ from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.planning import CompositionOptions, OccurrenceId, plan
 from squid_ui.planning.allocation import AllocationSnapshot
 from squid_ui.planning.composition import LocalCapacityExceeded
-from squid_ui.planning.composition_search import CompositionInfeasibleError, CompositionSearchExhaustedError
+from squid_ui.planning.errors import CompositionInfeasibleError, CompositionSearchExhaustedError
 from squid_ui.planning.pagination.navigation import default_nav
 from squid_ui.planning.result import PlanResult
 from squid_ui.selectors import query, select

@@ -22,7 +22,7 @@ from squid_ui.ext.discord.primitives import Option, Panel, RoutedButton, RoutedS
 from squid_ui.ext.discord.routing import Router
 from squid_ui.ext.discord.routing._client import _dispatch_item
 from squid_ui.ext.discord.testing import interaction_harness, query
-from squid_ui.planning.composition_search import CompositionInfeasibleError
+from squid_ui.planning.errors import CompositionInfeasibleError
 from squid_ui.profiling import MemoryProfiler, OperationKind, TraceStatus
 from squid_ui.profiling.profiler import _MAX_NAME_LENGTH
 from squid_ui.selectors import select as select_node

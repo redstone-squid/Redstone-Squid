@@ -30,7 +30,7 @@ from squid_ui.ext.discord import scene as discord_scene
 from squid_ui.interactions.ownership import Controlled
 from squid_ui.pages import PagePosition
 from squid_ui.planning import plan
-from squid_ui.planning.composition_search import CompositionInfeasibleError
+from squid_ui.planning.errors import CompositionInfeasibleError
 from squid_ui.planning.target import Target
 from squid_ui.runtime import PresentationState
 

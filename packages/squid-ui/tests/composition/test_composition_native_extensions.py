@@ -16,7 +16,7 @@ from squid_ui.ext.discord.primitives import nodes as native
 from squid_ui.ext.discord.target_types import DiscordAdapter
 from squid_ui.planning import AtomicContract, ExactPlanCache, plan
 from squid_ui.planning.composition import CertificateScope, Placement, PlanningContext, ResourceIdentity, SharedUse
-from squid_ui.planning.composition_search import CompositionInfeasibleError, CompositionUnsupportedError
+from squid_ui.planning.errors import CompositionInfeasibleError, CompositionUnsupportedError
 from squid_ui.planning.resources import ResourceCost
 from squid_ui.planning.target import AdapterProfile, PreparedExtension
 from squid_ui.presentation_state import PresentationState

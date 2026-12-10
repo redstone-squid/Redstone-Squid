@@ -25,7 +25,7 @@ from squid_ui.ext.discord.primitives import (
 )
 from squid_ui.ext.discord.target import classic
 from squid_ui.planning import plan
-from squid_ui.planning.composition_search import CompositionInfeasibleError, CompositionUnsupportedError
+from squid_ui.planning.errors import CompositionInfeasibleError, CompositionUnsupportedError
 
 
 def body(document, target=DISCORD_V1_DPY27) -> discord_scene.ClassicMessage:

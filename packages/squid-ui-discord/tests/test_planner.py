@@ -32,7 +32,7 @@ from squid_ui.ext.html.target_types import HtmlAdapterCapability
 from squid_ui.pages import PagePosition
 from squid_ui.planning import plan
 from squid_ui.planning.composition import CertificateScope
-from squid_ui.planning.composition_search import CompositionInfeasibleError
+from squid_ui.planning.errors import CompositionInfeasibleError
 from tests.support.planning import retained_allocation
 
 

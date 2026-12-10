@@ -24,11 +24,8 @@ from squid_ui.planning.composition import (
     SemanticOccurrence,
     WorkBudget,
 )
-from squid_ui.planning.composition_search import (
-    CompositionInfeasibleError,
-    CompositionSearchExhaustedError,
-    search_composition,
-)
+from squid_ui.planning.errors import CompositionInfeasibleError, CompositionSearchExhaustedError
+from squid_ui.planning.search.coordinator import search_composition
 from squid_ui.planning.semantic_index import semantic_graph
 from squid_ui.target_types import Axis, RenderTarget
 

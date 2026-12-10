@@ -27,7 +27,7 @@ from squid_ui.ext.discord.primitives import (
     Thumbnail,
 )
 from squid_ui.ext.discord.testing import assert_within_limits
-from squid_ui.planning.composition_search import CompositionInfeasibleError
+from squid_ui.planning.errors import CompositionInfeasibleError
 
 
 def _text_of(view: discord.ui.LayoutView) -> str:

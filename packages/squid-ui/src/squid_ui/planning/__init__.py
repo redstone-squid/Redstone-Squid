@@ -19,12 +19,13 @@ from squid_ui.pages import PagePosition, PagePositionPolicy, resolve_page_positi
 from squid_ui.planning.allocation_policy import AllocationGoal, RegionPolicy, SearchCompletion, SearchDiagnostics
 from squid_ui.planning.caches import ExactPlanCache, PartitionHintCache
 from squid_ui.planning.composition import AtomicContract, CertificateScope, OccurrenceId
-from squid_ui.planning.composition_search import (
+from squid_ui.planning.errors import (
     CompositionInfeasibleError,
+    CompositionRejectedError,
     CompositionSearchExhaustedError,
     CompositionUnsupportedError,
 )
-from squid_ui.planning.planner import CompositionRejectedError, plan
+from squid_ui.planning.planner import plan
 from squid_ui.planning.request import (
     DEFAULT_SEARCH_BUDGET,
     AutomaticComposition,

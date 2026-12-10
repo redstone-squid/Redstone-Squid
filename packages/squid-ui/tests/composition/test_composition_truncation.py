@@ -19,7 +19,7 @@ from squid_ui.ext.html import scene as html_scene
 from squid_ui.ext.slack.target_types import SlackAdapter
 from squid_ui.planning import OccurrenceId, plan
 from squid_ui.planning.composition import CertificateScope
-from squid_ui.planning.composition_search import CompositionInfeasibleError, CompositionUnsupportedError
+from squid_ui.planning.errors import CompositionInfeasibleError, CompositionUnsupportedError
 from squid_ui.planning.target import AdapterProfile, Target
 from squid_ui.target_types import RenderTarget
 from tests.support.planning import retained_allocation

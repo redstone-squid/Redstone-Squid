@@ -34,7 +34,7 @@ from squid_ui.planning.composition import (
     SemanticOccurrence,
     UnsupportedCapability,
 )
-from squid_ui.planning.composition_search import CompositionUnsupportedError
+from squid_ui.planning.errors import CompositionUnsupportedError
 from squid_ui.planning.realizations import DownloadRealization, Realization, TextRealization
 from squid_ui.planning.resources import ResourceCost
 from squid_ui.planning.target import AdapterProfile

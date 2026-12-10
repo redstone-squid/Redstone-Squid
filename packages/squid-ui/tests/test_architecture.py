@@ -51,18 +51,18 @@ def test_shared_contracts_and_planning_do_not_import_runtime() -> None:
 
 
 def test_search_explorers_do_not_import_each_other_or_the_coordinator() -> None:
-    for explorer, other in (("offer_explorer", "partition_explorer"), ("partition_explorer", "offer_explorer")):
-        imports = runtime_imports(SOURCE / "planning" / f"{explorer}.py")
-        assert f"squid_ui.planning.{other}" not in imports
-        assert "squid_ui.planning.composition_search" not in imports
+    for explorer, other in (("offers", "partitions"), ("partitions", "offers")):
+        imports = runtime_imports(SOURCE / "planning" / "search" / f"{explorer}.py")
+        assert f"squid_ui.planning.search.{other}" not in imports
+        assert "squid_ui.planning.search.coordinator" not in imports
 
 
 def test_allocation_frontier_does_not_import_search_or_explorers() -> None:
     imports = runtime_imports(SOURCE / "planning" / "allocation_frontier.py")
     assert not imports & {
-        "squid_ui.planning.composition_search",
-        "squid_ui.planning.offer_explorer",
-        "squid_ui.planning.partition_explorer",
+        "squid_ui.planning.search.coordinator",
+        "squid_ui.planning.search.offers",
+        "squid_ui.planning.search.partitions",
     }
 
 

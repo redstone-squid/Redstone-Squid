@@ -39,7 +39,7 @@ from squid_ui.interactions.ownership import Controlled
 from squid_ui.pages import PageEvent
 from squid_ui.planning import CompositionOptions, ExactPlanCache, PartitionHintCache, plan
 from squid_ui.planning.composition import CertificateScope
-from squid_ui.planning.composition_search import CompositionInfeasibleError
+from squid_ui.planning.errors import CompositionInfeasibleError
 from squid_ui.planning.interaction_handlers import SelectDestination
 from squid_ui.planning.pagination.navigation import TurnPage, default_nav
 from squid_ui.planning.result import PlanReuse

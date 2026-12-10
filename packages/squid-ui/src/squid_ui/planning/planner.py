@@ -11,7 +11,7 @@ from squid_ui.authoring.semantic import Document, DocumentLike, Group
 from squid_ui.chrome import DEFAULT_CHROME, Chrome
 from squid_ui.content.assets import Asset
 from squid_ui.content.text import NEUTRAL, Localization
-from squid_ui.errors import LayoutError, LayoutInvariantError, LayoutSearchExhaustedError
+from squid_ui.errors import LayoutInvariantError, LayoutSearchExhaustedError
 from squid_ui.pages import PagePosition
 from squid_ui.palette import DEFAULT_PALETTE, Palette
 from squid_ui.planning.action_projection import BoundAllocation, ControlTable, DetachedPage
@@ -19,7 +19,6 @@ from squid_ui.planning.allocation_policy import SearchCompletion, SearchDiagnost
 from squid_ui.planning.caches import ExactPlanCache, PartitionHintCache
 from squid_ui.planning.composition import (
     BuiltComposition,
-    CandidateViolation,
     CertificateScope,
     OccurrenceId,
     PlanningContext,
@@ -31,14 +30,14 @@ from squid_ui.planning.composition import (
     select_composition,
 )
 from squid_ui.planning.composition_input import prepare_composition
-from squid_ui.planning.composition_search import (
-    CompositionInfeasibleError,
-    CompositionSearchExhaustedError,
-    CompositionUnsupportedError,
-    search_composition,
-)
 from squid_ui.planning.composition_state import RetainedComposition
 from squid_ui.planning.contextual import ContextualResolution
+from squid_ui.planning.errors import (
+    CompositionInfeasibleError,
+    CompositionRejectedError,
+    CompositionSearchExhaustedError,
+    CompositionUnsupportedError,
+)
 from squid_ui.planning.identity import (
     PreparationKind,
     planning_fingerprints,
@@ -62,6 +61,7 @@ from squid_ui.planning.result import (
     PlanSeverity,
     prepare_bindings,
 )
+from squid_ui.planning.search.coordinator import search_composition
 from squid_ui.planning.semantic_index import UnsupportedSemanticError, semantic_graph
 from squid_ui.planning.target import PlanningTarget
 from squid_ui.presentation_state import PresentationState
@@ -181,14 +181,6 @@ def plan_request[RenderTargetT, AdapterT, BodyT: scene.Body](
 
 
 _logger = logging.getLogger(__name__)
-
-
-class CompositionRejectedError(LayoutError):
-    """The explicit candidate failed; other choices have not been searched."""
-
-    def __init__(self, violations: tuple[CandidateViolation, ...]) -> None:
-        self.violations = violations
-        super().__init__(f"explicit composition rejected: {violations!r}")
 
 
 def _prepare[RenderTargetT, AdapterT, BodyT: scene.Body](

@@ -37,7 +37,7 @@ from squid_ui.interactions.forms import (
 from squid_ui.pages import PagePosition
 from squid_ui.planning import ExactPlanCache, PartitionHintCache, ResourceCost
 from squid_ui.planning.composition import CertificateScope
-from squid_ui.planning.composition_search import CompositionInfeasibleError, CompositionUnsupportedError
+from squid_ui.planning.errors import CompositionInfeasibleError, CompositionUnsupportedError
 from squid_ui.planning.result import PlanResult
 from squid_ui.presentation_state import PresentationState
 from squid_ui.target_types import Renderable

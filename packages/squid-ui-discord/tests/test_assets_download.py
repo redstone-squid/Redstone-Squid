@@ -19,7 +19,7 @@ from squid_ui.ext.discord.preview import DiscordPreviewRenderer
 from squid_ui.ext.discord.rendering.v2 import V2Renderer
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.ext.discord.testing import query
-from squid_ui.planning.composition_search import CompositionInfeasibleError
+from squid_ui.planning.errors import CompositionInfeasibleError
 from squid_ui.runtime.definition import Component
 from squid_ui.selectors import select as select_node
 

@@ -23,7 +23,7 @@ from squid_ui.ext.discord.primitives import (
 )
 from squid_ui.ext.discord.testing import without_capabilities
 from squid_ui.planning import plan
-from squid_ui.planning.composition_search import CompositionUnsupportedError
+from squid_ui.planning.errors import CompositionUnsupportedError
 
 
 def test_v2_draws_premium_links_select_emoji_and_media_metadata() -> None:
