@@ -28,6 +28,7 @@ except ImportError:  # pragma: no cover - Windows has no rlimits
 
 from squid.core.media.application.commands import MediaProcessingRequest
 from squid.core.media.application.models import MediaProcessingResult
+from squid.core.media.domain.framing import SAMPLE_SIZE, Box, PreviewFraming, Raster
 from squid.core.media.domain.models import (
     MediaArtifact,
     MediaKind,
@@ -306,11 +307,27 @@ class FfmpegMediaProcessor:
         )
 
     async def generate_previews(self, source: Path, square: Path, medium: Path) -> None:
-        """Encode a square thumbnail and an uncropped preview from the first frame."""
-        await self._run_ffmpeg(
+        """Encode an 80px square and a medium preview that exactly fills an 8:5 frame.
+
+        Both are framed by `PreviewFraming`. A letterboxed medium sits on a blurred, dimmed copy of
+        itself, or on transparency when its border was transparent.
+        """
+        probe = await self.probe(source)
+        sample = await self._run_ffmpeg(
             self._input(source)
             .video_stream(0)
-            .crop(out_w="min(iw,ih)", out_h="min(iw,ih)", exact=True)
+            .scale(w=SAMPLE_SIZE, h=SAMPLE_SIZE, force_original_aspect_ratio="decrease")
+            .format(pix_fmts="rgba")
+            .output(filename="pipe:1", vframes=1, f="image2pipe", vcodec="pam"),
+            operation="sample_preview_source",
+            timeout_seconds=self._process_limits.poster_timeout_seconds,
+            # The sample goes to a pipe, but FFmpeg should still write no file of its own.
+            max_file_bytes=SAMPLE_SIZE * SAMPLE_SIZE * 4 + 1024,
+            capture_stdout=True,
+        )
+        framing = PreviewFraming.analyse(probe.width, probe.height, _parse_pam(sample))
+        await self._run_ffmpeg(
+            _crop(self._input(source).video_stream(0), framing.square)
             .scale(w=80, h=80)
             .setsar(sar="1")
             .output(filename=square, vframes=1, vcodec="libwebp", map_metadata=-1),
@@ -318,12 +335,35 @@ class FfmpegMediaProcessor:
             timeout_seconds=self._process_limits.poster_timeout_seconds,
             max_file_bytes=64 * 1024,
         )
+        region = framing.medium
+        width = min(640, region.width)
+        height = max(1, round(width * region.height / region.width))
+        if framing.letterboxed:
+            content = framing.content
+            scale = width / region.width
+            fit = {"w": max(1, round(content.width * scale)), "h": max(1, round(content.height * scale))}
+            at = {"x": round((content.x - region.x) * scale), "y": round((content.y - region.y) * scale)}
+            source_stream = _crop(self._input(source).video_stream(0), content)
+            if framing.transparent:
+                frame = (
+                    source_stream.scale(**fit)
+                    .format(pix_fmts="rgba")
+                    .pad(width=width, height=height, color="black@0", **at)
+                )
+            else:
+                copies = source_stream.split(outputs=2)
+                backdrop = (
+                    copies.video(0)
+                    .scale(w=width, h=height, force_original_aspect_ratio="increase")
+                    .crop(out_w=width, out_h=height, exact=True)
+                    .gblur(sigma=max(2, width / 24))
+                    .eq(brightness=-0.1)
+                )
+                frame = backdrop.overlay(copies.video(1).scale(**fit), **at)
+        else:
+            frame = _crop(self._input(source).video_stream(0), region).scale(w=width, h=height)
         await self._run_ffmpeg(
-            self._input(source)
-            .video_stream(0)
-            .scale(w="min(640,iw)", h="min(640,ih)", force_original_aspect_ratio="decrease")
-            .setsar(sar="1")
-            .output(filename=medium, vframes=1, vcodec="libwebp", map_metadata=-1),
+            frame.setsar(sar="1").output(filename=medium, vframes=1, vcodec="libwebp", map_metadata=-1),
             operation="generate_medium_preview",
             timeout_seconds=self._process_limits.poster_timeout_seconds,
             max_file_bytes=1024 * 1024,
@@ -400,7 +440,8 @@ class FfmpegMediaProcessor:
         operation: str,
         timeout_seconds: float,
         max_file_bytes: int,
-    ) -> None:
+        capture_stdout: bool = False,
+    ) -> bytes:
         # Compile only: our runner owns cancellation, process limits, and error translation.
         command = output.global_args(
             y=True,
@@ -411,12 +452,13 @@ class FfmpegMediaProcessor:
             filter_threads=self._process_limits.threads,
             filter_complex_threads=self._process_limits.threads,
         ).compile(cmd=self._ffmpeg)
-        await self._run(
+        return await self._run(
             command[0],
             command[1:],
             operation=operation,
             timeout_seconds=timeout_seconds,
             max_file_bytes=max_file_bytes,
+            capture_stdout=capture_stdout,
         )
 
     async def _run(
@@ -528,6 +570,19 @@ def _display_dimensions(video: _ProbeStreamJson) -> tuple[int, int]:
         msg = "Display rotation must be finite"
         raise ValueError(msg)
     return (height, width) if abs(rotation) % 180 == 90 else (width, height)
+
+
+def _crop(stream: ffmpeg.VideoStream, box: Box) -> ffmpeg.VideoStream:
+    return stream.crop(out_w=box.width, out_h=box.height, x=box.x, y=box.y, exact=True)
+
+
+def _parse_pam(data: bytes) -> Raster:
+    """Read an RGBA PAM image, the format FFmpeg writes `rgba` frames to a pipe in."""
+    header, separator, pixels = data.partition(b"ENDHDR\n")
+    fields = dict(line.split(b" ", 1) for line in header.splitlines()[1:] if b" " in line)
+    if not separator or not header.startswith(b"P7") or fields.get(b"TUPLTYPE") != b"RGB_ALPHA":
+        raise MediaProcessingError(MediaFailureReason.OUTPUT_INVALID, operation="sample_preview_source")
+    return Raster(int(fields[b"WIDTH"]), int(fields[b"HEIGHT"]), pixels)
 
 
 def _validate_poster_output(output: MediaProbe) -> None:

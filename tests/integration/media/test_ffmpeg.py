@@ -501,9 +501,9 @@ async def test_raster_originals_preserve_bytes_and_animation(tmp_path: Path, ext
 
 
 @pytest.mark.parametrize(
-    ("width", "height", "expected"), [(1, 1, (1, 1)), (1280, 320, (640, 160)), (256, 1024, (160, 640))]
+    ("width", "height", "expected"), [(1, 1, (2, 1)), (1280, 720, (640, 400)), (256, 1024, (640, 400))]
 )
-async def test_previews_crop_only_the_square_and_cap_the_medium_long_edge(
+async def test_previews_fill_a_square_and_an_eight_by_five_frame(
     tmp_path: Path, width: int, height: int, expected: tuple[int, int]
 ) -> None:
     source = tmp_path / "source.ppm"
@@ -520,6 +520,58 @@ async def test_previews_crop_only_the_square_and_cap_the_medium_long_edge(
     assert (probe.width, probe.height) == (80, 80)
     assert preview.read_bytes()[8:12] == b"WEBP"
     assert preview.stat().st_size < 1024
+
+
+async def test_a_transparent_render_is_trimmed_and_letterboxed_on_transparency(tmp_path: Path) -> None:
+    source = tmp_path / "render.png"
+    subprocess.run(
+        [
+            FFMPEG or "ffmpeg",
+            "-v",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "color=black@0:size=400x400,format=rgba",
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc2=size=100x300",
+            "-filter_complex",
+            "[0][1]overlay=150:50",
+            "-frames:v",
+            "1",
+            str(source),
+        ],
+        check=True,
+        capture_output=True,
+    )
+    processor = FfmpegMediaProcessor()
+    medium = tmp_path / "medium.webp"
+
+    await processor.generate_previews(source, tmp_path / "square.webp", medium)
+
+    # The 300px tall render, plus a small margin, fills the frame's height rather than 300 of 400px.
+    probe = await processor.probe(medium)
+    assert 300 < probe.height < 340
+    assert probe.width == round(probe.height * 8 / 5)
+    pixels = subprocess.run(
+        [
+            FFMPEG or "ffmpeg",
+            "-v",
+            "error",
+            "-i",
+            str(medium),
+            "-vf",
+            "format=rgba,crop=1:1:0:0",
+            "-f",
+            "rawvideo",
+            "-",
+        ],
+        check=True,
+        capture_output=True,
+    ).stdout
+    assert pixels[3] == 0
 
 
 async def test_unsupported_images_are_rejected_without_conversion(tmp_path: Path) -> None:
