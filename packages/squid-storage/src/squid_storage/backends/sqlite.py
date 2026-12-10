@@ -36,6 +36,8 @@ from squid_storage.sessions import (
 
 
 class _SQLiteStore(ABC):
+    """Wait for SQLite mutations to finish before AnyIO scope cancellation can release their callers."""
+
     def __init__(self, path: str | PathLike[str], table_name: str, clock: Callable[[], float]) -> None:
         self.path = Path(path)
         self.table_name = _validate_table_name(table_name)
@@ -113,31 +115,31 @@ class SQLiteSessionStore(_SQLiteStore):
         _validate_owner(owner)
         _validate_lease_seconds(lease_seconds)
         await self._initialize()
-        return await asyncio.to_thread(self._claim, key, owner, lease_seconds)
+        return await anyio.to_thread.run_sync(self._claim, key, owner, lease_seconds)
 
     async def renew(self, token: ClaimToken, lease_seconds: float) -> bool:
         _validate_lease_seconds(lease_seconds)
         await self._initialize()
-        return await asyncio.to_thread(self._renew, token, lease_seconds)
+        return await anyio.to_thread.run_sync(self._renew, token, lease_seconds)
 
     async def save(self, token: ClaimToken, snapshot_payload: str, record_payload: str) -> bool:
         await self._initialize()
-        return await asyncio.to_thread(self._save, token, snapshot_payload, record_payload)
+        return await anyio.to_thread.run_sync(self._save, token, snapshot_payload, record_payload)
 
     async def delete(self, token: ClaimToken) -> bool:
         await self._initialize()
-        return await asyncio.to_thread(self._delete, token)
+        return await anyio.to_thread.run_sync(self._delete, token)
 
     async def release(self, token: ClaimToken) -> bool:
         await self._initialize()
-        return await asyncio.to_thread(self._release, token)
+        return await anyio.to_thread.run_sync(self._release, token)
 
     async def reserve(self, scope: str, owner: str, lease_seconds: float) -> AdmissionToken | None:
         _validate_scope(scope)
         _validate_owner(owner)
         _validate_lease_seconds(lease_seconds)
         await self._initialize()
-        return await asyncio.to_thread(self._reserve, scope, owner, lease_seconds)
+        return await anyio.to_thread.run_sync(self._reserve, scope, owner, lease_seconds)
 
     async def inspect(self, reservation: AdmissionToken) -> tuple[SessionRecord, ...] | None:
         await self._initialize()
@@ -157,13 +159,13 @@ class SQLiteSessionStore(_SQLiteStore):
         _validate_victims(victims)
         _validate_lease_seconds(lease_seconds)
         await self._initialize()
-        return await asyncio.to_thread(
+        return await anyio.to_thread.run_sync(
             self._commit, reservation, key, snapshot_payload, record_payload, victims, lease_seconds
         )
 
     async def abandon(self, reservation: AdmissionToken) -> bool:
         await self._initialize()
-        return await asyncio.to_thread(self._abandon, reservation)
+        return await anyio.to_thread.run_sync(self._abandon, reservation)
 
     @override
     def _create_schema(self, connection: sqlite3.Connection) -> None:
@@ -441,7 +443,7 @@ class SQLiteScopedStore(_SQLiteStore):
     async def get[S: Hashable, V](self, slot: Slot[S, V], scope: S, *, touch: bool = False) -> V | None:
         scope_key = _encode_scope(scope, self._scope_encoder)
         await self._initialize()
-        stored = await asyncio.to_thread(self._get, slot.name, scope_key, touch)
+        stored = await anyio.to_thread.run_sync(self._get, slot.name, scope_key, touch, abandon_on_cancel=not touch)
         return None if stored is None else slot.decode(*stored)
 
     async def put[S: Hashable, V](
@@ -456,17 +458,16 @@ class SQLiteScopedStore(_SQLiteStore):
         payload = slot.encode(value)
         ttl_seconds = slot.ttl_seconds(ttl)
         await self._initialize()
-        # An interrupted thread must finish before a later snapshot can overwrite it.
         await anyio.to_thread.run_sync(self._put, slot.name, scope_key, payload, slot.version, ttl_seconds)
 
     async def delete[S: Hashable, V](self, slot: Slot[S, V], scope: S) -> bool:
         scope_key = _encode_scope(scope, self._scope_encoder)
         await self._initialize()
-        return await asyncio.to_thread(self._drop, slot.name, scope_key)
+        return await anyio.to_thread.run_sync(self._drop, slot.name, scope_key)
 
     async def purge(self) -> int:
         await self._initialize()
-        return await asyncio.to_thread(self._purge_expired)
+        return await anyio.to_thread.run_sync(self._purge_expired)
 
     @override
     def _create_schema(self, connection: sqlite3.Connection) -> None:

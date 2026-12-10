@@ -1,9 +1,11 @@
 """Shared contracts for memory, SQLite, and PostgreSQL durable sessions."""
 
+import threading
 from pathlib import Path
 
 import anyio
 import pytest
+from anyio.abc import TaskStatus
 
 from squid_storage import ClaimToken, SQLiteSessionStore
 from tests.support.storage import StorageBackend
@@ -208,3 +210,46 @@ async def test_sqlite_store_serializes_claim_contention(tmp_path: Path) -> None:
 def test_session_store_rejects_unsafe_table_names(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="SQL identifier"):
         SQLiteSessionStore(tmp_path / "sessions.sqlite3", table_name="snapshots; DROP TABLE users")
+
+
+async def test_cancelled_sqlite_save_cannot_overwrite_its_successor(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = SQLiteSessionStore(tmp_path / "sessions.sqlite3")
+    reservation = await store.reserve("scope", "writer", 30)
+    assert reservation is not None
+    token = await store.commit(
+        reservation, key="key", snapshot_payload="initial", record_payload="", victims=(), lease_seconds=30
+    )
+    assert token is not None
+    entered, release, completed = threading.Event(), threading.Event(), threading.Event()
+    save = store._save
+
+    def delayed(token: ClaimToken, snapshot_payload: str, record_payload: str) -> bool:
+        if snapshot_payload == "old":
+            entered.set()
+            assert release.wait(5)
+        saved = save(token, snapshot_payload, record_payload)
+        if snapshot_payload == "old":
+            completed.set()
+        return saved
+
+    monkeypatch.setattr(store, "_save", delayed)
+
+    async def replace_snapshot(*, task_status: TaskStatus[anyio.CancelScope]) -> None:
+        with anyio.CancelScope() as scope:
+            task_status.started(scope)
+            await store.save(token, "old", "")
+        assert completed.is_set()
+        assert await store.save(token, "new", "")
+
+    async with anyio.create_task_group() as tasks:
+        scope = await tasks.start(replace_snapshot)
+        try:
+            assert await anyio.to_thread.run_sync(entered.wait, 5)
+            scope.cancel()
+            await anyio.wait_all_tasks_blocked()
+        finally:
+            release.set()
+    record = await store.load("key")
+    assert record is not None and record.snapshot_payload == "new"
