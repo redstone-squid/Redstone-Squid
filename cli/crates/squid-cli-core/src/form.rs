@@ -31,6 +31,7 @@ const CAPABILITY_INTEGER: &str = "cli.control.integer.v1";
 const CAPABILITY_BOOLEAN: &str = "cli.control.boolean.v1";
 const CAPABILITY_SINGLE_CHOICE: &str = "cli.control.single_choice.v1";
 const CAPABILITY_MULTIPLE_CHOICE: &str = "cli.control.multiple_choice.v1";
+const CAPABILITY_RELEASE_CLAIMS: &str = "release_claims";
 const CAPABILITY_REPEATABLE_TEXT: &str = "repeatable_text";
 
 /// A validated stable field or option code.
@@ -272,6 +273,7 @@ impl RendererCapabilities {
             CAPABILITY_BOOLEAN,
             CAPABILITY_SINGLE_CHOICE,
             CAPABILITY_MULTIPLE_CHOICE,
+            CAPABILITY_RELEASE_CLAIMS,
             CAPABILITY_REPEATABLE_TEXT,
         ]);
         if external_editor {
@@ -291,6 +293,7 @@ impl RendererCapabilities {
             CAPABILITY_BOOLEAN,
             CAPABILITY_SINGLE_CHOICE,
             CAPABILITY_MULTIPLE_CHOICE,
+            CAPABILITY_RELEASE_CLAIMS,
             CAPABILITY_REPEATABLE_TEXT,
         ]))
     }
@@ -304,7 +307,7 @@ impl RendererCapabilities {
     /// Stable server form capabilities accepted in draft-creation request bodies.
     #[must_use]
     pub fn submission_capabilities(&self) -> Vec<String> {
-        [CAPABILITY_REPEATABLE_TEXT]
+        [CAPABILITY_RELEASE_CLAIMS, CAPABILITY_REPEATABLE_TEXT]
             .into_iter()
             .filter(|capability| self.0.contains(capability))
             .map(String::from)
@@ -815,11 +818,17 @@ mod tests {
         );
         assert_eq!(
             RendererCapabilities::tui().submission_capabilities(),
-            [String::from("repeatable_text")],
+            [
+                String::from("release_claims"),
+                String::from("repeatable_text")
+            ],
         );
         assert_eq!(
             RendererCapabilities::prompt(false).submission_capabilities(),
-            [String::from("repeatable_text")],
+            [
+                String::from("release_claims"),
+                String::from("repeatable_text")
+            ],
         );
     }
 

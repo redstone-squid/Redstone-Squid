@@ -192,12 +192,14 @@ class MinecraftSubmissionWorkflowTest {
     }
 
     @Test
-    fun `submit discovers and resumes the sole active draft after session loss`() {
+    fun `submit resumes the sole active draft on its pinned revision`() {
         val playerId = UUID.fromString("123e4567-e89b-12d3-a456-426614174001")
         val store = authorizedFabricStore(playerId)
         val transport = RecordingBackendTransport { request ->
             when {
-                request.pathAndQuery == SubmissionApiPaths.CURRENT_FORM -> jsonResponse(body = manifestJson())
+                request.pathAndQuery == SubmissionApiPaths.CURRENT_FORM -> jsonResponse(body = manifestJson().replace("\"revision\":1", "\"revision\":2"))
+                request.pathAndQuery == "/submissions/form/schemas/build_submission.v1/revisions/1" ->
+                    jsonResponse(body = manifestJson())
                 request.pathAndQuery == SubmissionApiPaths.DRAFTS ->
                     jsonResponse(body = draftListJson(draftSummaryJson()))
                 request.pathAndQuery == "/submissions/drafts/123e4567-e89b-12d3-a456-426614174040" ->
@@ -223,6 +225,7 @@ class MinecraftSubmissionWorkflowTest {
             listOf(
                 SubmissionApiPaths.CURRENT_FORM,
                 SubmissionApiPaths.DRAFTS,
+                "/submissions/form/schemas/build_submission.v1/revisions/1",
                 "/submissions/drafts/123e4567-e89b-12d3-a456-426614174040",
             ),
             transport.requests.map { it.pathAndQuery },

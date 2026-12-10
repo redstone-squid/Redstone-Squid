@@ -39,6 +39,7 @@ import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
@@ -481,7 +482,7 @@ public class MinecraftSubmissionWorkflow(
                 val draftId = UUID.fromString(draft.id)
                 summaries.singleOrNull { UUID.fromString(it.id) == draftId }
             }
-            if (current != null && (currentSummary == null || !matchesCurrent(manifest, current, currentSummary))) {
+            if (current != null && (currentSummary == null || !matchesCurrent(session.manifest ?: manifest, current, currentSummary))) {
                 session.draft = null
                 session.manifest = null
             }
@@ -546,7 +547,7 @@ public class MinecraftSubmissionWorkflow(
             }
         }
         if (target == null) {
-            if (summaries.size == 1 && canEdit(manifest, summaries.single())) {
+            if (summaries.size == 1 && summaries.single().status in EDITABLE_DRAFT_STATUSES) {
                 resumeDraft(playerId, session, client, manifest, summaries.single(), notify)
                 return
             }
@@ -625,6 +626,19 @@ public class MinecraftSubmissionWorkflow(
         if (summary.status == "processing") {
             finishSubmit(playerId, session)
             notify("Draft ${summary.id} is still processing and cannot be edited.")
+            return
+        }
+        if (summary.schemaId == manifest.schemaId && summary.schemaRevision != manifest.revision) {
+            client.pinnedForm(summary).whenComplete { pinned, failure ->
+                dispatch {
+                    if (failure != null) {
+                        finishSubmit(playerId, session)
+                        notify(safeFailure(failure))
+                    } else {
+                        resumeDraft(playerId, session, client, checkNotNull(pinned), summary, notify)
+                    }
+                }
+            }
             return
         }
         if (!canEdit(manifest, summary)) {
@@ -1123,7 +1137,7 @@ public class MinecraftSubmissionWorkflow(
 
     private fun missingRequiredFields(manifest: FormManifest, draft: StoredDraft): List<String> =
         manifest.fieldsFor(draft.category, origin.wireValue)
-            .filter { it.required && visible(it, draft.answers) && it.id !in draft.answers }
+            .filter { it.required && visible(it, draft.answers) && it.id !in draft.answers && (it.default == null || it.default == JsonNull) }
             .map(FormField::id)
 
     private fun visible(field: FormField, answers: Map<String, JsonElement>): Boolean {
@@ -1154,7 +1168,7 @@ public class MinecraftSubmissionWorkflow(
 
     private companion object {
         val SUPPORTED_CONTROLS: Set<String> = setOf("text", "number", "choice", "multi_choice", "duration", "boolean", "credits", "compatibility")
-        val CLIENT_CAPABILITIES: Set<String> = setOf("repeatable_text", "typed_credits")
+        val CLIENT_CAPABILITIES: Set<String> = setOf("repeatable_text", "typed_credits", "release_claims")
         val EDITABLE_DRAFT_STATUSES: Set<String> = setOf("editing", "needs_attention")
         const val MAX_CREATE_ATTEMPTS: Int = 4
         const val DEFAULT_CREATE_RETRY_DELAY_SECONDS: Long = 1

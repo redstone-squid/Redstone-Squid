@@ -107,10 +107,20 @@ public class SubmissionDraftClient(
         }
     }
 
-    public fun currentForm(): CompletableFuture<FormManifest> = transport.executeJson(
+    public fun currentForm(): CompletableFuture<FormManifest> = form(SubmissionApiPaths.CURRENT_FORM)
+
+    public fun pinnedForm(draft: DraftSummary): CompletableFuture<FormManifest> =
+        form("/submissions/form/schemas/${draft.schemaId}/revisions/${draft.schemaRevision}").thenApply { manifest ->
+            require(manifest.schemaId == draft.schemaId && manifest.revision == draft.schemaRevision) {
+                "backend manifest did not match the draft's pinned revision"
+            }
+            manifest
+        }
+
+    private fun form(path: String): CompletableFuture<FormManifest> = transport.executeJson(
         BackendRequest(
             method = BackendHttpMethod.GET,
-            pathAndQuery = SubmissionApiPaths.CURRENT_FORM,
+            pathAndQuery = path,
             headers = localeHeaders(),
             maxResponseBytes = MAX_FORM_MANIFEST_BYTES,
         ),
