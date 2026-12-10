@@ -7,7 +7,7 @@ that mark the search exhausted without preventing a feasible certificate.
 
 from collections import defaultdict
 from collections.abc import Iterator, Mapping
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, replace
 from functools import cached_property
 
 from rpds import HashTrieMap, List
@@ -47,8 +47,8 @@ class Pending[T]:
 @dataclass(frozen=True, slots=True)
 class AssignmentTask[RenderTargetT, PayloadT]:
     pending: Pending[SemanticOccurrence[RenderTargetT]] | None
-    history: List[tuple[RealizationOffer[RenderTargetT, PayloadT], int]] = field(default_factory=List)
-    selected: HashTrieMap[OccurrenceId, str] = field(default_factory=HashTrieMap)
+    history: List[tuple[RealizationOffer[RenderTargetT, PayloadT], int]] = List()
+    selected: HashTrieMap[OccurrenceId, str] = HashTrieMap()
     ranks: tuple[tuple[int, int], ...] = ()
     probe: bool = False
     fraction: float = 1.0
