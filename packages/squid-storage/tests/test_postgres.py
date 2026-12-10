@@ -16,9 +16,10 @@ async def test_postgres_admissions_serialize_unused_destination_keys(postgres_po
     table = "squid_sessions"
     application_name = await pool.fetchval("SELECT current_setting('application_name')")
     store = PostgresSessionStore(pool, table_name=table)
+    other = PostgresSessionStore(pool, table_name=table.upper())
     results: list[ClaimToken | None] = []
 
-    async def commit(reservation: AdmissionToken) -> None:
+    async def commit(store: PostgresSessionStore, reservation: AdmissionToken) -> None:
         results.append(
             await store.commit(
                 reservation,
@@ -31,7 +32,7 @@ async def test_postgres_admissions_serialize_unused_destination_keys(postgres_po
         )
 
     first = await store.reserve("first", "owner", 30)
-    second = await store.reserve("second", "owner", 30)
+    second = await other.reserve("second", "owner", 30)
     assert first is not None
     assert second is not None
     with anyio.fail_after(10):
@@ -39,8 +40,8 @@ async def test_postgres_admissions_serialize_unused_destination_keys(postgres_po
             # Both calls can read the absent key, but inserts must wait. Once
             # released, conflicting admissions must settle as one winner and None.
             await blocker.execute(f"LOCK TABLE {table} IN SHARE MODE")
-            tasks.start_soon(commit, first)
-            tasks.start_soon(commit, second)
+            tasks.start_soon(commit, store, first)
+            tasks.start_soon(commit, other, second)
             while (
                 await pool.fetchval(
                     "SELECT count(*) FROM pg_stat_activity WHERE application_name = $1 AND wait_event_type = 'Lock'",
@@ -59,7 +60,7 @@ async def test_postgres_admissions_serialize_unused_destination_keys(postgres_po
 async def test_postgres_scoped_instances_initialize_concurrently(postgres_pool: Pool) -> None:
     pool = postgres_pool
     table = "scoped_initialization"
-    stores = [PostgresScopedStore(pool, table_name=table) for _ in range(8)]
+    stores = [PostgresScopedStore(pool, table_name=name) for name in (table, table.upper()) * 4]
     slot = Slot[str, int]("value", json_codec())
     async with anyio.create_task_group() as tasks:
         for index, store in enumerate(stores):

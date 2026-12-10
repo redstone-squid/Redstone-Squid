@@ -33,6 +33,9 @@ class _PostgresStore(ABC):
     def __init__(self, pool: Pool, table_name: str, schema_version: int) -> None:
         self.pool = pool
         self.table_name = _validate_table_name(table_name)
+        # SQL folds unquoted identifiers to lowercase. Every spelling of one
+        # table must use the same schema and admission advisory locks.
+        self._lock_namespace = self.table_name.lower()
         self._metadata_table = f"{self.table_name}_metadata"
         self._schema_version = schema_version
         self._initialized = False
@@ -45,7 +48,7 @@ class _PostgresStore(ABC):
             if self._initialized:
                 return
             async with self.pool.acquire() as connection, connection.transaction():
-                await connection.execute("SELECT pg_advisory_xact_lock(hashtext($1))", self.table_name)
+                await connection.execute("SELECT pg_advisory_xact_lock(hashtext($1))", self._lock_namespace)
                 # Pool proxies forward Connection methods dynamically.
                 await self._create_schema(cast(Connection, connection))
                 await connection.execute(
@@ -269,7 +272,9 @@ class PostgresSessionStore(_PostgresStore):
                 return None
             # A row lock cannot protect an unused destination key. Serialize admissions
             # for that key across scopes before checking or modifying any records.
-            await connection.execute("SELECT pg_advisory_xact_lock(hashtext($1), hashtext($2))", self.table_name, key)
+            await connection.execute(
+                "SELECT pg_advisory_xact_lock(hashtext($1), hashtext($2))", self._lock_namespace, key
+            )
             # asyncpg builds `PoolConnectionProxy`'s query methods with a metaclass, so nothing
             # static records that the object a pool yields is a `Connection`.
             if not await self._retirement_is_valid(
