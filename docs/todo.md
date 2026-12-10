@@ -126,6 +126,8 @@ label. The examples also cover shorthand, formulas, and captions with no fixed l
 - [ ] **Timings.** `Opening:` (898), `Closing:` (838), open/close pairs, visible and full movement,
   extension/retraction, reset by direction, seamless time, input delay, and clocking or cooldown.
   Check unit conventions, timing ranges, approximation, and which events a measurement includes.
+  The [exact-match cleanup](../scripts/deduplicate_build_timings.sql) found no standalone opening
+  or closing values eligible for removal in the approved catalogue on 2026-12-10.
 - [ ] **Dimensions and volume.** `Reported volume:` (158), size, dimensions, height, base or slice
   measurements, alternate layouts, planned sizes, and floor, ceiling, and wall inclusion.
   Preserve the distinction between bounding volume, counted blocks, and record-rule volume.
