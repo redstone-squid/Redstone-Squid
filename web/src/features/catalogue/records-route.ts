@@ -162,10 +162,12 @@ export type CatalogueFilters = {
   direction: ExtenderDirection | null;
   patterns: string[];
   patternMatch: SetMatchMode;
-  /** Lists only records without restrictions. Ignored when `restrictions` names any. */
-  unrestricted: boolean;
-  /** Restriction slugs, every one of which a record must have. */
+  /**
+   * Restriction slugs. Under `any` and `all` a stronger tier also matches; `exact` with none
+   * chosen lists only unrestricted ones.
+   */
   restrictions: string[];
+  restrictionMatch: SetMatchMode;
   /** Other tag slugs, such as showcase labels, every one of which a record must have. */
   tags: string[];
   /** Creator name IDs on one current holder build. */
@@ -196,8 +198,8 @@ export const NO_FILTERS = {
   direction: null,
   pattern: null,
   pattern_match: null,
-  restrictions: null,
   restriction: null,
+  restriction_match: null,
   tag: null,
   creator: null,
   creator_match: null,
@@ -211,7 +213,7 @@ export function hasFilters(state: CatalogueFilters): boolean {
     state.doorType !== null ||
     state.direction !== null ||
     state.patterns.length > 0 ||
-    state.unrestricted ||
+    state.restrictionMatch === "exact" ||
     state.restrictions.length > 0 ||
     state.tags.length > 0 ||
     state.creators.length > 0
@@ -226,8 +228,8 @@ export const filterFields = {
   direction: oneOf(EXTENDER_DIRECTIONS),
   pattern: repeated,
   pattern_match: oneOf(["all", "exact"]),
-  restrictions: oneOf(["none"]),
   restriction: repeated,
+  restriction_match: oneOf(["any", "exact"]),
   tag: repeated,
   creator: repeatedIds,
   creator_match: oneOf(["all", "exact"]),
@@ -287,7 +289,6 @@ export function readCatalogueFilters(
     const value = query[bound];
     if (value !== undefined && value >= 0) measurements[bound] = value;
   }
-  const restrictions = [...new Set(query.restriction)];
   return {
     measurements,
     opening: kind === "door" ? query.opening : "",
@@ -295,8 +296,8 @@ export function readCatalogueFilters(
     direction: kind === "extender" ? (query.direction ?? null) : null,
     patterns: [...new Set(query.pattern)],
     patternMatch: query.pattern_match ?? "any",
-    unrestricted: restrictions.length === 0 && query.restrictions === "none",
-    restrictions,
+    restrictions: [...new Set(query.restriction)],
+    restrictionMatch: query.restriction_match ?? "all",
     tags: [...new Set(query.tag)],
     creators: [...new Set(query.creator)],
     creatorMatch: query.creator_match ?? "any",
@@ -315,17 +316,21 @@ export function recordsFilterQuery(state: RecordsState) {
 }
 
 export function catalogueFilterQuery(state: CatalogueFilters) {
-  const tags = [...state.restrictions, ...state.tags];
   return {
     ...state.measurements,
     opening: state.opening === "" ? undefined : state.opening,
     door_orientation: state.doorType === null ? undefined : [state.doorType],
     extender_direction: state.direction === null ? undefined : [state.direction],
-    tag_slug: tags.length > 0 ? tags : undefined,
+    tag_slug: state.tags.length > 0 ? state.tags : undefined,
     pattern_slug: state.patterns.length > 0 ? state.patterns : undefined,
     pattern_match:
       state.patterns.length > 0 && state.patternMatch !== "any" ? state.patternMatch : undefined,
-    unrestricted: state.unrestricted || undefined,
+    restriction_slug: state.restrictions.length > 0 ? state.restrictions : undefined,
+    restriction_match:
+      (state.restrictions.length > 0 || state.restrictionMatch === "exact") &&
+      state.restrictionMatch !== "all"
+        ? state.restrictionMatch
+        : undefined,
     creator_name_id: state.creators.length > 0 ? state.creators.map(Number) : undefined,
     creator_match:
       state.creators.length > 0 && state.creatorMatch !== "any" ? state.creatorMatch : undefined,

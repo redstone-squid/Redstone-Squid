@@ -98,13 +98,19 @@ it("asks for records by any chosen creator unless the visitor wants all of them"
   expect(query("pattern=funnel&pattern_match=exact").pattern_match).toBe("exact");
 });
 
-it("lets chosen restrictions override unrestricted and ignores a malformed creator", () => {
-  expect(query("restrictions=none")).toMatchObject({ unrestricted: true });
-  expect(query("restrictions=none&restriction=flush&creator=2x")).toMatchObject({
-    unrestricted: undefined,
-    tag_slug: ["flush"],
+it("asks for every chosen restriction by default, and exact with none for unrestricted", () => {
+  expect(query("restriction=flush&tag=silent&creator=2x")).toMatchObject({
+    restriction_slug: ["flush"],
+    restriction_match: undefined,
+    tag_slug: ["silent"],
     creator_name_id: undefined,
   });
+  expect(query("restriction=flush&restriction_match=any").restriction_match).toBe("any");
+  expect(query("restriction_match=exact")).toMatchObject({
+    restriction_slug: undefined,
+    restriction_match: "exact",
+  });
+  expect(query("restriction_match=any").restriction_match).toBeUndefined();
   // Door types only narrow doors.
   expect(query("kind=extender&door_type=Skydoor").door_orientation).toBeUndefined();
 });
@@ -129,7 +135,7 @@ it("shows each chosen filter on its pill, with a link that clears only that filt
 
 it.each([
   [
-    "restrictions=none&door_type=Trapdoor&opening=3x3",
+    "restriction_match=exact&door_type=Trapdoor&opening=3x3",
     () => [
       `${m.recordsFilterRestrictions()} ${m.recordsFilterUnrestricted()}`,
       `${m.recordsFilterDoorType()} Trapdoor`,

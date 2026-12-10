@@ -64,7 +64,7 @@ class ContenderSearch:
     length: int | None = None
     pattern_slug: tuple[str, ...] = ()
     pattern_match: SetMatchMode = SetMatchMode.EXACT
-    tag_slug: tuple[str, ...] = ()
+    restriction_slug: tuple[str, ...] = ()
     version_id: int | None = None
 
     @property
@@ -72,13 +72,13 @@ class ContenderSearch:
         return BuildListFilters(
             categories=(self.category,),
             version_ids=() if self.version_id is None else (self.version_id,),
-            tag_slugs=self.tag_slug,
             door_opening=DoorOpeningFilter.parse(self.opening or ""),
             edition=self.edition,
             door_orientations=() if self.door_orientation is None else (self.door_orientation,),
             extender_directions=() if self.extender_direction is None else (self.extender_direction,),
             pattern_slugs=self.pattern_slug,
             pattern_match=self.pattern_match,
+            restriction_slugs=self.restriction_slug,
             measurements=() if self.length is None else (("length", self.length, self.length),),
         )
 
@@ -132,7 +132,7 @@ class CategoryIdentity:
             BuildCategory.EXTENDER,
             self.edition,
             pattern_slug=tuple(slugs[tag_id] for tag_id in shape.type_ids),
-            tag_slug=tuple(slugs[tag_id] for tag_id in self.restriction_ids),
+            restriction_slug=tuple(slugs[tag_id] for tag_id in self.restriction_ids),
         )
         if isinstance(shape, DoorShape):
             if shape.opening is None or shape.orientation not in DOOR_ORIENTATION_NAMES:

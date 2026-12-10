@@ -966,7 +966,7 @@ export type ContenderSearch = {
     length?: number | null;
     pattern_slug?: Array<string>;
     pattern_match?: SetMatchMode;
-    tag_slug?: Array<string>;
+    restriction_slug?: Array<string>;
     version_id?: number | null;
 };
 
@@ -8222,7 +8222,11 @@ export type BuildsExportData = {
          * Compare a selection with the values on one candidate.
          */
         pattern_match?: SetMatchMode;
-        unrestricted?: boolean;
+        restriction_slug?: Array<string> | null;
+        /**
+         * Compare a selection with the values on one candidate.
+         */
+        restriction_match?: SetMatchMode;
         width_min?: number | null;
         width_max?: number | null;
         height_min?: number | null;
@@ -8698,7 +8702,11 @@ export type BuildsOpeningsData = {
          * Compare a selection with the values on one candidate.
          */
         pattern_match?: SetMatchMode;
-        unrestricted?: boolean;
+        restriction_slug?: Array<string> | null;
+        /**
+         * Compare a selection with the values on one candidate.
+         */
+        restriction_match?: SetMatchMode;
         width_min?: number | null;
         width_max?: number | null;
         height_min?: number | null;
@@ -8784,7 +8792,11 @@ export type BuildsChoicesData = {
          * Compare a selection with the values on one candidate.
          */
         pattern_match?: SetMatchMode;
-        unrestricted?: boolean;
+        restriction_slug?: Array<string> | null;
+        /**
+         * Compare a selection with the values on one candidate.
+         */
+        restriction_match?: SetMatchMode;
         width_min?: number | null;
         width_max?: number | null;
         height_min?: number | null;
@@ -8881,7 +8893,11 @@ export type BuildsListData = {
          * Compare a selection with the values on one candidate.
          */
         pattern_match?: SetMatchMode;
-        unrestricted?: boolean;
+        restriction_slug?: Array<string> | null;
+        /**
+         * Compare a selection with the values on one candidate.
+         */
+        restriction_match?: SetMatchMode;
         width_min?: number | null;
         width_max?: number | null;
         height_min?: number | null;
@@ -12688,13 +12704,16 @@ export type RecordsExportData = {
         tag_slug?: Array<string> | null;
         door_orientation?: Array<'Door' | 'Skydoor' | 'Trapdoor'> | null;
         extender_direction?: Array<'Horizontal' | 'Upward' | 'Downward'> | null;
-        exact_tags?: boolean;
         /**
          * Compare a selection with the values on one candidate.
          */
         pattern_match?: SetMatchMode;
         pattern_slug?: Array<string> | null;
-        unrestricted?: boolean;
+        restriction_slug?: Array<string> | null;
+        /**
+         * Compare a selection with the values on one candidate.
+         */
+        restriction_match?: SetMatchMode;
         creator_name_id?: Array<number> | null;
         /**
          * Compare a selection with the values on one candidate.
@@ -12850,13 +12869,16 @@ export type RecordsListData = {
         tag_slug?: Array<string> | null;
         door_orientation?: Array<'Door' | 'Skydoor' | 'Trapdoor'> | null;
         extender_direction?: Array<'Horizontal' | 'Upward' | 'Downward'> | null;
-        exact_tags?: boolean;
         /**
          * Compare a selection with the values on one candidate.
          */
         pattern_match?: SetMatchMode;
         pattern_slug?: Array<string> | null;
-        unrestricted?: boolean;
+        restriction_slug?: Array<string> | null;
+        /**
+         * Compare a selection with the values on one candidate.
+         */
+        restriction_match?: SetMatchMode;
         creator_name_id?: Array<number> | null;
         /**
          * Compare a selection with the values on one candidate.
@@ -12959,13 +12981,16 @@ export type RecordsCategoriesData = {
         tag_slug?: Array<string> | null;
         door_orientation?: Array<'Door' | 'Skydoor' | 'Trapdoor'> | null;
         extender_direction?: Array<'Horizontal' | 'Upward' | 'Downward'> | null;
-        exact_tags?: boolean;
         /**
          * Compare a selection with the values on one candidate.
          */
         pattern_match?: SetMatchMode;
         pattern_slug?: Array<string> | null;
-        unrestricted?: boolean;
+        restriction_slug?: Array<string> | null;
+        /**
+         * Compare a selection with the values on one candidate.
+         */
+        restriction_match?: SetMatchMode;
         creator_name_id?: Array<number> | null;
         /**
          * Compare a selection with the values on one candidate.
@@ -13061,13 +13086,16 @@ export type RecordsChoicesData = {
         tag_slug?: Array<string> | null;
         door_orientation?: Array<'Door' | 'Skydoor' | 'Trapdoor'> | null;
         extender_direction?: Array<'Horizontal' | 'Upward' | 'Downward'> | null;
-        exact_tags?: boolean;
         /**
          * Compare a selection with the values on one candidate.
          */
         pattern_match?: SetMatchMode;
         pattern_slug?: Array<string> | null;
-        unrestricted?: boolean;
+        restriction_slug?: Array<string> | null;
+        /**
+         * Compare a selection with the values on one candidate.
+         */
+        restriction_match?: SetMatchMode;
         creator_name_id?: Array<number> | null;
         /**
          * Compare a selection with the values on one candidate.
@@ -13149,13 +13177,16 @@ export type RecordsSeriesData = {
         tag_slug?: Array<string> | null;
         door_orientation?: Array<'Door' | 'Skydoor' | 'Trapdoor'> | null;
         extender_direction?: Array<'Horizontal' | 'Upward' | 'Downward'> | null;
-        exact_tags?: boolean;
         /**
          * Compare a selection with the values on one candidate.
          */
         pattern_match?: SetMatchMode;
         pattern_slug?: Array<string> | null;
-        unrestricted?: boolean;
+        restriction_slug?: Array<string> | null;
+        /**
+         * Compare a selection with the values on one candidate.
+         */
+        restriction_match?: SetMatchMode;
         creator_name_id?: Array<number> | null;
         /**
          * Compare a selection with the values on one candidate.
@@ -13254,13 +13285,16 @@ export type RecordsChangesData = {
         tag_slug?: Array<string> | null;
         door_orientation?: Array<'Door' | 'Skydoor' | 'Trapdoor'> | null;
         extender_direction?: Array<'Horizontal' | 'Upward' | 'Downward'> | null;
-        exact_tags?: boolean;
         /**
          * Compare a selection with the values on one candidate.
          */
         pattern_match?: SetMatchMode;
         pattern_slug?: Array<string> | null;
-        unrestricted?: boolean;
+        restriction_slug?: Array<string> | null;
+        /**
+         * Compare a selection with the values on one candidate.
+         */
+        restriction_match?: SetMatchMode;
         creator_name_id?: Array<number> | null;
         /**
          * Compare a selection with the values on one candidate.

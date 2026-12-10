@@ -22,3 +22,11 @@ class SetMatchMode(StrEnum):
     ANY = "any"
     ALL = "all"
     EXACT = "exact"
+
+    def widened[T](self, chosen: tuple[T, ...]) -> tuple[tuple[T, ...], SetMatchMode]:
+        """The selection and mode whose candidates show which values could still be chosen.
+
+        Under ALL and EXACT a value can join if some candidate has it beside every chosen one.
+        Under ANY it widens the results, so any candidate's value can.
+        """
+        return (() if self is SetMatchMode.ANY else chosen), SetMatchMode.ALL

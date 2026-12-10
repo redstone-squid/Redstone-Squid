@@ -568,16 +568,20 @@ class PostgresBuildQueries:
                 scope, statuses=statuses, submitter_account_id=submitter_account_id, filters=selection
             )
 
+        patterns, pattern_match = filters.pattern_match.widened(filters.pattern_slugs)
+        restrictions, restriction_match = filters.restriction_match.widened(filters.restriction_slugs)
         available: dict[BuildListFilters, set[int]] = {}
         options = {}
         for kind in TagSemanticKind:
             others = replace(
                 filters,
-                pattern_slugs=() if kind == TagSemanticKind.PATTERN else filters.pattern_slugs,
-                unrestricted=filters.unrestricted and kind != TagSemanticKind.RESTRICTION,
                 tag_ids=tuple(i for i in filters.tag_ids if kinds.get(i) != kind),
                 tag_slugs=tuple(slug for slug in filters.tag_slugs if slug_kinds.get(slug) != kind),
             )
+            if kind == TagSemanticKind.PATTERN:
+                others = replace(others, pattern_slugs=patterns, pattern_match=pattern_match)
+            elif kind == TagSemanticKind.RESTRICTION:
+                others = replace(others, restriction_slugs=restrictions, restriction_match=restriction_match)
             if others not in available:
                 builds = candidates(others)
                 used = select(TagAssignment.tag_id).where(TagAssignment.build_id.in_(builds)).cte(recursive=True)

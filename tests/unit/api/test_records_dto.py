@@ -148,7 +148,7 @@ async def test_record_choices_serialize_options_and_pass_filters() -> None:
             params={
                 "opening": "2+x1-3, tall",
                 "pattern_slug": ["full", "funnel"],
-                "unrestricted": "true",
+                "restriction_match": "exact",
                 "creator_name_id": [7, 8],
                 "creator_match": "all",
             },
@@ -169,7 +169,7 @@ async def test_record_choices_serialize_options_and_pass_filters() -> None:
     assert kwargs["filters"] == RecordListFilters(
         door_opening=DoorOpeningFilter.parse("2+x1-3, tall"),
         pattern_slugs=("full", "funnel"),
-        unrestricted=True,
+        restriction_match=SetMatchMode.EXACT,
         creator_name_ids=(7, 8),
         creator_match=SetMatchMode.ALL,
     )

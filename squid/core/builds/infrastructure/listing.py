@@ -4,7 +4,7 @@ import operator
 import uuid
 from collections.abc import Iterator
 from functools import reduce
-from typing import Any
+from typing import Any, cast
 
 from sqlalchemy import ColumnElement, Select, SQLColumnExpression, Subquery, and_, func, literal, or_, select, true
 from sqlalchemy.dialects.postgresql import JSONPATH
@@ -141,30 +141,26 @@ def filter_build_listing[S: Select[*tuple[Any, ...]]](
         .where(TagAssignment.build_id == Build.id)
         .correlate(Build)
     )
-    if filters.unrestricted:
+    if filters.pattern_slugs or filters.pattern_match is SetMatchMode.EXACT:
         statement = statement.where(
-            ~assigned.where(TagDefinition.semantic_kind == TagSemanticKind.RESTRICTION).exists(),
-            ~func.jsonb_path_exists(Build.extra_info, literal("$.unknown_restrictions.*[*]", type_=JSONPATH)),
-        )
-    if filters.pattern_slugs:
-        patterns = assigned.where(TagDefinition.semantic_kind == TagSemanticKind.PATTERN)
-        slugs = select(TagSlug.tag_id).where(TagSlug.tag_id.is_not(None))
-        if filters.pattern_match == SetMatchMode.ANY:
-            statement = statement.where(
-                patterns.where(TagAssignment.tag_id.in_(slugs.where(TagSlug.slug.in_(filters.pattern_slugs)))).exists()
+            *_tag_set_conditions(
+                assigned.where(TagDefinition.semantic_kind == TagSemanticKind.PATTERN),
+                filters.pattern_slugs,
+                filters.pattern_match,
+                tiers=False,
+                unknown="$.unknown_patterns[*]",
             )
-        else:
-            for slug in filters.pattern_slugs:
-                statement = statement.where(
-                    patterns.where(TagAssignment.tag_id.in_(slugs.where(TagSlug.slug == slug))).exists()
-                )
-            if filters.pattern_match == SetMatchMode.EXACT:
-                statement = statement.where(
-                    ~patterns.where(
-                        TagAssignment.tag_id.not_in(slugs.where(TagSlug.slug.in_(filters.pattern_slugs)))
-                    ).exists(),
-                    ~func.jsonb_path_exists(Build.extra_info, literal("$.unknown_patterns[*]", type_=JSONPATH)),
-                )
+        )
+    if filters.restriction_slugs or filters.restriction_match is SetMatchMode.EXACT:
+        statement = statement.where(
+            *_tag_set_conditions(
+                assigned.where(TagDefinition.semantic_kind == TagSemanticKind.RESTRICTION),
+                filters.restriction_slugs,
+                filters.restriction_match,
+                tiers=True,
+                unknown="$.unknown_restrictions.*[*]",
+            )
+        )
     requested_tags = [select(TagDefinition.id).where(TagDefinition.id == tag_id) for tag_id in filters.tag_ids]
     requested_tags.extend(
         select(TagDefinition.id).join(TagSlug, TagSlug.tag_id == TagDefinition.id).where(TagSlug.slug == slug)
@@ -179,6 +175,35 @@ def filter_build_listing[S: Select[*tuple[Any, ...]]](
     for group in filters.tag_match.groups(tag_conditions):
         statement = statement.where(or_(*group))
     return statement
+
+
+def _tag_set_conditions(
+    tags: Select[int], slugs: tuple[str, ...], match: SetMatchMode, *, tiers: bool, unknown: str
+) -> list[ColumnElement[bool]]:
+    """Compare `slugs` with the build's `tags`, assigned tag IDs of one kind correlated to `Build`.
+
+    With `tiers`, ANY and ALL also accept a subtype of a chosen tag, such as a stronger
+    restriction tier. EXACT compares the tags as assigned and rejects builds with unrecognised
+    ones at the `unknown` JSON path, so with no slugs it keeps builds without tags of the kind.
+    """
+
+    def named(*where: ColumnElement[bool]) -> Select[int]:
+        # Selecting TagDefinition here would correlate with the TagDefinition in `tags`.
+        return cast(Select[int], select(TagSlug.tag_id).where(TagSlug.tag_id.is_not(None), *where))
+
+    def has(chosen: Select[int]) -> ColumnElement[bool]:
+        ids = TagRelation.subtype_ids(chosen) if tiers and match is not SetMatchMode.EXACT else chosen
+        return tags.where(TagAssignment.tag_id.in_(ids)).exists()
+
+    if match is SetMatchMode.ANY:
+        return [has(named(TagSlug.slug.in_(slugs)))]
+    conditions = [has(named(TagSlug.slug == slug)) for slug in slugs]
+    if match is SetMatchMode.EXACT:
+        conditions += [
+            ~tags.where(TagAssignment.tag_id.not_in(named(TagSlug.slug.in_(slugs)))).exists(),
+            ~func.jsonb_path_exists(Build.extra_info, literal(unknown, type_=JSONPATH)),
+        ]
+    return conditions
 
 
 def _in_edition(edition: Edition) -> ColumnElement[bool]:

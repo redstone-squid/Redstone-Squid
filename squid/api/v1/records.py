@@ -107,10 +107,10 @@ def record_filters(
     tag_slug: FromQuery[list[str] | None] = None,
     door_orientation: FromQuery[list[DoorOrientationLiteral] | None] = None,
     extender_direction: FromQuery[list[ExtenderDirectionLiteral] | None] = None,
-    exact_tags: FromQuery[bool] = False,
     pattern_match: FromQuery[SetMatchMode] = SetMatchMode.ANY,
     pattern_slug: FromQuery[list[str] | None] = None,
-    unrestricted: FromQuery[bool] = False,
+    restriction_slug: FromQuery[list[str] | None] = None,
+    restriction_match: FromQuery[SetMatchMode] = SetMatchMode.ALL,
     creator_name_id: FromQuery[list[Annotated[int, Meta(ge=1)]] | None] = None,
     creator_match: FromQuery[SetMatchMode] = SetMatchMode.ANY,
     version: FromQuery[str | None] = None,
@@ -143,10 +143,10 @@ def record_filters(
         door_opening=door_opening,
         door_orientations=tuple(dict.fromkeys(door_orientation or ())),
         extender_directions=tuple(dict.fromkeys(extender_direction or ())),
-        exact_tags=exact_tags,
         pattern_match=pattern_match,
         pattern_slugs=tuple(dict.fromkeys(pattern_slug or ())),
-        unrestricted=unrestricted,
+        restriction_slugs=tuple(dict.fromkeys(restriction_slug or ())),
+        restriction_match=restriction_match,
         creator_name_ids=tuple(dict.fromkeys(creator_name_id or ())),
         creator_match=creator_match,
         tag_match=tag_match,
@@ -254,10 +254,11 @@ async def list_records(
     """List current record results with their visible holders.
 
     By default every selected tag must match. With tag_match=any, one suffices. Tags match patterns and restrictions
-    on the record and showcase tags on current holders' builds. With exact_tags, the record must have no other pattern or
-    restriction. pattern_match compares pattern_slug with the category's patterns. creator_match compares
-    creator_name_id with the credits on one current holder build. Both accept any (default), all, or exact.
-    unrestricted keeps categories without restrictions.
+    on the record and showcase tags on current holders' builds. pattern_match compares pattern_slug with the
+    category's patterns, and restriction_match compares restriction_slug with its restrictions. creator_match compares
+    creator_name_id with the credits on one current holder build. Each accepts any, all, or exact; restrictions
+    default to all and the others to any. Under any and all a stronger tier of a chosen restriction also matches.
+    restriction_match=exact without restriction_slug keeps categories without restrictions.
     An opening or door orientation keeps only door records.
     Retired records are not listed; search finds them with `record_state:retired`.
     Door evidence is left out, so it is always null here; read it from the record.

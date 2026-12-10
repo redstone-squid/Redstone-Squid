@@ -630,7 +630,7 @@ describe("build category links", () => {
         door_orientation: "Door" as const,
         pattern_slug: ["regular"],
         pattern_match: "exact" as const,
-        tag_slug: ["no-slime"],
+        restriction_slug: ["no-slime"],
       },
       records: [
         {

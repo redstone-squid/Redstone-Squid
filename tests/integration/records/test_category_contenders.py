@@ -164,10 +164,10 @@ async def test_contender_search_lists_each_category_membership(
     assert links.edition == "Java"
     assert links.contenders is not None
     assert links.contenders.opening == "3x3x1"
-    assert sorted(links.contenders.tag_slug) == sorted((no_slime.slug, no_observers.slug))
+    assert sorted(links.contenders.restriction_slug) == sorted((no_slime.slug, no_observers.slug))
     assert links.records
     (plain,) = await service.build_categories(ids["plain"])
     assert plain.contenders is not None
-    assert plain.contenders.tag_slug == ()
+    assert plain.contenders.restriction_slug == ()
     assert await service.build_categories(ids["family"]) == ()
     assert await service.build_categories(ids["pending"]) == ()

@@ -7319,12 +7319,33 @@
             "allowReserved": false
           },
           {
-            "name": "unrestricted",
+            "name": "restriction_slug",
             "in": "query",
             "schema": {
-              "type": "boolean",
-              "default": false
+              "oneOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "restriction_match",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/SetMatchMode"
+            },
+            "description": "Compare a selection with the values on one candidate.",
             "required": false,
             "deprecated": false,
             "allowEmptyValue": false,
@@ -9374,12 +9395,33 @@
             "allowReserved": false
           },
           {
-            "name": "unrestricted",
+            "name": "restriction_slug",
             "in": "query",
             "schema": {
-              "type": "boolean",
-              "default": false
+              "oneOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "restriction_match",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/SetMatchMode"
+            },
+            "description": "Compare a selection with the values on one candidate.",
             "required": false,
             "deprecated": false,
             "allowEmptyValue": false,
@@ -9814,7 +9856,7 @@
           "builds"
         ],
         "summary": "ListBuildTagChoices",
-        "description": "List approved tag choices. Each tag kind ignores selections within its own kind.",
+        "description": "List approved tag choices, each marked available when choosing it could still match a build.",
         "operationId": "builds_choices",
         "parameters": [
           {
@@ -10139,12 +10181,33 @@
             "allowReserved": false
           },
           {
-            "name": "unrestricted",
+            "name": "restriction_slug",
             "in": "query",
             "schema": {
-              "type": "boolean",
-              "default": false
+              "oneOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "restriction_match",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/SetMatchMode"
+            },
+            "description": "Compare a selection with the values on one candidate.",
             "required": false,
             "deprecated": false,
             "allowEmptyValue": false,
@@ -10679,7 +10742,7 @@
           "builds"
         ],
         "summary": "ListBuilds",
-        "description": "List builds in a named order, approved ones unless another status is selected.\n\nTag selections default to all, creator and version selections to any. An opening keeps only doors. account_id and creator_name_id select builds with a\nmatching credit in any role; together, both must match the same credit. unattributed keeps only\ncredits under creator_name_id that no public profile owns. With submitted_by=me the caller sees their own builds in every status;\nother unpublished listings require build.submission.view_pending permission. The q parameter accepts the build search query language.",
+        "description": "List builds in a named order, approved ones unless another status is selected.\n\nTag and restriction selections default to all, the others to any. Under restriction_match any and all, a stronger\ntier of a chosen restriction also matches; exact without restriction_slug keeps unrestricted builds. An opening\nkeeps only doors. account_id and creator_name_id select builds with a\nmatching credit in any role; together, both must match the same credit. unattributed keeps only\ncredits under creator_name_id that no public profile owns. With submitted_by=me the caller sees their own builds in every status;\nother unpublished listings require build.submission.view_pending permission. The q parameter accepts the build search query language.",
         "operationId": "builds_list",
         "parameters": [
           {
@@ -11004,12 +11067,33 @@
             "allowReserved": false
           },
           {
-            "name": "unrestricted",
+            "name": "restriction_slug",
             "in": "query",
             "schema": {
-              "type": "boolean",
-              "default": false
+              "oneOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "restriction_match",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/SetMatchMode"
+            },
+            "description": "Compare a selection with the values on one candidate.",
             "required": false,
             "deprecated": false,
             "allowEmptyValue": false,
@@ -24059,18 +24143,6 @@
             "allowReserved": false
           },
           {
-            "name": "exact_tags",
-            "in": "query",
-            "schema": {
-              "type": "boolean",
-              "default": false
-            },
-            "required": false,
-            "deprecated": false,
-            "allowEmptyValue": false,
-            "allowReserved": false
-          },
-          {
             "name": "pattern_match",
             "in": "query",
             "schema": {
@@ -24104,12 +24176,33 @@
             "allowReserved": false
           },
           {
-            "name": "unrestricted",
+            "name": "restriction_slug",
             "in": "query",
             "schema": {
-              "type": "boolean",
-              "default": false
+              "oneOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "restriction_match",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/SetMatchMode"
+            },
+            "description": "Compare a selection with the values on one candidate.",
             "required": false,
             "deprecated": false,
             "allowEmptyValue": false,
@@ -24892,7 +24985,7 @@
           "records"
         ],
         "summary": "ListRecords",
-        "description": "List current record results with their visible holders.\n\nBy default every selected tag must match. With tag_match=any, one suffices. Tags match patterns and restrictions\non the record and showcase tags on current holders' builds. With exact_tags, the record must have no other pattern or\nrestriction. pattern_match compares pattern_slug with the category's patterns. creator_match compares\ncreator_name_id with the credits on one current holder build. Both accept any (default), all, or exact.\nunrestricted keeps categories without restrictions.\nAn opening or door orientation keeps only door records.\nRetired records are not listed; search finds them with `record_state:retired`.\nDoor evidence is left out, so it is always null here; read it from the record.",
+        "description": "List current record results with their visible holders.\n\nBy default every selected tag must match. With tag_match=any, one suffices. Tags match patterns and restrictions\non the record and showcase tags on current holders' builds. pattern_match compares pattern_slug with the\ncategory's patterns, and restriction_match compares restriction_slug with its restrictions. creator_match compares\ncreator_name_id with the credits on one current holder build. Each accepts any, all, or exact; restrictions\ndefault to all and the others to any. Under any and all a stronger tier of a chosen restriction also matches.\nrestriction_match=exact without restriction_slug keeps categories without restrictions.\nAn opening or door orientation keeps only door records.\nRetired records are not listed; search finds them with `record_state:retired`.\nDoor evidence is left out, so it is always null here; read it from the record.",
         "operationId": "records_list",
         "parameters": [
           {
@@ -25074,18 +25167,6 @@
             "allowReserved": false
           },
           {
-            "name": "exact_tags",
-            "in": "query",
-            "schema": {
-              "type": "boolean",
-              "default": false
-            },
-            "required": false,
-            "deprecated": false,
-            "allowEmptyValue": false,
-            "allowReserved": false
-          },
-          {
             "name": "pattern_match",
             "in": "query",
             "schema": {
@@ -25119,12 +25200,33 @@
             "allowReserved": false
           },
           {
-            "name": "unrestricted",
+            "name": "restriction_slug",
             "in": "query",
             "schema": {
-              "type": "boolean",
-              "default": false
+              "oneOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "restriction_match",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/SetMatchMode"
+            },
+            "description": "Compare a selection with the values on one candidate.",
             "required": false,
             "deprecated": false,
             "allowEmptyValue": false,
@@ -25924,18 +26026,6 @@
             "allowReserved": false
           },
           {
-            "name": "exact_tags",
-            "in": "query",
-            "schema": {
-              "type": "boolean",
-              "default": false
-            },
-            "required": false,
-            "deprecated": false,
-            "allowEmptyValue": false,
-            "allowReserved": false
-          },
-          {
             "name": "pattern_match",
             "in": "query",
             "schema": {
@@ -25969,12 +26059,33 @@
             "allowReserved": false
           },
           {
-            "name": "unrestricted",
+            "name": "restriction_slug",
             "in": "query",
             "schema": {
-              "type": "boolean",
-              "default": false
+              "oneOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "restriction_match",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/SetMatchMode"
+            },
+            "description": "Compare a selection with the values on one candidate.",
             "required": false,
             "deprecated": false,
             "allowEmptyValue": false,
@@ -26746,18 +26857,6 @@
             "allowReserved": false
           },
           {
-            "name": "exact_tags",
-            "in": "query",
-            "schema": {
-              "type": "boolean",
-              "default": false
-            },
-            "required": false,
-            "deprecated": false,
-            "allowEmptyValue": false,
-            "allowReserved": false
-          },
-          {
             "name": "pattern_match",
             "in": "query",
             "schema": {
@@ -26791,12 +26890,33 @@
             "allowReserved": false
           },
           {
-            "name": "unrestricted",
+            "name": "restriction_slug",
             "in": "query",
             "schema": {
-              "type": "boolean",
-              "default": false
+              "oneOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "restriction_match",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/SetMatchMode"
+            },
+            "description": "Compare a selection with the values on one candidate.",
             "required": false,
             "deprecated": false,
             "allowEmptyValue": false,
@@ -27484,18 +27604,6 @@
             "allowReserved": false
           },
           {
-            "name": "exact_tags",
-            "in": "query",
-            "schema": {
-              "type": "boolean",
-              "default": false
-            },
-            "required": false,
-            "deprecated": false,
-            "allowEmptyValue": false,
-            "allowReserved": false
-          },
-          {
             "name": "pattern_match",
             "in": "query",
             "schema": {
@@ -27529,12 +27637,33 @@
             "allowReserved": false
           },
           {
-            "name": "unrestricted",
+            "name": "restriction_slug",
             "in": "query",
             "schema": {
-              "type": "boolean",
-              "default": false
+              "oneOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "restriction_match",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/SetMatchMode"
+            },
+            "description": "Compare a selection with the values on one candidate.",
             "required": false,
             "deprecated": false,
             "allowEmptyValue": false,
@@ -28297,18 +28426,6 @@
             "allowReserved": false
           },
           {
-            "name": "exact_tags",
-            "in": "query",
-            "schema": {
-              "type": "boolean",
-              "default": false
-            },
-            "required": false,
-            "deprecated": false,
-            "allowEmptyValue": false,
-            "allowReserved": false
-          },
-          {
             "name": "pattern_match",
             "in": "query",
             "schema": {
@@ -28342,12 +28459,33 @@
             "allowReserved": false
           },
           {
-            "name": "unrestricted",
+            "name": "restriction_slug",
             "in": "query",
             "schema": {
-              "type": "boolean",
-              "default": false
+              "oneOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "restriction_match",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/SetMatchMode"
+            },
+            "description": "Compare a selection with the values on one candidate.",
             "required": false,
             "deprecated": false,
             "allowEmptyValue": false,
@@ -50269,7 +50407,7 @@
           "pattern_match": {
             "$ref": "#/components/schemas/SetMatchMode"
           },
-          "tag_slug": {
+          "restriction_slug": {
             "items": {
               "type": "string"
             },

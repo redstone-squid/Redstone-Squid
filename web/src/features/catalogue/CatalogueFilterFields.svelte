@@ -7,6 +7,7 @@
     RecordCategoryChoices,
     OpeningChoice,
     RecordFilterOption,
+    SetMatchMode,
   } from "@/generated/types.gen";
   import { formatAlternatives, formatList } from "@/locales/format";
   import * as m from "@/locales/messages.gen";
@@ -72,7 +73,7 @@
     openingError,
     builds = false,
   }: Props = $props();
-  type NameOptions = { match?: CatalogueFilters["patternMatch"]; name?: (value: string) => string };
+  type NameOptions = { match?: SetMatchMode; name?: (value: string) => string };
   const nav = $derived(defineRoute(url.pathname, { ...filterFields, page: integer }).at(url));
   const go = (changes: Parameters<typeof nav.update>[0]) => nav.update({ ...changes, page: null });
   const form = (fields: Parameters<typeof nav.form>[0]) => nav.form(fields, { page: null });
@@ -161,6 +162,12 @@
     { title: m.recordsFilterSpeed(), fields: measures.speed, unit: m.recordsFilterTicks() },
   ]);
   const any = { value: "", label: m.recordsFilterAny() };
+  // A filter's default mode submits nothing, so it stays out of the URL.
+  const matchModes = [
+    ["any", m.recordsFilterMatchAny],
+    ["all", m.recordsFilterMatchAll],
+    ["exact", m.recordsFilterMatchExact],
+  ] as const satisfies [SetMatchMode, () => string][];
 </script>
 
 {#snippet panel(fields: Parameters<typeof form>[0], title: string, children: Snippet)}
@@ -222,17 +229,16 @@
   {@render note(empty.direction)}
 {/snippet}
 
-{#snippet match(name: string, value: CatalogueFilters["patternMatch"])}
+{#snippet match(name: string, value: SetMatchMode, fallback: SetMatchMode = "any")}
   <SegmentedControl
     mode="radio"
     label={m.recordsFilterMatch()}
     {name}
-    value={value === "any" ? "" : value}
-    items={[
-      { value: "", label: m.recordsFilterMatchAny() },
-      { value: "all", label: m.recordsFilterMatchAll() },
-      { value: "exact", label: m.recordsFilterMatchExact() },
-    ]}
+    value={value === fallback ? "" : value}
+    items={matchModes.map(([mode, label]) => ({
+      value: mode === fallback ? "" : mode,
+      label: label(),
+    }))}
   />
 {/snippet}
 
@@ -251,21 +257,17 @@
 {/snippet}
 
 {#snippet restrictionFields()}
-  <SegmentedControl
-    mode="radio"
-    label={m.recordsFilterRestrictions()}
-    name="restrictions"
-    value={filters.unrestricted ? "none" : ""}
-    items={[any, { value: "none", label: m.recordsFilterUnrestricted() }]}
-  />
+  {@render match("restriction_match", filters.restrictionMatch, "all")}
   {#if restrictionOptions.length > 0}
     <ChoiceGroup
       type="checkbox"
       name="restriction"
-      label={m.recordsFilterRequiredRestrictions()}
-      hint={builds ? undefined : m.recordsFilterRequiredRestrictionsHint()}
+      label={m.recordsFilterRestrictions()}
+      labelVisibility="hidden"
+      hint={filters.restrictionMatch === "exact"
+        ? m.recordsFilterRestrictionsExactHint()
+        : m.recordsFilterRestrictionsTiersHint()}
       options={restrictionOptions}
-      disabled={filters.unrestricted}
       value={filters.restrictions}
       search={search(m.recordsFilterSearchRestrictions())}
     />
@@ -366,17 +368,23 @@
 </FilterButton>
 <FilterButton
   label={m.recordsFilterRestrictions()}
-  value={filters.unrestricted
-    ? m.recordsFilterUnrestricted()
-    : filters.restrictions.length === 0
-      ? m.recordsFilterAny()
-      : named(filters.restrictions, (count) => m.recordsFilterRestrictionCount({ count }))}
-  active={filters.unrestricted || filters.restrictions.length > 0}
+  value={filters.restrictions.length > 0
+    ? named(filters.restrictions, (count) => m.recordsFilterRestrictionCount({ count }), {
+        match: filters.restrictionMatch,
+      })
+    : filters.restrictionMatch === "exact"
+      ? m.recordsFilterUnrestricted()
+      : m.recordsFilterAny()}
+  active={filters.restrictions.length > 0 || filters.restrictionMatch === "exact"}
   muted={empty.restrictions}
-  clearHref={go({ restrictions: null, restriction: null })}
+  clearHref={go({ restriction: null, restriction_match: null })}
   labels={{ clear: m.recordsFilterClear({ filter: m.recordsFilterRestrictions() }) }}
 >
-  {@render panel(["restrictions", "restriction"], m.recordsFilterRestrictions(), restrictionFields)}
+  {@render panel(
+    ["restriction", "restriction_match"],
+    m.recordsFilterRestrictions(),
+    restrictionFields,
+  )}
 </FilterButton>
 <FilterButton
   label={m.recordsFilterCreator()}

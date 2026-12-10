@@ -445,10 +445,11 @@ function showcasePage(url: URL): RecordCategoryPage {
       },
     ],
   };
-  const tags = new Set(url.searchParams.getAll("tag_slug"));
+  const restrictions = new Set(url.searchParams.getAll("restriction_slug"));
   const matchesTags =
-    ["regular", "full-seamless", "no-slime-blocks"].every((slug) => tags.has(slug)) &&
-    (tags.size === 3 || (tags.size === 4 && tags.has("no-observers")));
+    url.searchParams.getAll("pattern_slug").join() === "regular" &&
+    ["full-seamless", "no-slime-blocks"].every((slug) => restrictions.has(slug)) &&
+    (restrictions.size === 2 || (restrictions.size === 3 && restrictions.has("no-observers")));
   const items =
     url.searchParams.get("door_orientation") === "Door" && matchesTags ? [category] : [];
   return { items, total: items.length, next: null, prev: null, criteria: ["smallest"] };
@@ -459,7 +460,7 @@ function showcasePage(url: URL): RecordCategoryPage {
  * Without a kind, the door and extender categories are listed together.
  */
 function recordCategoryPage(url: URL): RecordCategoryPage {
-  if (url.searchParams.get("exact_tags") === "true") return showcasePage(url);
+  if (url.searchParams.get("restriction_match") === "exact") return showcasePage(url);
   // Every fixture record is Java, so the Bedrock catalogue shows its empty state.
   if (url.searchParams.get("edition") === "Bedrock")
     return { items: [], total: 0, next: null, prev: null, criteria: [] };

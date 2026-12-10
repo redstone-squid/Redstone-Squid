@@ -184,7 +184,9 @@ class BuildListFilters:
     extender_directions: tuple[ExtenderDirectionLiteral, ...] = ()
     pattern_slugs: tuple[str, ...] = ()
     pattern_match: SetMatchMode = SetMatchMode.ANY
-    unrestricted: bool = False
+    restriction_slugs: tuple[str, ...] = ()
+    restriction_match: SetMatchMode = SetMatchMode.ALL
+    """ANY and ALL accept stronger tiers of a chosen restriction. EXACT with no slugs keeps unrestricted builds."""
     measurements: tuple[tuple[str, int | None, int | None], ...] = ()
     query: str = ""
 

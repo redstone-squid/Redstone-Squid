@@ -12,6 +12,7 @@ from sqlalchemy import (
     Select,
     String,
     and_,
+    any_,
     exists,
     false,
     func,
@@ -26,7 +27,7 @@ from sqlalchemy import (
 from sqlalchemy import cast as sql_cast
 from sqlalchemy.dialects.postgresql import JSONPATH
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import aliased, selectinload
+from sqlalchemy.orm import InstrumentedAttribute, aliased, selectinload
 from sqlalchemy.sql.selectable import ScalarSelect
 from whenever import Instant
 
@@ -536,14 +537,14 @@ class PostgresRecordQueries:
         """The published patterns, restrictions and showcase tags the listing could be narrowed to.
 
         Patterns and restrictions come from the categories in the listing's scope, available when
-        a category matching the filters other than their own has them or a narrower tier.
+        a matching category could still have them, or a narrower tier, beside the current choice.
         Showcase tags come from current holders' builds.
         """
         session = self._active_session()
         # Adding an alternative can bring back categories excluded by the current tag selection.
         tag_filters = filters
         if filters.tag_match is MatchMode.ANY and (filters.tag_ids or filters.tag_slugs):
-            tag_filters = replace(filters, tag_ids=(), tag_slugs=(), exact_tags=False)
+            tag_filters = replace(filters, tag_ids=(), tag_slugs=())
         scope = RecordListFilters(
             build_kinds=filters.build_kinds,
             version_scope=filters.version_scope,
@@ -568,8 +569,10 @@ class PostgresRecordQueries:
                         pending.append(parent)
             return expanded
 
-        pattern_filters = replace(tag_filters, pattern_slugs=())
-        restriction_filters = replace(tag_filters, unrestricted=False)
+        patterns, pattern_match = filters.pattern_match.widened(filters.pattern_slugs)
+        pattern_filters = replace(tag_filters, pattern_slugs=patterns, pattern_match=pattern_match)
+        restrictions, restriction_match = filters.restriction_match.widened(filters.restriction_slugs)
+        restriction_filters = replace(tag_filters, restriction_slugs=restrictions, restriction_match=restriction_match)
         found: dict[RecordListFilters, tuple[set[int], set[int]]] = {}
         for each in (scope, pattern_filters, restriction_filters):
             if each not in found:
@@ -748,45 +751,41 @@ class PostgresRecordQueries:
         if kinds is None or ((filters.tag_ids or filters.tag_slugs) and not kinds):
             # A slug names at most one tag, so an unknown slug matches nothing.
             return statement.where(false())
-        tag_ids = [tag_id for tag_id, kind in kinds.items() if kind is not TagSemanticKind.SHOWCASE]
         tag_conditions = []
         for tag_id, kind in kinds.items():
             if kind is TagSemanticKind.SHOWCASE:
                 tag_conditions.append(_holder_has_tag(tag_id))
-        for tag_id in tag_ids:
-            if filters.exact_tags:
-                matches = category.has_tag(tag_id)
             else:
                 subtypes = TagRelation.subtype_ids(
                     select(TagDefinition.id).where(TagDefinition.id == tag_id)
                 ).subquery()
-                matches = (
+                tag_conditions.append(
                     select(subtypes.c.tag_id).where(category.has_tag(subtypes.c.tag_id)).correlate(category).exists()
                 )
-            tag_conditions.append(matches)
         for group in filters.tag_match.groups(tuple(tag_conditions)):
             statement = statement.where(or_(*group))
-        if filters.pattern_slugs:
-            mode = filters.pattern_match
-            kinds = await self._tag_kinds((), filters.pattern_slugs, partial=mode is SetMatchMode.ANY)
-            if not kinds:
+        for column, role, slugs, mode in (
+            (category.type_ids, TagSemanticKind.PATTERN, filters.pattern_slugs, filters.pattern_match),
+            (
+                category.restriction_ids,
+                TagSemanticKind.RESTRICTION,
+                filters.restriction_slugs,
+                filters.restriction_match,
+            ),
+        ):
+            if not slugs and mode is not SetMatchMode.EXACT:
+                continue
+            kinds = await self._tag_kinds((), slugs, partial=mode is SetMatchMode.ANY)
+            if kinds is None:
                 return statement.where(false())
-            patterns = [tag_id for tag_id, kind in kinds.items() if kind is TagSemanticKind.PATTERN]
-            if not patterns or (mode is not SetMatchMode.ANY and len(patterns) != len(kinds)):
+            ids = [tag_id for tag_id, kind in kinds.items() if kind is role]
+            if (slugs and not ids) or (mode is not SetMatchMode.ANY and len(ids) != len(kinds)):
                 return statement.where(false())
-            if mode is SetMatchMode.ANY:
-                statement = statement.where(category.type_ids.overlap(patterns))
-            else:
-                statement = statement.where(category.type_ids.contains(patterns))
-                if mode is SetMatchMode.EXACT:
-                    statement = statement.where(
-                        category.type_ids.contained_by(patterns), func.cardinality(category.type_names) == 0
-                    )
-            tag_ids.extend(patterns)
-        if filters.exact_tags:
-            statement = statement.where(category.only_tags(tag_ids))
-        if filters.unrestricted:
-            statement = statement.where(func.cardinality(category.restriction_ids) == 0)
+            statement = statement.where(
+                *_category_tag_set(column, ids, mode, tiers=role is TagSemanticKind.RESTRICTION)
+            )
+            if role is TagSemanticKind.PATTERN and mode is SetMatchMode.EXACT:
+                statement = statement.where(func.cardinality(category.type_names) == 0)
         if filters.measurements:
             entrance, extender = Entrance.__table__, Extender.__table__
             columns = {
@@ -881,6 +880,28 @@ def _holder_has_creators(names: Sequence[int], mode: SetMatchMode) -> ColumnElem
             extra = or_(BuildCredit.alias_id.is_(None), BuildCredit.alias_id.not_in(names))
             holder = holder.where(~credit.where(extra).exists())
     return holder.exists()
+
+
+def _category_tag_set(
+    column: InstrumentedAttribute[list[int]], ids: list[int], match: SetMatchMode, *, tiers: bool
+) -> list[ColumnElement[bool]]:
+    """Compare tag `ids` with a category tag array, its patterns or its restrictions.
+
+    With `tiers`, ANY and ALL also accept a subtype of a chosen tag, such as a stronger
+    restriction tier. EXACT compares the array as stored, so with no IDs it keeps empty arrays.
+    """
+
+    def has(chosen: list[int]) -> ColumnElement[bool]:
+        if not tiers:
+            return column.overlap(chosen)
+        subtypes = TagRelation.subtype_ids(select(TagDefinition.id).where(TagDefinition.id.in_(chosen))).subquery()
+        return select(subtypes.c.tag_id).where(subtypes.c.tag_id == any_(column)).correlate(RecordCategory).exists()
+
+    if match is SetMatchMode.ANY:
+        return [has(ids)]
+    if match is SetMatchMode.ALL:
+        return [has([tag_id]) for tag_id in ids]
+    return [column.contains(ids), column.contained_by(ids)]
 
 
 def _holder_has_tag(tag_id: int) -> ColumnElement[bool]:

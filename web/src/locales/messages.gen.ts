@@ -3059,27 +3059,31 @@ export function recordsFilterRestrictionCount(
   }
 }
 
-/** Required restrictions */
-export function recordsFilterRequiredRestrictions(locale: Locale = getLocale()): string {
+/** Stronger tiers of a chosen restriction also match. */
+export function recordsFilterRestrictionsTiersHint(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Required restrictions";
+      return "Stronger tiers of a chosen restriction also match.";
     case "zh-CN":
-      return "必需的限制";
+      return "所选限制的更高等级也会匹配。";
     case "en-XA":
-      return "[" + "Ŕéǫûîŕéđ ŕéšţŕîçţîöñš" + "·········]";
+      return "[" + "Šţŕöñĝéŕ ţîéŕš öƒ å çĥöšéñ ŕéšţŕîçţîöñ åļšö ɱåţçĥ." + "····················]";
   }
 }
 
-/** Records need every restriction chosen here. */
-export function recordsFilterRequiredRestrictionsHint(locale: Locale = getLocale()): string {
+/** Only the chosen tiers match, with no other restrictions. Choose none to list unrestricted only. */
+export function recordsFilterRestrictionsExactHint(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Records need every restriction chosen here.";
+      return "Only the chosen tiers match, with no other restrictions. Choose none to list unrestricted only.";
     case "zh-CN":
-      return "纪录须满足这里选择的每一项限制。";
+      return "仅匹配所选等级，且不能有其他限制。不选任何项则只列出无限制的。";
     case "en-XA":
-      return "[" + "Ŕéçöŕđš ñééđ éṽéŕý ŕéšţŕîçţîöñ çĥöšéñ ĥéŕé." + "··················]";
+      return (
+        "[" +
+        "Öñļý ţĥé çĥöšéñ ţîéŕš ɱåţçĥ, ŵîţĥ ñö öţĥéŕ ŕéšţŕîçţîöñš. Çĥööšé ñöñé ţö ļîšţ ûñŕéšţŕîçţéđ öñļý." +
+        "······································]"
+      );
   }
 }
 

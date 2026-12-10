@@ -162,7 +162,8 @@ def build_filters(
     extender_direction: FromQuery[list[ExtenderDirectionLiteral] | None] = None,
     pattern_slug: FromQuery[list[str] | None] = None,
     pattern_match: FromQuery[SetMatchMode] = SetMatchMode.ANY,
-    unrestricted: FromQuery[bool] = False,
+    restriction_slug: FromQuery[list[str] | None] = None,
+    restriction_match: FromQuery[SetMatchMode] = SetMatchMode.ALL,
     width_min: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
     width_max: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
     height_min: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
@@ -197,7 +198,8 @@ def build_filters(
         extender_directions=tuple(dict.fromkeys(extender_direction or ())),
         pattern_slugs=tuple(dict.fromkeys(pattern_slug or ())),
         pattern_match=pattern_match,
-        unrestricted=unrestricted,
+        restriction_slugs=tuple(dict.fromkeys(restriction_slug or ())),
+        restriction_match=restriction_match,
         measurements=tuple(
             (name, low, high)
             for name, low, high in (
@@ -495,7 +497,7 @@ async def list_build_tag_choices(
     unattributed: FromQuery[bool] = False,
     submitted_by: FromQuery[Literal["me"] | None] = None,
 ) -> Response[BuildTagChoices]:
-    """List approved tag choices. Each tag kind ignores selections within its own kind."""
+    """List approved tag choices, each marked available when choosing it could still match a build."""
     statuses, submitter_id, filters = await build_listing(
         permissions, caller, door_opening, filters, status, submitted_by, unattributed=unattributed
     )
@@ -549,7 +551,9 @@ async def list_builds(
 ) -> Response[Page[PublicBuildSummary]]:
     """List builds in a named order, approved ones unless another status is selected.
 
-    Tag selections default to all, creator and version selections to any. An opening keeps only doors. account_id and creator_name_id select builds with a
+    Tag and restriction selections default to all, the others to any. Under restriction_match any and all, a stronger
+    tier of a chosen restriction also matches; exact without restriction_slug keeps unrestricted builds. An opening
+    keeps only doors. account_id and creator_name_id select builds with a
     matching credit in any role; together, both must match the same credit. unattributed keeps only
     credits under creator_name_id that no public profile owns. With submitted_by=me the caller sees their own builds in every status;
     other unpublished listings require build.submission.view_pending permission. The q parameter accepts the build search query language.

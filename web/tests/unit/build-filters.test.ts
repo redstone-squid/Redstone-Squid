@@ -39,7 +39,7 @@ it("shows every filter an extender category link sets, each removable", () => {
     length: 6,
     pattern_slug: ["regular"],
     pattern_match: "exact",
-    tag_slug: ["no-slime"],
+    restriction_slug: ["no-slime"],
   });
   render(BuildFilters, {
     url: new URL(href, "https://catalogue.test"),

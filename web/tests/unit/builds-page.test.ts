@@ -23,7 +23,7 @@ describe("builds page state", () => {
   it("combines the door controls and search in one listing query", () => {
     const state = readBuildsState(
       new URLSearchParams(
-        "kind=door&q=piston&edition=Bedrock&version=27&opening=nxn&door_type=Trapdoor&pattern=full&pattern_match=exact&creator=42&creator_match=all&restrictions=none&width_max=6&closing_time_min=0",
+        "kind=door&q=piston&edition=Bedrock&version=27&opening=nxn&door_type=Trapdoor&pattern=full&pattern_match=exact&creator=42&creator_match=all&restriction_match=exact&width_max=6&closing_time_min=0",
       ),
     );
     expect(buildsQuery(state)).toMatchObject({
@@ -37,7 +37,7 @@ describe("builds page state", () => {
       pattern_match: "exact",
       creator_name_id: [42],
       creator_match: "all",
-      unrestricted: true,
+      restriction_match: "exact",
       width_max: 6,
       closing_time_min: 0,
     });

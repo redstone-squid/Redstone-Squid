@@ -117,12 +117,11 @@ class RecordListFilters:
     edition: Edition | None = None
     version: str | None = None
     """A release ID, an edition-specific alias, or all_time."""
-    exact_tags: bool = False
-    """Also require every type and restriction of the record to be one of the given tags or patterns."""
     pattern_slugs: tuple[str, ...] = ()
     pattern_match: SetMatchMode = SetMatchMode.ANY
-    unrestricted: bool = False
-    """Keeps records without restrictions."""
+    restriction_slugs: tuple[str, ...] = ()
+    restriction_match: SetMatchMode = SetMatchMode.ALL
+    """ANY and ALL accept stronger tiers of a chosen restriction. EXACT with no slugs keeps unrestricted records."""
     creator_name_ids: tuple[int, ...] = ()
     """Creator names on one current holder build."""
     creator_match: SetMatchMode = SetMatchMode.ANY
@@ -139,11 +138,12 @@ class RecordListFilters:
             or self.statuses
             or self.tag_ids
             or self.tag_slugs
-            or self.exact_tags
             or self.door_orientations
             or self.extender_directions
             or self.pattern_slugs
-            or self.unrestricted
+            or self.pattern_match is SetMatchMode.EXACT
+            or self.restriction_slugs
+            or self.restriction_match is SetMatchMode.EXACT
             or self.creator_name_ids
         )
 

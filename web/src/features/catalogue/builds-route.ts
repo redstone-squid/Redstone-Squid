@@ -68,7 +68,7 @@ export function contendersHref(search: ContenderSearch): string {
       length_max: search.length ?? undefined,
       pattern: search.pattern_slug,
       pattern_match: search.pattern_match === "any" ? undefined : search.pattern_match,
-      restriction: search.tag_slug,
+      restriction: search.restriction_slug,
       edition: search.edition,
       version: search.version_id ?? undefined,
     },
@@ -121,7 +121,7 @@ export function buildsSearchQuery(
     state.patterns.length > 0 ||
     state.restrictions.length > 0 ||
     state.creators.length > 0 ||
-    state.unrestricted ||
+    state.restrictionMatch === "exact" ||
     Object.keys(state.measurements).length > 0
   )
     return null;

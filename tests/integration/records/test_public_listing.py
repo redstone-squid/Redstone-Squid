@@ -282,7 +282,7 @@ async def test_listing_filters_sorts_and_reports_holder_facts(
     assert all(change.holder_build_ids != change.previous_holder_build_ids for change in changes)
 
 
-async def test_exact_tags_and_orientation_select_one_category_per_size(
+async def test_exact_tag_sets_and_orientation_select_one_category_per_size(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     """A showcase row asks for one category; supersets and other orientations must stay out."""
@@ -349,21 +349,105 @@ async def test_exact_tags_and_orientation_select_one_category_per_size(
         return {(record.standing.name.inline, record.standing.holder_build_ids) for (record,) in page.items}
 
     # The 3x3 door also holds the plain No Slime category, since it meets each subset of its restrictions.
-    exact = await categories(RecordListFilters(tag_slugs=(regular.slug, no_slime.slug), exact_tags=True))
+    exact_regular = RecordListFilters(
+        pattern_slugs=(regular.slug,),
+        pattern_match=SetMatchMode.EXACT,
+        restriction_slugs=(no_slime.slug,),
+        restriction_match=SetMatchMode.EXACT,
+    )
+    exact = await categories(exact_regular)
     assert {holders for _, holders in exact} == {(ids["exact"],), (ids["superset"],), (ids["trapdoor"],)}
     assert not any("Observers" in name for name, _ in exact)
-    loose = await categories(RecordListFilters(tag_slugs=(regular.slug, no_slime.slug)))
+    loose = await categories(RecordListFilters(pattern_slugs=(regular.slug,), restriction_slugs=(no_slime.slug,)))
     assert exact < loose
-    doors = await categories(
-        RecordListFilters(door_orientations=("Door",), tag_slugs=(no_slime.slug,), exact_tags=True)
-    )
-    assert {holders for _, holders in doors} == set()
-    regular_doors = RecordListFilters(
-        door_orientations=("Door",), tag_slugs=(regular.slug, no_slime.slug), exact_tags=True
-    )
+    patternless = replace(exact_regular, door_orientations=("Door",), pattern_slugs=())
+    assert {holders for _, holders in await categories(patternless)} == set()
+    observers = RecordListFilters(restriction_slugs=(no_observers.slug,), restriction_match=SetMatchMode.ANY)
+    assert {holders for _, holders in await categories(observers)} == {(ids["superset"],)}
+    regular_doors = replace(exact_regular, door_orientations=("Door",))
     assert {holders for _, holders in await categories(regular_doors)} == {(ids["exact"],), (ids["superset"],)}
     trapdoors = await categories(RecordListFilters(door_orientations=("Trapdoor",)))
     assert {holders for _, holders in trapdoors} == {(ids["trapdoor"],)}
+
+
+async def test_restriction_match_modes_follow_tiers(
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    """Any and all accept a stronger tier of a chosen restriction; exact takes the restrictions as tagged."""
+    sessions = migrated_session_factory
+    async with build_edit_session(sessions) as session:
+        account = Account()
+        session.add(account)
+
+        def tag(name: str, kind: TagSemanticKind) -> TagDefinition:
+            return TagDefinition(
+                stable_key=name.casefold().replace(" ", "_"),
+                display_name=name,
+                authority=TagAuthority.OFFICIAL,
+                semantic_kind=kind,
+                restriction_type="component" if kind is TagSemanticKind.RESTRICTION else None,
+                value_type=TagValueType.NONE,
+                moderation_status=TagModerationStatus.APPROVED,
+            )
+
+        regular = tag("Regular", TagSemanticKind.PATTERN)
+        semi, full = (
+            tag("Semi Seamless", TagSemanticKind.RESTRICTION),
+            tag("Full Seamless", TagSemanticKind.RESTRICTION),
+        )
+        session.add_all([regular, semi, full])
+        await session.flush()
+        session.add(TagRelation(source_tag_id=full.id, relation_kind="is_a", target_tag_id=semi.id))
+
+        def door(size: int, *tags: TagDefinition) -> Door:
+            build = Door(
+                submitter_account_id=account.id,
+                submission_status=BuildStatus.APPROVED,
+                orientation="Door",
+                door_width=size,
+                door_height=size,
+                width=4,
+                height=4,
+                depth=size,
+                normal_opening_time=10,
+            )
+            build.tags.extend(TagAssignment(definition) for definition in tags)
+            return build
+
+        builds = {"full": door(2, regular, full), "semi": door(3, regular, semi), "plain": door(4, regular)}
+        session.add_all(builds.values())
+        await session.flush()
+        ids = {name: build.id for name, build in builds.items()}
+
+    factory = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
+    await RecordComputationService(
+        uow_factory=factory, actor=AnonymousActor(), compute_limiter=anyio.CapacityLimiter(1)
+    ).rebuild(kinds=(BuildKind.DOOR,))
+
+    async def found(slugs: tuple[str, ...], match: SetMatchMode) -> tuple[set[int], set[int]]:
+        """The builds listed and the record holders, among categories with restrictions or exact ones."""
+        async with factory() as uow:
+            approved = frozenset({BuildStatus.APPROVED})
+            listed = await uow.build_queries.list_page(
+                statuses=approved,
+                filters=BuildListFilters(restriction_slugs=slugs, restriction_match=match),
+                page_size=20,
+            )
+            page = await uow.record_queries.list_record_categories(
+                filters=RecordListFilters(
+                    criteria=(RecordCriterion.SMALLEST,), restriction_slugs=slugs, restriction_match=match
+                ),
+                page_size=20,
+            )
+        holders = {build_id for (record,) in page.items for build_id in record.standing.holder_build_ids}
+        return {build.id for build in listed.items}, holders
+
+    assert await found((semi.slug,), SetMatchMode.ALL) == ({ids["full"], ids["semi"]},) * 2
+    assert await found((semi.slug,), SetMatchMode.EXACT) == ({ids["semi"]},) * 2
+    assert await found((full.slug, semi.slug), SetMatchMode.ANY) == ({ids["full"], ids["semi"]},) * 2
+    assert await found((full.slug, semi.slug), SetMatchMode.ALL) == ({ids["full"]},) * 2
+    # Every build also holds its unrestricted category.
+    assert await found((), SetMatchMode.EXACT) == ({ids["plain"]}, set(ids.values()))
 
 
 async def test_pattern_restriction_showcase_and_creator_filters(
@@ -438,7 +522,9 @@ async def test_pattern_restriction_showcase_and_creator_filters(
     )
     assert await holders(replace(smallest, pattern_slugs=("no-such-pattern",))) == []
     assert await holders(replace(smallest, pattern_slugs=(no_slime.slug,))) == []
-    assert await holders(replace(smallest, unrestricted=True)) == sorted([ids["full"], ids["funnel"], ids["trapdoor"]])
+    assert await holders(replace(smallest, restriction_match=SetMatchMode.EXACT)) == sorted(
+        [ids["full"], ids["funnel"], ids["trapdoor"]]
+    )
     assert await holders(replace(smallest, tag_slugs=(silent.slug,))) == [ids["full"]]
     assert await holders(replace(smallest, creator_name_ids=(bob.id,))) == sorted(
         [ids["funnel"], ids["funnel"], ids["trapdoor"]]
@@ -466,7 +552,7 @@ async def test_pattern_restriction_showcase_and_creator_filters(
             pattern_match=SetMatchMode.EXACT,
             creator_name_ids=(alice.id, bob.id),
             creator_match=SetMatchMode.EXACT,
-            unrestricted=True,
+            restriction_match=SetMatchMode.EXACT,
             door_opening=DoorOpeningFilter.parse("nxn"),
             measurements=(("volume", 32, 32), ("opening_time", 10, 10)),
         )

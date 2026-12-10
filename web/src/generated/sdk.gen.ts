@@ -932,7 +932,7 @@ export const buildsOpenings = <ThrowOnError extends boolean = false>(options?: O
 /**
  * ListBuildTagChoices
  *
- * List approved tag choices. Each tag kind ignores selections within its own kind.
+ * List approved tag choices, each marked available when choosing it could still match a build.
  */
 export const buildsChoices = <ThrowOnError extends boolean = false>(options?: Options<BuildsChoicesData, ThrowOnError>): RequestResult<BuildsChoicesResponses, BuildsChoicesErrors, ThrowOnError> => (options?.client ?? client).get<BuildsChoicesResponses, BuildsChoicesErrors, ThrowOnError>({
     security: [
@@ -957,7 +957,9 @@ export const buildsChoices = <ThrowOnError extends boolean = false>(options?: Op
  *
  * List builds in a named order, approved ones unless another status is selected.
  *
- * Tag selections default to all, creator and version selections to any. An opening keeps only doors. account_id and creator_name_id select builds with a
+ * Tag and restriction selections default to all, the others to any. Under restriction_match any and all, a stronger
+ * tier of a chosen restriction also matches; exact without restriction_slug keeps unrestricted builds. An opening
+ * keeps only doors. account_id and creator_name_id select builds with a
  * matching credit in any role; together, both must match the same credit. unattributed keeps only
  * credits under creator_name_id that no public profile owns. With submitted_by=me the caller sees their own builds in every status;
  * other unpublished listings require build.submission.view_pending permission. The q parameter accepts the build search query language.
@@ -2306,10 +2308,11 @@ export const recordsGet = <ThrowOnError extends boolean = false>(options: Option
  * List current record results with their visible holders.
  *
  * By default every selected tag must match. With tag_match=any, one suffices. Tags match patterns and restrictions
- * on the record and showcase tags on current holders' builds. With exact_tags, the record must have no other pattern or
- * restriction. pattern_match compares pattern_slug with the category's patterns. creator_match compares
- * creator_name_id with the credits on one current holder build. Both accept any (default), all, or exact.
- * unrestricted keeps categories without restrictions.
+ * on the record and showcase tags on current holders' builds. pattern_match compares pattern_slug with the
+ * category's patterns, and restriction_match compares restriction_slug with its restrictions. creator_match compares
+ * creator_name_id with the credits on one current holder build. Each accepts any, all, or exact; restrictions
+ * default to all and the others to any. Under any and all a stronger tier of a chosen restriction also matches.
+ * restriction_match=exact without restriction_slug keeps categories without restrictions.
  * An opening or door orientation keeps only door records.
  * Retired records are not listed; search finds them with `record_state:retired`.
  * Door evidence is left out, so it is always null here; read it from the record.
