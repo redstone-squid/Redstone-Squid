@@ -146,6 +146,19 @@ class ServiceRun:
         self._started = True
         self._ready.set()
 
+    def _depends_on_any(self, runs: set[ServiceRun]) -> bool:
+        """Whether waiting on this activation would also wait on one of the given runs."""
+        visited: set[ServiceRun] = set()
+        pending: list[ServiceRun] = [self]
+        while pending:
+            run = pending.pop()
+            if run in runs:
+                return True
+            if run not in visited and not run._execution.done:
+                visited.add(run)
+                pending.extend(run._waiting_for)
+        return False
+
     def _cancel(self) -> None:
         """Ask the run to stop. Use ``wait`` to wait for cleanup."""
         if self._execution.done:

@@ -1650,3 +1650,44 @@ async def test_retiring_parent_waits_only_for_the_child_generation_it_hosted() -
             release.set()
             runtime.finish()
             await runtime.wait_services()
+
+
+async def test_shared_services_with_opposite_ancestry_still_drain() -> None:
+    depth = ContextKey[int]("depth")
+
+    class Shared(Component[ComponentsV2Target]):
+        peer: Shared
+
+        def __init__(self) -> None:
+            self.service = self.own(Recorder())
+
+        @override
+        def render(self) -> DocumentLike[ComponentsV2Target]:
+            if self.inject(depth, 0):
+                return Text("leaf")
+            self.provide(depth, 1)
+            return self.peer.keyed("nested")
+
+    left, right = Shared(), Shared()
+    left.peer, right.peer = right, left
+
+    class Root(Component[ComponentsV2Target]):
+        @override
+        def render(self) -> DocumentLike[ComponentsV2Target]:
+            return left.keyed("left"), right.keyed("right")
+
+    async with running_host() as host:
+        runtime = ComponentRuntime(Root(), execution_host=host)
+        runtime.commit(runtime.prepare())
+        await runtime.wait_services_ready()
+        try:
+            runtime.finish()
+            with anyio.fail_after(2):
+                await runtime.wait_services()
+            assert runtime.components == {}
+            assert left.service.stopped.is_set() and right.service.stopped.is_set()
+        finally:
+            # Release either worker if a regression prevents the runtime from cancelling it.
+            for service in (left.service, right.service):
+                for tasks in service.task_groups:
+                    tasks.cancel_scope.cancel()

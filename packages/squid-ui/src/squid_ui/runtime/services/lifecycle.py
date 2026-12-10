@@ -46,7 +46,9 @@ class ServiceLifecycle:
             dependencies = {
                 child for run in runs for child in self._retiring_children.get(run, ()) if not child._execution.done
             }
-            owner._cancel_after_runs(dependencies)
+            # Shared placements can imply opposite ancestry. Honor the already scheduled
+            # order for those runs while retaining every independent cleanup dependency.
+            owner._cancel_after_runs(dependencies, inferred=True)
             for run in runs:
                 self._retiring_children.pop(run, None)
 

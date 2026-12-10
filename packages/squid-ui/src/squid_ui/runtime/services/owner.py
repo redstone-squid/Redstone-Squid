@@ -99,20 +99,15 @@ class ServiceOwner:
             return
         self._cancel_after_runs({run for owner in after for run in owner._unfinished_runs()})
 
-    def _cancel_after_runs(self, dependencies: set[ServiceRun]) -> None:
+    def _cancel_after_runs(self, dependencies: set[ServiceRun], *, inferred: bool = False) -> None:
         runs = {run for run in self._current.values() if not run._execution.done}
         if dependencies and runs:
-            # Follow captured activations, since an owner can remount while a predecessor drains.
-            visited: set[ServiceRun] = set()
-            pending = list(dependencies)
-            while pending:
-                dependency = pending.pop()
-                if dependency in runs:
-                    message = "a service owner cannot wait for itself through its shutdown dependencies"
-                    raise ValueError(message)
-                if dependency not in visited and not dependency._execution.done:
-                    visited.add(dependency)
-                    pending.extend(dependency._waiting_for)
+            cycles = {dependency for dependency in dependencies if dependency._depends_on_any(runs)}
+            if cycles and not inferred:
+                message = "a service owner cannot wait for itself through its shutdown dependencies"
+                raise ValueError(message)
+            dependencies -= cycles
+        if dependencies and runs:
 
             async def cleanup() -> None:
                 for dependency in dependencies:
