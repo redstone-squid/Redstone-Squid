@@ -1,273 +1,38 @@
-"""Durable session records protected by expiring claims and scope reservations."""
+"""File-backed SQLite session and scoped stores."""
 
 import asyncio
-import math
-import re
 import sqlite3
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Hashable
 from contextlib import closing
-from dataclasses import dataclass, field
+from datetime import timedelta
 from os import PathLike
 from pathlib import Path
-from typing import Protocol, runtime_checkable
 
-_SCHEMA_VERSION = 1
-_DEFAULT_TABLE_NAME = "squid_sessions"
+import anyio
 
-
-@dataclass(frozen=True, slots=True)
-class SessionRecord:
-    """One published session, keyed globally and grouped by scope.
-
-    The store preserves both payload strings without interpreting or validating them.
-    """
-
-    key: str
-    scope: str
-    snapshot_payload: str
-    record_payload: str
-
-
-@dataclass(frozen=True, slots=True)
-class ClaimToken:
-    """Opaque proof of one record claim.
-
-    Stores mint a strictly newer fence for every successful claim or admission
-    commit. Callers must carry the token unchanged and must not interpret its
-    private fence value.
-    """
-
-    key: str
-    owner: str
-    _fence: int = field(repr=False)
-
-
-@dataclass(frozen=True, slots=True)
-class AdmissionToken:
-    """Opaque proof of a short-lived exclusive reservation on one scope."""
-
-    scope: str
-    owner: str
-    _fence: int = field(repr=False)
-
-
-@runtime_checkable
-class DurableSessionStore(Protocol):
-    """Store sessions under expiring claims and admit replacements atomically.
-
-    A claim lets one host update an existing session for a limited time. To open
-    a session, reserve its scope, inspect the existing records, choose which ones
-    to retire, and commit the newcomer. This admission reservation lets competing
-    hosts coordinate replacement decisions for the same scope. The returned claim
-    then authorizes saving the new session; renew it to keep that authority.
-
-    Reads do not require a claim, and lease expiry leaves published records intact.
-    Renewal, saving, and deletion require an unexpired claim with the current fence.
-    Release and abandon also accept expired tokens if no newer token superseded them.
-    Reclaiming or reserving as the same owner still invalidates the previous token.
-
-    Inspect returns None for a lost reservation and an empty tuple for a valid empty
-    scope. Commit consumes a valid reservation, retires the named victims, and publishes
-    one claimed newcomer atomically. Existing victims must belong to that scope; absent
-    victims are harmless. An existing destination key must be named as a victim.
-    A lost reservation or conflicting record makes commit return None without consuming
-    the reservation. Invalid arguments raise validation errors.
-
-    Keys, owners, and scopes must be nonempty; leases must be finite and positive.
-    """
-
-    async def list(self) -> tuple[SessionRecord, ...]: ...
-
-    async def load(self, key: str) -> SessionRecord | None: ...
-
-    async def claim(self, key: str, owner: str, lease_seconds: float) -> ClaimToken | None: ...
-
-    async def renew(self, token: ClaimToken, lease_seconds: float) -> bool: ...
-
-    async def save(self, token: ClaimToken, snapshot_payload: str, record_payload: str) -> bool: ...
-
-    async def delete(self, token: ClaimToken) -> bool: ...
-
-    async def release(self, token: ClaimToken) -> bool: ...
-
-    async def reserve(self, scope: str, owner: str, lease_seconds: float) -> AdmissionToken | None: ...
-
-    async def inspect(self, reservation: AdmissionToken) -> tuple[SessionRecord, ...] | None: ...
-
-    async def commit(
-        self,
-        reservation: AdmissionToken,
-        *,
-        key: str,
-        snapshot_payload: str,
-        record_payload: str,
-        victims: tuple[str, ...],
-        lease_seconds: float,
-    ) -> ClaimToken | None: ...
-
-    async def abandon(self, reservation: AdmissionToken) -> bool: ...
-
-
-@dataclass(slots=True)
-class _MemoryLease:
-    owner: str
-    fence: int
-    expires_at: float
-
-
-class MemorySessionStore:
-    """Serialize the session-store contract under one in-process lock."""
-
-    def __init__(self, *, clock: Callable[[], float] = time.time) -> None:
-        self._records: dict[str, SessionRecord] = {}
-        self._claims: dict[str, _MemoryLease] = {}
-        self._admissions: dict[str, _MemoryLease] = {}
-        self._next_fence = 0
-        self._clock = clock
-        self._lock = asyncio.Lock()
-
-    async def list(self) -> tuple[SessionRecord, ...]:
-        async with self._lock:
-            return tuple(self._records[key] for key in sorted(self._records))
-
-    async def load(self, key: str) -> SessionRecord | None:
-        _validate_key(key)
-        async with self._lock:
-            return self._records.get(key)
-
-    async def claim(self, key: str, owner: str, lease_seconds: float) -> ClaimToken | None:
-        _validate_key(key)
-        _validate_owner(owner)
-        _validate_lease_seconds(lease_seconds)
-        async with self._lock:
-            if key not in self._records:
-                return None
-            now = self._clock()
-            current = self._claims.get(key)
-            if current is not None and current.owner != owner and current.expires_at > now:
-                return None
-            fence = self._mint_fence()
-            self._claims[key] = _MemoryLease(owner, fence, now + lease_seconds)
-            return ClaimToken(key, owner, fence)
-
-    async def renew(self, token: ClaimToken, lease_seconds: float) -> bool:
-        _validate_lease_seconds(lease_seconds)
-        async with self._lock:
-            current = self._active_claim(token)
-            if current is None:
-                return False
-            current.expires_at = self._clock() + lease_seconds
-            return True
-
-    async def save(self, token: ClaimToken, snapshot_payload: str, record_payload: str) -> bool:
-        async with self._lock:
-            if self._active_claim(token) is None:
-                return False
-            record = self._records.get(token.key)
-            if record is None:
-                return False
-            self._records[token.key] = SessionRecord(token.key, record.scope, snapshot_payload, record_payload)
-            return True
-
-    async def delete(self, token: ClaimToken) -> bool:
-        async with self._lock:
-            if self._active_claim(token) is None:
-                return False
-            self._records.pop(token.key, None)
-            self._claims.pop(token.key, None)
-            return True
-
-    async def release(self, token: ClaimToken) -> bool:
-        async with self._lock:
-            if not self._matches(self._claims.get(token.key), token.owner, token._fence):
-                return False
-            self._claims.pop(token.key, None)
-            return True
-
-    async def reserve(self, scope: str, owner: str, lease_seconds: float) -> AdmissionToken | None:
-        _validate_scope(scope)
-        _validate_owner(owner)
-        _validate_lease_seconds(lease_seconds)
-        async with self._lock:
-            now = self._clock()
-            current = self._admissions.get(scope)
-            if current is not None and current.owner != owner and current.expires_at > now:
-                return None
-            fence = self._mint_fence()
-            self._admissions[scope] = _MemoryLease(owner, fence, now + lease_seconds)
-            return AdmissionToken(scope, owner, fence)
-
-    async def inspect(self, reservation: AdmissionToken) -> tuple[SessionRecord, ...] | None:
-        async with self._lock:
-            if self._active_admission(reservation) is None:
-                return None
-            return tuple(record for record in self._ordered_records() if record.scope == reservation.scope)
-
-    async def commit(
-        self,
-        reservation: AdmissionToken,
-        *,
-        key: str,
-        snapshot_payload: str,
-        record_payload: str,
-        victims: tuple[str, ...],
-        lease_seconds: float,
-    ) -> ClaimToken | None:
-        _validate_key(key)
-        _validate_victims(victims)
-        _validate_lease_seconds(lease_seconds)
-        async with self._lock:
-            if self._active_admission(reservation) is None:
-                return None
-            victim_keys = set(victims)
-            if not self._valid_retirement(reservation.scope, key, victim_keys):
-                return None
-            for victim in victim_keys:
-                self._records.pop(victim, None)
-                self._claims.pop(victim, None)
-            fence = self._mint_fence()
-            self._records[key] = SessionRecord(key, reservation.scope, snapshot_payload, record_payload)
-            self._claims[key] = _MemoryLease(reservation.owner, fence, self._clock() + lease_seconds)
-            self._admissions.pop(reservation.scope, None)
-            return ClaimToken(key, reservation.owner, fence)
-
-    async def abandon(self, reservation: AdmissionToken) -> bool:
-        async with self._lock:
-            if not self._matches(self._admissions.get(reservation.scope), reservation.owner, reservation._fence):
-                return False
-            self._admissions.pop(reservation.scope, None)
-            return True
-
-    def _active_claim(self, token: ClaimToken) -> _MemoryLease | None:
-        current = self._claims.get(token.key)
-        if not self._matches(current, token.owner, token._fence):
-            return None
-        assert current is not None
-        return current if current.expires_at > self._clock() else None
-
-    def _active_admission(self, token: AdmissionToken) -> _MemoryLease | None:
-        current = self._admissions.get(token.scope)
-        if not self._matches(current, token.owner, token._fence):
-            return None
-        assert current is not None
-        return current if current.expires_at > self._clock() else None
-
-    def _valid_retirement(self, scope: str, key: str, victims: set[str]) -> bool:
-        if self._records.get(key) is not None and key not in victims:
-            return False
-        return all((record := self._records.get(victim)) is None or record.scope == scope for victim in victims)
-
-    def _ordered_records(self) -> tuple[SessionRecord, ...]:
-        return tuple(self._records[key] for key in sorted(self._records))
-
-    def _mint_fence(self) -> int:
-        self._next_fence += 1
-        return self._next_fence
-
-    @staticmethod
-    def _matches(current: _MemoryLease | None, owner: str, fence: int) -> bool:
-        return current is not None and current.owner == owner and current.fence == fence
+from squid_storage.backends._sql import (
+    SCOPED_SCHEMA_VERSION,
+    SCOPED_TABLE,
+    SESSION_SCHEMA_VERSION,
+    SESSION_TABLE,
+    _check_schema_version,
+    _decode,
+    _encode_scope,
+    _StoredValue,
+    _validate_table_name,
+)
+from squid_storage.scoped import Slot, _effective_ttl
+from squid_storage.sessions import (
+    AdmissionToken,
+    ClaimToken,
+    SessionRecord,
+    _validate_key,
+    _validate_lease_seconds,
+    _validate_owner,
+    _validate_scope,
+    _validate_victims,
+)
 
 
 class SQLiteSessionStore:
@@ -288,7 +53,7 @@ class SQLiteSessionStore:
         self,
         path: str | PathLike[str],
         *,
-        table_name: str = _DEFAULT_TABLE_NAME,
+        table_name: str = SESSION_TABLE,
         clock: Callable[[], float] = time.time,
     ) -> None:
         self.path = Path(path)
@@ -420,7 +185,7 @@ class SQLiteSessionStore:
             if row is None:
                 connection.execute(
                     f"INSERT INTO {self._metadata_table} (name, value) VALUES ('schema_version', ?)",
-                    (_SCHEMA_VERSION,),
+                    (SESSION_SCHEMA_VERSION,),
                 )
             else:
                 _check_schema_version(str(row[0]))
@@ -640,51 +405,165 @@ class SQLiteSessionStore:
         return int(row[0])
 
 
-def _validate_table_name(table_name: str) -> str:
-    if len(table_name) > 48 or re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", table_name) is None:
-        message = "snapshot table name must be an unqualified SQL identifier of at most 48 characters"
-        raise ValueError(message)
-    return table_name
+class SQLiteScopedStore:
+    """Persist scoped values in SQLite using sqlite3 outside the event loop.
 
+    Operations open their own connections and create the schema lazily. Hosts sharing
+    one file need synchronized wall clocks for expiry. Supply a stable scope_encoder
+    when scopes need a persistent format beyond the default type-based encoding.
+    """
 
-def _validate_key(key: str) -> None:
-    if not key:
-        message = "durable session key must not be empty"
-        raise ValueError(message)
+    def __init__(
+        self,
+        path: str | PathLike[str],
+        *,
+        table_name: str = SCOPED_TABLE,
+        clock: Callable[[], float] = time.time,
+        scope_encoder: Callable[[Hashable], str] | None = None,
+    ) -> None:
+        self.path = Path(path)
+        self.table_name = _validate_table_name(table_name)
+        self._metadata_table = f"{self.table_name}_metadata"
+        self._clock = clock
+        self._scope_encoder = scope_encoder
+        self._initialized = False
+        self._initialize_lock = asyncio.Lock()
 
+    async def get[S: Hashable, V](self, slot: Slot[S, V], scope: S, *, touch: bool = False) -> V | None:
+        scope_key = _encode_scope(scope, self._scope_encoder)
+        await self._initialize()
+        stored = await asyncio.to_thread(self._get, slot.name, scope_key, touch)
+        return None if stored is None else _decode(slot, stored)
 
-def _validate_scope(scope: str) -> None:
-    if not scope:
-        message = "durable session scope must not be empty"
-        raise ValueError(message)
+    async def put[S: Hashable, V](
+        self,
+        slot: Slot[S, V],
+        scope: S,
+        value: V,
+        *,
+        ttl: timedelta | None = None,
+    ) -> None:
+        scope_key = _encode_scope(scope, self._scope_encoder)
+        payload = slot.codec.encode(value)
+        if not isinstance(payload, str):
+            msg = "slot codec encode() must return a string"
+            raise TypeError(msg)
+        ttl_seconds = _effective_ttl(slot, ttl)
+        await self._initialize()
+        # An interrupted thread must finish before a later snapshot can overwrite it.
+        await anyio.to_thread.run_sync(self._put, slot.name, scope_key, payload, slot.version, ttl_seconds)
 
+    async def delete[S: Hashable, V](self, slot: Slot[S, V], scope: S) -> bool:
+        scope_key = _encode_scope(scope, self._scope_encoder)
+        await self._initialize()
+        return await asyncio.to_thread(self._drop, slot.name, scope_key)
 
-def _validate_owner(owner: str) -> None:
-    if not owner:
-        message = "durable session owner must not be empty"
-        raise ValueError(message)
+    async def purge(self) -> int:
+        await self._initialize()
+        return await asyncio.to_thread(self._purge_expired)
 
+    async def _initialize(self) -> None:
+        if self._initialized:
+            return
+        async with self._initialize_lock:
+            if not self._initialized:
+                await asyncio.to_thread(self._open)
+                self._initialized = True
 
-def _validate_lease_seconds(lease_seconds: float) -> None:
-    if not math.isfinite(lease_seconds) or lease_seconds <= 0:
-        message = "durable session lease must be a finite positive duration"
-        raise ValueError(message)
+    def _connect(self) -> sqlite3.Connection:
+        connection = sqlite3.connect(self.path, timeout=30)
+        connection.execute("PRAGMA journal_mode = WAL")
+        return connection
 
+    def _open(self) -> None:
+        with closing(self._connect()) as connection, connection:
+            connection.execute("BEGIN IMMEDIATE")
+            connection.execute(
+                f"""
+                CREATE TABLE IF NOT EXISTS {self.table_name} (
+                    slot_name TEXT NOT NULL,
+                    scope_key TEXT NOT NULL,
+                    payload TEXT NOT NULL,
+                    version INTEGER NOT NULL,
+                    ttl_seconds REAL,
+                    expires_at REAL,
+                    PRIMARY KEY (slot_name, scope_key),
+                    CHECK (version > 0),
+                    CHECK (ttl_seconds IS NULL OR ttl_seconds > 0),
+                    CHECK ((ttl_seconds IS NULL AND expires_at IS NULL) OR
+                          (ttl_seconds IS NOT NULL AND expires_at IS NOT NULL))
+                )
+                """
+            )
+            connection.execute(
+                f"CREATE TABLE IF NOT EXISTS {self._metadata_table} (name TEXT PRIMARY KEY, value INTEGER NOT NULL)"
+            )
+            row = connection.execute(
+                f"SELECT value FROM {self._metadata_table} WHERE name = 'schema_version'"
+            ).fetchone()
+            if row is None:
+                connection.execute(
+                    f"INSERT INTO {self._metadata_table} (name, value) VALUES ('schema_version', ?)",
+                    (SCOPED_SCHEMA_VERSION,),
+                )
+            elif int(row[0]) != SCOPED_SCHEMA_VERSION:
+                msg = f"scoped store schema {row[0]} does not match supported schema {SCOPED_SCHEMA_VERSION}"
+                raise RuntimeError(msg)
 
-def _validate_victims(victims: tuple[str, ...]) -> None:
-    if len(victims) != len(set(victims)):
-        message = "durable session retirement victims must be unique"
-        raise ValueError(message)
-    for victim in victims:
-        _validate_key(victim)
+    def _get(self, slot_name: str, scope_key: str, touch: bool) -> _StoredValue | None:
+        with closing(self._connect()) as connection:
+            if touch:
+                connection.execute("BEGIN IMMEDIATE")
+            row = connection.execute(
+                f"""
+                SELECT payload, version, ttl_seconds, expires_at
+                FROM {self.table_name}
+                WHERE slot_name = ? AND scope_key = ?
+                  AND (expires_at IS NULL OR expires_at > ?)
+                """,
+                (slot_name, scope_key, self._clock()),
+            ).fetchone()
+            if row is None:
+                return None
+            expires_at = None if row[3] is None else float(row[3])
+            if touch and row[2] is not None:
+                expires_at = self._clock() + float(row[2])
+                connection.execute(
+                    f"UPDATE {self.table_name} SET expires_at = ? WHERE slot_name = ? AND scope_key = ?",
+                    (expires_at, slot_name, scope_key),
+                )
+                connection.commit()
+        return _StoredValue(str(row[0]), int(row[1]), None if row[2] is None else float(row[2]), expires_at)
 
+    def _put(self, slot_name: str, scope_key: str, payload: str, version: int, ttl_seconds: float | None) -> None:
+        expires_at = None if ttl_seconds is None else self._clock() + ttl_seconds
+        with closing(self._connect()) as connection, connection:
+            connection.execute(
+                f"""
+                INSERT INTO {self.table_name}
+                    (slot_name, scope_key, payload, version, ttl_seconds, expires_at)
+                VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT(slot_name, scope_key) DO UPDATE SET
+                    payload = excluded.payload,
+                    version = excluded.version,
+                    ttl_seconds = excluded.ttl_seconds,
+                    expires_at = excluded.expires_at
+                """,
+                (slot_name, scope_key, payload, version, ttl_seconds, expires_at),
+            )
 
-def _check_schema_version(raw: str) -> None:
-    try:
-        version = int(raw)
-    except ValueError as error:
-        message = "session store schema version is malformed"
-        raise RuntimeError(message) from error
-    if version != _SCHEMA_VERSION:
-        message = f"session store schema {version} does not match supported version {_SCHEMA_VERSION}"
-        raise RuntimeError(message)
+    def _drop(self, slot_name: str, scope_key: str) -> bool:
+        with closing(self._connect()) as connection, connection:
+            cursor = connection.execute(
+                f"DELETE FROM {self.table_name} WHERE slot_name = ? AND scope_key = ?",
+                (slot_name, scope_key),
+            )
+        return cursor.rowcount == 1
+
+    def _purge_expired(self) -> int:
+        with closing(self._connect()) as connection, connection:
+            cursor = connection.execute(
+                f"DELETE FROM {self.table_name} WHERE expires_at IS NOT NULL AND expires_at <= ?",
+                (self._clock(),),
+            )
+        return cursor.rowcount

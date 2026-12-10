@@ -1,55 +1,32 @@
-"""Optional asyncpg adapters: the fenced durable-session store and the topic bridge."""
+"""PostgreSQL session and scoped stores."""
 
 import asyncio
-import logging
-import uuid
-from collections.abc import Awaitable, Callable
-from contextlib import suppress
-from dataclasses import dataclass
-from typing import TYPE_CHECKING, Protocol
+from collections.abc import Callable, Hashable
+from datetime import timedelta
 
-import anyio
-
-from squid_reactivity.topics import BusAddress, DelimitedTopicCodec, TopicBus, TopicCodec, TopicName
-from squid_storage.stores import (
-    _SCHEMA_VERSION,
+from squid_storage.backends._asyncpg import Connection, Pool, Record
+from squid_storage.backends._sql import (
+    SCOPED_SCHEMA_VERSION,
+    SCOPED_TABLE,
+    SESSION_SCHEMA_VERSION,
+    SESSION_TABLE,
+    _check_schema_version,
+    _decode,
+    _encode_scope,
+    _StoredValue,
+    _validate_table_name,
+)
+from squid_storage.scoped import Slot, _effective_ttl
+from squid_storage.sessions import (
     AdmissionToken,
     ClaimToken,
     SessionRecord,
-    _check_schema_version,
     _validate_key,
     _validate_lease_seconds,
     _validate_owner,
     _validate_scope,
-    _validate_table_name,
     _validate_victims,
 )
-
-if TYPE_CHECKING:
-    from asyncpg import Connection, Pool, Record
-else:
-    try:
-        from asyncpg import Connection, Pool, Record
-    except ModuleNotFoundError:
-        Connection = Pool = Record = object
-
-
-logger = logging.getLogger(__name__)
-
-
-class _NotifyConnection(Protocol):
-    """The small asyncpg connection surface needed for transactional notifications."""
-
-    async def execute(self, query: str, *args: object) -> object: ...
-
-
-_DEFAULT_TABLE_NAME = "squid_sessions"
-_DEFAULT_TOPIC_CHANNEL = "squid_topics"
-_ORIGIN_SEPARATOR = ":"
-_NORMAL_DELIVERY = "normal"
-_TRANSACTION_DELIVERY = "transaction"
-_MAX_NOTIFY_PAYLOAD = 8000
-"""Exclusive upper bound for the complete encoded NOTIFY payload, in bytes."""
 
 
 class PostgresSessionStore:
@@ -67,7 +44,7 @@ class PostgresSessionStore:
             the same prefix.
     """
 
-    def __init__(self, pool: Pool, *, table_name: str = _DEFAULT_TABLE_NAME) -> None:
+    def __init__(self, pool: Pool, *, table_name: str = SESSION_TABLE) -> None:
         self.pool = pool
         self.table_name = _validate_table_name(table_name)
         self._metadata_table = f"{self.table_name}_metadata"
@@ -384,7 +361,7 @@ class PostgresSessionStore:
                 if raw_version is None:
                     await connection.execute(
                         f"INSERT INTO {self._metadata_table} (name, value) VALUES ('schema_version', $1)",
-                        _SCHEMA_VERSION,
+                        SESSION_SCHEMA_VERSION,
                     )
                 else:
                     _check_schema_version(str(raw_version))
@@ -400,245 +377,159 @@ def _stored_record(row: Record) -> SessionRecord:
     )
 
 
-@dataclass(frozen=True, slots=True)
-class TopicBridgeSnapshot:
-    """Diagnostic counters for this bridge instance.
+class PostgresScopedStore:
+    """Persist scoped values with PostgreSQL-owned expiry deadlines.
 
-    Notified counts successful pg_notify calls, including calls in transactions that
-    may later roll back; it does not confirm delivery to another process.
-    """
-
-    origin: str
-    channel: str
-    published: int
-    local_only: int
-    notified: int
-    undelivered: int
-    received: int
-    ignored: int
-    undecodable: int
-
-
-class PostgresTopicBridge:
-    """Carry topic addresses between processes over PostgreSQL LISTEN/NOTIFY.
-
-    Hosts publish through the bridge to reach other processes; publishing directly on
-    the local bus stays local. Incoming notifications publish on that bus without
-    being sent out again, so peers do not echo one another indefinitely.
-    Payloads identify topics, not application state; subscribers re-read their source
-    of truth. Delivery is best effort: queue overflow, send failure, or disconnected
-    listeners can lose notifications, so consumers need another way to resynchronize.
-
-    Args:
-        pool: Caller-owned asyncpg pool. The listener reserves one connection while
-            connected; sending requires another available connection.
-        bus: Local bus receiving this host's publishes and accepted notifications.
-        codec: TopicName address encoding, defaulting to kind:key. Cell addresses stay local.
-        channel: PostgreSQL channel shared by the participating processes.
-        on_resync: Awaited after LISTEN succeeds on each connection, before the listener
-            is marked ready, to refresh state after potentially missed notifications.
-        reconnect_seconds: Delay before rebuilding a lost listener connection.
-        queue_size: Maximum outbound notifications queued while the sender is busy or stopped.
-        origin: Identity used to suppress echoes of immediate local publishes. Transactional
-            publishes keep their own echo so local delivery also waits for commit.
-            Defaults to a fresh UUID; use a distinct identity for each bridge.
+    The caller owns the asyncpg pool; the store creates its tables lazily. Scope keys
+    use the same encoding rules as SQLiteScopedStore.
     """
 
     def __init__(
         self,
         pool: Pool,
-        bus: TopicBus,
-        codec: TopicCodec | None = None,
         *,
-        channel: str = _DEFAULT_TOPIC_CHANNEL,
-        on_resync: Callable[[], Awaitable[None]] | None = None,
-        reconnect_seconds: float = 5.0,
-        queue_size: int = 1024,
-        origin: str | None = None,
+        table_name: str = SCOPED_TABLE,
+        scope_encoder: Callable[[Hashable], str] | None = None,
     ) -> None:
-        if not channel:
-            message = "topic bridge channel must be a non-empty name"
-            raise ValueError(message)
-        if queue_size < 1:
-            message = "topic bridge queue size must be at least one"
-            raise ValueError(message)
-        if origin is not None and _ORIGIN_SEPARATOR in origin:
-            message = f"topic bridge origin cannot contain {_ORIGIN_SEPARATOR!r}"
-            raise ValueError(message)
         self.pool = pool
-        self.bus = bus
-        self.codec: TopicCodec = DelimitedTopicCodec() if codec is None else codec
-        self.channel = channel
-        self.on_resync = on_resync
-        self.reconnect_seconds = reconnect_seconds
-        self.origin = origin or uuid.uuid4().hex
-        self._queue: asyncio.Queue[str] = asyncio.Queue(maxsize=queue_size)
-        self._pending: set[str] = set()
-        self._listener_ready = asyncio.Event()
-        self._running = False
-        self._published = 0
-        self._local_only = 0
-        self._notified = 0
-        self._undelivered = 0
-        self._received = 0
-        self._ignored = 0
-        self._undecodable = 0
+        self.table_name = _validate_table_name(table_name)
+        self._metadata_table = f"{self.table_name}_metadata"
+        self._scope_encoder = scope_encoder
+        self._initialized = False
+        self._initialize_lock = asyncio.Lock()
 
-    def publish(self, *addresses: BusAddress) -> None:
-        """Publish locally now and queue encodable topics for best-effort remote delivery.
+    async def get[S: Hashable, V](self, slot: Slot[S, V], scope: S, *, touch: bool = False) -> V | None:
+        scope_key = _encode_scope(scope, self._scope_encoder)
+        await self._initialize()
+        async with self.pool.acquire() as connection, connection.transaction():
+            row = await connection.fetchrow(
+                f"""
+                    SELECT payload, version, ttl_seconds, expires_at
+                    FROM {self.table_name}
+                    WHERE slot_name = $1 AND scope_key = $2
+                      AND (expires_at IS NULL OR expires_at > clock_timestamp())
+                    {"FOR UPDATE" if touch else ""}
+                    """,
+                slot.name,
+                scope_key,
+            )
+            if row is None:
+                return None
+            ttl_seconds = row["ttl_seconds"]
+            if touch and ttl_seconds is not None:
+                await connection.execute(
+                    f"""
+                        UPDATE {self.table_name}
+                        SET expires_at = clock_timestamp() + ($3 * INTERVAL '1 second')
+                        WHERE slot_name = $1 AND scope_key = $2
+                        """,
+                    slot.name,
+                    scope_key,
+                    float(ttl_seconds),
+                )
+            stored = _StoredValue(
+                str(row["payload"]),
+                int(row["version"]),
+                None if ttl_seconds is None else float(ttl_seconds),
+                None,
+            )
+        return _decode(slot, stored)
 
-        Identical payloads coalesce while queued; a full queue drops the remote notification.
-        Queued notifications wait for run if the sender is stopped. Sending uses the bridge's
-        connection and is not ordered with an uncommitted application write; use publish_in
-        when delivery must wait for that transaction.
-        """
-        self.bus.publish(*addresses)
-        for address in addresses:
-            self._published += 1
-            # A `CellAddress` names a live object, so it has no wire form to look for.
-            payload = self._wire_payload(address, _NORMAL_DELIVERY) if isinstance(address, TopicName) else None
-            if payload is None:
-                self._local_only += 1
-                continue
-            if payload in self._pending:
-                continue
-            try:
-                self._queue.put_nowait(payload)
-            except asyncio.QueueFull:
-                self._undelivered += 1
-                logger.warning("topic bridge outbound queue is full; dropped a notification for %r", address)
-                continue
-            self._pending.add(payload)
+    async def put[S: Hashable, V](
+        self,
+        slot: Slot[S, V],
+        scope: S,
+        value: V,
+        *,
+        ttl: timedelta | None = None,
+    ) -> None:
+        scope_key = _encode_scope(scope, self._scope_encoder)
+        payload = slot.codec.encode(value)
+        if not isinstance(payload, str):
+            msg = "slot codec encode() must return a string"
+            raise TypeError(msg)
+        ttl_seconds = _effective_ttl(slot, ttl)
+        await self._initialize()
+        async with self.pool.acquire() as connection, connection.transaction():
+            await connection.execute(
+                f"""
+                INSERT INTO {self.table_name}
+                    (slot_name, scope_key, payload, version, ttl_seconds, expires_at)
+                VALUES (
+                    $1, $2, $3, $4, $5,
+                    CASE WHEN $5::double precision IS NULL THEN NULL
+                         ELSE clock_timestamp() + ($5 * INTERVAL '1 second') END
+                )
+                ON CONFLICT(slot_name, scope_key) DO UPDATE SET
+                    payload = excluded.payload,
+                    version = excluded.version,
+                    ttl_seconds = excluded.ttl_seconds,
+                    expires_at = excluded.expires_at
+                """,
+                slot.name,
+                scope_key,
+                payload,
+                slot.version,
+                ttl_seconds,
+            )
 
-    async def publish_in(self, connection: _NotifyConnection, topic: TopicName) -> None:
-        """Notify through the supplied connection, delivering locally through the listener too.
+    async def delete[S: Hashable, V](self, slot: Slot[S, V], scope: S) -> bool:
+        scope_key = _encode_scope(scope, self._scope_encoder)
+        await self._initialize()
+        async with self.pool.acquire() as connection, connection.transaction():
+            result = await connection.execute(
+                f"DELETE FROM {self.table_name} WHERE slot_name = $1 AND scope_key = $2",
+                slot.name,
+                scope_key,
+            )
+        return result.endswith("1")
 
-        Wait for the running listener to be ready, then call pg_notify on the supplied
-        connection. With an active transaction, delivery waits for commit and rollback
-        suppresses it. Without one, the statement commits immediately. This method neither
-        starts nor commits the caller's transaction.
-
-        Raises:
-            RuntimeError: If the bridge is not running.
-            ValueError: If the topic cannot be encoded within the NOTIFY payload limit.
-        """
-        payload = self._wire_payload(topic, _TRANSACTION_DELIVERY)
-        if payload is None:
-            message = f"topic {topic!r} cannot be carried over PostgreSQL NOTIFY"
-            raise ValueError(message)
-        if not self._running:
-            message = "topic bridge must be running before publish_in()"
-            raise RuntimeError(message)
-        await self._listener_ready.wait()
-        if not self._running:
-            message = "topic bridge stopped before publish_in() could notify"
-            raise RuntimeError(message)
-        await connection.execute("SELECT pg_notify($1, $2)", self.channel, payload)
-        self._notified += 1
-
-    def _wire_payload(self, topic: TopicName, delivery: str) -> str | None:
-        """Return a tagged wire payload, or `None` when the topic cannot be carried."""
-        encoded = self.codec.encode(topic)
-        if encoded is None:
-            return None
-        payload = f"{self.origin}{_ORIGIN_SEPARATOR}{delivery}{_ORIGIN_SEPARATOR}{encoded}"
-        if len(payload.encode()) >= _MAX_NOTIFY_PAYLOAD:
-            logger.warning("topic bridge payload for %r exceeds the %d byte NOTIFY limit", topic, _MAX_NOTIFY_PAYLOAD)
-            return None
-        return payload
-
-    async def run(self) -> None:
-        """Own the listener and sender until the host cancels this coroutine.
-
-        Even a publishing-only host must run the sender. Cancellation does not guarantee
-        that queued notifications have been sent and does not close the caller's pool.
-        """
-        if self._running:
-            message = "topic bridge is already running"
-            raise RuntimeError(message)
-        self._running = True
+    async def purge(self) -> int:
+        await self._initialize()
+        async with self.pool.acquire() as connection, connection.transaction():
+            result = await connection.execute(
+                f"DELETE FROM {self.table_name} WHERE expires_at IS NOT NULL AND expires_at <= clock_timestamp()"
+            )
         try:
-            async with anyio.create_task_group() as tasks:
-                tasks.start_soon(self._listen)
-                tasks.start_soon(self._send)
-        finally:
-            self._listener_ready.clear()
-            self._running = False
+            return int(result.rsplit(" ", 1)[-1])
+        except TypeError, ValueError:
+            return 0
 
-    def snapshot(self) -> TopicBridgeSnapshot:
-        """Return outbound, inbound, and rejection counters for this process."""
-        return TopicBridgeSnapshot(
-            origin=self.origin,
-            channel=self.channel,
-            published=self._published,
-            local_only=self._local_only,
-            notified=self._notified,
-            undelivered=self._undelivered,
-            received=self._received,
-            ignored=self._ignored,
-            undecodable=self._undecodable,
-        )
-
-    async def _listen(self) -> None:
-        while True:
-            try:
-                async with self.pool.acquire() as connection:
-                    disconnected = asyncio.Event()
-                    await connection.add_listener(self.channel, self._notified_by)
-                    try:
-                        # After LISTEN, never before: a resync that ran first would leave
-                        # the window it exists to close still open.
-                        connection.add_termination_listener(lambda _connection, event=disconnected: event.set())
-                        if self.on_resync is not None:
-                            await self.on_resync()
-                        self._listener_ready.set()
-                        await disconnected.wait()
-                        self._listener_ready.clear()
-                        logger.warning("topic bridge listener on %r disconnected; reconnecting", self.channel)
-                    finally:
-                        self._listener_ready.clear()
-                        # The pool resets a released connection anyway, but asyncpg warns
-                        # about the listener it still holds. Shielded so shutdown -- the
-                        # usual reason for landing here -- still unsubscribes.
-                        with anyio.move_on_after(1.0, shield=True), suppress(Exception):
-                            await connection.remove_listener(self.channel, self._notified_by)
-            except Exception:
-                logger.exception("topic bridge listener on %r failed; reconnecting", self.channel)
-            await anyio.sleep(self.reconnect_seconds)
-
-    async def _send(self) -> None:
-        while True:
-            payload = await self._queue.get()
-            self._pending.discard(payload)
-            try:
-                await self.pool.execute("SELECT pg_notify($1, $2)", self.channel, payload)
-            except Exception:
-                self._undelivered += 1
-                logger.exception("topic bridge could not notify %r", self.channel)
-            else:
-                self._notified += 1
-            finally:
-                self._queue.task_done()
-
-    def _notified_by(self, _connection: object, _process_id: int, _channel: str, payload: str) -> None:
-        """Republish an accepted notification on the local event loop, including transaction echoes."""
-        origin, separator, remainder = payload.partition(_ORIGIN_SEPARATOR)
-        if not separator:
-            self._undecodable += 1
-            logger.warning("topic bridge received an unattributed payload on %r", self.channel)
+    async def _initialize(self) -> None:
+        if self._initialized:
             return
-        delivery, separator, encoded = remainder.partition(_ORIGIN_SEPARATOR)
-        if not separator or delivery not in {_NORMAL_DELIVERY, _TRANSACTION_DELIVERY}:
-            self._undecodable += 1
-            logger.debug("topic bridge received an unknown delivery mode from %s", origin)
-            return
-        if origin == self.origin and delivery == _NORMAL_DELIVERY:
-            self._ignored += 1
-            return
-        topic = self.codec.decode(encoded)
-        if topic is None:
-            self._undecodable += 1
-            logger.debug("topic bridge could not decode %r from %s", encoded, origin)
-            return
-        self._received += 1
-        self.bus.publish(topic)
+        async with self._initialize_lock:
+            if self._initialized:
+                return
+            async with self.pool.acquire() as connection, connection.transaction():
+                await connection.execute("SELECT pg_advisory_xact_lock(hashtext($1))", self.table_name)
+                await connection.execute(
+                    f"""
+                    CREATE TABLE IF NOT EXISTS {self.table_name} (
+                        slot_name TEXT NOT NULL,
+                        scope_key TEXT NOT NULL,
+                        payload TEXT NOT NULL,
+                        version INTEGER NOT NULL CHECK (version > 0),
+                        ttl_seconds DOUBLE PRECISION,
+                        expires_at TIMESTAMPTZ,
+                        PRIMARY KEY (slot_name, scope_key),
+                        CHECK ((ttl_seconds IS NULL AND expires_at IS NULL) OR
+                              (ttl_seconds IS NOT NULL AND expires_at IS NOT NULL))
+                    )
+                    """
+                )
+                await connection.execute(
+                    f"CREATE TABLE IF NOT EXISTS {self._metadata_table} (name TEXT PRIMARY KEY, value INTEGER NOT NULL)"
+                )
+                row = await connection.fetchrow(
+                    f"SELECT value FROM {self._metadata_table} WHERE name = 'schema_version'"
+                )
+                if row is None:
+                    await connection.execute(
+                        f"INSERT INTO {self._metadata_table} (name, value) VALUES ('schema_version', $1)",
+                        SCOPED_SCHEMA_VERSION,
+                    )
+                elif int(row["value"]) != SCOPED_SCHEMA_VERSION:
+                    msg = f"scoped store schema {row['value']} does not match supported schema {SCOPED_SCHEMA_VERSION}"
+                    raise RuntimeError(msg)
+            self._initialized = True
