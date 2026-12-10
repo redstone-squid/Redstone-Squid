@@ -1422,25 +1422,28 @@ bot-submission-ui-views-reload-latest = Reload latest
 # squid/bot/submission/ui/build_edit.py:440
 bot-submission-ui-views-review-changes = Review changes
 
-# squid/bot/tags_view.py:260
+# squid/bot/tags_view.py:279
 bot-tags-view-add-restriction-alias = Add restriction alias
 
-# squid/bot/tags_view.py:395
+# squid/bot/tags_view.py:486
 bot-tags-view-approve = Approve
 
-# squid/bot/tags_view.py:397
+# squid/bot/tags_view.py:488
 bot-tags-view-archive = Archive
 
-# squid/bot/tags_view.py:335
+# squid/bot/tags_view.py:403
 bot-tags-view-cancel = Cancel
 
-# squid/bot/tags_view.py:161
+# squid/bot/tags_view.py:178
 bot-tags-view-catalogue = Catalogue
 
-# squid/bot/tags_view.py:334
+# squid/bot/tags_view.py:321
+bot-tags-view-choose-official-tag = Choose the official tag
+
+# squid/bot/tags_view.py:402
 bot-tags-view-confirm = Confirm
 
-# squid/bot/tags_view.py:183
+# squid/bot/tags_view.py:202
 bot-tags-view-confirm-action =
     { $action ->
         [approve] Approve **{ $tag_name }**?
@@ -1448,22 +1451,34 @@ bot-tags-view-confirm-action =
        *[archive] Archive **{ $tag_name }**?
     }
 
-# squid/bot/tags_view.py:191
+# squid/bot/tags_view.py:323
+bot-tags-view-confirm-mapping = Map { $count } builds to this tag
+
+# squid/bot/tags_view.py:210
 bot-tags-view-confirm-tag-moderation = Confirm tag moderation
 
-# squid/bot/tags_view.py:404
+# squid/bot/tags_view.py:495
 bot-tags-view-display-name = Display name
 
-# squid/bot/tags_view.py:385
+# squid/bot/tags_view.py:476
 bot-tags-view-id = ID
 
-# squid/bot/tags_view.py:386
+# squid/bot/tags_view.py:477
 bot-tags-view-kind = Kind
 
-# squid/bot/tags_view.py:196
+# squid/bot/tags_view.py:215
 bot-tags-view-loading-tags = Loading tags.
 
-# squid/bot/tags_view.py:369
+# squid/bot/tags_view.py:307
+bot-tags-view-map-unofficial = Map to official tag…
+
+# squid/bot/tags_view.py:341
+bot-tags-view-mapped = Mapped **{ $name }** to **{ $tag_name }** on { $mapped } builds.
+
+# squid/bot/tags_view.py:335
+bot-tags-view-mapped-partly = Mapped **{ $name }** to **{ $tag_name }** on { $mapped } builds. { $failed } could not take the tag, such as an edition conflict: { $builds }
+
+# squid/bot/tags_view.py:437
 bot-tags-view-moderated =
     { $action ->
         [approve] Approved **{ $tag_name }**.
@@ -1471,55 +1486,78 @@ bot-tags-view-moderated =
        *[archive] Archived **{ $tag_name }**.
     }
 
-# squid/bot/tags_view.py:164
+# squid/bot/tags_view.py:181
 bot-tags-view-moderation = Moderation
 
-# squid/bot/tags_view.py:265
+# squid/bot/tags_view.py:284
 bot-tags-view-new-alias = New alias
 
-# squid/bot/tags_view.py:132
+# squid/bot/tags_view.py:136
 bot-tags-view-no-public-build-tags-are-available = No public build tags are available.
 
-# squid/bot/tags_view.py:162
+# squid/bot/tags_view.py:179
 bot-tags-view-propose = Propose
 
-# squid/bot/tags_view.py:402
+# squid/bot/tags_view.py:493
 bot-tags-view-propose-showcase-tag = Propose showcase tag
 
-# squid/bot/tags_view.py:224
+# squid/bot/tags_view.py:243
 bot-tags-view-propose-tag = Propose tag
 
-# squid/bot/tags_view.py:131
+# squid/bot/tags_view.py:135
 bot-tags-view-published-build-tags = Published build tags
 
-# squid/bot/tags_view.py:389
+# squid/bot/tags_view.py:480
 bot-tags-view-query-field = Query field
 
-# squid/bot/tags_view.py:422
+# squid/bot/tags_view.py:513
 bot-tags-view-query-field-help = Used in search expressions. Leave empty to derive it from the name.
 
-# squid/bot/tags_view.py:421
+# squid/bot/tags_view.py:512
 bot-tags-view-query-field-override = Advanced: query field
 
-# squid/bot/tags_view.py:396
+# squid/bot/tags_view.py:487
 bot-tags-view-reject = Reject
 
-# squid/bot/tags_view.py:297
+# squid/bot/tags_view.py:365
 bot-tags-view-restriction-alias-added = Restriction alias added.
 
-# squid/bot/tags_view.py:167
+# squid/bot/tags_view.py:186
 bot-tags-view-restriction-aliases = Restriction aliases
 
-# squid/bot/tags_view.py:320
+# squid/bot/tags_view.py:388
 bot-tags-view-tag-is-awaiting-staff-approval = Tag #{ $tag_id } is awaiting staff approval.
 
-# squid/bot/tags_view.py:154
+# squid/bot/tags_view.py:158
 bot-tags-view-tag-proposals-awaiting-review = Tag proposals awaiting review
 
-# squid/bot/tags_view.py:388
+# squid/bot/tags_view.py:183
+bot-tags-view-unofficial = Unofficial names
+
+# squid/bot/tags_view.py:172
+bot-tags-view-unofficial-empty = Every build tag name matches an official tag.
+
+# squid/bot/tags_view.py:300
+bot-tags-view-unofficial-help = Map this name to an official tag to give its { $count } builds that tag instead. Each build gets an edit in its history.
+
+# squid/bot/tags_view.py:456
+bot-tags-view-unofficial-summary =
+    { $kind ->
+        [restriction] Restriction
+        [pattern] Pattern
+       *[showcase] Tag
+    } · { $count ->
+        [one] 1 build
+       *[other] { $count } builds
+    }
+
+# squid/bot/tags_view.py:171
+bot-tags-view-unofficial-title = Names that match no official tag
+
+# squid/bot/tags_view.py:479
 bot-tags-view-value = Value
 
-# squid/bot/tags_view.py:406
+# squid/bot/tags_view.py:497
 bot-tags-view-value-type = Value type
 
 # squid/bot/chrome.py:259
@@ -1654,7 +1692,7 @@ bot-version-tracking-added = Added { $version }.
 # squid/bot/catalogue/records.py:454, squid/bot/version_tracking_cog.py:171
 bot-version-tracking-bedrock = Bedrock
 
-# squid/bot/catalogue/records.py:450, squid/bot/tags_view.py:387, squid/bot/tags_view.py:412, squid/bot/version_tracking_cog.py:167, squid/bot/version_tracking_cog.py:65
+# squid/bot/catalogue/records.py:450, squid/bot/tags_view.py:478, squid/bot/tags_view.py:503, squid/bot/version_tracking_cog.py:167, squid/bot/version_tracking_cog.py:65
 bot-version-tracking-edition = Edition
 
 # squid/bot/catalogue/records.py:453, squid/bot/version_tracking_cog.py:170
@@ -2396,6 +2434,9 @@ builds-revision-conflict-action = Fetch the latest build, merge the changes, and
 
 # squid/core/builds/application/tags.py:48
 builds-tag-edition-conflict = Remove { $tags } or change the Minecraft edition before saving.
+
+# squid/core/builds/application/unofficial_tags.py:116
+builds-unofficial-tag-invalid = Choose an approved tag of the same kind.
 
 # squid/bot/submission/cog.py:164, squid/bot/submission/cog.py:85
 catalogue-command-private = Only show the results to you, using your title preference.
@@ -7451,16 +7492,16 @@ sync-claim-limit-between = claim limit must be between 1 and 100
 # squid/core/sync/application.py:95
 sync-max-attempts-positive = max_attempts must be positive
 
-# squid/bot/tags_view.py:302
+# squid/bot/tags_view.py:370
 tags-account-consent-required = A linked, consented account is required.
 
-# squid/bot/tags_view.py:295
+# squid/bot/tags_view.py:363
 tags-alias-already-exists = That alias is already on this restriction.
 
-# squid/bot/tags_view.py:414
+# squid/bot/tags_view.py:505
 tags-all-editions = All editions
 
-# squid/bot/tags_view.py:247, squid/bot/tags_view.py:279
+# squid/bot/tags_view.py:266, squid/bot/tags_view.py:347
 tags-choose-restriction = Choose restriction
 
 # squid/core/tags/domain/values.py:36
@@ -7478,22 +7519,22 @@ tags-expects-number-canonical = { $display_name } expects a number in its canoni
 # squid/core/tags/domain/values.py:56
 tags-expects-true-false = { $display_name } expects true or false.
 
-# squid/bot/tags_view.py:292
+# squid/bot/tags_view.py:360
 tags-history-alias = Add restriction alias
 
-# squid/bot/tags_view.py:317
+# squid/bot/tags_view.py:385
 tags-history-proposal = Propose showcase tag
 
-# squid/bot/tags_view.py:215
+# squid/bot/tags_view.py:234
 tags-link-account-instructions = Link and consent an account in `/account` before proposing tags.
 
 # squid/core/tags/application/services.py:118
 tags-names-start-letter = query names must start with a letter and contain only lowercase letters, digits, or underscores
 
-# squid/bot/tags_view.py:155
+# squid/bot/tags_view.py:159
 tags-no-proposals-awaiting-review = No tag proposals are awaiting review.
 
-# squid/bot/tags_view.py:332
+# squid/bot/tags_view.py:400
 tags-public-catalogue-warning = This changes the public tag catalogue and cannot be undone here.
 
 # squid/core/tags/domain/values.py:43
@@ -7505,10 +7546,10 @@ tags-tag-name-length = Tag names must contain between 1 and 80 characters.
 # squid/core/tags/errors.py:11
 tags-tag-not-found-title = Tag not found
 
-# squid/bot/tags_view.py:205
+# squid/bot/tags_view.py:224
 tags-workspace-heading = Tags
 
-# squid/bot/tags_view.py:200
+# squid/bot/tags_view.py:219
 tags-workspace-help = Browse the tag library and propose new tags. To tag one of your builds, open the build and choose **Edit**.
 
 # squid/bot/accounts/cog.py:66

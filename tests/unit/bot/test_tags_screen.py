@@ -9,6 +9,12 @@ from squid.bot.admin_cog import Admin
 from squid.bot.tags_view import TagsScreen
 from squid.core.actors import UserActor
 from squid.core.builds.application.restrictions import RestrictionService
+from squid.core.builds.application.unofficial_tags import (
+    MappingResult,
+    UnofficialKind,
+    UnofficialName,
+    UnofficialTagMapping,
+)
 from squid.core.edits.application import EditRunner
 from squid.core.edits.domain import (
     EditCommand,
@@ -23,6 +29,7 @@ from squid.core.permissions.domain.catalogue import (
     TAG_PROPOSAL_APPROVE,
     TAG_PROPOSAL_LIST,
 )
+from squid.core.suggestions.domain import Suggestion
 from squid.core.tags.application import TagService
 from squid.core.tags.application.edits import (
     ALIAS_EDIT,
@@ -36,7 +43,7 @@ from squid.core.tags.application.edits import (
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
 from squid.core.tags.models import TagDefinition
 from squid_reactivity import transaction
-from squid_ui.testing import RecordingResponder, labels, submit_event
+from squid_ui.testing import RecordingResponder, labels, press_event, submit_event
 from tests.support.acting import ActorBound
 from tests.support.discord import FakeClient
 from tests.support.edits import bound_revisions
@@ -136,6 +143,20 @@ class TagEditRecorder(ActorBound, EditRunner):
         )
 
 
+class FakeUnofficialTags(UnofficialTagMapping):
+    def __init__(self) -> None:
+        self.mapped: list[tuple[str, str, str]] = []
+
+    @override
+    async def names(self, *, limit: int = 100) -> Sequence[UnofficialName]:
+        return (UnofficialName("restriction", "Hand-wired", 3),)
+
+    @override
+    async def map(self, kind: UnofficialKind, name: str, tag_key: str) -> MappingResult:
+        self.mapped.append((kind, name, tag_key))
+        return MappingResult(mapped=(1, 2), failed=(3,))
+
+
 class FakeRestrictionService(RestrictionService):
     def __init__(self) -> None:
         self.aliases: list[tuple[str, str]] = []
@@ -168,13 +189,19 @@ def make_screen(
     account_id: int | None = 7,
     capabilities: frozenset[PermissionNode] = frozenset(),
     allowed: bool = True,
+    unofficial: FakeUnofficialTags | None = None,
 ) -> tuple[TagsScreen, FakeTagService, FakeRestrictionService]:
     tags = FakeTagService()
     restrictions = FakeRestrictionService()
     return (
         TagsScreen(
             FakeClient.serving(
-                bot_application(tags=tags, restrictions=restrictions, edits=TagEditRecorder(tags, restrictions))
+                bot_application(
+                    tags=tags,
+                    restrictions=restrictions,
+                    edits=TagEditRecorder(tags, restrictions),
+                    unofficial_tags=unofficial or FakeUnofficialTags(),
+                )
             ),
             AsyncMock(return_value=UserActor(account_id=account_id)),
             actor_account_id=account_id,
@@ -195,7 +222,21 @@ async def test_tags_use_browsers_and_capability_aware_tabs() -> None:
     assert screen._catalogue is not None
     assert screen._pending is not None
     assert screen._tabs is not None
-    assert {"Catalogue", "Propose", "Moderation", "Restriction aliases"} <= set(labels(screen._tabs.render()))
+    assert {"Catalogue", "Propose", "Moderation", "Unofficial names", "Restriction aliases"} <= set(
+        labels(screen._tabs.render())
+    )
+
+
+async def test_mapping_an_unofficial_name_reports_builds_that_could_not_take_the_tag() -> None:
+    unofficial = FakeUnofficialTags()
+    screen, _, _ = make_screen(capabilities=frozenset({TAG_PROPOSAL_APPROVE}), unofficial=unofficial)
+    await screen.on_load()
+    event = press_event(responder=RecordingResponder())
+
+    await screen._map_unofficial(UnofficialName("restriction", "Hand-wired", 3), event, Suggestion("wired", "Wired"))
+
+    assert unofficial.mapped == [("restriction", "Hand-wired", "wired")]
+    assert "#3" in notices(event)[0]
 
 
 async def test_proposal_refreshes_the_service_backed_browsers() -> None:

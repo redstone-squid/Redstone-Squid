@@ -4730,7 +4730,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/tags_view.py:260"
+      "squid/bot/tags_view.py:279"
     ]
   },
   "bot-tags-view-approve": {
@@ -4739,7 +4739,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/tags_view.py:395"
+      "squid/bot/tags_view.py:486"
     ]
   },
   "bot-tags-view-archive": {
@@ -4748,7 +4748,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/tags_view.py:397"
+      "squid/bot/tags_view.py:488"
     ]
   },
   "bot-tags-view-cancel": {
@@ -4757,7 +4757,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/tags_view.py:335"
+      "squid/bot/tags_view.py:403"
     ]
   },
   "bot-tags-view-catalogue": {
@@ -4766,7 +4766,16 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/tags_view.py:161"
+      "squid/bot/tags_view.py:178"
+    ]
+  },
+  "bot-tags-view-choose-official-tag": {
+    "fingerprint": "3bf75076e28d545f074e2e705f885e8ce558e590668994f5e45c4c86bdc92074",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/tags_view.py:321"
     ]
   },
   "bot-tags-view-confirm": {
@@ -4775,7 +4784,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/tags_view.py:334"
+      "squid/bot/tags_view.py:402"
     ]
   },
   "bot-tags-view-confirm-action": {
@@ -4795,7 +4804,22 @@
       }
     ],
     "locations": [
-      "squid/bot/tags_view.py:183"
+      "squid/bot/tags_view.py:202"
+    ]
+  },
+  "bot-tags-view-confirm-mapping": {
+    "fingerprint": "ed7fe7ace5bc7cef26b91664140fff89bd68385bbdf3e45e935b94eacfe909b2",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [
+      {
+        "name": "count",
+        "function": null,
+        "options": []
+      }
+    ],
+    "locations": [
+      "squid/bot/tags_view.py:323"
     ]
   },
   "bot-tags-view-confirm-tag-moderation": {
@@ -4804,7 +4828,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/tags_view.py:191"
+      "squid/bot/tags_view.py:210"
     ]
   },
   "bot-tags-view-display-name": {
@@ -4813,7 +4837,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/tags_view.py:404"
+      "squid/bot/tags_view.py:495"
     ]
   },
   "bot-tags-view-id": {
@@ -4822,7 +4846,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/tags_view.py:385"
+      "squid/bot/tags_view.py:476"
     ]
   },
   "bot-tags-view-kind": {
@@ -4831,7 +4855,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/tags_view.py:386"
+      "squid/bot/tags_view.py:477"
     ]
   },
   "bot-tags-view-loading-tags": {
@@ -4840,7 +4864,76 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/tags_view.py:196"
+      "squid/bot/tags_view.py:215"
+    ]
+  },
+  "bot-tags-view-map-unofficial": {
+    "fingerprint": "b79a3e74990846c993d486148060aa9f85917d2655b4d7c968c5a93b7c2263da",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/tags_view.py:307"
+    ]
+  },
+  "bot-tags-view-mapped": {
+    "fingerprint": "e66554dc32e06098c270e8c4e60ee51a7dbe379ac299cd81e070d0ea950c41b4",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [
+      {
+        "name": "name",
+        "function": null,
+        "options": []
+      },
+      {
+        "name": "tag_name",
+        "function": null,
+        "options": []
+      },
+      {
+        "name": "mapped",
+        "function": null,
+        "options": []
+      }
+    ],
+    "locations": [
+      "squid/bot/tags_view.py:341"
+    ]
+  },
+  "bot-tags-view-mapped-partly": {
+    "fingerprint": "a6066c71548b9627cdeddd01f04bfcd4fcf0c278935f7783c0363d45bcf8ba87",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [
+      {
+        "name": "name",
+        "function": null,
+        "options": []
+      },
+      {
+        "name": "tag_name",
+        "function": null,
+        "options": []
+      },
+      {
+        "name": "mapped",
+        "function": null,
+        "options": []
+      },
+      {
+        "name": "failed",
+        "function": null,
+        "options": []
+      },
+      {
+        "name": "builds",
+        "function": null,
+        "options": []
+      }
+    ],
+    "locations": [
+      "squid/bot/tags_view.py:335"
     ]
   },
   "bot-tags-view-moderated": {
@@ -4860,7 +4953,7 @@
       }
     ],
     "locations": [
-      "squid/bot/tags_view.py:369"
+      "squid/bot/tags_view.py:437"
     ]
   },
   "bot-tags-view-moderation": {
@@ -4869,7 +4962,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/tags_view.py:164"
+      "squid/bot/tags_view.py:181"
     ]
   },
   "bot-tags-view-new-alias": {
@@ -4878,7 +4971,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/tags_view.py:265"
+      "squid/bot/tags_view.py:284"
     ]
   },
   "bot-tags-view-no-public-build-tags-are-available": {
@@ -4887,7 +4980,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/tags_view.py:132"
+      "squid/bot/tags_view.py:136"
     ]
   },
   "bot-tags-view-propose": {
@@ -4896,7 +4989,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/tags_view.py:162"
+      "squid/bot/tags_view.py:179"
     ]
   },
   "bot-tags-view-propose-showcase-tag": {
@@ -4905,7 +4998,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/tags_view.py:402"
+      "squid/bot/tags_view.py:493"
     ]
   },
   "bot-tags-view-propose-tag": {
@@ -4914,7 +5007,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/tags_view.py:224"
+      "squid/bot/tags_view.py:243"
     ]
   },
   "bot-tags-view-published-build-tags": {
@@ -4923,7 +5016,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/tags_view.py:131"
+      "squid/bot/tags_view.py:135"
     ]
   },
   "bot-tags-view-query-field": {
@@ -4932,7 +5025,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/tags_view.py:389"
+      "squid/bot/tags_view.py:480"
     ]
   },
   "bot-tags-view-query-field-help": {
@@ -4941,7 +5034,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/tags_view.py:422"
+      "squid/bot/tags_view.py:513"
     ]
   },
   "bot-tags-view-query-field-override": {
@@ -4950,7 +5043,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/tags_view.py:421"
+      "squid/bot/tags_view.py:512"
     ]
   },
   "bot-tags-view-reject": {
@@ -4959,7 +5052,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/tags_view.py:396"
+      "squid/bot/tags_view.py:487"
     ]
   },
   "bot-tags-view-restriction-alias-added": {
@@ -4968,7 +5061,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/tags_view.py:297"
+      "squid/bot/tags_view.py:365"
     ]
   },
   "bot-tags-view-restriction-aliases": {
@@ -4977,7 +5070,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/tags_view.py:167"
+      "squid/bot/tags_view.py:186"
     ]
   },
   "bot-tags-view-tag-is-awaiting-staff-approval": {
@@ -4992,7 +5085,7 @@
       }
     ],
     "locations": [
-      "squid/bot/tags_view.py:320"
+      "squid/bot/tags_view.py:388"
     ]
   },
   "bot-tags-view-tag-proposals-awaiting-review": {
@@ -5001,7 +5094,69 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/tags_view.py:154"
+      "squid/bot/tags_view.py:158"
+    ]
+  },
+  "bot-tags-view-unofficial": {
+    "fingerprint": "8cdb5957ce8a079131b45816d69c2e41af6e23dbd969b75c6e995659427153ca",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/tags_view.py:183"
+    ]
+  },
+  "bot-tags-view-unofficial-empty": {
+    "fingerprint": "cbf91e99db421644b451c2c6c5e87122400b96497e2b46fa68880bf0292ed0d6",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/tags_view.py:172"
+    ]
+  },
+  "bot-tags-view-unofficial-help": {
+    "fingerprint": "d1bf66ae9f1464ccf93adf890f4c58199f94017db0debdd5e628ccacf8bf9768",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [
+      {
+        "name": "count",
+        "function": null,
+        "options": []
+      }
+    ],
+    "locations": [
+      "squid/bot/tags_view.py:300"
+    ]
+  },
+  "bot-tags-view-unofficial-summary": {
+    "fingerprint": "ded9f732a06c5c97cba7052a0071b3c615677fc3ab686f2ffd9d89a18cf8199c",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [
+      {
+        "name": "kind",
+        "function": null,
+        "options": []
+      },
+      {
+        "name": "count",
+        "function": null,
+        "options": []
+      }
+    ],
+    "locations": [
+      "squid/bot/tags_view.py:456"
+    ]
+  },
+  "bot-tags-view-unofficial-title": {
+    "fingerprint": "722cadd0afd97682c9a7fdd529e7525b5d0f02de54e64d34db5b076d85ca6a50",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/tags_view.py:171"
     ]
   },
   "bot-tags-view-value": {
@@ -5010,7 +5165,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/tags_view.py:388"
+      "squid/bot/tags_view.py:479"
     ]
   },
   "bot-tags-view-value-type": {
@@ -5019,7 +5174,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/tags_view.py:406"
+      "squid/bot/tags_view.py:497"
     ]
   },
   "bot-ui-add": {
@@ -5478,8 +5633,8 @@
     "arguments": [],
     "locations": [
       "squid/bot/catalogue/records.py:450",
-      "squid/bot/tags_view.py:387",
-      "squid/bot/tags_view.py:412",
+      "squid/bot/tags_view.py:478",
+      "squid/bot/tags_view.py:503",
       "squid/bot/version_tracking_cog.py:167",
       "squid/bot/version_tracking_cog.py:65"
     ]
@@ -7889,6 +8044,15 @@
     ],
     "locations": [
       "squid/core/builds/application/tags.py:48"
+    ]
+  },
+  "builds-unofficial-tag-invalid": {
+    "fingerprint": "101e751fd8998070f25c456dc5562f6545f7c7dc95a1adff8179e4f59c640e65",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/builds/application/unofficial_tags.py:116"
     ]
   },
   "catalogue-command-private": {
@@ -24839,7 +25003,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/tags_view.py:302"
+      "squid/bot/tags_view.py:370"
     ]
   },
   "tags-alias-already-exists": {
@@ -24848,7 +25012,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/tags_view.py:295"
+      "squid/bot/tags_view.py:363"
     ]
   },
   "tags-all-editions": {
@@ -24857,7 +25021,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/tags_view.py:414"
+      "squid/bot/tags_view.py:505"
     ]
   },
   "tags-choose-restriction": {
@@ -24866,8 +25030,8 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/tags_view.py:247",
-      "squid/bot/tags_view.py:279"
+      "squid/bot/tags_view.py:266",
+      "squid/bot/tags_view.py:347"
     ]
   },
   "tags-does-not-accept-value": {
@@ -24945,7 +25109,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/tags_view.py:292"
+      "squid/bot/tags_view.py:360"
     ]
   },
   "tags-history-proposal": {
@@ -24954,7 +25118,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/tags_view.py:317"
+      "squid/bot/tags_view.py:385"
     ]
   },
   "tags-link-account-instructions": {
@@ -24963,7 +25127,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/tags_view.py:215"
+      "squid/bot/tags_view.py:234"
     ]
   },
   "tags-names-start-letter": {
@@ -24981,7 +25145,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/tags_view.py:155"
+      "squid/bot/tags_view.py:159"
     ]
   },
   "tags-public-catalogue-warning": {
@@ -24990,7 +25154,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/tags_view.py:332"
+      "squid/bot/tags_view.py:400"
     ]
   },
   "tags-requires-value": {
@@ -25037,7 +25201,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/tags_view.py:205"
+      "squid/bot/tags_view.py:224"
     ]
   },
   "tags-workspace-help": {
@@ -25046,7 +25210,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/tags_view.py:200"
+      "squid/bot/tags_view.py:219"
     ]
   },
   "title-baseline-choices": {

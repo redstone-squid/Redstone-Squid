@@ -63,6 +63,7 @@ from squid.core.builds.application.edits import BUILD_EDIT, BUILD_STATUS_EDIT, B
 from squid.core.builds.application.locks import BuildLockService, BuildLockTracker
 from squid.core.builds.application.restrictions import RestrictionDefinition
 from squid.core.builds.application.tag_service import BuildTagService
+from squid.core.builds.application.unofficial_tags import UnofficialTagMapping
 from squid.core.builds.infrastructure.embeddings import OpenAIEmbeddingModel
 from squid.core.builds.infrastructure.schematic_summary import SchematicServiceSummaryProvider
 from squid.core.builds.infrastructure.text_generation import OpenAITextGenerator
@@ -518,6 +519,10 @@ class Services:
         return BuildInferenceService(
             self.infra.text_generator, self.build_tags, self.versions, self.infra.inference_prompt
         )
+
+    @cached_property
+    def unofficial_tags(self) -> UnofficialTagMapping:
+        return UnofficialTagMapping(self.uow_factory, self.edits, self.permissions, actor=self.context.effective)
 
     @cached_property
     def settings(self) -> SettingsService:
@@ -977,6 +982,7 @@ def create_bot_applications(
             schematic_summaries=SchematicServiceSummaryProvider(services.schematics, public_base_url=summary_base_url),
             search=services.search,
             tags=services.tags,
+            unofficial_tags=services.unofficial_tags,
             settings=services.settings,
             edits=services.edits,
             starboards=services.starboards,

@@ -15,6 +15,7 @@ from sqlalchemy import (
     select,
     true,
 )
+from sqlalchemy import text as sql_text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from squid.core.accounts.infrastructure.attribution import attributed_credits, public_account_ids
@@ -35,6 +36,7 @@ from squid.core.builds.application.queries import (
     iteration_measurements,
     measurement_fields,
 )
+from squid.core.builds.application.unofficial_tags import UnofficialKind, UnofficialName
 from squid.core.builds.domain import (
     ANY_DOOR_OPENING,
     EMPTY_BUILD_FILTERS,
@@ -51,6 +53,7 @@ from squid.core.builds.domain import (
     UnresolvedTags,
 )
 from squid.core.builds.domain.expansion_evaluation import NormalizedExpansion
+from squid.core.builds.domain.tags import normalize_tag_name
 from squid.core.builds.errors import InvalidBuildError
 from squid.core.builds.infrastructure.listing import count_opening_choices, filter_build_listing
 from squid.core.builds.infrastructure.loading import BuildLoader
@@ -70,7 +73,7 @@ from squid.core.persistence.paging import KeysetOrder
 from squid.core.search.domain import SearchRequest, SearchScope
 from squid.core.search.infrastructure.repository import PostgresSearchBackend
 from squid.core.search.models import SearchDocument
-from squid.core.tags.domain import TagSemanticKind
+from squid.core.tags.domain import TagModerationStatus, TagSemanticKind
 from squid.core.tags.infrastructure.loading import assignment_display_options
 from squid.core.tags.models import (
     TagAssignment,
@@ -745,11 +748,62 @@ class PostgresBuildQueries:
         )
         return await self._active_session().scalar(statement) or 0
 
+    async def unofficial_names(self, *, limit: int) -> Sequence[UnofficialName]:
+        rows = await self._active_session().execute(
+            sql_text(
+                f"""
+                WITH names AS ({_UNOFFICIAL_NAMES})
+                SELECT kind, mode() WITHIN GROUP (ORDER BY name) AS name, count(DISTINCT build_id) AS builds
+                FROM names GROUP BY kind, normalized ORDER BY builds DESC, name LIMIT :limit
+                """
+            ),
+            {"limit": limit},
+        )
+        return tuple(UnofficialName(row.kind, row.name, row.builds) for row in rows)
+
+    async def unofficial_holders(self, kind: UnofficialKind, name: str) -> Sequence[int]:
+        rows = await self._active_session().scalars(
+            sql_text(
+                f"""
+                WITH names AS ({_UNOFFICIAL_NAMES})
+                SELECT DISTINCT build_id FROM names
+                WHERE kind = :kind AND normalized = :normalized ORDER BY build_id
+                """
+            ),
+            {"kind": kind, "normalized": normalize_tag_name(name)},
+        )
+        return tuple(rows)
+
+    async def approved_tag(self, stable_key: str) -> TagDefinition | None:
+        return await self._active_session().scalar(
+            select(TagDefinition).where(
+                TagDefinition.stable_key == stable_key,
+                TagDefinition.moderation_status == TagModerationStatus.APPROVED,
+                ~TagDefinition.withdrawn,
+            )
+        )
+
     async def get_access(self, build_ids: Sequence[int]) -> Sequence[BuildAccess]:
         """Return the visibility facts of the builds that exist, in ascending ID order."""
         return await load_build_access(
             self._active_session(), select(Build.id).where(Build.id.in_(build_ids)).order_by(Build.id)
         )
+
+
+# One row per unofficial name on a build, with the name normalized the way `normalize_tag_name` does.
+_UNOFFICIAL_NAMES = """
+    SELECT b.id AS build_id, n.kind, n.name,
+           lower(regexp_replace(n.name, '\\s+', ' ', 'g')) AS normalized
+    FROM builds AS b
+    CROSS JOIN LATERAL (
+        SELECT 'restriction' AS kind, btrim(value #>> '{}') AS name
+        FROM jsonb_path_query(b.extra_info, '$.unknown_restrictions.*[*]') AS v(value)
+        UNION ALL
+        SELECT 'pattern', btrim(value #>> '{}') FROM jsonb_path_query(b.extra_info, '$.unknown_patterns[*]') AS v(value)
+        UNION ALL
+        SELECT 'showcase', btrim(value #>> '{}') FROM jsonb_path_query(b.extra_info, '$.unknown_showcase_tags[*]') AS v(value)
+    ) AS n
+"""
 
 
 async def load_build_access(session: AsyncSession, statement: Select[int]) -> Sequence[BuildAccess]:

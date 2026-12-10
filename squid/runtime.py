@@ -38,6 +38,7 @@ from squid.core.builds.application import (
     RestrictionService,
 )
 from squid.core.builds.application.ports import BuildSchematicSummaryProvider
+from squid.core.builds.application.unofficial_tags import UnofficialTagMapping
 from squid.core.catalogue.application import CatalogueStatsService
 from squid.core.catalogue_exports import CatalogueExports
 from squid.core.cli_auth import CliAuthorizationService
@@ -212,6 +213,7 @@ class BotApplication:
     schematics: SchematicService
     search: SearchService
     tags: TagService
+    unofficial_tags: UnofficialTagMapping
     settings: SettingsService
     edits: EditRunner
     starboards: StarboardService

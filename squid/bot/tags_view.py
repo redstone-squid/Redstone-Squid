@@ -17,6 +17,7 @@ from squid.bot.lookup import pick
 from squid.bot.ui import tr
 from squid.bot.utils.permissions import Grants, requires_grant
 from squid.core.actors import Actor
+from squid.core.builds.application.unofficial_tags import UnofficialKind, UnofficialName
 from squid.core.builds.errors import AliasAlreadyAddedError
 from squid.core.edits.domain import Revision
 from squid.core.permissions.domain.catalogue import (
@@ -39,7 +40,7 @@ from squid.core.tags.application.edits import (
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagValueType
 from squid.core.tags.models import TagDefinition
 from squid.core.versions.domain import Edition
-from squid_i18n import md_tr
+from squid_i18n import Text, md_tr
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 type ModerationRequest = Callable[[TagDefinition, str], Awaitable[None]]
@@ -95,6 +96,9 @@ class TagsScreen(sd.Screen[None, Any, RedstoneSquid]):
         sl.state(default=None)
     )
     _pending_action: tuple[TagDefinition, str] | None = sl.state(default=None)
+    _unofficial: sp.Browser[UnofficialName, ComponentsV2Target, sd.Request[Any, RedstoneSquid]] | None = sl.state(
+        default=None
+    )
 
     policy = sd.ResponseSpec(nav=sl.page_jump_nav, timeout=300, session=sd.SessionSpec("tags"))
 
@@ -154,6 +158,19 @@ class TagsScreen(sd.Screen[None, Any, RedstoneSquid]):
                 title=tr(t"bot-tags-view-tag-proposals-awaiting-review = Tag proposals awaiting review"),
                 empty=tr(t"tags-no-proposals-awaiting-review = No tag proposals are awaiting review."),
             )
+        if TAG_PROPOSAL_APPROVE in self.grants:
+            names = tuple(await application.unofficial_tags.names())
+            self._unofficial = sp.Browser(
+                sl.sources.list_source(names),
+                key="unofficial-tags",
+                identity=lambda item: f"{item.kind}:{item.name}",
+                label=lambda item: item.name,
+                summary=_unofficial_summary,
+                detail=self._unofficial_detail,
+                fetch_size=15,
+                title=tr(t"bot-tags-view-unofficial-title = Names that match no official tag"),
+                empty=tr(t"bot-tags-view-unofficial-empty = Every build tag name matches an official tag."),
+            )
         self._build_tabs()
 
     def _build_tabs(self) -> None:
@@ -162,6 +179,8 @@ class TagsScreen(sd.Screen[None, Any, RedstoneSquid]):
         tabs.append(sp.Tab("contribute", tr(t"bot-tags-view-propose = Propose"), self._contribution_nodes()))
         if self._pending is not None:
             tabs.append(sp.Tab("moderation", tr(t"bot-tags-view-moderation = Moderation"), self._pending))
+        if self._unofficial is not None:
+            tabs.append(sp.Tab("unofficial", tr(t"bot-tags-view-unofficial = Unofficial names"), self._unofficial))
         if RESTRICTION_ALIAS_CREATE in self.grants:
             tabs.append(
                 sp.Tab("aliases", tr(t"bot-tags-view-restriction-aliases = Restriction aliases"), self._alias_nodes())
@@ -272,6 +291,55 @@ class TagsScreen(sd.Screen[None, Any, RedstoneSquid]):
             )
         return tuple(nodes)
 
+    def _unofficial_detail(
+        self, item: UnofficialName
+    ) -> sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]:
+        count = item.builds
+        return sl.section(
+            sl.paragraph(
+                tr(
+                    t"bot-tags-view-unofficial-help = Map this name to an official tag to give its {count} builds "
+                    t"that tag instead. Each build gets an edit in its history."
+                )
+            ),
+            sl.actions(
+                sl.action(
+                    tr(t"bot-tags-view-map-unofficial = Map to official tag…"),
+                    partial(self._choose_mapping, item),
+                    key="map-unofficial",
+                ),
+                key="unofficial-actions",
+                overflow="menu",
+            ),
+        )
+
+    async def _choose_mapping(self, item: UnofficialName, event: sd.PressEvent[RedstoneSquid]) -> None:
+        count = item.builds
+        await pick(
+            event,
+            _UNOFFICIAL_SOURCES[item.kind],
+            tr(t"bot-tags-view-choose-official-tag = Choose the official tag"),
+            partial(self._map_unofficial, item),
+            confirm=tr(t"bot-tags-view-confirm-mapping = Map {count} builds to this tag"),
+        )
+
+    async def _map_unofficial(self, item: UnofficialName, event: sl.ActionEvent, tag: Suggestion) -> None:
+        if not await self.grants.confirm(event, TAG_PROPOSAL_APPROVE):
+            return
+        result = await (await self.edits.application()).unofficial_tags.map(item.kind, item.name, tag.value)
+        name, tag_name, mapped, failed = item.name, tag.label, len(result.mapped), len(result.failed)
+        await self._refresh()
+        if failed:
+            builds = ", ".join(f"#{build_id}" for build_id in result.failed[:10])
+            await event.notice(
+                md_tr(
+                    t"bot-tags-view-mapped-partly = Mapped **{name}** to **{tag_name}** on {mapped} builds. "
+                    t"{failed} could not take the tag, such as an edition conflict: {builds}"
+                )
+            )
+        else:
+            await event.notice(md_tr(t"bot-tags-view-mapped = Mapped **{name}** to **{tag_name}** on {mapped} builds."))
+
     async def _choose_restriction(self, event: sd.PressEvent[RedstoneSquid]) -> None:
         await pick(
             event,
@@ -374,6 +442,29 @@ class TagsScreen(sd.Screen[None, Any, RedstoneSquid]):
             }}
             """)
         )
+
+
+_UNOFFICIAL_SOURCES: dict[UnofficialKind, str] = {
+    "restriction": "approved_restrictions",
+    "pattern": "approved_patterns",
+    "showcase": "approved_showcase_tags",
+}
+
+
+def _unofficial_summary(item: UnofficialName) -> Text:
+    kind, count = item.kind, item.builds
+    return tr(
+        t"""
+        bot-tags-view-unofficial-summary = {{ {kind} ->
+            [restriction] Restriction
+            [pattern] Pattern
+           *[showcase] Tag
+        }} · {{ {count} ->
+            [one] 1 build
+           *[other] {count} builds
+        }}
+        """
+    )
 
 
 def _tag_summary(tag: TagDefinition) -> str:
