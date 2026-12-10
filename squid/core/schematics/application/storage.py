@@ -35,6 +35,8 @@ class SchematicMetadataRepository(Protocol):
         uploaded_by_account_id: int | None = None,
         publication: SchematicPublication | None = None,
     ) -> int: ...
+    async def public_overview(self, build_id: int) -> tuple[int, StoredSchematic | None]: ...
+
     async def list_for_build(self, build_id: int) -> list[StoredSchematic]: ...
     async def get_for_build(self, build_id: int, schematic_id: int) -> StoredSchematic | None: ...
     async def get_featured(self, build_id: int) -> StoredSchematic | None: ...
@@ -144,6 +146,10 @@ class SchematicStorageService:
             )
             await uow.commit()
             return value
+
+    async def public_overview(self, build_id: int) -> tuple[int, StoredSchematic | None]:
+        async with self._uow_factory() as uow:
+            return await uow.schematic_metadata.public_overview(build_id)
 
     async def list_for_build(self, build_id: int) -> list[StoredSchematic]:
         async with self._uow_factory() as uow:

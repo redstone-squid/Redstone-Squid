@@ -111,6 +111,32 @@ class PostgresSchematicRepository:
         assert schematic_id is not None
         return schematic_id
 
+    async def public_overview(self, build_id: int) -> tuple[int, StoredSchematic | None]:
+        # Public-download rows have complete rights and publication metadata by constraint.
+        overview = (
+            select(
+                func.count().label("total"),
+                func.max(BuildSchematic.id).filter(BuildSchematic.is_primary).label("primary_id"),
+            )
+            .where(
+                BuildSchematic.build_id == build_id,
+                BuildSchematic.visibility == "public_download",
+                BuildSchematic.withdrawn_at.is_(None),
+            )
+            .subquery()
+        )
+        count, primary, source_format, byte_size = (
+            await self._active_session().execute(
+                select(overview.c.total, BuildSchematic, SchematicFile.source_format, SchematicFile.byte_size)
+                .select_from(overview)
+                .outerjoin(BuildSchematic, BuildSchematic.id == overview.c.primary_id)
+                .outerjoin(SchematicFile, SchematicFile.sha256 == BuildSchematic.file_sha256)
+            )
+        ).one()
+        return count, to_stored_schematic(
+            primary, source_format=source_format, byte_size=byte_size
+        ) if primary else None
+
     async def list_for_build(self, build_id: int) -> list[StoredSchematic]:
         return await self._fetch(self._joined().where(BuildSchematic.build_id == build_id))
 

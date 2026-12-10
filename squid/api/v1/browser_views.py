@@ -159,8 +159,7 @@ class BrowserViews:
         """Assemble a build page; the caller must already have checked that the viewer can see `build`."""
         publication = await self.application.build_queries.publication(build)
         titles = await self.application.public_records.build_titles(build.id)
-        attachments = await self.application.schematics.list_public_for_build(build.id)
-        primary = next((item for item in attachments if item.is_primary), None)
+        attachment_count, primary = await self.application.schematics.public_overview(build.id)
         summary = (
             SchematicSummary.from_domain(
                 primary,
@@ -182,7 +181,7 @@ class BrowserViews:
             last_edited=publication.last_edited,
             history_count=publication.history_count,
             vote_session_id=publication.vote_session_id,
-            schematics=BuildSchematicOverview(count=len(attachments), primary=summary),
+            schematics=BuildSchematicOverview(count=attachment_count, primary=summary),
         )
         if self.account_id is not None:
             follows, ballot = await self.application.viewer_queries.build_state(build)

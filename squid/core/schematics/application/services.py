@@ -237,6 +237,9 @@ class SchematicService:
             publication=publication,
         )
 
+    async def public_overview(self, build_id: int) -> tuple[int, StoredSchematic | None]:
+        return await self._store.public_overview(build_id)
+
     async def list_for_build(self, build_id: int) -> list[StoredSchematic]:
         rows = await self._store.list_for_build(build_id)
         actor = self._actor

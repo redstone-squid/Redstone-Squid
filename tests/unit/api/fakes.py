@@ -397,6 +397,9 @@ class MockSchematics(SchematicService):
     def __init__(self) -> None:
         """Attach no analyzer or repository; nothing here reaches one."""
 
+    async def public_overview(self, build_id: int) -> tuple[int, StoredSchematic | None]:
+        return 0, None
+
     @override
     async def list_public_for_build(self, build_id: int) -> list[StoredSchematic]:
         return []

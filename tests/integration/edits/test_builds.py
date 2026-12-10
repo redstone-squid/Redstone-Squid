@@ -1172,7 +1172,12 @@ async def test_file_only_edit_publishes_and_removes_reviewed_attachments(
         vote = await VoteService(uow_factory=factory, actor=owner).get_session(result.review_vote_id)
         assert vote is not None
         assert isinstance(vote.target, BuildEditVoteTarget)
-        assert bool(await schematics.list_public_for_build(build.id)) == removing
+        attachments = await schematics.list_public_for_build(build.id)
+        assert bool(attachments) == removing
+        assert await schematics.public_overview(build.id) == (
+            len(attachments),
+            next((item for item in attachments if item.is_primary), None),
+        )
         assert bool(await media.outputs(build.id)) == (with_media and removing)
         async with factory() as uow:
             assert source.id not in await uow.draft_schematics.cleanup_candidates(limit=20)
