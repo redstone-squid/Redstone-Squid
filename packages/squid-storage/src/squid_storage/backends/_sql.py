@@ -2,10 +2,6 @@
 
 import re
 from collections.abc import Callable, Hashable
-from dataclasses import dataclass
-from typing import Any
-
-from squid_storage.scoped import Slot, SlotVersionError
 
 SESSION_SCHEMA_VERSION = 1
 SCOPED_SCHEMA_VERSION = 1
@@ -29,14 +25,6 @@ def _check_schema_version(raw: str) -> None:
     if version != SESSION_SCHEMA_VERSION:
         message = f"session store schema {version} does not match supported version {SESSION_SCHEMA_VERSION}"
         raise RuntimeError(message)
-
-
-@dataclass(frozen=True, slots=True)
-class _StoredValue:
-    payload: str
-    version: int
-    ttl_seconds: float | None
-    expires_at: float | None
 
 
 def _encode_scope(scope: Hashable, encoder: Callable[[Hashable], str] | None) -> str:
@@ -66,10 +54,3 @@ def _default_scope_key(scope: Hashable) -> str:
     if isinstance(scope, int | float):
         return f"{type(scope).__name__}:{scope}"
     return repr(scope)
-
-
-def _decode(slot: Slot[Any, Any], stored: _StoredValue) -> Any:
-    if stored.version > slot.version:
-        msg = f"slot {slot.name!r} contains version {stored.version}, newer than declared version {slot.version}"
-        raise SlotVersionError(msg)
-    return slot.codec.decode(stored.payload, stored.version)

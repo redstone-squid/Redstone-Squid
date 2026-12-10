@@ -11,12 +11,10 @@ from squid_storage.backends._sql import (
     SESSION_SCHEMA_VERSION,
     SESSION_TABLE,
     _check_schema_version,
-    _decode,
     _encode_scope,
-    _StoredValue,
     _validate_table_name,
 )
-from squid_storage.scoped import Slot, _effective_ttl
+from squid_storage.scoped import Slot
 from squid_storage.sessions import (
     AdmissionToken,
     ClaimToken,
@@ -404,7 +402,7 @@ class PostgresScopedStore:
         async with self.pool.acquire() as connection, connection.transaction():
             row = await connection.fetchrow(
                 f"""
-                    SELECT payload, version, ttl_seconds, expires_at
+                    SELECT payload, version, ttl_seconds
                     FROM {self.table_name}
                     WHERE slot_name = $1 AND scope_key = $2
                       AND (expires_at IS NULL OR expires_at > clock_timestamp())
@@ -427,13 +425,7 @@ class PostgresScopedStore:
                     scope_key,
                     float(ttl_seconds),
                 )
-            stored = _StoredValue(
-                str(row["payload"]),
-                int(row["version"]),
-                None if ttl_seconds is None else float(ttl_seconds),
-                None,
-            )
-        return _decode(slot, stored)
+        return slot.decode(str(row["payload"]), int(row["version"]))
 
     async def put[S: Hashable, V](
         self,
@@ -444,11 +436,8 @@ class PostgresScopedStore:
         ttl: timedelta | None = None,
     ) -> None:
         scope_key = _encode_scope(scope, self._scope_encoder)
-        payload = slot.codec.encode(value)
-        if not isinstance(payload, str):
-            msg = "slot codec encode() must return a string"
-            raise TypeError(msg)
-        ttl_seconds = _effective_ttl(slot, ttl)
+        payload = slot.encode(value)
+        ttl_seconds = slot.ttl_seconds(ttl)
         await self._initialize()
         async with self.pool.acquire() as connection, connection.transaction():
             await connection.execute(

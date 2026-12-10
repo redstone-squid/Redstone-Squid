@@ -17,12 +17,10 @@ from squid_storage.backends._sql import (
     SESSION_SCHEMA_VERSION,
     SESSION_TABLE,
     _check_schema_version,
-    _decode,
     _encode_scope,
-    _StoredValue,
     _validate_table_name,
 )
-from squid_storage.scoped import Slot, _effective_ttl
+from squid_storage.scoped import Slot
 from squid_storage.sessions import (
     AdmissionToken,
     ClaimToken,
@@ -433,7 +431,7 @@ class SQLiteScopedStore:
         scope_key = _encode_scope(scope, self._scope_encoder)
         await self._initialize()
         stored = await asyncio.to_thread(self._get, slot.name, scope_key, touch)
-        return None if stored is None else _decode(slot, stored)
+        return None if stored is None else slot.decode(*stored)
 
     async def put[S: Hashable, V](
         self,
@@ -444,11 +442,8 @@ class SQLiteScopedStore:
         ttl: timedelta | None = None,
     ) -> None:
         scope_key = _encode_scope(scope, self._scope_encoder)
-        payload = slot.codec.encode(value)
-        if not isinstance(payload, str):
-            msg = "slot codec encode() must return a string"
-            raise TypeError(msg)
-        ttl_seconds = _effective_ttl(slot, ttl)
+        payload = slot.encode(value)
+        ttl_seconds = slot.ttl_seconds(ttl)
         await self._initialize()
         # An interrupted thread must finish before a later snapshot can overwrite it.
         await anyio.to_thread.run_sync(self._put, slot.name, scope_key, payload, slot.version, ttl_seconds)
@@ -510,13 +505,13 @@ class SQLiteScopedStore:
                 msg = f"scoped store schema {row[0]} does not match supported schema {SCOPED_SCHEMA_VERSION}"
                 raise RuntimeError(msg)
 
-    def _get(self, slot_name: str, scope_key: str, touch: bool) -> _StoredValue | None:
+    def _get(self, slot_name: str, scope_key: str, touch: bool) -> tuple[str, int] | None:
         with closing(self._connect()) as connection:
             if touch:
                 connection.execute("BEGIN IMMEDIATE")
             row = connection.execute(
                 f"""
-                SELECT payload, version, ttl_seconds, expires_at
+                SELECT payload, version, ttl_seconds
                 FROM {self.table_name}
                 WHERE slot_name = ? AND scope_key = ?
                   AND (expires_at IS NULL OR expires_at > ?)
@@ -525,7 +520,6 @@ class SQLiteScopedStore:
             ).fetchone()
             if row is None:
                 return None
-            expires_at = None if row[3] is None else float(row[3])
             if touch and row[2] is not None:
                 expires_at = self._clock() + float(row[2])
                 connection.execute(
@@ -533,7 +527,7 @@ class SQLiteScopedStore:
                     (expires_at, slot_name, scope_key),
                 )
                 connection.commit()
-        return _StoredValue(str(row[0]), int(row[1]), None if row[2] is None else float(row[2]), expires_at)
+        return str(row[0]), int(row[1])
 
     def _put(self, slot_name: str, scope_key: str, payload: str, version: int, ttl_seconds: float | None) -> None:
         expires_at = None if ttl_seconds is None else self._clock() + ttl_seconds

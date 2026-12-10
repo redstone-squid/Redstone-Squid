@@ -56,6 +56,22 @@ class Slot[ScopeT: Hashable, ValueT]:
             raise ValueError(msg)
         _ttl_seconds(self.ttl)
 
+    def encode(self, value: ValueT) -> str:
+        payload = self.codec.encode(value)
+        if not isinstance(payload, str):
+            msg = "slot codec encode() must return a string"
+            raise TypeError(msg)
+        return payload
+
+    def decode(self, payload: str, version: int) -> ValueT:
+        if version > self.version:
+            msg = f"slot {self.name!r} contains version {version}, newer than declared version {self.version}"
+            raise SlotVersionError(msg)
+        return self.codec.decode(payload, version)
+
+    def ttl_seconds(self, override: timedelta | None = None) -> float | None:
+        return _ttl_seconds(self.ttl if override is None else override)
+
 
 @runtime_checkable
 class ScopedStore(Protocol):
@@ -96,10 +112,6 @@ def _ttl_seconds(ttl: timedelta | None) -> float | None:
         msg = "slot TTL must be a finite positive duration"
         raise ValueError(msg)
     return seconds
-
-
-def _effective_ttl(slot: Slot[Any, Any], ttl: timedelta | None) -> float | None:
-    return _ttl_seconds(slot.ttl if ttl is None else ttl)
 
 
 @dataclass(frozen=True, slots=True)

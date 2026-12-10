@@ -6,8 +6,7 @@ from collections.abc import Callable, Hashable
 from dataclasses import dataclass
 from datetime import timedelta
 
-from squid_storage.backends._sql import _decode, _StoredValue
-from squid_storage.scoped import Slot, _effective_ttl
+from squid_storage.scoped import Slot
 from squid_storage.sessions import (
     AdmissionToken,
     ClaimToken,
@@ -210,8 +209,7 @@ class MemoryScopedStore:
                 return None
             if touch and value.ttl_seconds is not None:
                 value.expires_at = self._clock() + value.ttl_seconds
-            stored = _StoredValue(value.payload, value.version, value.ttl_seconds, value.expires_at)
-        return _decode(slot, stored)
+        return slot.decode(value.payload, value.version)
 
     async def put[S: Hashable, V](
         self,
@@ -221,11 +219,8 @@ class MemoryScopedStore:
         *,
         ttl: timedelta | None = None,
     ) -> None:
-        payload = slot.codec.encode(value)
-        if not isinstance(payload, str):
-            msg = "slot codec encode() must return a string"
-            raise TypeError(msg)
-        ttl_seconds = _effective_ttl(slot, ttl)
+        payload = slot.encode(value)
+        ttl_seconds = slot.ttl_seconds(ttl)
         expires_at = None if ttl_seconds is None else self._clock() + ttl_seconds
         async with self._lock:
             self._values[(slot.name, scope)] = _MemoryValue(payload, slot.version, ttl_seconds, expires_at)
