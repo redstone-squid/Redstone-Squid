@@ -673,11 +673,11 @@ async def test_manifest_upgrade_preserves_server_only_evidence_without_declaring
     draft = repository.drafts[DRAFT_ID]
     choice = "server-only:workshop:Java 1.21.4"
     repository.drafts[DRAFT_ID] = replace(
-        draft, snapshot=replace(draft.snapshot, schema_revision=17, answers={"version_compatibility": choice})
+        draft, snapshot=replace(draft.snapshot, schema_revision=18, answers={"version_compatibility": choice})
     )
 
     upgraded = await service(actor=UserActor(account_id=7)).upgrade_manifest(
-        DRAFT_ID, expected_revision=0, target_revision=18, locale="en"
+        DRAFT_ID, expected_revision=0, target_revision=19, locale="en"
     )
     assert upgraded.draft.snapshot.answers == {
         "compatibility": {"editions": [{"edition": "Java", "claims": []}]},

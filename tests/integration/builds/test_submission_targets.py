@@ -368,7 +368,7 @@ async def test_submission_target_persists_only_the_exact_canonical_source_versio
     result = await _execute_submission(
         target,
         migrated_session_factory,
-        replace(submission, schema_revision=18, spec=replace(submission.spec, compatibility=declared)),
+        replace(submission, schema_revision=19, spec=replace(submission.spec, compatibility=declared)),
     )
     assert isinstance(result, FinalizedBuild)
     persisted = await transact(repository, lambda uow: uow.builds.get(result.build_id))

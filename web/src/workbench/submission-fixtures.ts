@@ -598,7 +598,7 @@ export function draftEditorScenarios() {
     edit: {
       manifest: {
         ...manifest,
-        revision: 18,
+        revision: 19,
         common_sections: publicEdit(manifest.common_sections).map((section) =>
           section.id === "versions"
             ? {
@@ -620,7 +620,7 @@ export function draftEditorScenarios() {
       files: draftAttachmentScenarios().empty,
       options,
       draft: storedDraft({
-        schema_revision: 18,
+        schema_revision: 19,
         source_build_id: 1,
         source_revision: 4,
         source_answers: published,

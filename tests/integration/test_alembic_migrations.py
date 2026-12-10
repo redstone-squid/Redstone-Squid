@@ -4265,7 +4265,7 @@ def test_release_claims_backfill_preserves_revision_and_evidence(
 ) -> None:
     monkeypatch.setenv("SQUID_DATABASE_URL", migration_database_url)
     config = Config(toml_file="pyproject.toml")
-    command.upgrade(config, "192df4c8a9b0")
+    command.upgrade(config, "b97ca14e26f3")
     engine = create_engine(migration_database_url)
     try:
         with engine.begin() as conn:
