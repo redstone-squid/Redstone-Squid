@@ -42,7 +42,16 @@ from squid.core.builds.domain.release_claims import BuildCompatibility, EditionC
 from squid.core.builds.domain.timing import TimingConvention
 from squid.core.builds.errors import InvalidBuildError
 from squid.core.builds.infrastructure.repository import PostgresBuildRepository
-from squid.core.builds.models import BUILD_CLASS_BY_CATEGORY, Build, BuildLink, Door, Entrance, Extender, OtherBuild
+from squid.core.builds.models import (
+    BUILD_CLASS_BY_CATEGORY,
+    Build,
+    BuildLink,
+    BuildVersionReport,
+    Door,
+    Entrance,
+    Extender,
+    OtherBuild,
+)
 from squid.core.cache import TtlCache
 from squid.core.errors import InvalidStateError, ValidationError
 from squid.core.filters import MatchMode, SetMatchMode
@@ -1461,3 +1470,32 @@ async def test_edition_correction_clears_declared_releases_and_updates_listing(
         assert listed.id == build.id
         assert listed.compatibility == BuildCompatibility((EditionClaims("Bedrock"),))
         assert listed.effective_version_names == []
+
+
+@pytest.mark.parametrize("outcome", ["attested", "submission_date"])
+async def test_removing_an_edition_preserves_its_evidence(
+    migrated_session_factory: async_sessionmaker[AsyncSession], outcome: str
+) -> None:
+    account = await _seed_catalogue(migrated_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
+    build = OtherBuild(submitter_account_id=account, versions=["Java 1.21.0"])
+    await transact(repository, lambda uow: uow.builds.save(build), commit=True)
+    async with build_edit_session(migrated_session_factory) as session:
+        release = (await session.scalars(select(Version.id).where(Version.data_version == 3953))).one()
+        session.add(BuildVersionReport(build_id=build.id, version_id=release, outcome=outcome))
+        await session.flush()
+        await session.execute(select(func.refresh_build_compatibility(build.id)))
+
+    build.compatibility = BuildCompatibility((EditionClaims("Bedrock"),))
+    if outcome == "attested":
+        with pytest.raises(InvalidBuildError, match=r"Java 1\.21\.0"):
+            await transact(repository, lambda uow: uow.builds.save(build), commit=True)
+    else:
+        await transact(repository, lambda uow: uow.builds.save(build), commit=True)
+    stored = await transact(repository, lambda uow: uow.builds.get(build.id))
+    assert stored is not None
+    assert stored.effective_version_names == (["Java 1.21.0"] if outcome == "attested" else [])
+    async with migrated_session_factory() as session:
+        report = await session.scalar(select(BuildVersionReport).where(BuildVersionReport.build_id == build.id))
+        assert report is not None
+        assert report.outcome == outcome
