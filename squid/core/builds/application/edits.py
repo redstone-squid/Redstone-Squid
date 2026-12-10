@@ -45,7 +45,7 @@ from squid.core.settings.application.ports import SettingsUnitOfWork
 from squid.core.settings.domain.runtime import RuntimeSettings
 from squid.core.submissions.application.reviews import ReviewFeedbackWriter
 from squid.core.submissions.domain.build_edit import DraftFileEdit
-from squid.core.voting.domain import BuildEditVoteTarget
+from squid.core.voting.domain import BuildEditVoteTarget, VoteSessionResult
 
 BUILD_STATUS_EDIT = "build.status"
 
@@ -201,9 +201,16 @@ class BuildFieldsEdit:
         return (Revision(command.expected[0].target, prepared.build.revision),)
 
 
+class BuildReviewVotes(Protocol):
+    async def decide_build_review(self, build_id: int, result: VoteSessionResult) -> None: ...
+
+
 class BuildReviewUnitOfWork(BuildEditUnitOfWork, Protocol):
     @property
     def submission_reviews(self) -> ReviewFeedbackWriter: ...
+
+    @property
+    def votes(self) -> BuildReviewVotes: ...
 
 
 class BuildStatusEdit:
@@ -273,10 +280,14 @@ class BuildStatusEdit:
             correlation_id=str(command.operation_id),
         ):
             feedback = command.values.unpack().get("feedback")
-            await uow.builds.set_status(
-                prepared.build,
-                BuildStatus(prepared.after.unpack()["submission_status"]),
-            )
+            status = BuildStatus(prepared.after.unpack()["submission_status"])
+            if prepared.before.unpack()["submission_status"] == BuildStatus.PENDING:
+                # A decision on a pending build ends its review vote with the same result.
+                await uow.votes.decide_build_review(
+                    prepared.build.id,
+                    VoteSessionResult.APPROVED if status is BuildStatus.APPROVED else VoteSessionResult.DENIED,
+                )
+            await uow.builds.set_status(prepared.build, status)
             await uow.submission_reviews.set_feedback(
                 prepared.build.id, feedback if isinstance(feedback, str) else None
             )

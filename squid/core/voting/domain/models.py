@@ -507,6 +507,8 @@ class VoteSessionSnapshot:
     target: VoteTarget = None
     selections: tuple[VoteSelection, ...] = ()
     poll: GenericPoll | None = None
+    decided_by_staff: bool = False
+    """Whether staff closed the session with `result` rather than its tally reaching a threshold."""
 
     def __post_init__(self) -> None:
         validate_thresholds(self.kind, self.pass_threshold, self.fail_threshold)

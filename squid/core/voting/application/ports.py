@@ -22,7 +22,6 @@ from squid.core.voting.domain import (
     VoteMenu,
     VoteOption,
     Voter,
-    VoteSessionResult,
     VoteSessionSnapshot,
     VoteStatus,
     VoteVisibility,
@@ -146,10 +145,8 @@ class VoteRepository(Protocol):
         """Remove a ballot, recording `change`, and check thresholds; None if the session is missing or closed."""
         ...
 
-    async def close(
-        self, vote_session_id: int, result: VoteSessionResult = VoteSessionResult.CANCELLED
-    ) -> StoredVoteMutation | None:
-        """Close an open session with `result` regardless of its tally; None if it is missing or already closed."""
+    async def close(self, vote_session_id: int) -> StoredVoteMutation | None:
+        """Close an open session as cancelled; return None if it is missing or already closed."""
         ...
 
     async def transition_poll(

@@ -35,7 +35,9 @@ class ReviewVotes(Protocol):
 
     async def get(self, vote_session_id: int) -> VoteSessionSnapshot | None: ...
 
-    async def close(self, vote_session_id: int, result: VoteSessionResult = ...) -> object | None: ...
+    async def close(self, vote_session_id: int) -> object | None: ...
+
+    async def decide(self, vote_session_id: int, result: VoteSessionResult) -> object | None: ...
 
 
 class ReviewUnitOfWork(PermissionUnitOfWork, Protocol):
@@ -119,12 +121,12 @@ class SubmissionReviews:
             if vote.target.revision != revision:
                 raise BuildRevisionMismatchError(build_id, expected=revision, current=vote.target.revision)
             if decision == "reject":
-                await uow.votes.close(vote_id, VoteSessionResult.DENIED)
+                await uow.votes.decide(vote_id, VoteSessionResult.DENIED)
                 await uow.submission_reviews.set_feedback(build_id, feedback, edit_vote_id=vote_id)
             else:
                 # Closed first, so the worker that applies approved votes finds the build
                 # already moved and leaves it alone.
-                await uow.votes.close(vote_id, VoteSessionResult.APPROVED)
+                await uow.votes.decide(vote_id, VoteSessionResult.APPROVED)
                 if not await self._builds.write_reviewed_edit(
                     uow, vote.target, author_account_id=vote.author_account_id, vote_id=vote_id
                 ):

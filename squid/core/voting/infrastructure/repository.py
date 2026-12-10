@@ -677,16 +677,44 @@ class PostgresVoteRepository:
             select(VoteSession.id).where(VoteSession.id == vote_session_id).with_for_update()
         )
 
-    async def close(
-        self, vote_session_id: int, result: VoteSessionResult = VoteSessionResult.CANCELLED
+    async def close(self, vote_session_id: int) -> StoredVoteMutation | None:
+        """Close an open session with the CANCELLED result; return None if missing or already closed."""
+        return await self._close(vote_session_id, VoteSessionResult.CANCELLED)
+
+    async def decide(self, vote_session_id: int, result: VoteSessionResult) -> StoredVoteMutation | None:
+        """Close an open session with a staff `result` regardless of its tally; None if missing or closed."""
+        return await self._close(vote_session_id, result, decided_by_staff=True)
+
+    async def decide_build_review(self, build_id: int, result: VoteSessionResult) -> None:
+        """Close a build's open review sessions with a staff `result`, before its status changes.
+
+        Flushes at once: the status change would otherwise reach the build history trigger first,
+        which closes the same sessions as cancelled.
+        """
+        session = self._active_session()
+        ids = await session.scalars(
+            select(VoteSession.id)
+            .join(BuildVoteSession, BuildVoteSession.vote_session_id == VoteSession.id)
+            .where(
+                BuildVoteSession.build_id == build_id,
+                BuildVoteSession.proposal_revision.is_(None),
+                VoteSession.status == VoteStatus.OPEN,
+            )
+        )
+        for vote_session_id in ids.all():
+            await self._close(vote_session_id, result, decided_by_staff=True)
+        await session.flush()
+
+    async def _close(
+        self, vote_session_id: int, result: VoteSessionResult, *, decided_by_staff: bool = False
     ) -> StoredVoteMutation | None:
-        """Close an open session with `result` regardless of its tally; return None if missing or already closed."""
         session = self._active_session()
         row = await self._lock_session_row(session, vote_session_id)
         if row is None or row.status is not VoteStatus.OPEN:
             return None
         row.status = VoteStatus.CLOSED
         row.result = result
+        row.decided_by_staff = decided_by_staff
         return StoredVoteMutation(
             session=await self._to_snapshot(session, row),
             previous_weight=None,
@@ -974,6 +1002,7 @@ class PostgresVoteRepository:
             target=target,
             selections=selections,
             poll=poll,
+            decided_by_staff=row.decided_by_staff,
         )
 
     @staticmethod

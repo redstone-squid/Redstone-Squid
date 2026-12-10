@@ -539,11 +539,24 @@ async def test_submission_decision_returns_the_reviewed_facts_and_feedback(
     async with sessions() as session:
         identifier = await session.scalar(select(BuildSubmission.id).where(BuildSubmission.build_id == build.id))
     assert identifier is not None
+    async with factory() as uow:
+        vote_id = await uow.votes.create_build_session(
+            author_account_id=owner.require_account_id(),
+            pass_threshold=3,
+            fail_threshold=-3,
+            build_id=build.id,
+            changes=[],
+        )
+        await uow.commit()
     moderator = ActingContext.direct(UserActor(account_id=owner.account_id, is_bot_owner=True))
     result = await reviews(context=moderator).decide(
         identifier, build.revision, "reject", "Show the reset cycle.", uuid4()
     )
     assert result.submission.status == "rejected"
+    async with factory() as uow:
+        vote = await uow.votes.get(vote_id)
+    assert vote is not None
+    assert (vote.result, vote.decided_by_staff) == (VoteSessionResult.DENIED, True)
     assert result.review_revision == build.revision
     assert result.reviewed_facts["description"] == "original"
     assert (await views.submission(identifier)).feedback == "Show the reset cycle."
@@ -607,6 +620,7 @@ async def test_staff_decide_a_proposed_edit_without_waiting_for_its_vote(
         assert (result.submission.status, result.feedback) == ("rejected", "Show the reset.")
         assert updated.revision == current.revision
         assert vote.result is VoteSessionResult.DENIED
+    assert vote.decided_by_staff
     assert (result.can_approve, result.can_reject) == (False, False)
     with pytest.raises(SubmissionNotPendingError):
         await reviews.decide(submission_id, current.revision, decision, None, uuid4())

@@ -1,5 +1,6 @@
 """Authored formatting and copied message content survive the Discord rendering path."""
 
+from dataclasses import replace
 from types import SimpleNamespace
 
 import discord
@@ -149,15 +150,15 @@ def test_an_edit_card_names_each_change_and_quotes_the_reason() -> None:
 
 
 @pytest.mark.parametrize(
-    ("result", "net", "heading"),
+    ("result", "by_staff", "heading"),
     [
-        (VoteSessionResult.APPROVED, 1, "### Approved by staff · score +1"),
-        (VoteSessionResult.DENIED, 1, "### Denied by staff · score +1"),
-        (VoteSessionResult.APPROVED, 3, "### Approved · final score +3"),
+        (VoteSessionResult.APPROVED, True, "### Approved by staff · score +1"),
+        (VoteSessionResult.DENIED, True, "### Denied by staff · score +1"),
+        (VoteSessionResult.APPROVED, False, "### Approved · final score +1"),
     ],
 )
-def test_a_closed_review_says_when_staff_decided_it(result: VoteSessionResult, net: int, heading: str) -> None:
-    snapshot = build_snapshot(status=VoteStatus.CLOSED, result=result, votes={1: net})
+def test_a_closed_review_says_when_staff_decided_it(result: VoteSessionResult, by_staff: bool, heading: str) -> None:
+    snapshot = replace(build_snapshot(status=VoteStatus.CLOSED, result=result, votes={1: 1}), decided_by_staff=by_staff)
 
     rendered = text_displays(render_build_review(sl.section("Build", accent=None), snapshot, None))
 

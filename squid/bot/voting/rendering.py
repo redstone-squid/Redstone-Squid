@@ -77,17 +77,7 @@ def render_build_review(
             "cancelled": "Closed without a decision",
             "pending": "Closed without a decision",
         }[snapshot.result]
-        # A result the tally never reached was decided by staff, which closes the vote early.
-        decided_by_staff = (
-            snapshot.result is VoteSessionResult.APPROVED
-            and snapshot.pass_threshold is not None
-            and snapshot.net_votes < snapshot.pass_threshold
-        ) or (
-            snapshot.result is VoteSessionResult.DENIED
-            and snapshot.fail_threshold is not None
-            and snapshot.net_votes > snapshot.fail_threshold
-        )
-        if decided_by_staff:
+        if snapshot.decided_by_staff:
             state.append(sl.paragraph(sl.md(t"### {result_label} by staff · score {snapshot.net_votes:+g}")))
         else:
             state.append(sl.paragraph(sl.md(t"### {result_label} · final score {snapshot.net_votes:+g}")))

@@ -98,6 +98,8 @@ class VoteSession(Base, kw_only=True):
     created_at: Mapped[Instant] = mapped_column(
         InstantUTC(), nullable=False, server_default=func.now(), default_factory=Instant.now
     )
+    decided_by_staff: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"), default=False)
+    """Whether staff closed the session with their own result rather than its tally deciding."""
 
     votes: Mapped[list[Vote]] = relationship(
         back_populates="vote_session", default_factory=list, lazy="raise_on_sql", init=False, repr=False
