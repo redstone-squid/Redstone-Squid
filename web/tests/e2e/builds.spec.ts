@@ -70,7 +70,9 @@ test("lists builds with their filters as pills that clear one filter", async ({ 
     "href",
     `/search?${new URLSearchParams({ q: 'kind:door door_width:3 door_height:3 tag:"Zero tick"', scope: "builds" })}`,
   );
-  await expect(page.getByRole("button", { name: `${m.buildsTags("en")} Zero tick` })).toBeVisible();
+  await expect(
+    page.getByText(m.recordsFilterChip({ filter: m.recordsTags("en"), value: "Zero tick" }, "en")),
+  ).toBeVisible();
   await page
     .getByRole("link", { name: m.recordsFilterClear({ filter: m.recordsTags("en") }, "en") })
     .click();
@@ -84,8 +86,13 @@ test("keeps a door search and its filters together when selecting a release", as
   await expect(page.locator("astro-island[ssr]").filter({ has: search })).toHaveCount(0);
   await search.fill("piston");
   await expect(page).toHaveURL(/q=piston/);
-  await page.getByRole("button", { name: new RegExp(m.workbenchMinecraftVersion("en")) }).click();
-  await page.getByRole("radio", { name: "Java 1.21", exact: true }).check();
+  // The search swaps the header too, so the picker's links carry the new address.
+  const picker = page.getByRole("button", { name: m.buildsScopeAny("en") });
+  await expect(page.locator("astro-island[ssr]").filter({ has: picker })).toHaveCount(0);
+  await picker.click();
+  const panel = page.getByRole("dialog", { name: m.recordsScope("en") });
+  await panel.getByText(m.recordsEditionJava("en"), { exact: true }).click();
+  await panel.getByRole("link", { name: "Java 1.21", exact: true }).click();
   await expect(page).toHaveURL(/version=1/);
   const params = new URL(page.url()).searchParams;
   expect(Object.fromEntries(params)).toMatchObject({
@@ -94,6 +101,7 @@ test("keeps a door search and its filters together when selecting a release", as
     q: "piston",
     creator: "1",
     creator_match: "exact",
+    edition: "Java",
   });
 });
 

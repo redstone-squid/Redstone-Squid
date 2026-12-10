@@ -146,9 +146,7 @@ test("lists every kind together on the All tab, without door filters or series",
   await expect(table.getByRole("row", { name: /Piston extender/ })).toBeVisible();
   await expect(page.getByRole("navigation", { name: m.recordsView("en") })).toHaveCount(0);
   await expect(page.getByRole("textbox", { name: m.doorOpeningLabel("en") })).toHaveCount(0);
-  await expect(
-    page.getByRole("button", { name: new RegExp(`^${m.recordsFilterCreator("en")}`) }),
-  ).toBeVisible();
+  await expect(page.getByRole("button", { name: m.recordsFilterMore("en") })).toBeVisible();
 });
 
 test("keeps stacked holders within the scrolling table on narrow screens", async ({ page }) => {

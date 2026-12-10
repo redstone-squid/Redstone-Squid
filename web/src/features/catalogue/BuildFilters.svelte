@@ -1,16 +1,5 @@
 <script lang="ts">
-  import { createQuery } from "@tanstack/svelte-query";
-  import { BrowserApi } from "@/api-client/mutation";
-  import { unwrap } from "@/api-client/api-error";
-  import { minecraftVersionsList } from "@/generated/sdk.gen";
-  import { pageQueryClient } from "@/ui/lib/query-client";
-  import type {
-    MinecraftVersionsListResponse,
-    PageAnchor,
-    VersionDetail,
-    BuildTagChoices,
-    OpeningChoice,
-  } from "@/generated/types.gen";
+  import type { BuildTagChoices, OpeningChoice } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
   import { formatList } from "@/locales/format";
   import Text from "@/ui/content/Text.svelte";
@@ -25,7 +14,6 @@
 
   type Props = {
     url: URL;
-    apiBaseUrl: string;
     choices: BuildTagChoices;
     /** Suggested door openings; empty unless the page lists doors. */
     openings: OpeningChoice[];
@@ -51,37 +39,6 @@
     filters.kind === "door" || filters.kind === "extender" ? filters.kind : null,
   );
 
-  // The release catalogue is shared by every door and extender query and paged independently of the builds.
-  const releases = createQuery(
-    () => ({
-      queryKey: ["build-filter-releases", props.apiBaseUrl],
-      enabled: catalogueKind !== null,
-      staleTime: 30 * 60_000,
-      queryFn: async ({ signal }) => {
-        const client = new BrowserApi(props.apiBaseUrl).client;
-        const versions: VersionDetail[] = [];
-        let next: PageAnchor | null = {};
-        do {
-          const page: MinecraftVersionsListResponse = unwrap(
-            await minecraftVersionsList({ client, query: { ...next, page_size: 50 }, signal }),
-          );
-          versions.push(...page.items);
-          next = page.next;
-        } while (next);
-        return versions;
-      },
-    }),
-    () => pageQueryClient(),
-  );
-  const releaseOptions = $derived(
-    (releases.data ?? [])
-      .filter((v) => filters.edition === undefined || v.edition === filters.edition)
-      .map((v) => ({ value: String(v.id), label: v.display_name })),
-  );
-  const releaseLabel = $derived(
-    releaseOptions.find((option) => option.value === String(filters.version))?.label ??
-      String(filters.version ?? ""),
-  );
   const nav = $derived(buildsRoute.at(url));
   // Changing what is listed starts again from the first page.
   const go = (changes: Parameters<typeof nav.update>[0]) => nav.update({ ...changes, page: null });
@@ -124,60 +81,8 @@
       queryError={data.queryError}
       openingError={data.openingError}
     />
-    <FilterButton
-      label={m.recordsEdition()}
-      value={filters.edition ?? m.recordsFilterAny()}
-      active={filters.edition !== undefined}
-      clearHref={go({ edition: null, version: null })}
-      labels={{ clear: m.recordsFilterClear({ filter: m.recordsEdition() }) }}
-    >
-      <FilterPanel
-        {...nav.form(["edition"], { page: null, version: null })}
-        title={m.recordsEdition()}
-        applyLabel={m.recordsFilterApply()}
-      >
-        <ChoiceGroup
-          name="edition"
-          label={m.recordsEdition()}
-          labelVisibility="hidden"
-          value={filters.edition ?? ""}
-          options={[
-            { value: "", label: m.recordsFilterAny() },
-            { value: "Java", label: m.recordsEditionJava() },
-            { value: "Bedrock", label: m.recordsEditionBedrock() },
-          ]}
-        />
-      </FilterPanel>
-    </FilterButton>
-    <FilterButton
-      label={m.workbenchMinecraftVersion()}
-      value={filters.version === undefined ? m.recordsFilterAny() : releaseLabel}
-      active={filters.version !== undefined}
-      clearHref={go({ version: null })}
-      labels={{ clear: m.recordsFilterClear({ filter: m.workbenchMinecraftVersion() }) }}
-    >
-      <FilterPanel
-        {...nav.form(["version"], { page: null })}
-        title={m.workbenchMinecraftVersion()}
-        applyLabel={m.recordsFilterApply()}
-      >
-        <ChoiceGroup
-          name="version"
-          label={m.workbenchMinecraftVersion()}
-          labelVisibility="hidden"
-          value={String(filters.version ?? "")}
-          options={[{ value: "", label: m.recordsFilterAny() }, ...releaseOptions]}
-          search={{ label: m.recordsScopeSearch(), empty: m.recordsScopeEmpty() }}
-        />
-        {#if releases.isPending || releases.isError}
-          <Text size="sm" tone="muted"
-            >{releases.isError ? m.recordsFilterFailed() : m.recordsFilterLoading()}</Text
-          >
-        {/if}
-      </FilterPanel>
-    </FilterButton>
-    {#if hasFilters(filters) || filters.edition !== undefined || filters.version !== undefined || filters.q !== ""}
-      <Link href={go({ ...NO_FILTERS, edition: null, version: null, q: null })} variant="standalone"
+    {#if hasFilters(filters) || filters.q !== ""}
+      <Link href={go({ ...NO_FILTERS, q: null })} variant="standalone"
         >{m.buildsClearFilters()}</Link
       >
     {/if}

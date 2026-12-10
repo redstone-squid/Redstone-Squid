@@ -27,7 +27,7 @@
   /**
    * The builds page: every build, narrowed by kind tabs and filters, as cards. Like the
    * records page, every control is a link or GET form, so each view has its own URL. The page
-   * passes `BuildFilters` as `filters`, so only they hydrate.
+   * passes `BuildFilters` as `filters` and `BuildScopePicker` as `scope`, so only they hydrate.
    */
   type Props = {
     url: URL;
@@ -38,9 +38,20 @@
     pagination: Omit<ComponentProps<typeof Pagination>, "labels">;
     /** The listing's last page, given when the requested page is past it. */
     lastPage?: { page: number; href: string } | null;
+    /** The edition and version picker, beside the title. */
+    scope?: Snippet;
     filters?: Snippet;
   };
-  let { url, state, listing, tagNames, pagination, lastPage = null, filters }: Props = $props();
+  let {
+    url,
+    state,
+    listing,
+    tagNames,
+    pagination,
+    lastPage = null,
+    scope,
+    filters,
+  }: Props = $props();
 
   const nav = $derived(buildsRoute.at(url));
   // Changing what is listed starts again from the first page.
@@ -49,7 +60,7 @@
   const kinds = $derived(
     [null, ...BUILD_KINDS].map((kind) => ({
       label: kind === null ? m.buildsKindAll() : buildKindLabel(kind),
-      href: go({ ...NO_FILTERS, tag: state.tags, edition: null, version: null, q: null, kind }),
+      href: go({ ...NO_FILTERS, tag: state.tags, q: null, kind }),
       current: kind === state.kind,
     })),
   );
@@ -81,7 +92,13 @@
 
 <!-- data-swap marks what depends on the address, so the filters can update it in place. -->
 <Layout pattern="stack" gap="lg">
-  <PageHeader title={m.buildsTitle()} />
+  <div data-swap="builds-header">
+    <PageHeader title={m.buildsTitle()}>
+      {#snippet actions()}
+        {@render scope?.()}
+      {/snippet}
+    </PageHeader>
+  </div>
   <Layout pattern="stack" gap="md">
     <div data-swap="builds-kinds"><Tabs label={m.buildsKind()} items={kinds} /></div>
     {@render filters?.()}

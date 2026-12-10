@@ -1,5 +1,6 @@
 ---
 import BuildFilters from "@/features/catalogue/BuildFilters.svelte";
+import BuildScopePicker from "@/features/catalogue/BuildScopePicker.svelte";
 import {
   buildsFilterQuery,
   buildsQuery,
@@ -83,9 +84,16 @@ if (pastEnd) Astro.response.status = 404;
     {pagination}
     lastPage={pastEnd ? last : null}
   >
+    <BuildScopePicker
+      slot="scope"
+      client:idle
+      url={Astro.url}
+      edition={state.edition}
+      version={state.version}
+      apiBaseUrl={Astro.locals.config.apiBaseUrl}
+    />
     <BuildFilters
       slot="filters"
-      apiBaseUrl={Astro.locals.config.apiBaseUrl}
       client:load
       url={Astro.url}
       {choices}

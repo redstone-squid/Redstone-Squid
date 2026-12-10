@@ -10,12 +10,13 @@
   import { readRecordsState, recordsFilterQuery, type RecordsState } from "./records-route";
 
   /**
-   * The records listing's filters: for doors, the opening on a row of its own, then one pill
-   * per question: door type for doors, pattern, restrictions, creator and tags. The pills depend
-   * only on the build kind, so the row stays put as filters change. A pill whose other filters
-   * leave nothing to choose is muted but still opens and says so. Door types, patterns and
-   * restrictions keep every option in place and disable those that would match nothing; the
-   * long creator and tag lists leave those out.
+   * The records listing's filters: for doors, the opening on a row of its own, then a pill for
+   * door type or direction, pattern and restrictions, and "More filters" for creator, tags and
+   * measurements, whose chosen values follow as removable chips. The pills depend only on the
+   * build kind, so the row stays put as filters change. A pill or section whose other filters
+   * leave nothing to choose is muted or says so. Door types, patterns and restrictions keep
+   * every option in place and disable those that would match nothing; the long creator and tag
+   * lists leave those out.
    *
    * The choices are slow to compute, so the bar fetches them once hydrated rather than holding up
    * the listing. Until they arrive, pills show their values from the URL and panels list only

@@ -6,6 +6,7 @@ import RecordFilters from "@/features/catalogue/RecordFilters.svelte";
 import { readRecordsState, recordsFilterQuery } from "@/features/catalogue/records-route";
 import type { RecordCategoryChoices } from "@/generated/types.gen";
 import * as m from "@/locales/messages.gen";
+import { searchFieldLabel } from "@/locales/vocabulary.gen";
 import { pageQueryClient } from "@/ui/lib/query-client";
 
 const apiBaseUrl = "https://api.test";
@@ -121,7 +122,10 @@ it("shows each chosen filter on its pill, with a link that clears only that filt
   expect(
     await screen.findByRole("button", { name: `${m.recordsFilterPattern()} Regular` }),
   ).toBeVisible();
-  expect(screen.getByRole("button", { name: `${m.recordsFilterCreator()} Bob` })).toBeVisible();
+  // Creators sit behind More, so a chip shows the choice instead of a pill.
+  expect(
+    screen.getByText(m.recordsFilterChip({ filter: m.recordsFilterCreator(), value: "Bob" })),
+  ).toBeVisible();
   expect(
     screen.getByRole("link", {
       name: m.recordsFilterClear({ filter: m.recordsFilterPattern() }),
@@ -140,27 +144,57 @@ it.each([
       `${m.recordsFilterRestrictions()} ${m.recordsFilterUnrestricted()}`,
       `${m.recordsFilterDoorType()} Trapdoor`,
     ],
+    () => [],
   ],
   [
     "restriction=flush&tag=a&tag=b&tag=c&creator=9&pattern=regular&pattern=funnel&pattern=x",
     () => [
       `${m.recordsFilterRestrictions()} Flush`,
-      `${m.recordsTags()} ${m.recordsFilterTagCount({ count: 3 })}`,
-      `${m.recordsFilterCreator()} ${m.recordsFilterUnknownCreator()}`,
       `${m.recordsFilterPattern()} ${m.recordsFilterPatternCount({ count: 3 })}`,
+    ],
+    () => [
+      m.recordsFilterChip({
+        filter: m.recordsTags(),
+        value: m.recordsFilterTagCount({ count: 3 }),
+      }),
+      m.recordsFilterChip({
+        filter: m.recordsFilterCreator(),
+        value: m.recordsFilterUnknownCreator(),
+      }),
     ],
   ],
   [
     "creator=1&creator=2&pattern=regular&pattern=funnel&pattern_match=all",
+    () => [`${m.recordsFilterPattern()} Regular and Funnel`],
+    () => [m.recordsFilterChip({ filter: m.recordsFilterCreator(), value: "Alice or Bob" })],
+  ],
+  [
+    "width_min=3&width_max=5&opening_time_max=20&volume_min=9&volume_max=9",
+    () => [],
     () => [
-      `${m.recordsFilterCreator()} Alice or Bob`,
-      `${m.recordsFilterPattern()} Regular and Funnel`,
+      m.recordsFilterBetween({
+        field: searchFieldLabel("width") ?? "",
+        min: 3,
+        max: 5,
+        unit: m.recordsFilterBlocks(),
+      }),
+      m.recordsFilterAtMost({
+        field: searchFieldLabel("opening_time") ?? "",
+        max: 20,
+        unit: m.recordsFilterTicks(),
+      }),
+      m.recordsFilterEqual({
+        field: searchFieldLabel("volume") ?? "",
+        value: 9,
+        unit: m.recordsFilterBlocks(),
+      }),
     ],
   ],
-])("names the chosen values on each pill for %s", async (search, pills) => {
+])("names the chosen values on each pill or chip for %s", async (search, pills, chips) => {
   renderFilters(search);
   // Messages need the page locale, which the test setup provides only while a test runs.
   for (const name of pills()) expect(await screen.findByRole("button", { name })).toBeVisible();
+  for (const text of chips()) expect(await screen.findByText(text)).toBeVisible();
 });
 
 it("offers no door filters on the extender tab", () => {
@@ -199,13 +233,15 @@ it("shows the chosen filters before the choices arrive", () => {
   render(RecordFilters, { url, state: readRecordsState("Java", url.searchParams), apiBaseUrl });
 
   // A chosen tag is named by its slug until the choices name it.
-  expect(screen.getByRole("button", { name: `${m.recordsTags()} silent` })).toBeVisible();
+  expect(
+    screen.getByText(m.recordsFilterChip({ filter: m.recordsTags(), value: "silent" })),
+  ).toBeVisible();
   expect(
     screen.getByRole("link", { name: m.recordsFilterClear({ filter: m.recordsTags() }) }),
   ).toHaveAttribute("href", "/records/java?opening=3x3");
   expect(screen.getByRole("textbox", { name: m.doorOpeningLabel() })).toHaveValue("3x3");
   expect(
-    screen.getByRole("button", { name: `${m.recordsFilterCreator()} ${m.recordsFilterAny()}` }),
+    screen.getByRole("button", { name: `${m.recordsFilterPattern()} ${m.recordsFilterAny()}` }),
   ).toBeVisible();
   expect(screen.getAllByText(m.recordsFilterLoading())).not.toHaveLength(0);
 });
