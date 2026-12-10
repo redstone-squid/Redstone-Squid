@@ -62,6 +62,8 @@ class Report(BaseModel):
 class GroupedReport(Report):
     reporter: str | None
     """The reporter's Discord name, or null for a signed-out visitor or an account that is gone or has none."""
+    cleanup_revision: int | None = None
+    """The build revision inspected when the description cleanup queued this review."""
 
 
 class ReportedRecord(BaseModel):
@@ -102,7 +104,10 @@ class ReportGroupView(BaseModel):
             ),
             kind=case.group.kind,
             reports=[
-                GroupedReport(**Report.model_validate(r).model_dump(), reporter=reporter(r)) for r in case.group.reports
+                GroupedReport(
+                    **Report.model_validate(r).model_dump(), reporter=reporter(r), cleanup_revision=r.cleanup_revision
+                )
+                for r in case.group.reports
             ],
         )
 

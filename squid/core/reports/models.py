@@ -28,6 +28,17 @@ class CatalogueReport(Base, kw_only=True):
         CheckConstraint("status IN ('open', 'actioned', 'dismissed')", name="catalogue_reports_status_check"),
         CheckConstraint("(kind = 'wrong_category') = (category IS NOT NULL)", name="catalogue_reports_category_check"),
         CheckConstraint("(status = 'open') = (resolved_at IS NULL)", name="catalogue_reports_resolved_check"),
+        CheckConstraint(
+            "cleanup_revision IS NULL OR (cleanup_revision > 0 AND kind = 'incorrect_data' AND reporter_id IS NULL)",
+            name="catalogue_reports_cleanup_revision_check",
+        ),
+        Index(
+            "catalogue_reports_cleanup_revision_key",
+            "build_id",
+            "cleanup_revision",
+            unique=True,
+            postgresql_where=text("cleanup_revision IS NOT NULL"),
+        ),
         # A reporter refines their open report instead of filing it twice.
         Index(
             "catalogue_reports_open_reporter_key",
@@ -59,6 +70,8 @@ class CatalogueReport(Base, kw_only=True):
     note: Mapped[str | None] = mapped_column(String(2000), default=None)
     # None for a signed-out visitor or a deleted account.
     reporter_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("accounts.id", ondelete="SET NULL"))
+    cleanup_revision: Mapped[int | None] = mapped_column(BigInteger, default=None)
+    """The build revision inspected by the description cleanup, if it filed this report."""
     created_at: Mapped[Instant] = mapped_column(InstantUTC(), server_default=func.now(), init=False)
     status: Mapped[ReportStatus] = mapped_column(
         StrEnumText(ReportStatus), default=ReportStatus.OPEN, server_default=ReportStatus.OPEN.value
