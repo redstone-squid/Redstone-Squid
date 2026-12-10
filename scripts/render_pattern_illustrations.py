@@ -14,7 +14,7 @@ def main() -> None:
     parser.add_argument("resource_pack", type=Path, help="Minecraft resource pack ZIP used for schematic previews")
     args = parser.parse_args()
     pack = VerifiedResourcePack.from_bytes(args.resource_pack.read_bytes())
-    request = RenderRequest(width=400, height=400, yaw=15, pitch=10)
+    request = RenderRequest(width=400, height=400, sphere_fit=True, yaw=15, pitch=10)
     for directory in sorted(REFERENCE_DIRECTORY.iterdir()):
         if directory.is_dir():
             for state in ("closed", "open"):
