@@ -398,7 +398,7 @@ async def test_a_failed_review_request_does_not_leave_a_confirmation() -> None:
     screen = _screen(status=BuildStatus.PENDING)
     await screen.on_load()
     assert screen._selected is not None
-    detail = cast(_BuildDetail, screen._selected._detail.value)
+    detail = cast(_BuildDetail, screen._selected.detail_content.value)
 
     async def request_then_fail() -> None:
         await detail._request_approve(1, press_event())
@@ -431,7 +431,7 @@ async def test_each_credit_opens_its_creator_page_or_searches_its_name() -> None
     )
     await screen.on_load()
     assert screen._selected is not None
-    detail = cast(_BuildDetail, screen._selected._detail.value)
+    detail = cast(_BuildDetail, screen._selected.detail_content.value)
     await detail.projection.resolve()
 
     (creators,) = find_all(detail.render(), sl.semantic.Choices, key="creators")
