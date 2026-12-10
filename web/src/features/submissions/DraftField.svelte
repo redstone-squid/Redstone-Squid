@@ -10,6 +10,7 @@
   import UnitField from "@/ui/forms/UnitField.svelte";
   import CompatibilityField from "./CompatibilityField.svelte";
   import CreditsField from "./CreditsField.svelte";
+  import ExpansionField from "./ExpansionField.svelte";
   import LinksField from "./LinksField.svelte";
   import {
     readTags,
@@ -18,7 +19,9 @@
     type DraftForm,
     type FieldValue,
   } from "./draft-form";
+  import type { Opening } from "./expansion";
   import ShowcaseTagsField from "./ShowcaseTagsField.svelte";
+  import type { DoorExpansionReview, DoorParameterization } from "@/generated/types.gen";
 
   /**
    * One manifest field as the control that suits its `control` and `value_kind`. Edits go out
@@ -26,7 +29,8 @@
    * until then the typed text stays here and `onerror` reports why it is not saved.
    *
    * Companion fields render inside this control: `approximate` as a checkbox under a
-   * measurement, and `proposals` as new names typed into a picker.
+   * measurement, and `proposals` as new names typed into a picker. `expansion` gives the
+   * door expansion control the measured opening and a way to review its facts.
    */
   type Props = {
     form: DraftForm;
@@ -40,6 +44,10 @@
     onerror: (message: string | null) => void;
     approximate?: { checked: boolean; onchange: (checked: boolean) => void };
     proposals?: { names: string[]; onchange: (names: string[]) => void };
+    expansion?: {
+      measured: Opening;
+      review: (doc: DoorParameterization, opening: Opening) => Promise<DoorExpansionReview>;
+    };
   };
   let {
     form,
@@ -52,6 +60,7 @@
     onerror,
     approximate,
     proposals,
+    expansion,
   }: Props = $props();
 
   let local = $state<string | null>(null);
@@ -184,6 +193,18 @@
     {value}
     options={catalogue}
     labels={comboboxLabels}
+    onedit={(next) => commit(next, "now")}
+    {onerror}
+  />
+{:else if field.control === "door_expansion" && expansion}
+  <ExpansionField
+    label={field.label}
+    {hint}
+    error={shown}
+    {disabled}
+    {value}
+    measured={expansion.measured}
+    review={expansion.review}
     onedit={(next) => commit(next, "now")}
     {onerror}
   />

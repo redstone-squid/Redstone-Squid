@@ -316,6 +316,7 @@ function field(
     compatibility: "compatibility",
     showcase_tags: "showcase_tag_list",
     links: "link_list",
+    door_expansion: "door_expansion",
   } as const satisfies Record<FormFieldResponse["control"], FormFieldResponse["value_kind"]>;
   return {
     id,
@@ -496,6 +497,10 @@ export function doorManifest(): FormManifestResponse {
               }),
               blocks("opening_width", "Clear opening width", true),
               blocks("opening_height", "Clear opening height", true),
+              field("door_expansion", "Other sizes", "door_expansion", {
+                help_text:
+                  "For a design that can be built wider, taller or deeper than your schematic.",
+              }),
             ],
           },
           {
@@ -532,6 +537,18 @@ function storedDraft(overrides: Partial<StoredDraftResponse> = {}): StoredDraftR
       credits: [{ name: "CircuitSage", role: "creator" }],
       opening_width: 2,
       opening_height: 2,
+      door_expansion: {
+        parameters: [
+          {
+            name: "w",
+            minimum: 2,
+            maximum_kind: "unbounded",
+            initial_steps: [],
+            repeating_steps: [1],
+          },
+        ],
+        branches: [{ opening_width: "w", opening_height: "2" }],
+      },
       door_orientation: "door",
       opening_time: 8,
       opening_time_approximate: true,

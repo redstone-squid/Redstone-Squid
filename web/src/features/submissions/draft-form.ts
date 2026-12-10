@@ -15,6 +15,7 @@ import { creditRoleLabel } from "@/locales/vocabulary.gen";
 
 import { editionSummary } from "@/locales/releases";
 import { readCompatibility } from "./compatibility";
+import { expansionSummary, readExpansion } from "./expansion";
 
 type Answers = StoredDraftResponse["answers"];
 export type FieldValue = Answers[string] | undefined;
@@ -32,6 +33,7 @@ export const WEB_CAPABILITIES = [
   "showcase_tag_values",
   "link_list",
   "release_claims",
+  "door_expansion",
 ];
 
 /** Lists this long or shorter show every option at once; longer ones become a combobox. */
@@ -255,6 +257,10 @@ export class DraftForm {
     if (field.control === "compatibility") {
       const entries = readCompatibility(value);
       return entries.length > 0 ? entries.map(editionSummary).join("\n") : null;
+    }
+    if (field.control === "door_expansion") {
+      const expansion = readExpansion(value);
+      return expansion && expansionSummary(expansion);
     }
     if (field.control === "credits")
       return formatList(

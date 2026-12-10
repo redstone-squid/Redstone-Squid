@@ -15936,6 +15936,997 @@ export function draftLinkInvalid(locale: Locale = getLocale()): string {
   }
 }
 
+/** Width */
+export function draftExpansionWidth(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Width";
+    case "zh-CN":
+      return "宽度";
+    case "en-XA":
+      return "[" + "Ŵîđţĥ" + "··]";
+  }
+}
+
+/** Height */
+export function draftExpansionHeight(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Height";
+    case "zh-CN":
+      return "高度";
+    case "en-XA":
+      return "[" + "Ĥéîĝĥţ" + "···]";
+  }
+}
+
+/** Depth */
+export function draftExpansionDepth(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Depth";
+    case "zh-CN":
+      return "深度";
+    case "en-XA":
+      return "[" + "Đéþţĥ" + "··]";
+  }
+}
+
+/** { $axis }: fixed or adjustable */
+export function draftExpansionAxisKind(
+  args: { axis: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return formatValue(locale, args.axis) + ": fixed or adjustable";
+    case "zh-CN":
+      return formatValue(locale, args.axis) + "：固定或可调";
+    case "en-XA":
+      return "[" + formatValue(locale, args.axis) + ": ƒîẋéđ öŕ åđĵûšţåƀļé" + "·········]";
+  }
+}
+
+/** Fixed */
+export function draftExpansionFixed(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Fixed";
+    case "zh-CN":
+      return "固定";
+    case "en-XA":
+      return "[" + "Ƒîẋéđ" + "··]";
+  }
+}
+
+/** Adjustable */
+export function draftExpansionAdjustable(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Adjustable";
+    case "zh-CN":
+      return "可调";
+    case "en-XA":
+      return "[" + "Åđĵûšţåƀļé" + "····]";
+  }
+}
+
+/** From */
+export function draftExpansionFrom(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "From";
+    case "zh-CN":
+      return "从";
+    case "en-XA":
+      return "[" + "Ƒŕöɱ" + "··]";
+  }
+}
+
+/** To */
+export function draftExpansionTo(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "To";
+    case "zh-CN":
+      return "到";
+    case "en-XA":
+      return "[" + "Ţö" + "·]";
+  }
+}
+
+/** Blank if unknown */
+export function draftExpansionToHint(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Blank if unknown";
+    case "zh-CN":
+      return "未知则留空";
+    case "en-XA":
+      return "[" + "Ɓļåñķ îƒ ûñķñöŵñ" + "·······]";
+  }
+}
+
+/** In steps of */
+export function draftExpansionStep(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "In steps of";
+    case "zh-CN":
+      return "步长";
+    case "en-XA":
+      return "[" + "Îñ šţéþš öƒ" + "·····]";
+  }
+}
+
+/** Steps */
+export function draftExpansionSteps(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Steps";
+    case "zh-CN":
+      return "步长";
+    case "en-XA":
+      return "[" + "Šţéþš" + "··]";
+  }
+}
+
+/** No upper limit */
+export function draftExpansionNoLimit(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "No upper limit";
+    case "zh-CN":
+      return "无上限";
+    case "en-XA":
+      return "[" + "Ñö ûþþéŕ ļîɱîţ" + "······]";
+  }
+}
+
+/** no limit */
+export function draftExpansionNoLimitValue(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "no limit";
+    case "zh-CN":
+      return "无上限";
+    case "en-XA":
+      return "[" + "ñö ļîɱîţ" + "····]";
+  }
+}
+
+/** The largest size can't be smaller than the smallest. */
+export function draftExpansionMaximumSmall(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "The largest size can't be smaller than the smallest.";
+    case "zh-CN":
+      return "最大尺寸不能小于最小尺寸。";
+    case "en-XA":
+      return (
+        "[" + "Ţĥé ļåŕĝéšţ šîžé çåñ'ţ ƀé šɱåļļéŕ ţĥåñ ţĥé šɱåļļéšţ." + "·····················]"
+      );
+  }
+}
+
+/** The largest size must be reachable from the smallest in these steps. */
+export function draftExpansionUnreachable(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "The largest size must be reachable from the smallest in these steps.";
+    case "zh-CN":
+      return "从最小尺寸按此步长必须能到达最大尺寸。";
+    case "en-XA":
+      return (
+        "[" +
+        "Ţĥé ļåŕĝéšţ šîžé ɱûšţ ƀé ŕéåçĥåƀļé ƒŕöɱ ţĥé šɱåļļéšţ îñ ţĥéšé šţéþš." +
+        "····························]"
+      );
+  }
+}
+
+/** Follows { $expression }. Edit it under Formulas and variants. */
+export function draftExpansionFollowsFormula(
+  args: { expression: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return (
+        "Follows " + formatValue(locale, args.expression) + ". Edit it under Formulas and variants."
+      );
+    case "zh-CN":
+      return "由 " + formatValue(locale, args.expression) + " 决定。请在“公式和变体”中编辑。";
+    case "en-XA":
+      return (
+        "[" +
+        "Ƒöļļöŵš " +
+        formatValue(locale, args.expression) +
+        ". Éđîţ îţ ûñđéŕ Ƒöŕɱûļåš åñđ ṽåŕîåñţš." +
+        "···················]"
+      );
+  }
+}
+
+/** Differs by variant. Edit it under Formulas and variants. */
+export function draftExpansionVaries(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Differs by variant. Edit it under Formulas and variants.";
+    case "zh-CN":
+      return "各变体不同。请在“公式和变体”中编辑。";
+    case "en-XA":
+      return (
+        "[" +
+        "Đîƒƒéŕš ƀý ṽåŕîåñţ. Éđîţ îţ ûñđéŕ Ƒöŕɱûļåš åñđ ṽåŕîåñţš." +
+        "·······················]"
+      );
+  }
+}
+
+/** differs by variant */
+export function draftExpansionVariesShort(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "differs by variant";
+    case "zh-CN":
+      return "各变体不同";
+    case "en-XA":
+      return "[" + "đîƒƒéŕš ƀý ṽåŕîåñţ" + "········]";
+  }
+}
+
+/** Titles show: { $title } */
+export function draftExpansionTitle(
+  args: { title: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Titles show: " + formatValue(locale, args.title);
+    case "zh-CN":
+      return "标题显示：" + formatValue(locale, args.title);
+    case "en-XA":
+      return "[" + "Ţîţļéš šĥöŵ: " + formatValue(locale, args.title) + "······]";
+  }
+}
+
+/** Couldn't check these sizes. Your changes are still saved. */
+export function draftExpansionReviewFailed(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Couldn't check these sizes. Your changes are still saved.";
+    case "zh-CN":
+      return "无法检查这些尺寸。你的更改仍已保存。";
+    case "en-XA":
+      return (
+        "[" +
+        "Çöûļđñ'ţ çĥéçķ ţĥéšé šîžéš. Ýöûŕ çĥåñĝéš åŕé šţîļļ šåṽéđ." +
+        "·······················]"
+      );
+  }
+}
+
+/** Covers the size in your schematic. */
+export function draftExpansionSampleSupported(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Covers the size in your schematic.";
+    case "zh-CN":
+      return "包含原理图中的尺寸。";
+    case "en-XA":
+      return "[" + "Çöṽéŕš ţĥé šîžé îñ ýöûŕ šçĥéɱåţîç." + "··············]";
+  }
+}
+
+/** Doesn't cover the size in your schematic. Check the ranges. */
+export function draftExpansionSampleOutside(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Doesn't cover the size in your schematic. Check the ranges.";
+    case "zh-CN":
+      return "不包含原理图中的尺寸。请检查范围。";
+    case "en-XA":
+      return (
+        "[" +
+        "Đöéšñ'ţ çöṽéŕ ţĥé šîžé îñ ýöûŕ šçĥéɱåţîç. Çĥéçķ ţĥé ŕåñĝéš." +
+        "························]"
+      );
+  }
+}
+
+/** Squid can't tell whether this covers the size in your schematic. */
+export function draftExpansionSampleUnresolved(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Squid can't tell whether this covers the size in your schematic.";
+    case "zh-CN":
+      return "Squid 无法判断是否包含原理图中的尺寸。";
+    case "en-XA":
+      return (
+        "[" +
+        "Šǫûîđ çåñ'ţ ţéļļ ŵĥéţĥéŕ ţĥîš çöṽéŕš ţĥé šîžé îñ ýöûŕ šçĥéɱåţîç." +
+        "··························]"
+      );
+  }
+}
+
+/** Give an opening width and height so Squid knows which sizes this covers. */
+export function draftExpansionSampleUnmapped(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Give an opening width and height so Squid knows which sizes this covers.";
+    case "zh-CN":
+      return "请填写开口宽度和高度，以便 Squid 知道包含哪些尺寸。";
+    case "en-XA":
+      return (
+        "[" +
+        "Ĝîṽé åñ öþéñîñĝ ŵîđţĥ åñđ ĥéîĝĥţ šö Šǫûîđ ķñöŵš ŵĥîçĥ šîžéš ţĥîš çöṽéŕš." +
+        "·····························]"
+      );
+  }
+}
+
+/** { $place }: Squid can't calculate with this, so it's kept as written. */
+export function draftExpansionDiagnostic(
+  args: { place: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return (
+        formatValue(locale, args.place) +
+        ": Squid can't calculate with this, so it's kept as written."
+      );
+    case "zh-CN":
+      return formatValue(locale, args.place) + "：Squid 无法用它计算，因此按原文保留。";
+    case "en-XA":
+      return (
+        "[" +
+        formatValue(locale, args.place) +
+        ": Šǫûîđ çåñ'ţ çåļçûļåţé ŵîţĥ ţĥîš, šö îţ'š ķéþţ åš ŵŕîţţéñ." +
+        "························]"
+      );
+  }
+}
+
+/** Parameter { $number } */
+export function draftExpansionPathParameter(
+  args: { number: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Parameter " + formatValue(locale, args.number);
+    case "zh-CN":
+      return "参数 " + formatValue(locale, args.number);
+    case "en-XA":
+      return "[" + "Þåŕåɱéţéŕ " + formatValue(locale, args.number) + "····]";
+  }
+}
+
+/** Variant { $number }, { $field } */
+export function draftExpansionPathVariant(
+  args: { field: string | number; number: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Variant " + formatValue(locale, args.number) + ", " + formatValue(locale, args.field);
+    case "zh-CN":
+      return "变体 " + formatValue(locale, args.number) + "，" + formatValue(locale, args.field);
+    case "en-XA":
+      return (
+        "[" +
+        "Ṽåŕîåñţ " +
+        formatValue(locale, args.number) +
+        ", " +
+        formatValue(locale, args.field) +
+        "····]"
+      );
+  }
+}
+
+/** Formulas and variants */
+export function draftExpansionFormulas(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Formulas and variants";
+    case "zh-CN":
+      return "公式和变体";
+    case "en-XA":
+      return "[" + "Ƒöŕɱûļåš åñđ ṽåŕîåñţš" + "·········]";
+  }
+}
+
+/** Write sizes as formulas of parameters, such as 2w+1. Add a variant when part of the range is built differently. */
+export function draftExpansionFormulasHint(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Write sizes as formulas of parameters, such as 2w+1. Add a variant when part of the range is built differently.";
+    case "zh-CN":
+      return "用参数公式写出尺寸，例如 2w+1。若范围的一部分建法不同，请添加变体。";
+    case "en-XA":
+      return (
+        "[" +
+        "Ŵŕîţé šîžéš åš ƒöŕɱûļåš öƒ þåŕåɱéţéŕš, šûçĥ åš 2ŵ+1. Åđđ å ṽåŕîåñţ ŵĥéñ þåŕţ öƒ ţĥé ŕåñĝé îš ƀûîļţ đîƒƒéŕéñţļý." +
+        "·············································]"
+      );
+  }
+}
+
+/** Variant { $number } */
+export function draftExpansionVariant(
+  args: { number: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Variant " + formatValue(locale, args.number);
+    case "zh-CN":
+      return "变体 " + formatValue(locale, args.number);
+    case "en-XA":
+      return "[" + "Ṽåŕîåñţ " + formatValue(locale, args.number) + "····]";
+  }
+}
+
+/** Variant name */
+export function draftExpansionVariantName(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Variant name";
+    case "zh-CN":
+      return "变体名称";
+    case "en-XA":
+      return "[" + "Ṽåŕîåñţ ñåɱé" + "·····]";
+  }
+}
+
+/** opening width */
+export function draftExpansionOpeningWidth(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "opening width";
+    case "zh-CN":
+      return "开口宽度";
+    case "en-XA":
+      return "[" + "öþéñîñĝ ŵîđţĥ" + "······]";
+  }
+}
+
+/** opening height */
+export function draftExpansionOpeningHeight(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "opening height";
+    case "zh-CN":
+      return "开口高度";
+    case "en-XA":
+      return "[" + "öþéñîñĝ ĥéîĝĥţ" + "······]";
+  }
+}
+
+/** opening depth */
+export function draftExpansionOpeningDepth(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "opening depth";
+    case "zh-CN":
+      return "开口深度";
+    case "en-XA":
+      return "[" + "öþéñîñĝ đéþţĥ" + "······]";
+  }
+}
+
+/** Only when */
+export function draftExpansionCondition(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Only when";
+    case "zh-CN":
+      return "仅当";
+    case "en-XA":
+      return "[" + "Öñļý ŵĥéñ" + "····]";
+  }
+}
+
+/** For example: w >= 3 and w % 2 == 1 */
+export function draftExpansionConditionHint(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "For example: w >= 3 and w % 2 == 1";
+    case "zh-CN":
+      return "例如：w >= 3 and w % 2 == 1";
+    case "en-XA":
+      return "[" + "Ƒöŕ éẋåɱþļé: ŵ >= 3 åñđ ŵ % 2 == 1" + "··············]";
+  }
+}
+
+/** Build { $axis } */
+export function draftExpansionBuildAxis(
+  args: { axis: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Build " + formatValue(locale, args.axis);
+    case "zh-CN":
+      return "机器" + formatValue(locale, args.axis);
+    case "en-XA":
+      return "[" + "Ɓûîļđ " + formatValue(locale, args.axis) + "···]";
+  }
+}
+
+/** build size */
+export function draftExpansionBuildSize(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "build size";
+    case "zh-CN":
+      return "机器尺寸";
+    case "en-XA":
+      return "[" + "ƀûîļđ šîžé" + "····]";
+  }
+}
+
+/** Volume */
+export function draftExpansionVolume(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Volume";
+    case "zh-CN":
+      return "体积";
+    case "en-XA":
+      return "[" + "Ṽöļûɱé" + "···]";
+  }
+}
+
+/** Timings */
+export function draftExpansionTimings(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Timings";
+    case "zh-CN":
+      return "时间";
+    case "en-XA":
+      return "[" + "Ţîɱîñĝš" + "···]";
+  }
+}
+
+/** Timing */
+export function draftExpansionTimingKind(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Timing";
+    case "zh-CN":
+      return "时间类型";
+    case "en-XA":
+      return "[" + "Ţîɱîñĝ" + "···]";
+  }
+}
+
+/** Formula */
+export function draftExpansionTimingFormula(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Formula";
+    case "zh-CN":
+      return "公式";
+    case "en-XA":
+      return "[" + "Ƒöŕɱûļå" + "···]";
+  }
+}
+
+/** Unit */
+export function draftExpansionTimingUnit(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Unit";
+    case "zh-CN":
+      return "单位";
+    case "en-XA":
+      return "[" + "Ûñîţ" + "··]";
+  }
+}
+
+/** Unknown unit */
+export function draftExpansionUnitUnknown(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Unknown unit";
+    case "zh-CN":
+      return "未知单位";
+    case "en-XA":
+      return "[" + "Ûñķñöŵñ ûñîţ" + "·····]";
+  }
+}
+
+/** Add a timing */
+export function draftExpansionAddTiming(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Add a timing";
+    case "zh-CN":
+      return "添加时间";
+    case "en-XA":
+      return "[" + "Åđđ å ţîɱîñĝ" + "·····]";
+  }
+}
+
+/** Timing { $n } */
+export function draftExpansionTimingRow(
+  args: { n: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Timing " + formatValue(locale, args.n);
+    case "zh-CN":
+      return "时间 " + formatValue(locale, args.n);
+    case "en-XA":
+      return "[" + "Ţîɱîñĝ " + formatValue(locale, args.n) + "···]";
+  }
+}
+
+/** Timing { $n } removed */
+export function draftExpansionTimingRemoved(
+  args: { n: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Timing " + formatValue(locale, args.n) + " removed";
+    case "zh-CN":
+      return "已移除时间 " + formatValue(locale, args.n);
+    case "en-XA":
+      return "[" + "Ţîɱîñĝ " + formatValue(locale, args.n) + " ŕéɱöṽéđ" + "······]";
+  }
+}
+
+/** Remove { $row } */
+export function draftExpansionRemoveRow(
+  args: { row: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Remove " + formatValue(locale, args.row);
+    case "zh-CN":
+      return "移除" + formatValue(locale, args.row);
+    case "en-XA":
+      return "[" + "Ŕéɱöṽé " + formatValue(locale, args.row) + "···]";
+  }
+}
+
+/** Add a variant */
+export function draftExpansionAddVariant(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Add a variant";
+    case "zh-CN":
+      return "添加变体";
+    case "en-XA":
+      return "[" + "Åđđ å ṽåŕîåñţ" + "······]";
+  }
+}
+
+/** Remove variant { $number } */
+export function draftExpansionRemoveVariant(
+  args: { number: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Remove variant " + formatValue(locale, args.number);
+    case "zh-CN":
+      return "移除变体 " + formatValue(locale, args.number);
+    case "en-XA":
+      return "[" + "Ŕéɱöṽé ṽåŕîåñţ " + formatValue(locale, args.number) + "······]";
+  }
+}
+
+/** Other parameters */
+export function draftExpansionParameters(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Other parameters";
+    case "zh-CN":
+      return "其他参数";
+    case "en-XA":
+      return "[" + "Öţĥéŕ þåŕåɱéţéŕš" + "·······]";
+  }
+}
+
+/** Values that formulas use but that aren't one of the opening's sizes, such as the number of slices. */
+export function draftExpansionParametersHint(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Values that formulas use but that aren't one of the opening's sizes, such as the number of slices.";
+    case "zh-CN":
+      return "公式使用但不是开口尺寸的值，例如切片数量。";
+    case "en-XA":
+      return (
+        "[" +
+        "Ṽåļûéš ţĥåţ ƒöŕɱûļåš ûšé ƀûţ ţĥåţ åŕéñ'ţ öñé öƒ ţĥé öþéñîñĝ'š šîžéš, šûçĥ åš ţĥé ñûɱƀéŕ öƒ šļîçéš." +
+        "········································]"
+      );
+  }
+}
+
+/** Name */
+export function draftExpansionParameterName(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Name";
+    case "zh-CN":
+      return "名称";
+    case "en-XA":
+      return "[" + "Ñåɱé" + "··]";
+  }
+}
+
+/** What it measures */
+export function draftExpansionParameterMeaning(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "What it measures";
+    case "zh-CN":
+      return "含义";
+    case "en-XA":
+      return "[" + "Ŵĥåţ îţ ɱéåšûŕéš" + "·······]";
+  }
+}
+
+/** Add a parameter */
+export function draftExpansionAddParameter(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Add a parameter";
+    case "zh-CN":
+      return "添加参数";
+    case "en-XA":
+      return "[" + "Åđđ å þåŕåɱéţéŕ" + "······]";
+  }
+}
+
+/** Parameter { $n } */
+export function draftExpansionParameterRow(
+  args: { n: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Parameter " + formatValue(locale, args.n);
+    case "zh-CN":
+      return "参数 " + formatValue(locale, args.n);
+    case "en-XA":
+      return "[" + "Þåŕåɱéţéŕ " + formatValue(locale, args.n) + "····]";
+  }
+}
+
+/** Parameter { $n } removed */
+export function draftExpansionParameterRemoved(
+  args: { n: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Parameter " + formatValue(locale, args.n) + " removed";
+    case "zh-CN":
+      return "已移除参数 " + formatValue(locale, args.n);
+    case "en-XA":
+      return "[" + "Þåŕåɱéţéŕ " + formatValue(locale, args.n) + " ŕéɱöṽéđ" + "········]";
+  }
+}
+
+/** Use a name such as n or w2, as in formulas. */
+export function draftExpansionNameInvalid(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Use a name such as n or w2, as in formulas.";
+    case "zh-CN":
+      return "请使用 n 或 w2 这样的名称，与公式中一致。";
+    case "en-XA":
+      return "[" + "Ûšé å ñåɱé šûçĥ åš ñ öŕ ŵ2, åš îñ ƒöŕɱûļåš." + "··················]";
+  }
+}
+
+/** Another parameter has this name. */
+export function draftExpansionNameTaken(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Another parameter has this name.";
+    case "zh-CN":
+      return "已有参数使用此名称。";
+    case "en-XA":
+      return "[" + "Åñöţĥéŕ þåŕåɱéţéŕ ĥåš ţĥîš ñåɱé." + "·············]";
+  }
+}
+
+/** Write a number of blocks, no limit, or leave it blank. */
+export function draftExpansionLargestInvalid(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Write a number of blocks, no limit, or leave it blank.";
+    case "zh-CN":
+      return "请填写方块数、“无上限”，或留空。";
+    case "en-XA":
+      return (
+        "[" + "Ŵŕîţé å ñûɱƀéŕ öƒ ƀļöçķš, ñö ļîɱîţ, öŕ ļéåṽé îţ ƀļåñķ." + "······················]"
+      );
+  }
+}
+
+/** Write steps as whole numbers separated by commas, such as 1, 2. */
+export function draftExpansionStepsInvalid(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Write steps as whole numbers separated by commas, such as 1, 2.";
+    case "zh-CN":
+      return "步长请写成以逗号分隔的整数，例如 1, 2。";
+    case "en-XA":
+      return (
+        "[" +
+        "Ŵŕîţé šţéþš åš ŵĥöļé ñûɱƀéŕš šéþåŕåţéđ ƀý çöɱɱåš, šûçĥ åš 1, 2." +
+        "··························]"
+      );
+  }
+}
+
+/** From the original post */
+export function draftExpansionSource(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "From the original post";
+    case "zh-CN":
+      return "原帖内容";
+    case "en-XA":
+      return "[" + "Ƒŕöɱ ţĥé öŕîĝîñåļ þöšţ" + "·········]";
+  }
+}
+
+/** Source notes only */
+export function draftExpansionSourceOnly(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Source notes only";
+    case "zh-CN":
+      return "仅有原帖说明";
+    case "en-XA":
+      return "[" + "Šöûŕçé ñöţéš öñļý" + "·······]";
+  }
+}
+
+/** Build at one size only */
+export function draftExpansionClear(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Build at one size only";
+    case "zh-CN":
+      return "只按一种尺寸建造";
+    case "en-XA":
+      return "[" + "Ɓûîļđ åţ öñé šîžé öñļý" + "·········]";
+  }
+}
+
+/** { $axis } { $size } */
+export function draftExpansionAxisSummary(
+  args: { axis: string | number; size: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return formatValue(locale, args.axis) + " " + formatValue(locale, args.size);
+    case "zh-CN":
+      return formatValue(locale, args.axis) + " " + formatValue(locale, args.size);
+    case "en-XA":
+      return "[" + formatValue(locale, args.axis) + " " + formatValue(locale, args.size) + "·]";
+  }
+}
+
+/** { $count -> [one] { NUMBER($count) } variant *[other] { NUMBER($count) } variants } */
+export function draftExpansionVariantCount(
+  args: { count: number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return select(
+        locale,
+        args.count,
+        {
+          one: formatNumber(locale, args.count) + " variant",
+          other: formatNumber(locale, args.count) + " variants",
+        },
+        "other",
+      );
+    case "zh-CN":
+      return formatNumber(locale, args.count) + " 个变体";
+    case "en-XA":
+      return (
+        "[" +
+        select(
+          locale,
+          args.count,
+          {
+            one: formatNumber(locale, args.count) + " ṽåŕîåñţ",
+            other: formatNumber(locale, args.count) + " ṽåŕîåñţš",
+          },
+          "other",
+        ) +
+        "····]"
+      );
+  }
+}
+
+/** { $start } to { $maximum } */
+export function draftExpansionRangeFinite(
+  args: { maximum: string | number; start: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return formatValue(locale, args.start) + " to " + formatValue(locale, args.maximum);
+    case "zh-CN":
+      return formatValue(locale, args.start) + " 到 " + formatValue(locale, args.maximum);
+    case "en-XA":
+      return (
+        "[" + formatValue(locale, args.start) + " ţö " + formatValue(locale, args.maximum) + "··]"
+      );
+  }
+}
+
+/** { $start } and up */
+export function draftExpansionRangeUnbounded(
+  args: { start: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return formatValue(locale, args.start) + " and up";
+    case "zh-CN":
+      return formatValue(locale, args.start) + " 及以上";
+    case "en-XA":
+      return "[" + formatValue(locale, args.start) + " åñđ ûþ" + "···]";
+  }
+}
+
+/** from { $start } */
+export function draftExpansionRangeUnknown(
+  args: { start: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "from " + formatValue(locale, args.start);
+    case "zh-CN":
+      return "从 " + formatValue(locale, args.start) + " 起";
+    case "en-XA":
+      return "[" + "ƒŕöɱ " + formatValue(locale, args.start) + "··]";
+  }
+}
+
+/** { $range }, in steps of { $step } */
+export function draftExpansionRangeStep(
+  args: { range: string | number; step: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return formatValue(locale, args.range) + ", in steps of " + formatValue(locale, args.step);
+    case "zh-CN":
+      return formatValue(locale, args.range) + "，步长 " + formatValue(locale, args.step);
+    case "en-XA":
+      return (
+        "[" +
+        formatValue(locale, args.range) +
+        ", îñ šţéþš öƒ " +
+        formatValue(locale, args.step) +
+        "······]"
+      );
+  }
+}
+
 /** Approximate */
 export function draftApproximate(locale: Locale = getLocale()): string {
   switch (locale) {

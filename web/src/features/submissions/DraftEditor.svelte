@@ -18,12 +18,15 @@
   import { SvelteMap } from "svelte/reactivity";
   import { ApiError } from "@/api-client/api-error";
   import { BrowserApi, errorMessage } from "@/api-client/mutation";
+  import { unwrap } from "@/api-client/api-error";
   import {
+    buildsReviewDoorExpansion,
     submissionDraftDelete,
     submissionDraftRebase,
     submissionFinalizationStart,
   } from "@/generated/sdk.gen";
   import type {
+    DoorParameterization,
     BuildEditMode,
     BuildMedia,
     SchematicSummary,
@@ -76,6 +79,7 @@
     type OptionSets,
   } from "./draft-form";
   import { readCompatibility } from "./compatibility";
+  import type { Opening } from "./expansion";
   import { finalizedPath } from "./finalization";
   import { DraftSync, draftTransport, type DraftSnapshot, type SyncStatus } from "./draft-sync";
 
@@ -171,6 +175,26 @@
       ? readCompatibility(form.value(compatibility, values)).map((entry) => entry.edition)
       : [],
   );
+  const measured = $derived(
+    (["opening_width", "opening_height", "opening_depth"] as const).map((id) => {
+      const size = values[id];
+      return typeof size === "number" && Number.isInteger(size) && size > 0 ? size : null;
+    }) as Opening,
+  );
+  // Without cookies: the review is anonymous, and a cookie would make it need a CSRF token.
+  const expansion = {
+    get measured() {
+      return measured;
+    },
+    review: async (doc: DoorParameterization, opening: Opening) =>
+      unwrap(
+        await buildsReviewDoorExpansion({
+          client: api.client,
+          credentials: "omit",
+          body: { expansion: doc, opening },
+        }),
+      ),
+  };
   const reportConflicts = $derived(
     (edit?.testedReleases ?? []).filter(
       (report) => selectedEditions.length > 0 && !selectedEditions.includes(report.edition),
@@ -863,6 +887,7 @@
               onerror={(message) => setLocalError(field, message)}
               approximate={approximate(field)}
               proposals={proposals(field)}
+              {expansion}
             />
             {#if field.control === "compatibility" && compatibilityIssues.length > 0}
               <Notice tone="warning">

@@ -980,7 +980,7 @@ export type CompatibilityRun = {
  *
  * Control types a submission client may render.
  */
-export type ControlKind = 'text' | 'number' | 'choice' | 'multi_choice' | 'duration' | 'boolean' | 'credits' | 'showcase_tags' | 'links' | 'compatibility';
+export type ControlKind = 'text' | 'number' | 'choice' | 'multi_choice' | 'duration' | 'boolean' | 'credits' | 'showcase_tags' | 'links' | 'compatibility' | 'door_expansion';
 
 /**
  * CreatorAliasDetail
@@ -1304,6 +1304,27 @@ export type DoorDetails = {
 export type DoorDetection = {
     candidates?: Array<DoorCandidate>;
     reason?: string;
+};
+
+/**
+ * DoorExpansionReview
+ */
+export type DoorExpansionReview = {
+    title: string;
+    sample: PointStatus | null;
+    diagnostics: Array<ExpansionDiagnosticResponse>;
+};
+
+/**
+ * DoorExpansionReviewRequest
+ */
+export type DoorExpansionReviewRequest = {
+    expansion: DoorParameterization;
+    opening?: [
+        number | null,
+        number | null,
+        number | null
+    ];
 };
 
 /**
@@ -1980,6 +2001,14 @@ export type ExpansionDiagnostic = {
     path: string;
     code: string;
     message: string;
+};
+
+/**
+ * ExpansionDiagnosticResponse
+ */
+export type ExpansionDiagnosticResponse = {
+    path: string;
+    code: 'missing' | 'unsupported' | 'ambiguous_mapping' | 'invalid_value' | 'volume_conflict' | 'duplicate' | 'incomplete_domain';
 };
 
 /**
@@ -4292,7 +4321,7 @@ export type ReleaseRun = {
  * RendererCapabilities
  */
 export type RendererCapabilities = {
-    controls: Array<'text' | 'number' | 'choice' | 'multi_choice' | 'duration' | 'boolean' | 'credits' | 'showcase_tags' | 'links' | 'compatibility'>;
+    controls: Array<'text' | 'number' | 'choice' | 'multi_choice' | 'duration' | 'boolean' | 'credits' | 'showcase_tags' | 'links' | 'compatibility' | 'door_expansion'>;
     capability_identifiers: Array<string>;
 };
 
@@ -5727,7 +5756,7 @@ export type ValidationProblemDetail = {
  *
  * Canonical JSON value expected from a field.
  */
-export type ValueKind = 'string' | 'integer' | 'number' | 'boolean' | 'string_list' | 'game_ticks' | 'credit_list' | 'showcase_tag_list' | 'compatibility' | 'link_list';
+export type ValueKind = 'string' | 'integer' | 'number' | 'boolean' | 'string_list' | 'game_ticks' | 'credit_list' | 'showcase_tag_list' | 'compatibility' | 'link_list' | 'door_expansion';
 
 /**
  * ValueType
@@ -8910,6 +8939,39 @@ export type BuildsChoicesResponses = {
 };
 
 export type BuildsChoicesResponse = BuildsChoicesResponses[keyof BuildsChoicesResponses];
+
+export type BuildsReviewDoorExpansionData = {
+    body: DoorExpansionReviewRequest;
+    path?: never;
+    query?: never;
+    url: '/v1/builds/door-expansion/review';
+};
+
+export type BuildsReviewDoorExpansionErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+};
+
+export type BuildsReviewDoorExpansionError = BuildsReviewDoorExpansionErrors[keyof BuildsReviewDoorExpansionErrors];
+
+export type BuildsReviewDoorExpansionResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: DoorExpansionReview;
+};
+
+export type BuildsReviewDoorExpansionResponse = BuildsReviewDoorExpansionResponses[keyof BuildsReviewDoorExpansionResponses];
 
 export type BuildsListData = {
     body?: never;
