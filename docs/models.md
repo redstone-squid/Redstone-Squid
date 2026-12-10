@@ -13,10 +13,10 @@ Accounts have two IDs. `account_id` is the internal integer, which never leaves 
 `public_account_id` in code that may also hold the integer, and `account_id` in types that are only serialized
 publicly, such as `PublicBuildCredit`, so their fields match the API's names.
 
-Application operations own short transactions through `async with self._uow_factory() as uow`. The factory is a
-callable type alias; service-specific protocols expose the repositories each workflow needs. One concrete SQLAlchemy
-UoW supplies those repositories with the same session. Repositories query and flush, while the application decides
-when to call `await uow.commit()`.
+Application operations own short transactions. For standalone queries, wire `Services.read_uow_factory` and
+declare a `ReadUnitOfWork` protocol exposing the reader methods the query needs. PostgreSQL enforces read-only
+mode. For operations that acquire row locks or write, use `Services.uow_factory` and keep their reads, changes,
+and explicit commit in one transaction. Repositories in either scope share its session.
 
 Entities loaded inside a scope are tracked: mapped changes persist at commit without a separate save. Commit is
 explicit and terminal. Leaving without it discards writes, and closing the scope detaches loaded entities. Services

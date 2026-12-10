@@ -37,7 +37,7 @@ from squid.core.permissions.domain.catalogue import (
     BUILD_SUBMISSION_READ,
     BUILD_SUBMISSION_VIEW_PENDING,
 )
-from squid.core.unit_of_work import UnitOfWork, UnitOfWorkFactory
+from squid.core.unit_of_work import ReadUnitOfWork, UnitOfWorkFactory
 from squid.core.versions.domain import Edition, ReleaseRange
 
 
@@ -714,7 +714,7 @@ class BuildTitleCounts(Protocol):
         ...
 
 
-class BuildQueryUnitOfWork(UnitOfWork, Protocol):
+class BuildQueryUnitOfWork(ReadUnitOfWork, Protocol):
     @property
     def build_history(self) -> PublicHistoryReader: ...
 

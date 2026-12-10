@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from typing import Protocol
 from uuid import UUID
 
-from squid.core.unit_of_work import UnitOfWork, UnitOfWorkFactory
+from squid.core.unit_of_work import ReadUnitOfWork, UnitOfWorkFactory
 from squid.core.versions.domain import Edition
 
 
@@ -104,6 +104,6 @@ class SuggestionQueryService:
             return await uow.suggestions.creators(query, limit=limit)
 
 
-class SuggestionUnitOfWork(UnitOfWork, Protocol):
+class SuggestionUnitOfWork(ReadUnitOfWork, Protocol):
     @property
     def suggestions(self) -> SuggestionRepository: ...

@@ -211,11 +211,11 @@ class Infrastructure:
         """Return the services acting for `context`."""
         return Services(self, context)
 
-    @cached_property
-    def unit_of_work(self) -> UnitOfWorkBuilder[SqlAlchemyUnitOfWork]:
+    def unit_of_work(self, *, read_only: bool = False) -> UnitOfWorkBuilder[SqlAlchemyUnitOfWork]:
         """Build the configured unit of work on given sessions, such as an export snapshot's."""
         return partial(
             SqlAlchemyUnitOfWork,
+            read_only=read_only,
             verification_code_pepper=self.config.verification_code_pepper.get_secret_value(),
             idempotency_cipher=self.idempotency_cipher,
             media_base_url=str(base)
@@ -226,7 +226,7 @@ class Infrastructure:
     @cached_property
     def background_uow_factory(self) -> UnitOfWorkFactory[SqlAlchemyUnitOfWork]:
         """Units of work for process-wide adapters that read shared state on nobody's behalf."""
-        return partial(self.unit_of_work, self.db.async_session, ActingContext.worker("infrastructure"))
+        return partial(self.unit_of_work(), self.db.async_session, ActingContext.worker("infrastructure"))
 
     @cached_property
     def idempotency_cipher(self) -> IdempotencyResponseCipher | None:
@@ -434,11 +434,15 @@ class Services:
 
     @cached_property
     def uow_factory(self) -> UnitOfWorkFactory[SqlAlchemyUnitOfWork]:
-        return partial(self.infra.unit_of_work, self.infra.db.async_session, self.context)
+        return partial(self.infra.unit_of_work(), self.infra.db.async_session, self.context)
+
+    @cached_property
+    def read_uow_factory(self) -> UnitOfWorkFactory[SqlAlchemyUnitOfWork]:
+        return partial(self.infra.unit_of_work(read_only=True), self.infra.db.async_session, self.context)
 
     @cached_property
     def snapshots(self) -> ExportSnapshots[SqlAlchemyUnitOfWork]:
-        return partial(export_snapshot, self.infra.db.async_session, self.infra.unit_of_work, self.context)
+        return partial(export_snapshot, self.infra.db.async_session, self.infra.unit_of_work(), self.context)
 
     @cached_property
     def restrictions(self) -> RestrictionService:
@@ -494,7 +498,7 @@ class Services:
     @cached_property
     def build_queries(self) -> BuildQueryService:
         return BuildQueryService(
-            self.build_embeddings, self.permissions, uow_factory=self.uow_factory, actor=self.context.effective
+            self.build_embeddings, self.permissions, uow_factory=self.read_uow_factory, actor=self.context.effective
         )
 
     @cached_property
@@ -597,7 +601,7 @@ class Services:
 
     @cached_property
     def door_record_queries(self) -> DoorRecordQueryService:
-        return DoorRecordQueryService(uow_factory=self.uow_factory, lookups=self.infra.door_point_lookups)
+        return DoorRecordQueryService(uow_factory=self.read_uow_factory, lookups=self.infra.door_point_lookups)
 
     @cached_property
     def published_build_media(self) -> PublishedBuildMedia | None:
@@ -704,7 +708,7 @@ class Services:
 
     @cached_property
     def suggestion_queries(self) -> SuggestionQueryService:
-        return SuggestionQueryService(uow_factory=self.uow_factory)
+        return SuggestionQueryService(uow_factory=self.read_uow_factory)
 
     @cached_property
     def suggestions(self) -> SuggestionService:
@@ -905,7 +909,7 @@ def create_api_applications(
             records=services.records.standings,
             record_administration=services.records.administration,
             public_records=services.public_records,
-            catalogue_stats=CatalogueStatsService(uow_factory=services.uow_factory),
+            catalogue_stats=CatalogueStatsService(uow_factory=services.read_uow_factory),
             door_record_queries=services.door_record_queries,
             range_publication=services.range_publication,
             schematics=services.schematics,

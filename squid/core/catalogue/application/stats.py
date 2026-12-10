@@ -9,7 +9,7 @@ from squid.core.builds.domain import BuildListFilters, BuildStatus
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.records.application.read_models import ALL_RECORDS, RecordListFilters
 from squid.core.records.domain.build_records import BuildRecords
-from squid.core.unit_of_work import UnitOfWork, UnitOfWorkFactory
+from squid.core.unit_of_work import ReadUnitOfWork, UnitOfWorkFactory
 from squid.core.versions.domain import Edition
 
 
@@ -70,7 +70,7 @@ class _RecordReads(Protocol):
     async def build_titles(self, build_ids: Collection[int]) -> Mapping[int, BuildRecords]: ...
 
 
-class CatalogueStatsUnitOfWork(UnitOfWork, Protocol):
+class CatalogueStatsUnitOfWork(ReadUnitOfWork, Protocol):
     @property
     def build_queries(self) -> _BuildReads: ...
 

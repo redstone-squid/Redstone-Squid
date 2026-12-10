@@ -9,7 +9,7 @@ from pathlib import Path
 
 import squid.core
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
-from squid.core.unit_of_work import AttributedUnitOfWork, UnitOfWork
+from squid.core.unit_of_work import AttributedUnitOfWork, ReadUnitOfWork
 from tests.support.source_tree import source_nodes, source_tree
 
 UNIT_OF_WORK_MODULES = {Path("squid/core/persistence/unit_of_work.py"), Path("squid/bootstrap/unit_of_work.py")}
@@ -166,7 +166,7 @@ CROSS_PACKAGE_TRANSACTIONS = {
 
 def _repository_packages(protocol: type) -> frozenset[str]:
     """Name the non-shared packages whose repositories a unit-of-work protocol exposes."""
-    if UnitOfWork not in protocol.__mro__ or not getattr(protocol, "_is_protocol", False):
+    if ReadUnitOfWork not in protocol.__mro__ or not getattr(protocol, "_is_protocol", False):
         return frozenset()
     packages = set()
     for name in typing.get_protocol_members(protocol) - typing.get_protocol_members(AttributedUnitOfWork):
@@ -180,7 +180,7 @@ def _unit_of_work_protocols() -> set[type]:
         if ".migrations" not in info.name:
             importlib.import_module(info.name)
     found: set[type] = set()
-    pending = [UnitOfWork]
+    pending = [ReadUnitOfWork]
     while pending:
         for subclass in pending.pop().__subclasses__():
             if subclass not in found and getattr(subclass, "_is_protocol", False):
