@@ -269,6 +269,23 @@ class TestOperationalInspectorSections:
             assert inspector.message_root_id == subject.id
             assert inspector.component_selector is None
 
+    async def test_root_diagnostics_and_back_follow_the_dashboard_hierarchy(self) -> None:
+        subject = await live_subject()
+        inspector = OperationalInspector(DevToolsRuntime())
+        async with sd.stage(inspector) as ui:
+            await ui.select("section", ["roots"])
+            await ui.select("message root", [subject.id])
+            assert "Component state" not in str(ui.texts())
+            await ui.press("diagnostics")
+            assert "Component state" in str(ui.texts())
+            await ui.press("back")
+            assert inspector.message_root_id == subject.id
+            assert not inspector.showing_diagnostics
+            await ui.press("back")
+            assert "Message roots" in str(ui.texts())
+            await ui.press("back")
+            assert "Operational dashboard" in str(ui.texts())
+
     async def test_switching_tabs_clears_detail_and_confirmation_state(self) -> None:
         inspector = OperationalInspector(DevToolsRuntime())
         inspector.section = "sessions"

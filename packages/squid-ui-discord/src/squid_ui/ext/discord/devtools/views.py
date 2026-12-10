@@ -255,6 +255,7 @@ class OperationalInspector(sl.Component):
     session_id: str | None = sl.state(None)
     revision: int = sl.state(0)
     notice: sl.TextLike | None = sl.state(None)
+    showing_diagnostics: bool = sl.state(False)
     component_selector: str | None = sl.state(None)
     confirming_session: str | None = sl.state(None)
     confirming_action: str | None = sl.state(None)
@@ -329,52 +330,18 @@ class OperationalInspector(sl.Component):
             if message_root is not None:
                 if self.component_selector is not None:
                     return self._components(message_root, self.component_selector)
-                detail = self._devtools_runtime.inspect_root(self.message_root_id)
-                histories = (
-                    "\n".join(
-                        f"{history.name}: undo={len(history.undo)} redo={len(history.redo)} limit={history.limit}"
-                        for history in detail.histories
-                    )
-                    or "(none)"
-                )
+                if self.showing_diagnostics:
+                    return self._root_diagnostics(message_root)
                 children: list[sl.LayoutNode] = [
                     sl.section(
-                        sl.bullets(
-                            *root_summary(detail.snapshot),
-                            sl.md(t"**Middleware**\n{dump(detail.middleware)}"),
-                            sl.md(t"**Observed**\n{dump(detail.observed)}"),
-                            sl.md(t"**Followed**\n{dump(detail.followed)}"),
-                            sl.md(t"**History**\n{histories}"),
-                            key="root_detail",
-                        ),
-                        title=sl.heading(f"MessageRoot {self.message_root_id}"),
+                        sl.bullets(*root_summary(message_root.snapshot()), key="root_detail"),
+                        title=sl.heading(f"MessageRoot {message_root.id}"),
+                    ),
+                    sl.action_row(
+                        self._selector_form("Inspect components"),
+                        sl.action("Runtime diagnostics", self._show_diagnostics, key="diagnostics"),
                     ),
                 ]
-                children.append(self._selector_form("Inspect components"))
-                children.extend(
-                    (
-                        sl.section(sl.code(plan_text(detail.snapshot)), title=sl.heading("Plan")),
-                        sl.section(
-                            sl.code(dump(component_state(message_root))),
-                            title=sl.heading("Component state"),
-                        ),
-                        sl.section(sl.code(dump_lines(reactivity(message_root))), title=sl.heading("Reactivity")),
-                        sl.section(
-                            sl.code(dump(presentation_state(message_root.presentation))),
-                            title=sl.heading("Presentation"),
-                        ),
-                    )
-                )
-                asset = scene_attachment(detail.snapshot)
-                if asset is not None:
-                    children.append(
-                        sl.download(
-                            asset,
-                            label="Download scene",
-                            key="scene",
-                            description="Committed scene protocol JSON",
-                        )
-                    )
                 if self._devtools_runtime.policy.permits(DevToolsAction.REFRESH_MOUNT):
                     children.append(
                         sl.actions(
@@ -405,7 +372,7 @@ class OperationalInspector(sl.Component):
                 sl.choices(
                     *(
                         sl.choice(
-                            message_root.id, key=message_root.id, description=message_root.component.rsplit(".", 1)[-1]
+                            message_root.component.rsplit(".", 1)[-1], key=message_root.id, description=message_root.id
                         )
                         for message_root in snapshot.message_roots[:25]
                     ),
@@ -417,7 +384,53 @@ class OperationalInspector(sl.Component):
             nodes.insert(0, sl.status(notice, tone=sl.Tone.WARNING))
         return (*nodes, self._controls(back=True))
 
-    def _selector_form(self, label: str) -> sl.LayoutNode:
+    async def _show_diagnostics(self, event: sl.ActionEvent) -> None:
+        self.showing_diagnostics = True
+
+    def _root_diagnostics(self, root: squid_ui.ext.discord.MessageRoot) -> Sequence[sl.LayoutNode]:
+        detail = self._devtools_runtime.inspect_root(root.id)
+        histories = (
+            "\n".join(
+                f"{history.name}: undo={len(history.undo)} redo={len(history.redo)} limit={history.limit}"
+                for history in detail.histories
+            )
+            or "(none)"
+        )
+        children: list[sl.LayoutNode] = [
+            sl.section(
+                sl.bullets(
+                    sl.md(t"**Middleware**\n{dump(detail.middleware)}"),
+                    sl.md(t"**Observed**\n{dump(detail.observed)}"),
+                    sl.md(t"**Followed**\n{dump(detail.followed)}"),
+                    sl.md(t"**History**\n{histories}"),
+                    key="runtime-detail",
+                ),
+                title=sl.heading(f"Runtime diagnostics · {root.id}"),
+            ),
+            sl.section(sl.code(plan_text(detail.snapshot)), title=sl.heading("Plan")),
+            sl.section(
+                sl.code(dump(component_state(root))),
+                title=sl.heading("Component state"),
+            ),
+            sl.section(sl.code(dump_lines(reactivity(root))), title=sl.heading("Reactivity")),
+            sl.section(
+                sl.code(dump(presentation_state(root.presentation))),
+                title=sl.heading("Presentation"),
+            ),
+        ]
+        asset = scene_attachment(detail.snapshot)
+        if asset is not None:
+            children.append(
+                sl.download(
+                    asset,
+                    label="Download scene",
+                    key="scene",
+                    description="Committed scene protocol JSON",
+                )
+            )
+        return (*children, self._controls(back=True))
+
+    def _selector_form(self, label: str) -> sl.semantic.FormTrigger:
         field = sl.forms.TextField(
             key="selector",
             label="Selector (blank for all)",
@@ -510,7 +523,11 @@ class OperationalInspector(sl.Component):
             nodes.append(
                 sl.choices(
                     *(
-                        sl.choice(session.id, key=session.id, description=f"roots={len(session.message_roots)}")
+                        sl.choice(
+                            (str(session.key)[:100] if session.key is not None else session.id),
+                            key=session.id,
+                            description=session.id,
+                        )
                         for session in snapshot.sessions[:25]
                     ),
                     key="session",
@@ -741,6 +758,8 @@ class OperationalInspector(sl.Component):
     async def _select_section(self, event: sl.ChoiceEvent) -> None:
         self.component_selector = None
         self.section = event.selected[0]
+        self.showing_diagnostics = False
+        self.notice = None
         self.message_root_id = None
         self.session_id = None
         self.confirming_session = None
@@ -749,9 +768,12 @@ class OperationalInspector(sl.Component):
 
     async def _open_root(self, event: sl.ChoiceEvent) -> None:
         self.component_selector = None
+        self.showing_diagnostics = False
+        self.notice = None
         self.message_root_id = event.selected[0]
 
     async def _open_session(self, event: sl.ChoiceEvent) -> None:
+        self.notice = None
         self.session_id = event.selected[0]
 
     async def _select_records(self, event: sl.ChoiceEvent) -> None:
@@ -865,15 +887,18 @@ class OperationalInspector(sl.Component):
         self._run_operation(event, purge, name="Purge")
 
     async def _back(self, event: sl.ActionEvent) -> None:
-        if self.component_selector is not None:
+        self.notice = None
+        if self.component_selector is not None or self.showing_diagnostics:
             self.component_selector = None
-            return
-        self.message_root_id = None
-        self.session_id = None
-        self.confirming_session = None
-        self.confirming_action = None
-        self.selected_records = ()
-        self.section = DevToolsSection.OVERVIEW
+            self.showing_diagnostics = False
+        elif self.message_root_id is not None or self.session_id is not None:
+            self.message_root_id = None
+            self.session_id = None
+            self.confirming_session = None
+        else:
+            self.confirming_action = None
+            self.selected_records = ()
+            self.section = DevToolsSection.OVERVIEW
 
     async def _refresh(self, event: sl.ActionEvent) -> None:
         del event
