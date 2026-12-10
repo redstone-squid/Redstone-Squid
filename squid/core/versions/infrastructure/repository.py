@@ -2,12 +2,14 @@
 
 import builtins
 from collections.abc import Callable
+from dataclasses import replace
 
-from sqlalchemy import func, select, update
+from sqlalchemy import ColumnElement, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from whenever import Instant
 
+from squid.core.builds.domain.release_claims import BuildCompatibility
 from squid.core.builds.models import Build
 from squid.core.errors import ConflictError
 from squid.core.i18n import tr
@@ -51,8 +53,15 @@ class PostgresVersionRepository:
         return self._to_entry(row)
 
     async def get(self, version_id: int) -> VersionEntry | None:
-        row = await self._active_session().get(Version, version_id)
+        row = await self._locked_release(version_id)
         return None if row is None else self._to_entry(row)
+
+    async def _locked_release(self, version_id: int) -> Version | None:
+        # Corrections derive the new entry from the first read. Keep its catalogue
+        # and build declarations stable through the final projection refresh.
+        session = self._active_session()
+        await session.execute(select(func.pg_advisory_xact_lock(func.hashtextextended("build compatibility", 0))))
+        return await session.get(Version, version_id, populate_existing=True)
 
     async def update(self, entry: VersionEntry) -> VersionEntry | None:
         """Overwrite an entry in place, so builds and records that use it follow the correction.
@@ -60,16 +69,11 @@ class PostgresVersionRepository:
         Returns None for an unknown entry. Raises VersionExistsError for a duplicate,
         or ConflictError when a custom record alias prevents changing editions.
         """
-        row = await self._active_session().get(Version, entry.id)
+        row = await self._locked_release(entry.id)
         if row is None:
             return None
-        await self._active_session().execute(
-            select(func.pg_advisory_xact_lock(func.hashtextextended("build compatibility", 0)))
-        )
         previous_label = row.name
         edition_changed = row.edition != entry.version.edition
-        if row.name != str(entry.version) and await self._used_as_claim_bound(row):
-            raise VersionInUseError(row.id)
         if edition_changed:
             # The automatic shortcut can be recalculated; staff must retarget a custom alias.
             await self._active_session().execute(
@@ -78,6 +82,8 @@ class PostgresVersionRepository:
                 .values(version_id=None)
             )
         position = await self._position(entry.version, exclude=row.id)
+        if row.name != str(entry.version) or row.sort_order != position:
+            await self._correct_claim_bounds(row, replace(entry.version, position=position))
         row.edition = entry.version.edition
         row.label = entry.version.number
         row.release_kind = entry.version.release_kind
@@ -114,13 +120,10 @@ class PostgresVersionRepository:
         Raises VersionInUseError when builds or records still refer to it.
         """
         session = self._active_session()
-        row = await session.get(Version, version_id)
+        row = await self._locked_release(version_id)
         if row is None:
             return False
-        await self._active_session().execute(
-            select(func.pg_advisory_xact_lock(func.hashtextextended("build compatibility", 0)))
-        )
-        if await self._used_as_claim_bound(row):
+        if await session.scalar(select(select(Build.id).where(self._bound_matches(row)).exists())):
             raise VersionInUseError(row.id)
         await session.delete(row)
         try:
@@ -132,23 +135,64 @@ class PostgresVersionRepository:
         await session.execute(select(func.refresh_build_compatibility(None)))
         return True
 
-    async def _used_as_claim_bound(self, row: Version) -> bool:
-        return bool(
-            await self._active_session().scalar(
-                select(
-                    select(Build.id)
-                    .where(
-                        Build.release_declaration.contains(
-                            {"editions": [{"edition": row.edition, "claims": [{"first": row.label}]}]}
-                        )
-                        | Build.release_declaration.contains(
-                            {"editions": [{"edition": row.edition, "claims": [{"last": row.label}]}]}
-                        )
-                    )
-                    .exists()
-                )
-            )
+    @staticmethod
+    def _bound_matches(row: Version) -> ColumnElement[bool]:
+        return Build.release_declaration.contains(
+            {"editions": [{"edition": row.edition, "claims": [{"first": row.label}]}]}
+        ) | Build.release_declaration.contains(
+            {"editions": [{"edition": row.edition, "claims": [{"last": row.label}]}]}
         )
+
+    async def _correct_claim_bounds(self, row: Version, corrected: MinecraftVersion) -> None:
+        session = self._active_session()
+        affected = (
+            await session.execute(
+                select(Build.id, Build.release_declaration)
+                .where(self._bound_matches(row))
+                .order_by(Build.id)
+                .with_for_update()
+            )
+        ).all()
+        if not affected:
+            return
+        if corrected.edition != row.edition or corrected.release_kind != row.release_kind:
+            msg = "Move the build's release claims before changing their endpoint's edition or release series."
+            raise ConflictError(msg, public_context={"version_id": row.id, "build_id": affected[0].id})
+
+        catalogue = {str(entry.version): entry.version for entry in await self.list(corrected.edition)}
+        del catalogue[row.name]
+        catalogue[str(corrected)] = corrected
+        for build_id, value in affected:
+            declaration = BuildCompatibility.from_json(value)
+            entries = []
+            for entry in declaration.editions:
+                if entry.edition != corrected.edition:
+                    entries.append(entry)
+                    continue
+                claims = tuple(
+                    replace(
+                        claim,
+                        first=corrected.number if claim.first == row.label else claim.first,
+                        last=corrected.number if claim.last == row.label else claim.last,
+                    )
+                    for claim in entry.claims
+                )
+                for claim in claims:
+                    if claim.kind == "between" and corrected.number in (claim.first, claim.last):
+                        try:
+                            claim.select(entry.edition, catalogue)
+                        except InvalidVersionError as error:
+                            msg = "This catalogue position reverses a build's release range. Adjust its bounds first."
+                            raise ConflictError(
+                                msg, public_context={"version_id": row.id, "build_id": build_id}
+                            ) from error
+                entries.append(replace(entry, claims=claims))
+            if row.label != corrected.number:
+                await session.execute(
+                    update(Build)
+                    .where(Build.id == build_id)
+                    .values(release_declaration=BuildCompatibility(tuple(entries)).to_json())
+                )
 
     async def list(self, edition: Edition) -> builtins.list[VersionEntry]:
         statement = select(Version).where(Version.edition == edition).order_by(Version.sort_order)
