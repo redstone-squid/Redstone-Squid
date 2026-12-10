@@ -28,6 +28,7 @@ from squid_ui.ext.discord.planning.realizations import (
     SeparatorRealization,
     ThumbnailRealization,
 )
+from squid_ui.planning import controls
 from squid_ui.planning.composition import (
     CandidateComposition,
     CandidateViolation,
@@ -271,15 +272,9 @@ class CandidateEvaluator[RenderTargetT]:
                 matches = [asset for asset in self.context.assets if asset.key == node.asset_key]
                 if len(matches) != 1 or (node.name, node.media_type) != (matches[0].name, matches[0].media_type):
                     self.violations.append(ConstraintViolation(identity, "file must match one declared asset"))
-                else:
-                    self.uses.append(
-                        SharedUse.attachment(
-                            matches[0],
-                            ResourceCost({Axis.ATTACHMENTS: 1}),
-                        )
-                    )
-                self.components += 1
-                return (node,)
+                    self.components += 1
+                    return (node,)
+                return (self.file(node, matches[0], identity),)
             case GalleryRealization() as gallery:
                 return self.gallery(gallery, part.offer.occurrence.identity)
             case ImageRealization() as media:
@@ -323,24 +318,14 @@ class CandidateEvaluator[RenderTargetT]:
                     ),
                 )
             case DownloadRealization() as download:
-                self.components += 1
-                self.uses.append(
-                    SharedUse.attachment(
-                        download.asset,
-                        ResourceCost({Axis.ATTACHMENTS: int(download.asset.url is None)}),
-                    )
+                caption = download.label + ((tree.literal("\n"), *download.description) if download.description else ())
+                file = scene.File(
+                    asset_key=download.asset.key,
+                    name=download.asset.name,
+                    media_type=download.asset.media_type,
+                    spoiler=download.spoiler,
                 )
-                label = download.label
-                caption = label + ((tree.literal("\n"), *download.description) if download.description else ())
-                return (
-                    *self.text(caption),
-                    scene.File(
-                        asset_key=download.asset.key,
-                        name=download.asset.name,
-                        media_type=download.asset.media_type,
-                        spoiler=download.spoiler,
-                    ),
-                )
+                return (*self.text(caption), self.file(file, download.asset, part.offer.occurrence.identity))
             case PanelRealization() as panel:
                 self.components += int(panel.framed)
                 if in_panel and panel.framed:
@@ -473,6 +458,20 @@ class CandidateEvaluator[RenderTargetT]:
                     raise DrawInvariantError(message)
                 items.append(item)
         return tuple(items) if in_accessory else (scene.Row(tuple(items)),)
+
+    def file(self, node: scene.File, asset: Asset, identity: OccurrenceId) -> scene.File | scene.Row:
+        """A file component uses an upload. A hosted file needs a link in its own row."""
+        url = asset.url
+        self.uses.append(SharedUse.attachment(asset, ResourceCost({Axis.ATTACHMENTS: int(url is None)})))
+        if url is None:
+            self.components += 1
+            return node
+        if node.spoiler:
+            self.violations.append(ConstraintViolation(identity, "a hosted download link cannot hide a spoiler"))
+        link = ControlRealization(node.name, controls.Url(url))
+        self.violations.extend(button_violations(link, self.limits.components, identity))
+        self.components += 2
+        return scene.Row((scene.Link(node.name, url),))
 
     def gallery(self, gallery: GalleryRealization, identity: OccurrenceId) -> tuple[scene.Node, ...]:
         if (not gallery.items and not gallery.collection) or self.limits.gallery_items < 1:

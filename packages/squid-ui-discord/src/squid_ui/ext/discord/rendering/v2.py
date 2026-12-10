@@ -253,7 +253,7 @@ class V2Renderer:
             case _V2Text(text=text):
                 return discord.ui.TextDisplay(text)
             case scene.File():
-                return self._draw_file(instruction, plan=plan)
+                return discord.ui.File(f"attachment://{instruction.name}", spoiler=instruction.spoiler)
             case _V2Panel():
                 return self._draw_panel(instruction, plan=plan, wire=wire)
             case _V2Section():
@@ -274,15 +274,6 @@ class V2Renderer:
                 return draw_control(instruction, plan=plan, wire=wire)
             case scene.Extension():
                 return self._extension(instruction, plan)
-
-    def _draw_file(self, node: scene.File, plan: PlanResult[scene.ComponentsV2] | None) -> discord.ui.Item[Any]:
-        resource = plan.asset(node.asset_key) if plan is not None else None
-        if resource is not None and (url := resource.url) is not None:
-            if node.spoiler:
-                message = "stored-file link conversion cannot preserve spoiler metadata"
-                raise DrawInvariantError(message)
-            return discord.ui.Button(style=discord.ButtonStyle.link, label=node.name, url=url)
-        return discord.ui.File(f"attachment://{node.name}", spoiler=node.spoiler)
 
     def _draw_panel(
         self, instruction: _V2Panel, plan: PlanResult[scene.ComponentsV2] | None, wire: Wire | None

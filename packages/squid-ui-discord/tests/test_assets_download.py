@@ -91,6 +91,17 @@ def test_discord_renderer_draws_an_attachment_file_or_url_link() -> None:
     linked_view = V2Renderer().view(linked.scene, plan=linked)
     link = query(linked_view, select_node(discord.ui.Button)).all()[0].node
     assert link.url == "https://example.com/report.txt"
+    assert isinstance(link.parent, discord.ui.ActionRow)
+    assert linked.scene.expect_body(discord_scene.ComponentsV2).children[-1] == discord_scene.Row(
+        (discord_scene.Link(stored.name, "https://example.com/report.txt"),)
+    )
+    assert linked.cost.get(sl.Axis.COMPONENTS) == 3
+
+
+def test_a_hosted_spoiler_is_rejected_before_rendering() -> None:
+    node = sl.download("https://example.org/report.txt", spoiler=True, key="report")
+    with pytest.raises(CompositionInfeasibleError):
+        sl.planning.plan(node, target=DISCORD_V2_DPY27)
 
 
 class _DownloadComponent(Component[ComponentsV2Target]):
