@@ -6422,7 +6422,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:489"
+      "squid/core/builds/form/manifest.py:491"
     ]
   },
   "build-edit-form-command": {
@@ -6431,7 +6431,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:816"
+      "squid/core/builds/form/manifest.py:834"
     ]
   },
   "build-edit-form-coordinates": {
@@ -6440,7 +6440,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:815"
+      "squid/core/builds/form/manifest.py:833"
     ]
   },
   "build-edit-form-images": {
@@ -6449,7 +6449,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:799"
+      "squid/core/builds/form/manifest.py:817"
     ]
   },
   "build-edit-form-links-location": {
@@ -6458,8 +6458,8 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:809",
-      "squid/core/builds/form/manifest.py:811"
+      "squid/core/builds/form/manifest.py:827",
+      "squid/core/builds/form/manifest.py:829"
     ]
   },
   "build-edit-form-one-per-line": {
@@ -6468,7 +6468,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:761"
+      "squid/core/builds/form/manifest.py:779"
     ]
   },
   "build-edit-form-server": {
@@ -6477,7 +6477,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:814"
+      "squid/core/builds/form/manifest.py:832"
     ]
   },
   "build-edit-form-versions": {
@@ -6486,7 +6486,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:230"
+      "squid/core/builds/form/manifest.py:232"
     ]
   },
   "build-edit-form-videos": {
@@ -6495,7 +6495,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:800"
+      "squid/core/builds/form/manifest.py:818"
     ]
   },
   "build-edit-form-world-downloads": {
@@ -6504,7 +6504,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:801"
+      "squid/core/builds/form/manifest.py:819"
     ]
   },
   "build-edit-history-fields": {
@@ -6606,7 +6606,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:421"
+      "squid/core/builds/form/manifest.py:423"
     ]
   },
   "build-edit-verify-details-help": {
@@ -6615,7 +6615,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:423"
+      "squid/core/builds/form/manifest.py:425"
     ]
   },
   "build-edit-vote-title": {
@@ -7469,7 +7469,7 @@
       }
     ],
     "locations": [
-      "squid/core/builds/domain/models.py:217"
+      "squid/core/builds/domain/models.py:219"
     ]
   },
   "builds-build-data-invalid": {
@@ -7487,7 +7487,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/models.py:290"
+      "squid/core/builds/models.py:293"
     ]
   },
   "builds-check-id-action": {
@@ -7610,7 +7610,7 @@
       }
     ],
     "locations": [
-      "squid/core/builds/domain/models.py:241"
+      "squid/core/builds/domain/models.py:243"
     ]
   },
   "builds-restriction-does-not-exist": {
@@ -20362,7 +20362,7 @@
       }
     ],
     "locations": [
-      "squid/core/schematics/application/commands.py:58"
+      "squid/core/schematics/application/commands.py:61"
     ]
   },
   "schematics-public-schematic-downloads": {
@@ -20618,7 +20618,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/schematics/application/commands.py:63"
+      "squid/core/schematics/application/commands.py:66"
     ]
   },
   "search-align-increments": {
@@ -22030,7 +22030,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:487"
+      "squid/core/builds/form/manifest.py:489"
     ]
   },
   "submissions-ai-generated-ai": {
@@ -22039,7 +22039,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:398"
+      "squid/core/builds/form/manifest.py:400"
     ]
   },
   "submissions-application-forms-build-depth": {
@@ -22048,7 +22048,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:166"
+      "squid/core/builds/form/manifest.py:168"
     ]
   },
   "submissions-application-forms-build-height": {
@@ -22057,7 +22057,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:165"
+      "squid/core/builds/form/manifest.py:167"
     ]
   },
   "submissions-application-forms-build-identity": {
@@ -22066,7 +22066,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:467"
+      "squid/core/builds/form/manifest.py:469"
     ]
   },
   "submissions-application-forms-build-width": {
@@ -22075,7 +22075,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:164"
+      "squid/core/builds/form/manifest.py:166"
     ]
   },
   "submissions-application-forms-cc": {
@@ -22084,7 +22084,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:907"
+      "squid/core/builds/form/manifest.py:925"
     ]
   },
   "submissions-application-forms-cc-by": {
@@ -22093,7 +22093,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:908"
+      "squid/core/builds/form/manifest.py:926"
     ]
   },
   "submissions-application-forms-closing-time": {
@@ -22102,7 +22102,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:606"
+      "squid/core/builds/form/manifest.py:624"
     ]
   },
   "submissions-application-forms-creators": {
@@ -22111,7 +22111,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:151"
+      "squid/core/builds/form/manifest.py:153"
     ]
   },
   "submissions-application-forms-description": {
@@ -22120,7 +22120,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:141"
+      "squid/core/builds/form/manifest.py:143"
     ]
   },
   "submissions-application-forms-display-name": {
@@ -22129,7 +22129,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:127"
+      "squid/core/builds/form/manifest.py:129"
     ]
   },
   "submissions-application-forms-door": {
@@ -22138,8 +22138,8 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:562",
-      "squid/core/builds/form/manifest.py:570"
+      "squid/core/builds/form/manifest.py:564",
+      "squid/core/builds/form/manifest.py:572"
     ]
   },
   "submissions-application-forms-door-geometry": {
@@ -22148,7 +22148,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:577"
+      "squid/core/builds/form/manifest.py:579"
     ]
   },
   "submissions-application-forms-door-orientation": {
@@ -22158,7 +22158,7 @@
     "arguments": [],
     "locations": [
       "squid/bot/submission/ui/category_change.py:164",
-      "squid/core/builds/form/manifest.py:556"
+      "squid/core/builds/form/manifest.py:558"
     ]
   },
   "submissions-application-forms-entrance": {
@@ -22167,7 +22167,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:519"
+      "squid/core/builds/form/manifest.py:521"
     ]
   },
   "submissions-application-forms-extender": {
@@ -22176,7 +22176,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:670"
+      "squid/core/builds/form/manifest.py:688"
     ]
   },
   "submissions-application-forms-extender-movement": {
@@ -22185,7 +22185,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:674"
+      "squid/core/builds/form/manifest.py:692"
     ]
   },
   "submissions-application-forms-extension-length": {
@@ -22195,7 +22195,7 @@
     "arguments": [],
     "locations": [
       "squid/bot/submission/ui/category_change.py:206",
-      "squid/core/builds/form/manifest.py:699"
+      "squid/core/builds/form/manifest.py:717"
     ]
   },
   "submissions-application-forms-extension-time": {
@@ -22204,7 +22204,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:712"
+      "squid/core/builds/form/manifest.py:730"
     ]
   },
   "submissions-application-forms-horizontal": {
@@ -22213,7 +22213,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:685"
+      "squid/core/builds/form/manifest.py:703"
     ]
   },
   "submissions-application-forms-known-patterns": {
@@ -22222,7 +22222,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:828"
+      "squid/core/builds/form/manifest.py:846"
     ]
   },
   "submissions-application-forms-known-restrictions": {
@@ -22231,7 +22231,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:272"
+      "squid/core/builds/form/manifest.py:274"
     ]
   },
   "submissions-application-forms-mechanism-patterns": {
@@ -22240,7 +22240,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:824"
+      "squid/core/builds/form/manifest.py:842"
     ]
   },
   "submissions-application-forms-movement-orientation": {
@@ -22250,7 +22250,7 @@
     "arguments": [],
     "locations": [
       "squid/bot/submission/ui/category_change.py:197",
-      "squid/core/builds/form/manifest.py:678"
+      "squid/core/builds/form/manifest.py:696"
     ]
   },
   "submissions-application-forms-opening-depth": {
@@ -22259,7 +22259,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:544"
+      "squid/core/builds/form/manifest.py:546"
     ]
   },
   "submissions-application-forms-opening-height": {
@@ -22268,7 +22268,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:539"
+      "squid/core/builds/form/manifest.py:541"
     ]
   },
   "submissions-application-forms-opening-time": {
@@ -22277,7 +22277,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:600"
+      "squid/core/builds/form/manifest.py:618"
     ]
   },
   "submissions-application-forms-opening-width": {
@@ -22286,7 +22286,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:534"
+      "squid/core/builds/form/manifest.py:536"
     ]
   },
   "submissions-application-forms-origin": {
@@ -22295,7 +22295,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:485"
+      "squid/core/builds/form/manifest.py:487"
     ]
   },
   "submissions-application-forms-other": {
@@ -22304,7 +22304,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:520"
+      "squid/core/builds/form/manifest.py:522"
     ]
   },
   "submissions-application-forms-public-download": {
@@ -22313,7 +22313,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:357"
+      "squid/core/builds/form/manifest.py:359"
     ]
   },
   "submissions-application-forms-retraction-time": {
@@ -22322,7 +22322,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:716"
+      "squid/core/builds/form/manifest.py:734"
     ]
   },
   "submissions-application-forms-reviewer-only": {
@@ -22331,7 +22331,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:354"
+      "squid/core/builds/form/manifest.py:356"
     ]
   },
   "submissions-application-forms-schematic-visibility": {
@@ -22340,7 +22340,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:343"
+      "squid/core/builds/form/manifest.py:345"
     ]
   },
   "submissions-application-forms-showcase-tags": {
@@ -22349,7 +22349,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:315"
+      "squid/core/builds/form/manifest.py:317"
     ]
   },
   "submissions-application-forms-skydoor": {
@@ -22358,7 +22358,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:563"
+      "squid/core/builds/form/manifest.py:565"
     ]
   },
   "submissions-application-forms-trapdoor": {
@@ -22367,7 +22367,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:564"
+      "squid/core/builds/form/manifest.py:566"
     ]
   },
   "submissions-application-forms-utility": {
@@ -22376,7 +22376,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:518"
+      "squid/core/builds/form/manifest.py:520"
     ]
   },
   "submissions-application-forms-vertical-downward": {
@@ -22385,7 +22385,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:693"
+      "squid/core/builds/form/manifest.py:711"
     ]
   },
   "submissions-application-forms-vertical-upward": {
@@ -22394,7 +22394,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:689"
+      "squid/core/builds/form/manifest.py:707"
     ]
   },
   "submissions-attachment-upload-authority": {
@@ -22430,7 +22430,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:456"
+      "squid/core/builds/form/manifest.py:458"
     ]
   },
   "submissions-category-blank-label": {
@@ -22474,7 +22474,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:911"
+      "squid/core/builds/form/manifest.py:929"
     ]
   },
   "submissions-cc-by-nc-nd": {
@@ -22483,7 +22483,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:913"
+      "squid/core/builds/form/manifest.py:931"
     ]
   },
   "submissions-cc-by-nc-sa": {
@@ -22492,7 +22492,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:912"
+      "squid/core/builds/form/manifest.py:930"
     ]
   },
   "submissions-cc-by-nd": {
@@ -22501,7 +22501,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:910"
+      "squid/core/builds/form/manifest.py:928"
     ]
   },
   "submissions-cc-by-sa": {
@@ -22510,7 +22510,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:909"
+      "squid/core/builds/form/manifest.py:927"
     ]
   },
   "submissions-choice-characters-without": {
@@ -22561,7 +22561,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:345"
+      "squid/core/builds/form/manifest.py:347"
     ]
   },
   "submissions-claim-limit": {
@@ -22594,7 +22594,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:546"
+      "squid/core/builds/form/manifest.py:548"
     ]
   },
   "submissions-clear-opening-height": {
@@ -22603,7 +22603,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:541"
+      "squid/core/builds/form/manifest.py:543"
     ]
   },
   "submissions-clear-opening-width": {
@@ -22612,7 +22612,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:536"
+      "squid/core/builds/form/manifest.py:538"
     ]
   },
   "submissions-client-instance-id": {
@@ -22630,7 +22630,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:620"
+      "squid/core/builds/form/manifest.py:638"
     ]
   },
   "submissions-closing-reset-time-approximate": {
@@ -22639,7 +22639,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:641"
+      "squid/core/builds/form/manifest.py:659"
     ]
   },
   "submissions-closing-time-approximate": {
@@ -22648,7 +22648,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:639"
+      "squid/core/builds/form/manifest.py:657"
     ]
   },
   "submissions-compatibility-attestation": {
@@ -22657,7 +22657,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:242"
+      "squid/core/builds/form/manifest.py:244"
     ]
   },
   "submissions-compatibility-attestation-help": {
@@ -22666,7 +22666,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:247"
+      "squid/core/builds/form/manifest.py:249"
     ]
   },
   "submissions-completion-date-context": {
@@ -22675,7 +22675,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:389"
+      "squid/core/builds/form/manifest.py:391"
     ]
   },
   "submissions-credit-minecraft-server": {
@@ -22684,7 +22684,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:123"
+      "squid/core/builds/form/manifest.py:125"
     ]
   },
   "submissions-credits": {
@@ -22693,7 +22693,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:149"
+      "squid/core/builds/form/manifest.py:151"
     ]
   },
   "submissions-declared-version-compatibility": {
@@ -22702,7 +22702,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:260"
+      "squid/core/builds/form/manifest.py:262"
     ]
   },
   "submissions-dimensions-approximate": {
@@ -22711,7 +22711,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:173"
+      "squid/core/builds/form/manifest.py:175"
     ]
   },
   "submissions-dimensions-versions": {
@@ -22720,7 +22720,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:473"
+      "squid/core/builds/form/manifest.py:475"
     ]
   },
   "submissions-door-type-opening": {
@@ -22729,7 +22729,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:575"
+      "squid/core/builds/form/manifest.py:577"
     ]
   },
   "submissions-draft-account-required": {
@@ -22952,7 +22952,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:895"
+      "squid/core/builds/form/manifest.py:913"
     ]
   },
   "submissions-exact-source-minecraft": {
@@ -22961,7 +22961,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:200"
+      "squid/core/builds/form/manifest.py:202"
     ]
   },
   "submissions-external-links": {
@@ -22970,7 +22970,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:807"
+      "squid/core/builds/form/manifest.py:825"
     ]
   },
   "submissions-field-apply": {
@@ -23106,7 +23106,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:374"
+      "squid/core/builds/form/manifest.py:376"
     ]
   },
   "submissions-invalid-draft-field-id": {
@@ -23184,7 +23184,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:787"
+      "squid/core/builds/form/manifest.py:805"
     ]
   },
   "submissions-links-help": {
@@ -23193,7 +23193,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:789"
+      "squid/core/builds/form/manifest.py:807"
     ]
   },
   "submissions-min-items-exceed": {
@@ -23229,8 +23229,8 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:439",
-      "squid/core/builds/form/manifest.py:465"
+      "squid/core/builds/form/manifest.py:441",
+      "squid/core/builds/form/manifest.py:467"
     ]
   },
   "submissions-name-shown": {
@@ -23239,7 +23239,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:129"
+      "squid/core/builds/form/manifest.py:131"
     ]
   },
   "submissions-negative": {
@@ -23305,7 +23305,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:617"
+      "squid/core/builds/form/manifest.py:635"
     ]
   },
   "submissions-opening-reset-time-approximate": {
@@ -23314,7 +23314,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:638"
+      "squid/core/builds/form/manifest.py:656"
     ]
   },
   "submissions-opening-time-approximate": {
@@ -23323,7 +23323,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:636"
+      "squid/core/builds/form/manifest.py:654"
     ]
   },
   "submissions-operation-ids-unique": {
@@ -23350,8 +23350,8 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:593",
-      "squid/core/builds/form/manifest.py:709"
+      "squid/core/builds/form/manifest.py:611",
+      "squid/core/builds/form/manifest.py:727"
     ]
   },
   "submissions-optional-name-shown": {
@@ -23360,7 +23360,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:131"
+      "squid/core/builds/form/manifest.py:133"
     ]
   },
   "submissions-overall-size": {
@@ -23369,7 +23369,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:444"
+      "squid/core/builds/form/manifest.py:446"
     ]
   },
   "submissions-owner-account-id": {
@@ -23414,7 +23414,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:302"
+      "squid/core/builds/form/manifest.py:304"
     ]
   },
   "submissions-propose-component-restrictions": {
@@ -23423,7 +23423,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:306"
+      "squid/core/builds/form/manifest.py:308"
     ]
   },
   "submissions-propose-missing-patterns": {
@@ -23432,7 +23432,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:838"
+      "squid/core/builds/form/manifest.py:856"
     ]
   },
   "submissions-propose-missing-restrictions": {
@@ -23441,7 +23441,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:282"
+      "squid/core/builds/form/manifest.py:284"
     ]
   },
   "submissions-propose-showcase-tags": {
@@ -23450,7 +23450,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:329"
+      "squid/core/builds/form/manifest.py:331"
     ]
   },
   "submissions-propose-wiring-restrictions": {
@@ -23459,7 +23459,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:298"
+      "squid/core/builds/form/manifest.py:300"
     ]
   },
   "submissions-public-schematic-license": {
@@ -23468,7 +23468,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:363"
+      "squid/core/builds/form/manifest.py:365"
     ]
   },
   "submissions-public-schematic-rights-required": {
@@ -23528,7 +23528,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:180"
+      "squid/core/builds/form/manifest.py:182"
     ]
   },
   "submissions-reported-volume-approximate": {
@@ -23537,7 +23537,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:192"
+      "squid/core/builds/form/manifest.py:194"
     ]
   },
   "submissions-reported-volume-help": {
@@ -23546,7 +23546,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:182"
+      "squid/core/builds/form/manifest.py:184"
     ]
   },
   "submissions-restrictions-tags": {
@@ -23555,7 +23555,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:268"
+      "squid/core/builds/form/manifest.py:270"
     ]
   },
   "submissions-retry-retention-limits": {
@@ -23600,7 +23600,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:479"
+      "squid/core/builds/form/manifest.py:481"
     ]
   },
   "submissions-section-blank-title": {
@@ -23624,7 +23624,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:121"
+      "squid/core/builds/form/manifest.py:123"
     ]
   },
   "submissions-source-version-help": {
@@ -23633,7 +23633,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:203"
+      "squid/core/builds/form/manifest.py:205"
     ]
   },
   "submissions-sponsor-installation-match-required": {
@@ -23693,7 +23693,43 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:855"
+      "squid/core/builds/form/manifest.py:873"
+    ]
+  },
+  "submissions-timing-convention": {
+    "fingerprint": "65f5523da771eaa04221d1ee51b75be5b86c8d4b5f0da078c1c1a1442bfe4c44",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/builds/form/manifest.py:598"
+    ]
+  },
+  "submissions-timing-mid": {
+    "fingerprint": "1df5dd06346bf41d612feaa2c592818d8f54f2a561a0b41697e7f804385fe70b",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/builds/form/manifest.py:604"
+    ]
+  },
+  "submissions-timing-newest": {
+    "fingerprint": "92213e4133b008ad5b216c13f0d8a79f3ba2aff940980ececdcd8e5f5d6fb38d",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/builds/form/manifest.py:605"
+    ]
+  },
+  "submissions-timing-oldest": {
+    "fingerprint": "b09451e0096901f6e7b6c6ef7a006d94784c1a7129e3ad77fd355bcc0afd4b07",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/builds/form/manifest.py:603"
     ]
   },
   "submissions-unique": {
@@ -23741,7 +23777,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:95"
+      "squid/core/builds/form/manifest.py:97"
     ]
   },
   "submissions-validated-field-not": {
@@ -23774,7 +23810,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:449"
+      "squid/core/builds/form/manifest.py:451"
     ]
   },
   "submissions-visible-closing-time": {
@@ -23783,7 +23819,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:609"
+      "squid/core/builds/form/manifest.py:627"
     ]
   },
   "submissions-visible-closing-time-approximate": {
@@ -23792,7 +23828,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:640"
+      "squid/core/builds/form/manifest.py:658"
     ]
   },
   "submissions-visible-opening-time": {
@@ -23801,7 +23837,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:603"
+      "squid/core/builds/form/manifest.py:621"
     ]
   },
   "submissions-visible-opening-time-approximate": {
@@ -23810,7 +23846,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:637"
+      "squid/core/builds/form/manifest.py:655"
     ]
   },
   "submissions-works-in": {
@@ -23819,7 +23855,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:240"
+      "squid/core/builds/form/manifest.py:242"
     ]
   },
   "submissions-works-in-help": {
@@ -23828,7 +23864,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:245"
+      "squid/core/builds/form/manifest.py:247"
     ]
   },
   "submit-another-attachment-help": {
@@ -25687,7 +25723,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:723",
+      "squid/core/builds/form/manifest.py:741",
       "squid/core/vocabulary.py:92"
     ]
   },
@@ -25733,7 +25769,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/form/manifest.py:728",
+      "squid/core/builds/form/manifest.py:746",
       "squid/core/vocabulary.py:91"
     ]
   },
