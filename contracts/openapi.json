@@ -62730,7 +62730,8 @@
                 "boolean",
                 "credits",
                 "showcase_tags",
-                "links"
+                "links",
+                "compatibility"
               ]
             },
             "type": "array"

@@ -4292,7 +4292,7 @@ export type ReleaseRun = {
  * RendererCapabilities
  */
 export type RendererCapabilities = {
-    controls: Array<'text' | 'number' | 'choice' | 'multi_choice' | 'duration' | 'boolean' | 'credits' | 'showcase_tags' | 'links'>;
+    controls: Array<'text' | 'number' | 'choice' | 'multi_choice' | 'duration' | 'boolean' | 'credits' | 'showcase_tags' | 'links' | 'compatibility'>;
     capability_identifiers: Array<string>;
 };
 

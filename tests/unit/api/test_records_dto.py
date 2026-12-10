@@ -377,6 +377,7 @@ async def test_record_detail_serializes_the_application_read_model() -> None:
                     "medium_url": None,
                 },
                 "version_spec": ">=1.21",
+                "compatibility": None,
                 "versions": ["Java 1.21.5"],
                 "version_ranges": [],
                 "opening_time": 8,
