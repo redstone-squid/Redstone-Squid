@@ -50,11 +50,24 @@ class ComponentPreparation:
         if slow_threshold < 0:
             message = "slow preparation threshold cannot be negative"
             raise ValueError(message)
+        self._closed = False
         self.slow_threshold = slow_threshold
         self.latest = PreparationBatch(0, ())
         self.reports: dict[AnyComponent, PreparationReport] = {}
 
+    def close(self) -> None:
+        """Release retained diagnostics and ignore results from in-flight preparation."""
+        self._closed = True
+        self.reports.clear()
+        self.latest = PreparationBatch(0, ())
+
+    def _require_open(self) -> None:
+        if self._closed:
+            message = "component preparation is closed"
+            raise RuntimeError(message)
+
     async def prepare(self, placements: Mapping[str, AnyComponent]) -> PreparationBatch:
+        self._require_open()
         paths: dict[AnyComponent, list[str]] = {}
         for path, component in placements.items():
             paths.setdefault(component, []).append(path)
@@ -69,13 +82,15 @@ class ComponentPreparation:
             # Before awaiting: a sibling's failure can switch the boundary to its fallback meanwhile.
             boundary = ErrorBoundary.enclosing(component)
             try:
+                self._require_open()
                 if not reused:
                     await component.on_load()
+                    self._require_open()
                     component._loaded = True
             except Exception as error:
                 failure = error
                 outcome = "failed"
-                if boundary is None:
+                if boundary is None or self._closed:
                     raise
                 if boundary.error is None:
                     boundary.catch(error)
@@ -104,8 +119,10 @@ class ComponentPreparation:
                     for component, locations in paths.items():
                         tasks.start_soon(load, component, locations)
         finally:
-            self.reports.update(reports)
-            self.latest = PreparationBatch(
+            batch = PreparationBatch(
                 perf_counter() - started, tuple(reports[component] for component in paths if component in reports)
             )
-        return self.latest
+            if not self._closed:
+                self.reports.update(reports)
+                self.latest = batch
+        return batch

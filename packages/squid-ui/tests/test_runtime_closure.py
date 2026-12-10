@@ -115,3 +115,34 @@ def test_finish_releases_live_planning_generations() -> None:
     gc.collect()
     assert reference() is None
     assert runtime.presentation.retained_composition is None
+
+
+async def test_closed_runtime_never_starts_a_load_hook() -> None:
+    class UnloadedPanel(Panel):
+        @override
+        async def on_load(self) -> None:
+            pytest.fail("closed runtime started a component load")
+
+    runtime = ComponentRuntime(UnloadedPanel())
+    runtime.finish()
+    with pytest.raises(RuntimeError, match="runtime is closed"):
+        await runtime.load()
+
+
+async def test_finishing_during_load_releases_the_batch_and_leaves_the_component_retryable() -> None:
+    class ClosingPanel(Panel):
+        @override
+        async def on_load(self) -> None:
+            runtime.finish()
+
+    panel = ClosingPanel()
+    runtime = ComponentRuntime(panel)
+    with pytest.raises(RuntimeError, match="closed"):
+        await runtime.load()
+    assert not panel._loaded
+    assert runtime.preparation.latest.components == ()
+    assert runtime.preparation.reports == {}
+    replacement = ComponentRuntime(panel)
+    replacement.commit(await replacement.load())
+    assert panel._loaded
+    replacement.finish()

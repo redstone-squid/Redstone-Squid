@@ -311,6 +311,7 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
         Each discovery render supersedes the previous candidate; the candidate is discarded
         if loading fails. Hook side effects are not rolled back. See ``load_until_renderable``.
         """
+        self._require_open()
         candidate: RenderCandidate[RenderTargetT] | None = None
 
         def render() -> ComponentTree[RenderTargetT]:
@@ -562,7 +563,7 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
         for component in self._claimed:
             component._detach(self)
         self._claimed.clear()
-        self.preparation.reports.clear()
+        self.preparation.close()
         self._components.clear()
         self._cache.clear()
         self.queries.publish(())
