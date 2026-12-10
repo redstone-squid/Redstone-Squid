@@ -17,28 +17,28 @@ const update = (api: BrowserApi) => (headers: Record<string, string>) =>
   accountProfileUpdate({ client: api.client, headers, body: { bio: "Pistons" } });
 
 describe("browser writes", () => {
-  it("sends CSRF, Idempotency-Key and If-Match, and fetches the token once per page", async () => {
-    let tokenFetches = 0;
+  it("uses the rotated CSRF token for a second write from the same page", async () => {
+    let token = "token-1234567890ab";
     const seen: Headers[] = [];
     server.use(
-      http.get(`${API}/v1/auth/csrf`, () => {
-        tokenFetches += 1;
-        return HttpResponse.json({ csrf_token: "token-1234567890ab" });
-      }),
+      http.get(`${API}/v1/auth/csrf`, () => HttpResponse.json({ csrf_token: token })),
       http.patch(`${API}/v1/accounts/me/profile`, ({ request }) => {
         seen.push(request.headers);
+        if (request.headers.get("CSRF-Token") !== token)
+          return HttpResponse.json({ title: "Forbidden", status: 403 }, { status: 403 });
         return HttpResponse.json({}, { headers: { ETag: '"account-7-r3"' } });
       }),
     );
     const api = new BrowserApi(API);
     const first = await api.mutate(update(api), { idempotencyKey: "k1", etag: '"account-7-r2"' });
+    token = "token-0987654321ba";
     await api.mutate(update(api), { idempotencyKey: "k2" });
 
     expect(first.etag).toBe('"account-7-r3"');
-    expect(tokenFetches).toBe(1);
     expect(seen[0]?.get("CSRF-Token")).toBe("token-1234567890ab");
     expect(seen[0]?.get("Idempotency-Key")).toBe("k1");
     expect(seen[0]?.get("If-Match")).toBe('"account-7-r2"');
+    expect(seen[1]?.get("CSRF-Token")).toBe("token-0987654321ba");
     expect(seen[1]?.has("If-Match")).toBe(false);
   });
 

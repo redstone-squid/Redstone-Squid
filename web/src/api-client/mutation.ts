@@ -21,7 +21,6 @@ export type MutationOptions = {
  */
 export class BrowserApi {
   readonly client: Client;
-  #csrf: Promise<string> | undefined;
 
   constructor(baseUrl: string) {
     this.client = createClient({
@@ -40,25 +39,15 @@ export class BrowserApi {
     send: (headers: Record<string, string>) => Promise<ApiResult<T>>,
     options: MutationOptions,
   ): Promise<{ data: T; etag: string | null }> {
+    // Another tab can rotate the cookie by signing in again while this page stays open.
+    const { csrf_token } = unwrap(await browserCsrfGet({ client: this.client }));
     const headers: Record<string, string> = {
-      "CSRF-Token": await this.#csrfToken(),
+      "CSRF-Token": csrf_token,
       "Idempotency-Key": options.idempotencyKey,
     };
     if (options.etag != null) headers["If-Match"] = options.etag;
     const result = await send(headers);
     return { data: unwrap(result), etag: result.response?.headers.get("ETag") ?? null };
-  }
-
-  // The token lives in the API's `squid_csrf` cookie, which only src/server reads, so ask the
-  // API once per page. A failed fetch is forgotten so the next write tries again.
-  #csrfToken(): Promise<string> {
-    this.#csrf ??= browserCsrfGet({ client: this.client })
-      .then((result) => unwrap(result).csrf_token)
-      .catch((error: unknown) => {
-        this.#csrf = undefined;
-        throw ApiError.from(error);
-      });
-    return this.#csrf;
   }
 }
 

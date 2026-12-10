@@ -47,7 +47,7 @@ already permits the calls. A proxy would add a hop, a second place to forward co
 and request ids, and a second failure mode for every write, for no security gain. `BrowserApi`
 takes the base URL from the page (`config.apiBaseUrl`), so development, with the API on
 another port of the same host, works through the API's CORS settings. Only `src/server` may
-read cookies, so islands fetch the CSRF token once per page from `GET /v1/auth/csrf`. If the
+read cookies, so islands fetch the current CSRF token before each write from `GET /v1/auth/csrf`. If the
 API ever moves to another site, the CSP needs a `connect-src` and its cookies become
 third-party; revisit this then. Page loads are the exception: the site's server calls the API
 container directly (`API_INTERNAL_URL`) and forwards each visitor's address in
