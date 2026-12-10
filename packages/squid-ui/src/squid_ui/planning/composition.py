@@ -10,7 +10,7 @@ from dataclasses import dataclass, field, replace
 from enum import StrEnum
 from itertools import pairwise
 from types import MappingProxyType
-from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Generic, Protocol, TypeVar, runtime_checkable
 
 from squid_ui.authoring.adaptations import Budgeted
 from squid_ui.authoring.presentations import AtomicNode, FidelityEffect, Omission, SemanticRef, Shortening
@@ -433,10 +433,13 @@ class PlanningContext:
         return self.preserve_content and any(isinstance(effect, Omission | Shortening) for effect in effects)
 
 
+ResourceT_co = TypeVar("ResourceT_co", covariant=True)
+
+
 @dataclass(frozen=True, slots=True)
-class SharedUse[ResourceT]:
+class SharedUse(Generic[ResourceT_co]):  # noqa: UP046 - immutable declarations are covariant across targets.
     identity: ResourceIdentity
-    value: ResourceT
+    value: ResourceT_co
     cost: ResourceCost
 
     @staticmethod
