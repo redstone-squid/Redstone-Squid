@@ -85,7 +85,7 @@ class ChoiceCommit[ContextT = object](_HandlerComposition):
         return replace(self, ownership=ownership) if ownership is not self.ownership else self
 
     async def commit(self, event: ActionEvent[ContextT], selected: tuple[str, ...]) -> None:
-        await self.ownership.on_change(ChoiceEvent.from_selection(event, self.ownership.value, selected))
+        await self.ownership.on_change(ChoiceEvent[ContextT].from_selection(event, self.ownership.value, selected))
 
 
 @dataclass(frozen=True, slots=True)
@@ -120,7 +120,7 @@ class EntityCommit[ContextT = object](_HandlerComposition):
         return replace(self, ownership=ownership) if ownership is not self.ownership else self
 
     async def commit(self, event: ActionEvent[ContextT], selected: tuple[EntityRef, ...]) -> None:
-        await self.ownership.on_change(EntityEvent.from_selection(event, self.ownership.value, selected))
+        await self.ownership.on_change(EntityEvent[ContextT].from_selection(event, self.ownership.value, selected))
 
 
 @dataclass(frozen=True, slots=True)
