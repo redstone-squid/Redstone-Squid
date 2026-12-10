@@ -274,7 +274,24 @@ class QueryError(SquidUiError, LookupError):
 class QuerySnapshot[T]:
     _matches: tuple[Match[T], ...]
     _description: str
-    _available: tuple[Match[object], ...]
+    _details: str
+
+    @classmethod
+    def from_scope(
+        cls, matches: tuple[Match[T], ...], description: str, tree: TreeIndex, start: int, end: int
+    ) -> QuerySnapshot[T]:
+        """Capture matching occurrences and a bounded description for cardinality errors."""
+        details = "" if matches else cls._describe(tree.matches[start : min(start + 20, end)], end - start)
+        return cls(matches, description, details)
+
+    @staticmethod
+    def _describe(sample: tuple[Match[Any], ...], count: int) -> str:
+        details = "\n".join(
+            f"  {match.path}: {type(match.node).__name__} key={match.key!r} owner={match.owner!r}" for match in sample
+        )
+        if count > len(sample):
+            details += f"\n  ... {count - len(sample)} more"
+        return details
 
     def all(self) -> tuple[Match[T], ...]:
         return self._matches
@@ -298,14 +315,9 @@ class QuerySnapshot[T]:
         return self._matches[0] if self._matches else None
 
     def _error(self, expected: str) -> QueryError:
-        candidates = self._matches or self._available
-        details = "\n".join(
-            f"  {match.path}: {type(match.node).__name__} key={match.key!r} owner={match.owner!r}"
-            for match in candidates[:20]
-        )
-        if len(candidates) > 20:
-            details += f"\n  ... {len(candidates) - 20} more"
-        return QueryError(f"Expected {expected} {self._description}; found {len(self._matches)}.\n{details}")
+        count = len(self._matches)
+        details = self._describe(self._matches[:20], count) if count else self._details
+        return QueryError(f"Expected {expected} {self._description}; found {count}.\n{details}")
 
 
 @dataclass(frozen=True, slots=True)

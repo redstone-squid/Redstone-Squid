@@ -1,6 +1,8 @@
 """Queries preserve UI occurrence identity and cannot escape a scoped subtree."""
 
+import gc
 import re
+import weakref
 from dataclasses import dataclass
 from typing import assert_type, override
 
@@ -285,3 +287,17 @@ def test_live_query_reads_invalidate_computed_consumers() -> None:
     assert captured.count() == 1
     with pytest.raises(ValueError, match="different tree index"):
         query(root, select(object), within=captured.one()).all()
+
+
+def test_missing_query_keeps_diagnostics_without_retaining_its_tree() -> None:
+    class Row:
+        pass
+
+    rows = [Row() for _ in range(24)]
+    first = weakref.ref(rows[0])
+    missing = query(rows, select(str)).capture()
+    del rows
+    gc.collect()
+    assert first() is None
+    with pytest.raises(QueryError, match=r"\.\.\. 4 more"):
+        missing.one()

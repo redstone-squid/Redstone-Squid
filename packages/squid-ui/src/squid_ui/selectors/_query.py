@@ -83,11 +83,10 @@ def query[T](
     root = tree.index(within) if within is not None else None
     start = 0 if root is None else root + (not include_scope)
     end = len(tree.matches) if root is None else tree.ends[root]
-    available = tree.matches[start:end]
     found = tuple(
         cast(Match[T], tree.matches[index])
         for index in tree.candidates(selector._kind, selector._key, start, end)
         if selector._predicate(tree, index, root, localization)
     )
-    captured = QuerySnapshot(found, selector.description, available)
+    captured = QuerySnapshot.from_scope(found, selector.description, tree, start, end)
     return Query(lambda: captured)
