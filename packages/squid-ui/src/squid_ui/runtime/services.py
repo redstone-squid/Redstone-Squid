@@ -129,6 +129,7 @@ class ServiceRun:
     def __init__(self) -> None:
         self._runner_id: int | None = None
         self._scope: anyio.CancelScope | None = None
+        self._waiting_for: set[ServiceRun] = set()
         self._cancelled = False
         self._started = False
         self._ready = asyncio.Event()
@@ -213,6 +214,7 @@ class ServiceRun:
                     scope.cancel()
                 if previous is not None:
                     await previous._execution.wait()
+                    self._waiting_for.discard(previous)
                     previous = None
                 await anyio.lowlevel.checkpoint()
                 await service.run(task_status=self)
@@ -230,6 +232,7 @@ class ServiceRun:
                 if previous is not None:
                     await previous._execution.wait()
             self._scope = None
+            self._waiting_for.clear()
             self._runner_id = None
             if self._errors:
                 self._failure = ExceptionGroup("service activation failed", self._errors)
@@ -358,6 +361,8 @@ class UIExecutionHost:
     ) -> ServiceRun:
         tasks = self._require_running()
         run = ServiceRun()
+        if previous is not None and not previous._execution.done:
+            run._waiting_for.add(previous)
         service._service_run = run
         self._runs.add(run)
         # Mounting can happen inside an interaction transaction. Start from the host's
@@ -479,16 +484,24 @@ class ServiceOwner:
         Args:
             after: Owners whose current and cancelled runs must finish cleanup before
                 these runs are asked to stop, so they can keep using these services.
+                A dependency cycle raises ValueError and leaves the owner active.
         """
         if not self._active:
             return
-        predecessors = tuple(after)
-        if self in predecessors:
-            message = "a service owner cannot wait for itself before cancelling"
-            raise ValueError(message)
-        dependencies = {run for owner in predecessors for run in owner._unfinished_runs()}
-        runs = tuple(self._current.values())
-        if dependencies:
+        dependencies = {run for owner in after for run in owner._unfinished_runs()}
+        runs = {run for run in self._current.values() if not run._execution.done}
+        if dependencies and runs:
+            # Follow captured activations, since an owner can remount while a predecessor drains.
+            visited: set[ServiceRun] = set()
+            pending = list(dependencies)
+            while pending:
+                dependency = pending.pop()
+                if dependency in runs:
+                    message = "a service owner cannot wait for itself through its shutdown dependencies"
+                    raise ValueError(message)
+                if dependency not in visited and not dependency._execution.done:
+                    visited.add(dependency)
+                    pending.extend(dependency._waiting_for)
 
             async def cleanup() -> None:
                 for dependency in dependencies:
@@ -498,12 +511,15 @@ class ServiceOwner:
 
             assert self._host is not None
             self._host.start_cleanup(cleanup)
+            for run in runs:
+                if not run._execution.done:
+                    run._waiting_for.update(dependencies)
         else:
             for run in runs:
                 run._cancel()
         self._active = False
         self._host = None
-        self._retired.extend(runs)
+        self._retired.extend(self._current.values())
 
     async def wait(self) -> None:
         """Wait for cancelled runs to finish cleaning up.

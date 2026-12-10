@@ -149,3 +149,36 @@ async def test_cancellation_cannot_depend_on_the_same_owner() -> None:
         finally:
             release.set()
             await host.close()
+
+
+@pytest.mark.parametrize("length", [2, 3])
+async def test_cancellation_rejects_transitive_cycles_without_deactivating_the_owner(length: int) -> None:
+    release = anyio.Event()
+
+    class Held(ManagedService):
+        @override
+        async def run(self, *, task_status: TaskStatus[None]) -> None:
+            task_status.started()
+            await release.wait()
+
+    async with anyio.create_task_group() as tasks:
+        host = UIExecutionHost()
+        await tasks.start(host.run)
+        owners = [ServiceOwner() for _ in range(length)]
+        for owner in owners:
+            owner.own(Held())
+            owner.activate(host)
+            await owner.wait_ready()
+        try:
+            for index in range(length - 1):
+                owners[index].cancel(after=(owners[index + 1],))
+            with pytest.raises(ValueError, match="cannot wait for itself"):
+                owners[-1].cancel(after=(owners[0],))
+            assert owners[-1].active
+            owners[-1].cancel()
+            with anyio.fail_after(2):
+                for owner in owners:
+                    await owner.wait()
+        finally:
+            release.set()
+            await host.close()
