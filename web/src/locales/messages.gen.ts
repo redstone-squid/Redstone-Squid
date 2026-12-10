@@ -19578,3 +19578,85 @@ export function buildEditionUnknown(
       return "[" + formatValue(locale, args.edition) + " · Ŕéļéåšé ûñķñöŵñ" + "········]";
   }
 }
+
+/** Confirmed working releases belong to an edition you removed: { $releases }. Keep the edition or have a moderator correct the result before publishing. */
+export function draftCompatibilityReportConflict(
+  args: { releases: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return (
+        "Confirmed working releases belong to an edition you removed: " +
+        formatValue(locale, args.releases) +
+        ". Keep the edition or have a moderator correct the result before publishing."
+      );
+    case "zh-CN":
+      return (
+        "以下已确认可用的版本属于你移除的平台：" +
+        formatValue(locale, args.releases) +
+        "。请保留该平台，或让管理员更正测试结果后再发布。"
+      );
+    case "en-XA":
+      return (
+        "[" +
+        "Çöñƒîŕɱéđ ŵöŕķîñĝ ŕéļéåšéš ƀéļöñĝ ţö åñ éđîţîöñ ýöû ŕéɱöṽéđ: " +
+        formatValue(locale, args.releases) +
+        ". Ķééþ ţĥé éđîţîöñ öŕ ĥåṽé å ɱöđéŕåţöŕ çöŕŕéçţ ţĥé ŕéšûļţ ƀéƒöŕé þûƀļîšĥîñĝ." +
+        "·······················································]"
+      );
+  }
+}
+
+/** Review the build’s test results */
+export function draftCompatibilityReviewReports(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Review the build’s test results";
+    case "zh-CN":
+      return "查看本作品的测试结果";
+    case "en-XA":
+      return "[" + "Ŕéṽîéŵ ţĥé ƀûîļđ’š ţéšţ ŕéšûļţš" + "·············]";
+  }
+}
+
+/** These tags require an edition you removed: { $tags }. Remove them or keep the edition. */
+export function draftCompatibilityTagConflict(
+  args: { tags: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return (
+        "These tags require an edition you removed: " +
+        formatValue(locale, args.tags) +
+        ". Remove them or keep the edition."
+      );
+    case "zh-CN":
+      return (
+        "以下标签仅适用于你移除的平台：" +
+        formatValue(locale, args.tags) +
+        "。请移除这些标签或保留该平台。"
+      );
+    case "en-XA":
+      return (
+        "[" +
+        "Ţĥéšé ţåĝš ŕéǫûîŕé åñ éđîţîöñ ýöû ŕéɱöṽéđ: " +
+        formatValue(locale, args.tags) +
+        ". Ŕéɱöṽé ţĥéɱ öŕ ķééþ ţĥé éđîţîöñ." +
+        "·······························]"
+      );
+  }
+}
+
+/** Remove incompatible tags */
+export function draftCompatibilityRemoveTags(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Remove incompatible tags";
+    case "zh-CN":
+      return "移除不兼容的标签";
+    case "en-XA":
+      return "[" + "Ŕéɱöṽé îñçöɱþåţîƀļé ţåĝš" + "··········]";
+  }
+}

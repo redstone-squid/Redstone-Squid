@@ -82,7 +82,7 @@ const builds = [
       medium_url: "https://media.fixture.invalid/medium.webp",
     },
     version_spec: "Java 1.21+",
-    editions: ["Java"],
+    compatibility: { editions: [{ edition: "Java", claims: [] }] },
     versions: ["Java 1.21.0", "Java 1.21.1"],
     version_ranges: [
       {
@@ -109,7 +109,7 @@ const builds = [
     tags: [],
     preview: { kind: "image", url: "https://media.fixture.invalid/broken.png" },
     version_spec: null,
-    editions: ["Bedrock"],
+    compatibility: { editions: [{ edition: "Bedrock", claims: [] }] },
     versions: ["Bedrock 1.21.50"],
     version_ranges: [
       {
@@ -134,7 +134,7 @@ const builds = [
     tags: [],
     preview: null,
     version_spec: null,
-    editions: ["Java"],
+    compatibility: { editions: [{ edition: "Java", claims: [] }] },
     versions: ["Java 1.20.0"],
     version_ranges: [
       {

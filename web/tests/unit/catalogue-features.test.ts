@@ -447,12 +447,23 @@ it("shows extender timings and length without offering an unavailable edit", () 
   expect(screen.queryByRole("button", { name: m.submissionEditBuild() })).toBeNull();
 });
 
-it("names each edition once and ends a span at the newest release open-ended", () => {
+it("distinguishes an open declaration from a tested release in a second edition", () => {
   const { door } = buildDetailScenarios();
   render(BuildDetailPage, {
     build: {
       ...door,
-      editions: ["Java", "Bedrock"],
+      compatibility: {
+        editions: [
+          {
+            edition: "Java",
+            claims: [
+              { kind: "between", first: "1.16.0", last: "1.20.4" },
+              { kind: "from", first: "1.21.2" },
+            ],
+          },
+          { edition: "Bedrock", claims: [] },
+        ],
+      },
       version_ranges: [
         { first: java(16, 0), last: java(20, 4) },
         { first: java(21, 2), last: java(21, 5), through_newest: true },

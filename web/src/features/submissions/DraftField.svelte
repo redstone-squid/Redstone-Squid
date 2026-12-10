@@ -11,7 +11,13 @@
   import CompatibilityField from "./CompatibilityField.svelte";
   import CreditsField from "./CreditsField.svelte";
   import LinksField from "./LinksField.svelte";
-  import { readStrings, type DraftField, type DraftForm, type FieldValue } from "./draft-form";
+  import {
+    readTags,
+    readStrings,
+    type DraftField,
+    type DraftForm,
+    type FieldValue,
+  } from "./draft-form";
   import ShowcaseTagsField from "./ShowcaseTagsField.svelte";
 
   /**
@@ -26,6 +32,7 @@
     form: DraftForm;
     field: DraftField;
     value: FieldValue;
+    selectedEditions?: ("Java" | "Bedrock")[];
     /** The server's or the submit check's error; a local parse or bound error takes precedence. */
     error?: string | null;
     disabled?: boolean;
@@ -38,6 +45,7 @@
     form,
     field,
     value,
+    selectedEditions = [],
     error,
     disabled = false,
     onedit,
@@ -57,7 +65,22 @@
   );
   // Most fields are optional, so the few required ones carry the mark.
   const detail = $derived(field.required ? m.draftRequired() : undefined);
-  const catalogue = $derived(form.options(field).map(({ value, label }) => ({ value, label })));
+  const available = $derived.by(() => {
+    const selected =
+      field.control === "showcase_tags"
+        ? readTags(value).map((tag) => tag.key)
+        : readStrings(value);
+    return form
+      .options(field)
+      .filter(
+        (option) =>
+          option.edition == null ||
+          selectedEditions.length === 0 ||
+          selectedEditions.includes(option.edition) ||
+          selected.includes(option.value),
+      );
+  });
+  const catalogue = $derived(available.map(({ value, label }) => ({ value, label })));
   // Proposed names sit beside catalogue keys in one picker and are split apart on change.
   const options = $derived([
     ...catalogue,
@@ -261,7 +284,7 @@
     {hint}
     error={shown}
     {disabled}
-    options={form.options(field)}
+    options={available}
     labels={comboboxLabels}
     {value}
     onedit={(next, when) => commit(next, when)}

@@ -2209,3 +2209,7 @@ draft-compatibility-apply = 应用选择
 draft-compatibility-finish = 请应用或取消当前的版本选择。
 draft-compatibility-removing = 本次修改将移除以下 { $edition } 兼容版本：{ $releases }。
 build-edition-unknown = { $edition } · 具体版本未知
+draft-compatibility-report-conflict = 以下已确认可用的版本属于你移除的平台：{ $releases }。请保留该平台，或让管理员更正测试结果后再发布。
+draft-compatibility-review-reports = 查看本作品的测试结果
+draft-compatibility-tag-conflict = 以下标签仅适用于你移除的平台：{ $tags }。请移除这些标签或保留该平台。
+draft-compatibility-remove-tags = 移除不兼容的标签

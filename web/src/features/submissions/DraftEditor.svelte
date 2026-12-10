@@ -7,6 +7,7 @@
     media?: BuildMedia[];
     schematics?: SchematicSummary[];
     sharing?: FormFieldResponse[];
+    testedReleases?: { edition: "Java" | "Bedrock"; label: string }[];
   };
 </script>
 
@@ -68,11 +69,13 @@
     SUBMIT_ANCHOR,
     fieldAnchor,
     readStrings,
+    readTags,
     sectionAnchor,
     type DraftField as Field,
     type FieldValue,
     type OptionSets,
   } from "./draft-form";
+  import { readCompatibility } from "./compatibility";
   import { finalizedPath } from "./finalization";
   import { DraftSync, draftTransport, type DraftSnapshot, type SyncStatus } from "./draft-sync";
 
@@ -162,6 +165,70 @@
     }),
   );
   const unresolved = draft.unresolved_fields ?? [];
+  const compatibility = form.field("compatibility");
+  const selectedEditions = $derived(
+    compatibility
+      ? readCompatibility(form.value(compatibility, values)).map((entry) => entry.edition)
+      : [],
+  );
+  const reportConflicts = $derived(
+    (edit?.testedReleases ?? []).filter(
+      (report) => selectedEditions.length > 0 && !selectedEditions.includes(report.edition),
+    ),
+  );
+  const tagConflicts = $derived(
+    sections.flatMap((section) =>
+      [...section.fields, ...section.details].flatMap((field) => {
+        const value = form.value(field, values);
+        const selected =
+          field.control === "showcase_tags"
+            ? readTags(value).map((tag) => tag.key)
+            : readStrings(value);
+        return form
+          .options(field)
+          .filter(
+            (option) =>
+              option.edition != null &&
+              selectedEditions.length > 0 &&
+              !selectedEditions.includes(option.edition) &&
+              selected.includes(option.value),
+          )
+          .map((option) => ({ field, option }));
+      }),
+    ),
+  );
+  const compatibilityIssues = $derived([
+    ...(reportConflicts.length > 0
+      ? [
+          m.draftCompatibilityReportConflict({
+            releases: formatList(reportConflicts.map((report) => report.label)),
+          }),
+        ]
+      : []),
+    ...(tagConflicts.length > 0
+      ? [
+          m.draftCompatibilityTagConflict({
+            tags: formatList(tagConflicts.map(({ option }) => option.label)),
+          }),
+        ]
+      : []),
+  ]);
+
+  function removeConflictingTags() {
+    for (const field of new Set(tagConflicts.map((conflict) => conflict.field))) {
+      const keys = new Set(
+        tagConflicts
+          .filter((conflict) => conflict.field === field)
+          .map(({ option }) => option.value),
+      );
+      const value = form.value(field, values);
+      const next =
+        field.control === "showcase_tags"
+          ? readTags(value).filter((tag) => !keys.has(tag.key))
+          : readStrings(value).filter((key) => !keys.has(key));
+      editField(field, next.length > 0 ? next : null, "now");
+    }
+  }
 
   function fieldError(field: Field): string | undefined {
     const issue = issues.find((item) => item.field_id === field.id);
@@ -181,6 +248,12 @@
         ...[...local].map(([id, message]) => ({
           fieldId: form.anchor(id),
           field: form.field(id),
+          message,
+          missing: false,
+        })),
+        ...compatibilityIssues.map((message) => ({
+          fieldId: form.anchor("compatibility"),
+          field: compatibility,
           message,
           missing: false,
         })),
@@ -781,6 +854,7 @@
               {form}
               {field}
               value={form.value(field, values)}
+              {selectedEditions}
               error={fieldError(field)}
               disabled={readonly}
               onedit={(value, when) => editField(field, value, when)}
@@ -788,6 +862,25 @@
               approximate={approximate(field)}
               proposals={proposals(field)}
             />
+            {#if field.control === "compatibility" && compatibilityIssues.length > 0}
+              <Notice tone="warning">
+                <Layout pattern="stack" gap="xs">
+                  {#each compatibilityIssues as issue (issue)}<Text>{issue}</Text>{/each}
+                  {#if reportConflicts.length > 0 && edit}
+                    <Link href={`${edit.href.replace(/#.*$/, "")}#versions`} variant="standalone"
+                      >{m.draftCompatibilityReviewReports()}</Link
+                    >
+                  {/if}
+                  {#if tagConflicts.length > 0}
+                    <div>
+                      <Button size="sm" disabled={readonly} onclick={removeConflictingTags}
+                        >{m.draftCompatibilityRemoveTags()}</Button
+                      >
+                    </div>
+                  {/if}
+                </Layout>
+              </Notice>
+            {/if}
             {#if conflict}
               <Notice tone="warning" title={m.draftConflictTitle()}>
                 <Text>

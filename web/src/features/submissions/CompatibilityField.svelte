@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { ComponentProps } from "svelte";
+  import { claimLabel, compatibilityEdition } from "@/locales/releases";
   import * as m from "@/locales/messages.gen";
   import Button from "@/ui/actions/Button.svelte";
   import Text from "@/ui/content/Text.svelte";
@@ -10,9 +11,7 @@
   import Disclosure from "@/ui/data/Disclosure.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import {
-    claimLabel,
     claimKinds,
-    compatibilityEdition,
     editions,
     readCompatibility,
     type Edition,

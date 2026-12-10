@@ -26,6 +26,7 @@ import type {
 import { formatList } from "@/locales/format";
 import { durationText, TICKS_PER_SECOND, timeUnit, type TimeUnit } from "@/locales/durations";
 import type { TimeText } from "@/ui/content/types";
+import { editionSummary, compatibilityEdition } from "@/locales/releases";
 import * as m from "@/locales/messages.gen";
 import {
   buildKindLabel,
@@ -121,11 +122,7 @@ export function recordHref(record: ScopedRecordLink, recordScope?: RecordScope):
   return recordDestination(record).href({}, { recordScope: context });
 }
 
-const editionLabels = {
-  Java: m.recordsEditionJava,
-  Bedrock: m.recordsEditionBedrock,
-} satisfies Record<Edition, () => string>;
-export const editionLabel = (edition: Edition): string => editionLabels[edition]();
+export const editionLabel = compatibilityEdition;
 
 /** A release's number without its edition, such as 1.21.5. */
 export const releaseNumber = (release: Omit<MinecraftVersion, "edition">): string =>
@@ -159,16 +156,23 @@ export function releaseRangeText(range: ReleaseRange, exact = false): string {
 
 /** Summarize each declared edition, including those without a known release. */
 export function buildVersionLines(
-  build: Pick<PublicBuildSummary, "version_ranges" | "editions">,
+  build: Pick<PublicBuildSummary, "version_ranges" | "version_spec" | "compatibility">,
 ): string[] {
-  return (build.editions ?? []).map((edition) => {
-    const releases = build.version_ranges.filter((range) => range.first.edition === edition);
-    return releases.length > 0
+  const entries = build.compatibility?.editions ?? [];
+  if (entries.length === 0 && build.version_ranges.length === 0)
+    return build.version_spec != null && build.version_spec !== "" ? [build.version_spec] : [];
+  const fallback = [...new Set(build.version_ranges.map((range) => range.first.edition))].map(
+    (edition) => ({ edition, claims: [] }),
+  );
+  return (entries.length > 0 ? entries : fallback).map((entry) => {
+    if ((entry.claims?.length ?? 0) > 0) return editionSummary(entry);
+    const known = build.version_ranges.filter((range) => range.first.edition === entry.edition);
+    return known.length > 0
       ? m.buildEditionReleases({
-          edition: editionLabel(edition),
-          releases: formatList(releases.map((range) => releaseRangeText(range))),
+          edition: editionLabel(entry.edition),
+          releases: formatList(known.map((range) => releaseRangeText(range, true))),
         })
-      : m.buildEditionUnknown({ edition: editionLabel(edition) });
+      : editionSummary(entry);
   });
 }
 

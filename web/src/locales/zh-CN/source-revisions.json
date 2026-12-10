@@ -2143,5 +2143,9 @@
   "draft-compatibility-apply": "c199e573c722af8e4b407c6e08988a754508f91f159e869685643d42b5b4b6b3",
   "draft-compatibility-finish": "23872275c5d9f97741724f348e2845e99b64756a9bd78b0d24bfea7c6d447dd4",
   "draft-compatibility-removing": "00b601756b69b362a737f69f691e00ad45d047725de4d7fc5d207d65fcb3486c",
-  "build-edition-unknown": "4fc1546a86ee603aa605adc4b485ff1d59e4d0b49ae0cc29711db57cae9ba4a9"
+  "build-edition-unknown": "4fc1546a86ee603aa605adc4b485ff1d59e4d0b49ae0cc29711db57cae9ba4a9",
+  "draft-compatibility-report-conflict": "e5fb71914bc9e7ee33cafbb15656365233593afc881a551adc6d4e305c267e06",
+  "draft-compatibility-review-reports": "ac5200734c9fd08be94d0122563afa86d4ef43a0224d1963ed2dea91e55b1ad1",
+  "draft-compatibility-tag-conflict": "832bc396933d4c6339ed5b298dac6d90c6a3b65fc9af6d01430266b59c10db61",
+  "draft-compatibility-remove-tags": "24eb740fe375a286756c8e5e1b6c8464909ad69f7ed52c6d364acd5c11f344d6"
 }

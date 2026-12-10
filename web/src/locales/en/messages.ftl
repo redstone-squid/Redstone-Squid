@@ -2316,3 +2316,7 @@ draft-compatibility-apply = Apply selection
 draft-compatibility-finish = Apply or cancel the open release selection.
 draft-compatibility-removing = This edit removes the following { $edition } claims: { $releases }.
 build-edition-unknown = { $edition } · Release unknown
+draft-compatibility-report-conflict = Confirmed working releases belong to an edition you removed: { $releases }. Keep the edition or have a moderator correct the result before publishing.
+draft-compatibility-review-reports = Review the build’s test results
+draft-compatibility-tag-conflict = These tags require an edition you removed: { $tags }. Remove them or keep the edition.
+draft-compatibility-remove-tags = Remove incompatible tags

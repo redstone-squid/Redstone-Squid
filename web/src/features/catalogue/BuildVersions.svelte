@@ -37,7 +37,10 @@
    * results; both post to the build page itself.
    */
   type Props = {
-    build: Pick<BuildDetail, "id" | "compatibility_evidence" | "version_ranges" | "editions">;
+    build: Pick<
+      BuildDetail,
+      "id" | "compatibility_evidence" | "version_ranges" | "version_spec" | "compatibility"
+    >;
     results?: VersionResults;
     form?: VersionForm;
   };

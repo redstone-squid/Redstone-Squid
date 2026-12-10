@@ -1,7 +1,7 @@
 ---
 import { buildRoute, draftRecordsRoute } from "@/navigation/builds";
 import SubmissionRecords from "@/features/catalogue/SubmissionRecords.svelte";
-import { buildName } from "@/features/catalogue/presentation";
+import { buildName, editionLabel, releaseRangeText } from "@/features/catalogue/presentation";
 import DraftEditor from "@/features/submissions/DraftEditor.svelte";
 import { finalizedPath } from "@/features/submissions/finalization";
 import FinalizationProgress from "@/features/submissions/FinalizationProgress.svelte";
@@ -110,6 +110,19 @@ const edit = build
       mode: build.viewer?.edit_mode ?? "propose",
       media: build.media.filter((item) => item.upload_id != null),
       schematics,
+      testedReleases: (build.compatibility_evidence ?? []).flatMap((run) =>
+        run.compatible && run.only_on == null
+          ? run.evidence
+              .filter((part) => part.origin === "attested" && !part.server_only)
+              .map((part) => ({
+                edition: part.releases.first.edition,
+                label: m.buildEditionReleases({
+                  edition: editionLabel(part.releases.first.edition),
+                  releases: releaseRangeText(part.releases, true),
+                }),
+              }))
+          : [],
+      ),
       sharing:
         submitManifest?.common_sections
           .flatMap((section) => section.fields)

@@ -38,7 +38,7 @@
     proposals,
   }: Props = $props();
 
-  let tags = $state(readTags(value));
+  let tags = $derived(readTags(value));
   const typeOf = (key: string) =>
     options.find((option) => option.value === key)?.value_type ?? null;
   const labelOf = (key: string) => options.find((option) => option.value === key)?.label ?? key;

@@ -164,6 +164,62 @@ describe("DraftEditor", () => {
     );
   });
 
+  it("names the confirmed test and removes only incompatible tags when correcting an edition", async () => {
+    const scenario = scenarios.edit;
+    const tagSection = given(
+      scenarios.submission.manifest.common_sections.find((section) => section.id === "tags"),
+    );
+    const draft = {
+      ...scenario.draft,
+      answers: { ...scenario.draft.answers, restrictions: ["observerless", "slimeless"] },
+    };
+    const sent = acceptChanges(draft);
+    render(DraftEditor, {
+      baseUrl,
+      categoryLabel: "Door",
+      ...scenario,
+      draft,
+      manifest: {
+        ...scenario.manifest,
+        common_sections: [
+          ...scenario.manifest.common_sections.filter((section) => section.id !== "tags"),
+          tagSection,
+        ],
+      },
+      options: {
+        ...scenario.options,
+        approved_restrictions: scenario.options.approved_restrictions.map((option) => ({
+          ...option,
+          edition: option.value === "observerless" ? ("Java" as const) : null,
+        })),
+      },
+      edit: {
+        ...scenario.edit,
+        href: "/builds/1",
+        testedReleases: [{ edition: "Java", label: "Java 1.21.4" }],
+      },
+    });
+    await userEvent.click(screen.getByRole("checkbox", { name: "Bedrock" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Java" }));
+    expect(screen.getByRole("link", { name: "Review the build’s test results" })).toHaveAttribute(
+      "href",
+      "/builds/1#versions",
+    );
+    expect(
+      screen.getByText(/These tags require an edition you removed: Observerless/, {
+        selector: "p",
+      }),
+    ).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Remove incompatible tags" }));
+    await vi.waitFor(() =>
+      expect(sent.flatMap((change) => change.operations)).toContainEqual(
+        expect.objectContaining({ field_id: "restrictions", value: ["slimeless"] }),
+      ),
+    );
+    await userEvent.click(screen.getByRole("checkbox", { name: "Java" }));
+    expect(screen.queryByRole("link", { name: "Review the build’s test results" })).toBeNull();
+  });
+
   it("lists missing answers on submit instead of submitting", async () => {
     let started = false;
     server.use(http.post(`${drafts}/attempts`, () => ((started = true), HttpResponse.json({}))));

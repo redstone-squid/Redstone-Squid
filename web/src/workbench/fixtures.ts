@@ -43,7 +43,7 @@ function build(
     tags: [],
     preview: null,
     version_spec: null,
-    editions: ["Java"],
+    compatibility: { editions: [{ edition: "Java", claims: [] }] },
     versions: [],
     version_ranges: [],
     opening_time: 8,

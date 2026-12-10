@@ -13,7 +13,8 @@ import { formatList } from "@/locales/format";
 import * as m from "@/locales/messages.gen";
 import { creditRoleLabel } from "@/locales/vocabulary.gen";
 
-import { editionSummary, readCompatibility } from "./compatibility";
+import { editionSummary } from "@/locales/releases";
+import { readCompatibility } from "./compatibility";
 
 type Answers = StoredDraftResponse["answers"];
 export type FieldValue = Answers[string] | undefined;
