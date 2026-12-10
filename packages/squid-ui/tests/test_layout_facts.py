@@ -1,5 +1,9 @@
 """Layout facts preserve source types, fragment coverage, and capture identity."""
 
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
+from unittest.mock import patch
+
 import pytest
 
 import squid_ui as sl
@@ -7,7 +11,7 @@ import squid_ui.ext.html as html
 from squid_ui.authoring.semantic import ListItem
 from squid_ui.ext.discord import testing as discord_testing
 from squid_ui.planning import plan
-from squid_ui.selectors import select
+from squid_ui.selectors import Match, TreeIndex, select
 
 
 def test_complete_snapshot_reports_pages_queries_and_all_locations() -> None:
@@ -39,6 +43,26 @@ def test_complete_snapshot_reports_pages_queries_and_all_locations() -> None:
     with pytest.raises(ValueError, match="different tree index"):
         other.layout.locate(old_match)
     assert ctx.locate(sl.element_ref(ListItem, "absent")) == sl.Locations((), complete=True)
+
+
+def test_concurrent_first_layout_queries_produce_matches_from_one_capture() -> None:
+    result = plan(sl.bullets(sl.bullet("entry", key="item"), key="entries"), target=html.target(), inspect_layout=True)
+    layout = result.layout
+    assert layout is not None
+    barrier = Barrier(2, timeout=5)
+    capture = TreeIndex.capture
+
+    def build(
+        matches: tuple[Match[object], ...], parents: tuple[int | None, ...], ends: tuple[int, ...], token: object
+    ) -> TreeIndex:
+        barrier.wait()
+        return capture(matches, parents, ends, token)
+
+    with patch.object(TreeIndex, "capture", side_effect=build), ThreadPoolExecutor(2) as workers:
+        queries = [workers.submit(layout.authored.query, select(ListItem)) for _ in range(2)]
+        matches = [query.result().one() for query in queries]
+    for match in matches:
+        assert layout.locate(match).fragments[0].visible
 
 
 def test_fragmented_source_is_one_query_match_with_several_locations() -> None:

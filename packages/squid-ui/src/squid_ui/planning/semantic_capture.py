@@ -22,13 +22,13 @@ class SemanticCapture:
         self.localization = localization
         self.references = tuple(graph.units)
         self._graph = graph
+        self._token = object()
         # Reserve the indexing work during planning even if inspection happens after delivery.
         consume(len(self.references))
 
     @cached_property
     def index(self) -> TreeIndex:
         positions = {ref: i for i, ref in enumerate(self.references)}
-        token = object()
         matches: list[Match[object]] = []
         parents: list[int | None] = []
         ends: list[int] = []
@@ -41,19 +41,20 @@ class SemanticCapture:
             if parent is not None:
                 ancestor = matches[parent]
                 owner = ancestor.node.placement if isinstance(ancestor.node, ComponentPlacement) else ancestor.owner
+            assert owner is not None
             qualified = key
             if key is not None and owner != "$":
                 if key.startswith(f"{owner}."):
                     key = key[len(owner) + 1 :]
                 else:
                     qualified = f"{owner}.{key}"
-            matches.append(Match(unit.value, "/".join(reference.keys), owner, key, qualified, i, token))
+            matches.append(Match(unit.value, "/".join(reference.keys), owner, key, qualified, i, self._token))
             parents.append(parent)
             ends.append(i + 1)
         for i in range(len(ends) - 1, -1, -1):
             if (parent := parents[i]) is not None:
                 ends[parent] = max(ends[parent], ends[i])
-        return TreeIndex.capture(tuple(matches), tuple(parents), tuple(ends), token)
+        return TreeIndex.capture(tuple(matches), tuple(parents), tuple(ends), self._token)
 
     def elements(
         self, target: ElementRef[object], *, owner: str | None = None, within: RegionRef | None = None
