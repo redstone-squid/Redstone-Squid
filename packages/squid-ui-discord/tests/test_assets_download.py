@@ -2,6 +2,7 @@
 
 import io
 import threading
+from dataclasses import replace
 from pathlib import Path
 from typing import override
 
@@ -148,6 +149,20 @@ def test_html_renderer_emits_data_links_resolver_links_and_visible_placeholders(
     unresolved = DiscordPreviewRenderer().draw(result.scene)
     assert 'class="squid-button squid-file" aria-disabled="true"' in unresolved
     assert "report.txt" in unresolved
+
+
+def test_preview_resolves_attachment_thumbnails_from_the_scene() -> None:
+    asset = sl.file(b"picture", filename="photo.png")
+    result = sl.planning.plan(sl.media(asset, key="gallery"), target=DISCORD_V2_DPY27)
+    thumbnail = discord_scene.Thumbnail("attachment://photo.png")
+    section = discord_scene.Section((discord_scene.Text("Photo"),), thumbnail)
+    document = replace(result.scene, body=discord_scene.ComponentsV2((section,)))
+
+    renderer = DiscordPreviewRenderer()
+    assert 'src="data:image/png;base64,cGljdHVyZQ=="' in renderer.draw(document, plan=result)
+    assert 'class="squid-thumbnail"' not in renderer.draw(document)
+    unavailable = DiscordPreviewRenderer(asset_resolver=lambda _: "local/photo.png")
+    assert 'class="squid-thumbnail"' not in unavailable.draw(document, plan=result)
 
 
 async def test_stream_delivery_reads_off_loop_and_replays_after_close() -> None:

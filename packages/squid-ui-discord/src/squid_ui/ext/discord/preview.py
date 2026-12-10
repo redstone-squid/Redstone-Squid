@@ -1,14 +1,11 @@
 """HTML preview drawing for Discord Components V2 scenes."""
 
-import base64
 import json
-from collections.abc import Callable
 from datetime import datetime
 
 import htpy as h
 from markupsafe import Markup as SafeHtml
 
-from squid_ui.content.assets import InlineAsset, LocalAsset, StoredAsset
 from squid_ui.content.temporal import ZonedDateTime
 from squid_ui.content.text import Markup
 from squid_ui.errors import DrawInvariantError
@@ -16,21 +13,18 @@ from squid_ui.ext.discord import _preview_controls as controls
 from squid_ui.ext.discord import scene
 from squid_ui.ext.discord._preview_markdown import DISCORD_MARKDOWN
 from squid_ui.ext.discord._preview_styles import PREVIEW_CSS as PREVIEW_CSS
+from squid_ui.ext.html.assets import AssetUrls
 from squid_ui.ext.html.markup import markdown
 from squid_ui.ext.html.safety import safe_url as _safe_url
 from squid_ui.planning.result import PlanResult
 from squid_ui.planning.target import AssetResolver
 
-type FileResolver = Callable[[scene.File | scene.GalleryItem], str | None]
-
 
 class DiscordPreviewRenderer:
     """Draw a Components V2 tree as HTML for inspection, without interaction dispatch.
 
-    Discord Markdown includes subtext and keyboard-accessible text spoilers. CSS and
-    non-None asset_resolver results are trusted host configuration: CSS is embedded
-    verbatim and resolved file URLs are escaped but not scheme-filtered. Plan resources
-    can supply inline downloads when no host URL is returned.
+    CSS is trusted host configuration. The preview resolves file links and images
+    using the same HTTP(S) URL policy and inline asset handling as semantic HTML.
     """
 
     def __init__(
@@ -64,34 +58,14 @@ class DiscordPreviewRenderer:
             [pager.browser_state() for pager in document.pagers],
             separators=(",", ":"),
         )
-        assets = {asset.key: asset for asset in document.assets}
-
-        def resolve_file(node: scene.File | scene.GalleryItem) -> str | None:
-            metadata = (
-                assets.get(node.asset_key)
-                if isinstance(node, scene.File)
-                else next((asset for asset in assets.values() if asset.name == node.asset_name), None)
-            )
-            if metadata is None:
-                return None
-            if self.asset_resolver is not None and (resolved := self.asset_resolver(metadata)) is not None:
-                return resolved
-            resource = plan.asset(metadata.key) if plan is not None else None
-            if resource is None:
-                return None
-            if isinstance(resource.source, InlineAsset | LocalAsset):
-                encoded = base64.b64encode(resource.read()).decode("ascii")
-                return f"data:{resource.media_type};base64,{encoded}"
-            if isinstance(resource.source, StoredAsset):
-                return _safe_url(resource.source.reference)
-            return None
+        assets = AssetUrls(document.assets, plan, self.asset_resolver)
 
         root = h.div(
             class_="squid-view",
             data_squid_protocol=document.protocol,
             data_squid_target=document.target,
             data_squid_pagers=pager_data,
-        )[tuple(self._node(child, resolve_file) for child in document.body.children)]
+        )[tuple(self._node(child, assets) for child in document.body.children)]
         if not self.standalone:
             return str(root.__html__())
         return str(h.html[h.head[h.meta(charset="utf-8"), h.style[SafeHtml(self.css)]], h.body[root]].__html__())
@@ -99,7 +73,7 @@ class DiscordPreviewRenderer:
     def _node(
         self,
         node: scene.Node | scene.Link | scene.PremiumButton | scene.Button | scene.RoutedButton,
-        resolve_file: FileResolver,
+        assets: AssetUrls,
     ) -> h.Node:
         match node:
             case scene.Text():
@@ -109,15 +83,15 @@ class DiscordPreviewRenderer:
             case scene.ZonedTime():
                 return self._zoned_time(node)
             case scene.File():
-                return self._file(node, resolve_file=resolve_file)
+                return self._file(node, assets)
             case scene.Separator():
                 return self._separator(node)
             case scene.Panel():
-                return self._panel(node, resolve_file=resolve_file)
+                return self._panel(node, assets)
             case scene.Section():
-                return self._section(node, resolve_file=resolve_file)
+                return self._section(node, assets)
             case scene.Row():
-                return self._row(node, resolve_file=resolve_file)
+                return self._row(node, assets)
             case scene.Button() | scene.RoutedButton() | scene.PremiumButton():
                 return controls.button(node)
             case scene.Link():
@@ -125,9 +99,9 @@ class DiscordPreviewRenderer:
             case scene.Select() | scene.RoutedSelect() | scene.EntitySelect():
                 return controls.select(node)
             case scene.Thumbnail():
-                return self._thumbnail(node)
+                return self._thumbnail(node, assets)
             case scene.Gallery():
-                return self._gallery(node, resolve_file=resolve_file)
+                return self._gallery(node, assets)
             case scene.Extension():
                 return self._extension(node)
         message = f"DiscordPreviewRenderer cannot draw scene node {type(node).__name__}"
@@ -158,8 +132,8 @@ class DiscordPreviewRenderer:
             h.time(datetime=node.instant, data_squid_timezone=node.timezone)[value.isoformat()],
         ]
 
-    def _file(self, node: scene.File, resolve_file: FileResolver) -> h.Element:
-        resolved = resolve_file(node)
+    def _file(self, node: scene.File, assets: AssetUrls) -> h.Element:
+        resolved = assets.by_key(node.asset_key, node.name, node.media_type)
         spoiler_class = " squid-spoiler" if node.spoiler else ""
         if resolved is None:
             return h.span(
@@ -179,24 +153,28 @@ class DiscordPreviewRenderer:
             return None
         return h.hr(class_=["squid-separator", {"squid-separator--large": node.large}])
 
-    def _panel(self, node: scene.Panel, resolve_file: FileResolver) -> h.Element:
+    def _panel(self, node: scene.Panel, assets: AssetUrls) -> h.Element:
         return h.section(
             class_=["squid-panel", {"squid-spoiler": node.spoiler}],
             tabindex=0 if node.spoiler else None,
             style=f"--squid-accent:#{node.accent:06x}" if node.accent is not None else None,
-        )[tuple(self._node(child, resolve_file) for child in node.children)]
+        )[tuple(self._node(child, assets) for child in node.children)]
 
-    def _section(self, node: scene.Section, resolve_file: FileResolver) -> h.Element:
+    def _section(self, node: scene.Section, assets: AssetUrls) -> h.Element:
         return h.section(class_="squid-section")[
-            h.div[tuple(self._node(text, resolve_file) for text in node.texts)],
-            self._node(node.accessory, resolve_file),
+            h.div[tuple(self._node(text, assets) for text in node.texts)],
+            self._node(node.accessory, assets),
         ]
 
-    def _row(self, node: scene.Row, resolve_file: FileResolver) -> h.Element:
-        return h.div(class_="squid-row")[tuple(self._node(item, resolve_file) for item in node.items)]
+    def _row(self, node: scene.Row, assets: AssetUrls) -> h.Element:
+        return h.div(class_="squid-row")[tuple(self._node(item, assets) for item in node.items)]
 
-    def _thumbnail(self, node: scene.Thumbnail) -> h.VoidElement | None:
-        safe = _safe_url(node.url)
+    def _thumbnail(self, node: scene.Thumbnail, assets: AssetUrls) -> h.VoidElement | None:
+        safe = (
+            assets.by_name(node.url.removeprefix("attachment://"))
+            if node.url.startswith("attachment://")
+            else _safe_url(node.url)
+        )
         if safe is None:
             return None
         return h.img(
@@ -206,10 +184,10 @@ class DiscordPreviewRenderer:
             tabindex=0 if node.spoiler else None,
         )
 
-    def _gallery(self, node: scene.Gallery, resolve_file: FileResolver) -> h.Element:
+    def _gallery(self, node: scene.Gallery, assets: AssetUrls) -> h.Element:
         images: list[h.VoidElement] = []
         for item in node.items:
-            url = resolve_file(item) if item.asset_name is not None else _safe_url(item.url)
+            url = assets.by_name(item.asset_name) if item.asset_name is not None else _safe_url(item.url)
             if url is not None:
                 images.append(
                     h.img(

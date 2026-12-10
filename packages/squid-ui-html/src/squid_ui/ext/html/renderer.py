@@ -1,15 +1,13 @@
 """Safe mechanical drawing for semantic HTML scenes."""
 
-import base64
 import json
-import re
 from collections.abc import Iterable
 from html import escape
 
-from squid_ui.content.assets import InlineAsset, LocalAsset, StoredAsset
 from squid_ui.content.text import Markup
 from squid_ui.errors import DrawInvariantError
 from squid_ui.ext.html import scene
+from squid_ui.ext.html.assets import AssetUrls
 from squid_ui.ext.html.markup import markdown
 from squid_ui.ext.html.safety import attribute as _attribute
 from squid_ui.ext.html.safety import safe_url as _safe_url
@@ -30,7 +28,6 @@ textarea,select,input:not([type=checkbox]){width:100%;max-width:36rem;padding:.5
 .squid-spoiler{filter:blur(.5rem)}.squid-spoiler:focus,.squid-spoiler:hover{filter:none}
 """.strip()
 
-_MEDIA_TYPE = re.compile(r"[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]*/[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]*\Z")
 _BOOLEAN_ATTRIBUTES = frozenset(
     {
         scene.HtmlAttributeName.CHECKED,
@@ -97,12 +94,12 @@ class Renderer:
             message = f"HTML Renderer cannot draw a {type(document.body).__name__} body"
             raise DrawInvariantError(message)
 
-        assets = {asset.key: asset for asset in document.assets}
+        assets = AssetUrls(document.assets, plan, self.asset_resolver)
         pager_data = json.dumps(
             [pager.browser_state() for pager in document.pagers],
             separators=(",", ":"),
         )
-        body = "".join(self._node(child, assets, plan) for child in document.body.children)
+        body = "".join(self._node(child, assets) for child in document.body.children)
         locale = document.body.locale
         locale_attribute = "" if locale is None else f' lang="{_attribute(locale)}"'
         root = (
@@ -122,12 +119,11 @@ class Renderer:
     def _node(
         self,
         node: scene.HtmlNode,
-        assets: dict[str, scene.Asset],
-        plan: PlanResult[scene.HtmlBody] | None,
+        assets: AssetUrls,
     ) -> str:
         if isinstance(node, scene.HtmlText):
             return self._text(node)
-        return self._element(node, assets, plan)
+        return self._element(node, assets)
 
     def _text(self, node: scene.HtmlText) -> str:
         if node.markup is Markup.PLAIN:
@@ -137,8 +133,7 @@ class Renderer:
     def _element(
         self,
         element: scene.HtmlElement,
-        assets: dict[str, scene.Asset],
-        plan: PlanResult[scene.HtmlBody] | None,
+        assets: AssetUrls,
     ) -> str:
         attributes = self._element_attributes(element)
 
@@ -158,7 +153,7 @@ class Renderer:
             if element.tag not in (scene.HtmlTag.A, scene.HtmlTag.IMG):
                 message = "HTML asset references require an anchor or image element"
                 raise DrawInvariantError(message)
-            if (resolved := self._resolve_asset(element.asset, assets, plan)) is not None:
+            if (resolved := assets.by_key(element.asset.key, element.asset.name, element.asset.media_type)) is not None:
                 attribute_name = "href" if element.tag is scene.HtmlTag.A else "src"
                 attributes.append(f'{attribute_name}="{_attribute(resolved)}"')
             else:
@@ -170,7 +165,7 @@ class Renderer:
                 message = f"void HTML element {tag!r} cannot have children"
                 raise DrawInvariantError(message)
             return f"<{tag}{suffix}>"
-        children = "".join(self._node(child, assets, plan) for child in element.children)
+        children = "".join(self._node(child, assets) for child in element.children)
         return f"<{tag}{suffix}>{children}</{tag}>"
 
     def _element_attributes(self, element: scene.HtmlElement) -> list[str]:
@@ -209,28 +204,6 @@ class Renderer:
                     yield name
                 continue
             yield f'{name}="{_attribute(attribute.value)}"'
-
-    def _resolve_asset(
-        self,
-        reference: scene.HtmlAssetRef,
-        assets: dict[str, scene.Asset],
-        plan: PlanResult[scene.HtmlBody] | None,
-    ) -> str | None:
-        """Resolve matching scene metadata through the host resolver, then optional plan resources."""
-        metadata = assets.get(reference.key)
-        if metadata is None or (metadata.name, metadata.media_type) != (reference.name, reference.media_type):
-            return None
-        if self.asset_resolver is not None and (resolved := self.asset_resolver(metadata)) is not None:
-            return _safe_url(resolved)
-        resource = plan.asset(reference.key) if plan is not None else None
-        if resource is None:
-            return None
-        if isinstance(resource.source, InlineAsset | LocalAsset) and _MEDIA_TYPE.fullmatch(resource.media_type):
-            encoded = base64.b64encode(resource.read()).decode("ascii")
-            return f"data:{resource.media_type};base64,{encoded}"
-        if isinstance(resource.source, StoredAsset):
-            return _safe_url(resource.source.reference)
-        return None
 
 
 __all__ = ["DEFAULT_CSS", "AssetResolver", "Renderer"]
