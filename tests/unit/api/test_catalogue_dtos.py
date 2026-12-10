@@ -124,24 +124,35 @@ async def test_tag_dto_preserves_public_fields_and_decimal_precision() -> None:
     assert set(schema["properties"]) == set(details)
 
 
-def test_official_tiers_carry_their_family_and_community_tags_never_do() -> None:
-    def summary(authority: TagAuthority) -> TagSummary:
+def test_official_restrictions_use_the_declared_description_and_family() -> None:
+    def summary(authority: TagAuthority, key: str, name: str) -> TagSummary:
         definition = TagDefinition(
             id=1,
-            stable_key="full_seamless",
-            display_name="Full Seamless",
+            stable_key=key,
+            display_name=name,
             authority=authority,
             semantic_kind=TagSemanticKind.RESTRICTION,
             value_type=TagValueType.NONE,
             moderation_status=TagModerationStatus.APPROVED,
+            description="Stored description.",
         )
-        definition.slug = "full-seamless"
+        definition.slug = key.replace("_", "-")
         return TagSummary.from_definition(definition)
 
-    family = summary(TagAuthority.OFFICIAL).family
-    assert family is not None
-    assert (family.key, family.name) == ("seamless", "Seamless")
-    assert summary(TagAuthority.USER).family is None
+    seamless = summary(TagAuthority.OFFICIAL, "full_seamless", "Full Seamless")
+    assert seamless.description is None
+    assert seamless.family is not None
+    assert (seamless.family.key, seamless.family.name) == ("seamless", "Seamless")
+
+    entities = summary(TagAuthority.OFFICIAL, "no_entities", "No Entities")
+    assert (
+        entities.description == "no use of entities, except block entities, falling block entities and item entities."
+    )
+
+    for authority, key in [(TagAuthority.USER, "full_seamless"), (TagAuthority.OFFICIAL, "undeclared_restriction")]:
+        stored = summary(authority, key, "Full Seamless")
+        assert stored.description == "Stored description."
+        assert stored.family is None
 
 
 async def test_rules_pages_group_before_rank_and_batch_examples() -> None:

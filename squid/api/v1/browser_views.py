@@ -116,8 +116,10 @@ class PublicTagFields(BaseModel):
         result = cls.model_validate(definition, from_attributes=True)
         result.illustration = PatternIllustration.for_definition(definition)
         official = OFFICIAL_TAGS.get(definition.stable_key) if definition.authority is TagAuthority.OFFICIAL else None
-        if official is not None and official.family is not None:
-            result.family = TagFamily.model_validate(official.family, from_attributes=True)
+        if official is not None and official.kind is TagSemanticKind.RESTRICTION:
+            result.description = official.description
+            if official.family is not None:
+                result.family = TagFamily.model_validate(official.family, from_attributes=True)
         return result
 
 
