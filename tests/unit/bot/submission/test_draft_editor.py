@@ -22,6 +22,7 @@ from squid.bot.submission.ui.drafts import (
     BuildPreviewScreen,
     DraftEditorScreen,
     DraftEditorsScreen,
+    DraftRecoveryScreen,
     FilesEditorScreen,
     Phase,
 )
@@ -104,6 +105,10 @@ class Drafts(ActorBound, SubmissionDraftService):
         self.required_actor: Actor | None = None
 
     @override
+    async def open_editor(self, draft_id: UUID) -> StoredDraft:
+        return await self.get_accessible(draft_id)
+
+    @override
     async def get_accessible(self, draft_id: UUID, *, owner_only: bool = False) -> StoredDraft:
         actor = self.acting_actor()
         assert draft_id == self.current.snapshot.id
@@ -158,10 +163,6 @@ class Forms(SubmissionFormService):
 class Intake(SubmissionAttachmentIntake):
     def __init__(self) -> None:
         self.files: tuple[SuppliedAttachment, ...] = ()
-
-    @override
-    async def get(self, draft_id: UUID, source_id: UUID) -> SuppliedAttachment:
-        return next(file for file in self.files if file.id == source_id)
 
     @override
     async def list(self, draft_id: UUID) -> tuple[SuppliedAttachment, ...]:
@@ -1091,3 +1092,15 @@ async def test_an_editor_can_leave_the_draft() -> None:
         assert any("You left this draft." in text for text in ui.texts())
 
     assert drafts.current.editor_account_ids == frozenset()
+
+
+async def test_recovery_confirms_deletion_and_can_show_help_without_the_form() -> None:
+    _, drafts = setup()
+    draft = drafts.current
+    screen = DraftRecoveryScreen(draft.snapshot.id, draft, draft.snapshot.owner_account_id, "retry")
+    async with stage(screen) as ui:
+        await ui.press("delete")
+        assert any("Permanently delete" in text for text in ui.texts())
+        await ui.press("help")
+        assert any(str(draft.snapshot.id) in text for text in ui.texts())
+        assert not ui.query('Button[label="Delete draft"]').exists()

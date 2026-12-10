@@ -685,6 +685,23 @@ async def test_manifest_upgrade_preserves_server_only_evidence_without_declaring
     }
 
 
+async def test_shared_editor_resumes_on_current_form_without_touching_expiry() -> None:
+    repository = FakeDraftRepository()
+    service = await _service_with_draft(repository)
+    draft = repository.drafts[DRAFT_ID]
+    repository.drafts[DRAFT_ID] = replace(
+        draft,
+        editor_account_ids=frozenset({8}),
+        snapshot=replace(draft.snapshot, schema_revision=17, answers={"version_compatibility": "Java 1.21.4"}),
+    )
+    editor = service(actor=UserActor(account_id=8))
+    current = await editor.open_editor(DRAFT_ID)
+    assert current.snapshot.schema_revision == draft.snapshot.schema_revision
+    assert "compatibility" in current.snapshot.answers
+    assert current.expires_at == draft.expires_at
+    assert await editor.open_editor(DRAFT_ID) == current
+
+
 async def test_manifest_upgrade_failure_does_not_touch_the_draft() -> None:
     repository = FakeDraftRepository()
     service = partial(

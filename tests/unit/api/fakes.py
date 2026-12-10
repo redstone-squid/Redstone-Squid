@@ -734,6 +734,10 @@ class MockSubmissionDrafts(SubmissionDraftService):
         return offset_page((), offset=selector.offset, page_size=page_size)
 
     @override
+    async def open_editor(self, draft_id: UUID) -> StoredDraft:
+        return await self.get_accessible(draft_id)
+
+    @override
     async def get_accessible(self, draft_id: UUID, *, owner_only: bool = False) -> StoredDraft:
         raise DraftNotFoundError(draft_id)
 

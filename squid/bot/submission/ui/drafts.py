@@ -27,11 +27,12 @@ issues for the submitter to fix; the panel shows which of these happened.
 """
 
 import json
+import logging
 from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass
 from enum import Enum, auto
 from functools import partial
-from typing import TYPE_CHECKING, Any, Self, cast, override
+from typing import TYPE_CHECKING, Any, Literal, Self, cast, override
 from uuid import UUID
 
 import squid_ui as sl
@@ -59,7 +60,7 @@ from squid.core.actors import Actor
 from squid.core.builds.domain.compatibility import BuildEditions
 from squid.core.builds.form import ChoiceOption, FormField, FormManifest, FormSection, SubmissionOrigin
 from squid.core.builds.form.fields import is_empty
-from squid.core.errors import JSONValue, SquidError
+from squid.core.errors import AuthorizationError, JSONValue, SquidError
 from squid.core.i18n import tr
 from squid.core.submissions.application import FinalizationJobSnapshot, StoredDraft
 from squid.core.submissions.application.attachment_edits import DRAFT_ATTACHMENTS, AttachmentValues, FileMembership
@@ -81,6 +82,7 @@ from squid_i18n import NUMBER, Text, md_tr
 from squid_reactivity import Topic, Transaction
 from squid_ui.content.text import TextLike, md
 from squid_ui.ext.discord.modal import FileField
+from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 if TYPE_CHECKING:
     from squid.bot.app import RedstoneSquid
@@ -499,6 +501,124 @@ class DraftWorkspace(sl.Reactive):
         return replacement
 
 
+class DraftRecoveryScreen(sd.Screen[None, Any, "RedstoneSquid"]):
+    """Offer recovery without loading the form or its attachments."""
+
+    policy = sd.ResponseSpec(audience="personal")
+    mode: str = sl.state("retry")
+    notice: sl.TextLike = sl.state("")
+
+    def __init__(self, draft_id: UUID, draft: StoredDraft | None, account_id: int, mode: str) -> None:
+        self.draft_id = draft_id
+        self.name = str(draft.snapshot.answers.get("display_name") or draft_id) if draft else str(draft_id)
+        self.can_delete = draft is not None and draft.viewer(account_id).can_discard
+        self.edit = draft is not None and draft.edit_source is not None
+        self.mode = mode
+
+    @router.route("/drafts/{draft_id}/recovery")
+    @classmethod
+    async def open(
+        cls, request: AppRequest, draft_id: UUID, mode: Literal["retry", "help", "delete"] = "retry"
+    ) -> Self:
+        await ensure_account(request)
+        return await cls.load(request, draft_id, mode)
+
+    @classmethod
+    async def load(cls, request: AppRequest, draft_id: UUID, mode: str) -> Self:
+        actor = await request.client.actors.resolve(request)
+        try:
+            draft = await request.client.application_for(actor).submission_drafts.get_accessible(draft_id)
+        except DraftNotFoundError, DraftAccessDeniedError:
+            raise ScreenUnavailable(tr(t"navigation-draft-unavailable = That draft is unavailable.")) from None
+        except AuthorizationError:
+            raise
+        except Exception:
+            logging.getLogger(__name__).exception("Could not load draft recovery details")
+            draft = None
+        return cls(draft_id, draft, draft_actor_id(actor), mode)
+
+    @override
+    def render(self) -> tuple[sl.LayoutNode[ComponentsV2Target, AppRequest], ...]:
+        name, identifier = self.name, str(self.draft_id)
+        # The list also links back into this editor.
+        from squid.bot.submission.ui.saved_drafts import SavedDraftsScreen
+
+        drafts = sl.routed_action(
+            tr(t"draft-recovery-list = My drafts"), SavedDraftsScreen.open_drafts.custom_id(), key="drafts"
+        )
+        if self.mode == "done":
+            return (sl.status(tr(t"draft-recovery-deleted = Draft deleted.")), sl.action_row(drafts))
+        retry = sl.routed_action(
+            tr(t"draft-recovery-retry = Try again"),
+            DraftEditorScreen.open_draft.custom_id(draft_id=self.draft_id),
+            key="retry",
+        )
+        help_action = sl.action(tr(t"draft-recovery-help = Get help"), self._help, key="help")
+        if self.mode == "help":
+            return (
+                sl.paragraph(
+                    md_tr(t"draft-recovery-request = I need help with {name} on Discord. Draft ID: {identifier}")
+                ),
+                sl.action_row(
+                    sl.link(
+                        tr(t"draft-recovery-community = Open community Discord"),
+                        "https://discord.gg/redstone",
+                        key="community",
+                    ),
+                    drafts,
+                ),
+            )
+        delete = tr(t"draft-recovery-delete = Delete draft")
+        if self.mode == "delete" and self.can_delete:
+            return (
+                sl.paragraph(md_tr(t"draft-recovery-confirm = Permanently delete the answers and files in {name}?")),
+                *(
+                    (sl.paragraph(tr(t"draft-recovery-published = Your published build will stay in the catalogue.")),)
+                    if self.edit
+                    else ()
+                ),
+                sl.status(self.notice)
+                if self.notice
+                else sl.paragraph(tr(t"draft-recovery-final = This cannot be undone.")),
+                sl.action_row(
+                    sl.action(tr(t"draft-recovery-keep = Keep draft"), self._back, key="keep"),
+                    sl.action(delete, self._delete, key="confirm"),
+                    help_action,
+                ),
+            )
+        return (
+            sl.paragraph(md_tr(t"draft-recovery-failed = Could not open {name}.")),
+            sl.action_row(
+                retry,
+                help_action,
+                *((sl.action(delete, self._confirm, key="delete"),) if self.can_delete else ()),
+                drafts,
+            ),
+        )
+
+    async def _help(self, event: sd.PressEvent[RedstoneSquid]) -> None:
+        self.mode = "help"
+
+    async def _back(self, event: sd.PressEvent[RedstoneSquid]) -> None:
+        self.mode = "retry"
+
+    async def _confirm(self, event: sd.PressEvent[RedstoneSquid]) -> None:
+        self.mode = "delete"
+
+    async def _delete(self, event: sd.PressEvent[RedstoneSquid]) -> None:
+        await event.acknowledge()
+        actor = await event.context.client.actors.resolve(event.context, refresh=True)
+        try:
+            await event.context.client.application_for(actor).submission_drafts.delete(self.draft_id)
+        except SquidError as error:
+            self.notice = error.public_text()
+        except Exception:
+            logging.getLogger(__name__).exception("Could not delete draft")
+            self.notice = tr(t"draft-recovery-delete-failed = Could not delete this draft. Try again or get help.")
+        else:
+            self.mode = "done"
+
+
 class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
     """The draft panel: an overview of every section, then Submit.
 
@@ -531,7 +651,7 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
         resolve_actor: Callable[[], Awaitable[Actor]],
         notice: sl.TextLike = "",
     ) -> Self:
-        """Load a saved draft with the form revision it was created under.
+        """Open the saved answers in the current editor.
 
         Catalogue options are loaded up front so the summary can show their labels.
 
@@ -568,7 +688,9 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
 
     @router.route("/drafts/{draft_id}")
     @classmethod
-    async def open_draft(cls, request: AppRequest, draft_id: UUID, session: UUID | None = None) -> Self | None:
+    async def open_draft(
+        cls, request: AppRequest, draft_id: UUID, session: UUID | None = None
+    ) -> Self | DraftRecoveryScreen | None:
         """Open one of the opener's drafts."""
         resolve_actor = partial(request.client.actors.request_actor, request, session, f"draft:{draft_id}")
         await ensure_account(request, resolve_actor=resolve_actor)
@@ -582,6 +704,13 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
             )
         except DraftNotFoundError, DraftAccessDeniedError:
             raise ScreenUnavailable(tr(t"navigation-draft-unavailable = That draft is unavailable.")) from None
+        except AuthorizationError:
+            raise
+        except Exception:
+            if session is not None:
+                raise
+            logging.getLogger(__name__).exception("Could not open draft %s", draft_id)
+            return await DraftRecoveryScreen.load(request, draft_id, "retry")
         screen.session_id = session
         key = (request.user.id, str(draft_id))
         screen.session_key = sd.SessionKey.custom("draft", key if session is None else (*key, str(session)))
@@ -1260,7 +1389,7 @@ def _issue_text(issue: SubmissionAttentionIssue, labels: Mapping[str, str]) -> T
         case SubmissionAttentionReason.SCHEMA_UNSUPPORTED:
             return md_tr(
                 t"draft-editor-issue-schema-unsupported = This draft uses an old version of the form. "
-                t"Start a new one with `/build submit`.",
+                t"Choose Get help in `/build drafts`.",
             )
         case SubmissionAttentionReason.SCHEMATIC_REQUIRED:
             return md_tr(t"draft-editor-issue-schematic-required = Add a schematic under **Files**.")

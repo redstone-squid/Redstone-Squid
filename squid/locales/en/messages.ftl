@@ -3631,8 +3631,47 @@ draft-editor-issue-permission = You no longer have permission to submit this dra
 # squid/bot/submission/ui/drafts.py:1290
 draft-editor-issue-retry-exhausted = Creating the build failed several times. Press **Submit** to try again, or ask staff for help if it keeps failing.
 
-# squid/bot/submission/ui/drafts.py:1261
-draft-editor-issue-schema-unsupported = This draft uses an old version of the form. Start a new one with `/build submit`.
+# squid/bot/submission/ui/drafts.py:1390
+draft-editor-issue-schema-unsupported = This draft uses an old version of the form. Choose Get help in `/build drafts`.
+
+# squid/bot/submission/ui/drafts.py:552
+draft-recovery-retry = Try again
+
+# squid/bot/submission/ui/drafts.py:560
+draft-recovery-request = I need help with { $name } on Discord. Draft ID: { $identifier }
+
+# squid/bot/submission/ui/drafts.py:576
+draft-recovery-published = Your published build will stay in the catalogue.
+
+# squid/bot/submission/ui/drafts.py:547
+draft-recovery-list = My drafts
+
+# squid/bot/submission/ui/drafts.py:584
+draft-recovery-keep = Keep draft
+
+# squid/bot/submission/ui/drafts.py:556, squid/bot/submission/ui/saved_drafts.py:59
+draft-recovery-help = Get help
+
+# squid/bot/submission/ui/drafts.py:582
+draft-recovery-final = This cannot be undone.
+
+# squid/bot/submission/ui/drafts.py:590
+draft-recovery-failed = Could not open { $name }.
+
+# squid/bot/submission/ui/drafts.py:550
+draft-recovery-deleted = Draft deleted.
+
+# squid/bot/submission/ui/drafts.py:617
+draft-recovery-delete-failed = Could not delete this draft. Try again or get help.
+
+# squid/bot/submission/ui/drafts.py:571, squid/bot/submission/ui/saved_drafts.py:66
+draft-recovery-delete = Delete draft
+
+# squid/bot/submission/ui/drafts.py:574
+draft-recovery-confirm = Permanently delete the answers and files in { $name }?
+
+# squid/bot/submission/ui/drafts.py:564
+draft-recovery-community = Open community Discord
 
 # squid/bot/submission/ui/drafts.py:1274
 draft-editor-issue-schematic-primary = You added several schematics. Choose the main one under **Files**.

@@ -7,7 +7,7 @@ import squid_ui as sl
 import squid_ui.ext.discord as sd
 from squid.bot.accounts.identity import ensure_account
 from squid.bot.routes import AppRequest, AppRoutes, ScreenUnavailable
-from squid.bot.submission.ui.drafts import DraftEditorScreen
+from squid.bot.submission.ui import drafts as draft_ui
 from squid.bot.submission.ui.inference import reopen_inference
 from squid.core.i18n import tr
 from squid.core.pagination import FIRST_PAGE, PageSelector
@@ -33,7 +33,8 @@ class SavedDraftsScreen(sd.Screen):
     async def open_drafts(cls, request: AppRequest, inbox: bool = False) -> Self | None:
         """List the opener's drafts, or the staff correction inbox when `inbox` is set."""
         await ensure_account(request)
-        application = request.client.application_for(await request.client.actors.resolve(request))
+        actor = await request.client.actors.resolve(request)
+        application = request.client.application_for(actor)
         if inbox:
             # The screen pages locally, so it needs the whole queue rather than the first API page.
             drafts: list[StoredDraft] = []
@@ -51,9 +52,25 @@ class SavedDraftsScreen(sd.Screen):
                 sl.action_row(
                     sl.routed_action(
                         tr(t"build-drafts-open = Open"),
-                        DraftEditorScreen.open_draft.custom_id(draft_id=draft.snapshot.id),
+                        draft_ui.DraftEditorScreen.open_draft.custom_id(draft_id=draft.snapshot.id),
                         key=f"open-draft-{draft.snapshot.id}",
-                    )
+                    ),
+                    sl.routed_action(
+                        tr(t"draft-recovery-help = Get help"),
+                        draft_ui.DraftRecoveryScreen.open.custom_id(draft_id=draft.snapshot.id, mode="help"),
+                        key=f"help-{draft.snapshot.id}",
+                    ),
+                    *(
+                        (
+                            sl.routed_action(
+                                tr(t"draft-recovery-delete = Delete draft"),
+                                draft_ui.DraftRecoveryScreen.open.custom_id(draft_id=draft.snapshot.id, mode="delete"),
+                                key=f"delete-{draft.snapshot.id}",
+                            ),
+                        )
+                        if draft.viewer(actor.require_account_id()).can_discard
+                        else ()
+                    ),
                 ),
             ).unbreakable()
             for draft in drafts
