@@ -28,12 +28,13 @@
   };
   let { baselines, theme, contrast, languages, back }: Props = $props();
 
-  const catalogueDefault = $derived(
-    baselines.options
+  const catalogueDefault = $derived.by(() => {
+    const names = baselines.options
       .filter((option) => baselines.default.includes(option.id))
       .map((option) => option.name)
-      .join(", ") || m.baselineNone(),
-  );
+      .join(", ");
+    return names === "" ? m.baselineNone() : names;
+  });
   const choices = $derived([
     {
       value: "default",

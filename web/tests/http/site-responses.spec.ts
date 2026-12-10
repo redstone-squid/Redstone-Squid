@@ -103,7 +103,7 @@ test("a valid session gets a new write token after a browser restart", async ({ 
   const build = await request.get(path, { headers: { Cookie: session } });
   expect(build.status()).toBe(200);
   const token = build.headers()["set-cookie"]?.match(/^squid_csrf=([^;]+)/)?.[1];
-  expect(token).toBeTruthy();
+  if (token === undefined) throw new Error("Missing restored CSRF cookie");
   const headers = { Cookie: `${session}; squid_csrf=${token}` };
   const saved = await request.post(path, { headers, form, maxRedirects: 0 });
   expect(saved.status()).toBe(303);

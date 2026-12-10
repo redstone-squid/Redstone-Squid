@@ -26,7 +26,8 @@
     Object.entries(
       groupBy(
         recordReleaseChoices(url, releases),
-        ({ release }) => `${release.label ? "Beta " : ""}${release.major}.${release.minor}`,
+        ({ release }) =>
+          `${(release.label ?? "") !== "" ? "Beta " : ""}${release.major}.${release.minor}`,
       ),
     ),
   );

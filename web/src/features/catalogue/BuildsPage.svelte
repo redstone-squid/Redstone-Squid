@@ -41,7 +41,10 @@
     /** The edition and version picker, beside the title. */
     scope?: Snippet;
     filters?: Snippet;
+    /** Astro's slot typing includes the two named island children. */
+    children?: Snippet;
   };
+  // eslint-disable-next-line svelte/no-unused-props -- `children` exists only for Astro's type check.
   let {
     url,
     state,

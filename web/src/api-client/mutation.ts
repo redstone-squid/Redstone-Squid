@@ -3,7 +3,7 @@ import { browserCsrfGet } from "@/generated/sdk.gen";
 import type { ErrorCode } from "@/generated/types.gen";
 import { getLocale } from "@/locales/locale";
 import * as m from "@/locales/messages.gen";
-import { ApiError, unwrap, type ApiResult } from "./api-error";
+import { unwrap, type ApiError, type ApiResult } from "./api-error";
 
 /** How one write identifies itself. Reuse `idempotencyKey` when retrying the same write. */
 export type MutationOptions = {

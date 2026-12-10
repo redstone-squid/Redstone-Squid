@@ -90,7 +90,7 @@ export async function routeDrafts(
       }));
     return json({
       ...manifest,
-      schema_id: manifest.schema_id + ".edit",
+      schema_id: `${manifest.schema_id}.edit`,
       common_sections: editSections(manifest.common_sections),
       categories: manifest.categories.map((category) => ({
         ...category,
@@ -124,7 +124,7 @@ export async function routeDrafts(
     } satisfies DraftListResponse);
   if (path === "/v1/submissions/drafts" && request.method === "POST") {
     const body = (await request.json()) as DraftCreateRequest;
-    if (body.source_build_id != null && !body.iteration_note) {
+    if (body.source_build_id != null && (body.iteration_note ?? "") === "") {
       const resumed = owned
         .values()
         .find(
@@ -138,7 +138,7 @@ export async function routeDrafts(
     const draft: StoredDraftResponse = {
       viewer: { role: "owner", can_edit: true, can_discard: true },
       id: crypto.randomUUID(),
-      schema_id: source ? manifest.schema_id + ".edit" : manifest.schema_id,
+      schema_id: source ? `${manifest.schema_id}.edit` : manifest.schema_id,
       schema_revision: manifest.revision,
       category: body.category,
       revision: 1,
