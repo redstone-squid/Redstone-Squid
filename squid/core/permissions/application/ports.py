@@ -32,8 +32,8 @@ type PermissionSubject = UserActor | RolePermissionSubject
 class SubjectRecords:
     """Stored inputs from which PermissionService assembles a subject's rules.
 
-    Grants and assignments belong to the subject. All permission-role definitions
-    are included so the service can follow roles that include other roles.
+    Grants and assignments belong to the subject. Subjects with assignments or the guild-admin
+    bridge also receive the role definitions needed to expand composed roles.
     The epoch is the shared permission-change counter read before these records;
     the cache discards their assembled rules once it observes a newer epoch.
     """

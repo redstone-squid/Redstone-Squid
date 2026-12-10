@@ -78,11 +78,7 @@ class PostgresPermissionRepository:
         return version or 0
 
     async def load_for_subject(self, subject: PermissionSubject) -> SubjectRecords:
-        """Load the epoch, all role definitions, and grants and assignments for one subject.
-
-        Loading all roles allows composition to be resolved without recursive database
-        queries. Expiry and permission scope are checked by the resolver, not this query.
-        """
+        """Read role definitions only when assignments or the guild-admin bridge need them."""
         account_id = subject.account_id if isinstance(subject, UserActor) else None
         guild_id = subject.guild_id
         role_ids = tuple(sorted(subject.discord_role_ids))
@@ -92,10 +88,11 @@ class PostgresPermissionRepository:
         # The cache discards these rules once it observes the newer epoch.
         epoch = await session.scalar(select(PermissionEpoch.version).where(PermissionEpoch.id == 1)) or 0
 
-        roles = await self._load_roles(session)
         grants = await self._load_grants(session, account_id, role_ids, guild_id)
         assignments = await self._load_assignments(session, account_id, role_ids, guild_id)
 
+        guild_admin = isinstance(subject, UserActor) and subject.discord_guild_admin and guild_id is not None
+        roles = await self._load_roles(session) if assignments or guild_admin else ()
         return SubjectRecords(subject=subject, epoch=epoch, roles=roles, grants=grants, assignments=assignments)
 
     async def _load_roles(self, session: AsyncSession) -> tuple[PermissionRole, ...]:
