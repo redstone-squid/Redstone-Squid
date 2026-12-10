@@ -743,9 +743,8 @@ class EntityChoice:
 class Choices[ContextT = object](Adaptable[RenderTarget, ContextT]):
     """Let the reader select between minimum and maximum options.
 
-    The selection uses Controlled or Uncontrolled to decide who stores the selected
-    option keys. Minimum zero permits an empty selection where the target supports
-    clearing. Targets usually show a select menu.
+    The application supplies the selected keys and handles requested changes.
+    Minimum zero permits an empty selection where the target supports clearing.
 
     ``rows`` arranges the same choices where position means something, such as a seat
     map. Targets then prefer buttons in those rows, where each press adds or removes one

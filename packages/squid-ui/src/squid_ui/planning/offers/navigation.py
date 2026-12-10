@@ -7,7 +7,6 @@ from hashlib import sha256
 from typing import Any, cast
 from urllib.parse import quote
 
-from squid_i18n import tree
 from squid_ui.authoring import adaptations
 from squid_ui.authoring import semantic as sem
 from squid_ui.authoring.presentations import (
@@ -33,14 +32,14 @@ from squid_ui.planning.composition import (
     SemanticOccurrence,
 )
 from squid_ui.planning.composition_input import RootRegion
-from squid_ui.planning.interaction_handlers import ChoiceCommit, PresentForm, SelectChoices
+from squid_ui.planning.interaction_handlers import PresentForm
 from squid_ui.planning.interaction_semantics import DisclosureToggle, ItemBack, NavigationChoice
+from squid_ui.planning.offers.choices import choice_select
 from squid_ui.planning.pagination.navigation import PlannedNav, default_nav
 from squid_ui.planning.realizations import (
     ActionsRealization,
     ControlRealization,
     Realization,
-    SelectRealization,
     TextRealization,
 )
 from squid_ui.planning.semantic_index import UnsupportedSemanticError
@@ -143,7 +142,7 @@ def navigation_candidate[R](
             and (not isinstance(child, sem.FormTrigger) or _FORM_CAPABILITIES.intersection(context.capabilities))
         )
     elif isinstance(node, sem.Action | sem.RoutedAction):
-        label = "".join(tree.plain(part) for part in resolve_text(node.label, context.localization).nodes)
+        label = resolve_text(node.label, context.localization).plain()
         payload = ControlRealization(
             label,
             controls.Action(node.key, node.mode) if isinstance(node, sem.Action) else controls.Route(node.route_id),
@@ -164,7 +163,7 @@ def navigation_candidate[R](
         spec = node.spec.adapt(context.capabilities)
         form = FormBinding(node.key, spec, node.label, node.record, unavailable=node.unavailable)
         payload = ControlRealization(
-            "".join(tree.plain(part) for part in resolve_text(node.label, context.localization).nodes),
+            resolve_text(node.label, context.localization).plain(),
             controls.Action(node.key, node.mode),
             style=controls.button_style(node.tone, node.emphasis),
             disabled=not node.available,
@@ -177,37 +176,7 @@ def navigation_candidate[R](
             label=node.label,
         )
     elif isinstance(node, sem.Choices | sem.RoutedChoices):
-        selected = node.selected if isinstance(node, sem.RoutedChoices) else node.selection.value
-        options = tuple(
-            controls.Option(
-                "".join(tree.plain(part) for part in resolve_text(item.label, context.localization).nodes),
-                item.key,
-                default=item.key in selected,
-            )
-            for item in node.choices
-        )
-        placeholder = (
-            "".join(tree.plain(part) for part in resolve_text(node.placeholder, context.localization).nodes)
-            if node.placeholder is not None
-            else None
-        )
-        payload = SelectRealization(
-            controls.Select(
-                options, controls.Route(node.route_id), placeholder, node.minimum, node.maximum, not node.available
-            )
-            if isinstance(node, sem.RoutedChoices)
-            else controls.Select(
-                options,
-                controls.Action(node.key),
-                placeholder,
-                min_values=node.minimum,
-                max_values=node.maximum,
-                disabled=not node.available,
-            ),
-            navigation=True,
-        )
-        if isinstance(node, sem.Choices):
-            binding = ActionBinding(node.key, SelectChoices(ChoiceCommit(node.selection, selected)))
+        payload, binding = choice_select(node, node.key, context, navigation=True)
     else:
         message = f"navigation {type(node).__name__}"
         raise UnsupportedSemanticError(message)

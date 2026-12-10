@@ -90,8 +90,8 @@ def test_bindings_routes_and_form_callbacks_preserve_shared_identity() -> None:
 
 def test_shared_commit_and_ownership_are_selected_once() -> None:
     ownership: ChoiceOwnership = Controlled((), registration())
-    first = ChoiceCommit(ownership, ())
-    second = ChoiceCommit(ownership, ())
+    first = ChoiceCommit(ownership)
+    second = ChoiceCommit(ownership)
     actions, _ = bind_handlers(
         {
             "one": ActionBinding("one", ChooseChoice(first, "a", 1)),
@@ -130,8 +130,8 @@ def test_shared_semantic_nodes_remain_shared(details: bool) -> None:
 
 def generated_adapters(callback: HandlerSet) -> tuple[Callable[[Any], Awaitable[None]], ...]:
     session = PresentationState()
-    choices = ChoiceCommit(Controlled((), callback), ())
-    entities = EntityCommit(Controlled((), callback), ())
+    choices = ChoiceCommit(Controlled((), callback))
+    entities = EntityCommit(Controlled((), callback))
     items = ItemCommit(Controlled(None, callback), "items", session)
     navigation = NavigationCommit(Controlled("a", callback), "nav", session)
     return (

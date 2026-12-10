@@ -143,3 +143,24 @@ def test_custom_footer_handles_unknown_facts_in_the_same_context() -> None:
     assert "More" in html.Renderer().draw(result.scene)
     assert "Known" not in html.Renderer().draw(result.scene)
     assert all(pager.pages is None for pager in result.scene.pagers)
+
+
+def test_navigation_menu_preserves_choice_availability_and_descriptions() -> None:
+    def custom_nav(_ctx: NavigationContext) -> Sequence[NavNode]:
+        return (
+            sl.routed_choices(
+                sl.choice("First", key="first", description="First page"),
+                sl.choice("Unavailable", key="hidden", available=False),
+                key="jump",
+                route_id="jump",
+            ),
+        )
+
+    result = plan(
+        sl.bullets("a", "b", key="results", group_size=1),
+        target=discord_testing.target_profile("navigation-choices"),
+        nav=custom_nav,
+    )
+    wire = sl.scene.Codec.dumps(result.scene)
+    assert "First page" in wire
+    assert "Unavailable" not in wire

@@ -78,7 +78,6 @@ class PresentForm[ContextT = object](_HandlerComposition):
 @dataclass(frozen=True, slots=True)
 class ChoiceCommit[ContextT = object](_HandlerComposition):
     ownership: ChoiceOwnership[ContextT]
-    previous: tuple[str, ...]
 
     @override
     def _bind_handlers(self, binder: _HandlerBinder) -> Self:
@@ -90,8 +89,8 @@ class ChoiceCommit[ContextT = object](_HandlerComposition):
             event.recast(
                 ChoiceEvent,
                 selected,
-                tuple(key for key in selected if key not in self.previous),
-                tuple(key for key in self.previous if key not in selected),
+                tuple(key for key in selected if key not in self.ownership.value),
+                tuple(key for key in self.ownership.value if key not in selected),
             )
         )
 
@@ -104,7 +103,7 @@ class ChooseChoice[ContextT = object](_CommitHandler[ChoiceCommit[ContextT]]):
     maximum: int
 
     async def __call__(self, event: PressEvent[ContextT]) -> None:
-        previous = self.commit.previous
+        previous = self.commit.ownership.value
         if self.key in previous:
             selected = tuple(key for key in previous if key != self.key)
         else:
@@ -121,7 +120,6 @@ class SelectChoices[ContextT = object](_CommitHandler[ChoiceCommit[ContextT]]):
 @dataclass(frozen=True, slots=True)
 class EntityCommit[ContextT = object](_HandlerComposition):
     ownership: EntityOwnership[ContextT]
-    previous: tuple[EntityRef, ...]
 
     @override
     def _bind_handlers(self, binder: _HandlerBinder) -> Self:
@@ -133,8 +131,8 @@ class EntityCommit[ContextT = object](_HandlerComposition):
             event.recast(
                 EntityEvent,
                 selected,
-                tuple(value for value in selected if value not in self.previous),
-                tuple(value for value in self.previous if value not in selected),
+                tuple(value for value in selected if value not in self.ownership.value),
+                tuple(value for value in self.ownership.value if value not in selected),
             )
         )
 

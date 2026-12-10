@@ -41,6 +41,7 @@ from squid_ui.planning.interaction_handlers import (
     ToggleDetails,
 )
 from squid_ui.planning.interaction_semantics import DisclosureToggle, ItemBack, ItemSummary, NavigationChoice
+from squid_ui.planning.offers.choices import choice_select
 from squid_ui.planning.offers.navigation import control_key, cursor_key, pagination_chrome
 from squid_ui.planning.offers.policy import Offers, OfferScope
 from squid_ui.planning.realizations import (
@@ -80,7 +81,7 @@ def _item_back_offers[RenderTargetT](scope: OfferScope[RenderTargetT], value: It
     occurrence = scope.occurrence
     context = scope.context
     key = control_key(occurrence, consume=context.work.consume)
-    label = "".join(tree.plain(node) for node in resolve_text(context.chrome.back, context.localization).nodes)
+    label = resolve_text(context.chrome.back, context.localization).plain()
     return (
         RealizationOffer[RenderTargetT, Realization](
             occurrence,
@@ -200,7 +201,7 @@ def _disclosure_toggle_offers[RenderTargetT](
     details = value.details
     open_ = disclosure_state(details, context.presentation)
     key = control_key(occurrence, consume=context.work.consume)
-    label = "".join(tree.plain(node) for node in resolve_text(details.summary.content, context.localization).nodes)
+    label = resolve_text(details.summary.content, context.localization).plain()
     return (
         RealizationOffer[RenderTargetT, Realization](
             occurrence,
@@ -248,7 +249,7 @@ def _navigation_choice_offers[RenderTargetT](
     navigation, option = value.navigation, value.option
     current = navigation_current(navigation, context.presentation)
     key = control_key(occurrence, consume=context.work.consume)
-    label = "".join(tree.plain(node) for node in resolve_text(option.label, context.localization).nodes)
+    label = resolve_text(option.label, context.localization).plain()
     return (
         RealizationOffer[RenderTargetT, Realization](
             occurrence,
@@ -310,7 +311,7 @@ def _navigation_offers[RenderTargetT](
         controls.Select(
             tuple(
                 controls.Option(
-                    "".join(tree.plain(node) for node in resolve_text(option.label, context.localization).nodes),
+                    resolve_text(option.label, context.localization).plain(),
                     option.key,
                     default=option.key == current,
                 )
@@ -418,7 +419,7 @@ def _choice_rows_offers[RenderTargetT](
         for index in available
     )
     action = control_key(occurrence, consume=context.work.consume)
-    commit = SelectChoices(ChoiceCommit(value.selection, previous))
+    commit = SelectChoices(ChoiceCommit(value.selection))
     if value.maximum != 1:
         # Splitting a multiple choice across pages would drop the choices made elsewhere.
         return (
@@ -479,23 +480,19 @@ def _entity_picker_offers[RenderTargetT](
     context = scope.context
     previous = value.selection.value
     key = control_key(occurrence, consume=context.work.consume)
-    commit = EntityCommit(value.selection, previous)
+    commit = EntityCommit(value.selection)
     options = tuple(
         controls.Option(
-            "".join(tree.plain(node) for node in resolve_text(choice.label, context.localization).nodes),
+            resolve_text(choice.label, context.localization).plain(),
             choice.ref.encode(),
-            "".join(tree.plain(node) for node in resolve_text(choice.description, context.localization).nodes)
-            if choice.description is not None
-            else None,
+            resolve_text(choice.description, context.localization).plain() if choice.description is not None else None,
             choice.ref in previous,
         )
         for choice in value.choices
         if choice.available
     )
     placeholder = (
-        "".join(tree.plain(node) for node in resolve_text(value.placeholder, context.localization).nodes)
-        if value.placeholder is not None
-        else None
+        resolve_text(value.placeholder, context.localization).plain() if value.placeholder is not None else None
     )
     native = RealizationOffer[RenderTargetT, Realization](
         occurrence,
@@ -527,7 +524,7 @@ def _entity_picker_offers[RenderTargetT](
         interaction=True,
         binding=ActionBinding(
             key,
-            SelectChoices(ChoiceCommit(Controlled(selected, SelectEntityFallback(commit, by_key)), selected)),
+            SelectChoices(ChoiceCommit(Controlled(selected, SelectEntityFallback(commit, by_key)))),
             ActionMode.EXCLUSIVE,
         ),
     )
@@ -539,48 +536,9 @@ def _choices_offers[RenderTargetT](
 ) -> Offers[RenderTargetT]:
     occurrence = scope.occurrence
     context = scope.context
-    previous = value.selected if isinstance(value, sem.RoutedChoices) else value.selection.value
-    options = tuple(
-        controls.Option(
-            "".join(tree.plain(node) for node in resolve_text(choice.label, context.localization).nodes),
-            choice.key,
-            "".join(tree.plain(node) for node in resolve_text(choice.description, context.localization).nodes)
-            if choice.description is not None
-            else None,
-            choice.key in previous,
-        )
-        for choice in value.choices
-        if choice.available
-    )
     key = control_key(occurrence, consume=context.work.consume)
-    placeholder = (
-        "".join(tree.plain(node) for node in resolve_text(value.placeholder, context.localization).nodes)
-        if value.placeholder is not None
-        else None
-    )
-    if isinstance(value, sem.RoutedChoices):
-        payload = SelectRealization(
-            controls.Select(
-                options, controls.Route(value.route_id), placeholder, value.minimum, value.maximum, not value.available
-            )
-        )
-        binding = None
-    else:
-        payload = SelectRealization(
-            controls.Select(
-                options,
-                controls.Action(key),
-                placeholder,
-                min_values=value.minimum,
-                max_values=value.maximum,
-                disabled=not value.available,
-            )
-        )
-        binding = ActionBinding(
-            key,
-            SelectChoices(ChoiceCommit(value.selection, previous)),
-            ActionMode.EXCLUSIVE,
-        )
+    payload, binding = choice_select(value, key, context)
+    options = payload.node.options
     offer = RealizationOffer[RenderTargetT, Realization](
         occurrence, "select", payload, interaction=True, binding=binding
     )
@@ -632,7 +590,7 @@ def action_control_offers[RenderTargetT](
 ) -> Offers[RenderTargetT]:
     # Wire IDs follow semantic ownership, independently of presentation keys.
     key = control_key(occurrence, consume=context.work.consume)
-    label = "".join(tree.plain(node) for node in resolve_text(value.label, context.localization).nodes)
+    label = resolve_text(value.label, context.localization).plain()
     binding = None
     form: FormBinding[Any] | None = None
     match value:
@@ -641,7 +599,7 @@ def action_control_offers[RenderTargetT](
             state_label = value.on_label if on else value.off_label
             if state_label is None:
                 state_label = context.chrome.on if on else context.chrome.off
-            label += ": " + "".join(tree.plain(node) for node in resolve_text(state_label, context.localization).nodes)
+            label += ": " + resolve_text(state_label, context.localization).plain()
             payload = ControlRealization(
                 label,
                 controls.Action(key),
