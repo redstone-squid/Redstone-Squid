@@ -15213,30 +15213,6 @@ export function draftViewBuild(locale: Locale = getLocale()): string {
   }
 }
 
-/** Discard draft */
-export function draftDiscard(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Discard draft";
-    case "zh-CN":
-      return "丢弃草稿";
-    case "en-XA":
-      return "[" + "Đîšçåŕđ đŕåƒţ" + "······]";
-  }
-}
-
-/** Discard this draft? */
-export function draftDiscardTitle(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Discard this draft?";
-    case "zh-CN":
-      return "丢弃此草稿？";
-    case "en-XA":
-      return "[" + "Đîšçåŕđ ţĥîš đŕåƒţ?" + "········]";
-  }
-}
-
 /** Its answers and files are deleted. This can't be undone. */
 export function draftDiscardDescription(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -16992,18 +16968,18 @@ export function draftIssueIncompatibleEdition(locale: Locale = getLocale()): str
   }
 }
 
-/** The form changed since this draft was started. Start a new draft. */
+/** This draft needs help with an older form. Choose Get help in My drafts. */
 export function draftIssueSchemaUnsupported(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "The form changed since this draft was started. Start a new draft.";
+      return "This draft needs help with an older form. Choose Get help in My drafts.";
     case "zh-CN":
-      return "此草稿创建后表单已更改。请开始新的草稿。";
+      return "此此草稿使用了旧表单。请在草稿列表中选择“获取帮助”。";
     case "en-XA":
       return (
         "[" +
-        "Ţĥé ƒöŕɱ çĥåñĝéđ šîñçé ţĥîš đŕåƒţ ŵåš šţåŕţéđ. Šţåŕţ å ñéŵ đŕåƒţ." +
-        "··························]"
+        "Ţĥîš đŕåƒţ ñééđš ĥéļþ ŵîţĥ åñ öļđéŕ ƒöŕɱ. Çĥööšé Ĝéţ ĥéļþ îñ Ṁý đŕåƒţš." +
+        "·····························]"
       );
   }
 }
@@ -19658,5 +19634,151 @@ export function draftCompatibilityRemoveTags(locale: Locale = getLocale()): stri
       return "移除不兼容的标签";
     case "en-XA":
       return "[" + "Ŕéɱöṽé îñçöɱþåţîƀļé ţåĝš" + "··········]";
+  }
+}
+
+/** Draft actions */
+export function draftActions(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Draft actions";
+    case "zh-CN":
+      return "草稿操作";
+    case "en-XA":
+      return "[" + "Đŕåƒţ åçţîöñš" + "······]";
+  }
+}
+
+/** Get help */
+export function draftHelp(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Get help";
+    case "zh-CN":
+      return "获取帮助";
+    case "en-XA":
+      return "[" + "Ĝéţ ĥéļþ" + "····]";
+  }
+}
+
+/** Delete draft */
+export function draftDelete(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Delete draft";
+    case "zh-CN":
+      return "删除草稿";
+    case "en-XA":
+      return "[" + "Đéļéţé đŕåƒţ" + "·····]";
+  }
+}
+
+/** Keep draft */
+export function draftKeep(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Keep draft";
+    case "zh-CN":
+      return "保留草稿";
+    case "en-XA":
+      return "[" + "Ķééþ đŕåƒţ" + "····]";
+  }
+}
+
+/** Delete “{ $name }”? */
+export function draftDeleteNamed(
+  args: { name: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Delete “" + formatValue(locale, args.name) + "”?";
+    case "zh-CN":
+      return "删除“" + formatValue(locale, args.name) + "”吗？";
+    case "en-XA":
+      return "[" + "Đéļéţé “" + formatValue(locale, args.name) + "”?" + "····]";
+  }
+}
+
+/** Your published build will stay in the catalogue. */
+export function draftPublishedSafe(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Your published build will stay in the catalogue.";
+    case "zh-CN":
+      return "已发布的作品会保留在目录中。";
+    case "en-XA":
+      return "[" + "Ýöûŕ þûƀļîšĥéđ ƀûîļđ ŵîļļ šţåý îñ ţĥé çåţåļöĝûé." + "····················]";
+  }
+}
+
+/** We couldn’t open this draft. */
+export function draftOpenFailed(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "We couldn’t open this draft.";
+    case "zh-CN":
+      return "无法打开此草稿。";
+    case "en-XA":
+      return "[" + "Ŵé çöûļđñ’ţ öþéñ ţĥîš đŕåƒţ." + "············]";
+  }
+}
+
+/** I need help with “{ $name }” (draft ID { $id }). */
+export function draftHelpMessage(
+  args: { id: string | number; name: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return (
+        "I need help with “" +
+        formatValue(locale, args.name) +
+        "” (draft ID " +
+        formatValue(locale, args.id) +
+        ")."
+      );
+    case "zh-CN":
+      return (
+        "我需要关于“" +
+        formatValue(locale, args.name) +
+        "”的帮助（草稿 ID：" +
+        formatValue(locale, args.id) +
+        "）。"
+      );
+    case "en-XA":
+      return (
+        "[" +
+        "Î ñééđ ĥéļþ ŵîţĥ “" +
+        formatValue(locale, args.name) +
+        "” (đŕåƒţ ÎĐ " +
+        formatValue(locale, args.id) +
+        ")." +
+        "·············]"
+      );
+  }
+}
+
+/** Open community Discord */
+export function draftSupport(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Open community Discord";
+    case "zh-CN":
+      return "打开社区 Discord";
+    case "en-XA":
+      return "[" + "Öþéñ çöɱɱûñîţý Đîšçöŕđ" + "·········]";
+  }
+}
+
+/** Draft deleted. */
+export function draftDeleted(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Draft deleted.";
+    case "zh-CN":
+      return "草稿已删除。";
+    case "en-XA":
+      return "[" + "Đŕåƒţ đéļéţéđ." + "······]";
   }
 }

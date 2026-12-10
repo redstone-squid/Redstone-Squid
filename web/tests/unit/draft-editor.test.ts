@@ -777,9 +777,9 @@ describe("DraftEditor states", () => {
       }),
     );
     render(DraftEditor, { baseUrl, categoryLabel: "Door", ...scenarios.submission });
-    await userEvent.click(screen.getByRole("button", { name: "Discard draft" }));
-    const dialog = await screen.findByRole("dialog", { name: "Discard this draft?" });
-    await userEvent.click(within(dialog).getByRole("button", { name: "Discard draft" }));
+    await userEvent.click(screen.getByRole("button", { name: "Delete draft" }));
+    const dialog = await screen.findByRole("dialog", { name: /^Delete “.+”\?$/ });
+    await userEvent.click(within(dialog).getByRole("button", { name: "Delete draft" }));
     await vi.waitFor(() => expect(deleted).toBe(true));
   });
 });

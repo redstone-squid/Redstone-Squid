@@ -1,5 +1,5 @@
 ---
-import { draftRoute } from "@/navigation/builds";
+import { draftRoute, draftsRoute } from "@/navigation/builds";
 import { ApiError } from "@/api-client/api-error";
 import { errorMessage } from "@/api-client/mutation";
 import DraftList from "@/features/submissions/DraftList.svelte";
@@ -57,6 +57,7 @@ const title = m.submissionPageTitle();
 <CatalogueLayout {title} noindex>
   <Layout pattern="stack" gap="xl">
     <PageHeader {title} />
+    {draftsRoute.read(Astro.url).done === "deleted" && <Notice>{m.draftDeleted()}</Notice>}
     {failure && (
       <Notice tone="danger" role="alert">
         {failure}

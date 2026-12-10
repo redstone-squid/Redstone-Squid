@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { draftRoute } from "@/navigation/builds";
+  import { draftRecoveryRoute, draftRoute } from "@/navigation/builds";
   import type { DraftSummaryResponse } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
   import { submissionOriginLabel } from "@/locales/vocabulary.gen";
@@ -39,6 +39,19 @@
       title={draft.display_name ?? m.draftUntitled({ category: category(draft) })}
       href={draftRoute({ id: draft.id }).href()}
     >
+      {#snippet trailing()}
+        <details>
+          <summary>{m.draftActions()}</summary>
+          <a href={draftRecoveryRoute({ id: draft.id }).href({ query: { action: "help" } })}
+            >{m.draftHelp()}</a
+          >
+          {#if draft.role === "owner" && ["editing", "needs_attention"].includes(draft.status)}
+            <a href={draftRecoveryRoute({ id: draft.id }).href({ query: { action: "delete" } })}
+              >{m.draftDelete()}</a
+            >
+          {/if}
+        </details>
+      {/snippet}
       {#snippet meta()}
         <Layout pattern="cluster" gap="xs">
           <Badge>{category(draft)}</Badge>

@@ -8,8 +8,11 @@ export const buildRoute = defineDynamicRoute("/builds/:id", {
 export const buildIterationRoute = defineDynamicRoute("/builds/:id/iterate");
 export const buildEditRoute = defineDynamicRoute("/builds/:id/edit");
 export const buildReportRoute = defineDynamicRoute("/builds/:id/report");
-export const draftsRoute = defineRoute("/drafts");
+export const draftsRoute = defineRoute("/drafts", { done: oneOf(["deleted"]) });
 export const draftRoute = defineDynamicRoute("/drafts/:id");
+export const draftRecoveryRoute = defineDynamicRoute("/drafts/:id/recovery", {
+  action: oneOf(["help", "delete"]),
+});
 export const draftRecordsRoute = defineDynamicRoute("/drafts/:id/records");
 export const submissionRoute = defineDynamicRoute("/submissions/:id", {
   review_session_id: text,

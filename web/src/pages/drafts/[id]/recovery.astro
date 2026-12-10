@@ -1,0 +1,98 @@
+---
+import { ApiError } from "@/api-client/api-error";
+import { errorMessage } from "@/api-client/mutation";
+import { submissionDraftDelete, submissionDraftsList } from "@/generated/sdk.gen";
+import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
+import * as m from "@/locales/messages.gen";
+import { draftRecoveryRoute, draftRoute, draftsRoute } from "@/navigation/builds";
+import { load } from "@/server/api";
+import { requireSession, writeHeaders } from "@/server/session";
+import CopyButton from "@/ui/actions/CopyButton.svelte";
+import Notice from "@/ui/feedback/Notice.svelte";
+import Layout from "@/ui/layout/Layout.svelte";
+import Button from "@/ui/actions/Button.svelte";
+
+const id = Astro.params.id!;
+const client = Astro.locals.api;
+const headers = { Cookie: requireSession(Astro) };
+const route = draftRecoveryRoute({ id });
+const { action } = route.read(Astro.url);
+const summaries = await load(submissionDraftsList({ client, headers })).catch((error: ApiError) => {
+  if (error.status < 500) throw error;
+  return null;
+});
+const draft = summaries?.drafts.find((item) => item.id === id);
+const name = draft?.display_name || id;
+const canDelete = draft?.role === "owner" && ["editing", "needs_attention"].includes(draft.status);
+let error: string | null = null;
+if (Astro.request.method === "POST") {
+  const writes = writeHeaders(Astro);
+  if (!writes || action !== "delete" || !canDelete) throw new ApiError(403);
+  try {
+    await load(submissionDraftDelete({ client, headers: writes, path: { draft_id: id } }));
+    return Astro.redirect(draftsRoute.href({ query: { done: "deleted" } }), 303);
+  } catch (caught) {
+    error = errorMessage(ApiError.from(caught));
+  }
+}
+const title =
+  action === "help"
+    ? m.draftHelp()
+    : action === "delete" && canDelete
+      ? m.draftDeleteNamed({ name })
+      : m.draftOpenFailed();
+const help = route.href({ query: { action: "help" } });
+const message = m.draftHelpMessage({ name, id });
+---
+
+<CatalogueLayout {title} noindex>
+  <Layout pattern="stack">
+    <a href={draftsRoute.href()}>{m.submissionPageTitle()}</a>
+    <h1>{title}</h1>
+    {error && (
+      <Notice tone="danger" role="alert">
+        {error}
+      </Notice>
+    )}
+    {action === "help" ? (
+      <>
+        <p>{message}</p>
+        <Layout pattern="cluster">
+          <CopyButton
+            client:load
+            value={message}
+            label={m.settingsCopy()}
+            copiedLabel={m.settingsCopied()}
+            failedLabel={m.settingsCopyFailed()}
+          />
+          <Button href={Astro.locals.config.discordCommunityUrl}>{m.draftSupport()}</Button>
+        </Layout>
+      </>
+    ) : action === "delete" && canDelete ? (
+      <>
+        <p>{m.draftDiscardDescription()}</p>
+        {draft.source_build_id != null && <p>{m.draftPublishedSafe()}</p>}
+        <form method="post">
+          <Layout pattern="cluster">
+            <Button href={draftsRoute.href()}>{m.draftKeep()}</Button>
+            <Button type="submit" variant="danger">
+              {m.draftDelete()}
+            </Button>
+            {error && <a href={help}>{m.draftHelp()}</a>}
+          </Layout>
+        </form>
+      </>
+    ) : (
+      <>
+        <p>{name}</p>
+        <Layout pattern="cluster">
+          <Button href={draftRoute({ id }).href()} variant="primary">
+            {m.draftSaveRetry()}
+          </Button>
+          <Button href={help}>{m.draftHelp()}</Button>
+          {canDelete && <a href={route.href({ query: { action: "delete" } })}>{m.draftDelete()}</a>}
+        </Layout>
+      </>
+    )}
+  </Layout>
+</CatalogueLayout>

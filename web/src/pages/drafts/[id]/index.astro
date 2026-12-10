@@ -1,5 +1,5 @@
 ---
-import { buildRoute, draftRecordsRoute } from "@/navigation/builds";
+import { buildRoute, draftRecordsRoute, draftRecoveryRoute } from "@/navigation/builds";
 import SubmissionRecords from "@/features/catalogue/SubmissionRecords.svelte";
 import { buildName, editionLabel, releaseRangeText } from "@/features/catalogue/presentation";
 import DraftEditor from "@/features/submissions/DraftEditor.svelte";
@@ -24,7 +24,7 @@ import type {
   SchematicSummary,
   PageAnchor,
 } from "@/generated/types.gen";
-import { unwrap } from "@/api-client/api-error";
+import { ApiError, unwrap } from "@/api-client/api-error";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import * as m from "@/locales/messages.gen";
 import { load } from "@/server/api";
@@ -34,108 +34,155 @@ import Notice from "@/ui/feedback/Notice.svelte";
 const client = Astro.locals.api;
 const headers = { Cookie: requireSession(Astro) };
 const path = { draft_id: Astro.params.id ?? "" };
-const draft = await load(submissionDraftGet({ client, headers, path }));
+async function editor() {
+  const draft = await load(submissionDraftGet({ client, headers, path })).catch(
+    (error: ApiError) => {
+      if (error.status === 404) return null;
+      throw error;
+    },
+  );
+  if (!draft) return { missing: true } as const;
 
-// Once submitted, the draft's address leads to what it became; while processing, it shows
-// the progress and reloads when that changes.
-let progress: SubmissionAttemptResponse | DraftPreparationResponse | null = null;
-let etag: string | null = null;
-if (draft.status === "submitted" || draft.status === "processing") {
-  const response = await submissionFinalizationGet({ client, headers, path });
-  const outcome = unwrap(response);
-  const finished = finalizedPath(outcome);
-  if (finished !== null) return Astro.redirect(finished, 303);
-  if (!("review_vote_id" in outcome)) {
-    progress = outcome;
-    etag = response.response?.headers.get("ETag") ?? null;
-  }
-}
-
-const manifest = await load(
-  submissionFormRevisionGet({
-    client,
-    path: { schema_id: draft.schema_id, revision: draft.schema_revision },
-  }),
-);
-const category = manifest.categories.find((item) => item.code === draft.category);
-const categoryLabel = category?.label ?? draft.category;
-const sources = [
-  ...new Set(
-    [...manifest.common_sections, ...(category?.sections ?? [])].flatMap((section) =>
-      section.fields.flatMap((field) => (field.option_source ? [field.option_source] : [])),
-    ),
-  ),
-];
-const sourceId = draft.source_build_id;
-const editing = sourceId != null;
-async function publishedSchematics(buildId: number) {
-  const all: SchematicSummary[] = [];
-  let anchor: PageAnchor | null = null;
-  do {
-    const page: BuildSchematicsListResponse = await load(
-      buildSchematicsList({
-        client,
-        headers,
-        path: { build_id: buildId },
-        query: { page_size: 50, ...anchor },
-      }),
-    );
-    all.push(...page.items);
-    anchor = page.next;
-  } while (anchor !== null);
-  return all;
-}
-const [options, build, files, records, schematics, submitManifest] = await Promise.all([
-  Promise.all(
-    sources.map(async (source) => {
-      const set = await load(
-        submissionFormOptionsGet({ client, path: { source }, query: { category: draft.category } }),
-      );
-      return [source, set.options] as const;
-    }),
-  ).then(Object.fromEntries),
-  editing ? load(buildsGet({ client, headers, path: { build_id: sourceId } })) : null,
-  Promise.all([
-    load(submissionSchematicList({ client, headers, path })),
-    load(submissionMediaList({ client, headers, path })),
-  ]).then(([schematics, media]) => ({ schematics, media })),
-  editing ? null : load(submissionDraftRecordPreview({ client, headers, path })),
-  editing ? publishedSchematics(sourceId) : [],
-  editing ? load(submissionFormCurrent({ client })) : null,
-]);
-const edit = build
-  ? {
-      name: buildName(build),
-      href: buildRoute({ id: build.id }).href(),
-      mode: build.viewer?.edit_mode ?? "propose",
-      media: build.media.filter((item) => item.upload_id != null),
-      schematics,
-      testedReleases: (build.compatibility_evidence ?? []).flatMap((run) =>
-        run.compatible && run.only_on == null
-          ? run.evidence
-              .filter((part) => part.origin === "attested" && !part.server_only)
-              .map((part) => ({
-                edition: part.releases.first.edition,
-                label: m.buildEditionReleases({
-                  edition: editionLabel(part.releases.first.edition),
-                  releases: releaseRangeText(part.releases, true),
-                }),
-              }))
-          : [],
-      ),
-      sharing:
-        submitManifest?.common_sections
-          .flatMap((section) => section.fields)
-          .filter((field) =>
-            ["schematic_visibility", "schematic_license", "rights_attestation"].includes(field.id),
-          ) ?? [],
+  // Once submitted, the draft's address leads to what it became; while processing, it shows
+  // the progress and reloads when that changes.
+  let progress: SubmissionAttemptResponse | DraftPreparationResponse | null = null;
+  let etag: string | null = null;
+  if (draft.status === "submitted" || draft.status === "processing") {
+    const response = await submissionFinalizationGet({ client, headers, path });
+    const outcome = unwrap(response);
+    const finished = finalizedPath(outcome);
+    if (finished !== null) return { finished } as const;
+    if (!("review_vote_id" in outcome)) {
+      progress = outcome;
+      etag = response.response?.headers.get("ETag") ?? null;
     }
-  : undefined;
-const name = typeof draft.answers.display_name === "string" ? draft.answers.display_name : "";
-const title = edit
-  ? m.draftEditingTitle({ build: edit.name })
-  : name || records?.catalogue_name?.inline || m.draftUntitled({ category: categoryLabel });
-const statusUrl = `${Astro.locals.config.apiBaseUrl}/v1/submissions/drafts/${encodeURIComponent(draft.id)}/status`;
+  }
+
+  const manifest = await load(
+    submissionFormRevisionGet({
+      client,
+      path: { schema_id: draft.schema_id, revision: draft.schema_revision },
+    }),
+  );
+  const category = manifest.categories.find((item) => item.code === draft.category);
+  const categoryLabel = category?.label ?? draft.category;
+  const sources = [
+    ...new Set(
+      [...manifest.common_sections, ...(category?.sections ?? [])].flatMap((section) =>
+        section.fields.flatMap((field) => (field.option_source ? [field.option_source] : [])),
+      ),
+    ),
+  ];
+  const sourceId = draft.source_build_id;
+  const editing = sourceId != null;
+  async function publishedSchematics(buildId: number) {
+    const all: SchematicSummary[] = [];
+    let anchor: PageAnchor | null = null;
+    do {
+      const page: BuildSchematicsListResponse = await load(
+        buildSchematicsList({
+          client,
+          headers,
+          path: { build_id: buildId },
+          query: { page_size: 50, ...anchor },
+        }),
+      );
+      all.push(...page.items);
+      anchor = page.next;
+    } while (anchor !== null);
+    return all;
+  }
+  const [options, build, files, records, schematics, submitManifest] = await Promise.all([
+    Promise.all(
+      sources.map(async (source) => {
+        const set = await load(
+          submissionFormOptionsGet({
+            client,
+            path: { source },
+            query: { category: draft.category },
+          }),
+        );
+        return [source, set.options] as const;
+      }),
+    ).then(Object.fromEntries),
+    editing ? load(buildsGet({ client, headers, path: { build_id: sourceId } })) : null,
+    Promise.all([
+      load(submissionSchematicList({ client, headers, path })),
+      load(submissionMediaList({ client, headers, path })),
+    ]).then(([schematics, media]) => ({ schematics, media })),
+    editing ? null : load(submissionDraftRecordPreview({ client, headers, path })),
+    editing ? publishedSchematics(sourceId) : [],
+    editing ? load(submissionFormCurrent({ client })) : null,
+  ]);
+  const edit = build
+    ? {
+        name: buildName(build),
+        href: buildRoute({ id: build.id }).href(),
+        mode: build.viewer?.edit_mode ?? "propose",
+        media: build.media.filter((item) => item.upload_id != null),
+        schematics,
+        testedReleases: (build.compatibility_evidence ?? []).flatMap((run) =>
+          run.compatible && run.only_on == null
+            ? run.evidence
+                .filter((part) => part.origin === "attested" && !part.server_only)
+                .map((part) => ({
+                  edition: part.releases.first.edition,
+                  label: m.buildEditionReleases({
+                    edition: editionLabel(part.releases.first.edition),
+                    releases: releaseRangeText(part.releases, true),
+                  }),
+                }))
+            : [],
+        ),
+        sharing:
+          submitManifest?.common_sections
+            .flatMap((section) => section.fields)
+            .filter((field) =>
+              ["schematic_visibility", "schematic_license", "rights_attestation"].includes(
+                field.id,
+              ),
+            ) ?? [],
+      }
+    : undefined;
+  const name = typeof draft.answers.display_name === "string" ? draft.answers.display_name : "";
+  const title = edit
+    ? m.draftEditingTitle({ build: edit.name })
+    : name || records?.catalogue_name?.inline || m.draftUntitled({ category: categoryLabel });
+  const statusUrl = `${Astro.locals.config.apiBaseUrl}/v1/submissions/drafts/${encodeURIComponent(draft.id)}/status`;
+  return {
+    draft,
+    title,
+    progress,
+    etag,
+    statusUrl,
+    manifest,
+    options,
+    categoryLabel,
+    edit,
+    files,
+    records,
+  };
+}
+const result = await editor().catch((error: unknown) => {
+  if (error instanceof ApiError && [401, 403].includes(error.status)) throw error;
+  return null;
+});
+if (!result) return Astro.redirect(draftRecoveryRoute({ id: path.draft_id }).href(), 303);
+if (result.missing) throw new ApiError(404);
+if (result.finished !== undefined) return Astro.redirect(result.finished, 303);
+const {
+  draft,
+  title,
+  progress,
+  etag,
+  statusUrl,
+  manifest,
+  options,
+  categoryLabel,
+  edit,
+  files,
+  records,
+} = result;
 ---
 
 <CatalogueLayout {title} noindex>

@@ -12,7 +12,7 @@
 </script>
 
 <script lang="ts">
-  import { draftsRoute } from "@/navigation/builds";
+  import { draftRecoveryRoute, draftsRoute } from "@/navigation/builds";
   import { isEqual, uniqBy } from "es-toolkit";
   import { onMount, untrack, type Snippet } from "svelte";
   import { SvelteMap } from "svelte/reactivity";
@@ -523,7 +523,7 @@
       discardError = errorMessage(ApiError.from(caught));
       throw caught;
     }
-    location.assign(draftsRoute.href());
+    location.assign(draftsRoute.href({ query: { done: "deleted" } }));
   }
 
   // The record preview, and with it the generated title, follows each saved revision.
@@ -631,14 +631,16 @@
       {#if edit}<Button href={edit.href} variant="quiet">{m.draftViewBuild()}</Button>{/if}
       {#if draft.viewer.can_discard}
         <ConfirmDialog
-          title={m.draftDiscardTitle()}
+          title={m.draftDeleteNamed({ name: edit?.name ?? title })}
+          consequences={edit ? [m.draftPublishedSafe()] : []}
+          fallbackHref={draftRecoveryRoute({ id: draft.id }).href({ query: { action: "delete" } })}
           description={m.draftDiscardDescription()}
-          confirmLabel={m.draftDiscard()}
-          cancelLabel={m.draftCancel()}
+          confirmLabel={m.draftDelete()}
+          cancelLabel={m.draftKeep()}
           closeLabel={m.draftClose()}
           pendingLabel={m.draftDiscarding()}
           error={discardError}
-          trigger={{ label: m.draftDiscard(), variant: "quiet" }}
+          trigger={{ label: m.draftDelete(), variant: "quiet" }}
           onConfirm={discard}
         />
       {/if}
