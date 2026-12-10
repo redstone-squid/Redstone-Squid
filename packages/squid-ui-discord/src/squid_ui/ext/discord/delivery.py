@@ -19,10 +19,9 @@ from datetime import datetime
 from typing import Any, Literal, Protocol, cast, overload
 
 import discord
-from squid_ui.errors import LayoutError, LimitViolationError
+from squid_ui.errors import LayoutError
 from squid_ui.ext.discord.adapter import DISCORD_PY_27_ADAPTER, require_discord_py_capability
 from squid_ui.ext.discord.capabilities import DiscordAdapterCapability
-from squid_ui.ext.discord.limits import LIMITS
 from squid_ui.ext.discord.messages.payload import MessageMode, MessagePayload, message_mode
 from squid_ui.ext.discord.target_types import DiscordPyAdapter
 from squid_ui.planning.target import AdapterProfileView
@@ -140,19 +139,6 @@ async def _write_fields(payload: MessagePayload, previous: MessageMode, *, keep_
     if not keep_attachments:
         fields["attachments"] = await payload.prepare_files()
     return fields
-
-
-async def _merged_files(host: Sequence[discord.File], payload: MessagePayload) -> list[discord.File]:
-    """The host's own files followed by the payload's, refused if Discord cannot take them.
-
-    Overflow is rejected here rather than by Discord, whose answer names neither the count
-    nor which half of the list overran it.
-    """
-    count = len(host) + len(payload.assets)
-    if count > LIMITS.attachments:
-        message = f"a Discord message carries at most {LIMITS.attachments} attachments, not {count}"
-        raise LimitViolationError([message])
-    return [*host, *await payload.prepare_files()]
 
 
 class _ChannelMessageHandle:
@@ -466,7 +452,7 @@ def reply_to(
         # Sampled before the send on purpose: this send is what makes the response done.
         response_done = active is not None and active.response.is_done()
         message = await ctx.send(
-            files=await _merged_files(files, payload),
+            files=await payload.prepare_files(additional=files),
             ephemeral=ephemeral,
             allowed_mentions=mentions,
             **payload._send_fields(),
@@ -532,7 +518,7 @@ def send_to(
         if delete_after is not None:
             fields["delete_after"] = delete_after
         message = await target.send(
-            files=await _merged_files(files, payload),
+            files=await payload.prepare_files(additional=files),
             allowed_mentions=mentions,
             **fields,
         )
@@ -567,7 +553,7 @@ def respond_to(
     mentions = no_mentions() if allowed_mentions is None else allowed_mentions
 
     async def send(payload: MessagePayload) -> DeliveryResult:
-        merged_files = await _merged_files(files, payload)
+        merged_files = await payload.prepare_files(additional=files)
         mode = payload.mode
         # A follow-up waits for its message: without it the next message has no edit handle.
         again = respond_to(
@@ -635,7 +621,7 @@ def edit_to(
 
     async def send(payload: MessagePayload) -> DeliveryResult:
         fields = payload._edit_fields(message_mode(message))
-        fields["attachments"] = await _merged_files(files, payload)
+        fields["attachments"] = await payload.prepare_files(additional=files)
         try:
             edited = await message.edit(allowed_mentions=mentions, **fields)
         except discord.HTTPException as error:

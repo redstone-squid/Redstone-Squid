@@ -10,7 +10,8 @@ from collections.abc import Sequence
 
 import discord
 from squid_ui.content.assets import Asset
-from squid_ui.errors import LayoutInvariantError
+from squid_ui.errors import LayoutInvariantError, LimitViolationError
+from squid_ui.ext.discord.limits import LIMITS
 from squid_ui.planning.result import PlanResult
 
 
@@ -24,17 +25,26 @@ def attachment_assets[BodyT](plan: PlanResult[BodyT] | None) -> tuple[Asset, ...
         if (asset := plan.asset(scene_asset.key)) is not None and asset.url is None
     )
 
-    names: set[str] = set()
+    _check_uploads(assets, ())
+    return assets
+
+
+def _check_uploads(assets: Sequence[Asset], additional: Sequence[discord.File]) -> None:
+    count = len(additional) + len(assets)
+    if count > LIMITS.attachments:
+        message = f"a Discord message carries at most {LIMITS.attachments} attachments, not {count}"
+        raise LimitViolationError([message])
+    names = {file.filename for file in additional}
     for asset in assets:
         if asset.name in names:
             message = f"different attachments share filename {asset.name!r}; give them distinct filename= values"
             raise LayoutInvariantError(message)
         names.add(asset.name)
-    return assets
 
 
-def files_for(assets: Sequence[Asset]) -> list[discord.File]:
-    """Materialize fresh `discord.File` wrappers; a sent file cannot be re-sent."""
+def files_for(assets: Sequence[Asset], *, additional: Sequence[discord.File] = ()) -> list[discord.File]:
+    """Append fresh uploads to host files after checking capacity and asset filename references."""
+    _check_uploads(assets, additional)
     files: list[discord.File] = []
     try:
         files.extend(discord.File(io.BytesIO(asset.read()), filename=asset.name) for asset in assets)
@@ -42,4 +52,4 @@ def files_for(assets: Sequence[Asset]) -> list[discord.File]:
         for file in files:
             file.close()
         raise
-    return files
+    return [*additional, *files]

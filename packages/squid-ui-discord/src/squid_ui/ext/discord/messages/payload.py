@@ -115,12 +115,11 @@ class MessagePayload:
         """Materialize fresh file wrappers; a sent `discord.File` cannot be re-sent."""
         return files_for(self.assets)
 
-    async def prepare_files(self) -> list[discord.File]:
-        """Read local inputs off the event loop, then create fresh upload wrappers."""
-        for asset in self.assets:
-            if isinstance(asset.source, LocalAsset):
-                await asyncio.to_thread(asset.read)
-        return self.build_files()
+    async def prepare_files(self, *, additional: Sequence[discord.File] = ()) -> list[discord.File]:
+        """Build the complete upload list, reading any local sources off the event loop."""
+        if any(isinstance(asset.source, LocalAsset) for asset in self.assets):
+            return await asyncio.to_thread(files_for, self.assets, additional=tuple(additional))
+        return files_for(self.assets, additional=additional)
 
     def _send_fields(self) -> dict[str, Any]:
         """Return the mode-dependent discord.py send kwargs, attachments excluded.

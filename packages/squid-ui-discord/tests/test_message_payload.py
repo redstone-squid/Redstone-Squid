@@ -285,6 +285,17 @@ class TestDestinations:
 
         assert [file.filename for file in ctx.sent["files"]] == ["host.txt", "report.txt"]
 
+    async def test_host_files_cannot_shadow_payload_attachment_names(self) -> None:
+        ctx = _Replyable()
+        host = discord.File(io.BytesIO(b"host"), filename="report.txt")
+        try:
+            with pytest.raises(sl.errors.LayoutInvariantError, match="share filename"):
+                await delivery.reply_to(ctx, files=[host])(v2(assets=(an_asset(),)))
+            assert ctx.sent == {}
+            assert host.fp.read() == b"host"
+        finally:
+            host.close()
+
     async def test_attachment_overflow_is_refused_before_discord_sees_it(self) -> None:
         ctx = _Replyable()
         assets = tuple(an_asset(f"report{index}") for index in range(LIMITS.attachments))
