@@ -4,7 +4,7 @@ import asyncio
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Hashable
 from datetime import timedelta
-from typing import override
+from typing import cast, override
 
 from squid_storage.backends._asyncpg import Connection, Pool, Record
 from squid_storage.backends._sql import (
@@ -46,7 +46,8 @@ class _PostgresStore(ABC):
                 return
             async with self.pool.acquire() as connection, connection.transaction():
                 await connection.execute("SELECT pg_advisory_xact_lock(hashtext($1))", self.table_name)
-                await self._create_schema(connection)
+                # Pool proxies forward Connection methods dynamically.
+                await self._create_schema(cast(Connection, connection))
                 await connection.execute(
                     f"CREATE TABLE IF NOT EXISTS {self._metadata_table} (name TEXT PRIMARY KEY, value BIGINT NOT NULL)"
                 )
