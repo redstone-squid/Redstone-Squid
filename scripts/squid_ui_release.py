@@ -1,6 +1,7 @@
 """Lockstep distributions, import paths, and supported release versions."""
 
 DISTRIBUTIONS = {
+    "squid-i18n": "squid_i18n",
     "squid-reactivity": "squid_reactivity",
     "squid-replication": "squid_replication",
     "squid-storage": "squid_storage",

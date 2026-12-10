@@ -21,10 +21,6 @@ from squid_ui_release import DISTRIBUTIONS, VERSION_PATTERN
 # and this script must be updated with it.
 REQUIRED_FILES = (
     *(Path("packages") / name / "pyproject.toml" for name in DISTRIBUTIONS),
-    Path("packages/squid-ui/tests/test_public_api.py"),
-    Path("packages/squid-ui-discord/tests/test_public_api.py"),
-    Path("packages/squid-ui-slack/tests/test_public_api.py"),
-    Path("packages/squid-ui-widgets/tests/test_public_api.py"),
     Path("tests/architecture/test_boundaries.py"),
 )
 # Files that may pin the version in install instructions; not every README does.

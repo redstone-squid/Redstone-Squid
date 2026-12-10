@@ -7,21 +7,11 @@ from pathlib import Path
 from packaging.requirements import Requirement
 from pytest_archon import archrule
 
+from scripts.squid_ui_release import DISTRIBUTIONS
 from tests.support.source_tree import source_nodes, source_tree
 
 # Production Python roots shared by the syntax checks below. Individual rules may narrow this scope.
-SCAN_ROOTS = (
-    Path("squid"),
-    Path("packages/squid-reactivity/src"),
-    Path("packages/squid-i18n/src"),
-    Path("packages/squid-ui/src"),
-    Path("packages/squid-ui-discord/src"),
-    Path("packages/squid-ui-slack/src"),
-    Path("packages/squid-ui-html/src"),
-    Path("packages/squid-ui-widgets/src"),
-    Path("packages/squid-replication/src"),
-    Path("packages/squid-storage/src"),
-)
+SCAN_ROOTS = (Path("squid"), *(Path("packages") / name / "src" for name in DISTRIBUTIONS))
 
 COMPILER_PASS_ROOT = Path("packages/squid-ui/src/squid_ui/planning")
 
@@ -29,7 +19,6 @@ FRAMEWORK_DISTRIBUTIONS = {
     "babel": "babel",
     "fluent": "fluent-syntax",
     "fluent_compiler": "fluent-compiler",
-    "squid_i18n": "squid-i18n",
     "anyio": "anyio",
     "asyncpg": "asyncpg",
     "discord": "discord-py",
@@ -37,30 +26,10 @@ FRAMEWORK_DISTRIBUTIONS = {
     "packaging": "packaging",
     "pycrdt": "pycrdt",
     "slack_sdk": "slack-sdk",
-    "squid_reactivity": "squid-reactivity",
-    "squid_replication": "squid-replication",
-    "squid_storage": "squid-storage",
-    "squid_ui": "squid-ui",
-    "squid_ui.ext.discord": "squid-ui-discord",
-    "squid_ui.ext.slack": "squid-ui-slack",
-    "squid_ui.ext.html": "squid-ui-html",
-    "squid_ui_widgets": "squid-ui-widgets",
+    **{module.replace("/", "."): name for name, module in DISTRIBUTIONS.items()},
 }
 
 FRAMEWORK_VERSION = "0.1.0a1"
-FRAMEWORK_PACKAGE_NAMES = frozenset(
-    {
-        "squid-i18n",
-        "squid-reactivity",
-        "squid-replication",
-        "squid-storage",
-        "squid-ui",
-        "squid-ui-discord",
-        "squid-ui-slack",
-        "squid-ui-html",
-        "squid-ui-widgets",
-    }
-)
 FRAMEWORK_CLASSIFIERS = [
     "Development Status :: 3 - Alpha",
     "Operating System :: OS Independent",
@@ -262,7 +231,8 @@ def test_framework_distributions_share_publishable_alpha_metadata() -> None:
         module = (
             metadata.get("tool", {}).get("uv", {}).get("build-backend", {}).get("module-name", name.replace("-", "_"))
         )
-        assert (package / "src" / module.replace(".", "/") / "py.typed").is_file()
+        assert module.replace(".", "/") == DISTRIBUTIONS[name]
+        assert (package / "src" / DISTRIBUTIONS[name] / "py.typed").is_file()
 
         requirements = list(project.get("dependencies", ()))
         requirements.extend(
@@ -270,10 +240,10 @@ def test_framework_distributions_share_publishable_alpha_metadata() -> None:
         )
         for raw_requirement in requirements:
             requirement = Requirement(raw_requirement)
-            if requirement.name in FRAMEWORK_PACKAGE_NAMES:
+            if requirement.name in DISTRIBUTIONS:
                 assert str(requirement.specifier) == f"=={FRAMEWORK_VERSION}"
 
-    assert found == FRAMEWORK_PACKAGE_NAMES
+    assert found == DISTRIBUTIONS.keys()
 
 
 def test_generic_planning_modules_do_not_depend_on_the_discord_backend() -> None:
