@@ -25,7 +25,7 @@ import anyio
 from anyio.abc import TaskStatus
 
 from squid_reactivity import Transaction
-from squid_storage import ClaimToken, DurableSessionStore, SessionRecord
+from squid_storage import ClaimToken, DurableSessionStore
 from squid_ui.ext.discord.delivery import Abandoned, Delivered, MessageDestination
 from squid_ui.ext.discord.messages.root import MessageRoot
 from squid_ui.ext.discord.sessions import (
@@ -44,13 +44,10 @@ from squid_ui.ext.discord.sessions import (
 
 from .frontend import (
     DurableFrontend,
-    Missing,
     NotDurable,
     Promoted,
-    Reconnected,
-    RecoveredBinding,
-    Unreachable,
 )
+from .recovery import RecoveryReport, RecoverySweep
 from .session_records import (
     DurableSessionCodec,
     DurableSessionRecord,
@@ -59,7 +56,7 @@ from .session_records import (
     encode_session_scope,
     loads_snapshot,
 )
-from .state import ComponentRegistry, DurableAddress, MessageRootStateError, RestoreContext
+from .state import ComponentRegistry, DurableAddress, MessageRootStateError
 
 logger = logging.getLogger(__name__)
 
@@ -70,33 +67,6 @@ class DurabilityHealth(StrEnum):
     HEALTHY = "healthy"
     CHECKPOINT_PENDING = "checkpoint_pending"
     CLAIM_LOST = "claim_lost"
-
-
-@dataclass(frozen=True, slots=True)
-class RecoveryItem:
-    """Sanitized result for one durable record in a recovery sweep."""
-
-    record_key: str
-    session_key: SessionKey | None
-    addresses: tuple[DurableAddress, ...]
-    reason: str
-
-
-@dataclass(frozen=True, slots=True)
-class RecoveryReport:
-    """Recorded outcomes from a recovery sweep.
-
-    Reconstruction failures are classified per record. Store listing, claim acquisition,
-    or cleanup failures can still escape and abort the sweep.
-    """
-
-    restored: tuple[RecoveryItem, ...] = ()
-    missing: tuple[RecoveryItem, ...] = ()
-    expired: tuple[RecoveryItem, ...] = ()
-    unreachable: tuple[RecoveryItem, ...] = ()
-    incompatible: tuple[RecoveryItem, ...] = ()
-    failed: tuple[RecoveryItem, ...] = ()
-    claimed_elsewhere: tuple[RecoveryItem, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -117,28 +87,6 @@ class PurgeResult:
     record_key: str
     deleted: bool
     reason: str
-
-
-@dataclass(slots=True)
-class _RecoveryReportBuilder:
-    restored: list[RecoveryItem] = field(default_factory=list)
-    missing: list[RecoveryItem] = field(default_factory=list)
-    expired: list[RecoveryItem] = field(default_factory=list)
-    unreachable: list[RecoveryItem] = field(default_factory=list)
-    incompatible: list[RecoveryItem] = field(default_factory=list)
-    failed: list[RecoveryItem] = field(default_factory=list)
-    claimed_elsewhere: list[RecoveryItem] = field(default_factory=list)
-
-    def freeze(self) -> RecoveryReport:
-        return RecoveryReport(
-            restored=tuple(self.restored),
-            missing=tuple(self.missing),
-            expired=tuple(self.expired),
-            unreachable=tuple(self.unreachable),
-            incompatible=tuple(self.incompatible),
-            failed=tuple(self.failed),
-            claimed_elsewhere=tuple(self.claimed_elsewhere),
-        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -468,111 +416,54 @@ class DurableSessionRuntime:
                 self._running = False
 
     async def recover(self) -> RecoveryReport:
-        """Claim and independently reconnect every available durable session record."""
+        """Reconnect available records that this runtime does not already own."""
         self._require_running()
         async with self._maintenance_lock:
-            return await self._recover()
+            sweep = RecoverySweep(self.store, self.components, self.frontend, self.clock)
+            self._last_recovery = await sweep.run(
+                owned=self._active.keys(),
+                owner=self.owner,
+                lease_seconds=self.lease_seconds,
+                adopt=self._adopt_recovered,
+            )
+            return self._last_recovery
 
-    async def _recover(self) -> RecoveryReport:
-        """Run recovery while the caller owns the maintenance lock."""
-        report = _RecoveryReportBuilder()
-        for listed in await self.store.list():
-            item = _item_from_stored(listed, "")
-            token = await self.store.claim(listed.key, self.owner, self.lease_seconds)
-            if token is None:
-                report.claimed_elsewhere.append(item)
-                continue
-            message_roots: list[MessageRoot] = []
-            try:
-                record = DurableSessionCodec.loads(listed.record_payload)
-                item = _item_from_record(record, "")
-                if record.expires_at is not None and record.expires_at <= self.clock():
-                    await self.store.delete(token)
-                    report.expired.append(_item_from_record(record, "session expired before recovery"))
-                    continue
-                snapshot = loads_snapshot(listed.snapshot_payload, local=True)
-                _validate_snapshot_record(snapshot, record)
-                by_id: dict[str, MessageRoot] = {}
-                states_by_id = {state.id: state for state in record.message_roots}
-                for state in record.message_roots:
-                    context = RestoreContext(
-                        record.id,
-                        record.key,
-                        record.actor_id,
-                        state.actor_id,
-                        state.address,
-                        record.expires_at,
-                        state.parent_id,
-                    )
-                    restored = self.components.restore(state.state, context)
-                    by_id[state.id] = restored
-                    message_roots.append(restored)
-                remaining = tuple(record.message_roots)
-                reconnect = await self.frontend.reconnect(
-                    tuple(RecoveredBinding(state.id, by_id[state.id], state.address) for state in remaining)
-                )
-                if isinstance(reconnect, Missing):
-                    root_id = record.message_roots[0].id
-                    if root_id in reconnect.record_message_root_ids:
-                        await self.store.delete(token)
-                        await _finish_roots(message_roots)
-                        report.missing.append(_item_from_record(record, "; ".join(reconnect.reasons)))
-                        continue
-                    pruned_ids = _descendants(states_by_id, set(reconnect.record_message_root_ids))
-                    remaining = tuple(state for state in record.message_roots if state.id not in pruned_ids)
-                    await _finish_roots(tuple(by_id[message_root_id] for message_root_id in pruned_ids))
-                    reconnect = await self.frontend.reconnect(
-                        tuple(RecoveredBinding(state.id, by_id[state.id], state.address) for state in remaining)
-                    )
-                if isinstance(reconnect, Unreachable):
-                    await self.store.release(token)
-                    await _finish_roots(message_roots)
-                    report.unreachable.append(_item_from_record(record, "; ".join(reconnect.reasons)))
-                    continue
-                _require_reconnected(reconnect)
-
-                root_state = remaining[0]
-                root = by_id[root_state.id]
-                attachments = tuple(
-                    (by_id[state.id], by_id[state.parent_id], state.actor_id)
-                    for state in remaining[1:]
-                    if state.parent_id is not None
-                )
-                session = self.sessions._register_recovered(
-                    root,
-                    key=record.key,
-                    actor_id=record.actor_id,
-                    snapshot=snapshot,
-                    attachments=attachments,
-                    session_type=DurableSession,
-                    members=record.members,
-                    capacity=record.capacity,
-                    quota=record.quota,
-                    domain=record.domain,
-                )
-                self._bind(
-                    session,
-                    token,
-                    expires_at=record.expires_at,
-                    roots={
-                        by_id[state.id]: _DurableRoot(state.id, state.state.component_key, state.address)
-                        for state in remaining
-                    },
-                )
-                report.restored.append(_item_from_record(record, "restored"))
-                self._request_checkpoint(record.id)
-            except MessageRootStateError as error:
-                await self.store.release(token)
-                await _finish_roots(message_roots)
-                report.incompatible.append(_with_reason(item, error))
-            except Exception as error:
-                await self.store.release(token)
-                await _finish_roots(message_roots)
-                logger.exception("could not recover durable session %s", listed.key)
-                report.failed.append(_with_reason(item, error))
-        frozen = report.freeze()
-        self._last_recovery = frozen
-        return frozen
+    def _adopt_recovered(
+        self,
+        token: ClaimToken,
+        record: DurableSessionRecord,
+        snapshot: SessionSnapshot,
+        by_id: Mapping[str, MessageRoot],
+    ) -> None:
+        root_state = record.message_roots[0]
+        root = by_id[root_state.id]
+        attachments = tuple(
+            (by_id[state.id], by_id[state.parent_id], state.actor_id)
+            for state in record.message_roots[1:]
+            if state.parent_id is not None
+        )
+        session = self.sessions._register_recovered(
+            root,
+            key=record.key,
+            actor_id=record.actor_id,
+            snapshot=snapshot,
+            attachments=attachments,
+            session_type=DurableSession,
+            members=record.members,
+            capacity=record.capacity,
+            quota=record.quota,
+            domain=record.domain,
+        )
+        self._bind(
+            session,
+            token,
+            expires_at=record.expires_at,
+            roots={
+                by_id[state.id]: _DurableRoot(state.id, state.state.component_key, state.address)
+                for state in record.message_roots
+            },
+        )
+        self._request_checkpoint(token.key)
 
     def health_for(self, session: DurableSession) -> DurabilityHealth:
         record_id = self._by_session.get(session)
@@ -759,54 +650,3 @@ class DurableSessionRuntime:
         if not self._running or self._shutting_down:
             message = "durable sessions can open only while their runtime is supervised"
             raise RuntimeError(message)
-
-
-def _item_from_stored(record: SessionRecord, reason: str) -> RecoveryItem:
-    try:
-        snapshot = loads_snapshot(record.snapshot_payload, local=False)
-    except MessageRootStateError:
-        return RecoveryItem(record.key, None, (), reason)
-    return RecoveryItem(record.key, snapshot.key if isinstance(snapshot.key, SessionKey) else None, (), reason)
-
-
-def _item_from_record(record: DurableSessionRecord, reason: str) -> RecoveryItem:
-    return RecoveryItem(
-        record.id, record.key, tuple(message_root.address for message_root in record.message_roots), reason
-    )
-
-
-def _with_reason(item: RecoveryItem, error: Exception) -> RecoveryItem:
-    reason = f"{type(error).__name__}: {error}".replace("\n", " ")[:240]
-    return RecoveryItem(item.record_key, item.session_key, item.addresses, reason)
-
-
-def _descendants(states: dict[str, SessionRootRecord], roots: set[str]) -> set[str]:
-    descendants = set(roots)
-    changed = True
-    while changed:
-        changed = False
-        for state in states.values():
-            if state.parent_id in descendants and state.id not in descendants:
-                descendants.add(state.id)
-                changed = True
-    return descendants
-
-
-async def _finish_roots(message_roots: Sequence[MessageRoot]) -> None:
-    for message_root in reversed(tuple(message_roots)):
-        try:
-            await message_root.finish(disable=False)
-        except Exception:
-            logger.exception("could not tear down an unregistered recovered mount %s", message_root.id)
-
-
-def _validate_snapshot_record(snapshot: SessionSnapshot, record: DurableSessionRecord) -> None:
-    if snapshot.id != record.id or snapshot.key != record.key or snapshot.members != record.members:
-        message = "stored session snapshot does not match its durable record"
-        raise MessageRootStateError(message)
-
-
-def _require_reconnected(result: Reconnected | Missing | Unreachable) -> None:
-    if not isinstance(result, Reconnected):
-        message = "frontend did not reconnect the recoverable session graph"
-        raise MessageRootStateError(message)

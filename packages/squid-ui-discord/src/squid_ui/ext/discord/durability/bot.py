@@ -6,7 +6,8 @@ import anyio
 
 from discord.ext import commands
 
-from .runtime import DurableSessionRuntime, RecoveryReport
+from .recovery import RecoveryReport
+from .runtime import DurableSessionRuntime
 
 
 class DurableBot(commands.Bot):

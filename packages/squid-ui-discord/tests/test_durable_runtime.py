@@ -11,7 +11,7 @@ import time
 import weakref
 from collections.abc import AsyncIterator, Callable, Sequence
 from contextlib import asynccontextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import override
 
 import anyio
@@ -1003,4 +1003,90 @@ async def test_cancellation_releases_claims_through_an_asynchronous_store() -> N
         report = await tasks.start(second.run)
         assert len(report.restored) == 1
         assert not report.claimed_elsewhere
+        tasks.cancel_scope.cancel()
+
+
+async def _saved_counter(store: MemorySessionStore) -> str:
+    record_id: str | None = None
+    first = runtime(store, FakeFrontend())
+    async with anyio.create_task_group() as tasks:
+        await tasks.start(first.run)
+        _, opened = await open_counter(first)
+        assert isinstance(opened, Opened)
+        record_id = opened.session.id
+        tasks.cancel_scope.cancel()
+    assert record_id is not None
+    return record_id
+
+
+async def test_recovery_loads_after_claim_and_skips_a_live_session() -> None:
+    class StaleListing(MemorySessionStore):
+        @override
+        async def list(self) -> tuple[SessionRecord, ...]:
+            return tuple(replace(row, record_payload="{") for row in await super().list())
+
+    store = StaleListing()
+    record_id = await _saved_counter(store)
+    second = runtime(store, FakeFrontend())
+    async with anyio.create_task_group() as tasks:
+        report = await tasks.start(second.run)
+        assert [item.record_key for item in report.restored] == [record_id]
+        (restored,) = second.sessions.active()
+        assert not (await second.recover()).restored
+        assert tuple(second.sessions.active()) == (restored,)
+        assert isinstance(restored, DurableSession)
+        await restored.join(11)
+        row = await store.load(record_id)
+        assert row is not None
+        assert DurableSessionCodec.loads(row.record_payload).members == {7, 11}
+        tasks.cancel_scope.cancel()
+
+
+async def test_cancelled_recovery_closes_staged_roots_and_releases_the_claim() -> None:
+    staged: list[RecoveredBinding] = []
+    connected = anyio.Event()
+
+    class PausedFrontend(FakeFrontend):
+        @override
+        async def reconnect(self, bindings: Sequence[RecoveredBinding]):
+            result = await super().reconnect(bindings)
+            staged.extend(bindings)
+            connected.set()
+            await anyio.sleep_forever()
+            return result
+
+    store = MemorySessionStore()
+    record_id = await _saved_counter(store)
+    second = runtime(store, PausedFrontend())
+    async with anyio.create_task_group() as tasks:
+        tasks.start_soon(second.run)
+        await connected.wait()
+        tasks.cancel_scope.cancel()
+    assert staged and all(binding.message_root.finished for binding in staged)
+    assert not tuple(second.sessions.active())
+    assert await store.claim(record_id, "next-owner", 60) is not None
+
+
+async def test_recovery_drops_staged_roots_if_the_claim_expires_at_discord() -> None:
+    now = 100.0
+    staged: list[RecoveredBinding] = []
+
+    class SlowFrontend(FakeFrontend):
+        @override
+        async def reconnect(self, bindings: Sequence[RecoveredBinding]):
+            nonlocal now
+            staged.extend(bindings)
+            result = await super().reconnect(bindings)
+            now += 10
+            return result
+
+    store = MemorySessionStore(clock=lambda: now)
+    record_id = await _saved_counter(store)
+    second = runtime(store, SlowFrontend())
+    async with anyio.create_task_group() as tasks:
+        report = await tasks.start(second.run)
+        assert [item.record_key for item in report.claimed_elsewhere] == [record_id]
+        assert not report.restored
+        assert not tuple(second.sessions.active())
+        assert staged and all(binding.message_root.finished for binding in staged)
         tasks.cancel_scope.cancel()

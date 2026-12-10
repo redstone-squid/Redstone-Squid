@@ -34,6 +34,7 @@ from .frontend import (
     RecoveredBinding,
     Unreachable,
 )
+from .recovery import RecoveryItem, RecoveryReport
 from .runtime import (
     DurabilityHealth,
     DurableOpenResult,
@@ -41,8 +42,6 @@ from .runtime import (
     DurableSession,
     DurableSessionRuntime,
     PurgeResult,
-    RecoveryItem,
-    RecoveryReport,
 )
 from .session_records import (
     DurableSessionCodec,
