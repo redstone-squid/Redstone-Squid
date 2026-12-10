@@ -70,7 +70,7 @@ export async function loadFavourites(context: Context) {
     return context.redirect(navigation.update({ cursor: null }), 303);
   return {
     listing,
-    view: view ?? "cards",
+    view: view ?? ("cards" as const),
     viewLinks: {
       cards: navigation.update({ view: null }),
       table: navigation.update({ view: "table" }),

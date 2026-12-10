@@ -55,7 +55,9 @@ test("an expired session can read a build and returns to it after signing in", a
   });
   expect(post.status()).toBe(303);
   expect(post.headers().location).toBe(`/zh-cn/sign-in?redirect_to=${encodeURIComponent(path)}`);
-  expect(post.headers()["set-cookie"]).toContain("__Host-squid_session=;");
+  expect(post.headers()["set-cookie"]).toMatch(
+    /__Host-squid_session=[^\n]*Expires=Thu, 01 Jan 1970/,
+  );
 });
 
 test("an expired session can read a shared collection and sign in to edit", async ({ request }) => {
