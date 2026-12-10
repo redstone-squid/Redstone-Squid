@@ -147,6 +147,17 @@ def test_public_build_shows_only_its_most_specific_restriction() -> None:
     assert "Quart Seamless" not in detail.catalogue_name.inline
 
 
+def test_build_detail_lists_names_that_match_no_official_tag() -> None:
+    build = catalogue_build(42)
+    build.extra_info = {
+        "unknown_restrictions": {"component_restrictions": ["Glassless"]},
+        "unknown_patterns": ["Spiral"],
+        "unknown_showcase_tags": ["Speedrun"],
+    }
+
+    assert BuildDetail.from_domain(build, BuildRecords()).unofficial_tags == ("Glassless", "Spiral", "Speedrun")
+
+
 @pytest.mark.parametrize(
     ("renders", "images", "expected"),
     [

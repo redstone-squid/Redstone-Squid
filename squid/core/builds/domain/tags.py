@@ -134,6 +134,10 @@ class UnresolvedTags:
             showcase=self.showcase,
         )
 
+    def names(self) -> tuple[str, ...]:
+        """Every unresolved name: restrictions, then patterns, then showcase tags."""
+        return tuple(dict.fromkeys((*self.restriction_names(), *self.patterns, *self.showcase)))
+
     def restriction_names(self, field_name: RestrictionField | None = None) -> tuple[str, ...]:
         """Return the unresolved restriction names in one field, or in every field when it is None."""
         return tuple(name for owner, name in self.restrictions if field_name is None or owner == field_name)

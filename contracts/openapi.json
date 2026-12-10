@@ -48172,6 +48172,13 @@
             },
             "type": "object"
           },
+          "unofficial_tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "default": []
+          },
           "description": {
             "oneOf": [
               {

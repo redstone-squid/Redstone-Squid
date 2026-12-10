@@ -20,7 +20,7 @@ from squid.core.builds.application.queries import (
     PublicBuildDimensions,
     PublicBuildSummary,
 )
-from squid.core.builds.domain import BuildStatus, DoorOpeningFilter
+from squid.core.builds.domain import BuildStatus, DoorOpeningFilter, UnresolvedTags
 from squid.core.builds.domain.compatibility import CompatibilityRun
 from squid.core.builds.domain.edit_policy import BuildEditMode
 from squid.core.builds.domain.expansion import DoorParameterization
@@ -337,6 +337,8 @@ class BuildDetail(PublicBuildSummary):
 
     details: BuildDetails
     restrictions: dict[str, list[str]]
+    unofficial_tags: tuple[str, ...] = ()
+    """Restriction, pattern and tag names on the build that match no official tag yet."""
     description: str | None
     links: BuildLinks
     media: list[BuildMedia]
@@ -380,6 +382,7 @@ class BuildDetail(PublicBuildSummary):
             records_former=titles.former,
             records_tied=titles.tied,
             restrictions=build.display_restrictions,
+            unofficial_tags=UnresolvedTags.read(build.extra_info).names(),
             description=build.description,
             media=[BuildMedia.from_item(item) for item in PublishedMediaItem.linked(build)],
             original_message_url=build.original_link,
