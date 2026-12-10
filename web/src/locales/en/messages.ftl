@@ -1550,6 +1550,19 @@ submission-records-loses-summary = { $count ->
    *[other] Doesn't beat { $count } records
 }
 submission-records-none-contested = It wouldn't hold or share any record.
+submission-records-now-holds = Holds
+submission-records-now-shares = Shares
+submission-records-now-ties = Tied
+submission-records-now-loses = Not held
+submission-records-not-entered = Not entered
+submission-records-then = then
+submission-records-leaves = Would leave
+submission-records-none-changed = This edit doesn't change any record.
+submission-records-unchanged = { $count ->
+    [one] 1 record unchanged
+   *[other] { $count } records unchanged
+}
+submission-records-compared-explanation = How the edit changes the build's standing, compared with the builds approved today.
 submission-records-undecided = Undecided
 submission-records-current-holder = Current record:
 workbench-submissions-description = Draft attachments, submission reviews, and record outcomes.

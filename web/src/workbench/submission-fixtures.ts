@@ -160,8 +160,11 @@ function previewed(
   };
 }
 
-/** What a submission would do to the records: every outcome, and facts still unknown. */
-export function previewScenarios(): Record<"outcomes" | "missingFacts", RecordPreview> {
+/**
+ * What a submission would do to the records: every outcome, facts still unknown, and an edit
+ * compared with the build before it.
+ */
+export function previewScenarios(): Record<"outcomes" | "missingFacts" | "edit", RecordPreview> {
   const evaluated_at = "2026-01-12T09:30:00Z";
   return {
     outcomes: {
@@ -211,6 +214,22 @@ export function previewScenarios(): Record<"outcomes" | "missingFacts", RecordPr
           ],
         }),
       ],
+    },
+    edit: {
+      revision: 4,
+      evaluated_at,
+      missing_fields: [],
+      compared: true,
+      records: [
+        previewed(m.storyFastestFlushDoor(), "holds", { previous_outcome: "loses" }),
+        previewed(m.storySlimExtender(), "loses", { previous_outcome: null }),
+        previewed(m.storySmallestIris(), "shares", {
+          previous_outcome: "shares",
+          release: { version_id: 7, major: 1, minor: 21, patch: 7 },
+        }),
+        previewed(m.storyCopperBolt55(), "loses", { previous_outcome: "loses" }),
+      ],
+      left: [previewed(m.storySmallestIris(), "holds")],
     },
     missingFacts: {
       revision: null,

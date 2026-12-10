@@ -29,7 +29,7 @@
         vote={review.vote}
         buildHref="#"
       >
-        <SubmissionRecords preview={previews.outcomes} />
+        <SubmissionRecords preview={previews.edit} />
       </SubmissionEdit>
     {:else if review.detail.build}
       <BuildDetail build={review.detail.build}>

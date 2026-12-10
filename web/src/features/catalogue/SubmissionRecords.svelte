@@ -7,6 +7,7 @@
   import { recordFactLabel, versionScopeLabel } from "@/locales/vocabulary.gen";
   import Link from "@/ui/content/Link.svelte";
   import Text from "@/ui/content/Text.svelte";
+  import VisuallyHidden from "@/ui/content/VisuallyHidden.svelte";
   import Disclosure from "@/ui/data/Disclosure.svelte";
   import List from "@/ui/data/List.svelte";
   import ListItem from "@/ui/data/ListItem.svelte";
@@ -19,7 +20,9 @@
   /**
    * The records a submission would hold, share, tie, or lose against the builds approved today,
    * one compact row each, with the facts still needed to decide. Records it would lose fold
-   * away, since reviewers rarely need them. Renders nothing when the build enters no category.
+   * away, since reviewers rarely need them. An edit's preview instead lists the records whose
+   * standing it changes, from the build's standing now to after the edit, and folds the rest.
+   * Renders nothing when the build enters no category.
    */
   let { preview }: { preview: RecordPreview } = $props();
   const outcomes = {
@@ -33,6 +36,21 @@
   const sorted = $derived(
     preview.records.toSorted((a, b) => order.indexOf(a.outcome) - order.indexOf(b.outcome)),
   );
+  // The build's standing before an edit, for rows in a compared preview.
+  const standings = {
+    holds: m.submissionRecordsNowHolds,
+    shares: m.submissionRecordsNowShares,
+    ties_later: m.submissionRecordsNowTies,
+    undecided: m.submissionRecordsUndecided,
+    loses: m.submissionRecordsNowLoses,
+  } as const satisfies Record<PreviewRecord["outcome"], unknown>;
+  const changed = $derived(
+    preview.compared ? sorted.filter((row) => row.previous_outcome !== row.outcome) : [],
+  );
+  const unchanged = $derived(
+    preview.compared ? sorted.filter((row) => row.previous_outcome === row.outcome) : [],
+  );
+  const left = $derived(preview.left ?? []);
   const contested = $derived(sorted.filter((row) => row.outcome !== "loses"));
   const lost = $derived(sorted.filter((row) => row.outcome === "loses"));
   // Every metric a record compares is better lower: fewer ticks, fewer blocks, an earlier date.
@@ -56,17 +74,29 @@
     ]);
 </script>
 
-{#snippet records(rows: PreviewRecord[])}
+<!-- `leaving` rows follow in the same list, each at the standing the build would give up. -->
+{#snippet records(rows: PreviewRecord[], leaving: PreviewRecord[] = [])}
   <List>
-    {#each rows as row (rowKey(row))}
+    {#each [...rows.map((row) => [row, false] as const), ...leaving.map((row) => [row, true] as const)] as [row, leaves] (rowKey(row))}
       {@const outcome = outcomes[row.outcome]}
+      {@const previous = leaves ? row.outcome : row.previous_outcome}
       <ListItem
         density="compact"
         title={row.catalogue_name.inline}
         href={row.record_id === null ? undefined : recordHref({ ...row, record_id: row.record_id })}
         description={row.release ? releaseNumber(row.release) : versionScopeLabel("all_time")}
       >
-        {#snippet trailing()}<Badge tone={outcome.tone} dot>{outcome.label()}</Badge>{/snippet}
+        {#snippet trailing()}
+          {#if preview.compared}
+            <Badge
+              >{previous == null ? m.submissionRecordsNotEntered() : standings[previous]()}</Badge
+            >
+            <span aria-hidden="true">→</span>
+            <VisuallyHidden>{m.submissionRecordsThen()}</VisuallyHidden>
+          {/if}
+          {#if leaves}<Badge tone="neutral" dot>{m.submissionRecordsLeaves()}</Badge>
+          {:else}<Badge tone={outcome.tone} dot>{outcome.label()}</Badge>{/if}
+        {/snippet}
         {#if row.outcome === "ties_later"}
           <Text size="sm" tone="muted">{m.submissionRecordsTiesDescription()}</Text>
         {/if}
@@ -116,8 +146,13 @@
   </List>
 {/snippet}
 
-{#if preview.records.length > 0 || preview.missing_fields.length > 0}
-  <Section title={m.submissionRecords()} description={m.submissionRecordsExplanation()}>
+{#if preview.records.length > 0 || left.length > 0 || preview.missing_fields.length > 0}
+  <Section
+    title={m.submissionRecords()}
+    description={preview.compared
+      ? m.submissionRecordsComparedExplanation()
+      : m.submissionRecordsExplanation()}
+  >
     {#if preview.missing_fields.length > 0}
       <Notice
         tone="warning"
@@ -126,15 +161,28 @@
         })}
       />
     {/if}
-    {#if contested.length > 0}
-      {@render records(contested)}
-    {:else if lost.length > 0}
-      <Text tone="muted">{m.submissionRecordsNoneContested()}</Text>
-    {/if}
-    {#if lost.length > 0}
-      <Disclosure summary={m.submissionRecordsLosesSummary({ count: lost.length })}>
-        {@render records(lost)}
-      </Disclosure>
+    {#if preview.compared}
+      {#if changed.length > 0 || left.length > 0}
+        {@render records(changed, left)}
+      {:else}
+        <Text tone="muted">{m.submissionRecordsNoneChanged()}</Text>
+      {/if}
+      {#if unchanged.length > 0}
+        <Disclosure summary={m.submissionRecordsUnchanged({ count: unchanged.length })}>
+          {@render records(unchanged)}
+        </Disclosure>
+      {/if}
+    {:else}
+      {#if contested.length > 0}
+        {@render records(contested)}
+      {:else if lost.length > 0}
+        <Text tone="muted">{m.submissionRecordsNoneContested()}</Text>
+      {/if}
+      {#if lost.length > 0}
+        <Disclosure summary={m.submissionRecordsLosesSummary({ count: lost.length })}>
+          {@render records(lost)}
+        </Disclosure>
+      {/if}
     {/if}
   </Section>
 {/if}

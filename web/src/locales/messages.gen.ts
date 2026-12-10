@@ -11013,6 +11013,153 @@ export function submissionRecordsNoneContested(locale: Locale = getLocale()): st
   }
 }
 
+/** Holds */
+export function submissionRecordsNowHolds(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Holds";
+    case "zh-CN":
+      return "保持中";
+    case "en-XA":
+      return "[" + "Ĥöļđš" + "··]";
+  }
+}
+
+/** Shares */
+export function submissionRecordsNowShares(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Shares";
+    case "zh-CN":
+      return "共享中";
+    case "en-XA":
+      return "[" + "Šĥåŕéš" + "···]";
+  }
+}
+
+/** Tied */
+export function submissionRecordsNowTies(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Tied";
+    case "zh-CN":
+      return "并列";
+    case "en-XA":
+      return "[" + "Ţîéđ" + "··]";
+  }
+}
+
+/** Not held */
+export function submissionRecordsNowLoses(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Not held";
+    case "zh-CN":
+      return "未保持";
+    case "en-XA":
+      return "[" + "Ñöţ ĥéļđ" + "····]";
+  }
+}
+
+/** Not entered */
+export function submissionRecordsNotEntered(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Not entered";
+    case "zh-CN":
+      return "未参与";
+    case "en-XA":
+      return "[" + "Ñöţ éñţéŕéđ" + "·····]";
+  }
+}
+
+/** then */
+export function submissionRecordsThen(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "then";
+    case "zh-CN":
+      return "然后";
+    case "en-XA":
+      return "[" + "ţĥéñ" + "··]";
+  }
+}
+
+/** Would leave */
+export function submissionRecordsLeaves(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Would leave";
+    case "zh-CN":
+      return "将退出";
+    case "en-XA":
+      return "[" + "Ŵöûļđ ļéåṽé" + "·····]";
+  }
+}
+
+/** This edit doesn't change any record. */
+export function submissionRecordsNoneChanged(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "This edit doesn't change any record.";
+    case "zh-CN":
+      return "此编辑不会改变任何纪录。";
+    case "en-XA":
+      return "[" + "Ţĥîš éđîţ đöéšñ'ţ çĥåñĝé åñý ŕéçöŕđ." + "···············]";
+  }
+}
+
+/** { $count -> [one] 1 record unchanged *[other] { $count } records unchanged } */
+export function submissionRecordsUnchanged(
+  args: { count: number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return select(
+        locale,
+        args.count,
+        {
+          one: "1 record unchanged",
+          other: formatNumber(locale, args.count) + " records unchanged",
+        },
+        "other",
+      );
+    case "zh-CN":
+      return formatNumber(locale, args.count) + " 项纪录不变";
+    case "en-XA":
+      return (
+        "[" +
+        select(
+          locale,
+          args.count,
+          {
+            one: "1 ŕéçöŕđ ûñçĥåñĝéđ",
+            other: formatNumber(locale, args.count) + " ŕéçöŕđš ûñçĥåñĝéđ",
+          },
+          "other",
+        ) +
+        "········]"
+      );
+  }
+}
+
+/** How the edit changes the build's standing, compared with the builds approved today. */
+export function submissionRecordsComparedExplanation(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "How the edit changes the build's standing, compared with the builds approved today.";
+    case "zh-CN":
+      return "与今天已批准的作品相比，此编辑如何改变作品的纪录。";
+    case "en-XA":
+      return (
+        "[" +
+        "Ĥöŵ ţĥé éđîţ çĥåñĝéš ţĥé ƀûîļđ'š šţåñđîñĝ, çöɱþåŕéđ ŵîţĥ ţĥé ƀûîļđš åþþŕöṽéđ ţöđåý." +
+        "··································]"
+      );
+  }
+}
+
 /** Undecided */
 export function submissionRecordsUndecided(locale: Locale = getLocale()): string {
   switch (locale) {
