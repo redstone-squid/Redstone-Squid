@@ -123,16 +123,21 @@
 Inventory from 4,773 live descriptions on 2026-12-07. Counts below are builds with the named
 label. The examples also cover shorthand, formulas, and captions with no fixed label.
 
-- [ ] **Timings.** `Opening:` (898), `Closing:` (838), open/close pairs, visible and full movement,
-  extension/retraction, reset by direction, seamless time, input delay, and clocking or cooldown.
-  Check unit conventions, timing ranges, approximation, and which events a measurement includes.
+- [ ] **Timings.** `Opening:` (898) and `Closing:` (838) can fill full, visible, and directional reset
+  timings. Map a seamless endpoint to visible time when it shares the measurement's start.
+  Keep input delay, cooldown, and timing ranges in the description.
+  Store one convention for the build's reported timings. To compare in newest terms, add 2 game
+  ticks to oldest terms, subtract 1 from new or mid terms, and use newest or unknown as reported.
+  Confirm which timing fields use these offsets before applying them to standings.
   The [exact-match cleanup](../scripts/deduplicate_build_timings.sql) found no standalone opening
   or closing values eligible for removal in the approved catalogue on 2026-12-10.
-- [ ] **Dimensions and volume.** `Reported volume:` (158), size, dimensions, height, base or slice
-  measurements, alternate layouts, planned sizes, and floor, ceiling, and wall inclusion.
-  Preserve the distinction between bounding volume, counted blocks, and record-rule volume.
-- [ ] **Parameterized builds.** Size, volume, and timing formulas, variable definitions, valid width
-  and layer ranges, per-layer measurements, sample sizes, and claimed record-breaking ranges.
+- [ ] **Dimensions and volume.** Backfill stated dimensions and `Reported volume:` (158) when the
+  counting rule identifies the applicable figure. Remove a redundant inclusion note such as
+  “including the floor” once that figure is stored. Preserve measurements for a different build.
+  Queue cases with uncertainty about what to count, such as #2250's 40, 50, or 60 blocks.
+- [ ] **Parameterized builds.** Fill existing branches with size, volume, and timing formulas,
+  parameter bounds, and claimed record ranges where the source supports them. Queue cases whose
+  formulas, sample measurements, or variants cannot be mapped faithfully.
 - [ ] **Entities, components, and setup inventories.** `Entities:` (104), entity types and counts,
   minecart and mob breakdowns, required versus optional entities, component counts and exclusions,
   jukebox disc lists, and hopper ROM contents and order.
@@ -149,7 +154,11 @@ label. The examples also cover shorthand, formulas, and captions with no fixed l
 - [ ] **Credits, references, and world locations.** Byline, layout and ROM credits, thanks and
   inspiration, `Reference:` (80), bare URLs, and captions for schematics, demos, screenshots,
   documentation, related builds, and record evidence. Server addresses, plot coordinates,
-  and teleport commands also appear in descriptions.
+  and teleport commands also appear in descriptions. Add an optional free-form display role to
+  credits while keeping the existing category for bylines and creator search.
 - [ ] **Generic note labels.** Review `Note:`, `Extra details:`, `Additional information:`,
   warnings, limitations, and feature headings for facts above. Keep the author's prose and
   verify the original posts before removing generated labels or migrating values.
+
+For volume and expansion reviews, include the build ID, source excerpt, stored values, and the
+decision needed. Keep the excerpt on the build until the review is resolved.
