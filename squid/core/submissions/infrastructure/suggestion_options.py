@@ -59,6 +59,9 @@ class SuggestionFormOptionCatalog(FormOptionCatalog):
                         ChoiceOption(
                             CompatibilityChoice(version, server.key, server.server_only).option_value,
                             f"Works on {server.name} · {version}",
+                            edition=MinecraftVersion.parse(version).edition
+                            if source == "compatibility_servers"
+                            else None,
                         )
                     )
             if source == "compatibility_servers":

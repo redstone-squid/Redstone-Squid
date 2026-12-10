@@ -146,6 +146,8 @@ class Forms(SubmissionFormService):
         # Thirty versions force a second picker page; tag catalogues stay small.
         if source == "approved_source_versions":
             choices = tuple(ChoiceOption(f"Java 1.{minor}", f"Java 1.{minor}") for minor in range(30, 0, -1))
+        elif source == "compatibility_servers":
+            choices = ()
         elif source == "build_compatibility_versions":
             choices = (ChoiceOption("Java 1.21.0", "Java 1.21.0 (latest Java)"),)
         else:
@@ -430,6 +432,20 @@ async def test_compatibility_editor_can_remove_java_without_picking_a_bedrock_re
         await ui.select("editions", ["Bedrock"])
         assert any("Bedrock · Release unknown" in text for text in ui.texts())
     assert drafts.current.snapshot.answers["compatibility"] == {"editions": [{"edition": "Bedrock", "claims": []}]}
+
+
+async def test_a_retired_server_can_be_cleared_from_the_draft() -> None:
+    application, drafts = setup()
+    drafts.current = replace(
+        drafts.current,
+        snapshot=replace(drafts.current.snapshot, answers={"tested_server": "server-only:old:Java 1.21.4"}),
+    )
+    editor = await open_editor(application, drafts)
+    child = SectionEditorScreen(editor.workspace, "versions")
+    async with stage(child) as ui:
+        await ui.press("remove_server")
+        assert drafts.current.snapshot.answers.get("tested_server") is None
+        assert not any("Tested on server" in text for text in ui.texts())
 
 
 async def test_compatibility_editor_adds_a_closed_release_range() -> None:

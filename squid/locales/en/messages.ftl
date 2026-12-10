@@ -3577,19 +3577,19 @@ draft-editor-add-files = Add files
 # squid/bot/submission/ui/sections.py:81
 draft-editor-build-size = Build dimensions
 
-# squid/bot/submission/ui/sections.py:302
+# squid/bot/submission/ui/sections.py:324
 draft-editor-choose = Choose…
 
 # squid/bot/submission/ui/drafts.py:823
 draft-editor-choose-file = Choose a file to manage…
 
-# squid/bot/submission/ui/build_edit.py:731, squid/bot/submission/ui/expandable_size.py:247, squid/bot/submission/ui/sections.py:389
+# squid/bot/submission/ui/build_edit.py:731, squid/bot/submission/ui/expandable_size.py:247, squid/bot/submission/ui/sections.py:414
 draft-editor-done = Done
 
 # squid/bot/submission/ui/sections.py:86
 draft-editor-door-size = Door size
 
-# squid/bot/submission/ui/drafts.py:631, squid/bot/submission/ui/editor.py:40, squid/bot/submission/ui/sections.py:228
+# squid/bot/submission/ui/drafts.py:631, squid/bot/submission/ui/editor.py:40, squid/bot/submission/ui/sections.py:236
 draft-editor-edit = Edit
 
 # squid/bot/submission/ui/drafts.py:747
@@ -3691,25 +3691,25 @@ draft-editor-main-schematic = Use as main schematic
 # squid/bot/submission/ui/drafts.py:811
 draft-editor-main-schematic-help = Choose which schematic to use for this build's preview and schematic tools. Select that file below, then choose Use as main schematic.
 
-# squid/bot/submission/ui/sections.py:480, squid/bot/submission/ui/sections.py:589, squid/bot/submission/ui/showcase_tags.py:130
+# squid/bot/submission/ui/sections.py:505, squid/bot/submission/ui/sections.py:614, squid/bot/submission/ui/showcase_tags.py:130
 draft-editor-no = No
 
-# squid/bot/submission/ui/sections.py:443, squid/bot/submission/ui/sections.py:467
+# squid/bot/submission/ui/sections.py:468, squid/bot/submission/ui/sections.py:492
 draft-editor-not-set = *Not set*
 
-# squid/bot/submission/ui/sections.py:256
+# squid/bot/submission/ui/sections.py:264
 draft-editor-nothing-chosen = *Nothing chosen yet.*
 
-# squid/bot/submission/ui/sections.py:606, squid/bot/submission/ui/sections.py:646
+# squid/bot/submission/ui/sections.py:631, squid/bot/submission/ui/sections.py:671
 draft-editor-one-per-line = One per line
 
 # squid/bot/submission/ui/drafts.py:697
 draft-editor-owner-submits = Ready. Only the draft's owner can submit it.
 
-# squid/bot/submission/ui/sections.py:313
+# squid/bot/submission/ui/sections.py:335
 draft-editor-picker-other-pages = Choices on other pages are kept.
 
-# squid/bot/submission/ui/sections.py:250
+# squid/bot/submission/ui/sections.py:258
 draft-editor-picker-required = **{ $label }** · Required
 
 # squid/bot/submission/ui/build_edit.py:547, squid/bot/submission/ui/drafts.py:663
@@ -3724,37 +3724,37 @@ draft-editor-preview-intro = **Preview** · This is the card others will see onc
 # squid/bot/submission/ui/drafts.py:1068
 draft-editor-preview-loading = Drawing the preview…
 
-# squid/bot/submission/ui/sections.py:750
+# squid/bot/submission/ui/sections.py:775
 draft-editor-problem-above-maximum = Too large
 
-# squid/bot/submission/ui/sections.py:748
+# squid/bot/submission/ui/sections.py:773
 draft-editor-problem-below-minimum = Too small
 
-# squid/bot/submission/ui/sections.py:744
+# squid/bot/submission/ui/sections.py:769
 draft-editor-problem-required = Required
 
-# squid/bot/submission/ui/sections.py:746
+# squid/bot/submission/ui/sections.py:771
 draft-editor-problem-required-value = Must be confirmed
 
-# squid/bot/submission/ui/sections.py:756
+# squid/bot/submission/ui/sections.py:781
 draft-editor-problem-too-few-items = Needs more entries
 
-# squid/bot/submission/ui/sections.py:754
+# squid/bot/submission/ui/sections.py:779
 draft-editor-problem-too-long = Too long
 
-# squid/bot/submission/ui/sections.py:758
+# squid/bot/submission/ui/sections.py:783
 draft-editor-problem-too-many-items = Too many entries
 
-# squid/bot/submission/ui/sections.py:752
+# squid/bot/submission/ui/sections.py:777
 draft-editor-problem-too-short = Too short
 
-# squid/bot/submission/ui/sections.py:766
+# squid/bot/submission/ui/sections.py:791
 draft-editor-problem-unknown-field = No longer part of the form
 
-# squid/bot/submission/ui/sections.py:764
+# squid/bot/submission/ui/sections.py:789
 draft-editor-problem-unknown-option = No longer available, choose again
 
-# squid/bot/submission/ui/sections.py:768
+# squid/bot/submission/ui/sections.py:793
 draft-editor-problem-wrong-type = Not a valid value, enter it again
 
 # squid/bot/submission/ui/drafts.py:699
@@ -3781,7 +3781,7 @@ draft-editor-replacement-failed = The replacement could not be added. Try again 
 # squid/bot/submission/ui/drafts.py:905
 draft-editor-replacement-label = New file
 
-# squid/bot/submission/ui/sections.py:441, squid/bot/submission/ui/sections.py:466
+# squid/bot/submission/ui/sections.py:466, squid/bot/submission/ui/sections.py:491
 draft-editor-required = ⚠️ *Required*
 
 # squid/bot/submission/ui/drafts.py:688
@@ -3791,16 +3791,16 @@ draft-editor-required-left =
        *[other] ⚠️ **{ NUMBER($missing) } required fields are empty.** Fill them in to submit.
     }
 
-# squid/bot/submission/ui/sections.py:420
+# squid/bot/submission/ui/sections.py:445
 draft-editor-section-empty = *Optional. Nothing added yet.*
 
 # squid/bot/submission/ui/sections.py:207
 draft-editor-section-gone = This section is no longer part of the form.
 
-# squid/bot/submission/ui/sections.py:685
+# squid/bot/submission/ui/sections.py:710
 draft-editor-size-format = Enter the size as width x height x depth, such as 5x7x4. Use ? for a value you don't know.
 
-# squid/bot/submission/ui/sections.py:707
+# squid/bot/submission/ui/sections.py:732
 draft-editor-size-help = Width x height x depth in blocks. Use ? for a value you don't know.
 
 # squid/bot/submission/ui/drafts.py:1117
@@ -3832,7 +3832,7 @@ draft-editor-status-waiting = ⏳ **Submitted. Waiting for your files to finish 
 # squid/bot/submission/ui/drafts.py:710
 draft-editor-submit = Submit draft
 
-# squid/bot/submission/ui/sections.py:760
+# squid/bot/submission/ui/sections.py:785
 draft-editor-tag-edition-conflict = Remove the incompatible tag or change the Minecraft edition.
 
 # squid/bot/submission/ui/drafts.py:1083
@@ -3859,7 +3859,7 @@ draft-editor-waiting-hint = This message updates when your files are ready.
 # squid/bot/submission/ui/drafts.py:667
 draft-editor-web = Continue draft on web
 
-# squid/bot/submission/ui/sections.py:480, squid/bot/submission/ui/sections.py:588, squid/bot/submission/ui/showcase_tags.py:129
+# squid/bot/submission/ui/sections.py:505, squid/bot/submission/ui/sections.py:613, squid/bot/submission/ui/showcase_tags.py:129
 draft-editor-yes = Yes
 
 # squid/bot/submission/ui/drafts.py:949
@@ -3928,13 +3928,16 @@ draft-inference-not-ready = The schematic is not ready for inference. Check its 
 # squid/bot/submission/ui/drafts.py:441
 draft-inference-review = Schematic suggestions filled empty answers. Review the dimensions, orientation, name, credits, and restrictions below.
 
-# squid/bot/submission/ui/sections.py:282
+# squid/bot/submission/ui/sections.py:304
 draft-options-empty = No matching choices. Clear the search to see all choices.
 
-# squid/bot/submission/ui/sections.py:270
+# squid/bot/submission/ui/sections.py:292
 draft-options-name = Name contains
 
-# squid/bot/submission/ui/sections.py:264
+# squid/bot/submission/ui/sections.py:281
+draft-options-remove-server = Remove server
+
+# squid/bot/submission/ui/sections.py:286
 draft-options-search = Search choices
 
 # squid/bot/edit_controller.py:270, squid/bot/edit_history.py:56
@@ -3952,10 +3955,10 @@ edit-history-uncertain = The saved result needs checking. Refresh before editing
 # squid/bot/edit_controller.py:234, squid/bot/edit_history.py:76
 edit-history-undo = Undo
 
-# squid/bot/submission/ui/sections.py:377
+# squid/bot/submission/ui/sections.py:402
 editor-detail-closed = Done. You can dismiss this message.
 
-# squid/bot/submission/ui/sections.py:379
+# squid/bot/submission/ui/sections.py:404
 editor-detail-locked = These answers can no longer be edited here.
 
 # squid/core/edits/domain.py:217
@@ -7601,7 +7604,7 @@ versions-none-recognized = No Minecraft versions are recognized yet.
 # squid/bot/version_tracking_cog.py:68
 versions-recognized-list-title = Recognized Minecraft versions
 
-# squid/core/versions/infrastructure/repository.py:93
+# squid/core/versions/infrastructure/repository.py:99
 versions-record-alias-edition-conflict = Move this release's record aliases before changing its edition.
 
 # squid/core/versions/errors.py:13

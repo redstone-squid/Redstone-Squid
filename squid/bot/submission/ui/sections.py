@@ -216,6 +216,14 @@ class SectionEditorScreen(sd.Screen[None]):
             if field.value_kind is ValueKind.COMPATIBILITY:
                 children.extend(CompatibilityEditor(ws).render())
             elif field.option_source is not None:
+                if (
+                    field.id == "tested_server"
+                    and not answers.get(field.id)
+                    and not any(
+                        ws.editions.allows(option.edition) for option in ws.option_sets.get(field.option_source, ())
+                    )
+                ):
+                    continue
                 children.extend(self._picker(field, answers.get(field.id), self.showcase_tags.get(field.id)))
             elif field.value_kind is ValueKind.CREDIT_LIST:
                 children.append(self.credits[field.id])
@@ -256,10 +264,24 @@ class SectionEditorScreen(sd.Screen[None]):
             lines.append(md_tr(t"draft-editor-nothing-chosen = *Nothing chosen yet.*"))
         elif chosen is None:
             lines.append(_value_text(self.workspace, field, value))
-        header = [
+        header: list[sd.ScreenNode] = [
             sl.paragraph(Text.join("\n", lines)).truncate(),
             *((chosen,) if chosen is not None and selected else ()),
         ]
+        if (
+            field.id == "tested_server"
+            and selected
+            and not any(
+                option.value in selected for option in self.workspace.option_sets.get("compatibility_servers", ())
+            )
+        ):
+            header.append(
+                sl.action_row(
+                    sl.action(
+                        tr(t"draft-options-remove-server = Remove server"), self._remove_server, key="remove_server"
+                    )
+                )
+            )
         search = sl.form_trigger(
             tr(t"draft-options-search = Search choices"),
             sl.forms.FormSpec[sd.Request](
@@ -338,6 +360,9 @@ class SectionEditorScreen(sd.Screen[None]):
             if editions.allows(option.edition) or option.value in selected
             if not query or query in option.label.casefold() or query in option.value.casefold()
         )
+
+    async def _remove_server(self, event: sd.PressEvent) -> None:
+        await self.workspace.save_values(event.transaction, {"tested_server": None})
 
     async def _search_options(self, field_id: str, event: sd.SubmitEvent) -> None:
         self.picker_queries = {**self.picker_queries, field_id: str(event.values.get("query") or "")}
