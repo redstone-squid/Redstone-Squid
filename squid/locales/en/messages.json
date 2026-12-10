@@ -6416,6 +6416,147 @@
       "squid/bot/submission/ui/build_edit.py:417"
     ]
   },
+  "build-edit-field-approximate": {
+    "fingerprint": "ed25baa3c92c5b6e80e248dbd96d4b0e0b25820a0005b1d9a8a6192228eae85c",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [
+      {
+        "name": "base",
+        "function": null,
+        "options": []
+      }
+    ],
+    "locations": [
+      "squid/bot/voting/rendering.py:129"
+    ]
+  },
+  "build-edit-field-closing": {
+    "fingerprint": "b4da31539119d74bfcd972dba32aef9a47e342c11fbc72b1c34941de9e502711",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/voting/rendering.py:138"
+    ]
+  },
+  "build-edit-field-credits": {
+    "fingerprint": "0f4ad3082a281be459ff730b3e9178f5ed4a05768ba9d416bb2c833537276ee8",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/voting/rendering.py:133"
+    ]
+  },
+  "build-edit-field-description": {
+    "fingerprint": "13adbe88f87271d591a6dc8d3d0081f08289f6ee6efeb11f8c75563e8fba97f9",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/voting/rendering.py:132"
+    ]
+  },
+  "build-edit-field-dimensions": {
+    "fingerprint": "a998566f2c1723be364e2d619dd89631d46964941e384bd565f47e417fcf8c96",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/voting/rendering.py:134"
+    ]
+  },
+  "build-edit-field-display-name": {
+    "fingerprint": "ce0b8c588e8030af6d71cba73b0b76d834dc31b1323b931aa59aabb581ab91a4",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/voting/rendering.py:131"
+    ]
+  },
+  "build-edit-field-door-dimensions": {
+    "fingerprint": "5e7f8ecb8b9444c6ee7b4aab2b74b9b3d6c50fdf20f28db9c76a77b5bb508ffd",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/voting/rendering.py:135"
+    ]
+  },
+  "build-edit-field-files": {
+    "fingerprint": "b8516c552998d7ffc6142c74fe0ff630c4593f0ca0ba3c1a8571a28d6986659e",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/voting/rendering.py:144"
+    ]
+  },
+  "build-edit-field-links": {
+    "fingerprint": "0181ec96f9de49cd88ba8fd914486569400c46c86444f67c141ce20ffcb7f1b1",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/voting/rendering.py:142"
+    ]
+  },
+  "build-edit-field-opening": {
+    "fingerprint": "dce50a2128c2a1eb39f5f72e0c8cf63ac50cadaddc11dcbe01c3860a1a79002b",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/voting/rendering.py:137"
+    ]
+  },
+  "build-edit-field-reported-volume": {
+    "fingerprint": "da153d4c210242f3b295fbf84a5d6b898435154324cd0ae2926b091fd9af3d11",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/voting/rendering.py:136"
+    ]
+  },
+  "build-edit-field-verified": {
+    "fingerprint": "744ad70ae51308a83a7d10f511b4e3db1a2e9a685884cd6c6941afe022d9aae3",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/voting/rendering.py:143"
+    ]
+  },
+  "build-edit-field-versions": {
+    "fingerprint": "ef2aedf4df1802540833b75bab940a818d303d5092654a04734f7dd2bb159a10",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/voting/rendering.py:141"
+    ]
+  },
+  "build-edit-field-visible-closing": {
+    "fingerprint": "bd580950b9ba8c6f09fcbd5ae4e57983371592ad88412fa5025be61798c5506b",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/voting/rendering.py:140"
+    ]
+  },
+  "build-edit-field-visible-opening": {
+    "fingerprint": "5d6d61c6f2fde193d4ec4b41c112ebc8809d61aea7cacf3c167f91321818053f",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/voting/rendering.py:139"
+    ]
+  },
   "build-edit-form-about": {
     "fingerprint": "10b73ee3f81599fb0ec9bd58457891ce7f57fa7f5c713ad9b8a21502af1fe4dc",
     "attributes": [],
@@ -6618,13 +6759,28 @@
       "squid/core/builds/form/manifest.py:425"
     ]
   },
+  "build-edit-volume": {
+    "fingerprint": "ee5ece9db158a4776f128a6dbbf54b8863c6c77b6b6560a6c479cd1ae20776e9",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [
+      {
+        "name": "value",
+        "function": null,
+        "options": []
+      }
+    ],
+    "locations": [
+      "squid/bot/voting/rendering.py:168"
+    ]
+  },
   "build-edit-vote-title": {
-    "fingerprint": "e72704f1a7d7fb81aa8b18c941de63a5fdacfdbee30f30da70a49a7d9a6a7656",
+    "fingerprint": "576378e3125cf4f6a017c12c94ce5cc4fe4d8a1294d3871ac7ec628a3c784d6e",
     "attributes": [],
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/posts/vote_renderer.py:109"
+      "squid/bot/voting/rendering.py:120"
     ]
   },
   "build-editor-build-deleted": {
@@ -7041,6 +7197,15 @@
     "locations": [
       "squid/bot/catalogue/browse.py:385",
       "squid/bot/catalogue/browse.py:387"
+    ]
+  },
+  "build-review-superseded": {
+    "fingerprint": "7be7c208755385cc2569667c89bc6a00ad945d94f0077f9f74f6a31dd3ab0ecc",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/posts/vote_renderer.py:109"
     ]
   },
   "build-schematic-missing": {

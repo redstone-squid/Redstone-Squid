@@ -1948,6 +1948,51 @@ build-duration-seconds = { NUMBER($seconds, maximumFractionDigits: 2) } s
 # squid/bot/submission/ui/build_edit.py:417
 build-edit-comment = Public edit comment (optional)
 
+# squid/bot/voting/rendering.py:129
+build-edit-field-approximate = { $base } is approximate
+
+# squid/bot/voting/rendering.py:138
+build-edit-field-closing = Closing time
+
+# squid/bot/voting/rendering.py:133
+build-edit-field-credits = Credits
+
+# squid/bot/voting/rendering.py:132
+build-edit-field-description = Description
+
+# squid/bot/voting/rendering.py:134
+build-edit-field-dimensions = Build dimensions
+
+# squid/bot/voting/rendering.py:131
+build-edit-field-display-name = Name
+
+# squid/bot/voting/rendering.py:135
+build-edit-field-door-dimensions = Door size
+
+# squid/bot/voting/rendering.py:144
+build-edit-field-files = Files
+
+# squid/bot/voting/rendering.py:142
+build-edit-field-links = Links
+
+# squid/bot/voting/rendering.py:137
+build-edit-field-opening = Opening time
+
+# squid/bot/voting/rendering.py:136
+build-edit-field-reported-volume = Volume
+
+# squid/bot/voting/rendering.py:143
+build-edit-field-verified = Details checked
+
+# squid/bot/voting/rendering.py:141
+build-edit-field-versions = Versions
+
+# squid/bot/voting/rendering.py:140
+build-edit-field-visible-closing = Visible closing time
+
+# squid/bot/voting/rendering.py:139
+build-edit-field-visible-opening = Visible opening time
+
 # squid/core/builds/form/manifest.py:491
 build-edit-form-about = About this build
 
@@ -2011,8 +2056,11 @@ build-edit-verify-details = I've verified all the build details
 # squid/core/builds/form/manifest.py:425
 build-edit-verify-details-help = Once this edit is applied, 🤖 will disappear from the title.
 
-# squid/bot/posts/vote_renderer.py:109
-build-edit-vote-title = Proposed build edit
+# squid/bot/voting/rendering.py:168
+build-edit-volume = { $value } blocks
+
+# squid/bot/voting/rendering.py:120
+build-edit-vote-title = Proposed edit
 
 # squid/bot/submission/ui/controls.py:34
 build-editor-build-deleted = That build no longer exists.
@@ -2139,6 +2187,9 @@ build-review-reject-title = Reject build #{ $build_id }?
 
 # squid/bot/catalogue/browse.py:385, squid/bot/catalogue/browse.py:387
 build-review-state-updated = Build review state updated.
+
+# squid/bot/posts/vote_renderer.py:109
+build-review-superseded = The build changed after this review started, so the vote was closed.
 
 # squid/bot/catalogue/schematics/tools.py:158
 build-schematic-missing = This build has no schematic attached.
