@@ -46,7 +46,7 @@ class ReviewedCredit:
     credit_id: UUID
     build_id: int
     catalogue_name: CatalogueName | None
-    author_name: str | None
+    given_name: str | None
     owner: HistoryActor | None
 
 

@@ -35,7 +35,7 @@ function build(
     id,
     revision: 1,
     catalogue_name: fixtureName(title),
-    author_name: null,
+    given_name: null,
     status: "approved",
     category: "Door",
     dimensions: { width: 9, height: 7, depth: 4 },
@@ -118,7 +118,7 @@ export function buildScenarios() {
 const holderOf = (build: PublicBuildSummary): RecordHolderSummary & PublicBuildMention => ({
   build_id: build.id,
   catalogue_name: build.catalogue_name,
-  author_name: build.author_name,
+  given_name: build.given_name,
   creators: build.creators,
   preview: build.preview,
 });
@@ -211,7 +211,7 @@ export function recordTableFixtures(): PublicRecordSummary[] {
 export function recordSeriesFixtures(): RecordSeries[] {
   const [copper, iris, extender] = buildFixtures().map((build) => ({
     ...holderOf(build),
-    author_name: build.author_name,
+    given_name: build.given_name,
   })) as [PublicBuildMention, PublicBuildMention, PublicBuildMention];
   const row = (
     id: number,

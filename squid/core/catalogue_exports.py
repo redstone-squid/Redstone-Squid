@@ -28,7 +28,7 @@ from squid.core.search.domain import SearchRequest, SearchScope
 BUILD_COLUMNS = {
     "id": "id",
     "catalogue_name": "json",
-    "author_name": "string?",
+    "given_name": "string?",
     "category": "string",
     "status": "string",
     "width": "integer?",
@@ -42,7 +42,7 @@ def build_row(build: PublicBuildSummary) -> dict[str, object]:
     return {
         "id": str(build.id),
         "catalogue_name": asdict(build.catalogue_name),
-        "author_name": build.author_name,
+        "given_name": build.given_name,
         "category": build.category,
         "status": build.status,
         "width": build.dimensions.width,

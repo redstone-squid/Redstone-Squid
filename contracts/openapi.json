@@ -47736,7 +47736,7 @@
           "catalogue_name": {
             "$ref": "#/components/schemas/CatalogueName"
           },
-          "author_name": {
+          "given_name": {
             "oneOf": [
               {
                 "type": "string"
@@ -48111,7 +48111,6 @@
         },
         "type": "object",
         "required": [
-          "author_name",
           "catalogue_name",
           "category",
           "closing_time",
@@ -48120,6 +48119,7 @@
           "description",
           "details",
           "dimensions",
+          "given_name",
           "id",
           "links",
           "media",
@@ -56650,7 +56650,7 @@
           "status": {
             "$ref": "#/components/schemas/PublicBuildStatus"
           },
-          "author_name": {
+          "given_name": {
             "oneOf": [
               {
                 "type": "string"
@@ -56663,8 +56663,8 @@
         },
         "type": "object",
         "required": [
-          "author_name",
           "catalogue_name",
+          "given_name",
           "id",
           "status"
         ],
@@ -58707,7 +58707,7 @@
               }
             ]
           },
-          "author_name": {
+          "given_name": {
             "oneOf": [
               {
                 "type": "string"
@@ -58739,10 +58739,10 @@
         },
         "type": "object",
         "required": [
-          "author_name",
           "build_id",
           "catalogue_name",
-          "deltas"
+          "deltas",
+          "given_name"
         ],
         "title": "PreviewHolder"
       },
@@ -59455,7 +59455,7 @@
           "catalogue_name": {
             "$ref": "#/components/schemas/CatalogueName"
           },
-          "author_name": {
+          "given_name": {
             "oneOf": [
               {
                 "type": "string"
@@ -59488,10 +59488,10 @@
         },
         "type": "object",
         "required": [
-          "author_name",
           "build_id",
           "catalogue_name",
           "creators",
+          "given_name",
           "preview"
         ],
         "title": "PublicBuildMention"
@@ -59638,7 +59638,7 @@
           "catalogue_name": {
             "$ref": "#/components/schemas/CatalogueName"
           },
-          "author_name": {
+          "given_name": {
             "oneOf": [
               {
                 "type": "string"
@@ -59804,13 +59804,13 @@
         },
         "type": "object",
         "required": [
-          "author_name",
           "catalogue_name",
           "category",
           "closing_time",
           "created_at",
           "creators",
           "dimensions",
+          "given_name",
           "id",
           "opening_time",
           "preview",
@@ -61502,7 +61502,7 @@
               }
             ]
           },
-          "author_name": {
+          "given_name": {
             "oneOf": [
               {
                 "type": "string"
@@ -62888,7 +62888,7 @@
               }
             ]
           },
-          "author_name": {
+          "given_name": {
             "oneOf": [
               {
                 "type": "string"
@@ -62911,10 +62911,10 @@
         },
         "type": "object",
         "required": [
-          "author_name",
           "build_id",
           "catalogue_name",
           "credit_id",
+          "given_name",
           "owner"
         ],
         "title": "ReviewedCredit"
@@ -68242,7 +68242,7 @@
           "catalogue_name": {
             "$ref": "#/components/schemas/CatalogueName"
           },
-          "author_name": {
+          "given_name": {
             "oneOf": [
               {
                 "type": "string"
@@ -68268,9 +68268,9 @@
         },
         "type": "object",
         "required": [
-          "author_name",
           "build_id",
           "catalogue_name",
+          "given_name",
           "roles"
         ],
         "title": "CreditedBuild"

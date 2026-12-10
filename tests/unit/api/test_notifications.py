@@ -245,7 +245,7 @@ async def test_inbox_items_carry_typed_payloads_links_and_the_unread_count() -> 
         "build": {
             "id": 9,
             "catalogue_name": asdict(catalogue_name("2x2 Piston Door")),
-            "author_name": None,
+            "given_name": None,
             "status": "unknown",
         },
         "records": [

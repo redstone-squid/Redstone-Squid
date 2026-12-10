@@ -1,8 +1,10 @@
 import pytest
 
 from squid.core.catalogue.domain import (
+    CatalogueName,
     DoorCategory,
     ExtenderCategory,
+    FormalHeading,
     RulesTitleFormatter,
     TitleDiagnosticCode,
     TitleSection,
@@ -219,3 +221,20 @@ def test_floor_hipster_replaces_door_orientation(restriction: TitleTerm, orienta
     )
 
     assert category.catalogue_name.formal.first_line == expected
+
+
+@pytest.mark.parametrize(
+    ("given", "expected"),
+    [
+        ("Thunderdoor", "Thunderdoor"),
+        ("  Piston door v2 ", "Piston door v2"),
+        ("3x3 piston door", None),
+        ("Flush door", None),
+        ("   ", None),
+        (None, None),
+    ],
+)
+def test_given_name_is_kept_only_when_it_adds_words(given: str | None, expected: str | None) -> None:
+    name = CatalogueName(FormalHeading("3x3 Flush Piston Door", None), "3x3 Flush Piston Door")
+
+    assert name.distinct(given) == expected

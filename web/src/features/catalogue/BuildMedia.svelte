@@ -14,7 +14,7 @@
    * own so the gallery's viewer and lightbox work.
    */
   type Props = {
-    build: Pick<BuildDetail, "media" | "catalogue_name" | "author_name" | "preview">;
+    build: Pick<BuildDetail, "media" | "catalogue_name" | "given_name" | "preview">;
     schematic?: { url: string; resourcePackUrl: string };
   };
   let { build, schematic }: Props = $props();

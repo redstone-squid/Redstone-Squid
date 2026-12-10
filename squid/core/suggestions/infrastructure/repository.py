@@ -100,7 +100,7 @@ class PostgresSuggestionRepository:
             SearchDocument.source_key,
             label.label("title"),
             SearchDocument.document_data["title_parts"].label("parts"),
-            SearchDocument.document_data["author_name"].as_string().label("subtitle"),
+            SearchDocument.document_data["given_name"].as_string().label("subtitle"),
             SearchDocument.status,
         ).where(SearchDocument.resource_kind == resource_kind)
         if statuses is not None:

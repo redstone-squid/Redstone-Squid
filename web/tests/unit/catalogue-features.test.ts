@@ -140,7 +140,7 @@ describe("catalogue", () => {
     if (!fastest || !smallest || !holder || !tied || !contender)
       throw new Error("The workbench needs two record and three build fixtures.");
     const { unmount } = render(RecordDetail, {
-      record: recordDetail(fastest, [{ ...holder, author_name: "Vault" }], {
+      record: recordDetail(fastest, [{ ...holder, given_name: "Vault" }], {
         tied_builds: [tied],
         contender_builds: [contender],
         gaps: [{ build_id: contender.id, field: "opening_visible" }],
@@ -734,7 +734,7 @@ describe("record showcase", () => {
   const holder = (build_id: number, title: string) => ({
     build_id,
     catalogue_name: name(title),
-    author_name: null,
+    given_name: null,
     creators: [],
     preview: null,
   });

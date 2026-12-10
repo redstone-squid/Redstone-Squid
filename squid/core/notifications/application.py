@@ -274,7 +274,7 @@ class NotificationService:
             build_ids = sorted({build_id for row in page.items if type(build_id := row.payload.get("build_id")) is int})
             builds = {
                 build.id: NotifiedBuild(
-                    build.id, build.catalogue_name, build.author_name, build.status, build.details_need_verification
+                    build.id, build.catalogue_name, build.given_name, build.status, build.details_need_verification
                 )
                 for build in (listed.summary for listed in await uow.build_queries.get_summaries(build_ids))
             }

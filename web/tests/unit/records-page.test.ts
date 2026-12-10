@@ -135,7 +135,7 @@ describe("records page", () => {
     const [record] = recordFixtures();
     const holder = record?.holders[0];
     if (!record || !holder) throw new Error("The workbench needs a held record fixture.");
-    const mention = { ...holder, author_name: holder.author_name ?? null };
+    const mention = { ...holder, given_name: holder.given_name ?? null };
     render(RecordCategoryTable, {
       categories: [
         {
@@ -483,7 +483,7 @@ describe("records page", () => {
     const [record] = recordFixtures();
     const holder = record?.holders[0];
     if (!holder) throw new Error("The workbench needs a held record fixture.");
-    const mention = { ...holder, author_name: holder.author_name ?? null };
+    const mention = { ...holder, given_name: holder.given_name ?? null };
     render(RecordSeriesList, {
       series: [series([sized(1, 2, [mention, { ...mention, build_id: 99 }]), sized(2, 3, [])])],
     });
@@ -513,7 +513,7 @@ describe("records page", () => {
   it("prioritizes only the first series card's thumbnail", () => {
     const holder = recordFixtures()[0]?.holders[0];
     if (!holder) throw new Error("The workbench needs a held record fixture.");
-    const mention = { ...holder, author_name: holder.author_name ?? null };
+    const mention = { ...holder, given_name: holder.given_name ?? null };
     render(RecordSeriesList, {
       series: [
         series([sized(1, 2, [mention, { ...mention, build_id: 99 }]), sized(2, 3, [mention])]),
@@ -536,7 +536,7 @@ describe("records page", () => {
     const [record] = recordFixtures();
     const holder = record?.holders[0];
     if (!holder) throw new Error("The workbench needs a held record fixture.");
-    const mention = { ...holder, author_name: holder.author_name ?? null };
+    const mention = { ...holder, given_name: holder.given_name ?? null };
     const frontier = {
       ...sized(1, 2, [mention]),
       criterion: "frontier" as const,

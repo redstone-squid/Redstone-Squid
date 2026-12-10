@@ -172,14 +172,14 @@ class NotifiedBuildDetail(BaseModel):
     id: int
     catalogue_name: CatalogueName | None
     status: PublicBuildStatus
-    author_name: str | None
+    given_name: str | None
 
     @classmethod
     def from_domain(cls, build: NotifiedBuild) -> NotifiedBuildDetail:
         return cls(
             id=build.id,
             catalogue_name=build.catalogue_name,
-            author_name=build.author_name,
+            given_name=build.given_name,
             status=build.status,
         )
 

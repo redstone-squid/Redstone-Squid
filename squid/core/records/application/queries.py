@@ -131,7 +131,7 @@ class PublicRecordQueryService:
         }:
             build_ids = tuple(dict.fromkeys(id for ids in remaining.values() for id in ids))
             previews = {
-                build.id: PatternExample(build.id, build.author_name or build.catalogue_name.inline, build.preview)
+                build.id: PatternExample(build.id, build.given_name or build.catalogue_name.inline, build.preview)
                 for build in await self._builds.get_public_summaries(build_ids, include_record_counts=False)
                 if build.preview is not None
             }

@@ -245,7 +245,7 @@ async def test_record_listing_serializes_holders_and_metrics_and_passes_filters(
         {
             "build_id": 42,
             "catalogue_name": asdict(catalogue_name("Fastest 2x3 door")),
-            "author_name": None,
+            "given_name": None,
             "creators": [{"name": "Alice", "account_id": None}],
             "preview": {
                 "kind": "render",
@@ -289,7 +289,7 @@ def _holder() -> PublicBuildSummary:
         id=42,
         revision=3,
         catalogue_name=catalogue_name("Fastest 2x3 door"),
-        author_name=None,
+        given_name=None,
         status=PublicBuildStatus.APPROVED,
         category=BuildCategory.DOOR,
         dimensions=PublicBuildDimensions(width=5, height=6, depth=None),
@@ -359,7 +359,7 @@ async def test_record_detail_serializes_the_application_read_model() -> None:
                 "id": 42,
                 "revision": 3,
                 "catalogue_name": asdict(catalogue_name("Fastest 2x3 door")),
-                "author_name": None,
+                "given_name": None,
                 "status": "approved",
                 "category": "Door",
                 "dimensions": {"width": 5, "height": 6, "depth": None},

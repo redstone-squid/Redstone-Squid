@@ -160,7 +160,7 @@ class PublicBuildMention:
 
     build_id: int
     catalogue_name: CatalogueName
-    author_name: str | None
+    given_name: str | None
     creators: tuple[PublicBuildCreator, ...]
     preview: PublicBuildPreview | None
     details_need_verification: bool = False
@@ -170,7 +170,7 @@ class PublicBuildMention:
         return cls(
             build.id,
             build.catalogue_name,
-            build.author_name,
+            build.given_name,
             build.creators,
             build.preview,
             build.details_need_verification,
@@ -197,7 +197,7 @@ class PublicBuildSummary:
     id: int
     revision: int
     catalogue_name: CatalogueName
-    author_name: str | None
+    given_name: str | None
     status: PublicBuildStatus
     category: BuildCategory
     dimensions: PublicBuildDimensions
@@ -238,11 +238,12 @@ class PublicBuildSummary:
             raise DataIntegrityError(msg)
         versions = tuple(build.versions if build.effective_version_names is None else build.effective_version_names)
         volume, approximate = build.catalogue_volume
+        name = build.catalogue_name
         return cls(
             id=build.id,
             revision=build.revision,
-            catalogue_name=build.catalogue_name,
-            author_name=build.display_name,
+            catalogue_name=name,
+            given_name=name.distinct(build.display_name),
             status=PublicBuildStatus.from_status(build.submission_status),
             details_need_verification=bool(build.ai_generated),
             category=build.category,

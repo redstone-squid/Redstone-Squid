@@ -69,7 +69,7 @@ class PostgresViewerRepository:
                 CreditedBuild(
                     identifier,
                     build.catalogue_name,
-                    build.author_name,
+                    build.given_name,
                     tuple(sorted(set(roles))),
                     build.status,
                     build.details_need_verification,

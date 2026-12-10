@@ -51,7 +51,7 @@ class MetricDelta:
 class PreviewHolder:
     build_id: int
     catalogue_name: CatalogueName | None
-    author_name: str | None
+    given_name: str | None
     deltas: tuple[MetricDelta, ...]
     status: PublicBuildStatus = PublicBuildStatus.UNKNOWN
     details_need_verification: bool | None = None
@@ -309,7 +309,7 @@ class RecordPreviews:
                     replace(
                         holder,
                         catalogue_name=build.catalogue_name,
-                        author_name=build.author_name,
+                        given_name=build.given_name,
                         status=build.status,
                         details_need_verification=build.details_need_verification,
                     )

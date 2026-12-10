@@ -787,11 +787,12 @@ class PostgresAccountRepository:
         def credit(key: str, build_id: int) -> ReviewedCredit:
             build = builds.get(build_id)
             owner = owners.get(uuid.UUID(key))
+            name = None if build is None else build.catalogue_name
             return ReviewedCredit(
                 uuid.UUID(key),
                 build_id,
-                None if build is None else build.catalogue_name,
-                None if build is None else build.display_name,
+                name,
+                None if build is None or name is None else name.distinct(build.display_name),
                 None if owner is None else people.get(owner),
             )
 

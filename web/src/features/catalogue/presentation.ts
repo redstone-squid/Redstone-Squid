@@ -51,7 +51,7 @@ export type BuildIdentity = {
   catalogue_name: CatalogueName;
   status?: PublicBuildStatus;
   details_need_verification?: boolean | null;
-  author_name?: string | null;
+  given_name?: string | null;
   preview: PublicBuildPreview | null;
   creators?: PublicBuildCreator[];
 };
@@ -65,7 +65,7 @@ export const holderBuild = (
 
 type NamedBuild = Pick<
   BuildIdentity,
-  "catalogue_name" | "author_name" | "status" | "details_need_verification"
+  "catalogue_name" | "given_name" | "status" | "details_need_verification"
 >;
 
 export function buildLabelParts(build: NamedBuild, formal = false) {
@@ -75,8 +75,8 @@ export function buildLabelParts(build: NamedBuild, formal = false) {
       ? m.buildReviewLabel({ status: buildStatusLabel(build.status), name })
       : name;
   const author =
-    !formal && build.author_name != null && build.author_name !== "" && build.author_name !== name
-      ? build.author_name
+    !formal && build.given_name != null && build.given_name !== "" && build.given_name !== name
+      ? build.given_name
       : "";
   return { title, author, needsVerification: build.details_need_verification === true };
 }

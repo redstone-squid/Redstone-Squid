@@ -1206,7 +1206,7 @@ def _has_or(expression: QueryExpression) -> bool:
 def _build_label(build: Build | ListedBuild) -> str:
     """A plain-text label for selection menus, which cannot show the title's Markdown."""
     if isinstance(build, ListedBuild):
-        shown, author = build.summary, build.summary.author_name
+        shown, author = build.summary, build.summary.given_name
     else:
         shown, author = build, build.display_name
     name = build_label(shown).resolve()

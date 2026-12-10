@@ -160,6 +160,17 @@ class CatalogueName:
             self.inline.removeprefix(term),
         )
 
+    def distinct(self, given_name: str | None) -> str | None:
+        """Return a creator's name for the build, or None when it only repeats words of this name.
+
+        A name such as "3x3 Piston Door" under the title "3x3 Flush Piston Door" tells readers
+        nothing new, so screens that lead with the given name fall back to the catalogue name.
+        """
+        if given_name is None or not (given_name := given_name.strip()):
+            return None
+        words = set(re.findall(r"\w+", f"{self.inline} {self.formal.first_line}".casefold()))
+        return None if set(re.findall(r"\w+", given_name.casefold())) <= words else given_name
+
 
 def criterion_term(criterion: str) -> str:
     """The term a record's criterion puts before its category's title, such as `Fastest Smallest`."""

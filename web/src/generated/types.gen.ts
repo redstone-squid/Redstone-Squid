@@ -305,7 +305,7 @@ export type BuildDetail = {
     id: number;
     revision: number;
     catalogue_name: CatalogueName;
-    author_name: string | null;
+    given_name: string | null;
     status: PublicBuildStatus;
     category: BuildCategory;
     dimensions: PublicBuildDimensions;
@@ -2727,7 +2727,7 @@ export type NotifiedBuildDetail = {
     id: number;
     catalogue_name: CatalogueName | null;
     status: PublicBuildStatus;
-    author_name: string | null;
+    given_name: string | null;
 };
 
 /**
@@ -3317,7 +3317,7 @@ export type PreviewGap = {
 export type PreviewHolder = {
     build_id: number;
     catalogue_name: CatalogueName | null;
-    author_name: string | null;
+    given_name: string | null;
     deltas: Array<MetricDelta>;
     status?: PublicBuildStatus;
     details_need_verification?: boolean | null;
@@ -3489,7 +3489,7 @@ export type PublicBuildDimensions = {
 export type PublicBuildMention = {
     build_id: number;
     catalogue_name: CatalogueName;
-    author_name: string | null;
+    given_name: string | null;
     creators: Array<PublicBuildCreator>;
     preview: PublicBuildPreview | null;
     details_need_verification?: boolean;
@@ -3531,7 +3531,7 @@ export type PublicBuildSummary = {
     id: number;
     revision: number;
     catalogue_name: CatalogueName;
-    author_name: string | null;
+    given_name: string | null;
     status: PublicBuildStatus;
     category: BuildCategory;
     dimensions: PublicBuildDimensions;
@@ -4009,7 +4009,7 @@ export type RecordHolderSummary = {
     catalogue_name: CatalogueName;
     creators: Array<PublicBuildCreator>;
     preview: PublicBuildPreview | null;
-    author_name?: string | null;
+    given_name?: string | null;
     status?: PublicBuildStatus;
     details_need_verification?: boolean;
 };
@@ -4396,7 +4396,7 @@ export type ReviewedCredit = {
     credit_id: string;
     build_id: number;
     catalogue_name: CatalogueName | null;
-    author_name: string | null;
+    given_name: string | null;
     owner: HistoryActor | null;
 };
 
@@ -5960,7 +5960,7 @@ export type ApiV1CreatorsCreditedBuild = {
 export type CoreSubmissionsApplicationReviewsCreditedBuild = {
     build_id: number;
     catalogue_name: CatalogueName;
-    author_name: string | null;
+    given_name: string | null;
     roles: Array<string>;
     status?: PublicBuildStatus;
     details_need_verification?: boolean;

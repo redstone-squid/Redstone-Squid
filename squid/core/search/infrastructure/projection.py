@@ -512,7 +512,7 @@ class SearchProjectionLoader:
             status=build.submission_status.name.lower(),
             document_data={
                 "build_id": build.id,
-                "author_name": build.display_name,
+                "given_name": build.display_name,
                 "ai_generated": bool(build.ai_generated),
                 "title_parts": title_parts,
                 "canonical_title": canonical_title,

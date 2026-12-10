@@ -137,7 +137,7 @@ function previewed(
           formal: { first_line: m.storyObserverlessIris(), second_line: null },
           inline: m.storyObserverlessIris(),
         },
-        author_name: null,
+        given_name: null,
         deltas: [],
       },
     ],
@@ -162,7 +162,7 @@ export function previewScenarios(): Record<"outcomes" | "missingFacts", RecordPr
                 formal: { first_line: m.storyObserverlessIris(), second_line: null },
                 inline: m.storyObserverlessIris(),
               },
-              author_name: null,
+              given_name: null,
               deltas: [
                 {
                   metric: "opening_time",
@@ -184,7 +184,7 @@ export function previewScenarios(): Record<"outcomes" | "missingFacts", RecordPr
             {
               build_id: 2,
               catalogue_name: null,
-              author_name: null,
+              given_name: null,
               deltas: [
                 { metric: "volume", unit: "blocks", candidate: 252, holder: 180, difference: 72 },
               ],

@@ -9,7 +9,7 @@
    * `thumbnail` is a small `square` or `wide` frame whose placeholder shows only its icon.
    */
   type Props = {
-    build: Pick<BuildIdentity, "catalogue_name" | "author_name" | "preview">;
+    build: Pick<BuildIdentity, "catalogue_name" | "given_name" | "preview">;
     priority?: boolean;
     fullSize?: boolean;
     /** Link the thumbnail when the surrounding component does not already link it. */

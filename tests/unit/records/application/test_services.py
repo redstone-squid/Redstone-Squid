@@ -330,7 +330,7 @@ def _public_build(build_id: int) -> PublicBuildSummary:
         id=build_id,
         revision=1,
         catalogue_name=catalogue_name(f"Build {build_id}"),
-        author_name=None,
+        given_name=None,
         status=PublicBuildStatus.APPROVED,
         category=BuildCategory.DOOR,
         dimensions=PublicBuildDimensions(width=2, height=3, depth=4),
@@ -718,7 +718,7 @@ async def test_pattern_examples_choose_the_newest_public_holder_with_a_preview()
     # 43 is no longer public and 42 has no image. 44 holds only the release-specific record.
     builds = FakePublicBuilds(
         (
-            replace(_public_build(41), author_name="The Gate", preview=preview),
+            replace(_public_build(41), given_name="The Gate", preview=preview),
             _public_build(42),
             replace(_public_build(44), preview=preview),
         )

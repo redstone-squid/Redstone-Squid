@@ -62,7 +62,7 @@ const builds = [
     id: 1,
     revision: 3,
     catalogue_name: fixtureName("Copper Bolt 5×5"),
-    author_name: "Copper Bolt",
+    given_name: "Copper Bolt",
     status: "approved",
     category: "Door",
     dimensions: { width: 9, height: 7, depth: 4 },
@@ -100,7 +100,7 @@ const builds = [
     id: 2,
     revision: 1,
     catalogue_name: fixtureName("Observerless Iris"),
-    author_name: null,
+    given_name: null,
     status: "approved",
     category: "Entrance",
     dimensions: { width: 12, height: 12, depth: 5 },
@@ -124,7 +124,7 @@ const builds = [
     id: 3,
     revision: 2,
     catalogue_name: fixtureName("Slim Piston Extender"),
-    author_name: null,
+    given_name: null,
     status: "approved",
     category: "Extender",
     dimensions: { width: 3, height: 5, depth: 8 },
@@ -271,7 +271,7 @@ const records = [
       {
         build_id: 1,
         catalogue_name: builds[0].catalogue_name,
-        author_name: builds[0].author_name,
+        given_name: builds[0].given_name,
         creators: builds[0].creators,
         preview: builds[0].preview,
       },
@@ -424,7 +424,7 @@ function showcasePage(url: URL): RecordCategoryPage {
   const holder = (build: (typeof builds)[number]) => ({
     build_id: build.id,
     catalogue_name: build.catalogue_name,
-    author_name: null,
+    given_name: null,
     creators: build.creators,
     preview: build.preview,
   });
@@ -470,7 +470,7 @@ function recordCategoryPage(url: URL): RecordCategoryPage {
     metrics: record.metrics ?? {},
     holders: record.holders.map((holder) => ({
       ...holder,
-      author_name: holder.author_name ?? null,
+      given_name: holder.given_name ?? null,
     })),
   });
   const extenderCategory = {
@@ -675,7 +675,7 @@ function inbox(request: Request): InboxNotificationDetail[] {
     id: 1,
     catalogue_name: fixtureName("Copper Bolt 5×5"),
     status: "approved" as const,
-    author_name: null,
+    given_name: null,
   };
   const items: InboxNotificationDetail[] = [
     {
@@ -1101,13 +1101,13 @@ async function routeRequest(request: Request): Promise<Response> {
         {
           build_id: 1,
           catalogue_name: fixtureName("Copper Bolt"),
-          author_name: null,
+          given_name: null,
           roles: ["creator"],
         },
         {
           build_id: 2,
           catalogue_name: fixtureName("Seamless 3×3 piston door"),
-          author_name: null,
+          given_name: null,
           roles: ["designer", "layout"],
         },
       ],
@@ -1693,7 +1693,7 @@ function reviewQueueItem(request: Request, url: URL): Response | undefined {
               credit_id: "00000000-0000-4000-8000-000000000051",
               build_id: 1,
               catalogue_name: detail.catalogue_name,
-              author_name: null,
+              given_name: null,
               owner: null,
             },
           ],

@@ -31,7 +31,7 @@ export function notificationText({ payload }: InboxNotificationDetail): {
       return { title: m.notificationsBuildDenied(), description: buildText(payload.build) };
     }
     case "creator_build_confirmed": {
-      const author = payload.build.author_name;
+      const author = payload.build.given_name;
       return {
         title:
           author == null || author === ""

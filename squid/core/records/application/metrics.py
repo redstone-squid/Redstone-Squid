@@ -90,7 +90,7 @@ class RecordHolderSummary:
     creators: tuple[PublicBuildCreator, ...]
     preview: PublicBuildPreview | None
 
-    author_name: str | None = None
+    given_name: str | None = None
     status: PublicBuildStatus = PublicBuildStatus.UNKNOWN
     details_need_verification: bool = False
 
@@ -101,7 +101,7 @@ class RecordHolderSummary:
             build.catalogue_name,
             build.creators,
             build.preview,
-            build.author_name,
+            build.given_name,
             build.status,
             build.details_need_verification,
         )

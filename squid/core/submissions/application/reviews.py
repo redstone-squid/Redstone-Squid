@@ -50,7 +50,7 @@ class SubmissionDetail:
 class CreditedBuild:
     build_id: int
     catalogue_name: CatalogueName
-    author_name: str | None
+    given_name: str | None
     roles: tuple[str, ...]
     status: PublicBuildStatus = PublicBuildStatus.UNKNOWN
     details_need_verification: bool = False

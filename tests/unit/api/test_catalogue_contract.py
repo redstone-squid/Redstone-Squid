@@ -126,7 +126,7 @@ def test_build_summary_exposes_catalogue_card_fields_and_stable_tag_keys() -> No
     summary = PublicBuildSummary.from_build(build)
 
     assert summary.details_need_verification
-    assert summary.author_name == "Vault prototype"
+    assert summary.given_name == "Vault prototype"
     assert summary.preview == PublicBuildPreview(kind="render", url="https://media.example/render.png")
     assert summary.version_spec == ">=1.21"
     assert summary.versions == ("Java 1.21.5",)

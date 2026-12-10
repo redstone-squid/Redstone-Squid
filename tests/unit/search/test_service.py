@@ -118,7 +118,7 @@ class OnePublicBuild:
                 id=7,
                 revision=1,
                 catalogue_name=catalogue_name("Current title"),
-                author_name=None,
+                given_name=None,
                 status=PublicBuildStatus.APPROVED,
                 details_need_verification=True,
                 category=BuildCategory.DOOR,

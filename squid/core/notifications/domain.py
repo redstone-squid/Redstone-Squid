@@ -123,7 +123,7 @@ class NotifiedBuild:
 
     id: int
     catalogue_name: CatalogueName | None = None
-    author_name: str | None = None
+    given_name: str | None = None
     status: PublicBuildStatus = PublicBuildStatus.UNKNOWN
     ai_generated: bool | None = None
 
@@ -133,7 +133,7 @@ class NotifiedBuild:
         name = cls(
             build.id,
             title.catalogue_name,
-            build.display_name,
+            title.catalogue_name.distinct(build.display_name),
             PublicBuildStatus.from_status(build.submission_status),
             bool(build.ai_generated),
         )

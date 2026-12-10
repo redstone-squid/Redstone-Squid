@@ -729,8 +729,8 @@ def _hit_label(hit: SearchHit) -> Text:
 
 def _result_label(hit: SearchHit, request: SearchRequest) -> str:
     title = _hit_label(hit).resolve()
-    if isinstance(hit, BuildSearchHit) and hit.author_name and hit.author_name != hit.catalogue_name.inline:
-        title = f"{title} · {hit.author_name}"
+    if isinstance(hit, BuildSearchHit) and hit.given_name:
+        title = f"{title} · {hit.given_name}"
     if isinstance(hit, BuildSearchHit) and request.group_by_build:
         # Tied holders can share the same heading; keep their picker labels distinct.
         if request.scope is SearchScope.RECORDS and hit.records:

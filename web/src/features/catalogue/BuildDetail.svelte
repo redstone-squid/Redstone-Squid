@@ -281,7 +281,7 @@
     <PageHeader description={subtitle ?? undefined} {notice}>
       {#snippet title()}<BuildLabel {build} formal />{/snippet}
       {#snippet meta()}
-        {#if build.author_name}<Text as="span" size="sm">{build.author_name}</Text>{/if}
+        {#if build.given_name}<Text as="span" size="sm">{build.given_name}</Text>{/if}
         <Text as="span" size="sm" tone="muted">{categoryLabel(build.category)}</Text>
         {#if build.records_held && build.records_held.length > 0 && !recordsSection}
           <Link href="#build-records"

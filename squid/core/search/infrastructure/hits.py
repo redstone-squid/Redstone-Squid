@@ -78,7 +78,7 @@ def document_hit(document: SearchDocument, score: float | None, *, holder_id: in
             edition="Bedrock" if data.get("edition") == "Bedrock" else "Java",
         )
     if document.resource_kind == "build":
-        author_name = data.get("author_name")
+        given_name = data.get("given_name")
         name = CatalogueName(
             FormalHeading(_string(data, "canonical_title", document.title), document.subtitle), document.title
         )
@@ -96,7 +96,7 @@ def document_hit(document: SearchDocument, score: float | None, *, holder_id: in
         return BuildSearchHit(
             source_id=document.source_key,
             catalogue_name=name,
-            author_name=author_name if isinstance(author_name, str) else None,
+            given_name=name.distinct(given_name if isinstance(given_name, str) else None),
             status=document.status or "unknown",
             ai_generated=data.get("ai_generated") is True,
             description=document.description,
