@@ -19,7 +19,7 @@ from squid.core.filters import MatchMode, SetMatchMode
 from squid.core.records.application.metrics import RecordHolderSummary, RecordMetric
 from squid.core.records.application.standings import RecordHolderPeriod, RecordStatus, TitleStanding
 from squid.core.records.domain import BuildKind, CandidateGap, RecordCriterion, RecordVersionShortcut
-from squid.core.records.domain.categories import ContenderSearch
+from squid.core.records.domain.categories import CategorySearch
 from squid.core.records.domain.frontier import FrontierResolution
 from squid.core.records.domain.models import RecordRelease
 from squid.core.records.domain.regions.openings import DoorWinningRegion
@@ -69,19 +69,6 @@ class ReleaseRun:
     metrics: Mapping[str, RecordMetric] = field(default_factory=dict)
     holders: tuple[PublicBuildMention, ...] = ()
     """Public holders, following `holder_build_ids`."""
-
-
-@dataclass(frozen=True, slots=True)
-class BuildCategoryLinks:
-    """The record category a build competes in with all its restrictions, in one edition.
-
-    `records` lists the category's titles in criterion order, whether or not the build holds
-    them, and is empty when no title was ever computed for it.
-    """
-
-    edition: Edition
-    contenders: ContenderSearch | None
-    records: tuple[RecordCriterionTab, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -528,7 +515,7 @@ class PublicRecordDetail:
     viewer: RecordViewer | None = None
     range_query_id: int | None = None
     opening_regions: OpeningRegions | None = None
-    contenders: ContenderSearch | None = None
+    contenders: CategorySearch | None = None
 
     @property
     def holder_build_ids(self) -> tuple[int, ...]:

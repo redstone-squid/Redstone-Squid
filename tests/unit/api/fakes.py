@@ -84,7 +84,6 @@ from squid.core.records.application.metrics import PatternExample
 from squid.core.records.application.preview import RecordPreviews
 from squid.core.records.application.read_models import (
     ALL_RECORDS,
-    BuildCategoryLinks,
     PublicRecordDetail,
     PublicRecordSummary,
     RecordListFilters,
@@ -92,6 +91,7 @@ from squid.core.records.application.read_models import (
 )
 from squid.core.records.domain import BuildKind
 from squid.core.records.domain.build_records import BuildRecords
+from squid.core.records.domain.categories import CategorySearch
 from squid.core.reports.application import CatalogueReports
 from squid.core.schematics.application import SchematicService
 from squid.core.schematics.application.attachments import AttachmentListSort, PublicSchematicDownload, StoredSchematic
@@ -595,7 +595,7 @@ class MockPublicRecords(PublicRecordQueryService):
         return BuildRecords()
 
     @override
-    async def build_categories(self, build_id: int) -> tuple[BuildCategoryLinks, ...]:
+    async def build_categories(self, build_id: int) -> tuple[CategorySearch, ...]:
         return ()
 
     @override

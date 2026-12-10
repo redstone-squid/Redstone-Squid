@@ -132,9 +132,6 @@ class FakeRuns:
     async def list_title_criteria(self, title_id: int) -> tuple[RecordCriterionTab, ...]:
         return ()
 
-    async def list_category_titles(self, identity: CategoryIdentity) -> tuple[RecordCriterionTab, ...]:
-        return ()
-
     async def tag_slugs(self, tag_ids: Collection[int]) -> Mapping[int, str]:
         return {}
 

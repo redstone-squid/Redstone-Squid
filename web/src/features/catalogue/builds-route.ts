@@ -1,9 +1,4 @@
-import type {
-  BuildCategory,
-  BuildKind,
-  BuildListSort,
-  ContenderSearch,
-} from "@/generated/types.gen";
+import type { BuildCategory, BuildKind, BuildListSort } from "@/generated/types.gen";
 import { integer, oneOf } from "@/navigation/query";
 import { defineRoute } from "@/navigation/route";
 import { openingSearchClauses } from "./door-opening";
@@ -52,28 +47,7 @@ const CATEGORIES = {
 const KINDS = Object.fromEntries(
   Object.entries(CATEGORIES).map(([kind, category]) => [category, kind]),
 ) as Partial<Record<BuildCategory, BuildKind>>;
-
-/**
- * The builds listing for a record category's contenders, with each dimension as a filter the
- * visitor can remove.
- */
-export function contendersHref(search: ContenderSearch): string {
-  return buildsRoute.href({
-    query: {
-      kind: KINDS[search.category],
-      opening: search.opening ?? undefined,
-      door_type: search.door_orientation ?? undefined,
-      direction: search.extender_direction ?? undefined,
-      length_min: search.length ?? undefined,
-      length_max: search.length ?? undefined,
-      pattern: search.pattern_slug,
-      pattern_match: search.pattern_match === "any" ? undefined : search.pattern_match,
-      restriction: search.restriction_slug,
-      edition: search.edition,
-      version: search.version_id ?? undefined,
-    },
-  });
-}
+export const buildKind = (category: BuildCategory): BuildKind | undefined => KINDS[category];
 
 /** The listing named by the query: every build, newest first, for missing or unknown values. */
 export function readBuildsState(params: URLSearchParams): BuildsState {

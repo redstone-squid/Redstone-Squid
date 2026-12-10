@@ -352,18 +352,6 @@ async def title_criteria(session: AsyncSession, title_id: int) -> tuple[RecordCr
     return await _criterion_tabs(session, titles)
 
 
-async def category_titles(session: AsyncSession, identity: CategoryIdentity) -> tuple[RecordCriterionTab, ...]:
-    """Return every title of the category, in criterion order; none for a category never computed."""
-    titles = (
-        await session.scalars(
-            select(TimelineTitle)
-            .join(RecordCategory, RecordCategory.id == TimelineTitle.category_id)
-            .where(RecordCategory.stores(identity))
-        )
-    ).all()
-    return await _criterion_tabs(session, titles)
-
-
 async def _criterion_tabs(session: AsyncSession, titles: Sequence[TimelineTitle]) -> tuple[RecordCriterionTab, ...]:
     names = _names(await title_definitions(session, [each.id for each in titles]))
     order = list(RecordCriterion)

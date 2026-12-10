@@ -20,7 +20,6 @@ from squid.core.records.application.ports import (
 )
 from squid.core.records.application.read_models import (
     ALL_RECORDS,
-    BuildCategoryLinks,
     OpeningRegions,
     PublicRecordDetail,
     PublicRecordSummary,
@@ -39,7 +38,7 @@ from squid.core.records.domain import (
     RecordVersionShortcut,
 )
 from squid.core.records.domain.build_records import BuildRecords
-from squid.core.records.domain.categories import CategoryIdentity, ContenderSearch
+from squid.core.records.domain.categories import CategoryIdentity, CategorySearch
 from squid.core.records.domain.regions.openings import DoorWinningRegion
 from squid.core.unit_of_work import UnitOfWorkFactory
 from squid.core.versions.domain import Edition
@@ -71,22 +70,22 @@ class PublicRecordQueryService:
             titles = await uow.record_queries.build_titles((build_id,))
         return titles.get(build_id, BuildRecords())
 
-    async def build_categories(self, build_id: int) -> tuple[BuildCategoryLinks, ...]:
+    async def build_categories(self, build_id: int) -> tuple[CategorySearch, ...]:
         """The category the build competes in with all its restrictions, once per edition it has.
 
-        Builds kept out of records and door families, which compete at many sizes, have none.
+        Builds kept out of records, door families, which compete at many sizes, and categories
+        the listings cannot express have none.
         """
         async with self._uow_factory() as uow:
             candidate = await uow.record_candidates.get(build_id)
             if candidate is None or candidate.parameterization is not None:
                 return ()
-            links = []
+            searches = []
             for edition in sorted(candidate.editions):
                 scoped = candidate.for_edition(edition)
-                identity = category_identity(scoped, edition, scoped.restrictions)
-                records = await uow.record_queries.list_category_titles(identity)
-                links.append(BuildCategoryLinks(edition, await _contenders(uow, identity), records))
-        return tuple(links)
+                if search := await _category_search(uow, category_identity(scoped, edition, scoped.restrictions)):
+                    searches.append(search)
+        return tuple(searches)
 
     async def releases(self) -> tuple[RecordEditionReleases, ...]:
         async with self._uow_factory() as uow:
@@ -269,7 +268,7 @@ class PublicRecordQueryService:
                 return None
             runs = await uow.record_queries.list_release_runs(record_id) if current else ()
             criteria = await uow.record_queries.list_title_criteria(record_id)
-            contenders = await _contenders(uow, standing.category)
+            contenders = await _category_search(uow, standing.category)
             pending = await uow.record_queries.refresh_pending(standing.build_kind)
             ranges = await _RegisteredRanges.load(uow) if standing.build_kind is BuildKind.DOOR else _RegisteredRanges()
             regions: tuple[DoorWinningRegion, ...] = ()
@@ -328,9 +327,9 @@ class PublicRecordQueryService:
         )
 
 
-async def _contenders(uow: PublicRecordUnitOfWork, identity: CategoryIdentity) -> ContenderSearch | None:
+async def _category_search(uow: PublicRecordUnitOfWork, identity: CategoryIdentity) -> CategorySearch | None:
     slugs = await uow.record_queries.tag_slugs((*identity.shape.type_ids, *identity.restriction_ids))
-    return identity.contenders(slugs)
+    return identity.search(slugs)
 
 
 @dataclass(frozen=True, slots=True)

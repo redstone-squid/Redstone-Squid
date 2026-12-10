@@ -27,8 +27,8 @@ from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.history import BuildLastEdit, HistoryActor
 from squid.core.builds.models import Build, Door, Entrance, Extender
 from squid.core.media.application.build_media import PublishedMediaItem
-from squid.core.records.application.read_models import BuildCategoryLinks
 from squid.core.records.domain.build_records import BuildRecords, BuildTitle
+from squid.core.records.domain.categories import CategorySearch
 
 
 class BuildStatusFilter(StrEnum):
@@ -296,7 +296,7 @@ class BuildDetail(PublicBuildSummary):
     records_held: tuple[BuildTitle, ...] = ()
     records_former: tuple[BuildTitle, ...] = ()
     records_tied: tuple[BuildTitle, ...] = ()
-    record_categories: tuple[BuildCategoryLinks, ...] = ()
+    record_categories: tuple[CategorySearch, ...] = ()
     """The record category the build competes in with all its restrictions, per edition."""
     submitted_at: datetime | None
     schematics: BuildSchematicOverview | None = None

@@ -1,6 +1,6 @@
 import type {
   BuildKind,
-  ContenderSearch,
+  CategorySearch,
   RecordCategorySort,
   RecordCriterion,
   RecordEditionReleases,
@@ -116,7 +116,7 @@ export const EXTENDER_DIRECTIONS = [
   "Horizontal",
   "Upward",
   "Downward",
-] as const satisfies readonly NonNullable<ContenderSearch["extender_direction"]>[];
+] as const satisfies readonly NonNullable<CategorySearch["extender_direction"]>[];
 type ExtenderDirection = (typeof EXTENDER_DIRECTIONS)[number];
 
 const SORTS = ["catalogue", "recently_changed"] as const satisfies readonly RecordCategorySort[];

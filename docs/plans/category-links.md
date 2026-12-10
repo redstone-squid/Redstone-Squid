@@ -1,7 +1,7 @@
 # Category links on build and record pages
 
 Build and record pages link to the builds that compete in the same record category, and build
-pages also link to the published records for it. The build kind and the record kind and
+pages also link to its records. The build kind and the record kind and
 criterion are plain header text; navigation lives in `RelatedLinks` below the header.
 
 ## What "this category" means
@@ -32,12 +32,12 @@ cannot be expressed drops the link rather than pointing at a different set.
 
 ## API and web
 
-Build and record detail responses carry the resolved filters. Build details also carry the
-published record destinations for the category: one per edition the build has, all-time scope,
-criteria in catalogue order. No new endpoint.
+Build and record detail responses carry the resolved filters as a `CategorySearch`, on build
+pages one per edition the build has. No new endpoint.
 
-Links: **Builds in this category**; on build pages a link per published criterion, labelled by
-edition only when the build has several. `RelatedLinks` counts become optional.
+Links: **Builds in this category**, and on build pages **Records in this category**: the records
+grid at all-time scope with exact patterns and restrictions, so every criterion of that one
+category sits in one row. Labels name the edition only when the build has several.
 
 ## Acceptance
 

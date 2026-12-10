@@ -11349,42 +11349,30 @@ export function buildRecords(locale: Locale = getLocale()): string {
   }
 }
 
-/** { $criterion } record */
-export function buildCategoryRecord(
-  args: { criterion: string | number },
-  locale: Locale = getLocale(),
-): string {
+/** Records in this category */
+export function buildCategoryRecords(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return formatValue(locale, args.criterion) + " record";
+      return "Records in this category";
     case "zh-CN":
-      return formatValue(locale, args.criterion) + "纪录";
+      return "此类别的纪录";
     case "en-XA":
-      return "[" + formatValue(locale, args.criterion) + " ŕéçöŕđ" + "···]";
+      return "[" + "Ŕéçöŕđš îñ ţĥîš çåţéĝöŕý" + "··········]";
   }
 }
 
-/** { $edition } { $criterion } record */
-export function buildCategoryRecordInEdition(
-  args: { criterion: string | number; edition: string | number },
+/** { $edition } records in this category */
+export function buildCategoryRecordsInEdition(
+  args: { edition: string | number },
   locale: Locale = getLocale(),
 ): string {
   switch (locale) {
     case "en":
-      return (
-        formatValue(locale, args.edition) + " " + formatValue(locale, args.criterion) + " record"
-      );
+      return formatValue(locale, args.edition) + " records in this category";
     case "zh-CN":
-      return formatValue(locale, args.edition) + formatValue(locale, args.criterion) + "纪录";
+      return formatValue(locale, args.edition) + "中此类别的纪录";
     case "en-XA":
-      return (
-        "[" +
-        formatValue(locale, args.edition) +
-        " " +
-        formatValue(locale, args.criterion) +
-        " ŕéçöŕđ" +
-        "····]"
-      );
+      return "[" + formatValue(locale, args.edition) + " ŕéçöŕđš îñ ţĥîš çåţéĝöŕý" + "··········]";
   }
 }
 

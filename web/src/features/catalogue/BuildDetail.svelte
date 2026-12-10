@@ -18,7 +18,7 @@
   import { timeUnit } from "@/locales/durations";
   import { formatList } from "@/locales/format";
   import * as m from "@/locales/messages.gen";
-  import { creditRoleLabel, recordCriterionLabel, recordFactLabel } from "@/locales/vocabulary.gen";
+  import { creditRoleLabel, recordFactLabel } from "@/locales/vocabulary.gen";
   import Button from "@/ui/actions/Button.svelte";
   import DiscordLogo from "@/ui/content/DiscordLogo.svelte";
   import Link from "@/ui/content/Link.svelte";
@@ -27,8 +27,7 @@
   import List from "@/ui/data/List.svelte";
   import ListItem from "@/ui/data/ListItem.svelte";
   import StatGroup from "@/ui/data/StatGroup.svelte";
-  import { contendersHref } from "./builds-route";
-  import { CRITERION_COLUMNS } from "./records-route";
+  import { categoryRecordsHref, contendersHref } from "./category-links";
   import Chip from "@/ui/feedback/Chip.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import Menu from "@/ui/overlays/Menu.svelte";
@@ -48,7 +47,6 @@
     galleryItem,
     measurement,
     openingFormula,
-    recordHref,
     timing,
   } from "./presentation";
 
@@ -86,38 +84,28 @@
     records: recordsSection,
     children,
   }: Props = $props();
-  // The category the build competes in, per edition: its contenders, then its records in
-  // column order, held or not. Editions are named only when the build has more than one.
+  // The category the build competes in, per edition: its contenders, then its records.
+  // Editions are named only when the build has more than one.
   const categoryLinks = $derived.by(() => {
     const categories = build.record_categories ?? [];
     const named = categories.length > 1;
-    return categories.flatMap(({ edition, contenders, records = [] }) => [
-      ...(contenders
-        ? [
-            {
-              label: named
-                ? m.catalogueCategoryBuildsInEdition({ edition: editionLabel(edition) })
-                : m.catalogueCategoryBuilds(),
-              href: contendersHref(contenders),
-              icon: Blocks,
-            },
-          ]
-        : []),
-      ...records
-        .toSorted(
-          (a, b) => CRITERION_COLUMNS.indexOf(a.criterion) - CRITERION_COLUMNS.indexOf(b.criterion),
-        )
-        .map((record) => {
-          const criterion = recordCriterionLabel(record.criterion);
-          return {
-            label: named
-              ? m.buildCategoryRecordInEdition({ edition: editionLabel(edition), criterion })
-              : m.buildCategoryRecord({ criterion }),
-            href: recordHref({ ...record, edition }),
-            icon: Trophy,
-          };
-        }),
-    ]);
+    return categories.flatMap((search) => {
+      const edition = editionLabel(search.edition);
+      return [
+        {
+          label: named
+            ? m.catalogueCategoryBuildsInEdition({ edition })
+            : m.catalogueCategoryBuilds(),
+          href: contendersHref(search),
+          icon: Blocks,
+        },
+        {
+          label: named ? m.buildCategoryRecordsInEdition({ edition }) : m.buildCategoryRecords(),
+          href: categoryRecordsHref(search),
+          icon: Trophy,
+        },
+      ];
+    });
   });
   // A creator's name heads the page, so the catalogue name moves to the description.
   const subtitle = $derived(

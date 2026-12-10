@@ -1801,7 +1801,7 @@ export function storyDefaultTone(locale: Locale = getLocale()): string {
 }
 
 export {
-  buildCategoryRecord,
+  buildCategoryRecords,
   catalogueCategoryBuilds,
   catalogueCategoryLinks,
   navAbout,

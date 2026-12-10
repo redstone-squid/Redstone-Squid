@@ -1619,8 +1619,8 @@ build-component-restrictions = Component restrictions
 build-miscellaneous-restrictions = Miscellaneous restrictions
 build-category-other = Other
 build-records = Records held
-build-category-record = { $criterion } record
-build-category-record-in-edition = { $edition } { $criterion } record
+build-category-records = Records in this category
+build-category-records-in-edition = { $edition } records in this category
 build-record-count = { $count ->
     [one] 1 record
    *[other] { $count } records

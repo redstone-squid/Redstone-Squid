@@ -49,11 +49,12 @@ class ExtenderShape:
 
 
 @dataclass(frozen=True, slots=True)
-class ContenderSearch:
-    """The `/v1/builds` query listing a category's contenders.
+class CategorySearch:
+    """The listing filters of one record category, for links to its builds and records.
 
-    Contenders carry exactly the category's patterns and at least its restrictions, so a
-    build with one more restriction is listed. `version_id` narrows to a release record's.
+    Its contenders carry exactly the category's patterns and at least its restrictions, so a
+    build with one more restriction is listed; its records have exactly both. `version_id`
+    narrows to a release record's.
     """
 
     category: BuildCategory
@@ -117,8 +118,8 @@ class CategoryIdentity:
             fields = (shape.length is not None, shape.length or 0, shape.orientation, shape.type_ids, shape.type_names)
         return (self.kind.value, self.edition, *fields, self.restriction_ids, self.restriction_values)
 
-    def contenders(self, slugs: Mapping[int, str]) -> ContenderSearch | None:
-        """The builds listing of this category's contenders, or None when the listing cannot say it.
+    def search(self, slugs: Mapping[int, str]) -> CategorySearch | None:
+        """The listing filters of this category, or None when the listings cannot say it.
 
         `slugs` gives tag IDs their current slugs. Legacy extender types, unknown lengths, sizes
         such as `variable` and value thresholds have no listing filter. Neither has "no
@@ -128,7 +129,7 @@ class CategoryIdentity:
         tag_ids = (*shape.type_ids, *self.restriction_ids)
         if self.restriction_values or not shape.type_ids or any(tag_id not in slugs for tag_id in tag_ids):
             return None
-        search = ContenderSearch(
+        search = CategorySearch(
             BuildCategory.EXTENDER,
             self.edition,
             pattern_slug=tuple(slugs[tag_id] for tag_id in shape.type_ids),

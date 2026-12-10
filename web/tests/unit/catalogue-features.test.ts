@@ -12,7 +12,6 @@ import {
   categoryLabel,
   recordDestination,
 } from "@/features/catalogue/presentation";
-import { recordCriterionLabel } from "@/locales/vocabulary.gen";
 import type { RecordCategorySummary } from "@/generated/types.gen";
 import * as m from "@/locales/messages.gen";
 import {
@@ -618,40 +617,22 @@ it("links a record without a holder to its release's contenders", () => {
 });
 
 describe("build category links", () => {
-  const category = (edition: "Java" | "Bedrock") => {
-    const [record] = recordFixtures();
-    if (!record) throw new Error("The workbench needs a record fixture.");
-    return {
-      edition,
-      contenders: {
-        category: "Door" as const,
-        edition,
-        opening: "3x3x1",
-        door_orientation: "Door" as const,
-        pattern_slug: ["regular"],
-        pattern_match: "exact" as const,
-        restriction_slug: ["no-slime"],
-      },
-      records: [
-        {
-          record_id: 9,
-          criterion: "fastest" as const,
-          catalogue_name: record.catalogue_name,
-        },
-        {
-          record_id: 8,
-          criterion: "smallest" as const,
-          catalogue_name: record.catalogue_name,
-        },
-      ],
-    };
-  };
+  const category = (edition: "Java" | "Bedrock") => ({
+    category: "Door" as const,
+    edition,
+    opening: "3x3x1",
+    door_orientation: "Door" as const,
+    pattern_slug: ["regular"],
+    pattern_match: "exact" as const,
+    restriction_slug: ["no-slime"],
+  });
   const links = () =>
     within(screen.getByRole("navigation", { name: m.catalogueCategoryLinks() })).getAllByRole(
       "link",
     );
 
-  it("links the kind nowhere and lists the category's builds, then its records in column order", () => {
+  // Contenders have at least the category's restrictions; its records have exactly them.
+  it("links the kind nowhere and lists the category's builds, then its records grid", () => {
     const { door } = buildDetailScenarios();
     render(BuildDetailPage, { build: { ...door, record_categories: [category("Java")] } });
 
@@ -659,19 +640,26 @@ describe("build category links", () => {
     expect(screen.queryByRole("link", { name: categoryLabel(door.category) })).toBeNull();
     expect(links().map((link) => link.textContent.trim())).toEqual([
       m.catalogueCategoryBuilds(),
-      m.buildCategoryRecord({ criterion: recordCriterionLabel("smallest") }),
-      m.buildCategoryRecord({ criterion: recordCriterionLabel("fastest") }),
+      m.buildCategoryRecords(),
     ]);
-    const search = new URL(links()[0]?.getAttribute("href") ?? "", "https://catalogue.test");
-    expect(search.pathname).toBe("/builds");
-    expect(Object.fromEntries(search.searchParams)).toEqual({
+    const [builds, records] = links().map(
+      (link) => new URL(link.getAttribute("href") ?? "", "https://catalogue.test"),
+    );
+    const filters = {
       kind: "door",
       opening: "3x3x1",
       door_type: "Door",
       pattern: "regular",
       pattern_match: "exact",
       restriction: "no-slime",
-      edition: "Java",
+    };
+    expect(builds?.pathname).toBe("/builds");
+    expect(Object.fromEntries(builds?.searchParams ?? [])).toEqual({ ...filters, edition: "Java" });
+    expect(records?.pathname).toBe("/records/java");
+    expect(Object.fromEntries(records?.searchParams ?? [])).toEqual({
+      ...filters,
+      restriction_match: "exact",
+      view: "grid",
     });
   });
 

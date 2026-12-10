@@ -132,7 +132,7 @@ async def test_contender_search_lists_each_category_membership(
         for category, members in memberships:
             identity = category.identity
             slugs = await uow.record_queries.tag_slugs((*identity.shape.type_ids, *identity.restriction_ids))
-            search = identity.contenders(slugs)
+            search = identity.search(slugs)
             assert search is not None, identity
             page = await uow.build_queries.list_page(
                 statuses=frozenset({BuildStatus.APPROVED}), filters=search.filters, page_size=50
@@ -160,14 +160,10 @@ async def test_contender_search_lists_each_category_membership(
     assert "short" not in await holders(replace(extenders, measurements=(("length", 6, None),)))
 
     service = PublicRecordQueryService(create_autospec(RecordBuildReader, instance=True), uow_factory=factory)
-    (links,) = await service.build_categories(ids["both"])
-    assert links.edition == "Java"
-    assert links.contenders is not None
-    assert links.contenders.opening == "3x3x1"
-    assert sorted(links.contenders.restriction_slug) == sorted((no_slime.slug, no_observers.slug))
-    assert links.records
+    (both,) = await service.build_categories(ids["both"])
+    assert (both.edition, both.opening) == ("Java", "3x3x1")
+    assert sorted(both.restriction_slug) == sorted((no_slime.slug, no_observers.slug))
     (plain,) = await service.build_categories(ids["plain"])
-    assert plain.contenders is not None
-    assert plain.contenders.restriction_slug == ()
+    assert plain.restriction_slug == ()
     assert await service.build_categories(ids["family"]) == ()
     assert await service.build_categories(ids["pending"]) == ()

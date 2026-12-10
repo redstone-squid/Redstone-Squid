@@ -47,7 +47,7 @@
     timingMethods,
     valueText,
   } from "./presentation";
-  import { contendersHref } from "./builds-route";
+  import { contendersHref } from "./category-links";
   import { CRITERION_COLUMNS } from "./records-route";
 
   /**
