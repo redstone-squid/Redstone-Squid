@@ -1,3 +1,4 @@
+import type { RecordCategoryChoices } from "@/generated/types.gen";
 import * as m from "@/locales/messages.gen";
 import { buildKindLabel, recordCriterionLabel, versionScopeLabel } from "@/locales/vocabulary.gen";
 import { expect, openNavigation, test } from "@tests/support/test";
@@ -285,6 +286,29 @@ test("applies a typed opening on Enter and shows why the API rejects one", async
   await expect(page.getByText("Check the search syntax and try again.")).toBeVisible();
   await expect(field).toHaveValue("3x3x3x3");
   await expect(page).toPassAxe();
+});
+
+test("focuses the option search when a searchable filter pill opens", async ({ page }) => {
+  await page.route("**/v1/records/choices?*", async (route) => {
+    const response = await route.fetch();
+    const choices = (await response.json()) as RecordCategoryChoices;
+    const patterns = Array.from({ length: 9 }, (_, index) => ({
+      value: `pattern-${index}`,
+      name: `Pattern ${index}`,
+    }));
+    await route.fulfill({ response, json: { ...choices, patterns } });
+  });
+  await page.goto("/records/java");
+  const pill = page.getByRole("button", { name: new RegExp(`^${m.recordsFilterPattern("en")}`) });
+  const search = page.getByPlaceholder(m.recordsFilterSearch("en"), { exact: true });
+  await expect(search).toHaveCount(1);
+
+  await pill.click();
+  await expect(search).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(pill).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(search).toBeFocused();
 });
 
 test("narrows records to any of the patterns picked in the pattern filter", async ({ page }) => {

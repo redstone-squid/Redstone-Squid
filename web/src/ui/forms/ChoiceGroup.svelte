@@ -31,8 +31,8 @@
     columns?: 2 | 3 | 4;
     required?: boolean;
     disabled?: boolean;
-    /** `label` names the search box; `empty` says that no option matches. */
-    search?: { label: string; empty: string };
+    /** `focusOnOpen` puts focus in the search box when its popover opens. */
+    search?: { label: string; empty: string; focusOnOpen?: boolean };
     onchange?: (value: string | string[]) => void;
     class?: string;
   };
@@ -166,8 +166,10 @@
     <div class={cn(boxClass, "mb-3 items-center gap-2 ps-3")}>
       <Search class="size-4 shrink-0 text-fg-muted" aria-hidden="true" />
       <!-- Unnamed, so the form never submits it. -->
+      <!-- svelte-ignore a11y_autofocus (Only enabled inside a popover opened by the visitor.) -->
       <input
         type="search"
+        autofocus={search?.focusOnOpen}
         bind:value={query}
         aria-label={search?.label}
         placeholder={search?.label}

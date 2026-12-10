@@ -147,7 +147,11 @@
     ),
   );
   const status = $derived(failed ? m.recordsFilterFailed() : m.recordsFilterLoading());
-  const search = (label: string) => ({ label, empty: m.recordsFilterNoChoices() });
+  const search = (label: string) => ({
+    label,
+    empty: m.recordsFilterNoChoices(),
+    focusOnOpen: true,
+  });
 
   const door = $derived(kind === "door");
   // Whether the other filters leave nothing to choose; never while the choices load.
