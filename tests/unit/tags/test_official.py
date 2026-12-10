@@ -17,7 +17,8 @@ def test_declarations_load() -> None:
 def test_glossary_definitions_link_to_their_rules_sections() -> None:
     rules = (Path(__file__).resolve().parents[3] / "docs/door-rules.md").read_text()
     for tag in OFFICIAL_TAGS:
-        assert tag.description
+        if tag.kind is not TagSemanticKind.RESTRICTION:
+            assert tag.description
         assert (tag.group is not None) == (tag.kind is TagSemanticKind.PATTERN)
         if tag.kind is not TagSemanticKind.SHOWCASE:
             assert tag.rules_anchor is not None

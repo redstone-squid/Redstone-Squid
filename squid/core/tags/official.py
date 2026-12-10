@@ -4,6 +4,9 @@ Edit this list to add, rename, rerank or retire an official tag. Retire a tag wi
 `archived=True` rather than deleting it, so builds and links that use it keep resolving. See
 `squid.core.tags.domain.official` for what each field means, and
 `squid.core.tags.infrastructure.official` for the sync and for exporting a database's tags.
+
+Restriction descriptions use the wording in `docs/door-rules.md`. Leave the description
+empty when the rules only name the restriction or the tier's criteria are missing.
 """
 
 from squid.core.tags.domain import PatternGroup, RecordOperator, TagSemanticKind
@@ -13,54 +16,65 @@ SEAMLESS = OfficialFamily(
     key="seamless",
     name="Seamless",
     description=(
-        "A seamless door hides its circuitry from the hallway. Each tier hides it at more moments, and a door that meets a tier meets every tier below it. Quart Seamless can't be combined with Glass, Hidden Sand or Hidden Lamp."
+        "Generally, a door is seamless if you can't tell if it's there inside the hallway. Specifically, seamless "
+        "doors must match the <type>'s hallway composition i.e. no circuitry is visible inside the hallway. The "
+        "operations/states this condition is followed determines the tier of seamless. NOTE: Certain SEAMLESS tiers "
+        "are not compatible with certain <type>, e.g. QUART SEAMLESS and GLASS / HIDDEN SAND / HIDDEN LAMP."
     ),
 )
 SYNC = OfficialFamily(
     key="sync",
     name="Sync",
     description=(
-        "A synchronous door is symmetrical, and its door blocks move in sections, such as by their distance from the nearest wall. Each tier asks more of how those sections move."
+        "A door is synchronous if it is symmetrical and follows one of the types below. Based on <type>, door blocks "
+        "are divided into block sections, e.g. based on their distance from the closest wall when closed."
     ),
 )
 TRAPDOOR = OfficialFamily(
     key="trapdoor",
     name="Trapdoor",
     description=(
-        "A trapdoor's closed door blocks lie level with the outer surface. Titles name it by orientation, as a floor, ceiling or wall trapdoor, rather than among the restrictions."
+        "The door blocks protrude 0 blocks in front of the circuitry, which must be at or behind the outer surface. "
+        "2 types of trapdoors: FLOOR // CEILING TRAPDOOR: A type of skydoor. WALL TRAPDOOR."
     ),
 )
 FLUSH = OfficialFamily(
     key="flush",
     name="Flush",
-    description=("A flush door's blocks protrude one block in front of its circuitry. Skydoors can't be Semi Flush."),
+    description=(
+        "The door blocks protrude 1 block in front of the circuitry, which must be at or behind the outer surface."
+    ),
 )
 DELUXE = OfficialFamily(
     key="deluxe",
     name="Deluxe",
     description=(
-        "A deluxe door's blocks protrude two blocks in front of its circuitry. Skydoors can't be Semi Deluxe."
+        "The door blocks protrude 2 blocks in front of the circuitry, which must be at or behind the outer surface."
     ),
 )
 HIPSTER = OfficialFamily(
     key="hipster",
     name="Hipster",
     description=(
-        "A hipster door keeps its circuitry beyond one surface of the hallway, the floor, ceiling or wall, whether open or closed. Each surface has a full and a semi tier, and every floor hipster door is also Semi Flush. Skydoors can't be Semi Floor or Semi Ceiling Hipster."
+        "Note: Every FLOOR HIPSTER is SEMI FLUSH. FULL FLOOR // CEILING // WALL HIPSTER: all the circuitry must "
+        "be behind floor // ceiling // wall level in both stable states."
     ),
 )
 EXPANDABLE = OfficialFamily(
     key="expandable",
     name="Expandable",
     description=(
-        "Repeating sets of layers makes an expandable door into one larger door, with only minor changes to its wiring. One input on the original wiring controls every layer."
+        "sets of additional layers can be repeated to expand the frame to create a single larger door simultaneously "
+        "with each other, with the original wiring needing only minor changes. All layers are controlled from one "
+        "input block, located on the original wiring."
     ),
 )
 TILEABLE = OfficialFamily(
     key="tileable",
     name="Tileable",
     description=(
-        "A tileable door repeats like an expandable one, but each repeated set of layers, a tile, is independent and has its own input."
+        "As EXPANDABLE, but the sets of repeated layers [or “tiles”] are independent of each other. All layers have "
+        "their own input device, which controls only its respective layer."
     ),
 )
 
@@ -609,8 +623,8 @@ OFFICIAL_TAGS = OfficialTags(
             record=RecordOperator.PRESENT,
             applies_to=("Door",),
             description=(
-                "The door meets Full Sync, uses its supreme layout if one exists, and makes the fewest "
-                "necessary door block movements."
+                "Is FULL SYNC. If the <type> has one, uses a supreme layout. Minimal opening/closing door block "
+                "motions. ignoring block teleportation."
             ),
             rules_anchor="/rules#2.1.5-animated-restrictions",
             is_a=("full_sync",),
@@ -627,7 +641,8 @@ OFFICIAL_TAGS = OfficialTags(
             record=RecordOperator.PRESENT,
             applies_to=("Door",),
             description=(
-                "Each block section moves in unison. The door has every possible symmetry or follows a named layout."
+                "is FULL SYMMETRICAL where possible or has a named layout. Every block in each block section "
+                "retracts/extends in unison."
             ),
             rules_anchor="/rules#2.1.5-animated-restrictions",
             is_a=("semi_sync",),
@@ -643,9 +658,7 @@ OFFICIAL_TAGS = OfficialTags(
             rank=5,
             record=RecordOperator.PRESENT,
             applies_to=("Door",),
-            description=(
-                "The last section of door blocks moves in unison, or the door blocks move symmetrically about an axis."
-            ),
+            description="Every block in the last block section retracts/extends in unison. OR is SYMMETRICAL",
             rules_anchor="/rules#2.1.5-animated-restrictions",
             aliases=("semi-sync", "semisync"),
             translations=(("zh-CN", "半同步"),),
@@ -658,7 +671,10 @@ OFFICIAL_TAGS = OfficialTags(
             rank=7,
             record=RecordOperator.PRESENT,
             applies_to=("Door",),
-            description="The visible door blocks move in the named spiral sequence for the opening.",
+            description=(
+                "A layout with a special name. for specific <types> and <door sizes>. These restrictions include: "
+                "SPIRAL, SHUTTER, SCISSOR."
+            ),
             rules_anchor="/rules#2.1.5-animated-restrictions",
             translations=(("zh-CN", "螺旋"),),
         ),
@@ -670,7 +686,10 @@ OFFICIAL_TAGS = OfficialTags(
             rank=8,
             record=RecordOperator.PRESENT,
             applies_to=("Door",),
-            description="The visible door blocks move in the named shutter sequence for the opening.",
+            description=(
+                "A layout with a special name. for specific <types> and <door sizes>. These restrictions include: "
+                "SPIRAL, SHUTTER, SCISSOR."
+            ),
             rules_anchor="/rules#2.1.5-animated-restrictions",
             translations=(("zh-CN", "百叶窗"),),
         ),
@@ -682,7 +701,7 @@ OFFICIAL_TAGS = OfficialTags(
             rank=2,
             record=RecordOperator.PRESENT,
             applies_to=("Door", "Entrance", "Extender", "Other", "Utility"),
-            description="The build uses no slime blocks.",
+            description="the use of slime blocks is not permitted.",
             rules_anchor="/rules#2.1.6-component-restrictions",
             opposite=("Slime Allowed",),
             aliases=(
@@ -706,7 +725,6 @@ OFFICIAL_TAGS = OfficialTags(
             rank=3,
             record=RecordOperator.PRESENT,
             applies_to=("Door", "Entrance", "Extender", "Other", "Utility"),
-            description="The build uses no honey blocks.",
             rules_anchor="/rules#2.1.6-component-restrictions",
             aliases=(
                 "Honey Blockless",
@@ -726,7 +744,6 @@ OFFICIAL_TAGS = OfficialTags(
             rank=4,
             record=RecordOperator.PRESENT,
             applies_to=("Door", "Entrance", "Extender", "Other", "Utility"),
-            description="The build uses no gravity blocks.",
             rules_anchor="/rules#2.1.6-component-restrictions",
             aliases=("Gravity Blockless", "Gravityblockless", "No Falling Blocks", "no sand", "sand-less", "sandless"),
             translations=(("zh-CN", "无重力方块"),),
@@ -739,7 +756,7 @@ OFFICIAL_TAGS = OfficialTags(
             rank=5,
             record=RecordOperator.PRESENT,
             applies_to=("Door", "Entrance", "Extender", "Other", "Utility"),
-            description="The build uses no sticky surfaces, including sticky pistons, slime blocks and honey blocks.",
+            description="No sticky surfaces including sticky pistons, slime blocks and honey blocks.",
             rules_anchor="/rules#2.1.6-component-restrictions",
             aliases=(
                 "sticky piston-less",
@@ -759,8 +776,8 @@ OFFICIAL_TAGS = OfficialTags(
             record=RecordOperator.PRESENT,
             applies_to=("Door", "Entrance", "Extender", "Other", "Utility"),
             description=(
-                "The build uses slime blocks and works with any combination of air, quartz-like, slime, "
-                "honey and immovable blocks around it."
+                "The build uses slime blocks and still works with any combination of air, quartz-like blocks, "
+                "slime blocks, honey blocks, and immovable blocks surrounding it."
             ),
             rules_anchor="/rules#2.1.6-component-restrictions",
             translations=(("zh-CN", "内含黏液块"),),
@@ -774,8 +791,8 @@ OFFICIAL_TAGS = OfficialTags(
             record=RecordOperator.PRESENT,
             applies_to=("Door", "Entrance", "Extender", "Other", "Utility"),
             description=(
-                "The build uses honey blocks and works with any combination of air, quartz-like, slime, "
-                "honey and immovable blocks around it."
+                "The build uses honey blocks and still works with any combination of air, quartz-like blocks, "
+                "slime blocks, honey blocks, and immovable blocks surrounding it."
             ),
             rules_anchor="/rules#2.1.6-component-restrictions",
             translations=(("zh-CN", "内含蜂蜜块"),),
@@ -788,7 +805,7 @@ OFFICIAL_TAGS = OfficialTags(
             rank=8,
             record=RecordOperator.PRESENT,
             applies_to=("Door", "Entrance", "Extender", "Other", "Utility"),
-            description="The build uses slime blocks only outside the hallway.",
+            description="These blocks do not appear inside the hallway.",
             rules_anchor="/rules#2.1.6-component-restrictions",
             translations=(("zh-CN", "仅布线用黏液块"),),
         ),
@@ -800,7 +817,7 @@ OFFICIAL_TAGS = OfficialTags(
             rank=9,
             record=RecordOperator.PRESENT,
             applies_to=("Door", "Entrance", "Extender", "Other", "Utility"),
-            description="The build uses honey blocks only outside the hallway.",
+            description="These blocks do not appear inside the hallway.",
             rules_anchor="/rules#2.1.6-component-restrictions",
             translations=(("zh-CN", "仅布线用蜂蜜块"),),
         ),
@@ -812,7 +829,7 @@ OFFICIAL_TAGS = OfficialTags(
             rank=10,
             record=RecordOperator.PRESENT,
             applies_to=("Door", "Entrance", "Extender", "Other", "Utility"),
-            description="The build uses gravity blocks only outside the hallway.",
+            description="These blocks do not appear inside the hallway.",
             rules_anchor="/rules#2.1.6-component-restrictions",
             translations=(("zh-CN", "仅布线用重力方块"),),
         ),
@@ -824,7 +841,7 @@ OFFICIAL_TAGS = OfficialTags(
             rank=11,
             record=RecordOperator.PRESENT,
             applies_to=("Door", "Entrance", "Extender", "Other", "Utility"),
-            description="The build uses no observers.",
+            description="the use of observers is not permitted.",
             rules_anchor="/rules#2.1.6-component-restrictions",
             aliases=(
                 "no observer",
@@ -846,7 +863,6 @@ OFFICIAL_TAGS = OfficialTags(
             rank=13,
             record=RecordOperator.PRESENT,
             applies_to=("Door", "Entrance", "Extender", "Other", "Utility"),
-            description="The build uses no note blocks.",
             rules_anchor="/rules#2.1.6-component-restrictions",
             aliases=(
                 "no note block",
@@ -866,7 +882,7 @@ OFFICIAL_TAGS = OfficialTags(
             rank=14,
             record=RecordOperator.PRESENT,
             applies_to=("Door", "Entrance", "Extender", "Other", "Utility"),
-            description="No clock runs continuously while the door is fully open or fully closed.",
+            description="no use of clocks that are running permanently when the door is in the closed/open state.",
             rules_anchor="/rules#2.1.6-component-restrictions",
             aliases=("clock-less", "Clockless", "no clock"),
             translations=(("zh-CN", "无时钟"),),
@@ -879,7 +895,7 @@ OFFICIAL_TAGS = OfficialTags(
             rank=15,
             record=RecordOperator.PRESENT,
             applies_to=("Door", "Entrance", "Extender", "Other", "Utility"),
-            description="Only block entities, falling blocks and dropped items are allowed.",
+            description="no use of entities, except block entities, falling block entities and item entities.",
             rules_anchor="/rules#2.1.6-component-restrictions",
             aliases=("0 entities", "0 entity", "entity less", "entity-less", "Entityless", "no entity"),
             translations=(("zh-CN", "无实体"),),
@@ -892,7 +908,10 @@ OFFICIAL_TAGS = OfficialTags(
             rank=16,
             record=RecordOperator.PRESENT,
             applies_to=("Door", "Entrance", "Extender", "Other", "Utility"),
-            description="No assembly uses an internal loop to propel itself multiple blocks.",
+            description=(
+                "no use of flying machines. A flying machine is a unit of blocks, relying on an internal loop to move "
+                "itself multiple blocks in at least 1 direction."
+            ),
             rules_anchor="/rules#2.1.6-component-restrictions",
             aliases=("Flying Machineless", "flying-machine-less", "flyingmachineless"),
             translations=(("zh-CN", "无飞行器"),),
@@ -906,8 +925,8 @@ OFFICIAL_TAGS = OfficialTags(
             record=RecordOperator.PRESENT,
             applies_to=("Door", "Entrance", "Extender", "Other", "Utility"),
             description=(
-                "The build works with any combination of air, quartz-like blocks, slime, honey and "
-                "immovable blocks around it."
+                "The build still works with any combination of air, hand-placed quartz-like blocks, slime blocks, "
+                "honey blocks, and immovable blocks surrounding it."
             ),
             rules_anchor="/rules#2.1.6-component-restrictions",
             aliases=("fully contained",),
@@ -922,8 +941,8 @@ OFFICIAL_TAGS = OfficialTags(
             record=RecordOperator.PRESENT,
             applies_to=("Door", "Entrance", "Extender", "Other", "Utility"),
             description=(
-                "Only quartz-like blocks, layout pistons, hoppers, droppers and comparators are allowed. "
-                "The containers may hold any items."
+                "only uses quartz-like blocks, layout (sticky) pistons, hoppers, droppers, and comparators. Any items "
+                "are allowed inside hoppers and droppers."
             ),
             rules_anchor="/rules#2.1.6-component-restrictions",
             translations=(("zh-CN", "Zomba"),),
@@ -936,7 +955,7 @@ OFFICIAL_TAGS = OfficialTags(
             rank=19,
             record=RecordOperator.PRESENT,
             applies_to=("Door", "Entrance", "Extender", "Other", "Utility"),
-            description="Only quartz-like blocks, pistons, cauldrons and comparators are allowed.",
+            description="only uses quartz-like blocks, (sticky) pistons, cauldrons, and comparators.",
             rules_anchor="/rules#2.1.6-component-restrictions",
             translations=(("zh-CN", "Zombi"),),
         ),
@@ -948,7 +967,7 @@ OFFICIAL_TAGS = OfficialTags(
             rank=20,
             record=RecordOperator.PRESENT,
             applies_to=("Door", "Entrance", "Extender", "Other", "Utility"),
-            description="Only quartz-like blocks, layout pistons, redstone dust and redstone torches are allowed.",
+            description="only uses quartz-like blocks, layout (sticky) pistons, redstone dust, and redstone torches.",
             rules_anchor="/rules#2.1.6-component-restrictions",
             translations=(("zh-CN", "仅红石火把与红石粉"),),
         ),
@@ -960,7 +979,7 @@ OFFICIAL_TAGS = OfficialTags(
             rank=21,
             record=RecordOperator.PRESENT,
             applies_to=("Door", "Entrance", "Extender", "Other", "Utility"),
-            description="Only quartz-like blocks, pistons and redstone blocks are allowed.",
+            description="only uses quartz-like blocks, (sticky) pistons, and redstone blocks.",
             rules_anchor="/rules#2.1.6-component-restrictions",
             aliases=("RBO", "Redstone Blocks Only"),
             translations=(("zh-CN", "仅红石块"),),
@@ -973,7 +992,7 @@ OFFICIAL_TAGS = OfficialTags(
             rank=1,
             record=RecordOperator.PRESENT,
             applies_to=("Door",),
-            description="The build works at any location within the world limits.",
+            description="the door functions in any given location",
             rules_anchor="/rules#2.1.7-miscellaneous-restrictions",
             aliases=("non loc", "non locational", "non-loc", "non-locational", "nonloc", "nonlocational", "not loc"),
             translations=(("zh-CN", "无位置性"),),
@@ -986,7 +1005,7 @@ OFFICIAL_TAGS = OfficialTags(
             rank=2,
             record=RecordOperator.PRESENT,
             applies_to=("Door",),
-            description="The build depends on its location, but a wiring adjustment can make it work at any location.",
+            description=("the door does not function in all locations, but there are fixes for any given location."),
             rules_anchor="/rules#2.1.7-miscellaneous-restrictions",
             translations=(("zh-CN", "可修正位置性"),),
         ),
@@ -998,7 +1017,6 @@ OFFICIAL_TAGS = OfficialTags(
             rank=3,
             record=RecordOperator.PRESENT,
             applies_to=("Door",),
-            description="Rotating the build can change whether it works.",
             rules_anchor="/rules#2.1.7-miscellaneous-restrictions",
             aliases=("dir",),
             translations=(("zh-CN", "有方向性"),),
@@ -1012,8 +1030,8 @@ OFFICIAL_TAGS = OfficialTags(
             record=RecordOperator.PRESENT,
             applies_to=("Door",),
             description=(
-                "The build depends on its orientation, but a wiring adjustment can make it work facing any "
-                "cardinal direction."
+                "the door does not function facing all 4 cardinal directions, but there are fixes for any given "
+                "direction."
             ),
             rules_anchor="/rules#2.1.7-miscellaneous-restrictions",
             translations=(("zh-CN", "可修正方向性"),),
@@ -1025,7 +1043,6 @@ OFFICIAL_TAGS = OfficialTags(
             restriction="miscellaneous",
             record=RecordOperator.PRESENT,
             applies_to=("Door",),
-            description="Moving the build to different coordinates can change whether it works.",
             rules_anchor="/rules#2.1.7-miscellaneous-restrictions",
             aliases=("loc",),
             translations=(("zh-CN", "有位置性"),),
@@ -1037,7 +1054,7 @@ OFFICIAL_TAGS = OfficialTags(
             restriction="miscellaneous",
             record=RecordOperator.PRESENT,
             applies_to=("Door",),
-            description="The build works facing any of the four cardinal directions.",
+            description="the door functions in any given direction.",
             rules_anchor="/rules#2.1.7-miscellaneous-restrictions",
             aliases=("non dir", "non directional", "non-dir", "non-directional", "nondir", "nondirectional", "not dir"),
             translations=(("zh-CN", "无方向性"),),
@@ -1051,9 +1068,6 @@ OFFICIAL_TAGS = OfficialTags(
             rank=1,
             record=RecordOperator.PRESENT,
             applies_to=("Door",),
-            description=(
-                "Circuitry stays hidden from the hallway while the door moves as well as when it is open or closed."
-            ),
             rules_anchor="/rules#2.1.4-wiring-placement-restriction",
             is_a=("full_seamless",),
             aliases=("Super-seamless", "superseam", "superseamless"),
@@ -1068,7 +1082,6 @@ OFFICIAL_TAGS = OfficialTags(
             rank=2,
             record=RecordOperator.PRESENT,
             applies_to=("Door", "Entrance", "Extender", "Utility"),
-            description="Circuitry is hidden throughout the hallway when the door is fully open and fully closed.",
             rules_anchor="/rules#2.1.4-wiring-placement-restriction",
             is_a=("semi_seamless",),
             aliases=("Full-seamless", "seam", "seamless"),
@@ -1083,7 +1096,6 @@ OFFICIAL_TAGS = OfficialTags(
             rank=3,
             record=RecordOperator.PRESENT,
             applies_to=("Door",),
-            description="Circuitry is hidden throughout the open hallway and from the front of the closed door.",
             rules_anchor="/rules#2.1.4-wiring-placement-restriction",
             is_a=("quart_seamless",),
             aliases=("semi seam", "Semi-seamless", "semiseamless"),
@@ -1098,7 +1110,6 @@ OFFICIAL_TAGS = OfficialTags(
             rank=4,
             record=RecordOperator.PRESENT,
             applies_to=("Door", "Entrance", "Extender", "Utility"),
-            description="The front of the closed door conceals the circuitry. Other views can reveal the mechanism.",
             rules_anchor="/rules#2.1.4-wiring-placement-restriction",
             aliases=("Quart-seamless",),
             translations=(("zh-CN", "四分之一无缝"),),
@@ -1111,7 +1122,10 @@ OFFICIAL_TAGS = OfficialTags(
             rank=6,
             record=RecordOperator.PRESENT,
             applies_to=("Door",),
-            description="The hallway has no protrusions or recesses beyond those required by its pattern.",
+            description=(
+                "There must be no protrusions or recessions present on the hallway, except those that match the "
+                "<type>'s hallway composition."
+            ),
             rules_anchor="/rules#2.1.4-wiring-placement-restriction",
             translations=(("zh-CN", "无凹陷"),),
         ),
@@ -1126,8 +1140,8 @@ OFFICIAL_TAGS = OfficialTags(
             record=RecordOperator.PRESENT,
             applies_to=("Door",),
             description=(
-                "The closed door blocks lie flush with the outer surface. All circuitry stays at or behind "
-                "that surface."
+                "The door blocks protrude 0 blocks in front of the circuitry, which must be at or behind the outer "
+                "surface."
             ),
             rules_anchor="/rules#2.1.4-wiring-placement-restriction",
             is_a=("trapdoor",),
@@ -1143,7 +1157,10 @@ OFFICIAL_TAGS = OfficialTags(
             rank=9,
             record=RecordOperator.PRESENT,
             applies_to=("Door",),
-            description="The closed door blocks meet the outer surface without projecting beyond it.",
+            description=(
+                "The door blocks protrude 0 blocks in front of the circuitry, which must be at or behind the outer "
+                "surface."
+            ),
             rules_anchor="/rules#2.1.4-wiring-placement-restriction",
             translations=(("zh-CN", "活板门式"),),
         ),
@@ -1157,7 +1174,8 @@ OFFICIAL_TAGS = OfficialTags(
             record=RecordOperator.PRESENT,
             applies_to=("Door",),
             description=(
-                "The door projects one block beyond the circuitry. Circuitry may also lie at or below floor level."
+                "as above, but all circuitry can also be at or below the floor. This restriction is not compatible "
+                "with skydoors."
             ),
             rules_anchor="/rules#2.1.4-wiring-placement-restriction",
             aliases=("semi-flush", "semiflush"),
@@ -1173,7 +1191,8 @@ OFFICIAL_TAGS = OfficialTags(
             record=RecordOperator.PRESENT,
             applies_to=("Door", "Entrance", "Extender", "Other", "Utility"),
             description=(
-                "The door blocks project one block beyond the circuitry, which stays at or behind the outer surface."
+                "The door blocks protrude 1 block in front of the circuitry, which must be at or behind the outer "
+                "surface."
             ),
             rules_anchor="/rules#2.1.4-wiring-placement-restriction",
             is_a=("semi_flush",),
@@ -1190,7 +1209,8 @@ OFFICIAL_TAGS = OfficialTags(
             record=RecordOperator.PRESENT,
             applies_to=("Door",),
             description=(
-                "The door projects two blocks beyond the circuitry. Circuitry may also lie at or below floor level."
+                "as above, but all circuitry can also be at or below the floor. This restriction is not compatible "
+                "with skydoors."
             ),
             rules_anchor="/rules#2.1.4-wiring-placement-restriction",
             translations=(("zh-CN", "半豪华"),),
@@ -1205,7 +1225,8 @@ OFFICIAL_TAGS = OfficialTags(
             record=RecordOperator.PRESENT,
             applies_to=("Door",),
             description=(
-                "The door blocks project two blocks beyond the circuitry, which stays at or behind the outer surface."
+                "The door blocks protrude 2 blocks in front of the circuitry, which must be at or behind the outer "
+                "surface."
             ),
             rules_anchor="/rules#2.1.4-wiring-placement-restriction",
             is_a=("semi_deluxe",),
@@ -1221,7 +1242,7 @@ OFFICIAL_TAGS = OfficialTags(
             rank=16,
             record=RecordOperator.PRESENT,
             applies_to=("Door", "Entrance"),
-            description="All circuitry stays below the floor in both stable states.",
+            description="all the circuitry must be behind floor level in both stable states.",
             rules_anchor="/rules#2.1.4-wiring-placement-restriction",
             is_a=("semi_floor_hipster",),
             aliases=("floor hipster", "full hipster", "hip", "hipster"),
@@ -1236,7 +1257,7 @@ OFFICIAL_TAGS = OfficialTags(
             rank=17,
             record=RecordOperator.PRESENT,
             applies_to=("Door",),
-            description="All circuitry stays above the ceiling in both stable states.",
+            description="all the circuitry must be behind ceiling level in both stable states.",
             rules_anchor="/rules#2.1.4-wiring-placement-restriction",
             is_a=("semi_ceiling_hipster",),
             translations=(("zh-CN", "全天花板隐藏式"),),
@@ -1250,7 +1271,7 @@ OFFICIAL_TAGS = OfficialTags(
             rank=18,
             record=RecordOperator.PRESENT,
             applies_to=("Door",),
-            description="All circuitry stays behind the wall in both stable states.",
+            description="all the circuitry must be behind wall level in both stable states.",
             rules_anchor="/rules#2.1.4-wiring-placement-restriction",
             is_a=("semi_wall_hipster",),
             translations=(("zh-CN", "全墙面隐藏式"),),
@@ -1265,7 +1286,10 @@ OFFICIAL_TAGS = OfficialTags(
             rank=19,
             record=RecordOperator.PRESENT,
             applies_to=("Door",),
-            description="All circuitry stays at or below floor level in both stable states.",
+            description=(
+                "as FULL HIPSTER, but all circuitry can also be on floor level. This restriction is not compatible "
+                "with skydoors."
+            ),
             rules_anchor="/rules#2.1.4-wiring-placement-restriction",
             translations=(("zh-CN", "半地面隐藏式"),),
         ),
@@ -1278,7 +1302,10 @@ OFFICIAL_TAGS = OfficialTags(
             rank=20,
             record=RecordOperator.PRESENT,
             applies_to=("Door",),
-            description="All circuitry stays at or above ceiling level in both stable states.",
+            description=(
+                "as FULL HIPSTER, but all circuitry can also be on ceiling level. This restriction is not compatible "
+                "with skydoors."
+            ),
             rules_anchor="/rules#2.1.4-wiring-placement-restriction",
             translations=(("zh-CN", "半天花板隐藏式"),),
         ),
@@ -1291,7 +1318,7 @@ OFFICIAL_TAGS = OfficialTags(
             rank=21,
             record=RecordOperator.PRESENT,
             applies_to=("Door",),
-            description="All circuitry stays at or behind wall level in both stable states.",
+            description="as FULL HIPSTER, but all circuitry can also be on wall level.",
             rules_anchor="/rules#2.1.4-wiring-placement-restriction",
             translations=(("zh-CN", "半墙面隐藏式"),),
         ),
@@ -1305,7 +1332,7 @@ OFFICIAL_TAGS = OfficialTags(
             rank=23,
             record=RecordOperator.PRESENT,
             applies_to=("Door",),
-            description="Repeating layers can enlarge the door indefinitely, ignoring the world border.",
+            description="The door can be expanded indefinitely, ignoring world border.",
             rules_anchor="/rules#2.1.4-wiring-placement-restriction",
             translations=(("zh-CN", "无限可扩展"),),
             is_a=("expandable",),
@@ -1320,7 +1347,7 @@ OFFICIAL_TAGS = OfficialTags(
             rank=24,
             record=RecordOperator.PRESENT,
             applies_to=("Door",),
-            description="Repeating layers enlarge the door up to a finite limit of at least eight.",
+            description="There is a limit (8 at minimum) to how much the door can be expanded",
             rules_anchor="/rules#2.1.4-wiring-placement-restriction",
             translations=(("zh-CN", "有限可扩展"),),
             is_a=("expandable",),
@@ -1336,8 +1363,9 @@ OFFICIAL_TAGS = OfficialTags(
             record=RecordOperator.PRESENT,
             applies_to=("Door",),
             description=(
-                "Repeating layers enlarge a single door with only minor wiring changes. One input controls "
-                "all layers together."
+                "sets of additional layers can be repeated to expand the frame to create a single larger door "
+                "simultaneously with each other, with the original wiring needing only minor changes. All layers are "
+                "controlled from one input block, located on the original wiring."
             ),
             rules_anchor="/rules#2.1.4-wiring-placement-restriction",
             translations=(("zh-CN", "可扩展"),),
@@ -1352,7 +1380,7 @@ OFFICIAL_TAGS = OfficialTags(
             rank=26,
             record=RecordOperator.PRESENT,
             applies_to=("Door",),
-            description="Adjacent tiles operate independently even when activated at the same time.",
+            description="Each tile does not affect adjacent tiles.",
             rules_anchor="/rules#2.1.4-wiring-placement-restriction",
             is_a=("tileable",),
             translations=(("zh-CN", "完全可拼接"),),
@@ -1367,7 +1395,7 @@ OFFICIAL_TAGS = OfficialTags(
             rank=27,
             record=RecordOperator.PRESENT,
             applies_to=("Door",),
-            description="Each tile has its own input, but simultaneous operation can affect adjacent tiles.",
+            description="Each tile affects adjacent tiles if their operations occur at the same time.",
             rules_anchor="/rules#2.1.4-wiring-placement-restriction",
             is_a=("tileable",),
             translations=(("zh-CN", "半可拼接"),),
@@ -1382,7 +1410,10 @@ OFFICIAL_TAGS = OfficialTags(
             rank=28,
             record=RecordOperator.PRESENT,
             applies_to=("Door",),
-            description="Each repeated layer has its own input, which controls only that tile.",
+            description=(
+                "As EXPANDABLE, but the sets of repeated layers [or “tiles”] are independent of each other. All layers "
+                "have their own input device, which controls only its respective layer."
+            ),
             rules_anchor="/rules#2.1.4-wiring-placement-restriction",
             translations=(("zh-CN", "可拼接"),),
         ),
@@ -1393,7 +1424,7 @@ OFFICIAL_TAGS = OfficialTags(
             restriction="wiring-placement",
             record=RecordOperator.PRESENT,
             applies_to=("Door",),
-            description="A wall trapdoor with its closed door blocks flush with the wall.",
+            description="Just a WALL TRAPDOOR",
             rules_anchor="/rules#2.1.4-wiring-placement-restriction",
             translations=(("zh-CN", "平墙布局"),),
         ),
