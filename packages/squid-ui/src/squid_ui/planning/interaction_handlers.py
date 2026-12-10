@@ -46,6 +46,18 @@ if TYPE_CHECKING:
 
 
 @dataclass(frozen=True, slots=True)
+class _CommitHandler[CommitT: _HandlerComposition](_HandlerComposition):
+    """Adapt a frontend event to a shared semantic commit operation."""
+
+    commit: CommitT
+
+    @override
+    def _bind_handlers(self, binder: _HandlerBinder) -> Self:
+        commit = binder.composition(self.commit)
+        return replace(self, commit=commit) if commit is not self.commit else self
+
+
+@dataclass(frozen=True, slots=True)
 class PresentForm[ContextT = object](_HandlerComposition):
     spec: FormSpec[ContextT]
     """A presentable spec, which carries the submission handler and action mode."""
@@ -85,17 +97,11 @@ class ChoiceCommit[ContextT = object](_HandlerComposition):
 
 
 @dataclass(frozen=True, slots=True)
-class ChooseChoice[ContextT = object](_HandlerComposition):
+class ChooseChoice[ContextT = object](_CommitHandler[ChoiceCommit[ContextT]]):
     """Toggle one choice from a button. A single-choice press replaces the selection."""
 
-    commit: ChoiceCommit[ContextT]
     key: str
     maximum: int
-
-    @override
-    def _bind_handlers(self, binder: _HandlerBinder) -> Self:
-        commit = binder.composition(self.commit)
-        return replace(self, commit=commit) if commit is not self.commit else self
 
     async def __call__(self, event: PressEvent[ContextT]) -> None:
         previous = self.commit.previous
@@ -107,14 +113,7 @@ class ChooseChoice[ContextT = object](_HandlerComposition):
 
 
 @dataclass(frozen=True, slots=True)
-class SelectChoices[ContextT = object](_HandlerComposition):
-    commit: ChoiceCommit[ContextT]
-
-    @override
-    def _bind_handlers(self, binder: _HandlerBinder) -> Self:
-        commit = binder.composition(self.commit)
-        return replace(self, commit=commit) if commit is not self.commit else self
-
+class SelectChoices[ContextT = object](_CommitHandler[ChoiceCommit[ContextT]]):
     async def __call__(self, event: SelectionEvent[ContextT]) -> None:
         await self.commit.commit(event, event.values)
 
@@ -141,27 +140,14 @@ class EntityCommit[ContextT = object](_HandlerComposition):
 
 
 @dataclass(frozen=True, slots=True)
-class SelectEntities[ContextT = object](_HandlerComposition):
-    commit: EntityCommit[ContextT]
-
-    @override
-    def _bind_handlers(self, binder: _HandlerBinder) -> Self:
-        commit = binder.composition(self.commit)
-        return replace(self, commit=commit) if commit is not self.commit else self
-
+class SelectEntities[ContextT = object](_CommitHandler[EntityCommit[ContextT]]):
     async def __call__(self, event: EntitySelectionEvent[ContextT]) -> None:
         await self.commit.commit(event, event.values)
 
 
 @dataclass(frozen=True, slots=True)
-class SelectEntityFallback[ContextT = object](_HandlerComposition):
-    commit: EntityCommit[ContextT]
+class SelectEntityFallback[ContextT = object](_CommitHandler[EntityCommit[ContextT]]):
     by_key: Mapping[str, EntityRef]
-
-    @override
-    def _bind_handlers(self, binder: _HandlerBinder) -> Self:
-        commit = binder.composition(self.commit)
-        return replace(self, commit=commit) if commit is not self.commit else self
 
     async def __call__(self, event: ChoiceEvent[ContextT]) -> None:
         await self.commit.commit(event, tuple(self.by_key[key] for key in event.selected if key in self.by_key))
@@ -189,27 +175,13 @@ class ItemCommit[ContextT = object](_HandlerComposition):
 
 
 @dataclass(frozen=True, slots=True)
-class CloseItem[ContextT = object](_HandlerComposition):
-    commit: ItemCommit[ContextT]
-
-    @override
-    def _bind_handlers(self, binder: _HandlerBinder) -> Self:
-        commit = binder.composition(self.commit)
-        return replace(self, commit=commit) if commit is not self.commit else self
-
+class CloseItem[ContextT = object](_CommitHandler[ItemCommit[ContextT]]):
     async def __call__(self, event: PressEvent[ContextT]) -> None:
         await self.commit.commit(event, None)
 
 
 @dataclass(frozen=True, slots=True)
-class FocusItem[ContextT = object](_HandlerComposition):
-    commit: ItemCommit[ContextT]
-
-    @override
-    def _bind_handlers(self, binder: _HandlerBinder) -> Self:
-        commit = binder.composition(self.commit)
-        return replace(self, commit=commit) if commit is not self.commit else self
-
+class FocusItem[ContextT = object](_CommitHandler[ItemCommit[ContextT]]):
     async def __call__(self, event: SelectionEvent[ContextT]) -> None:
         await self.commit.commit(event, event.values[0] if event.values else None)
 
@@ -236,28 +208,15 @@ class NavigationCommit[ContextT = object](_HandlerComposition):
 
 
 @dataclass(frozen=True, slots=True)
-class SelectDestination[ContextT = object](_HandlerComposition):
-    commit: NavigationCommit[ContextT]
-
-    @override
-    def _bind_handlers(self, binder: _HandlerBinder) -> Self:
-        commit = binder.composition(self.commit)
-        return replace(self, commit=commit) if commit is not self.commit else self
-
+class SelectDestination[ContextT = object](_CommitHandler[NavigationCommit[ContextT]]):
     async def __call__(self, event: SelectionEvent[ContextT]) -> None:
         if event.values:
             await self.commit.commit(event, event.values[0])
 
 
 @dataclass(frozen=True, slots=True)
-class GoToDestination[ContextT = object](_HandlerComposition):
-    commit: NavigationCommit[ContextT]
+class GoToDestination[ContextT = object](_CommitHandler[NavigationCommit[ContextT]]):
     key: str
-
-    @override
-    def _bind_handlers(self, binder: _HandlerBinder) -> Self:
-        commit = binder.composition(self.commit)
-        return replace(self, commit=commit) if commit is not self.commit else self
 
     async def __call__(self, event: PressEvent[ContextT]) -> None:
         await self.commit.commit(event, self.key)
