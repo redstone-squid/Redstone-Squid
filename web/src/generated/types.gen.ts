@@ -3334,6 +3334,7 @@ export type PreviewRecord = {
     frontier_gained?: Array<FrontierPoint>;
     frontier_matched?: Array<FrontierPoint>;
     frontier_displaced?: Array<FrontierPoint>;
+    previous_outcome?: 'holds' | 'shares' | 'ties_later' | 'loses' | 'undecided' | null;
 };
 
 /**
@@ -4064,6 +4065,8 @@ export type RecordPreview = {
     missing_fields: Array<string>;
     records: Array<PreviewRecord>;
     catalogue_name?: CatalogueName | null;
+    compared?: boolean;
+    left?: Array<PreviewRecord>;
 };
 
 /**

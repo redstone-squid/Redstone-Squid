@@ -58977,6 +58977,23 @@
             },
             "type": "array",
             "default": []
+          },
+          "previous_outcome": {
+            "oneOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "holds",
+                  "shares",
+                  "ties_later",
+                  "loses",
+                  "undecided"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -61875,6 +61892,17 @@
                 "type": "null"
               }
             ]
+          },
+          "compared": {
+            "type": "boolean",
+            "default": false
+          },
+          "left": {
+            "items": {
+              "$ref": "#/components/schemas/PreviewRecord"
+            },
+            "type": "array",
+            "default": []
           }
         },
         "type": "object",

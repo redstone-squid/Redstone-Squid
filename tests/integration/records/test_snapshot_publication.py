@@ -345,6 +345,9 @@ async def test_preview_saved_draft_and_historical_edit_without_publishing(
     edited = next(row for row in archived.records if row.criterion == "smallest")
     assert edited.outcome == "holds"
     assert edited.current_holders == smallest.current_holders
+    # The incumbent already holds its record, so the edit is compared with that standing.
+    assert archived.compared
+    assert edited.previous_outcome == "holds"
     async with sessions() as session:
         stored = await session.get(Door, incumbent)
         assert stored is not None

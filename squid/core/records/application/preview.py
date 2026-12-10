@@ -57,11 +57,16 @@ class PreviewHolder:
     details_need_verification: bool | None = None
 
 
+type PreviewOutcome = Literal["holds", "shares", "ties_later", "loses", "undecided"]
+
+
 @dataclass(frozen=True)
 class PreviewRecord:
     """A record the build would enter, at all-time (`release` None) or at one release.
 
-    `record_id` is the title's, or None when the title has never been published.
+    `record_id` is the title's, or None when the title has never been published. In a
+    preview of an edit, `previous_outcome` is the build's standing before the edit, or None
+    when the build is not in this record yet.
     """
 
     record_id: int | None
@@ -69,12 +74,19 @@ class PreviewRecord:
     catalogue_name: CatalogueName
     criterion: RecordCriterion
     release: RecordRelease | None
-    outcome: Literal["holds", "shares", "ties_later", "loses", "undecided"]
+    outcome: PreviewOutcome
     missing: tuple[PreviewGap, ...]
     current_holders: tuple[PreviewHolder, ...]
     frontier_gained: tuple[FrontierPoint, ...] = ()
     frontier_matched: tuple[FrontierPoint, ...] = ()
     frontier_displaced: tuple[FrontierPoint, ...] = ()
+    previous_outcome: PreviewOutcome | None = None
+
+    @property
+    def identity(self) -> tuple[Edition, str, RecordCriterion, int | None]:
+        """What makes this the same record in two previews of one build."""
+        release = self.release.version_id if self.release is not None else None
+        return self.edition, self.catalogue_name.inline, self.criterion, release
 
 
 @dataclass(frozen=True)
@@ -85,6 +97,26 @@ class RecordPreview:
     records: tuple[PreviewRecord, ...]
     catalogue_name: CatalogueName | None = None
     """The build's name as its answers stand, or None when there is no build to name yet."""
+    compared: bool = False
+    """Whether this previews an edit against the build as it stands, filling `previous_outcome`."""
+    left: tuple[PreviewRecord, ...] = ()
+    """When compared, the records the build is in now and would leave, at their current standing."""
+
+    def compared_with(self, current: RecordPreview) -> RecordPreview:
+        """This preview of an edit, with each record's standing in `current`, the build before it."""
+        before = {record.identity: record for record in current.records}
+        after = {record.identity for record in self.records}
+        return replace(
+            self,
+            compared=True,
+            records=tuple(
+                replace(
+                    record, previous_outcome=previous.outcome if (previous := before.get(record.identity)) else None
+                )
+                for record in self.records
+            ),
+            left=tuple(record for identity, record in before.items() if identity not in after),
+        )
 
 
 _FACT_FIELDS = {
@@ -142,7 +174,7 @@ def preview_record(
         if timing_key not in mine:
             omitted.append(primary_time)
     relevant = tuple(dict.fromkeys((*relevant, *(CandidateGap(build_id, field) for field in omitted))))
-    outcome: Literal["holds", "shares", "ties_later", "loses", "undecided"]
+    outcome: PreviewOutcome
     before = existing.frontier.points if existing and existing.frontier else ()
     after = proposed.frontier.points if proposed.frontier else ()
     old = {(p.volume, p.timings) for p in before}
@@ -287,8 +319,13 @@ class RecordPreviews:
         return await self._evaluate(draft)
 
     async def submission(self, identifier: UUID, review_session_id: int | None) -> RecordPreview:
+        """Preview a submission's records. An edit is also compared with the build before it."""
         submission = await self.views.submission(identifier, review_session_id=review_session_id)
-        return await self._evaluate(submission)
+        proposed = await self._evaluate(submission)
+        if submission.submission.kind != "edit":
+            return proposed
+        # Without its facts, an edit previews the reviewed revision as it stands.
+        return proposed.compared_with(await self._evaluate(replace(submission, facts={})))
 
     async def _evaluate(self, subject: StoredDraft | SubmissionDetail) -> RecordPreview:
         async with self._uow_factory() as uow:
