@@ -10,10 +10,11 @@ from squid.core.builds.application.queries import (
     BuildListSort,
     BuildQueryService,
     BuildQueryUnitOfWork,
-    PublicBuildSummary,
     SemanticBuildSearch,
 )
 from squid.core.builds.domain import BuildListFilters, BuildStatus
+from squid.core.builds.domain.models import PublicBuildStatus
+from squid.core.builds.models import Build
 from squid.core.errors import ValidationError
 from squid.core.exports import Download, ExportFormat, ExportTable, encode_export
 from squid.core.pagination import FIRST_PAGE
@@ -38,16 +39,18 @@ BUILD_COLUMNS = {
 }
 
 
-def build_row(build: PublicBuildSummary) -> dict[str, object]:
+def build_row(build: Build) -> dict[str, object]:
+    # Read whole builds rather than summaries: an export keeps the creator's name as written,
+    # even where screens hide it for repeating the catalogue name.
     return {
         "id": str(build.id),
         "catalogue_name": asdict(build.catalogue_name),
-        "given_name": build.given_name,
+        "given_name": build.display_name,
         "category": build.category,
-        "status": build.status,
-        "width": build.dimensions.width,
-        "height": build.dimensions.height,
-        "depth": build.dimensions.depth,
+        "status": PublicBuildStatus.from_status(build.submission_status),
+        "width": build.width,
+        "height": build.height,
+        "depth": build.depth,
         "version_spec": build.version_spec,
     }
 
@@ -97,7 +100,7 @@ class CatalogueExports:
             async def rows() -> AsyncIterator[dict[str, object]]:
                 selector = FIRST_PAGE
                 while True:
-                    page = await builds.list_summaries(
+                    page = await builds.list_page(
                         statuses=statuses,
                         submitter_account_id=submitter_account_id,
                         filters=filters,
@@ -159,11 +162,12 @@ class CatalogueExports:
                 while True:
                     page = await search.search(replace(request, offset=offset, page_size=50))
                     ids = [int(hit.source_id) for hit in page.hits if hit.resource_kind == "build"]
-                    summaries = {build.id: build for build in await builds.get_public_summaries(ids)} if ids else {}
+                    # The request chose the statuses; get_many drops only builds the caller may not see.
+                    found = {build.id: build for build in await builds.get_many(ids)} if ids else {}
                     for hit in page.hits:
                         details: dict[str, object]
                         if hit.resource_kind == "build":
-                            build = summaries.get(int(hit.source_id))
+                            build = found.get(int(hit.source_id))
                             if build is None:
                                 continue
                             details = build_row(build)
