@@ -6,8 +6,10 @@ same wording contract as mounted controls.
 """
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, fields, replace
+from functools import wraps
 from math import ceil
+from typing import Any
 
 from squid_ui.content.text import Localization, TextLike, md, resolve_text
 from squid_ui.context_keys import ContextKey
@@ -320,137 +322,19 @@ def localize_chrome(chrome: Chrome, localization: Localization) -> Chrome:
 
     Callbacks still run when their counts, ranges, or selected labels are known.
     """
-    return Chrome(
-        dev_name=resolve_text(chrome.dev_name, localization).content,
-        dev_ui_name=resolve_text(chrome.dev_ui_name, localization).content,
-        dev_help=resolve_text(chrome.dev_help, localization).content,
-        dev_ui_help=resolve_text(chrome.dev_ui_help, localization).content,
-        dev_ui_tab_name=resolve_text(chrome.dev_ui_tab_name, localization).content,
-        dev_ui_tab_help=resolve_text(chrome.dev_ui_tab_help, localization).content,
-        dev_ui_choice_overview=resolve_text(chrome.dev_ui_choice_overview, localization).content,
-        dev_ui_choice_roots=resolve_text(chrome.dev_ui_choice_roots, localization).content,
-        dev_ui_choice_sessions=resolve_text(chrome.dev_ui_choice_sessions, localization).content,
-        dev_ui_choice_routes=resolve_text(chrome.dev_ui_choice_routes, localization).content,
-        dev_ui_choice_activity=resolve_text(chrome.dev_ui_choice_activity, localization).content,
-        dev_ui_choice_queues=resolve_text(chrome.dev_ui_choice_queues, localization).content,
-        dev_ui_choice_profile=resolve_text(chrome.dev_ui_choice_profile, localization).content,
-        dev_ui_choice_persistence=resolve_text(chrome.dev_ui_choice_persistence, localization).content,
-        agreement_participant=lambda mark, display: (
-            resolve_text(chrome.agreement_participant(mark, display), localization).content
-        ),
-        collection_too_few=lambda minimum: resolve_text(chrome.collection_too_few(minimum), localization).content,
-        collection_too_many=lambda maximum: resolve_text(chrome.collection_too_many(maximum), localization).content,
-        multi_choice_select_options=resolve_text(chrome.multi_choice_select_options, localization).content,
-        multi_choice_too_few=lambda minimum: resolve_text(chrome.multi_choice_too_few(minimum), localization).content,
-        multi_choice_too_many=lambda maximum: resolve_text(chrome.multi_choice_too_many(maximum), localization).content,
-        multi_choice_unavailable=resolve_text(chrome.multi_choice_unavailable, localization).content,
-        multi_choice_exclusive=lambda group_label: (
-            resolve_text(chrome.multi_choice_exclusive(group_label), localization).content
-        ),
-        multi_choice_options=resolve_text(chrome.multi_choice_options, localization).content,
-        form_invalid_boolean=resolve_text(chrome.form_invalid_boolean, localization).content,
-        form_required=resolve_text(chrome.form_required, localization).content,
-        form_text_minimum=lambda minimum: resolve_text(chrome.form_text_minimum(minimum), localization).content,
-        form_text_maximum=lambda maximum: resolve_text(chrome.form_text_maximum(maximum), localization).content,
-        form_number_minimum=lambda minimum: resolve_text(chrome.form_number_minimum(minimum), localization).content,
-        form_number_maximum=lambda maximum: resolve_text(chrome.form_number_maximum(maximum), localization).content,
-        form_number_finite=resolve_text(chrome.form_number_finite, localization).content,
-        form_duration_minimum=lambda minimum: resolve_text(chrome.form_duration_minimum(minimum), localization).content,
-        form_duration_maximum=lambda maximum: resolve_text(chrome.form_duration_maximum(maximum), localization).content,
-        form_date_minimum=lambda value: resolve_text(chrome.form_date_minimum(value), localization).content,
-        form_date_maximum=lambda value: resolve_text(chrome.form_date_maximum(value), localization).content,
-        form_time_minimum=lambda value: resolve_text(chrome.form_time_minimum(value), localization).content,
-        form_time_maximum=lambda value: resolve_text(chrome.form_time_maximum(value), localization).content,
-        form_datetime_minimum=lambda value: resolve_text(chrome.form_datetime_minimum(value), localization).content,
-        form_datetime_maximum=lambda value: resolve_text(chrome.form_datetime_maximum(value), localization).content,
-        form_scale_range=lambda minimum, maximum: (
-            resolve_text(chrome.form_scale_range(minimum, maximum), localization).content
-        ),
-        form_invalid_choice=resolve_text(chrome.form_invalid_choice, localization).content,
-        form_invalid_choices=resolve_text(chrome.form_invalid_choices, localization).content,
-        form_selection_minimum=lambda minimum: (
-            resolve_text(chrome.form_selection_minimum(minimum), localization).content
-        ),
-        form_selection_maximum=lambda maximum: (
-            resolve_text(chrome.form_selection_maximum(maximum), localization).content
-        ),
-        form_integer_format=resolve_text(chrome.form_integer_format, localization).content,
-        form_number_format=resolve_text(chrome.form_number_format, localization).content,
-        form_duration_format=resolve_text(chrome.form_duration_format, localization).content,
-        form_date_format=resolve_text(chrome.form_date_format, localization).content,
-        form_time_format=resolve_text(chrome.form_time_format, localization).content,
-        form_datetime_format=resolve_text(chrome.form_datetime_format, localization).content,
-        form_time_ambiguous=resolve_text(chrome.form_time_ambiguous, localization).content,
-        form_time_nonexistent=resolve_text(chrome.form_time_nonexistent, localization).content,
-        form_timezone_offset_mismatch=resolve_text(chrome.form_timezone_offset_mismatch, localization).content,
-        form_scale_integer=lambda minimum, maximum: (
-            resolve_text(chrome.form_scale_integer(minimum, maximum), localization).content
-        ),
-        page_jump_unavailable=resolve_text(chrome.page_jump_unavailable, localization).content,
-        items_per_page=resolve_text(chrome.items_per_page, localization).content,
-        page_jump_number=resolve_text(chrome.page_jump_number, localization).content,
-        page_jump_range=lambda pages: resolve_text(chrome.page_jump_range(pages), localization).content,
-        tally_option=lambda label, count: resolve_text(chrome.tally_option(label, count), localization).content,
-        and_n_more=lambda count: resolve_text(chrome.and_n_more(count), localization).content,
-        not_yours=resolve_text(chrome.not_yours, localization).content,
-        session_ended=resolve_text(chrome.session_ended, localization).content,
-        not_now=resolve_text(chrome.not_now, localization).content,
-        try_again_in=lambda seconds: resolve_text(chrome.try_again_in(seconds), localization).content,
-        working=resolve_text(chrome.working, localization).content,
-        updates_paused=resolve_text(chrome.updates_paused, localization).content,
-        session_expiring=resolve_text(chrome.session_expiring, localization).content,
-        continue_session=resolve_text(chrome.continue_session, localization).content,
-        changed_elsewhere=resolve_text(chrome.changed_elsewhere, localization).content,
-        sent_privately=resolve_text(chrome.sent_privately, localization).content,
-        dm_unavailable=resolve_text(chrome.dm_unavailable, localization).content,
-        previous=resolve_text(chrome.previous, localization).content,
-        next=resolve_text(chrome.next, localization).content,
-        older=resolve_text(chrome.older, localization).content,
-        newer=resolve_text(chrome.newer, localization).content,
-        back=resolve_text(chrome.back, localization).content,
-        home=resolve_text(chrome.home, localization).content,
-        close=resolve_text(chrome.close, localization).content,
-        undo=resolve_text(chrome.undo, localization).content,
-        redo=resolve_text(chrome.redo, localization).content,
-        on=resolve_text(chrome.on, localization).content,
-        off=resolve_text(chrome.off, localization).content,
-        download=resolve_text(chrome.download, localization).content,
-        confirm=resolve_text(chrome.confirm, localization).content,
-        cancel=resolve_text(chrome.cancel, localization).content,
-        apply=resolve_text(chrome.apply, localization).content,
-        save=resolve_text(chrome.save, localization).content,
-        unsaved=resolve_text(chrome.unsaved, localization).content,
-        search=resolve_text(chrome.search, localization).content,
-        no_results=resolve_text(chrome.no_results, localization).content,
-        decided=lambda label: resolve_text(chrome.decided(label), localization).content,
-        add=resolve_text(chrome.add, localization).content,
-        edit=resolve_text(chrome.edit, localization).content,
-        remove=resolve_text(chrome.remove, localization).content,
-        move_up=resolve_text(chrome.move_up, localization).content,
-        move_down=resolve_text(chrome.move_down, localization).content,
-        review=resolve_text(chrome.review, localization).content,
-        finish=resolve_text(chrome.finish, localization).content,
-        continue_step=resolve_text(chrome.continue_step, localization).content,
-        step_progress=lambda step, steps: resolve_text(chrome.step_progress(step, steps), localization).content,
-        unanswered=resolve_text(chrome.unanswered, localization).content,
-        page_footer=lambda page, pages: resolve_text(chrome.page_footer(page, pages), localization).content,
-        split_page_footer=lambda part, parts: resolve_text(chrome.split_page_footer(part, parts), localization).content,
-        range_footer=lambda first, last: resolve_text(chrome.range_footer(first, last), localization).content,
-        approximate_total_footer=lambda first, last, total: (
-            resolve_text(chrome.approximate_total_footer(first, last, total), localization).content
-        ),
-        total_range_footer=lambda first, last, total: (
-            resolve_text(chrome.total_range_footer(first, last, total), localization).content
-        ),
-        jump_to_page=resolve_text(chrome.jump_to_page, localization).content,
-        page_option=lambda page: resolve_text(chrome.page_option(page), localization).content,
-        waitlist=resolve_text(chrome.waitlist, localization).content,
-        full=resolve_text(chrome.full, localization).content,
-        slot_count=lambda count, capacity: resolve_text(chrome.slot_count(count, capacity), localization).content,
-        approve=resolve_text(chrome.approve, localization).content,
-        withdraw=resolve_text(chrome.withdraw, localization).content,
-        approved_count=lambda count, total: resolve_text(chrome.approved_count(count, total), localization).content,
-    )
+
+    def localized[**P](callback: Callable[P, TextLike]) -> Callable[P, str]:
+        @wraps(callback)
+        def resolve(*args: P.args, **kwargs: P.kwargs) -> str:
+            return resolve_text(callback(*args, **kwargs), localization).content
+
+        return resolve
+
+    wording: dict[str, Any] = {}
+    for field in fields(Chrome):
+        value = getattr(chrome, field.name)
+        wording[field.name] = localized(value) if callable(value) else resolve_text(value, localization).content
+    return replace(chrome, **wording)
 
 
 __all__ = [

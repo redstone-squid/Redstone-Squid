@@ -1,5 +1,9 @@
 """Chrome wording belongs to the host, with catalog-independent English defaults."""
 
+from dataclasses import fields
+from inspect import signature
+from typing import Any
+
 from squid_ui.chrome import Chrome, localize_chrome
 from squid_ui.content.text import NEUTRAL, Localization, resolve_text, tr
 from squid_ui.interactions.forms import FormSpec, IntField, TextField
@@ -31,6 +35,30 @@ def test_host_can_supply_plain_or_deferred_localized_wording() -> None:
     assert chrome.next == "Suivant"
     assert chrome.previous == "Précédent"
     assert resolve_text(chrome.page_footer(2, 3), localization).plain() == "Page 2 sur 3"
+
+
+def test_all_chrome_fields_resolve_host_wording_and_preserve_formatter_signatures() -> None:
+    message = tr(t"app-chrome = Original")
+    localization = Localization("fr", ("app-chrome = Traduit",))
+    calls = []
+
+    def formatter(*, index: int) -> object:
+        calls.append(index)
+        return message
+
+    overrides: dict[str, Any] = {
+        field.name: formatter if callable(field.default) else message for field in fields(Chrome)
+    }
+    chrome = localize_chrome(Chrome(**overrides), localization)
+    assert not calls
+    for name, original in overrides.items():
+        localized = getattr(chrome, name)
+        if callable(original):
+            assert signature(localized) == signature(original)
+            assert localized(index=7) == "Traduit"
+            assert calls.pop() == 7
+        else:
+            assert localized == "Traduit"
 
 
 async def test_form_wording_can_be_overridden_per_field_or_submission() -> None:
