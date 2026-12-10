@@ -2883,41 +2883,11 @@ command-dev-help = Development-only operational diagnostics.
 # squid/bot/chrome.py:172
 command-dev-name = dev
 
-# squid/bot/chrome.py:182
-command-dev-ui-choice-activity = activity
-
-# squid/bot/chrome.py:178
-command-dev-ui-choice-overview = overview
-
-# squid/bot/chrome.py:185
-command-dev-ui-choice-persistence = persistence
-
-# squid/bot/chrome.py:184
-command-dev-ui-choice-profile = profile
-
-# squid/bot/chrome.py:183
-command-dev-ui-choice-queues = queues
-
-# squid/bot/chrome.py:179
-command-dev-ui-choice-roots = roots
-
-# squid/bot/chrome.py:181
-command-dev-ui-choice-routes = routes
-
-# squid/bot/chrome.py:180
-command-dev-ui-choice-sessions = sessions
-
 # squid/bot/chrome.py:175
 command-dev-ui-help = Open the unified operational dashboard.
 
 # squid/bot/chrome.py:173
 command-dev-ui-name = ui
-
-# squid/bot/chrome.py:177
-command-dev-ui-tab-help = The dashboard tab to open first.
-
-# squid/bot/chrome.py:176
-command-dev-ui-tab-name = tab
 
 # squid/bot/diagnostics/cog.py:59
 command-errors-help = Browse private error reports, optionally opening one reference.

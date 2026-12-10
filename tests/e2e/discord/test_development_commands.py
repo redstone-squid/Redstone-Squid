@@ -127,17 +127,17 @@ async def test_layout_prefix_subcommands_deliver_the_selected_preview(command: s
             assert text in "\n".join(displayed_text(preview))
 
 
-async def test_dev_ui_prefix_command_opens_the_requested_dashboard_tab() -> None:
+async def test_dev_ui_prefix_command_opens_the_overview() -> None:
     async with command_environment("squid.bot.devtools_cog", development_mode=True) as (bot, env):
         channel = env.guild.create_text_channel("dev")
         owner = env.guild.add_member(env.create_user("owner"))
         bot.owner_id = owner.id
 
-        await owner.send(channel, "!dev ui queues")
+        await owner.send(channel, "!dev ui")
 
         dashboard = channel.last_message
         assert dashboard is not None
         assert dashboard.author == bot.user
         text = "\n".join(displayed_text(dashboard))
-        assert "Queues and subscribers" in text
+        assert "Operational dashboard" in text
         assert "scheduler" in text

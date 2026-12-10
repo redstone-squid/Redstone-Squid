@@ -300,16 +300,6 @@ class Chrome:
     dev_ui_name: TextLike = "ui"
     dev_help: TextLike = "Development-only operational diagnostics."
     dev_ui_help: TextLike = "Open the unified operational dashboard."
-    dev_ui_tab_name: TextLike = "tab"
-    dev_ui_tab_help: TextLike = "The dashboard tab to open first."
-    dev_ui_choice_overview: TextLike = "overview"
-    dev_ui_choice_roots: TextLike = "roots"
-    dev_ui_choice_sessions: TextLike = "sessions"
-    dev_ui_choice_routes: TextLike = "routes"
-    dev_ui_choice_activity: TextLike = "activity"
-    dev_ui_choice_queues: TextLike = "queues"
-    dev_ui_choice_profile: TextLike = "profile"
-    dev_ui_choice_persistence: TextLike = "persistence"
 
 
 DEFAULT_CHROME = Chrome()

@@ -168,7 +168,7 @@ async def test_devtools_dispatch_and_dashboard_lifetime(replace: bool) -> None:
     context = Context(
         message=message,
         bot=bot,
-        view=StringView("roots"),
+        view=StringView(""),
         prefix="!",
         command=cog.ui_command,
         invoked_with="ui",

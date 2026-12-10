@@ -6,7 +6,7 @@ separately controls which operations are enabled.
 """
 
 from collections.abc import Awaitable, Callable
-from typing import Literal, override
+from typing import override
 
 import discord
 from discord import app_commands
@@ -143,29 +143,9 @@ class DevTools[BotT: commands.Bot](Cog[BotT]):
         _command_wording("dev_ui_name"),
         description=_command_wording("dev_ui_help"),
     )
-    @app_commands.rename(tab=_command_wording("dev_ui_tab_name"))
-    @app_commands.describe(tab=_command_wording("dev_ui_tab_help"))
-    @app_commands.choices(
-        tab=[
-            app_commands.Choice(name=_command_wording("dev_ui_choice_overview"), value="overview"),
-            app_commands.Choice(name=_command_wording("dev_ui_choice_roots"), value="roots"),
-            app_commands.Choice(name=_command_wording("dev_ui_choice_sessions"), value="sessions"),
-            app_commands.Choice(name=_command_wording("dev_ui_choice_routes"), value="routes"),
-            app_commands.Choice(name=_command_wording("dev_ui_choice_activity"), value="activity"),
-            app_commands.Choice(name=_command_wording("dev_ui_choice_queues"), value="queues"),
-            app_commands.Choice(name=_command_wording("dev_ui_choice_profile"), value="profile"),
-            app_commands.Choice(name=_command_wording("dev_ui_choice_persistence"), value="persistence"),
-        ]
-    )
-    async def ui_command(
-        self,
-        ctx: Context[BotT],
-        tab: Literal[
-            "overview", "roots", "sessions", "routes", "activity", "queues", "profile", "persistence"
-        ] = "overview",
-    ) -> None:
-        """Open the operational dashboard on the selected tab."""
-        await open_devtools(ctx, runtime=self._runtime, action_ledger=self._action_ledger, focus=tab)
+    async def ui_command(self, ctx: Context[BotT]) -> None:
+        """Open the operational dashboard."""
+        await open_devtools(ctx, runtime=self._runtime, action_ledger=self._action_ledger)
 
 
 __all__ = ["DevTools", "DevToolsCheck", "open_devtools"]
