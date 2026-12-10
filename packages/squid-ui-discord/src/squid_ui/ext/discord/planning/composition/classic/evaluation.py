@@ -134,10 +134,10 @@ def evaluate_candidate[RenderTargetT](
                     slots[child.offer.occurrence.reference] = "\n\n".join(pieces)
                 if len(embeds) != embed_start or len(rows) != row_start:
                     violations.append(ConstraintViolation(identity, "card descriptions must contain text blocks"))
-                title = slots[layout.title] if layout.title is not None else ""
+                card_title = slots[layout.title] if layout.title is not None else ""
                 footer = slots[layout.footer] if layout.footer is not None else ""
                 author = slots[layout.author] if layout.author is not None else ""
-                description = slots[layout.description]
+                card_description = slots[layout.description]
                 entries = [
                     scene.EmbedField(
                         name=slots[name_ref],
@@ -147,8 +147,8 @@ def evaluate_candidate[RenderTargetT](
                     for (name_ref, value_ref), field in zip(layout.fields, card.fields, strict=True)
                 ]
                 for name, size, cap in (
-                    ("embed.title", len(title), limits.embeds.title),
-                    ("embed.description", len(description), limits.embeds.description),
+                    ("embed.title", len(card_title), limits.embeds.title),
+                    ("embed.description", len(card_description), limits.embeds.description),
                     ("embed.footer", len(footer), limits.embeds.footer),
                     ("embed.author", len(author), limits.embeds.author),
                     ("embed.fields", len(entries), limits.embeds.fields),
@@ -188,9 +188,9 @@ def evaluate_candidate[RenderTargetT](
                 timestamp = card.timestamp.instant if isinstance(card.timestamp, ZonedDateTime) else card.timestamp
                 embeds.append(
                     scene.Embed(
-                        title=title or None,
+                        title=card_title or None,
                         url=card.url,
-                        description=description or None,
+                        description=card_description or None,
                         fields=tuple(entries),
                         footer=scene.EmbedFooter(text=footer, icon_url=card.footer.icon_url)
                         if card.footer and footer
