@@ -4727,7 +4727,7 @@ COMMENT ON COLUMN public.messages.id IS 'The Discord snowflake. Never generated 
 -- Name: COLUMN messages.content; Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON COLUMN public.messages.content IS 'Never exposed through the API. Retained for offline build inference and edit views.';
+COMMENT ON COLUMN public.messages.content IS 'Retained for build inference and authorized correction review.';
 
 
 --
@@ -5690,6 +5690,13 @@ CREATE TABLE public.record_listing_revisions (
     source text NOT NULL,
     revision uuid DEFAULT gen_random_uuid() NOT NULL
 );
+
+
+--
+-- Name: TABLE record_listing_revisions; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.record_listing_revisions IS 'A source table''s revision for cached record catalogue reads.';
 
 
 --

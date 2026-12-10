@@ -21,7 +21,7 @@ COMMENT ON COLUMN public.messages.guild_id IS 'The guild the message was sent in
 
 COMMENT ON COLUMN public.messages.id IS 'The Discord snowflake. Never generated here; the message exists before the row.';
 
-COMMENT ON COLUMN public.messages.content IS 'Never exposed through the API. Retained for offline build inference and edit views.';
+COMMENT ON COLUMN public.messages.content IS 'Retained for build inference and authorized correction review.';
 
 COMMENT ON COLUMN public.messages.created_at IS 'When Discord created the message, denormalised from the snowflake.';
 
