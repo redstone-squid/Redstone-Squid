@@ -319,7 +319,7 @@ class Request(Generic[OwnerT, ClientT]):
 
         async def reply(payload: MessagePayload) -> DeliveryResult:
             delivered = await message.reply(
-                files=[*files, *await payload.prepare_files()],
+                files=await payload.prepare_files(additional=files),
                 allowed_mentions=allowed_mentions,
                 mention_author=False,
                 **payload._send_fields(),

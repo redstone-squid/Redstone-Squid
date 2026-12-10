@@ -69,7 +69,7 @@ class AttachedFragment:
 
         Include these files in delivery so the fragment's attachment:// references resolve.
         """
-        return [*host_files, *self.build_files()]
+        return files_for(self.assets, additional=host_files)
 
     def stale(self) -> bool:
         """Compare the view's current measurements with its attachment-time fingerprint.

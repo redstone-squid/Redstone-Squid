@@ -1,7 +1,9 @@
 """One request per Discord event: resolution, memoization, and the response ledger."""
 
 import importlib
+import io
 from typing import Any, cast, override
+from unittest.mock import Mock
 
 import discord
 import pytest
@@ -61,6 +63,24 @@ async def test_request_normalizes_a_command_context() -> None:
     assert request.context is context.source
     assert request.interaction is None
     assert request.user.id == 3
+
+
+async def test_reply_to_a_message_checks_host_files_against_the_rendered_assets() -> None:
+    ui, _ = installed()
+    message = Mock(spec=discord.Message)
+    message._state._get_client.return_value = ui.runtime.client
+    message.author.id = 7
+    request = await ui.request(message)
+    host = discord.File(io.BytesIO(b"host"), filename="report.txt")
+    try:
+        with pytest.raises(sl.errors.LayoutInvariantError, match="share filename"):
+            await request.respond(
+                sl.download(b"asset", filename="report.txt", key="download"), files=(host,), audience="public"
+            )
+        message.reply.assert_not_called()
+        assert not request.responded
+    finally:
+        host.close()
 
 
 async def test_the_same_event_resolves_to_the_same_request() -> None:

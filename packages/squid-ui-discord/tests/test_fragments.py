@@ -1,5 +1,6 @@
 """Squid regions contributed to a host-owned Components V2 view."""
 
+import io
 from typing import override
 
 import discord
@@ -8,6 +9,7 @@ import pytest
 import squid_ui.ext.discord
 from squid_ui.authoring.semantic import Document
 from squid_ui.content.assets import Asset, InlineAsset
+from squid_ui.errors import LayoutInvariantError
 from squid_ui.ext.discord import (
     V2_LIMITS as LIMITS,
 )
@@ -174,6 +176,19 @@ class TestAttachedFragment:
         assert [file.filename for file in second] == ["report.txt"]
         assert first[0] is not second[0]
         assert first[0].fp.read() == second[0].fp.read() == b"report bytes"
+
+    def test_host_files_cannot_shadow_fragment_assets(self):
+        asset = Asset("report", "report.txt", "text/plain", InlineAsset(b"fragment"))
+        document = Document[ComponentsV2Target, Request](
+            (primitives.File("report", "report.txt", "text/plain"),), assets=(asset,)
+        )
+        attached = contribute(document, to=sd.layout_view())
+        host = discord.File(io.BytesIO(b"host"), filename="report.txt")
+        try:
+            with pytest.raises(LayoutInvariantError, match="share filename"):
+                attached.attachments((host,))
+        finally:
+            host.close()
 
     def test_attaching_twice_is_refused(self):
         planned = fragment(_text("body"), alongside=sd.layout_view())
