@@ -1,8 +1,8 @@
 # squid-storage
 
-Portable versioned key/value storage for Squid applications. The package defines scoped stores,
-expiry, schema version checks, codecs, migrations, and a persistent reactive-state pool without
-depending on a UI or transport.
+Memory, SQLite, and PostgreSQL stores for durable UI sessions and typed, scoped application
+values. Session stores coordinate ownership across hosts. Scoped stores support expiry and
+versioned codecs, and can persist reactive models through `PersistentStatePool`.
 
 This is an alpha release. The Python API may change before 1.0.
 
@@ -21,9 +21,8 @@ await store.put(slot, "user:42", {"theme": "dark"})
 preferences = await store.get(slot, "user:42")
 ```
 
-`MemoryScopedStore` is suitable for tests and process-local state. `PostgresScopedStore` provides
-the same contract on asyncpg, including versions, expiry, touch, purge, and deletion. The host owns
-database pooling and task lifetime.
+`MemoryScopedStore` keeps values in one process. `SQLiteScopedStore` takes a file path.
+`PostgresScopedStore` takes an asyncpg pool owned by the application.
 
 Run the shared backend contracts with `uv run --locked pytest packages/squid-storage/tests`.
 Add `--storage-postgres` to include PostgreSQL through Docker, or supply

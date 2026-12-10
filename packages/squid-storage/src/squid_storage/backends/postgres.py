@@ -1,8 +1,10 @@
 """PostgreSQL session and scoped stores."""
 
 import asyncio
+from abc import ABC, abstractmethod
 from collections.abc import Callable, Hashable
 from datetime import timedelta
+from typing import override
 
 from squid_storage.backends._asyncpg import Connection, Pool, Record
 from squid_storage.backends._sql import (
@@ -27,7 +29,44 @@ from squid_storage.sessions import (
 )
 
 
-class PostgresSessionStore:
+class _PostgresStore(ABC):
+    def __init__(self, pool: Pool, table_name: str, schema_version: int) -> None:
+        self.pool = pool
+        self.table_name = _validate_table_name(table_name)
+        self._metadata_table = f"{self.table_name}_metadata"
+        self._schema_version = schema_version
+        self._initialized = False
+        self._initialize_lock = asyncio.Lock()
+
+    async def _initialize(self) -> None:
+        if self._initialized:
+            return
+        async with self._initialize_lock:
+            if self._initialized:
+                return
+            async with self.pool.acquire() as connection, connection.transaction():
+                await connection.execute("SELECT pg_advisory_xact_lock(hashtext($1))", self.table_name)
+                await self._create_schema(connection)
+                await connection.execute(
+                    f"CREATE TABLE IF NOT EXISTS {self._metadata_table} (name TEXT PRIMARY KEY, value BIGINT NOT NULL)"
+                )
+                version = await connection.fetchval(
+                    f"SELECT value FROM {self._metadata_table} WHERE name = 'schema_version'"
+                )
+                if version is None:
+                    await connection.execute(
+                        f"INSERT INTO {self._metadata_table} (name, value) VALUES ('schema_version', $1)",
+                        self._schema_version,
+                    )
+                else:
+                    _check_schema_version(str(version), self._schema_version, self.table_name)
+            self._initialized = True
+
+    @abstractmethod
+    async def _create_schema(self, connection: Connection) -> None: ...
+
+
+class PostgresSessionStore(_PostgresStore):
     """Persist fenced durable sessions through an asyncpg pool.
 
     PostgreSQL is the multi-host store. Every expiry comparison and every new
@@ -43,13 +82,9 @@ class PostgresSessionStore:
     """
 
     def __init__(self, pool: Pool, *, table_name: str = SESSION_TABLE) -> None:
-        self.pool = pool
-        self.table_name = _validate_table_name(table_name)
-        self._metadata_table = f"{self.table_name}_metadata"
+        super().__init__(pool, table_name, SESSION_SCHEMA_VERSION)
         self._admissions_table = f"{self.table_name}_admissions"
         self._fence_sequence = f"{self.table_name}_fence_seq"
-        self._initialized = False
-        self._initialize_lock = asyncio.Lock()
 
     async def list(self) -> tuple[SessionRecord, ...]:
         await self._initialize()
@@ -311,59 +346,39 @@ class PostgresSessionStore:
         )
         return wrong_scope is None
 
-    async def _initialize(self) -> None:
-        if self._initialized:
-            return
-        async with self._initialize_lock:
-            if self._initialized:
-                return
-            async with self.pool.acquire() as connection, connection.transaction():
-                await connection.execute("SELECT pg_advisory_xact_lock(hashtext($1))", self.table_name)
-                await connection.execute(f"CREATE SEQUENCE IF NOT EXISTS {self._fence_sequence}")
-                await connection.execute(
-                    f"""
-                    CREATE TABLE IF NOT EXISTS {self.table_name} (
-                        key TEXT PRIMARY KEY,
-                        scope TEXT NOT NULL,
-                        snapshot_payload TEXT NOT NULL,
-                        record_payload TEXT NOT NULL,
-                        claim_owner TEXT,
-                        claim_fence BIGINT,
-                        lease_until TIMESTAMPTZ,
-                        CHECK (
-                            (claim_owner IS NULL AND claim_fence IS NULL AND lease_until IS NULL)
-                            OR (claim_owner IS NOT NULL AND claim_fence IS NOT NULL AND lease_until IS NOT NULL)
-                        )
-                    )
-                    """
+    @override
+    async def _create_schema(self, connection: Connection) -> None:
+        await connection.execute(f"CREATE SEQUENCE IF NOT EXISTS {self._fence_sequence}")
+        await connection.execute(
+            f"""
+            CREATE TABLE IF NOT EXISTS {self.table_name} (
+                key TEXT PRIMARY KEY,
+                scope TEXT NOT NULL,
+                snapshot_payload TEXT NOT NULL,
+                record_payload TEXT NOT NULL,
+                claim_owner TEXT,
+                claim_fence BIGINT,
+                lease_until TIMESTAMPTZ,
+                CHECK (
+                    (claim_owner IS NULL AND claim_fence IS NULL AND lease_until IS NULL)
+                    OR (claim_owner IS NOT NULL AND claim_fence IS NOT NULL AND lease_until IS NOT NULL)
                 )
-                await connection.execute(
-                    f"CREATE INDEX IF NOT EXISTS {self.table_name}_scope_idx ON {self.table_name} (scope, key)"
-                )
-                await connection.execute(
-                    f"CREATE TABLE IF NOT EXISTS {self._metadata_table} (name TEXT PRIMARY KEY, value BIGINT NOT NULL)"
-                )
-                await connection.execute(
-                    f"""
-                    CREATE TABLE IF NOT EXISTS {self._admissions_table} (
-                        scope TEXT PRIMARY KEY,
-                        owner TEXT NOT NULL,
-                        fence BIGINT NOT NULL,
-                        lease_until TIMESTAMPTZ NOT NULL
-                    )
-                    """
-                )
-                raw_version = await connection.fetchval(
-                    f"SELECT value FROM {self._metadata_table} WHERE name = 'schema_version'"
-                )
-                if raw_version is None:
-                    await connection.execute(
-                        f"INSERT INTO {self._metadata_table} (name, value) VALUES ('schema_version', $1)",
-                        SESSION_SCHEMA_VERSION,
-                    )
-                else:
-                    _check_schema_version(str(raw_version))
-            self._initialized = True
+            )
+            """
+        )
+        await connection.execute(
+            f"CREATE INDEX IF NOT EXISTS {self.table_name}_scope_idx ON {self.table_name} (scope, key)"
+        )
+        await connection.execute(
+            f"""
+            CREATE TABLE IF NOT EXISTS {self._admissions_table} (
+                scope TEXT PRIMARY KEY,
+                owner TEXT NOT NULL,
+                fence BIGINT NOT NULL,
+                lease_until TIMESTAMPTZ NOT NULL
+            )
+            """
+        )
 
 
 def _stored_record(row: Record) -> SessionRecord:
@@ -375,7 +390,7 @@ def _stored_record(row: Record) -> SessionRecord:
     )
 
 
-class PostgresScopedStore:
+class PostgresScopedStore(_PostgresStore):
     """Persist scoped values with PostgreSQL-owned expiry deadlines.
 
     The caller owns the asyncpg pool; the store creates its tables lazily. Scope keys
@@ -389,12 +404,8 @@ class PostgresScopedStore:
         table_name: str = SCOPED_TABLE,
         scope_encoder: Callable[[Hashable], str] | None = None,
     ) -> None:
-        self.pool = pool
-        self.table_name = _validate_table_name(table_name)
-        self._metadata_table = f"{self.table_name}_metadata"
+        super().__init__(pool, table_name, SCOPED_SCHEMA_VERSION)
         self._scope_encoder = scope_encoder
-        self._initialized = False
-        self._initialize_lock = asyncio.Lock()
 
     async def get[S: Hashable, V](self, slot: Slot[S, V], scope: S, *, touch: bool = False) -> V | None:
         scope_key = _encode_scope(scope, self._scope_encoder)
@@ -484,41 +495,20 @@ class PostgresScopedStore:
         except TypeError, ValueError:
             return 0
 
-    async def _initialize(self) -> None:
-        if self._initialized:
-            return
-        async with self._initialize_lock:
-            if self._initialized:
-                return
-            async with self.pool.acquire() as connection, connection.transaction():
-                await connection.execute("SELECT pg_advisory_xact_lock(hashtext($1))", self.table_name)
-                await connection.execute(
-                    f"""
-                    CREATE TABLE IF NOT EXISTS {self.table_name} (
-                        slot_name TEXT NOT NULL,
-                        scope_key TEXT NOT NULL,
-                        payload TEXT NOT NULL,
-                        version INTEGER NOT NULL CHECK (version > 0),
-                        ttl_seconds DOUBLE PRECISION,
-                        expires_at TIMESTAMPTZ,
-                        PRIMARY KEY (slot_name, scope_key),
-                        CHECK ((ttl_seconds IS NULL AND expires_at IS NULL) OR
-                              (ttl_seconds IS NOT NULL AND expires_at IS NOT NULL))
-                    )
-                    """
-                )
-                await connection.execute(
-                    f"CREATE TABLE IF NOT EXISTS {self._metadata_table} (name TEXT PRIMARY KEY, value INTEGER NOT NULL)"
-                )
-                row = await connection.fetchrow(
-                    f"SELECT value FROM {self._metadata_table} WHERE name = 'schema_version'"
-                )
-                if row is None:
-                    await connection.execute(
-                        f"INSERT INTO {self._metadata_table} (name, value) VALUES ('schema_version', $1)",
-                        SCOPED_SCHEMA_VERSION,
-                    )
-                elif int(row["value"]) != SCOPED_SCHEMA_VERSION:
-                    msg = f"scoped store schema {row['value']} does not match supported schema {SCOPED_SCHEMA_VERSION}"
-                    raise RuntimeError(msg)
-            self._initialized = True
+    @override
+    async def _create_schema(self, connection: Connection) -> None:
+        await connection.execute(
+            f"""
+            CREATE TABLE IF NOT EXISTS {self.table_name} (
+                slot_name TEXT NOT NULL,
+                scope_key TEXT NOT NULL,
+                payload TEXT NOT NULL,
+                version INTEGER NOT NULL CHECK (version > 0),
+                ttl_seconds DOUBLE PRECISION,
+                expires_at TIMESTAMPTZ,
+                PRIMARY KEY (slot_name, scope_key),
+                CHECK ((ttl_seconds IS NULL AND expires_at IS NULL) OR
+                      (ttl_seconds IS NOT NULL AND expires_at IS NOT NULL))
+            )
+            """
+        )

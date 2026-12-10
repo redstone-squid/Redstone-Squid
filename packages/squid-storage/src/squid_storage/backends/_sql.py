@@ -16,14 +16,14 @@ def _validate_table_name(table_name: str) -> str:
     return table_name
 
 
-def _check_schema_version(raw: str) -> None:
+def _check_schema_version(raw: str, expected: int, table_name: str) -> None:
     try:
         version = int(raw)
     except ValueError as error:
-        message = "session store schema version is malformed"
+        message = f"{table_name} schema version is malformed"
         raise RuntimeError(message) from error
-    if version != SESSION_SCHEMA_VERSION:
-        message = f"session store schema {version} does not match supported version {SESSION_SCHEMA_VERSION}"
+    if version != expected:
+        message = f"{table_name} schema {version} does not match supported version {expected}"
         raise RuntimeError(message)
 
 

@@ -205,7 +205,7 @@ class SQLiteSessionStore(_SQLiteStore):
                 (SESSION_SCHEMA_VERSION,),
             )
         else:
-            _check_schema_version(str(row[0]))
+            _check_schema_version(str(row[0]), SESSION_SCHEMA_VERSION, self.table_name)
         maximum_fence = connection.execute(f"SELECT COALESCE(MAX(claim_fence), 0) FROM {self.table_name}").fetchone()[0]
         connection.execute(
             f"""
@@ -496,9 +496,8 @@ class SQLiteScopedStore(_SQLiteStore):
                 f"INSERT INTO {self._metadata_table} (name, value) VALUES ('schema_version', ?)",
                 (SCOPED_SCHEMA_VERSION,),
             )
-        elif int(row[0]) != SCOPED_SCHEMA_VERSION:
-            msg = f"scoped store schema {row[0]} does not match supported schema {SCOPED_SCHEMA_VERSION}"
-            raise RuntimeError(msg)
+        else:
+            _check_schema_version(str(row[0]), SCOPED_SCHEMA_VERSION, self.table_name)
 
     def _get(self, slot_name: str, scope_key: str, touch: bool) -> tuple[str, int] | None:
         with self._connection() as connection:

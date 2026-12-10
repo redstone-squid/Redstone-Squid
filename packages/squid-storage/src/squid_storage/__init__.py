@@ -1,11 +1,9 @@
 """Persist UI sessions and application-scoped values.
 
-DurableSessionStore keeps published sessions and coordinates which host may
-update or replace them. ScopedStore holds typed values under a slot name and
-scope, such as preferences for one member. PersistentStatePool connects scoped
-storage to reactive Reactive, restoring values on load and queuing snapshots
-after commits. Memory, SQLite, and PostgreSQL implementations share these
-contracts; PostgresTopicBridge carries change notifications between processes.
+Memory, SQLite, and PostgreSQL implement two contracts. DurableSessionStore
+coordinates which host can update a published session. ScopedStore persists
+typed values such as a member's preferences. PersistentStatePool restores
+reactive models from a scoped store and queues writes after commits.
 """
 
 from squid_storage.backends.memory import MemoryScopedStore, MemorySessionStore
