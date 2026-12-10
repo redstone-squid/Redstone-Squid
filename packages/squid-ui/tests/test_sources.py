@@ -253,3 +253,22 @@ async def test_loader_rejects_broken_fixed_group_promises(batch: Batch[str]) -> 
 
     with pytest.raises(ValueError, match="fixed-group"):
         await BatchLoader(Broken(), 2, str).load()
+
+
+@pytest.mark.parametrize(
+    "batch",
+    [
+        Batch(Position(), ("a", "b"), previous=Position(), next=Position(offset=2), item_count=3),
+        Batch(Position(offset=2), ("c",), item_count=3),
+    ],
+)
+def test_backward_fixed_groups_require_a_reachable_preceding_group(batch: Batch[str]) -> None:
+    capabilities = SourceCapabilities(backward=True, offsets=True, fixed_groups=True, count=CountPrecision.EXACT)
+    with pytest.raises(ValueError, match="previous link"):
+        capabilities.validate(batch, 2)
+
+
+@pytest.mark.parametrize("fixed_groups", [False, True])
+async def test_list_source_rejects_an_empty_fetch_size(fixed_groups: bool) -> None:
+    with pytest.raises(ValueError, match="fetch_size"):
+        await list_source(("item",), fixed_groups=fixed_groups).fetch(Position(), 0)

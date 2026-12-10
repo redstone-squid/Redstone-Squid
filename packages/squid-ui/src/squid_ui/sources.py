@@ -99,6 +99,57 @@ class SourceCapabilities:
             message = "a countable source must know offsets"
             raise ValueError(message)
 
+    def validate[T](self, batch: Batch[T], fetch_size: int) -> None:
+        """Check the fetched window against the source's declared navigation and count guarantees."""
+        if fetch_size < 1:
+            msg = "fetch_size must be positive"
+            raise ValueError(msg)
+        if len(batch.items) > fetch_size:
+            message = f"BatchSource returned {len(batch.items)} items for fetch_size {fetch_size}"
+            raise ValueError(message)
+        if self.fixed_groups:
+            if batch.position.offset % fetch_size:
+                message = "a fixed-group source returned an unaligned position"
+                raise ValueError(message)
+            if batch.has_next and len(batch.items) != fetch_size:
+                message = "a fixed-group source returned an incomplete nonfinal group"
+                raise ValueError(message)
+            if batch.next is not None and batch.next.offset != batch.position.offset + fetch_size:
+                message = "a fixed-group source returned a nonconsecutive next group"
+                raise ValueError(message)
+            if self.backward and batch.has_previous != (batch.position.offset > 0):
+                message = "a fixed-group source returned a previous link inconsistent with its position"
+                raise ValueError(message)
+            if batch.previous is not None and batch.previous.offset != batch.position.offset - fetch_size:
+                message = "a fixed-group source returned a nonconsecutive previous group"
+                raise ValueError(message)
+            if self.count is CountPrecision.EXACT and batch.item_count is not None:
+                if batch.position.offset > max(0, (batch.item_count - 1) // fetch_size * fetch_size):
+                    message = "an exact source returned a position beyond its final fixed-group"
+                    raise ValueError(message)
+                expected = min(fetch_size, max(0, batch.item_count - batch.position.offset))
+                if len(batch.items) != expected or batch.has_next != (
+                    batch.position.offset + expected < batch.item_count
+                ):
+                    message = "a fixed-group source returned content inconsistent with its exact count"
+                    raise ValueError(message)
+        if not self.backward and batch.has_previous:
+            message = "a forward-only source returned has_previous=True"
+            raise ValueError(message)
+        if self.count is CountPrecision.NONE and batch.item_count is not None:
+            message = "an uncountable source returned a total"
+            raise ValueError(message)
+        if self.count is not CountPrecision.NONE and batch.item_count is None:
+            message = "a countable source omitted its total"
+            raise ValueError(message)
+        if (
+            self.count is CountPrecision.EXACT
+            and batch.item_count is not None
+            and batch.position.offset + len(batch.items) > batch.item_count
+        ):
+            message = "an exact source returned a batch beyond its total"
+            raise ValueError(message)
+
 
 @dataclass(frozen=True, slots=True)
 class Batch[ItemT]:
@@ -155,6 +206,9 @@ class _ListSource[ItemT]:
         )
 
     async def fetch(self, position: Position, fetch_size: int) -> Batch[ItemT]:
+        if fetch_size < 1:
+            msg = "fetch_size must be positive"
+            raise ValueError(msg)
         offset = min(max(0, position.offset), max(0, len(self.items) - 1))
         if self.capabilities.fixed_groups:
             offset = offset // fetch_size * fetch_size
@@ -237,7 +291,7 @@ class BatchLoader[ItemT]:
         fetched = await self.source.fetch(requested, self.fetch_size)
         if token != self._request_token:
             return None
-        self._validate(fetched)
+        self.source.capabilities.validate(fetched, self.fetch_size)
 
         fingerprint = batch_fingerprint(fetched.items, self.identity)
         return LoadedBatch(fetched, fingerprint)
@@ -255,51 +309,6 @@ class BatchLoader[ItemT]:
         if not self.source.capabilities.backward or not batch.has_previous:
             return None
         return await self.load(batch.previous, previous=current)
-
-    def _validate(self, batch: Batch[ItemT]) -> None:
-        if len(batch.items) > self.fetch_size:
-            message = f"BatchSource returned {len(batch.items)} items for fetch_size {self.fetch_size}"
-            raise ValueError(message)
-        capabilities = self.source.capabilities
-        if capabilities.fixed_groups:
-            if batch.position.offset % self.fetch_size:
-                message = "a fixed-group source returned an unaligned position"
-                raise ValueError(message)
-            if batch.has_next and len(batch.items) != self.fetch_size:
-                message = "a fixed-group source returned an incomplete nonfinal group"
-                raise ValueError(message)
-            if batch.next is not None and batch.next.offset != batch.position.offset + self.fetch_size:
-                message = "a fixed-group source returned a nonconsecutive next group"
-                raise ValueError(message)
-            if batch.previous is not None and batch.previous.offset != max(0, batch.position.offset - self.fetch_size):
-                message = "a fixed-group source returned a nonconsecutive previous group"
-                raise ValueError(message)
-            if capabilities.count is CountPrecision.EXACT and batch.item_count is not None:
-                if batch.position.offset > max(0, (batch.item_count - 1) // self.fetch_size * self.fetch_size):
-                    message = "an exact source returned a position beyond its final fixed-group"
-                    raise ValueError(message)
-                expected = min(self.fetch_size, max(0, batch.item_count - batch.position.offset))
-                if len(batch.items) != expected or batch.has_next != (
-                    batch.position.offset + expected < batch.item_count
-                ):
-                    message = "a fixed-group source returned content inconsistent with its exact count"
-                    raise ValueError(message)
-        if not capabilities.backward and batch.has_previous:
-            message = "a forward-only source returned has_previous=True"
-            raise ValueError(message)
-        if capabilities.count is CountPrecision.NONE and batch.item_count is not None:
-            message = "an uncountable source returned a total"
-            raise ValueError(message)
-        if capabilities.count is not CountPrecision.NONE and batch.item_count is None:
-            message = "a countable source omitted its total"
-            raise ValueError(message)
-        if (
-            capabilities.count is CountPrecision.EXACT
-            and batch.item_count is not None
-            and batch.position.offset + len(batch.items) > batch.item_count
-        ):
-            message = "an exact source returned a batch beyond its total"
-            raise ValueError(message)
 
 
 def batch_footer[ItemT](
