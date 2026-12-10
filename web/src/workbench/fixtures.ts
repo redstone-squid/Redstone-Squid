@@ -634,6 +634,7 @@ export function buildDetailScenarios(): Record<"door" | "extender", BuildDetail>
         { key: "seamless", name: m.storySeamless(), value: null, unit: null },
         { key: "closing_delay", name: m.storyClosingDelay(), value: "4", unit: "gt" },
       ],
+      unofficial_tags: [m.storyUnofficialTag()],
       details: {
         category: "Door",
         door_dimensions: { width: 5, height: 5, depth: 1 },

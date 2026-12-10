@@ -73,6 +73,7 @@
       <Chip pressed={flush} onclick={() => (flush = !flush)}>{m.storyFlushLabel()}</Chip>
       <Chip>3×3</Chip>
       <Chip tone="accent">{m.storyRecordHolder()}</Chip>
+      <Chip tone="muted">{m.storyUnofficialTag()}</Chip>
     </div>
   </Variant>
   <Variant label={m.storyRemovableLinkAndButton()}>

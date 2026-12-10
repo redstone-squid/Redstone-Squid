@@ -16,7 +16,8 @@
     pressed?: boolean;
     onclick?: () => void;
     icon?: LucideIcon;
-    tone?: "neutral" | "accent";
+    /** `muted` marks a tag that is weaker than the rest, such as one not yet official. */
+    tone?: "neutral" | "accent" | "muted";
     size?: "xs" | "sm";
     removeLabel?: string;
     removeHref?: string;
@@ -43,7 +44,9 @@
       "inline-flex max-w-full min-w-0 items-center rounded-xs border text-sm",
       tone === "accent" || pressed === true
         ? "border-accent bg-accent-soft text-fg"
-        : "border-line-strong bg-surface text-fg",
+        : tone === "muted"
+          ? "border-dashed border-line-strong bg-transparent text-fg-muted"
+          : "border-line-strong bg-surface text-fg",
       className,
     ),
   );

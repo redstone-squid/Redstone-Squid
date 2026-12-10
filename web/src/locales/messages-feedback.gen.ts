@@ -524,6 +524,7 @@ export {
   storyThisBuildIsPendingReview,
   storyTones,
   storyTryAgain,
+  storyUnofficialTag,
   storyUploadFailed,
   submissionPageTitle,
 } from "./messages.gen";

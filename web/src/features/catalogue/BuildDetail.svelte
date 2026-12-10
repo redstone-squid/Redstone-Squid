@@ -434,6 +434,16 @@
           {/each}
         </Layout>
       {/if}
+      {#if (build.unofficial_tags ?? []).length > 0}
+        <Layout pattern="cluster" gap="xs">
+          <Text size="sm" tone="muted">{m.buildUnofficialTags()}</Text>
+          <Layout as="ul" pattern="cluster" gap="xs" aria-label={m.buildUnofficialTags()}>
+            {#each build.unofficial_tags ?? [] as name (name)}
+              <li><Chip size="xs" tone="muted">{name}</Chip></li>
+            {/each}
+          </Layout>
+        </Layout>
+      {/if}
     </Layout>
   </Layout>
   {#if recordsSection}

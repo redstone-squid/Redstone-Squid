@@ -336,6 +336,7 @@ export type BuildDetail = {
     restrictions: {
         [key: string]: Array<string>;
     };
+    unofficial_tags?: Array<string>;
     description: string | null;
     links: BuildLinks;
     media: Array<BuildMedia>;

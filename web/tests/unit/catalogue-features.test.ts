@@ -324,6 +324,17 @@ describe("catalogue", () => {
   });
 });
 
+it("sets names that match no official tag apart from the tags", () => {
+  const { door } = buildDetailScenarios();
+  render(BuildDetailPage, { build: { ...door, unofficial_tags: ["Glassless"] } });
+
+  const unofficial = screen.getByRole("list", { name: m.buildUnofficialTags() });
+  expect(within(unofficial).getByText("Glassless")).toBeVisible();
+  expect(
+    within(screen.getByRole("list", { name: m.buildTags() })).queryByText("Glassless"),
+  ).toBeNull();
+});
+
 it("shows the catalogue volume when a build has no enclosing dimensions", () => {
   const { door } = buildDetailScenarios();
   render(BuildDetailPage, {

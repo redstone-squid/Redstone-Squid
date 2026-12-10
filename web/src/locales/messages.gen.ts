@@ -4727,6 +4727,18 @@ export function storyRecordHolder(locale: Locale = getLocale()): string {
   }
 }
 
+/** Hand-wired */
+export function storyUnofficialTag(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Hand-wired";
+    case "zh-CN":
+      return "手动接线";
+    case "en-XA":
+      return "[" + "Ĥåñđ-ŵîŕéđ" + "····]";
+  }
+}
+
 /** Seamless */
 export function storySeamless(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -12546,6 +12558,18 @@ export function buildTags(locale: Locale = getLocale()): string {
       return "标签";
     case "en-XA":
       return "[" + "Ţåĝš" + "··]";
+  }
+}
+
+/** Not yet official: */
+export function buildUnofficialTags(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Not yet official:";
+    case "zh-CN":
+      return "尚未正式收录：";
+    case "en-XA":
+      return "[" + "Ñöţ ýéţ öƒƒîçîåļ:" + "·······]";
   }
 }
 
