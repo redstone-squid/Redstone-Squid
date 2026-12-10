@@ -70,9 +70,7 @@ test("lists builds with their filters as pills that clear one filter", async ({ 
     "href",
     `/search?${new URLSearchParams({ q: 'kind:door door_width:3 door_height:3 tag:"Zero tick"', scope: "builds" })}`,
   );
-  await expect(
-    page.getByText(m.recordsFilterChip({ filter: m.recordsTags("en"), value: "Zero tick" }, "en")),
-  ).toBeVisible();
+  await expect(page.getByRole("button", { name: `${m.buildsTags("en")} Zero tick` })).toBeVisible();
   await page
     .getByRole("link", { name: m.recordsFilterClear({ filter: m.recordsTags("en") }, "en") })
     .click();

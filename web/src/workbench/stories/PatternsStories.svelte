@@ -19,6 +19,7 @@
   import ActiveFilters from "@/ui/patterns/ActiveFilters.svelte";
   import FilterBar from "@/ui/patterns/FilterBar.svelte";
   import FilterButton from "@/ui/patterns/FilterButton.svelte";
+  import FilterMore from "@/ui/patterns/FilterMore.svelte";
   import FilterPanel from "@/ui/patterns/FilterPanel.svelte";
   import LayoutGrid from "@lucide/svelte/icons/layout-grid";
   import Table from "@lucide/svelte/icons/table";
@@ -396,6 +397,10 @@
     </FilterButton>
     <FilterButton label={m.storyDepth()} value={m.storyFilterbuttonAny()} muted>
       {m.storyFilterbuttonMutedPanel()}
+    </FilterButton>
+    <FilterMore labels={{ more: m.recordsFilterMore(), fewer: m.recordsFilterFewer() }} />
+    <FilterButton label={m.storyWidth()} value={m.storyFilterbuttonAny()} folded>
+      {m.storyFilterbuttonPanel()}
     </FilterButton>
   </Layout>
 </Story>

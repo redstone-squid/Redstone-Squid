@@ -13,7 +13,8 @@
    * a click in one outside it would close the panel.
    *
    * An `active` pill is highlighted, and `clearHref` adds a link that removes the filter. A
-   * `muted` pill has nothing to offer right now; it still opens, so its panel can say why.
+   * `muted` pill has nothing to offer right now; it still opens, so its panel can say why. A
+   * `folded` pill shows only while a `FilterMore` beside it is open, or while it is active.
    */
   type Props = {
     label: string;
@@ -26,6 +27,7 @@
     labels?: { clear: string };
     /** Room for a grid or two columns of fields. */
     wide?: boolean;
+    folded?: boolean;
     children: Snippet;
   };
   let {
@@ -36,6 +38,7 @@
     clearHref,
     labels,
     wide = false,
+    folded = false,
     children,
   }: Props = $props();
   const id = $props.id();
@@ -43,6 +46,7 @@
 </script>
 
 <div
+  data-folded={folded && !active ? "" : undefined}
   class={cn(
     "inline-flex max-w-full min-w-0 items-center rounded-full border text-sm",
     active
@@ -91,3 +95,13 @@
     >
   {/if}
 </div>
+
+<style>
+  /* Folded pills follow their row's FilterMore toggle, a sibling of theirs. */
+  [data-folded] {
+    display: none;
+  }
+  :global(:has(> [data-filter-more][open])) > [data-folded] {
+    display: inline-flex;
+  }
+</style>

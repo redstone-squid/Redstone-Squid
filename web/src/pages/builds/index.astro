@@ -13,6 +13,7 @@ import { buildsChoices, buildsList, buildsOpenings } from "@/generated/sdk.gen";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import * as m from "@/locales/messages.gen";
 import { load } from "@/server/api";
+import { readPreference } from "@/server/cookies";
 import { pageLinks, readPageAddress } from "@/server/pagination";
 
 const clean = buildsRoute.withoutEmptyFields(Astro.url);
@@ -98,6 +99,7 @@ if (pastEnd) Astro.response.status = 404;
       url={Astro.url}
       {choices}
       {openings}
+      moreOpen={readPreference(Astro, "filters_more") === "1"}
       {openingError}
       {queryError}
     />

@@ -3,7 +3,6 @@ import { expect, it } from "vitest";
 import BuildFilters from "@/features/catalogue/BuildFilters.svelte";
 import { contendersHref } from "@/features/catalogue/category-links";
 import * as m from "@/locales/messages.gen";
-import { searchFieldLabel } from "@/locales/vocabulary.gen";
 
 it("shows the builds page's opening and tags, each removable on its own", () => {
   const url = new URL("https://catalogue.test/builds?kind=door&opening=3x3&tag=zero-tick&page=2");
@@ -31,7 +30,7 @@ it("shows the builds page's opening and tags, each removable on its own", () => 
   );
 });
 
-it("shows every filter an extender category link sets in the bar, each removable", () => {
+it("shows every filter an extender category link sets, each removable", () => {
   const href = contendersHref({
     category: "Extender",
     edition: "Java",
@@ -58,7 +57,7 @@ it("shows every filter an extender category link sets in the bar, each removable
     m.recordsFilterDirection(),
     m.recordsFilterPattern(),
     m.recordsFilterRestrictions(),
-    searchFieldLabel("extender_length") ?? "",
+    m.recordsFilterSize(),
   ])
     expect(screen.getByRole("link", { name: m.recordsFilterClear({ filter }) })).toBeVisible();
 });

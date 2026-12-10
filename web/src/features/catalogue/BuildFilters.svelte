@@ -20,6 +20,8 @@
     /** Why the API rejected the opening expression; the listing then ignores it. */
     openingError?: string;
     queryError?: string;
+    /** Whether the secondary filters start unfolded. */
+    moreOpen?: boolean;
   };
   let props: Props = $props();
 
@@ -63,6 +65,7 @@
 >
   {#if catalogueKind !== null}
     <CatalogueFilterFields
+      moreOpen={props.moreOpen}
       {url}
       {filters}
       kind={catalogueKind}

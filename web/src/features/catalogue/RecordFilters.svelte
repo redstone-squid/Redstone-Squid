@@ -11,10 +11,10 @@
 
   /**
    * The records listing's filters: for doors, the opening on a row of its own, then a pill for
-   * door type or direction, pattern and restrictions, and "More filters" for creator, tags and
-   * measurements, whose chosen values follow as removable chips. The pills depend only on the
-   * build kind, so the row stays put as filters change. A pill or section whose other filters
-   * leave nothing to choose is muted or says so. Door types, patterns and restrictions keep
+   * door type or direction, pattern and restrictions. Creator, tags and measurements follow a
+   * "More filters" toggle, folded away unless in use. The pills depend only on the build kind,
+   * so the row stays put as filters change. A pill whose other filters leave nothing to choose
+   * is muted but still opens and says so. Door types, patterns and restrictions keep
    * every option in place and disable those that would match nothing; the long creator and tag
    * lists leave those out.
    *
@@ -31,6 +31,8 @@
     /** Why the API rejected the opening expression; the listing then ignores it. */
     openingError?: string;
     searchable?: boolean;
+    /** Whether the secondary filters start unfolded. */
+    moreOpen?: boolean;
     queryError?: string;
   };
   let props: Props = $props();
@@ -86,6 +88,7 @@
   }}
 >
   <CatalogueFilterFields
+    moreOpen={props.moreOpen}
     {url}
     {filters}
     kind={filters.kind}

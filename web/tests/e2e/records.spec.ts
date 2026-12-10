@@ -146,7 +146,31 @@ test("lists every kind together on the All tab, without door filters or series",
   await expect(table.getByRole("row", { name: /Piston extender/ })).toBeVisible();
   await expect(page.getByRole("navigation", { name: m.recordsView("en") })).toHaveCount(0);
   await expect(page.getByRole("textbox", { name: m.doorOpeningLabel("en") })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: m.recordsFilterMore("en") })).toBeVisible();
+  await expect(page.getByText(m.recordsFilterMore("en"), { exact: true })).toBeVisible();
+});
+
+test("folds the secondary filters away, keeping those in use and remembering the choice", async ({
+  page,
+}) => {
+  await page.goto("/records/java");
+  const creator = page.getByRole("button", {
+    name: new RegExp(`^${m.recordsFilterCreator("en")}`),
+  });
+  await expect(page.getByRole("button", { name: /^Pattern/ })).toBeVisible();
+  await expect(creator).toBeHidden();
+  await page.getByText(m.recordsFilterMore("en"), { exact: true }).click();
+  await expect(creator).toBeVisible();
+  // The page reads the choice back, so the next listing starts unfolded.
+  await page.reload();
+  await expect(creator).toBeVisible();
+  await page.getByText(m.recordsFilterFewer("en"), { exact: true }).click();
+  await expect(creator).toBeHidden();
+  await page.goto("/records/java?width_min=3");
+  await expect(
+    page.getByRole("button", { name: new RegExp(`^${m.recordsFilterSize("en")}`) }),
+  ).toBeVisible();
+  await expect(creator).toBeHidden();
+  await expect(page).toPassAxe();
 });
 
 test("keeps stacked holders within the scrolling table on narrow screens", async ({ page }) => {

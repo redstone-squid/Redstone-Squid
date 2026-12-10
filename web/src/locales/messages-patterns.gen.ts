@@ -1814,6 +1814,8 @@ export {
   notificationsBadge,
   notificationsBell,
   recordHolders,
+  recordsFilterFewer,
+  recordsFilterMore,
   siteName,
   story312Builds,
   storyAFastFlush55Door,

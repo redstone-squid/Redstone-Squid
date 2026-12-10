@@ -2822,6 +2822,18 @@ export function recordsTags(locale: Locale = getLocale()): string {
   }
 }
 
+/** Categories with all of these tags */
+export function recordsTagsTitle(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Categories with all of these tags";
+    case "zh-CN":
+      return "同时带有这些标签的类别";
+    case "en-XA":
+      return "[" + "Çåţéĝöŕîéš ŵîţĥ åļļ öƒ ţĥéšé ţåĝš" + "··············]";
+  }
+}
+
 /** Build size */
 export function recordsFilterSize(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -2906,164 +2918,15 @@ export function recordsFilterMore(locale: Locale = getLocale()): string {
   }
 }
 
-/** { $filter }: { $value } */
-export function recordsFilterChip(
-  args: { filter: string | number; value: string | number },
-  locale: Locale = getLocale(),
-): string {
+/** Fewer filters */
+export function recordsFilterFewer(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return formatValue(locale, args.filter) + ": " + formatValue(locale, args.value);
+      return "Fewer filters";
     case "zh-CN":
-      return formatValue(locale, args.filter) + "：" + formatValue(locale, args.value);
+      return "收起筛选";
     case "en-XA":
-      return "[" + formatValue(locale, args.filter) + ": " + formatValue(locale, args.value) + "·]";
-  }
-}
-
-/** { $field } ≥ { NUMBER($min) } { $unit } */
-export function recordsFilterAtLeast(
-  args: { field: string | number; min: number; unit: string | number },
-  locale: Locale = getLocale(),
-): string {
-  switch (locale) {
-    case "en":
-      return (
-        formatValue(locale, args.field) +
-        " ≥ " +
-        formatNumber(locale, args.min) +
-        " " +
-        formatValue(locale, args.unit)
-      );
-    case "zh-CN":
-      return (
-        formatValue(locale, args.field) +
-        " ≥ " +
-        formatNumber(locale, args.min) +
-        " " +
-        formatValue(locale, args.unit)
-      );
-    case "en-XA":
-      return (
-        "[" +
-        formatValue(locale, args.field) +
-        " ≥ " +
-        formatNumber(locale, args.min) +
-        " " +
-        formatValue(locale, args.unit) +
-        "··]"
-      );
-  }
-}
-
-/** { $field } ≤ { NUMBER($max) } { $unit } */
-export function recordsFilterAtMost(
-  args: { field: string | number; max: number; unit: string | number },
-  locale: Locale = getLocale(),
-): string {
-  switch (locale) {
-    case "en":
-      return (
-        formatValue(locale, args.field) +
-        " ≤ " +
-        formatNumber(locale, args.max) +
-        " " +
-        formatValue(locale, args.unit)
-      );
-    case "zh-CN":
-      return (
-        formatValue(locale, args.field) +
-        " ≤ " +
-        formatNumber(locale, args.max) +
-        " " +
-        formatValue(locale, args.unit)
-      );
-    case "en-XA":
-      return (
-        "[" +
-        formatValue(locale, args.field) +
-        " ≤ " +
-        formatNumber(locale, args.max) +
-        " " +
-        formatValue(locale, args.unit) +
-        "··]"
-      );
-  }
-}
-
-/** { $field } { NUMBER($min) }–{ NUMBER($max) } { $unit } */
-export function recordsFilterBetween(
-  args: { field: string | number; max: number; min: number; unit: string | number },
-  locale: Locale = getLocale(),
-): string {
-  switch (locale) {
-    case "en":
-      return (
-        formatValue(locale, args.field) +
-        " " +
-        formatNumber(locale, args.min) +
-        "–" +
-        formatNumber(locale, args.max) +
-        " " +
-        formatValue(locale, args.unit)
-      );
-    case "zh-CN":
-      return (
-        formatValue(locale, args.field) +
-        " " +
-        formatNumber(locale, args.min) +
-        "–" +
-        formatNumber(locale, args.max) +
-        " " +
-        formatValue(locale, args.unit)
-      );
-    case "en-XA":
-      return (
-        "[" +
-        formatValue(locale, args.field) +
-        " " +
-        formatNumber(locale, args.min) +
-        "–" +
-        formatNumber(locale, args.max) +
-        " " +
-        formatValue(locale, args.unit) +
-        "··]"
-      );
-  }
-}
-
-/** { $field } { NUMBER($value) } { $unit } */
-export function recordsFilterEqual(
-  args: { field: string | number; unit: string | number; value: number },
-  locale: Locale = getLocale(),
-): string {
-  switch (locale) {
-    case "en":
-      return (
-        formatValue(locale, args.field) +
-        " " +
-        formatNumber(locale, args.value) +
-        " " +
-        formatValue(locale, args.unit)
-      );
-    case "zh-CN":
-      return (
-        formatValue(locale, args.field) +
-        " " +
-        formatNumber(locale, args.value) +
-        " " +
-        formatValue(locale, args.unit)
-      );
-    case "en-XA":
-      return (
-        "[" +
-        formatValue(locale, args.field) +
-        " " +
-        formatNumber(locale, args.value) +
-        " " +
-        formatValue(locale, args.unit) +
-        "·]"
-      );
+      return "[" + "Ƒéŵéŕ ƒîļţéŕš" + "······]";
   }
 }
 

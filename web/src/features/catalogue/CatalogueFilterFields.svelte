@@ -2,6 +2,7 @@
   import { partition } from "es-toolkit";
   import type { Snippet } from "svelte";
   import { integer } from "@/navigation/query";
+  import { appearanceRoute } from "@/navigation/site";
   import { defineRoute } from "@/navigation/route";
   import type {
     RecordCategoryChoices,
@@ -17,13 +18,12 @@
     restrictionTypeLabel,
   } from "@/locales/vocabulary.gen";
   import Link from "@/ui/content/Link.svelte";
-  import Chip from "@/ui/feedback/Chip.svelte";
-  import Section from "@/ui/patterns/Section.svelte";
   import Text from "@/ui/content/Text.svelte";
   import ChoiceGroup from "@/ui/forms/ChoiceGroup.svelte";
   import type { ChoiceOption } from "@/ui/forms/field";
   import SegmentedControl from "@/ui/navigation/SegmentedControl.svelte";
   import FilterButton from "@/ui/patterns/FilterButton.svelte";
+  import FilterMore from "@/ui/patterns/FilterMore.svelte";
   import FilterPanel from "@/ui/patterns/FilterPanel.svelte";
   import SearchBox from "@/ui/patterns/SearchBox.svelte";
   import TextField from "@/ui/forms/TextField.svelte";
@@ -39,7 +39,6 @@
     boundsFor,
     measurementsFor,
     type Bound,
-    type Measurement,
     hasFilters,
     NO_FILTERS,
   } from "./records-route";
@@ -63,6 +62,8 @@
     openingError?: string;
     queryError?: string;
     builds?: boolean;
+    /** Whether the secondary filters start unfolded, as the visitor last left them. */
+    moreOpen?: boolean;
   };
   let {
     url,
@@ -75,6 +76,7 @@
     queryError,
     openingError,
     builds = false,
+    moreOpen = false,
   }: Props = $props();
   type NameOptions = { match?: SetMatchMode; name?: (value: string) => string };
   const nav = $derived(defineRoute(url.pathname, { ...filterFields, page: integer }).at(url));
@@ -160,71 +162,9 @@
     tags: exhausted(choices.tags),
   });
   const measures = $derived(measurementsFor(kind));
-  const measureGroups = $derived(
-    [
-      { title: m.recordsFilterSize(), fields: measures.size, unit: m.recordsFilterBlocks() },
-      { title: m.recordsFilterSpeed(), fields: measures.speed, unit: m.recordsFilterTicks() },
-    ]
-      .filter((group) => group.fields.length > 0)
-      .map((group) => ({ ...group, bounds: boundsFor(group.fields) })),
-  );
-  const measureLabel = (field: Measurement) =>
-    searchFieldLabel(field === "length" ? "extender_length" : field) ?? metricLabel(field);
-  const chip = (filter: string, label: string, clear: Parameters<typeof go>[0]) => ({
-    label,
-    removeLabel: m.recordsFilterClear({ filter }),
-    removeHref: go(clear),
-  });
-  // The filters behind "More", each shown as a chip so the row still says what is applied.
-  const more = $derived([
-    ...(filters.creators.length === 0
-      ? []
-      : [
-          chip(
-            m.recordsFilterCreator(),
-            m.recordsFilterChip({
-              filter: m.recordsFilterCreator(),
-              value: named(filters.creators, (count) => m.recordsFilterCreatorCount({ count }), {
-                match: filters.creatorMatch,
-                name: (value) => creatorNames.get(value) ?? unknownCreator,
-              }),
-            }),
-            { creator: null, creator_match: null },
-          ),
-        ]),
-    ...(filters.tags.length === 0
-      ? []
-      : [
-          chip(
-            m.recordsTags(),
-            m.recordsFilterChip({
-              filter: m.recordsTags(),
-              value: named(filters.tags, (count) => m.recordsFilterTagCount({ count })),
-            }),
-            { tag: null },
-          ),
-        ]),
-    ...measureGroups.flatMap(({ fields, unit }) =>
-      fields.flatMap((field) => {
-        const min = filters.measurements[`${field}_min`];
-        const max = filters.measurements[`${field}_max`];
-        if (min === undefined && max === undefined) return [];
-        const label = measureLabel(field);
-        return [
-          chip(
-            label,
-            min === undefined
-              ? m.recordsFilterAtMost({ field: label, max: max ?? 0, unit })
-              : max === undefined
-                ? m.recordsFilterAtLeast({ field: label, min, unit })
-                : min === max
-                  ? m.recordsFilterEqual({ field: label, value: min, unit })
-                  : m.recordsFilterBetween({ field: label, min, max, unit }),
-            { [`${field}_min`]: null, [`${field}_max`]: null },
-          ),
-        ];
-      }),
-    ),
+  const measureGroups = $derived([
+    { title: m.recordsFilterSize(), fields: measures.size, unit: m.recordsFilterBlocks() },
+    { title: m.recordsFilterSpeed(), fields: measures.speed, unit: m.recordsFilterTicks() },
   ]);
   const any = { value: "", label: m.recordsFilterAny() };
   // A filter's default mode submits nothing, so it stays out of the URL.
@@ -233,6 +173,13 @@
     ["all", m.recordsFilterMatchAll],
     ["exact", m.recordsFilterMatchExact],
   ] as const satisfies [SetMatchMode, () => string][];
+  // Saved like the theme, so the next listing starts the same way.
+  const remember = (open: boolean) =>
+    void fetch(appearanceRoute.href(), {
+      method: "POST",
+      body: new URLSearchParams({ filters: open ? "open" : "folded" }),
+      redirect: "manual",
+    });
 </script>
 
 {#snippet panel(fields: Parameters<typeof form>[0], title: string, children: Snippet)}
@@ -451,39 +398,73 @@
     restrictionFields,
   )}
 </FilterButton>
-<FilterButton label={m.recordsFilterMore()} active={more.length > 0} wide>
-  <FilterPanel
-    {...form(["creator", "creator_match", "tag", ...measureGroups.flatMap(({ bounds }) => bounds)])}
-    title={m.recordsFilterMore()}
-    applyLabel={m.recordsFilterApply()}
-  >
-    <Section title={m.recordsFilterCreator()} level={3}>{@render creatorFields()}</Section>
-    <Section title={m.recordsTags()} level={3}>{@render tagFields()}</Section>
-    {#each measureGroups as group (group.title)}
-      <Section title={group.title} level={3}>
-        {#each group.fields as field (field)}
-          <FieldGroup label={measureLabel(field)} layout="row" compound>
-            {#each ["min", "max"] as end (end)}
-              {@const key = `${field}_${end}` as Bound}
-              <TextField
-                name={key}
-                label={end === "min" ? m.recordsFilterMinimum() : m.recordsFilterMaximum()}
-                value={String(filters.measurements[key] ?? "")}
-                suffix={group.unit}
-                width="sm"
-                inputmode="numeric"
-                pattern="[0-9]+"
-              />
-            {/each}
-          </FieldGroup>
-        {/each}
-      </Section>
-    {/each}
-  </FilterPanel>
+<!-- Most visits don't need creator, tags or measurements, so they fold away unless in use. -->
+<FilterMore
+  open={moreOpen}
+  labels={{ more: m.recordsFilterMore(), fewer: m.recordsFilterFewer() }}
+  ontoggle={remember}
+/>
+<FilterButton
+  folded
+  label={m.recordsFilterCreator()}
+  value={filters.creators.length === 0
+    ? m.recordsFilterAny()
+    : named(filters.creators, (count) => m.recordsFilterCreatorCount({ count }), {
+        match: filters.creatorMatch,
+        name: (value) => creatorNames.get(value) ?? unknownCreator,
+      })}
+  active={filters.creators.length > 0}
+  muted={empty.creator}
+  clearHref={go({ creator: null, creator_match: null })}
+  labels={{ clear: m.recordsFilterClear({ filter: m.recordsFilterCreator() }) }}
+>
+  {@render panel(["creator", "creator_match"], m.recordsFilterCreator(), creatorFields)}
 </FilterButton>
-{#each more as chip (chip.removeHref)}
-  <Chip tone="accent" removeLabel={chip.removeLabel} removeHref={chip.removeHref}>{chip.label}</Chip
+<FilterButton
+  folded
+  label={m.recordsTags()}
+  value={filters.tags.length === 0
+    ? m.recordsFilterAny()
+    : named(filters.tags, (count) => m.recordsFilterTagCount({ count }))}
+  active={filters.tags.length > 0}
+  muted={empty.tags}
+  clearHref={go({ tag: null })}
+  labels={{ clear: m.recordsFilterClear({ filter: m.recordsTags() }) }}
+>
+  {@render panel(["tag"], builds ? m.buildsTags() : m.recordsTagsTitle(), tagFields)}
+</FilterButton>
+{#each measureGroups.filter((group) => group.fields.length > 0) as group (group.title)}
+  {@const bounds = boundsFor(group.fields)}
+  {@const destination = form(bounds)}
+  {@const inUse = bounds.some((key) => filters.measurements[key] !== undefined)}
+  <FilterButton
+    folded
+    label={group.title}
+    active={inUse}
+    clearHref={go(Object.fromEntries(bounds.map((key) => [key, null])))}
+    labels={{ clear: m.recordsFilterClear({ filter: group.title }) }}
   >
+    <FilterPanel {...destination} title={group.title} applyLabel={m.recordsFilterApply()}>
+      {#each group.fields as field (field)}
+        {@const label =
+          searchFieldLabel(field === "length" ? "extender_length" : field) ?? metricLabel(field)}
+        <FieldGroup {label} layout="row" compound>
+          {#each ["min", "max"] as end (end)}
+            {@const key = `${field}_${end}` as Bound}
+            <TextField
+              name={key}
+              label={end === "min" ? m.recordsFilterMinimum() : m.recordsFilterMaximum()}
+              value={String(filters.measurements[key] ?? "")}
+              suffix={group.unit}
+              width="sm"
+              inputmode="numeric"
+              pattern="[0-9]+"
+            />
+          {/each}
+        </FieldGroup>
+      {/each}
+    </FilterPanel>
+  </FilterButton>
 {/each}
 {#if !builds && hasFilters(filters)}
   <Link href={go(NO_FILTERS)} variant="standalone">{m.recordsClearFilters()}</Link>
