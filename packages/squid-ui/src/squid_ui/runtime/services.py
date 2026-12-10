@@ -482,7 +482,11 @@ class ServiceOwner:
         """
         if not self._active:
             return
-        dependencies = tuple(run for owner in after for run in owner._unfinished_runs())
+        predecessors = tuple(after)
+        if self in predecessors:
+            message = "a service owner cannot wait for itself before cancelling"
+            raise ValueError(message)
+        dependencies = {run for owner in predecessors for run in owner._unfinished_runs()}
         runs = tuple(self._current.values())
         if dependencies:
 

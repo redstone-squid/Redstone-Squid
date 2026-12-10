@@ -122,3 +122,30 @@ async def test_run_rejects_self_waits_before_completion() -> None:
             owner.cancel()
             await owner.wait()
             await host.close()
+
+
+async def test_cancellation_cannot_depend_on_the_same_owner() -> None:
+    release = anyio.Event()
+
+    class Held(ManagedService):
+        @override
+        async def run(self, *, task_status: TaskStatus[None]) -> None:
+            task_status.started()
+            await release.wait()
+
+    async with anyio.create_task_group() as tasks:
+        host = UIExecutionHost()
+        await tasks.start(host.run)
+        owner = ServiceOwner()
+        owner.own(Held())
+        owner.activate(host)
+        await owner.wait_ready()
+        try:
+            with pytest.raises(ValueError, match="cannot wait for itself"):
+                owner.cancel(after=(owner,))
+            assert owner.active
+            owner.cancel()
+            await owner.wait()
+        finally:
+            release.set()
+            await host.close()
