@@ -916,13 +916,12 @@ class Form[ContextT = object]:
     def __init_subclass__(cls, **kwargs: object) -> None:
         super().__init_subclass__(**kwargs)
         declarations: dict[str, FormField[Any, Any]] = {}
-        for base in reversed(cls.__mro__[1:]):
-            declarations.update(getattr(base, "_form_fields", ()))
-        for name, value in vars(cls).items():
-            if isinstance(value, FormField):
-                declarations[name] = value
-            elif name in declarations:
-                declarations.pop(name)
+        for base in reversed(cls.__mro__):
+            for name, value in vars(base).items():
+                if isinstance(value, FormField):
+                    declarations[name] = value
+                elif name in declarations:
+                    del declarations[name]
         cls._form_fields = tuple(declarations.items())
 
     def __init__(self, **prefill: object) -> None:

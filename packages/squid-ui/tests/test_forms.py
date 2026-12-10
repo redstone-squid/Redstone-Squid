@@ -53,6 +53,31 @@ def test_descriptor_form_compiles_keys_labels_and_prefill() -> None:
     assert spec.prefill == {"name": "Ada", "age": 36, "public": False}
 
 
+def test_descriptor_schema_follows_python_attribute_resolution() -> None:
+    class Base(sl.forms.Form):
+        name = sl.forms.TextField(label="Base")
+
+    class Left(Base):
+        pass
+
+    class Right(Base):
+        name = sl.forms.TextField(label="Right")
+
+    class Diamond(Left, Right):
+        pass
+
+    assert Diamond().spec().items == (Right.name.bind("name"),)
+
+    class Hidden(Base):
+        # A regular class attribute hides the descriptor on every descendant.
+        name = None  # type: ignore[bad-override]
+
+    class Descendant(Hidden):
+        age = sl.forms.IntField()
+
+    assert Descendant().spec().field_keys == ("age",)
+
+
 def test_parallel_read_form_cannot_declare_history_recording() -> None:
     stack = sl.runtime.History()
 
