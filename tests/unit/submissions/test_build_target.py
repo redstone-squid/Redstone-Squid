@@ -222,7 +222,7 @@ async def test_general_patterns_survive_prefill_durable_payload_and_build(catego
     assert projected.unresolved == ()
     answers = manifest.apply_defaults(
         category.value,
-        projected.answers | {"version_compatibility": "Java 26.1.2", "showcase_tag_proposals": ["Tiny"]},
+        projected.answers | {"showcase_tag_proposals": ["Tiny"]},
         origin=SubmissionOrigin.DISCORD,
     )
     snapshot = DraftSnapshot(DRAFT_ID, 1, manifest.schema_id, manifest.revision, category.value, answers=answers)
@@ -711,6 +711,30 @@ async def test_expansion_survives_finalization_payload_and_build_preparation() -
     build = await SubmissionBuildPreparation(FakeBuilds(), FakeTags(), FakeVersions()).prepare(decoded)
     assert isinstance(build, Door)
     assert build.parameterization == document
+
+
+async def test_bedrock_only_submission_keeps_export_version_out_of_compatibility() -> None:
+    manifest = build_submission_manifest()
+    answers = manifest.apply_defaults(
+        "other",
+        {
+            "compatibility": {"editions": [{"edition": "Bedrock", "claims": []}]},
+            "source_version": "Java 26.1.2",
+            "schematic_visibility": "reviewer_only",
+        },
+        origin=SubmissionOrigin.FABRIC,
+    )
+    snapshot = DraftSnapshot(DRAFT_ID, 1, manifest.schema_id, manifest.revision, "other", answers=answers)
+    normalized = normalize_submission(
+        snapshot, answers, SubmissionArtifactReadiness(), None, origin=SubmissionOrigin.FABRIC
+    )
+    restored = decode_submission(encode_submission(normalized))
+    build = await SubmissionBuildPreparation(FakeBuilds(), FakeTags(), FakeVersions()).prepare(restored)
+    assert isinstance(build, Build)
+    assert build.compatibility is not None
+    assert build.compatibility.to_json() == {"editions": [{"edition": "Bedrock", "claims": []}]}
+    assert build.versions == []
+    assert build.extra_info["source_submission"]["export_version"] == "Java 26.1.2"
 
 
 async def test_discord_compatibility_survives_durable_payload_without_a_capture_version() -> None:

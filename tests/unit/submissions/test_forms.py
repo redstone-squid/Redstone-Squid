@@ -46,7 +46,7 @@ def _valid_common_answers() -> dict[str, JSONValue]:
         "capture_height": 6,
         "capture_depth": 7,
         "source_version": "26.1.2",
-        "version_compatibility": "Java 26.1.2",
+        "compatibility": {"editions": [{"edition": "Java", "claims": []}]},
         "credits": [{"name": "Builder"}],
         "schematic_visibility": "reviewer_only",
     }
@@ -89,13 +89,17 @@ def test_manifest_validates_category_fields_and_server_defaults() -> None:
     }
 
 
-def test_new_submission_requires_an_explicit_compatibility_choice() -> None:
+def test_new_submission_defaults_to_java_and_allows_bedrock_without_a_release() -> None:
     manifest = build_submission_manifest("en")
     answers = _valid_common_answers()
-    del answers["version_compatibility"]
-    assert manifest.validate_answers("other", answers, origin=SubmissionOrigin.WEB) == {
-        "version_compatibility": "required",
+    del answers["compatibility"]
+    assert manifest.apply_defaults("other", answers, origin=SubmissionOrigin.WEB)["compatibility"] == {
+        "editions": [{"edition": "Java", "claims": []}]
     }
+    answers["compatibility"] = {"editions": [{"edition": "Bedrock", "claims": []}]}
+    assert manifest.validate_answers("other", answers, origin=SubmissionOrigin.WEB) == {}
+    answers["compatibility"] = {"editions": []}
+    assert manifest.validate_answers("other", answers, origin=SubmissionOrigin.WEB) == {"compatibility": "wrong_type"}
 
 
 def test_public_download_requires_license_and_true_rights_attestation() -> None:

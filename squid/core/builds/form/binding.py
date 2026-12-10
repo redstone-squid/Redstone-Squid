@@ -7,7 +7,7 @@ proposals and showcase tags) are left to callers: their answers are catalogue ke
 catalogue turns keys into names depends on the caller.
 """
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import fields, replace
 from typing import Any, Literal, cast
 
@@ -22,6 +22,7 @@ from squid.core.builds.domain import (
     creator_names,
 )
 from squid.core.builds.domain.credits import name_credits, read_credits
+from squid.core.builds.domain.release_claims import BuildCompatibility
 from squid.core.builds.domain.spec import ENTRANCE_TIMINGS, LINK_KINDS
 from squid.core.builds.domain.timing import TimingConvention
 from squid.core.builds.form.manifest import (
@@ -29,9 +30,11 @@ from squid.core.builds.form.manifest import (
     EXTENDER_RESET_TIMES_REVISION,
     GROUPED_CONTROLS_REVISION,
     MEASUREMENT_PRECISION_REVISION,
+    RELEASE_CLAIMS_REVISION,
     TIMING_CONVENTION_REVISION,
 )
 from squid.core.errors import JSONValue, ValidationError
+from squid.core.versions.domain import MinecraftVersion
 
 LINK_FIELDS: Mapping[str, Literal["image", "video", "world-download"]] = {
     "image_urls": "image",
@@ -48,6 +51,7 @@ SPEC_FIELDS: Mapping[str, tuple[str, ...]] = {
     "dimensions_approximate": ("dimensions_approximate", "capture_width", "capture_height", "capture_depth"),
     "reported_volume": ("reported_volume",),
     "reported_volume_approximate": ("reported_volume_approximate", "reported_volume"),
+    "compatibility": ("compatibility",),
     "versions": ("versions", "source_version"),
     "version_spec": ("version_compatibility",),
     "timing_convention": ("timing_convention",),
@@ -85,7 +89,12 @@ _EXTENDER_DIRECTIONS = {"Horizontal": "horizontal", "Upward": "vertical_up", "Do
 _STORED_EXTENDER_DIRECTIONS = {answer: stored for stored, answer in _EXTENDER_DIRECTIONS.items()}
 
 
-def answers_from_spec(spec: BuildSpec, *, revision: int = CURRENT_SUBMISSION_SCHEMA_REVISION) -> dict[str, JSONValue]:
+def answers_from_spec(
+    spec: BuildSpec,
+    *,
+    revision: int = CURRENT_SUBMISSION_SCHEMA_REVISION,
+    releases: Iterable[MinecraftVersion] | None = None,
+) -> dict[str, JSONValue]:
     """Return the spec's non-catalogue fields as answers for a form of `revision`.
 
     Unknown values are `None`. Revisions before 5 name creators instead of credits, links
@@ -105,6 +114,14 @@ def answers_from_spec(spec: BuildSpec, *, revision: int = CURRENT_SUBMISSION_SCH
         "coordinates": spec.server_coordinates,
         "command_to_get_to_build": spec.server_command,
     }
+    if revision >= RELEASE_CLAIMS_REVISION:
+        declaration = spec.compatibility or BuildCompatibility.from_legacy(
+            spec.version_spec,
+            spec.versions,
+            releases if releases is not None else (MinecraftVersion.parse(value) for value in spec.versions),
+        )
+        answers["compatibility"] = declaration.to_json()
+        del answers["versions"], answers["version_compatibility"]
     if revision >= MEASUREMENT_PRECISION_REVISION:
         answers |= {
             "reported_volume": spec.reported_volume,
@@ -195,6 +212,9 @@ def spec_from_answers(category: BuildCategory | None, answers: Mapping[str, JSON
         version_spec=text("version_compatibility"),
         timing_convention=TimingConvention(convention)
         if convention is not None and convention in TimingConvention
+        else None,
+        compatibility=BuildCompatibility.from_json(answers["compatibility"])
+        if answers.get("compatibility") is not None
         else None,
         credits=tuple(
             read_credits(answers["credits"]) if "credits" in answers else name_credits(strings("creators"), legacy=True)

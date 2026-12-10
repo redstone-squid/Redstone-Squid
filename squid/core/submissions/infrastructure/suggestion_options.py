@@ -44,7 +44,7 @@ class SuggestionFormOptionCatalog(FormOptionCatalog):
         Raise ValueError for unknown or non-enumerable sources. Forms need a full
         choice list, which a source that only supports queries cannot provide.
         """
-        if source == "build_compatibility_versions":
+        if source in {"build_compatibility_versions", "compatibility_servers"}:
             versions = (await self.options("approved_source_versions", category, locale=locale)).options
             names = {version.value for version in versions}
             servers = []
@@ -61,6 +61,8 @@ class SuggestionFormOptionCatalog(FormOptionCatalog):
                             f"Works on {server.name} · {version}",
                         )
                     )
+            if source == "compatibility_servers":
+                return FormOptionSet(source, category, content_revision(servers), tuple(servers))
             latest: dict[str, ChoiceOption] = {}
             older: list[ChoiceOption] = []
             for version in versions:

@@ -431,7 +431,7 @@ async def test_build_editor_commits_against_the_revision_it_presented(
 ) -> None:
     builds = EditRecorder(display_build)
     workspace = edit_workspace(display_build)
-    assert workspace.prefill({"version_compatibility": "1.21+"}) is None
+    assert workspace.prefill({"description": "Revised build description"}) is None
     component = BuildEditScreen(
         display_build,
         FakeClient.serving(bot_application(builds=builds, edits=builds.runner)),
@@ -481,7 +481,7 @@ async def test_build_editor_turns_a_revision_conflict_into_a_reload_choice(
 ) -> None:
     builds = EditRecorder(display_build, conflict=True)
     workspace = edit_workspace(display_build)
-    assert workspace.prefill({"version_compatibility": "1.21+"}) is None
+    assert workspace.prefill({"description": "Revised build description"}) is None
     component = BuildEditScreen(
         display_build,
         FakeClient.serving(bot_application(builds=builds, edits=builds.runner)),
@@ -715,9 +715,9 @@ async def test_search_timeout_disables_bound_controls() -> None:
 
 async def test_build_history_survives_a_failed_card_refresh(display_build: Build) -> None:
     builds = EditRecorder(display_build)
-    before = display_build.version_spec
+    before = display_build.description
     workspace = edit_workspace(display_build)
-    assert workspace.prefill({"version_compatibility": "1.21+"}) is None
+    assert workspace.prefill({"description": "Revised build description"}) is None
 
     def unavailable_card(build: Build) -> sl.LayoutNode[ComponentsV2Target, sd.Request]:
         raise RuntimeError("card service unavailable")
@@ -737,9 +737,9 @@ async def test_build_history_survives_a_failed_card_refresh(display_build: Build
         assert component.saved
         assert component.controller.refresh_failed
         assert component.controller.undoable
-        assert builds.runner.build.version_spec == "1.21+"
+        assert builds.runner.build.description == "Revised build description"
         assert await component.controller.undo() is not None
-        assert builds.runner.build.version_spec == before
+        assert builds.runner.build.description == before
         assert component.controller.redoable
         # A change outside this session invalidates redo even if its field is unchanged.
         builds.runner.build.description = "someone else's change"
@@ -747,7 +747,7 @@ async def test_build_history_survives_a_failed_card_refresh(display_build: Build
         with pytest.raises(RevisionConflictError):
             await component.controller.redo()
         assert builds.runner.build.description == "someone else's change"
-        assert builds.runner.build.version_spec == before
+        assert builds.runner.build.description == before
 
 
 async def test_build_pending_colour_can_change_without_changing_other_warnings(display_build: Build) -> None:

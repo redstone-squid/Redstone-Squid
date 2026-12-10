@@ -20,7 +20,7 @@ from squid.core.builds.application.services import BuildService
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.credits import Credit
 from squid.core.builds.errors import BuildNotFoundError
-from squid.core.builds.form import SubmissionOrigin
+from squid.core.builds.form import CURRENT_SUBMISSION_SCHEMA_REVISION, SubmissionOrigin
 from squid.core.builds.form.manifest import PRIVATE_EDIT_FIELDS
 from squid.core.builds.models import Build
 from squid.core.edits.domain import EditCommand, EditValues, Revision, RevisionConflictError
@@ -85,8 +85,8 @@ class BuildDraftEditor:
         self.handler = BuildFieldsEdit(builds, suggestions=True)
 
     @staticmethod
-    def public_answers(build: Build) -> BuildAnswers:
-        saved = BuildAnswers.of(build)
+    def public_answers(build: Build, *, revision: int = CURRENT_SUBMISSION_SCHEMA_REVISION) -> BuildAnswers:
+        saved = BuildAnswers.of(build, revision=revision)
         # Credits retain provider subjects; server directions may also be private.
         for key in PRIVATE_EDIT_FIELDS:
             saved.answers.pop(key, None)
@@ -124,11 +124,6 @@ class BuildDraftEditor:
                 server_command=None,
             )
             prefill = await prefill_submission(source, self.forms, origin=SubmissionOrigin.WEB)
-            release = source.version_spec or (source.versions[0] if len(source.versions) == 1 else None)
-            if release:
-                choices = await self.forms.options("build_compatibility_versions", category, locale=locale)
-                if any(option.value == release for option in choices.options):
-                    prefill.answers["version_compatibility"] = release
             return await self.drafts.create(
                 owner_account_id=actor.require_account_id(),
                 category=category,
@@ -171,7 +166,9 @@ class BuildDraftEditor:
                 raise BuildNotFoundError(source.build_id)
             if build.revision == source.revision:
                 return current
-            newer = DraftEditSource(build.id, build.revision, self.public_answers(build).answers)
+            newer = DraftEditSource(
+                build.id, build.revision, self.public_answers(build, revision=current.snapshot.schema_revision).answers
+            )
             rebased = await uow.submission_drafts.rebase_edit(
                 draft_id,
                 account_id,
@@ -201,7 +198,7 @@ class BuildDraftEditor:
             if build is None or build.submission_status is not BuildStatus.APPROVED:
                 raise BuildNotFoundError(source.build_id)
             expected = Revision(build_target(build.id), source.revision)
-            saved = self.public_answers(build)
+            saved = self.public_answers(build, revision=current.snapshot.schema_revision)
             if build.revision != source.revision:
                 changes = [
                     {"field": key, "before": source.answers.get(key), "after": saved.answers.get(key)}

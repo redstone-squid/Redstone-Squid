@@ -19,6 +19,7 @@ from squid.core.builds.domain.tags import RESTRICTION_FIELD_BY_TYPE
 from squid.core.builds.errors import InvalidBuildError
 from squid.core.builds.form import COMPATIBILITY_ATTESTATION_REVISION
 from squid.core.builds.form.binding import spec_from_answers
+from squid.core.builds.form.manifest import RELEASE_CLAIMS_REVISION
 from squid.core.builds.models import Build
 from squid.core.errors import InvalidStateError, JSONValue, ValidationError
 from squid.core.submissions.domain.finalization import (
@@ -95,7 +96,28 @@ class SubmissionBuildPreparation:
         if isinstance(resolved, BuildSubmissionRejected):
             return resolved
         build = _to_build(submission, *resolved)
-        if submission.schema_revision >= COMPATIBILITY_ATTESTATION_REVISION:
+        if submission.schema_revision >= RELEASE_CLAIMS_REVISION:
+            declaration = submission.spec.compatibility
+            if declaration is None:
+                return BuildSubmissionRejected(
+                    (SubmissionAttentionIssue("compatibility", SubmissionAttentionReason.REQUIRED),)
+                )
+            if submission.tested_server:
+                selected = CompatibilityChoice.parse(submission.tested_server)
+                if selected.server_key is None or selected.version.split(" ", 1)[0] not in {
+                    entry.edition for entry in declaration.editions
+                }:
+                    return BuildSubmissionRejected(
+                        (SubmissionAttentionIssue("tested_server", SubmissionAttentionReason.INCOMPATIBLE_EDITION),)
+                    )
+                build.compatibility_attestation = selected
+            try:
+                build.versions = list(declaration.resolve(entry.version for entry in await self._versions.list_all()))
+            except InvalidVersionError:
+                return BuildSubmissionRejected(
+                    (SubmissionAttentionIssue("compatibility", SubmissionAttentionReason.UNKNOWN_OPTION),)
+                )
+        elif submission.schema_revision >= COMPATIBILITY_ATTESTATION_REVISION:
             choice = submission.spec.version_spec
             if choice is None:
                 return BuildSubmissionRejected(
@@ -147,7 +169,11 @@ class SubmissionBuildPreparation:
             for definition in await self._tags.public_definitions()
             if definition.moderation_status is TagModerationStatus.APPROVED
         }
-        editions = BuildEditions.from_compatibility(submission.spec.version_spec)
+        editions = (
+            BuildEditions(entry.edition for entry in submission.spec.compatibility.editions)
+            if submission.spec.compatibility is not None
+            else BuildEditions.from_compatibility(submission.spec.version_spec)
+        )
         requested: dict[str, tuple[tuple[str, ...], TagSemanticKind]] = {
             "restrictions": (submission.tags.restriction_keys, TagSemanticKind.RESTRICTION),
             "showcase_tags": (tuple(tag.key for tag in submission.tags.showcase_tags), TagSemanticKind.SHOWCASE),
@@ -276,6 +302,11 @@ def _source_submission(submission: NormalizedSubmission) -> dict[str, JSONValue]
         "source_draft_id": str(submission.source_draft_id),
         "owner_account_id": submission.owner_account_id,
         "origin": submission.origin.value,
+        **(
+            {"export_version": submission.spec.versions[0]}
+            if submission.schema_revision >= RELEASE_CLAIMS_REVISION and submission.spec.versions
+            else {}
+        ),
         "schema_id": submission.schema_id,
         "schema_revision": submission.schema_revision,
         "sponsor_attribution": submission.sponsor_attribution,

@@ -55,7 +55,8 @@ MEASUREMENT_PRECISION_REVISION = 15
 GROUPED_CONTROLS_REVISION = 16
 EXTENDER_RESET_TIMES_REVISION = 17
 TIMING_CONVENTION_REVISION = 18
-CURRENT_SUBMISSION_SCHEMA_REVISION = TIMING_CONVENTION_REVISION
+RELEASE_CLAIMS_REVISION = 19
+CURRENT_SUBMISSION_SCHEMA_REVISION = RELEASE_CLAIMS_REVISION
 _CHECKED_IN_REVISIONS = frozenset(range(2, CURRENT_SUBMISSION_SCHEMA_REVISION + 1))
 
 
@@ -265,6 +266,28 @@ def _build_form_manifest(revision: int, *, purpose: FormPurpose) -> FormManifest
             constraints=FieldConstraints(max_length=500),
         ),
     )
+    if revision >= RELEASE_CLAIMS_REVISION:
+        versions = (
+            versions[0],
+            FormField(
+                id="compatibility",
+                label=localize(tr(t"submissions-minecraft-compatibility = Minecraft compatibility")),
+                control=ControlKind.COMPATIBILITY,
+                value_kind=ValueKind.COMPATIBILITY,
+                option_source="approved_source_versions",
+                required=True,
+                default={"editions": [{"edition": "Java", "claims": []}]},
+            ),
+            FormField(
+                id="tested_server",
+                label=localize(tr(t"submissions-tested-server = Tested on server")),
+                control=ControlKind.CHOICE,
+                value_kind=ValueKind.STRING,
+                option_source="compatibility_servers",
+                purposes=_SUBMIT_ONLY,
+                detail=True,
+            ),
+        )
     tags = FormSection(
         id="tags" if revision >= 10 else "taxonomy",
         title=localize(tr(t"submissions-restrictions-tags = Restrictions and tags")),

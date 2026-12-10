@@ -23,12 +23,14 @@ from typing import Any, Protocol, cast, override
 import squid_ui as sl
 import squid_ui.ext.discord as sd
 from squid.bot.submission.parse import format_dimensions, parse_dimensions
+from squid.bot.submission.ui.compatibility import CompatibilityEditor, summary
 from squid.bot.submission.ui.credits import CreditEditor
 from squid.bot.submission.ui.showcase_tags import ShowcaseTagEditor, read_answer, tags_text
 from squid.core.builds.application.input import parse_build_ticks
 from squid.core.builds.domain import MediaLink, ShowcaseTag
 from squid.core.builds.domain.compatibility import BuildEditions
 from squid.core.builds.domain.credits import read_credits
+from squid.core.builds.domain.release_claims import BuildCompatibility
 from squid.core.builds.form import ChoiceOption, FormField, FormManifest, FormSection, SubmissionOrigin, ValueKind
 from squid.core.builds.form.fields import is_empty
 from squid.core.errors import JSONValue, ValidationError
@@ -211,7 +213,9 @@ class SectionEditorScreen(sd.Screen[None]):
         # Follow the form's field order: a picker where its field is, and each modal group where it starts.
         chunks = {chunk.fields[0].id: chunk for chunk in modal_chunks(section)}
         for field in section.fields:
-            if field.option_source is not None:
+            if field.value_kind is ValueKind.COMPATIBILITY:
+                children.extend(CompatibilityEditor(ws).render())
+            elif field.option_source is not None:
                 children.extend(self._picker(field, answers.get(field.id), self.showcase_tags.get(field.id)))
             elif field.value_kind is ValueKind.CREDIT_LIST:
                 children.append(self.credits[field.id])
@@ -470,6 +474,8 @@ def _dimensions_line(
 
 def _value_text(ws: AnswerWorkspace, field: FormField, value: JSONValue) -> TextLike:
     """Show an answer the way the submitter chose it: option labels, Yes or No, and seconds."""
+    if field.value_kind is ValueKind.COMPATIBILITY:
+        return md(t"{summary(BuildCompatibility.from_json(value))}")
     if isinstance(value, bool):
         return tr(t"draft-editor-yes = Yes") if value else tr(t"draft-editor-no = No")
     labels = {option.value: option.label for option in field.options}

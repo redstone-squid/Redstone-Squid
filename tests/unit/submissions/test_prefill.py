@@ -1,8 +1,10 @@
 """Inference prefill cannot fabricate required values or promote unknown tags."""
 
+from dataclasses import replace
 from uuid import uuid4
 
 from squid.core.builds.domain import BuildCategory, BuildSpec, DoorSpec, MediaLink, UnresolvedTags
+from squid.core.builds.domain.release_claims import BuildCompatibility, EditionClaims
 from squid.core.builds.form import ChoiceOption, SubmissionOrigin, build_submission_manifest
 from squid.core.submissions.application.prefill import project_submission
 from squid.core.submissions.domain import DraftSnapshot
@@ -36,7 +38,13 @@ def test_known_labels_become_keys_and_unknown_names_remain_proposals() -> None:
     assert result.answers["patterns"] == ["regular"]
     assert result.answers["pattern_proposals"] == ["New pattern"]
     assert result.answers["restrictions"] == ["observerless"]
-    assert result.answers["source_version"] == "Java 1.21.0"
+    assert "source_version" not in result.answers
+    assert (
+        result.answers["compatibility"]
+        == BuildCompatibility.from_json(
+            {"editions": [{"edition": "Java", "claims": [{"kind": "exact", "first": "1.21.0"}]}]}
+        ).to_json()
+    )
     assert result.answers["schematic_visibility"] == "reviewer_only"
     assert {"include_inventories", "include_free_text"}.isdisjoint(result.answers)
     assert "rights_attestation" not in result.answers
@@ -188,4 +196,4 @@ def test_volume_only_submission_keeps_measurement_precision() -> None:
     normalized = normalize_submission(
         snapshot, answers, SubmissionArtifactReadiness(), None, origin=SubmissionOrigin.DISCORD
     )
-    assert normalized.spec == source
+    assert normalized.spec == replace(source, compatibility=BuildCompatibility((EditionClaims("Java"),)))

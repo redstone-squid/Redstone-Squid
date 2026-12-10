@@ -104,6 +104,8 @@ async def open_submission_form(
     if description is not None and (parsed_description := optional_text(description)) is not None:
         spec = replace(spec, description=parsed_description)
 
+    if versions is not None and (version := optional_text(versions)) is not None:
+        spec = replace(spec, version_spec=version)
     manifest = await request.client.current_application().submission_forms.manifest(locale=None)
     # Derive the draft ID from the interaction so a retried command reopens the same draft.
     draft_id = (
@@ -129,14 +131,6 @@ async def open_submission_form(
         prefill = await prefill_submission(spec, application.submission_forms, origin=SubmissionOrigin.DISCORD)
         unresolved = prefill.unresolved
         answers = dict(prefill.answers)
-        if versions is not None and (version := optional_text(versions)) is not None:
-            options = await application.submission_forms.options(
-                "build_compatibility_versions", category_code, locale=None
-            )
-            if any(option.value == version for option in options.options):
-                answers["version_compatibility"] = version
-            else:
-                unresolved = (*unresolved, "version_compatibility")
         await application.submission_drafts.apply_change(
             draft_id,
             DraftChange(

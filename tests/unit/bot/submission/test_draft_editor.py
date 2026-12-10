@@ -376,7 +376,7 @@ async def test_required_fields_are_counted_until_the_draft_is_ready() -> None:
     application, drafts = setup("door")
     editor = await open_editor(application, drafts)
     text = rendered_text(editor)
-    assert "5 required fields are empty" in text
+    assert "4 required fields are empty" in text
     assert "Door size: ⚠️ *Required*" in text
     assert "Build dimensions" not in text
     assert not find(editor.render(), sl.semantic.Action, key="submit").available
@@ -386,7 +386,7 @@ async def test_required_fields_are_counted_until_the_draft_is_ready() -> None:
             tx,
             {
                 "credits": [{"name": "Alice"}],
-                "version_compatibility": "Java 1.21.0",
+                "compatibility": {"editions": [{"edition": "Java", "claims": []}]},
                 "schematic_visibility": "reviewer_only",
                 "opening_width": 2,
                 "opening_height": 2,

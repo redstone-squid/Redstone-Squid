@@ -92,12 +92,12 @@ async def test_section_buttons_follow_their_section_across_a_reorder() -> None:
 
 
 async def test_editor_renders_both_histories_when_saved_refresh_fails() -> None:
-    screen = editor(_door(version_spec="1.20"))
+    screen = editor(_door(description="1.20"))
     cast(AsyncMock, screen.controller._client.current_application().builds.get).side_effect = RuntimeError(
         "reload failed"
     )
     with transaction() as tx:
-        await screen.workspace.save_values(tx, {"version_compatibility": "1.21"})
+        await screen.workspace.save_values(tx, {"description": "1.21"})
     async with stage(screen) as ui:
         await ui.press("review")
         await ui.press("apply")
@@ -130,26 +130,26 @@ async def test_import_verification_is_a_one_way_build_edit() -> None:
 
 
 async def test_changes_stay_staged_and_undo_steps_back_through_them() -> None:
-    build = _door(version_spec="1.20")
+    build = _door(description="1.20")
     workspace = editor(build).workspace
-    assert workspace.answers["version_compatibility"] == "1.20"
+    assert workspace.answers["description"] == "1.20"
 
     with transaction() as tx:
-        await workspace.save_values(tx, {"version_compatibility": "1.21"})
+        await workspace.save_values(tx, {"description": "1.21"})
     with transaction() as tx:
         await workspace.save_values(tx, {"credits": [credit.to_json() for credit in name_credits(["Alice", "Bob"])]})
 
     assert workspace.changes() == {
-        "version_spec": "1.21",
+        "description": "1.21",
         "credits": [credit.to_json() for credit in name_credits(["Alice", "Bob"])],
     }
-    assert build.version_spec == "1.20"
+    assert build.description == "1.20"
     assert build.creators_ign == []
     assert workspace.answers["credits"] == [credit.to_json() for credit in name_credits(["Alice", "Bob"])]
     await workspace.history.undo()
-    assert workspace.changes() == {"version_spec": "1.21"}
+    assert workspace.changes() == {"description": "1.21"}
     assert workspace.answers["credits"] == []
-    assert workspace.answers["version_compatibility"] == "1.21"
+    assert workspace.answers["description"] == "1.21"
 
 
 @pytest.mark.usefixtures("discord_screen_context")
@@ -241,40 +241,38 @@ async def test_search_patterns_hands_off_to_the_command_and_stages_an_undoable_r
 
 
 def test_editor_derivations_share_normalization_without_sharing_answer_dicts() -> None:
-    workspace = edit_workspace(_door(version_spec="1.20"))
+    workspace = edit_workspace(_door(description="1.20"))
     with patch.object(
         FormManifest, "apply_defaults", autospec=True, side_effect=FormManifest.apply_defaults
     ) as normalize:
         answers = workspace.answers
         fields = workspace.fields
         sections = workspace.sections
-        answers["version_compatibility"] = "changed by caller"
+        answers["description"] = "changed by caller"
 
-        assert workspace.answers["version_compatibility"] == "1.20"
+        assert workspace.answers["description"] == "1.20"
         assert workspace.fields is fields
         assert workspace.sections is sections
         assert normalize.call_count == 1
 
-        assert workspace.prefill({"version_compatibility": "1.21"}) is None
-        assert workspace.answers["version_compatibility"] == "1.21"
+        assert workspace.prefill({"description": "1.21"}) is None
+        assert workspace.answers["description"] == "1.21"
         assert workspace.fields == fields
         assert workspace.sections == sections
 
-        workspace.reset(_door(version_spec="1.22"))
-        assert workspace.answers["version_compatibility"] == "1.22"
+        workspace.reset(_door(description="1.22"))
+        assert workspace.answers["description"] == "1.22"
 
 
 def test_editor_visibility_follows_staged_answers_and_rollback() -> None:
-    workspace = edit_workspace(_door(version_spec="1.20"))
+    workspace = edit_workspace(_door(description="1.20"))
     workspace.manifest = replace(
         workspace.manifest,
         common_sections=tuple(
             replace(
                 section,
                 fields=tuple(
-                    replace(
-                        field, visible_when=VisibilityRule("version_compatibility", VisibilityOperator.EQUALS, "1.21")
-                    )
+                    replace(field, visible_when=VisibilityRule("description", VisibilityOperator.EQUALS, "1.21"))
                     if field.id == "display_name"
                     else field
                     for field in section.fields
@@ -288,19 +286,19 @@ def test_editor_visibility_follows_staged_answers_and_rollback() -> None:
 
     def stage_and_abort() -> None:
         with transaction():
-            assert workspace.prefill({"version_compatibility": "1.21"}) is None
+            assert workspace.prefill({"description": "1.21"}) is None
             assert "display_name" in {field.id for field in workspace.fields}
             assert "display_name" in {field.id for section in workspace.sections for field in section.fields}
             raise ValueError("abort")
 
     with pytest.raises(ValueError, match="abort"):
         stage_and_abort()
-    assert workspace.answers["version_compatibility"] == "1.20"
+    assert workspace.answers["description"] == "1.20"
     assert workspace.sections is before
     assert "display_name" not in {field.id for field in workspace.fields}
 
     with transaction():
-        assert workspace.prefill({"version_compatibility": "1.21"}) is None
+        assert workspace.prefill({"description": "1.21"}) is None
     assert "display_name" in {field.id for field in workspace.fields}
     assert "display_name" in {field.id for section in workspace.sections for field in section.fields}
 
@@ -376,28 +374,28 @@ async def test_an_invalid_value_stages_nothing_and_says_why() -> None:
 
 
 async def test_preview_includes_staged_values_without_changing_the_stored_build() -> None:
-    build = _door(version_spec="1.20")
+    build = _door(description="1.20")
     screen = editor(build)
-    assert screen.workspace.prefill({"version_compatibility": "1.21"}) is None
+    assert screen.workspace.prefill({"description": "1.21"}) is None
     screen.open_child = AsyncMock()  # type: ignore[method-assign]
 
     await screen._preview(cast(sd.PressEvent, press_event()))
 
     preview = cast(AsyncMock, screen._render_build).call_args.args[0]
-    assert preview.version_spec == "1.21"
+    assert preview.description == "1.21"
     assert preview is not build
-    assert build.version_spec == "1.20"
+    assert build.description == "1.20"
 
 
 async def test_review_lists_only_changed_fields_including_cleared_ones() -> None:
-    screen = editor(_door(version_spec="1.20", creators_ign=["Alice"], completion_time="2024"))
+    screen = editor(_door(description="1.20", creators_ign=["Alice"], completion_time="2024"))
     await screen.projection.reload()
-    assert screen.workspace.prefill({"version_compatibility": None}) is None
+    assert screen.workspace.prefill({"description": None}) is None
     screen.confirming = True
 
     review = rendered(screen)
 
-    assert "Works in versions: *Not set*" in review
+    assert "Description: *Not set*" in review
     assert "Alice" not in review
     assert "2024" not in review
 
@@ -424,7 +422,7 @@ async def test_names_outside_the_catalogue_are_listed_and_can_only_be_removed() 
 
 
 async def test_a_showcase_only_editor_offers_just_the_tags() -> None:
-    build = _door(version_spec="1.20", miscellaneous_restrictions=["Hand-wired"])
+    build = _door(description="1.20", miscellaneous_restrictions=["Hand-wired"])
     screen = editor(build, showcase_only=True)
     await screen.projection.reload()
     workspace = screen.workspace
@@ -495,7 +493,7 @@ async def test_edition_change_keeps_conflicting_tags_available_for_removal() -> 
     with transaction() as tx:
         await workspace.save_values(tx, {"showcase_tags": [{"key": "java"}]})
     with transaction() as tx:
-        await workspace.save_values(tx, {"version_compatibility": "Bedrock"})
+        await workspace.save_values(tx, {"compatibility": {"editions": [{"edition": "Bedrock", "claims": []}]}})
     assert child._matching_options(field, ["java"]) == (java, bedrock)
     with transaction() as tx:
         await child._select_value("showcase_tags", Mock(transaction=tx, selected=()), visible=("java", "bedrock"))

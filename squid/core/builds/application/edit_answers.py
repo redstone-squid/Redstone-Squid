@@ -24,7 +24,7 @@ from squid.core.builds.application.edit_values import BuildState
 from squid.core.builds.domain import UnresolvedTags, read_showcase_tags
 from squid.core.builds.domain.spec import LINK_KINDS
 from squid.core.builds.domain.tags import RESTRICTION_FIELDS
-from squid.core.builds.form import ChoiceOption, match_choice
+from squid.core.builds.form import CURRENT_SUBMISSION_SCHEMA_REVISION, ChoiceOption, match_choice
 from squid.core.builds.form.binding import DETAIL_FIELDS, SPEC_FIELDS, answers_from_spec, spec_from_answers
 from squid.core.builds.models import Build
 from squid.core.errors import JSONValue
@@ -42,7 +42,13 @@ class BuildAnswers:
     unresolved: UnresolvedTags
 
     @classmethod
-    def of(cls, build: Build, options: CatalogueOptions | None = None) -> Self:
+    def of(
+        cls,
+        build: Build,
+        options: CatalogueOptions | None = None,
+        *,
+        revision: int = CURRENT_SUBMISSION_SCHEMA_REVISION,
+    ) -> Self:
         """Return `build` as edit-form answers.
 
         `options` must hold the `approved_restrictions` and `approved_patterns` choices; names that
@@ -50,7 +56,7 @@ class BuildAnswers:
         Without `options`, restrictions and patterns are the keys of the build's tags.
         """
         state = BuildState.of(build)
-        answers = answers_from_spec(state.spec)
+        answers = answers_from_spec(state.spec, revision=revision)
         answers["showcase_tags"] = [tag.to_json() for tag in state.showcase_tags]
         if not state.verified:
             answers["details_verified"] = False

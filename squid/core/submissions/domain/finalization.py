@@ -234,6 +234,7 @@ class NormalizedSubmission:
     artifacts: VerifiedSubmissionArtifacts
     source_installation_id: UUID | None = None
     sponsor: PublicSponsor | None = None
+    tested_server: str | None = None
 
     @property
     def category(self) -> SubmissionCategory:

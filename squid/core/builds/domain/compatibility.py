@@ -156,6 +156,15 @@ class BuildEditions(frozenset[str]):
 
     @classmethod
     def from_answers(cls, answers: Mapping[str, object], reports: Iterable[str] = ()) -> BuildEditions:
+        compatibility = answers.get("compatibility")
+        if isinstance(compatibility, dict) and isinstance(entries := compatibility.get("editions"), list):
+            return cls(
+                entry["edition"]
+                for entry in entries
+                if isinstance(entry, dict)
+                and isinstance(entry.get("edition"), str)
+                and entry["edition"] in {"Java", "Bedrock"}
+            )
         versions = answers.get("versions")
         declared = (v for v in versions if isinstance(v, str)) if isinstance(versions, list) else ()
         spec = answers.get("version_compatibility")

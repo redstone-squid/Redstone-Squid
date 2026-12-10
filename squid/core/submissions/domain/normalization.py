@@ -81,6 +81,7 @@ def normalize_submission(
         artifacts=readiness.artifacts,
         source_installation_id=source_installation_id,
         sponsor=sponsor,
+        tested_server=_optional_str(answers, "tested_server"),
     )
 
 

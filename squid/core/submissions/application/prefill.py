@@ -18,9 +18,11 @@ from squid.core.builds.form import (
     match_choice,
 )
 from squid.core.builds.form.binding import answers_from_spec
+from squid.core.builds.form.manifest import RELEASE_CLAIMS_REVISION
 from squid.core.errors import JSONValue
 from squid.core.submissions.application.forms import SubmissionFormService
 from squid.core.submissions.domain.finalization import RESTRICTION_PROPOSAL_FIELDS
+from squid.core.versions.domain import MinecraftVersion
 
 
 @dataclass(frozen=True, slots=True)
@@ -61,8 +63,11 @@ def project_submission(
     category = source.category.value.lower() if source.category is not None else None
     if category is None:
         return SubmissionPrefill(None, {}, ("category",))
-    values = answers_from_spec(source, revision=manifest.revision)
-    if manifest.revision >= COMPATIBILITY_ATTESTATION_REVISION:
+    versions = options.get("approved_source_versions", ())
+    values = answers_from_spec(
+        source, revision=manifest.revision, releases=(MinecraftVersion.parse(option.label) for option in versions)
+    )
+    if COMPATIBILITY_ATTESTATION_REVISION <= manifest.revision < RELEASE_CLAIMS_REVISION:
         # The field became a compatibility choice that only the submitter can make.
         del values["version_compatibility"]
     asked = {field.id for field in manifest.fields_for(category)}
@@ -71,11 +76,10 @@ def project_submission(
         "schematic_visibility": "reviewer_only",
         **{key: value for key, value in values.items() if key in asked and value is not None and value != []},
     }
-    versions = options.get("approved_source_versions", ())
     exact_version = match_choice(
         source.version_spec or (source.versions[0] if len(source.versions) == 1 else ""), versions
     )
-    if exact_version is not None:
+    if manifest.revision < RELEASE_CLAIMS_REVISION and exact_version is not None:
         answers["source_version"] = exact_version
     # Names the resolver could not match still go through the catalog match below, so they become
     # proposals and reach the finalized build as unresolved names instead of disappearing.

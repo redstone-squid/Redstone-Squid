@@ -13,6 +13,7 @@ from enum import StrEnum
 from typing import Self
 
 from squid.core.builds.domain.credits import read_credits
+from squid.core.builds.domain.release_claims import BuildCompatibility
 from squid.core.builds.domain.showcase import read_showcase_tags
 from squid.core.builds.domain.spec import MediaLink
 from squid.core.errors import JSONValue, ValidationError
@@ -39,6 +40,7 @@ from squid.core.validation import (
     ValidationIssue,
 )
 from squid.core.versions.domain import Edition
+from squid.core.versions.errors import InvalidVersionError
 from squid_i18n import md_tr
 
 _STABLE_ID = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
@@ -84,6 +86,7 @@ class ControlKind(StrEnum):
     CREDITS = "credits"
     SHOWCASE_TAGS = "showcase_tags"
     LINKS = "links"
+    COMPATIBILITY = "compatibility"
 
 
 class ValueKind(StrEnum):
@@ -98,6 +101,7 @@ class ValueKind(StrEnum):
     CREDIT_LIST = "credit_list"
     SHOWCASE_TAG_LIST = "showcase_tag_list"
     """Showcase tags as `{"key": ..., "value": ...}` objects; see `read_showcase_tags`."""
+    COMPATIBILITY = "compatibility"
     LINK_LIST = "link_list"
     """Links as `{"url": ..., "kind": ...}` objects; see `MediaLink.read_list`."""
 
@@ -803,6 +807,12 @@ def _sections_for(
 
 def _matches_kind(value: JSONValue, kind: ValueKind) -> bool:
     match kind:
+        case ValueKind.COMPATIBILITY:
+            try:
+                BuildCompatibility.from_json(value)
+            except InvalidVersionError:
+                return False
+            return True
         case ValueKind.STRING:
             return isinstance(value, str)
         case ValueKind.INTEGER | ValueKind.GAME_TICKS:
