@@ -10,6 +10,7 @@
   import Notice from "@/ui/feedback/Notice.svelte";
   import Spinner from "@/ui/feedback/Spinner.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
+  import { PREVIEW_FRAME } from "./preview-frame";
 
   /**
    * A schematic shown as its preview image until the visitor opens it in 3D. The renderer
@@ -87,16 +88,19 @@
     <Image
       src={previewUrl}
       alt={m.buildPreviewAlt({ title })}
-      width={640}
-      height={400}
+      width={PREVIEW_FRAME.width}
+      height={PREVIEW_FRAME.height}
       fallbackLabel={m.buildNoPreview()}
     />
   {:else}
+    <!-- eslint-disable svelte/no-inline-styles -- the frame's ratio is a shared constant -->
     <div
-      class="relative aspect-8/5 overflow-hidden rounded-md bg-surface-muted"
+      class="relative overflow-hidden rounded-md bg-surface-muted"
+      style:aspect-ratio="{PREVIEW_FRAME.width} / {PREVIEW_FRAME.height}"
       role="group"
       aria-label={m.schematicViewerLabel({ title })}
     >
+      <!-- eslint-enable svelte/no-inline-styles -->
       <canvas
         bind:this={canvas}
         class={cn("absolute inset-0 size-full touch-none", status !== "ready" && "invisible")}

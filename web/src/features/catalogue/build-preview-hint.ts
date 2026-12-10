@@ -1,3 +1,5 @@
+import { PREVIEW_FRAME } from "./preview-frame";
+
 // Catalogue tables and lists render on the server. Upgrade their existing links without
 // hydrating each row or requesting the image when the pointer merely crosses it.
 class BuildPreviewHint extends HTMLElement {
@@ -13,7 +15,8 @@ class BuildPreviewHint extends HTMLElement {
     if (image.popover !== "hint") image.popover = "auto";
     image.referrerPolicy = "no-referrer";
     image.className =
-      "fixed inset-auto m-0 h-52 max-h-dvh w-80 max-w-full rounded-sm border border-line bg-surface object-contain shadow-overlay";
+      "fixed inset-auto m-0 h-auto max-h-dvh w-80 max-w-full rounded-sm border border-line bg-surface object-contain shadow-overlay";
+    image.style.aspectRatio = `${PREVIEW_FRAME.width} / ${PREVIEW_FRAME.height}`;
     document.body.append(image);
 
     const listeners = new AbortController();

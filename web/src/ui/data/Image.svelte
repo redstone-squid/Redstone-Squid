@@ -8,7 +8,7 @@
    * An image in a fixed frame, so the page does not shift while it loads. When `src` is
    * missing or fails to load, the frame shows `fallbackLabel`. Callers decide which URLs are
    * safe to show; pass only HTTPS URLs from untrusted data. `width` and `height` are the
-   * image's intrinsic size and set the frame's ratio when `aspect` is `natural`. Set `priority`
+   * image's intrinsic size and, unless `aspect` names a fixed ratio, the frame's. Set `priority`
    * on the page's main image above the fold (at most one or two per page): it loads immediately
    * at high priority instead of lazily.
    *
@@ -24,7 +24,7 @@
     alt: string;
     width: number;
     height: number;
-    aspect?: "wide" | "square" | "video" | "natural";
+    aspect?: "square" | "video" | "natural";
     fit?: "cover" | "contain";
     priority?: boolean;
     sources?: { srcset: string; sizes: string };
@@ -38,7 +38,7 @@
     alt,
     width,
     height,
-    aspect = "wide",
+    aspect = "natural",
     fit = "cover",
     priority = false,
     sources,
@@ -48,7 +48,6 @@
     class: className,
   }: Props = $props();
   const aspects = {
-    wide: "aspect-8/5",
     square: "aspect-square",
     video: "aspect-video",
     natural: "",

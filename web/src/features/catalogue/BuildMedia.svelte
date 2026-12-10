@@ -7,6 +7,7 @@
   import BuildPreview from "./BuildPreview.svelte";
   import SchematicViewer from "./SchematicViewer.svelte";
   import { galleryItem, previewUrl } from "./presentation";
+  import { PREVIEW_FRAME } from "./preview-frame";
 
   /**
    * A build's media: a gallery of its images and playable videos, led by `schematic` in 3D
@@ -29,8 +30,7 @@
             icon: Box,
             src: preview ?? schematic.url,
             thumb: preview,
-            width: 640,
-            height: 400,
+            ...PREVIEW_FRAME,
             alt: m.schematicViewerLabel({ title }),
           },
         ]
@@ -62,6 +62,8 @@
     alt={gallery[0].alt}
     width={gallery[0].width}
     height={gallery[0].height}
+    aspect="video"
+    fit="contain"
     priority
     fallbackLabel={m.buildImageUnavailable()}
     class="rounded-md border border-line"
