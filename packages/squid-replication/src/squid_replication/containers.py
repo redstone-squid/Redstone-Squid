@@ -3,19 +3,19 @@
 import uuid
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
 
+import squid_replication.document as document_model
 from squid_replication.model import ReplicatedItem, ReplicatedTreeSnapshot, ReplicatedValue, freeze_value
-
-if TYPE_CHECKING:
-    from squid_replication.document import ReplicatedDocument
 
 
 @dataclass(frozen=True, slots=True)
-class ReplicatedCounter:
-    document: ReplicatedDocument
+class _Container:
+    document: document_model.ReplicatedDocument
     path: str
 
+
+@dataclass(frozen=True, slots=True)
+class ReplicatedCounter(_Container):
     @property
     def value(self) -> int:
         return self.document.snapshot().counter(self.path)
@@ -28,10 +28,7 @@ class ReplicatedCounter:
 
 
 @dataclass(frozen=True, slots=True)
-class ReplicatedSet:
-    document: ReplicatedDocument
-    path: str
-
+class ReplicatedSet(_Container):
     @property
     def value(self) -> frozenset[str]:
         return self.document.snapshot().tagged_set(self.path)
@@ -44,10 +41,7 @@ class ReplicatedSet:
 
 
 @dataclass(frozen=True, slots=True)
-class ReplicatedText:
-    document: ReplicatedDocument
-    path: str
-
+class ReplicatedText(_Container):
     @property
     def value(self) -> str:
         return self.document.snapshot().text(self.path)
@@ -60,10 +54,7 @@ class ReplicatedText:
 
 
 @dataclass(frozen=True, slots=True)
-class ReplicatedList:
-    document: ReplicatedDocument
-    path: str
-
+class ReplicatedList(_Container):
     @property
     def value(self) -> tuple[ReplicatedValue, ...]:
         return self.document.snapshot().sequence(self.path)
@@ -79,14 +70,11 @@ class ReplicatedList:
 
 
 @dataclass(frozen=True, slots=True)
-class ReplicatedMovableList:
+class ReplicatedMovableList(_Container):
     """A sequence whose items have stable UUIDs across moves and replacements.
 
     Mutations use the owning document's current transaction; reads return immutable items.
     """
-
-    document: ReplicatedDocument
-    path: str
 
     @property
     def value(self) -> tuple[ReplicatedItem, ...]:
@@ -112,10 +100,7 @@ class ReplicatedMovableList:
 
 
 @dataclass(frozen=True, slots=True)
-class ReplicatedMap:
-    document: ReplicatedDocument
-    path: str
-
+class ReplicatedMap(_Container):
     @property
     def value(self) -> Mapping[str, ReplicatedValue]:
         return self.document.snapshot().mapping(self.path)
@@ -128,15 +113,12 @@ class ReplicatedMap:
 
 
 @dataclass(frozen=True, slots=True)
-class ReplicatedTree:
+class ReplicatedTree(_Container):
     """An ordered forest addressed by stable logical node UUIDs.
 
     A None parent identifies the root level. Metadata values are deeply frozen before
     staging; mutations require the owning document's transaction.
     """
-
-    document: ReplicatedDocument
-    path: str
 
     @property
     def value(self) -> ReplicatedTreeSnapshot:
