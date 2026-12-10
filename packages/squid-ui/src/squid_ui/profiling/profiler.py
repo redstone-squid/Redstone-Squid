@@ -11,12 +11,13 @@ import math
 import secrets
 import threading
 import time
-from collections import deque
+from collections import Counter, defaultdict, deque
 from collections.abc import Callable, Collection, Mapping, Sequence
 from contextlib import AbstractContextManager
 from contextvars import ContextVar, Token
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from functools import partial
 from itertools import pairwise
 from typing import Protocol, Self, override
 
@@ -220,12 +221,27 @@ class _Histogram:
         )
 
 
+class _Aggregates:
+    """Operation durations, span durations, and counters observed over one interval."""
+
+    def __init__(self, bounds: tuple[float, ...]) -> None:
+        empty = partial(_Histogram.empty, bounds)
+        self.operations: defaultdict[AggregateKey, _Histogram] = defaultdict(empty)
+        self.spans: defaultdict[SpanAggregateKey, _Histogram] = defaultdict(empty)
+        self.counters: Counter[CounterAggregateKey] = Counter()
+
+    def merge(self, other: _Aggregates) -> None:
+        for key, histogram in other.operations.items():
+            self.operations[key].merge(histogram)
+        for span_key, histogram in other.spans.items():
+            self.spans[span_key].merge(histogram)
+        self.counters.update(other.counters)
+
+
 @dataclass(slots=True)
 class _WindowSlice:
     index: int
-    histograms: dict[AggregateKey, _Histogram] = field(default_factory=dict)
-    span_histograms: dict[SpanAggregateKey, _Histogram] = field(default_factory=dict)
-    counters: dict[CounterAggregateKey, int] = field(default_factory=dict)
+    totals: _Aggregates
 
 
 class _NoOpSpan(AbstractContextManager[SpanRecorder]):
@@ -726,9 +742,7 @@ class MemoryProfiler:
         self._slow: deque[RuntimeTrace] = deque(maxlen=slow)
         self._failed: deque[RuntimeTrace] = deque(maxlen=failed)
         self._deadline_misses: deque[RuntimeTrace] = deque(maxlen=deadline_misses)
-        self._lifetime: dict[AggregateKey, _Histogram] = {}
-        self._span_lifetime: dict[SpanAggregateKey, _Histogram] = {}
-        self._counter_lifetime: dict[CounterAggregateKey, int] = {}
+        self._lifetime = _Aggregates(bounds)
         self._window: deque[_WindowSlice] = deque()
         self._started = clock()
         self._started_at = wall_clock()
@@ -772,28 +786,28 @@ class MemoryProfiler:
         captured_at = self._wall_clock()
         with self._lock:
             active = tuple(self._active_snapshot(trace, now) for trace in self._active.values())
-            window = self._window_histograms(now)
-            span_window = self._span_window_histograms()
-            counter_window = self._counter_window_values()
+            self._trim_window(math.floor(now / self._slice_seconds))
+            window = _Aggregates(self._bounds)
+            for window_slice in self._window:
+                window.merge(window_slice.totals)
             aggregates = tuple(
                 OperationAggregate(
                     key,
                     histogram.freeze(),
-                    window.get(key, _Histogram.empty(self._bounds)).freeze(),
+                    window.operations[key].freeze(),
                 )
-                for key, histogram in self._lifetime.items()
+                for key, histogram in self._lifetime.operations.items()
             )
             span_aggregates = tuple(
                 SpanAggregate(
                     key,
                     histogram.freeze(),
-                    span_window.get(key, _Histogram.empty(self._bounds)).freeze(),
+                    window.spans[key].freeze(),
                 )
-                for key, histogram in self._span_lifetime.items()
+                for key, histogram in self._lifetime.spans.items()
             )
             counter_aggregates = tuple(
-                CounterAggregate(key, value, counter_window.get(key, 0))
-                for key, value in self._counter_lifetime.items()
+                CounterAggregate(key, value, window.counters[key]) for key, value in self._lifetime.counters.items()
             )
             health = ProfilerHealth(
                 len(active),
@@ -837,9 +851,7 @@ class MemoryProfiler:
             self._slow.clear()
             self._failed.clear()
             self._deadline_misses.clear()
-            self._lifetime.clear()
-            self._span_lifetime.clear()
-            self._counter_lifetime.clear()
+            self._lifetime = _Aggregates(self._bounds)
             self._window.clear()
             self._overflow_key = None
             self._span_overflow_key = None
@@ -1049,23 +1061,23 @@ class MemoryProfiler:
 
     def _record(self, trace: RuntimeTrace, ended: float) -> None:
         key = self._aggregate_key(trace)
-        self._lifetime.setdefault(key, _Histogram.empty(self._bounds)).observe(trace.duration)
+        self._lifetime.operations[key].observe(trace.duration)
 
         slice_index = math.floor(ended / self._slice_seconds)
         if not self._window or self._window[-1].index != slice_index:
-            self._window.append(_WindowSlice(slice_index))
-        self._window[-1].histograms.setdefault(key, _Histogram.empty(self._bounds)).observe(trace.duration)
+            self._window.append(_WindowSlice(slice_index, _Aggregates(self._bounds)))
+        current = self._window[-1].totals
+        current.operations[key].observe(trace.duration)
         for span in trace.spans:
             if span.span_id == trace.root_span_id:
                 continue
             span_key = self._span_aggregate_key(trace, span)
-            self._span_lifetime.setdefault(span_key, _Histogram.empty(self._bounds)).observe(span.duration)
-            self._window[-1].span_histograms.setdefault(span_key, _Histogram.empty(self._bounds)).observe(span.duration)
+            self._lifetime.spans[span_key].observe(span.duration)
+            current.spans[span_key].observe(span.duration)
         for counter in trace.counters:
             counter_key = self._counter_aggregate_key(trace, counter)
-            self._counter_lifetime[counter_key] = self._counter_lifetime.get(counter_key, 0) + counter.value
-            current = self._window[-1].counters
-            current[counter_key] = current.get(counter_key, 0) + counter.value
+            self._lifetime.counters[counter_key] += counter.value
+            current.counters[counter_key] += counter.value
         self._trim_window(slice_index)
 
         retained = False
@@ -1107,7 +1119,7 @@ class MemoryProfiler:
             None if dispatch is None else dispatch.action,
             trace.result.presentation if dispatch is None else dispatch.presentation,
         )
-        if key in self._lifetime or len(self._lifetime) < self._max_aggregate_keys:
+        if key in self._lifetime.operations or len(self._lifetime.operations) < self._max_aggregate_keys:
             return key
         if self._overflow_key is None:
             self._overflow_key = AggregateKey(
@@ -1131,7 +1143,7 @@ class MemoryProfiler:
 
     def _span_aggregate_key(self, trace: RuntimeTrace, span: RuntimeSpan) -> SpanAggregateKey:
         key = SpanAggregateKey(trace.operation, trace.name, span.name, span.status)
-        if key in self._span_lifetime or len(self._span_lifetime) < self._max_span_aggregate_keys:
+        if key in self._lifetime.spans or len(self._lifetime.spans) < self._max_span_aggregate_keys:
             return key
         if self._span_overflow_key is None:
             self._span_overflow_key = SpanAggregateKey(None, _OVERFLOW_AGGREGATE_NAME, _OVERFLOW_AGGREGATE_NAME, None)
@@ -1139,7 +1151,7 @@ class MemoryProfiler:
 
     def _counter_aggregate_key(self, trace: RuntimeTrace, counter: TraceCounter) -> CounterAggregateKey:
         key = CounterAggregateKey(trace.operation, trace.name, counter.name)
-        if key in self._counter_lifetime or len(self._counter_lifetime) < self._max_counter_keys:
+        if key in self._lifetime.counters or len(self._lifetime.counters) < self._max_counter_keys:
             return key
         if self._counter_overflow_key is None:
             self._counter_overflow_key = CounterAggregateKey(None, _OVERFLOW_AGGREGATE_NAME, _OVERFLOW_AGGREGATE_NAME)
@@ -1149,29 +1161,6 @@ class MemoryProfiler:
         earliest = current_index - self._window_slices + 1
         while self._window and self._window[0].index < earliest:
             self._window.popleft()
-
-    def _window_histograms(self, now: float) -> dict[AggregateKey, _Histogram]:
-        current_index = math.floor(now / self._slice_seconds)
-        self._trim_window(current_index)
-        merged: dict[AggregateKey, _Histogram] = {}
-        for window_slice in self._window:
-            for key, histogram in window_slice.histograms.items():
-                merged.setdefault(key, _Histogram.empty(self._bounds)).merge(histogram)
-        return merged
-
-    def _span_window_histograms(self) -> dict[SpanAggregateKey, _Histogram]:
-        merged: dict[SpanAggregateKey, _Histogram] = {}
-        for window_slice in self._window:
-            for key, histogram in window_slice.span_histograms.items():
-                merged.setdefault(key, _Histogram.empty(self._bounds)).merge(histogram)
-        return merged
-
-    def _counter_window_values(self) -> dict[CounterAggregateKey, int]:
-        merged: dict[CounterAggregateKey, int] = {}
-        for window_slice in self._window:
-            for key, value in window_slice.counters.items():
-                merged[key] = merged.get(key, 0) + value
-        return merged
 
     def _active_snapshot(self, trace: _MutableTrace, now: float) -> ActiveTraceSnapshot:
         current = tuple(
