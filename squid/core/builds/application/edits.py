@@ -11,10 +11,8 @@ from dataclasses import dataclass
 from typing import Protocol
 from uuid import UUID, uuid4
 
-from pydantic import TypeAdapter
-
 from squid.core.actors import Actor
-from squid.core.builds.application.edit_values import BuildState
+from squid.core.builds.application.edit_values import DRAFT_FILE_EDIT, BuildState
 from squid.core.builds.application.ports import BuildUnitOfWork
 from squid.core.builds.application.services import BuildService
 from squid.core.builds.domain import BuildStatus
@@ -132,7 +130,7 @@ class BuildFieldsEdit:
         after = BuildState.of(build)
         changes = before.changes_to(after)
         if files is not None:
-            requested["draft_files"] = TypeAdapter(DraftFileEdit).dump_python(files, mode="json")
+            requested["draft_files"] = DRAFT_FILE_EDIT.dump_python(files, mode="json")
             changes = (*changes, ("draft_files", None, requested["draft_files"]))
         changed = {key for key, _, _ in changes}
         decision = await self._builds.edit_decision(current, changed, actor=actor, uow=uow)

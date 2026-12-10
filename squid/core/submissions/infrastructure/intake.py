@@ -4,7 +4,6 @@ from collections.abc import Callable
 from dataclasses import replace
 from uuid import UUID
 
-from pydantic import TypeAdapter
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -17,8 +16,8 @@ from squid.core.submissions.application.intake import SuppliedAttachment, classi
 from squid.core.submissions.domain import SubmissionAttentionIssue, SubmissionAttentionReason
 from squid.core.submissions.domain.intake import IntakeStatus
 from squid.core.submissions.domain.schematics import DraftSchematicState
-from squid.core.submissions.domain.source_files import SubmissionSourceFile
 from squid.core.submissions.infrastructure.finalization_repository import _locked_draft
+from squid.core.submissions.infrastructure.inference_codec import SOURCE_FILES
 from squid.core.submissions.infrastructure.schematics import _changed, _editable
 from squid.core.submissions.models.entities import SubmissionDraft
 from squid.core.submissions.models.intake import SubmissionSuppliedAttachment
@@ -104,7 +103,7 @@ class PostgresAttachmentIntake:
         }
         draft = await session.get(SubmissionDraft, draft_id)
         if draft is not None:
-            for source in TypeAdapter(tuple[SubmissionSourceFile, ...]).validate_python(draft.source_files):
+            for source in SOURCE_FILES.validate_python(draft.source_files):
                 if source_id is not None and source.id != source_id:
                     continue
                 actual = retained.get(source.id)

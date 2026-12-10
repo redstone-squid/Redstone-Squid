@@ -14,6 +14,8 @@ from squid.core.records.domain import CandidateGap, RecordCriterion
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.versions.domain import Edition
 
+_SNAPSHOT = TypeAdapter(RecordSnapshot)
+
 
 @dataclass(frozen=True)
 class SmallestHolder:
@@ -83,7 +85,7 @@ class RulesReview(BaseModel):
         if isinstance(data, RecordSnapshot):
             return data
         # Python-mode validation preserves numeric-looking strings verbatim.
-        snapshot = TypeAdapter(RecordSnapshot).validate_python(data)
+        snapshot = _SNAPSHOT.validate_python(data)
 
         # JSON strings carry both decimal and text tag values. The tag definition disambiguates them.
         def restore(tag: CandidateTag) -> CandidateTag:

@@ -36,7 +36,6 @@ from squid.core.submissions.domain import (
     FieldOperationKind,
 )
 from squid.core.submissions.domain.build_edit import DraftEditResult, DraftEditSource, DraftFileEdit, EditFileSelection
-from squid.core.submissions.domain.source_files import SubmissionSourceFile
 from squid.core.submissions.errors import (
     DraftAccessDeniedError,
     DraftCapacityExceededError,
@@ -45,6 +44,7 @@ from squid.core.submissions.errors import (
     DraftStateConflictError,
 )
 from squid.core.submissions.infrastructure.edit_files import BuildFileEditor
+from squid.core.submissions.infrastructure.inference_codec import SOURCE_FILES
 from squid.core.submissions.infrastructure.issues import decode_issues, encode_issues
 from squid.core.submissions.models.entities import (
     SubmissionDraft,
@@ -53,6 +53,8 @@ from squid.core.submissions.models.entities import (
 )
 from squid.core.submissions.models.finalization import SubmissionFinalizationJob
 
+_EDIT_RESULT = TypeAdapter(DraftEditResult)
+_SOURCE_MESSAGES = TypeAdapter(tuple[MessageSnapshot, ...])
 _EDIT_SOURCE = TypeAdapter(DraftEditSource)
 _ACTIVE_STATUSES = (DraftStatus.EDITING, DraftStatus.PROCESSING, DraftStatus.NEEDS_ATTENTION)
 
@@ -232,7 +234,7 @@ class PostgresDraftRepository(DraftRepository):
         assert model.edit_source is not None
         model.edit_source = {
             **model.edit_source,
-            "result": TypeAdapter(DraftEditResult).dump_python(result, mode="json"),
+            "result": _EDIT_RESULT.dump_python(result, mode="json"),
         }
         model.status = DraftStatus.SUBMITTED
         model.revision += 1
@@ -519,8 +521,8 @@ def _to_model(draft: StoredDraft) -> SubmissionDraft:
         origin=draft.origin,
         source_installation_id=draft.source_installation_id,
         door_parameterization=draft.door_expansion,
-        source_messages=TypeAdapter(tuple[MessageSnapshot, ...]).dump_python(draft.source_messages, mode="json"),
-        source_files=TypeAdapter(tuple[SubmissionSourceFile, ...]).dump_python(draft.source_files, mode="json"),
+        source_messages=_SOURCE_MESSAGES.dump_python(draft.source_messages, mode="json"),
+        source_files=SOURCE_FILES.dump_python(draft.source_files, mode="json"),
         source_issues=list(draft.source_issues),
         inference_run_id=draft.inference_run_id,
         created_at=draft.created_at,
@@ -590,8 +592,8 @@ def _to_stored(model: SubmissionDraft, editor_account_ids: frozenset[int] = froz
         expires_at=model.expires_at,
         source_installation_id=model.source_installation_id,
         door_expansion=model.door_parameterization,
-        source_messages=TypeAdapter(tuple[MessageSnapshot, ...]).validate_python(model.source_messages),
-        source_files=TypeAdapter(tuple[SubmissionSourceFile, ...]).validate_python(model.source_files),
+        source_messages=_SOURCE_MESSAGES.validate_python(model.source_messages),
+        source_files=SOURCE_FILES.validate_python(model.source_files),
         source_issues=tuple(model.source_issues),
         inference_run_id=model.inference_run_id,
         preparation_issues=decode_issues(model.preparation_issues),

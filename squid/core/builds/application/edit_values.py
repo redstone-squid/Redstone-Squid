@@ -4,6 +4,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from typing import Self
 
+from pydantic import TypeAdapter
 from pydantic import ValidationError as PydanticValidationError
 
 from squid.core.builds.application.input import normalize_extender_orientation
@@ -12,7 +13,10 @@ from squid.core.builds.domain.tags import RESTRICTION_FIELDS
 from squid.core.builds.models import Build
 from squid.core.edits.domain import EditValues
 from squid.core.errors import JSONValue, ValidationError
+from squid.core.submissions.domain.build_edit import DraftFileEdit
 from squid.core.tags.domain import TagSemanticKind, assignment_value
+
+DRAFT_FILE_EDIT = TypeAdapter(DraftFileEdit)
 
 type BuildChange = tuple[str, JSONValue, JSONValue]
 """A changed field's name with its JSON value before and after."""

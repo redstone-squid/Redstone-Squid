@@ -9,7 +9,7 @@ from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from whenever import Instant
 
-from squid.core.builds.application.inference import BuildInferenceInput, InferredSpec
+from squid.core.builds.application.inference import InferredSpec
 from squid.core.builds.models import Build
 from squid.core.errors import AuthorizationError, ConflictError, JSONValue
 from squid.core.persistence.advisory_locks import AdvisoryLockNamespace, lock_key
@@ -23,13 +23,12 @@ from squid.core.submissions.application.inference_runs import (
     candidate_id,
     inference_busy,
 )
-from squid.core.submissions.domain.source_files import SubmissionSourceFile
 from squid.core.submissions.errors import DraftCapacityExceededError
+from squid.core.submissions.infrastructure.inference_codec import INFERENCE_BUNDLE, SOURCE_FILES
 from squid.core.submissions.models.entities import SubmissionDraft
 from squid.core.submissions.models.inference import SubmissionInferenceRun
 
 _CANDIDATE = TypeAdapter(InferredSpec)
-_SOURCE_FILES = TypeAdapter(tuple[SubmissionSourceFile, ...])
 
 
 class PostgresInferenceRunRepository(InferenceRunRepository):
@@ -169,7 +168,7 @@ class PostgresInferenceRunRepository(InferenceRunRepository):
             or (row.expires_at is not None and row.expires_at <= Instant.now())
         ):
             return None
-        bundle = TypeAdapter(BuildInferenceInput).validate_python(row.inputs["bundle"])
+        bundle = INFERENCE_BUNDLE.validate_python(row.inputs["bundle"])
         drafts = {
             item.id: item
             for item in await session.scalars(select(SubmissionDraft).where(SubmissionDraft.inference_run_id == run_id))
@@ -258,7 +257,7 @@ class PostgresInferenceRunRepository(InferenceRunRepository):
 
 def _candidates(row: SubmissionInferenceRun) -> tuple[InferenceCandidate, ...]:
     inferred = tuple(_CANDIDATE.validate_python(value) for value in row.candidates)
-    files = _SOURCE_FILES.validate_python(row.inputs.get("source_files", []))
+    files = SOURCE_FILES.validate_python(row.inputs.get("source_files", []))
     message_owners: dict[int, set[int]] = {}
     for index, candidate in enumerate(inferred):
         for message in candidate.source_messages:

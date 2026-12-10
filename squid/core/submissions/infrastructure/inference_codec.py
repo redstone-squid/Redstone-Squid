@@ -9,9 +9,9 @@ from squid.core.errors import JSONValue
 from squid.core.submissions.application.inference_runs import InferenceRunCodec
 from squid.core.submissions.domain.source_files import SubmissionSourceFile
 
-_BUNDLE = TypeAdapter(BuildInferenceInput)
+INFERENCE_BUNDLE = TypeAdapter(BuildInferenceInput)
 _IMAGE = TypeAdapter(InlineImage)
-_SOURCE_FILES = TypeAdapter(tuple[SubmissionSourceFile, ...])
+SOURCE_FILES = TypeAdapter(tuple[SubmissionSourceFile, ...])
 
 
 class PydanticInferenceRunCodec(InferenceRunCodec):
@@ -19,20 +19,20 @@ class PydanticInferenceRunCodec(InferenceRunCodec):
 
     @override
     def encode_bundle(self, bundle: BuildInferenceInput) -> dict[str, JSONValue]:
-        return cast(dict[str, JSONValue], _BUNDLE.dump_python(bundle, mode="json"))
+        return cast(dict[str, JSONValue], INFERENCE_BUNDLE.dump_python(bundle, mode="json"))
 
     @override
     def decode_bundle(self, value: JSONValue) -> BuildInferenceInput:
-        return _BUNDLE.validate_python(value)
+        return INFERENCE_BUNDLE.validate_python(value)
 
     @override
     def encode_source_files(self, source_files: tuple[SubmissionSourceFile, ...]) -> list[JSONValue]:
         # Retrying a legacy run must reproduce inputs that lacked optional origin.
-        return cast(list[JSONValue], _SOURCE_FILES.dump_python(source_files, mode="json", exclude_defaults=True))
+        return cast(list[JSONValue], SOURCE_FILES.dump_python(source_files, mode="json", exclude_defaults=True))
 
     @override
     def decode_source_files(self, value: JSONValue) -> tuple[SubmissionSourceFile, ...]:
-        return _SOURCE_FILES.validate_python(value)
+        return SOURCE_FILES.validate_python(value)
 
     @override
     def decode_image(self, value: dict[str, JSONValue], data: bytes) -> InlineImage:

@@ -5,12 +5,11 @@ from dataclasses import replace
 from functools import cache
 from uuid import UUID
 
-from pydantic import TypeAdapter
 from whenever import Instant
 
 from squid.core.actors import Actor, WorkerActor
 from squid.core.builds.application.edit_answers import BuildAnswers
-from squid.core.builds.application.edit_values import BuildState
+from squid.core.builds.application.edit_values import DRAFT_FILE_EDIT, BuildState
 from squid.core.builds.application.ports import (
     BuildLockManager,
     BuildUnitOfWork,
@@ -37,7 +36,6 @@ from squid.core.permissions.domain.catalogue import (
     BUILD_SUBMISSION_EDIT,
     BUILD_SUBMISSION_REJECT,
 )
-from squid.core.submissions.domain.build_edit import DraftFileEdit
 from squid.core.unit_of_work import UnitOfWorkFactory
 from squid.core.voting.domain import BuildEditVoteTarget
 
@@ -251,7 +249,7 @@ class BuildService:
         try:
             patch = dict(target.patch)
             document = patch.pop("draft_files", None)
-            files = TypeAdapter(DraftFileEdit).validate_python(document) if document is not None else None
+            files = DRAFT_FILE_EDIT.validate_python(document) if document is not None else None
             await self._apply_state(build, before.edited(patch))
         except ValidationError:
             return False
