@@ -17,7 +17,7 @@ BEGIN
             INSERT INTO public.build_submissions (build_id, submitter_account_id, content)
             SELECT b.id, b.submitter_account_id, jsonb_build_object('spec', jsonb_build_object(
                 'category', b.category, 'display_name', b.display_name, 'description', b.description,
-                'version_spec', b.version_spec, 'dimensions', jsonb_build_array(b.width, b.height, b.depth)))
+                'compatibility', b.release_declaration, 'version_spec', b.version_spec, 'dimensions', jsonb_build_array(b.width, b.height, b.depth)))
             FROM public.builds b WHERE b.id = NEW.build_id AND b.submitter_account_id IS NOT NULL
             ON CONFLICT (build_id) WHERE edit_vote_id IS NULL DO NOTHING;
         END IF;

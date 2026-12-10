@@ -4258,3 +4258,55 @@ def test_version_catalogue_preserves_numbered_releases_on_round_trip(
             ).all() == [(ids[1], 2), (ids[0], 10)]
     finally:
         engine.dispose()
+
+
+def test_release_claims_backfill_preserves_revision_and_evidence(
+    migration_database_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("SQUID_DATABASE_URL", migration_database_url)
+    config = Config(toml_file="pyproject.toml")
+    command.upgrade(config, "192df4c8a9b0")
+    engine = create_engine(migration_database_url)
+    try:
+        with engine.begin() as conn:
+            conn.execute(
+                text("""
+                SELECT begin_build_edit(jsonb_build_object('operation','create','source','test',
+                    'actor_system','test','operation_id',gen_random_uuid()))
+            """)
+            )
+            account = conn.scalar(text("INSERT INTO accounts DEFAULT VALUES RETURNING id"))
+            build = conn.scalar(
+                text("""
+                INSERT INTO builds (submitter_account_id,submission_status,category,ai_generated,version_spec)
+                VALUES (:account,1,'Other',false,'Java Beta 1.7+, !Beta 1.7.3') RETURNING id
+                """),
+                {"account": account},
+            )
+            conn.execute(text("INSERT INTO other_builds(build_id) VALUES (:id)"), {"id": build})
+            conn.execute(
+                text("""
+                INSERT INTO build_versions(build_id, version_id)
+                SELECT :id, id FROM versions WHERE edition='Java' AND label='Beta 1.7'
+            """),
+                {"id": build},
+            )
+            conn.execute(text("SELECT close_build_edit()"))
+        with engine.connect() as conn:
+            revision = conn.scalar(text("SELECT revision FROM builds WHERE id=:id"), {"id": build})
+        command.upgrade(config, "a1b7c901ed34")
+        with engine.connect() as conn:
+            row = conn.execute(
+                text("SELECT release_declaration, revision FROM builds WHERE id=:id"), {"id": build}
+            ).one()
+            assert row.revision == revision
+            assert row.release_declaration["editions"][0]["edition"] == "Java"
+            assert conn.execute(
+                text("""
+                SELECT v.label, c.origin FROM build_compatible_versions c JOIN versions v ON v.id=c.version_id
+                WHERE build_id=:id ORDER BY v.sort_order
+            """),
+                {"id": build},
+            ).all() == [("Beta 1.7", "declared"), ("Beta 1.7_01", "assumed"), ("Beta 1.7.2", "assumed")]
+    finally:
+        engine.dispose()

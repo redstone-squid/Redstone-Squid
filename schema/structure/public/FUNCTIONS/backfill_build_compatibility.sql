@@ -15,7 +15,7 @@ BEGIN
     ), candidates AS (
         SELECT b.id, b.submission_time
         FROM public.builds b
-        WHERE (
+        WHERE b.release_declaration IS NULL AND (
             lower(btrim(b.version_spec)) = lower(target_edition)
             OR (
                 nullif(btrim(b.version_spec), '') IS NULL AND target_edition = 'Java'
