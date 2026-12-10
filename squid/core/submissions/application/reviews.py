@@ -33,6 +33,15 @@ class SubmissionSummary:
 
 
 @dataclass(frozen=True)
+class SubmissionChange:
+    """One field a proposed edit changes, with its JSON value before and after."""
+
+    field: str
+    before: JsonValue
+    after: JsonValue
+
+
+@dataclass(frozen=True)
 class SubmissionDetail:
     submission: SubmissionSummary
     base_revision: int | None
@@ -44,6 +53,8 @@ class SubmissionDetail:
     can_approve: bool = False
     can_reject: bool = False
     comment: str | None = None
+    changes: tuple[SubmissionChange, ...] = ()
+    """What an edit would change, in the vote's field names. Empty for a new build."""
 
 
 @dataclass(frozen=True)
@@ -65,7 +76,9 @@ ALL_SUBMISSIONS = SubmissionListFilters()
 
 
 class ReviewFeedbackWriter(Protocol):
-    async def set_feedback(self, build_id: int, feedback: str | None) -> None: ...
+    async def set_feedback(self, build_id: int, feedback: str | None, *, edit_vote_id: int | None = None) -> None:
+        """Store the reviewer's feedback on a new build's submission, or on the edit reviewed by `edit_vote_id`."""
+        ...
 
 
 class SubmissionReviewRepository(ReviewFeedbackWriter, Protocol):

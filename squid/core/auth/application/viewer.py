@@ -120,11 +120,15 @@ class ViewerQueries:
             )
             if detail is None:
                 raise NotFoundError
+            # A new build is decided at its reviewed revision, an edit by closing its open vote.
             can_decide = (
-                detail.submission.kind == "new_build"
-                and detail.submission.status == "pending"
+                detail.submission.status == "pending"
                 and review_session_id is None
-                and bool(detail.reviewed_facts)
+                and (
+                    bool(detail.reviewed_facts)
+                    if detail.submission.kind == "new_build"
+                    else detail.vote_session_id is not None
+                )
             )
             return replace(
                 detail,

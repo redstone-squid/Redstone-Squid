@@ -5,6 +5,7 @@ from collections.abc import Callable
 from decimal import Decimal
 from functools import partial
 from pathlib import Path
+from typing import Literal
 from unittest.mock import AsyncMock
 from uuid import uuid4
 
@@ -63,6 +64,7 @@ from squid.core.schematics.errors import SchematicNotFoundError
 from squid.core.submissions.application.build_drafts import BuildDraftEditor
 from squid.core.submissions.application.decisions import SubmissionReviews
 from squid.core.submissions.application.drafts import SubmissionDraftService
+from squid.core.submissions.application.reviews import SubmissionChange
 from squid.core.submissions.domain import DraftChange, DraftChangeKey, FieldOperation, FieldOperationKind
 from squid.core.submissions.domain.build_edit import EditFileSelection
 from squid.core.submissions.domain.finalization import (
@@ -530,6 +532,7 @@ async def test_submission_decision_returns_the_reviewed_facts_and_feedback(
             EditExecutor(acting_as(factory, context), {BUILD_STATUS_EDIT: BuildStatusEdit(permissions)}),
             factory,
             permissions,
+            builds=AsyncMock(),
             actor=context.effective,
         )
 
@@ -548,6 +551,67 @@ async def test_submission_decision_returns_the_reviewed_facts_and_feedback(
         await reviews(context=moderator).decide(identifier, build.revision, "approve", None, uuid4())
 
 
+@pytest.mark.parametrize("decision", ["approve", "reject"])
+async def test_staff_decide_a_proposed_edit_without_waiting_for_its_vote(
+    migrated_session_factory: async_sessionmaker[AsyncSession], decision: Literal["approve", "reject"]
+) -> None:
+    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
+    service, executor, owner, build = await setup(migrated_session_factory)
+    async with migrated_session_factory.begin() as session:
+        creator = Account()
+        session.add(creator)
+        await session.flush()
+        identity = AccountIdentity.discord(123)
+        identity.account_id = creator.id
+        session.add(identity)
+    async with factory() as uow, uow.builds.editing(actor=owner.require_account_id(), source="test"):
+        credited = await uow.builds.get_for_update(build.id)
+        assert credited is not None
+        credited.credits = [Credit(name="Creator", kind=CreditKind.DISCORD, subject="123")]
+        await uow.builds.save(credited)
+        await uow.commit()
+    await service(actor=WorkerActor(worker_name="events.core.vote_session.closed")).approve(build.id, source="test")
+    current = await service(actor=AnonymousActor()).get(build.id)
+    assert current is not None
+    proposal = await executor(context=ActingContext.direct(UserActor(account_id=creator.id))).execute(
+        EditCommand(
+            BUILD_EDIT,
+            (Revision(build_target(build.id), current.revision),),
+            EditValues.of({"dimensions": [1, 2, 3], "comment": "Remeasured"}),
+        )
+    )
+    vote_id = proposal.outcome.review_vote_id
+    assert vote_id is not None
+    async with migrated_session_factory() as session:
+        submission_id = await session.scalar(select(BuildSubmission.id).where(BuildSubmission.edit_vote_id == vote_id))
+    assert submission_id is not None
+    permissions = PermissionService(uow_factory=factory)
+    staff = UserActor(account_id=owner.account_id, is_bot_owner=True)
+    views = ViewerQueries(factory, permissions, actor=staff)
+    reviews = SubmissionReviews(views, AsyncMock(), factory, permissions, builds=service(actor=staff), actor=staff)
+
+    pending = await views.submission(submission_id)
+    assert (pending.can_approve, pending.can_reject) == (True, True)
+    assert pending.changes == (SubmissionChange("dimensions", [None, None, None], [1, 2, 3]),)
+    result = await reviews.decide(submission_id, current.revision, decision, "Show the reset.", uuid4())
+
+    updated = await service(actor=AnonymousActor()).get(build.id)
+    assert updated is not None
+    vote = await VoteService(uow_factory=factory, actor=AnonymousActor()).get_session(vote_id)
+    assert vote is not None
+    if decision == "approve":
+        assert (result.submission.status, result.submission.decided_revision) == ("approved", updated.revision)
+        assert updated.dimensions == (1, 2, 3)
+        assert vote.result is VoteSessionResult.APPROVED
+    else:
+        assert (result.submission.status, result.feedback) == ("rejected", "Show the reset.")
+        assert updated.revision == current.revision
+        assert vote.result is VoteSessionResult.DENIED
+    assert (result.can_approve, result.can_reject) == (False, False)
+    with pytest.raises(SubmissionNotPendingError):
+        await reviews.decide(submission_id, current.revision, decision, None, uuid4())
+
+
 async def test_submitter_withdraws_a_pending_build_without_a_rejection_notice(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
@@ -559,7 +623,12 @@ async def test_submitter_withdraws_a_pending_build_without_a_rejection_notice(
 
     def reviews(*, actor: Actor) -> SubmissionReviews:
         return SubmissionReviews(
-            ViewerQueries(factory, permissions, actor=actor), AsyncMock(), factory, permissions, actor=actor
+            ViewerQueries(factory, permissions, actor=actor),
+            AsyncMock(),
+            factory,
+            permissions,
+            builds=AsyncMock(),
+            actor=actor,
         )
 
     async with factory() as uow:
@@ -606,6 +675,7 @@ async def test_submitter_withdraws_a_pending_edit_by_cancelling_its_vote(
         AsyncMock(),
         factory,
         permissions,
+        builds=AsyncMock(),
         actor=owner,
     )
     identifier = uuid4()
@@ -637,7 +707,12 @@ async def test_withdrawal_waits_for_review_target_before_locking_submission(
     factory = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
     permissions = PermissionService(uow_factory=factory)
     reviews = SubmissionReviews(
-        ViewerQueries(factory, permissions, actor=owner), AsyncMock(), factory, permissions, actor=owner
+        ViewerQueries(factory, permissions, actor=owner),
+        AsyncMock(),
+        factory,
+        permissions,
+        builds=AsyncMock(),
+        actor=owner,
     )
     async with sessions() as session:
         submission_id = await session.scalar(select(BuildSubmission.id).where(BuildSubmission.build_id == build.id))

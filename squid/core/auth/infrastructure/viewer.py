@@ -28,6 +28,7 @@ from squid.core.persistence.paging import KeysetOrder
 from squid.core.submissions.application.reviews import (
     ALL_SUBMISSIONS,
     CreditedBuild,
+    SubmissionChange,
     SubmissionDetail,
     SubmissionListFilters,
     SubmissionStatus,
@@ -184,6 +185,9 @@ class PostgresViewerRepository:
             review_revision,
             reviewed_facts,
             comment=vote.comment if vote is not None else None,
+            changes=tuple(SubmissionChange(*change) for change in vote.changes)
+            if vote is not None and row.edit_vote_id is not None
+            else (),
             feedback=row.feedback if row.decision == "rejected" else None,
         )
 

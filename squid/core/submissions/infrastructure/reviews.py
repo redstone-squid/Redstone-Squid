@@ -36,9 +36,12 @@ class PostgresSubmissionReviews:
         submission.decision = SubmissionStatus.CANCELLED
         await self._active_session().flush()
 
-    async def set_feedback(self, build_id: int, feedback: str | None) -> None:
+    async def set_feedback(self, build_id: int, feedback: str | None, *, edit_vote_id: int | None = None) -> None:
+        edit = (
+            BuildSubmission.edit_vote_id.is_(None)
+            if edit_vote_id is None
+            else BuildSubmission.edit_vote_id == edit_vote_id
+        )
         await self._active_session().execute(
-            update(BuildSubmission)
-            .where(BuildSubmission.build_id == build_id, BuildSubmission.edit_vote_id.is_(None))
-            .values(feedback=feedback)
+            update(BuildSubmission).where(BuildSubmission.build_id == build_id, edit).values(feedback=feedback)
         )

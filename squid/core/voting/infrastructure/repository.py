@@ -677,14 +677,16 @@ class PostgresVoteRepository:
             select(VoteSession.id).where(VoteSession.id == vote_session_id).with_for_update()
         )
 
-    async def close(self, vote_session_id: int) -> StoredVoteMutation | None:
-        """Close an open session with the CANCELLED result; return None if missing or already closed."""
+    async def close(
+        self, vote_session_id: int, result: VoteSessionResult = VoteSessionResult.CANCELLED
+    ) -> StoredVoteMutation | None:
+        """Close an open session with `result` regardless of its tally; return None if missing or already closed."""
         session = self._active_session()
         row = await self._lock_session_row(session, vote_session_id)
         if row is None or row.status is not VoteStatus.OPEN:
             return None
         row.status = VoteStatus.CLOSED
-        row.result = VoteSessionResult.CANCELLED
+        row.result = result
         return StoredVoteMutation(
             session=await self._to_snapshot(session, row),
             previous_weight=None,

@@ -224,42 +224,54 @@ class BuildService:
         if self._actor.require_worker() != "events.core.vote_session.closed":
             raise AuthorizationError
         async with self._uow_factory() as uow:
-            build = await uow.builds.get_for_update(target.build_id)
-            if (
-                build is None
-                or build.revision != target.revision
-                or not (
-                    build.is_maintainer(author_account_id)
-                    or (target.public_suggestion and build.submission_status is BuildStatus.APPROVED)
-                )
-            ):
+            if not await self.write_reviewed_edit(uow, target, author_account_id=author_account_id, vote_id=vote_id):
                 return False
-            before = BuildState.of(build)
-            try:
-                patch = dict(target.patch)
-                document = patch.pop("draft_files", None)
-                files = TypeAdapter(DraftFileEdit).validate_python(document) if document is not None else None
-                await self._apply_state(build, before.edited(patch))
-            except ValidationError:
-                return False
-            changes = before.changes_to(BuildState.of(build))
-            if files is not None:
-                changes = (*changes, ("draft_files", None, document))
-            if changes != target.changes:
-                return False
-            async with uow.builds.editing(
-                actor=author_account_id,
-                source="build_edit_vote",
-                comment=target.comment,
-                operation="moderation",
-                correlation_kind="vote_session",
-                correlation_id=str(vote_id),
-            ):
-                await uow.builds.save(build)
-                if files is not None:
-                    await uow.builds.apply_files(build, files, author_account_id)
             await uow.commit()
             return True
+
+    async def write_reviewed_edit(
+        self, uow: BuildUnitOfWork, target: BuildEditVoteTarget, *, author_account_id: int, vote_id: int
+    ) -> bool:
+        """Write an approved edit in `uow` without committing; the caller authorizes the approval.
+
+        Returns False, writing nothing, when the build moved past the reviewed revision, the
+        author may no longer propose it, or the change no longer applies exactly as voters saw it.
+        """
+        build = await uow.builds.get_for_update(target.build_id)
+        if (
+            build is None
+            or build.revision != target.revision
+            or not (
+                build.is_maintainer(author_account_id)
+                or (target.public_suggestion and build.submission_status is BuildStatus.APPROVED)
+            )
+        ):
+            return False
+        before = BuildState.of(build)
+        try:
+            patch = dict(target.patch)
+            document = patch.pop("draft_files", None)
+            files = TypeAdapter(DraftFileEdit).validate_python(document) if document is not None else None
+            await self._apply_state(build, before.edited(patch))
+        except ValidationError:
+            return False
+        changes = before.changes_to(BuildState.of(build))
+        if files is not None:
+            changes = (*changes, ("draft_files", None, document))
+        if changes != target.changes:
+            return False
+        async with uow.builds.editing(
+            actor=author_account_id,
+            source="build_edit_vote",
+            comment=target.comment,
+            operation="moderation",
+            correlation_kind="vote_session",
+            correlation_id=str(vote_id),
+        ):
+            await uow.builds.save(build)
+            if files is not None:
+                await uow.builds.apply_files(build, files, author_account_id)
+        return True
 
     async def approve(
         self,

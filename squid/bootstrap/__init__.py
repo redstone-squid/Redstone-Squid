@@ -885,6 +885,7 @@ def create_api_applications(
                 services.edits,
                 services.uow_factory,
                 services.permissions,
+                builds=services.builds,
                 actor=context.effective,
             ),
             settings=services.settings,
