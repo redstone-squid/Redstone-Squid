@@ -4,16 +4,7 @@ import argparse
 import subprocess
 from pathlib import Path
 
-DISTRIBUTIONS = (
-    "squid-reactivity",
-    "squid-replication",
-    "squid-storage",
-    "squid-ui",
-    "squid-ui-discord",
-    "squid-ui-slack",
-    "squid-ui-html",
-    "squid-ui-widgets",
-)
+from squid_ui_release import DISTRIBUTIONS
 
 
 def main() -> None:

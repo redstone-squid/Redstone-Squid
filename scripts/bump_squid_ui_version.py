@@ -14,18 +14,7 @@ import sys
 import tomllib
 from pathlib import Path
 
-DISTRIBUTIONS = (
-    "squid-reactivity",
-    "squid-replication",
-    "squid-storage",
-    "squid-ui",
-    "squid-ui-discord",
-    "squid-ui-slack",
-    "squid-ui-html",
-    "squid-ui-widgets",
-)
-# Final releases and alpha/beta/rc pre-releases, matching check_squid_ui_release.py.
-VERSION_PATTERN = r"[0-9]+\.[0-9]+\.[0-9]+(?:(?:a|b|rc)[0-9]+)?"
+from squid_ui_release import DISTRIBUTIONS, VERSION_PATTERN
 
 # Files that must carry the release version literal: the manifests and the metadata
 # tests that pin them. One of these losing the literal means the release process moved

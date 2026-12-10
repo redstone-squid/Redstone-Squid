@@ -7,16 +7,7 @@ import tarfile
 import zipfile
 from pathlib import Path
 
-DISTRIBUTIONS = {
-    "squid-reactivity": "squid_reactivity",
-    "squid-replication": "squid_replication",
-    "squid-storage": "squid_storage",
-    "squid-ui": "squid_ui",
-    "squid-ui-discord": "squid_ui/ext/discord",
-    "squid-ui-slack": "squid_ui/ext/slack",
-    "squid-ui-html": "squid_ui/ext/html",
-    "squid-ui-widgets": "squid_ui_widgets",
-}
+from squid_ui_release import DISTRIBUTIONS
 
 
 def _requirement_name_and_specifier(raw: str) -> tuple[str, str]:

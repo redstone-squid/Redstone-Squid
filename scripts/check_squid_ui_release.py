@@ -5,19 +5,9 @@ import re
 import tomllib
 from pathlib import Path
 
-DISTRIBUTIONS = (
-    "squid-reactivity",
-    "squid-replication",
-    "squid-storage",
-    "squid-ui",
-    "squid-ui-discord",
-    "squid-ui-slack",
-    "squid-ui-html",
-    "squid-ui-widgets",
-)
+from squid_ui_release import DISTRIBUTIONS, VERSION_PATTERN
+
 TAG_PREFIX = "squid-ui-v"
-# Final releases and alpha/beta/rc pre-releases; PEP 440 dev and post releases stay rejected.
-VERSION_PATTERN = r"[0-9]+\.[0-9]+\.[0-9]+(?:(?:a|b|rc)[0-9]+)?"
 
 
 def main() -> None:
