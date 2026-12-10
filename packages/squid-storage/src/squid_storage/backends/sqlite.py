@@ -3,6 +3,7 @@
 import asyncio
 import sqlite3
 import time
+from abc import ABC, abstractmethod
 from collections.abc import Callable, Hashable
 from contextlib import closing
 from datetime import timedelta
@@ -33,7 +34,47 @@ from squid_storage.sessions import (
 )
 
 
-class SQLiteSessionStore:
+class _SQLiteStore(ABC):
+    def __init__(self, path: str | PathLike[str], table_name: str, clock: Callable[[], float]) -> None:
+        self.path = Path(path)
+        self.table_name = _validate_table_name(table_name)
+        self._metadata_table = f"{self.table_name}_metadata"
+        self._clock = clock
+        self._initialized = False
+        self._initialize_lock = asyncio.Lock()
+
+    async def _initialize(self) -> None:
+        if self._initialized:
+            return
+        async with self._initialize_lock:
+            if not self._initialized:
+                await anyio.to_thread.run_sync(self._open)
+                self._initialized = True
+
+    def _connection(self) -> closing[sqlite3.Connection]:
+        return closing(sqlite3.connect(self.path, timeout=30))
+
+    def _open(self) -> None:
+        with self._connection() as connection, connection:
+            # WAL persists in the file. Concurrent first opens can get SQLITE_BUSY
+            # immediately when SQLite tries to upgrade the journal mode.
+            deadline = time.monotonic() + 30
+            while True:
+                try:
+                    connection.execute("PRAGMA journal_mode = WAL").close()
+                    break
+                except sqlite3.OperationalError as error:
+                    if error.sqlite_errorcode != sqlite3.SQLITE_BUSY or time.monotonic() >= deadline:
+                        raise
+                    time.sleep(0.01)
+            connection.execute("BEGIN IMMEDIATE")
+            self._create_schema(connection)
+
+    @abstractmethod
+    def _create_schema(self, connection: sqlite3.Connection) -> None: ...
+
+
+class SQLiteSessionStore(_SQLiteStore):
     """Persist fenced durable sessions in a SQLite file.
 
     SQLite is a single-host/shared-filesystem option. Lease expiry uses the
@@ -54,13 +95,8 @@ class SQLiteSessionStore:
         table_name: str = SESSION_TABLE,
         clock: Callable[[], float] = time.time,
     ) -> None:
-        self.path = Path(path)
-        self.table_name = _validate_table_name(table_name)
-        self._metadata_table = f"{self.table_name}_metadata"
+        super().__init__(path, table_name, clock)
         self._admissions_table = f"{self.table_name}_admissions"
-        self._clock = clock
-        self._initialized = False
-        self._initialize_lock = asyncio.Lock()
 
     async def list(self) -> tuple[SessionRecord, ...]:
         await self._initialize()
@@ -128,86 +164,64 @@ class SQLiteSessionStore:
         await self._initialize()
         return await asyncio.to_thread(self._abandon, reservation)
 
-    async def _initialize(self) -> None:
-        if self._initialized:
-            return
-        async with self._initialize_lock:
-            if not self._initialized:
-                await asyncio.to_thread(self._open)
-                self._initialized = True
-
-    def _connect(self) -> sqlite3.Connection:
-        connection = sqlite3.connect(self.path, timeout=30)
-        connection.execute("PRAGMA journal_mode = WAL")
-        return connection
-
-    def _open(self) -> None:
-        with closing(self._connect()) as connection:
-            connection.execute("BEGIN IMMEDIATE")
-            connection.execute(
-                f"""
-                CREATE TABLE IF NOT EXISTS {self.table_name} (
-                    key TEXT PRIMARY KEY,
-                    scope TEXT NOT NULL,
-                    snapshot_payload TEXT NOT NULL,
-                    record_payload TEXT NOT NULL,
-                    claim_owner TEXT,
-                    claim_fence INTEGER,
-                    lease_until REAL,
-                    CHECK (
-                        (claim_owner IS NULL AND claim_fence IS NULL AND lease_until IS NULL)
-                        OR (claim_owner IS NOT NULL AND claim_fence IS NOT NULL AND lease_until IS NOT NULL)
-                    )
+    def _create_schema(self, connection: sqlite3.Connection) -> None:
+        connection.execute(
+            f"""
+            CREATE TABLE IF NOT EXISTS {self.table_name} (
+                key TEXT PRIMARY KEY,
+                scope TEXT NOT NULL,
+                snapshot_payload TEXT NOT NULL,
+                record_payload TEXT NOT NULL,
+                claim_owner TEXT,
+                claim_fence INTEGER,
+                lease_until REAL,
+                CHECK (
+                    (claim_owner IS NULL AND claim_fence IS NULL AND lease_until IS NULL)
+                    OR (claim_owner IS NOT NULL AND claim_fence IS NOT NULL AND lease_until IS NOT NULL)
                 )
-                """
             )
+            """
+        )
+        connection.execute(f"CREATE INDEX IF NOT EXISTS {self.table_name}_scope_idx ON {self.table_name} (scope, key)")
+        connection.execute(
+            f"CREATE TABLE IF NOT EXISTS {self._metadata_table} (name TEXT PRIMARY KEY, value INTEGER NOT NULL)"
+        )
+        connection.execute(
+            f"""
+            CREATE TABLE IF NOT EXISTS {self._admissions_table} (
+                scope TEXT PRIMARY KEY,
+                owner TEXT NOT NULL,
+                fence INTEGER NOT NULL,
+                lease_until REAL NOT NULL
+            )
+            """
+        )
+        row = connection.execute(f"SELECT value FROM {self._metadata_table} WHERE name = 'schema_version'").fetchone()
+        if row is None:
             connection.execute(
-                f"CREATE INDEX IF NOT EXISTS {self.table_name}_scope_idx ON {self.table_name} (scope, key)"
+                f"INSERT INTO {self._metadata_table} (name, value) VALUES ('schema_version', ?)",
+                (SESSION_SCHEMA_VERSION,),
             )
-            connection.execute(
-                f"CREATE TABLE IF NOT EXISTS {self._metadata_table} (name TEXT PRIMARY KEY, value INTEGER NOT NULL)"
-            )
-            connection.execute(
-                f"""
-                CREATE TABLE IF NOT EXISTS {self._admissions_table} (
-                    scope TEXT PRIMARY KEY,
-                    owner TEXT NOT NULL,
-                    fence INTEGER NOT NULL,
-                    lease_until REAL NOT NULL
-                )
-                """
-            )
-            row = connection.execute(
-                f"SELECT value FROM {self._metadata_table} WHERE name = 'schema_version'"
-            ).fetchone()
-            if row is None:
-                connection.execute(
-                    f"INSERT INTO {self._metadata_table} (name, value) VALUES ('schema_version', ?)",
-                    (SESSION_SCHEMA_VERSION,),
-                )
-            else:
-                _check_schema_version(str(row[0]))
-            maximum_fence = connection.execute(
-                f"SELECT COALESCE(MAX(claim_fence), 0) FROM {self.table_name}"
-            ).fetchone()[0]
-            connection.execute(
-                f"""
-                INSERT INTO {self._metadata_table} (name, value) VALUES ('next_fence', ?)
-                ON CONFLICT(name) DO UPDATE SET value = MAX(value, excluded.value)
-                """,
-                (maximum_fence,),
-            )
-            connection.commit()
+        else:
+            _check_schema_version(str(row[0]))
+        maximum_fence = connection.execute(f"SELECT COALESCE(MAX(claim_fence), 0) FROM {self.table_name}").fetchone()[0]
+        connection.execute(
+            f"""
+            INSERT INTO {self._metadata_table} (name, value) VALUES ('next_fence', ?)
+            ON CONFLICT(name) DO UPDATE SET value = MAX(value, excluded.value)
+            """,
+            (maximum_fence,),
+        )
 
     def _list_records(self) -> tuple[SessionRecord, ...]:
-        with closing(self._connect()) as connection:
+        with self._connection() as connection:
             rows = connection.execute(
                 f"SELECT key, scope, snapshot_payload, record_payload FROM {self.table_name} ORDER BY key"
             ).fetchall()
         return tuple(SessionRecord(*(str(value) for value in row)) for row in rows)
 
     def _load(self, key: str) -> SessionRecord | None:
-        with closing(self._connect()) as connection:
+        with self._connection() as connection:
             row = connection.execute(
                 f"SELECT key, scope, snapshot_payload, record_payload FROM {self.table_name} WHERE key = ?",
                 (key,),
@@ -215,7 +229,7 @@ class SQLiteSessionStore:
         return None if row is None else SessionRecord(*(str(value) for value in row))
 
     def _claim(self, key: str, owner: str, lease_seconds: float) -> ClaimToken | None:
-        with closing(self._connect()) as connection:
+        with self._connection() as connection:
             connection.execute("BEGIN IMMEDIATE")
             now = self._clock()
             row = connection.execute(
@@ -233,7 +247,7 @@ class SQLiteSessionStore:
         return ClaimToken(key, owner, fence)
 
     def _renew(self, token: ClaimToken, lease_seconds: float) -> bool:
-        with closing(self._connect()) as connection, connection:
+        with self._connection() as connection, connection:
             now = self._clock()
             cursor = connection.execute(
                 f"""
@@ -245,7 +259,7 @@ class SQLiteSessionStore:
         return cursor.rowcount == 1
 
     def _save(self, token: ClaimToken, snapshot_payload: str, record_payload: str) -> bool:
-        with closing(self._connect()) as connection, connection:
+        with self._connection() as connection, connection:
             cursor = connection.execute(
                 f"""
                 UPDATE {self.table_name} SET snapshot_payload = ?, record_payload = ?
@@ -256,7 +270,7 @@ class SQLiteSessionStore:
         return cursor.rowcount == 1
 
     def _delete(self, token: ClaimToken) -> bool:
-        with closing(self._connect()) as connection, connection:
+        with self._connection() as connection, connection:
             cursor = connection.execute(
                 f"""
                 DELETE FROM {self.table_name}
@@ -267,7 +281,7 @@ class SQLiteSessionStore:
         return cursor.rowcount == 1
 
     def _release(self, token: ClaimToken) -> bool:
-        with closing(self._connect()) as connection, connection:
+        with self._connection() as connection, connection:
             cursor = connection.execute(
                 f"""
                 UPDATE {self.table_name} SET claim_owner = NULL, claim_fence = NULL, lease_until = NULL
@@ -278,7 +292,7 @@ class SQLiteSessionStore:
         return cursor.rowcount == 1
 
     def _reserve(self, scope: str, owner: str, lease_seconds: float) -> AdmissionToken | None:
-        with closing(self._connect()) as connection:
+        with self._connection() as connection:
             connection.execute("BEGIN IMMEDIATE")
             now = self._clock()
             current = connection.execute(
@@ -301,7 +315,7 @@ class SQLiteSessionStore:
         return AdmissionToken(scope, owner, fence)
 
     def _inspect(self, reservation: AdmissionToken) -> tuple[SessionRecord, ...] | None:
-        with closing(self._connect()) as connection:
+        with self._connection() as connection:
             valid = connection.execute(
                 f"""
                 SELECT TRUE FROM {self._admissions_table}
@@ -326,7 +340,7 @@ class SQLiteSessionStore:
         victims: tuple[str, ...],
         lease_seconds: float,
     ) -> ClaimToken | None:
-        with closing(self._connect()) as connection:
+        with self._connection() as connection:
             connection.execute("BEGIN IMMEDIATE")
             now = self._clock()
             valid = connection.execute(
@@ -386,7 +400,7 @@ class SQLiteSessionStore:
         return wrong_scope is None
 
     def _abandon(self, reservation: AdmissionToken) -> bool:
-        with closing(self._connect()) as connection, connection:
+        with self._connection() as connection, connection:
             cursor = connection.execute(
                 f"DELETE FROM {self._admissions_table} WHERE scope = ? AND owner = ? AND fence = ?",
                 (reservation.scope, reservation.owner, reservation._fence),
@@ -403,7 +417,7 @@ class SQLiteSessionStore:
         return int(row[0])
 
 
-class SQLiteScopedStore:
+class SQLiteScopedStore(_SQLiteStore):
     """Persist scoped values in SQLite using sqlite3 outside the event loop.
 
     Operations open their own connections and create the schema lazily. Hosts sharing
@@ -419,13 +433,8 @@ class SQLiteScopedStore:
         clock: Callable[[], float] = time.time,
         scope_encoder: Callable[[Hashable], str] | None = None,
     ) -> None:
-        self.path = Path(path)
-        self.table_name = _validate_table_name(table_name)
-        self._metadata_table = f"{self.table_name}_metadata"
-        self._clock = clock
+        super().__init__(path, table_name, clock)
         self._scope_encoder = scope_encoder
-        self._initialized = False
-        self._initialize_lock = asyncio.Lock()
 
     async def get[S: Hashable, V](self, slot: Slot[S, V], scope: S, *, touch: bool = False) -> V | None:
         scope_key = _encode_scope(scope, self._scope_encoder)
@@ -457,56 +466,39 @@ class SQLiteScopedStore:
         await self._initialize()
         return await asyncio.to_thread(self._purge_expired)
 
-    async def _initialize(self) -> None:
-        if self._initialized:
-            return
-        async with self._initialize_lock:
-            if not self._initialized:
-                await asyncio.to_thread(self._open)
-                self._initialized = True
-
-    def _connect(self) -> sqlite3.Connection:
-        connection = sqlite3.connect(self.path, timeout=30)
-        connection.execute("PRAGMA journal_mode = WAL")
-        return connection
-
-    def _open(self) -> None:
-        with closing(self._connect()) as connection, connection:
-            connection.execute("BEGIN IMMEDIATE")
-            connection.execute(
-                f"""
-                CREATE TABLE IF NOT EXISTS {self.table_name} (
-                    slot_name TEXT NOT NULL,
-                    scope_key TEXT NOT NULL,
-                    payload TEXT NOT NULL,
-                    version INTEGER NOT NULL,
-                    ttl_seconds REAL,
-                    expires_at REAL,
-                    PRIMARY KEY (slot_name, scope_key),
-                    CHECK (version > 0),
-                    CHECK (ttl_seconds IS NULL OR ttl_seconds > 0),
-                    CHECK ((ttl_seconds IS NULL AND expires_at IS NULL) OR
-                          (ttl_seconds IS NOT NULL AND expires_at IS NOT NULL))
-                )
-                """
+    def _create_schema(self, connection: sqlite3.Connection) -> None:
+        connection.execute(
+            f"""
+            CREATE TABLE IF NOT EXISTS {self.table_name} (
+                slot_name TEXT NOT NULL,
+                scope_key TEXT NOT NULL,
+                payload TEXT NOT NULL,
+                version INTEGER NOT NULL,
+                ttl_seconds REAL,
+                expires_at REAL,
+                PRIMARY KEY (slot_name, scope_key),
+                CHECK (version > 0),
+                CHECK (ttl_seconds IS NULL OR ttl_seconds > 0),
+                CHECK ((ttl_seconds IS NULL AND expires_at IS NULL) OR
+                      (ttl_seconds IS NOT NULL AND expires_at IS NOT NULL))
             )
+            """
+        )
+        connection.execute(
+            f"CREATE TABLE IF NOT EXISTS {self._metadata_table} (name TEXT PRIMARY KEY, value INTEGER NOT NULL)"
+        )
+        row = connection.execute(f"SELECT value FROM {self._metadata_table} WHERE name = 'schema_version'").fetchone()
+        if row is None:
             connection.execute(
-                f"CREATE TABLE IF NOT EXISTS {self._metadata_table} (name TEXT PRIMARY KEY, value INTEGER NOT NULL)"
+                f"INSERT INTO {self._metadata_table} (name, value) VALUES ('schema_version', ?)",
+                (SCOPED_SCHEMA_VERSION,),
             )
-            row = connection.execute(
-                f"SELECT value FROM {self._metadata_table} WHERE name = 'schema_version'"
-            ).fetchone()
-            if row is None:
-                connection.execute(
-                    f"INSERT INTO {self._metadata_table} (name, value) VALUES ('schema_version', ?)",
-                    (SCOPED_SCHEMA_VERSION,),
-                )
-            elif int(row[0]) != SCOPED_SCHEMA_VERSION:
-                msg = f"scoped store schema {row[0]} does not match supported schema {SCOPED_SCHEMA_VERSION}"
-                raise RuntimeError(msg)
+        elif int(row[0]) != SCOPED_SCHEMA_VERSION:
+            msg = f"scoped store schema {row[0]} does not match supported schema {SCOPED_SCHEMA_VERSION}"
+            raise RuntimeError(msg)
 
     def _get(self, slot_name: str, scope_key: str, touch: bool) -> tuple[str, int] | None:
-        with closing(self._connect()) as connection:
+        with self._connection() as connection:
             if touch:
                 connection.execute("BEGIN IMMEDIATE")
             row = connection.execute(
@@ -531,7 +523,7 @@ class SQLiteScopedStore:
 
     def _put(self, slot_name: str, scope_key: str, payload: str, version: int, ttl_seconds: float | None) -> None:
         expires_at = None if ttl_seconds is None else self._clock() + ttl_seconds
-        with closing(self._connect()) as connection, connection:
+        with self._connection() as connection, connection:
             connection.execute(
                 f"""
                 INSERT INTO {self.table_name}
@@ -547,7 +539,7 @@ class SQLiteScopedStore:
             )
 
     def _drop(self, slot_name: str, scope_key: str) -> bool:
-        with closing(self._connect()) as connection, connection:
+        with self._connection() as connection, connection:
             cursor = connection.execute(
                 f"DELETE FROM {self.table_name} WHERE slot_name = ? AND scope_key = ?",
                 (slot_name, scope_key),
@@ -555,7 +547,7 @@ class SQLiteScopedStore:
         return cursor.rowcount == 1
 
     def _purge_expired(self) -> int:
-        with closing(self._connect()) as connection, connection:
+        with self._connection() as connection, connection:
             cursor = connection.execute(
                 f"DELETE FROM {self.table_name} WHERE expires_at IS NOT NULL AND expires_at <= ?",
                 (self._clock(),),
