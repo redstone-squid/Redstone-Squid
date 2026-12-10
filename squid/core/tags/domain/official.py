@@ -18,6 +18,7 @@ from decimal import Decimal
 from enum import StrEnum
 from functools import cached_property
 
+from squid.core.errors import ConfigurationError
 from squid.core.tags.domain.models import PatternGroup, RecordOperator, TagSemanticKind, TagValueType
 from squid.core.versions.domain import Edition
 
@@ -114,7 +115,7 @@ class OfficialTag:
     def __post_init__(self) -> None:
         if (self.kind is TagSemanticKind.RESTRICTION) != (self.restriction is not None):
             msg = f"Official tag {self.key!r} must have a restriction type exactly when it is a restriction."
-            raise ValueError(msg)
+            raise ConfigurationError(msg)
 
     @property
     def normalized_name(self) -> str:
@@ -135,22 +136,22 @@ class OfficialTags:
             for target in (*tag.is_a, *tag.implies, *tag.incompatible):
                 if target not in self._tags:
                     msg = f"Official tag {tag.key!r} relates to unknown tag {target!r}."
-                    raise ValueError(msg)
+                    raise ConfigurationError(msg)
             for parent in tag.is_a:
                 if tag.family is None or tag.family != self._tags[parent].family:
                     msg = f"Official tag {tag.key!r} and its broader tier {parent!r} must share a family."
-                    raise ValueError(msg)
+                    raise ConfigurationError(msg)
             if tag.archived:
                 continue
             if (other := names.setdefault(f"{tag.kind}:{tag.normalized_name}", tag.key)) != tag.key:
                 msg = f"Official tags {other!r} and {tag.key!r} share a name."
-                raise ValueError(msg)
+                raise ConfigurationError(msg)
             if tag.expansion is not None and self._expansions.setdefault(tag.expansion, tag.key) != tag.key:
                 msg = f"More than one official tag is {tag.expansion} expansion."
-                raise ValueError(msg)
+                raise ConfigurationError(msg)
         if missing := set(Expansion) - set(self._expansions):
             msg = f"No official tag declares expansion {sorted(missing)}."
-            raise ValueError(msg)
+            raise ConfigurationError(msg)
 
     def __iter__(self) -> Iterator[OfficialTag]:
         return iter(self._tags.values())

@@ -147,7 +147,12 @@ class PostgresTagDefinitionRepository(TagDefinitionRepository):
             roots = roots.join(TagSlug, TagSlug.tag_id == TagDefinition.id).where(TagSlug.slug == tag_id)
         else:
             roots = roots.where(TagDefinition.id == tag_id)
-        statement = self._public_query(roots).options(selectinload(TagDefinition.narrower_tags.and_(public)))
+        # A previous glossary lookup may have loaded this tag as a related tier without its counts.
+        statement = (
+            self._public_query(roots)
+            .options(selectinload(TagDefinition.narrower_tags.and_(public)))
+            .execution_options(populate_existing=True)
+        )
         return await self._active_session().scalar(statement)
 
     @override
