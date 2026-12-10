@@ -19,9 +19,9 @@ from squid_ui.layout import (
 from squid_ui.planning.composition import CertificateScope, OccurrenceId, WorkBudget
 from squid_ui.planning.errors import CompositionInfeasibleError
 from squid_ui.planning.identity import stable_fingerprint
-from squid_ui.planning.layout_snapshot import ScopeReader, SemanticCapture
 from squid_ui.planning.request import CompositionOptions
 from squid_ui.planning.result import PlanEvent, PlanResult
+from squid_ui.planning.semantic_capture import ScopeReader, SemanticCapture
 from squid_ui.planning.semantic_index import semantic_graph
 from squid_ui.presentation_state import RetainedCompositionUpdate
 from squid_ui.selectors import Match
@@ -63,21 +63,12 @@ class _AuthoredLocations:
             reference = self.authored.references[self.authored.index.index(target)]
             return self.reader(ElementRef(type(target.node), reference.keys), within)
         if isinstance(target, ElementRef) and self.owner is not None and within is None:
-            candidates = tuple(
-                match
-                for match in self.authored.index.matches
-                if isinstance(match.node, target.kind)
-                and match.owner == self.owner
-                and (
-                    self.authored.references[match._index].keys[-len(target.keys) :] == target.keys
-                    or (len(target.keys) == 1 and match.key == target.keys[0])
-                )
-            )
+            candidates = self.authored.elements(target, owner=self.owner)
             if len(candidates) > 1:
                 message = f"ambiguous element reference in placement {self.owner}: {target.keys!r}"
                 raise LayoutError(message)
             if candidates:
-                return self.reader(ElementRef(target.kind, self.authored.references[candidates[0]._index].keys), within)
+                return self.reader(ElementRef(target.kind, candidates[0].keys), within)
             if self.namespace is not None:
                 scoped = (*target.keys[:-1], f"{self.namespace}.{target.keys[-1]}")
                 return self.reader(ElementRef(target.kind, scoped), within)

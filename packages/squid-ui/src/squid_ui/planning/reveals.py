@@ -9,7 +9,7 @@ from squid_ui.errors import LayoutError
 from squid_ui.interactions.ownership import Controlled
 from squid_ui.pages import PageOwnership, RoutedPage, resolve_page
 from squid_ui.planning.composition import OccurrenceId
-from squid_ui.planning.layout_snapshot import SemanticCapture
+from squid_ui.planning.semantic_capture import SemanticCapture
 from squid_ui.planning.semantic_index import SemanticGraph
 from squid_ui.presentation_state import PresentationState, RevealRequest, RevealsConsumed
 
@@ -106,23 +106,14 @@ class RevealResolver:
                 matches = ()
                 for path in lineage:
                     self.consume(1 + len(self.capture.references))
-                    matches = tuple(
-                        match
-                        for match in self.capture.index.matches
-                        if match.owner == path
-                        and isinstance(match.node, reference.kind)
-                        and (
-                            self.capture.references[match._index].keys[-len(reference.keys) :] == reference.keys
-                            or (len(reference.keys) == 1 and match.key == reference.keys[0])
-                        )
-                    )
+                    matches = self.capture.elements(reference, owner=path)
                     if matches:
                         break
                 if len(matches) > 1:
                     message = f"ambiguous reveal reference: {reference.keys!r}"
                     raise LayoutError(message)
                 if matches:
-                    target = self.capture.references[matches[0]._index].keys
+                    target = matches[0].keys
                     for identity, region in regions.items():
                         self.consume(1)
                         if target[: len(region.source_prefix)] != region.source_prefix:

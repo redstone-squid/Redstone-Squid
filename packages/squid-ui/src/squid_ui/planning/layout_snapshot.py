@@ -2,14 +2,14 @@
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
+from functools import cached_property
 from hashlib import sha256
 from types import MappingProxyType
 from typing import Any, Literal
 
 from squid_ui.authoring.adaptations import OptionalContent
 from squid_ui.authoring.presentations import Alternatives, Omission, SemanticRef
-from squid_ui.authoring.semantic import ComponentPlacement, Contextual, FallbackContent, List
-from squid_ui.content.text import NEUTRAL, Localization
+from squid_ui.authoring.semantic import Contextual, FallbackContent, List
 from squid_ui.layout import (
     DocumentScope,
     ElementRef,
@@ -34,8 +34,9 @@ from squid_ui.planning.composition import (
     PlanningContext,
 )
 from squid_ui.planning.pagination.navigation import materialized_navigation
-from squid_ui.planning.semantic_index import SemanticGraph, semantic_graph
-from squid_ui.selectors import Match, Query, Selector, TreeIndex, query, select
+from squid_ui.planning.semantic_capture import ScopeReader, SemanticCapture
+from squid_ui.planning.semantic_index import semantic_graph
+from squid_ui.selectors import Match, Query, Selector
 
 
 @dataclass(frozen=True, slots=True)
@@ -44,66 +45,6 @@ class _Fragment:
     page: tuple[tuple[OccurrenceId, int], ...]
     span: tuple[int, int] | None
     repeated: bool
-
-
-class SemanticCapture:
-    """A canonical graph index, independent of the target representation's shape."""
-
-    def __init__(
-        self, graph: SemanticGraph[Any, Any], consume: Callable[[int], None], localization: Localization = NEUTRAL
-    ) -> None:
-        self.localization = localization
-        self.references = tuple(graph.units)
-        positions = {ref: i for i, ref in enumerate(self.references)}
-        self.positions = MappingProxyType(positions)
-        token = object()
-        matches: list[Match[object]] = []
-        parents: list[int | None] = []
-        ends: list[int] = []
-        for i, reference in enumerate(self.references):
-            consume(1)
-            unit = graph.units[reference]
-            key = reference.keys[-1]
-            key = None if key.startswith("@") else key
-            owner = "$"
-            parent = unit.parent
-            while parent is not None:
-                ancestor = graph.units[parent]
-                if isinstance(ancestor.value, ComponentPlacement):
-                    owner = ancestor.value.placement
-                    break
-                parent = ancestor.parent
-            qualified = key
-            if key is not None and owner != "$":
-                if key.startswith(f"{owner}."):
-                    key = key[len(owner) + 1 :]
-                else:
-                    qualified = f"{owner}.{key}"
-            matches.append(Match(unit.value, "/".join(reference.keys), owner, key, qualified, i, token))
-            parents.append(positions[unit.parent] if unit.parent is not None else None)
-            ends.append(i + 1)
-        for i in range(len(ends) - 1, -1, -1):
-            if (parent := parents[i]) is not None:
-                ends[parent] = max(ends[parent], ends[i])
-        self.index = TreeIndex.capture(tuple(matches), tuple(parents), tuple(ends), token)
-
-
-@dataclass(frozen=True, slots=True)
-class ScopeReader:
-    """Answer layout queries over the captured references a scope contains."""
-
-    capture: SemanticCapture
-    members: frozenset[SemanticRef]
-    consume: Callable[[int], None] | None = None
-
-    def __call__[T](self, selector: Selector[T]) -> Query[T]:
-        if self.consume is not None:
-            self.consume(len(self.capture.references))
-        membership = Selector[object](
-            lambda _tree, index, _scope, _locale: self.capture.references[index] in self.members,
-            "in captured layout scope",
-        )
-        return query(self.capture.index, selector.intersect(membership), localization=self.capture.localization)
 
 
 @dataclass(frozen=True, slots=True)
@@ -117,75 +58,50 @@ class _LocationReader:
     def __call__[T](self, target: ElementRef[T] | Match[T], within: RegionRef | None) -> Locations:
         if self.consume is not None:
             self.consume(len(self.capture.references))
-        prefix: tuple[str, ...] | None = None
-        if within is not None:
-            references = tuple(ref for ref in self.regions if ref.keys[-len(within.keys) :] == within.keys)
-            if len(references) != 1:
-                message = f"region reference is absent or ambiguous: {within.keys!r}"
-                raise ValueError(message)
-            prefix = references[0].keys
         if isinstance(target, Match):
             reference = self.capture.references[self.capture.index.index(target)]
         else:
-            candidates = tuple(
-                match
-                for match in query(self.capture.index, select(target.kind)).all()
-                if (prefix is None or self.capture.references[match._index].keys[: len(prefix)] == prefix)
-                and (
-                    self.capture.references[match._index].keys[-len(target.keys) :] == target.keys
-                    or (len(target.keys) == 1 and match.key == target.keys[0])
-                )
-            )
+            candidates = self.capture.elements(target, within=within)
             if len(candidates) > 1:
                 message = f"ambiguous element reference: {target.keys!r}"
                 raise ValueError(message)
             if not candidates:
                 return Locations((), self.complete)
-            reference = self.capture.references[candidates[0]._index]
+            reference = candidates[0]
         locations = self.locations.get(reference, ())
         if within is not None:
-            regions = tuple(
-                value for ref, value in self.regions.items() if ref.keys[-len(within.keys) :] == within.keys
-            )
-            if len(regions) != 1:
-                message = f"region reference is absent or ambiguous: {within.keys!r}"
-                raise ValueError(message)
-            identity = regions[0].identity
+            identity = self.regions[within].identity
             locations = tuple(
                 loc for loc in locations if any(coord.region == identity for coord in loc.page.coordinates)
             )
         return Locations(locations, self.complete)
 
 
-@dataclass(frozen=True, slots=True)
-class _FamilyScope:
-    layout: FamilyLayout
-    coordinates: Mapping[OccurrenceId, int]
-    name: Literal["authored", "placed", "visible"]
-
-    def __call__[T](self, selector: Selector[T]) -> Query[T]:
-        scope: DocumentScope = getattr(
-            self.layout.snapshot.context(
-                self.coordinates,
-                complete=self.layout.context.certificate_scope is CertificateScope.FAMILY,
-                consume=self.layout.context.work.consume,
-            ),
-            self.name,
-        )
-        return scope.query(selector)
-
-
-@dataclass(frozen=True, slots=True)
-class _FamilyLocations:
+@dataclass
+class _FamilyView:
     layout: FamilyLayout
     coordinates: Mapping[OccurrenceId, int]
 
-    def __call__[T](self, target: ElementRef[T] | Match[T], within: RegionRef | None) -> Locations:
+    @cached_property
+    def context(self) -> LayoutContext:
         return self.layout.snapshot.context(
             self.coordinates,
             complete=self.layout.context.certificate_scope is CertificateScope.FAMILY,
             consume=self.layout.context.work.consume,
-        ).locate(target, within=within)
+        )
+
+    def locate[T](self, target: ElementRef[T] | Match[T], within: RegionRef | None) -> Locations:
+        return self.context.locate(target, within=within)
+
+
+@dataclass(frozen=True, slots=True)
+class _FamilyScope:
+    view: _FamilyView
+    name: Literal["authored", "placed", "visible"]
+
+    def __call__[T](self, selector: Selector[T]) -> Query[T]:
+        scope: DocumentScope = getattr(self.view.context, self.name)
+        return scope.query(selector)
 
 
 class FamilyLayout:
@@ -267,15 +183,23 @@ class FamilyLayout:
         return result
 
     def for_view(self, coordinates: Mapping[OccurrenceId, int]) -> LayoutContext:
+        view = _FamilyView(self, coordinates)
         return LayoutContext(
-            authored=DocumentScope(_FamilyScope(self, coordinates, "authored")),
-            placed=DocumentScope(_FamilyScope(self, coordinates, "placed")),
-            visible=DocumentScope(_FamilyScope(self, coordinates, "visible")),
+            authored=DocumentScope(_FamilyScope(view, "authored")),
+            placed=DocumentScope(_FamilyScope(view, "placed")),
+            visible=DocumentScope(_FamilyScope(view, "visible")),
             regions=self.regions(coordinates, complete=self.context.certificate_scope is CertificateScope.FAMILY),
-            locate=_FamilyLocations(self, coordinates),
+            locate=view.locate,
             capabilities=self.context.capabilities,
             localization=self.context.localization,
         )
+
+
+@dataclass(frozen=True, slots=True)
+class _CapturedView:
+    capture: SemanticCapture
+    visible: frozenset[SemanticRef]
+    invocations: tuple[tuple[str, OccurrenceId | None, bool], ...]
 
 
 class LayoutSnapshot:
@@ -302,16 +226,11 @@ class LayoutSnapshot:
         self.choices = tuple(choices)
         self.capabilities = context.capabilities
         self.localization = context.localization
-        self.capture = SemanticCapture(graph, context.work.consume, context.localization)
         self.facts = facts or FamilyLayout(family, context, selected)
         self.facts._snapshot = self
         self.region_refs = self.facts.region_refs
         self.counts = self.facts.counts
-        self.captures: dict[tuple[tuple[OccurrenceId, int], ...], SemanticCapture] = {}
-        self.visible: dict[tuple[tuple[OccurrenceId, int], ...], frozenset[SemanticRef]] = {}
-        self.invocations: dict[
-            tuple[tuple[OccurrenceId, int], ...], tuple[tuple[str, OccurrenceId | None, bool], ...]
-        ] = {}
+        self._views: dict[frozenset[tuple[OccurrenceId, int]], _CapturedView] = {}
         current_invocations: dict[str, tuple[OccurrenceId | None, bool]] = {}
         base_invocations: dict[str, tuple[OccurrenceId | None, bool]] = {}
         if context.certificate_scope is CertificateScope.FAMILY:
@@ -391,11 +310,13 @@ class LayoutSnapshot:
                     context.work.consume()
                     represented.add(unit.parent)
                     unit = graph.units[unit.parent]
-            self.visible[coordinates] = frozenset(represented)
-            self.invocations[coordinates] = tuple(
-                (identity, containing, required) for identity, (containing, required) in current_invocations.items()
+            self._views[frozenset(coordinates)] = _CapturedView(
+                SemanticCapture(graph, context.work.consume, context.localization),
+                frozenset(represented),
+                tuple(
+                    (identity, containing, required) for identity, (containing, required) in current_invocations.items()
+                ),
             )
-            self.captures[coordinates] = SemanticCapture(graph, context.work.consume, context.localization)
         # Correspondence can represent a canonical container without retaining
         # that container's target node. Derive only its missing ancestor facts.
         own_references = frozenset(fragments)
@@ -418,9 +339,9 @@ class LayoutSnapshot:
         consume: Callable[[int], None] | None = None,
         complete: bool = True,
     ) -> LayoutContext:
-        selected = dict(coordinates)
-        coordinate = next((key for key in self.visible if dict(key) == selected), None)
-        if coordinate is None:
+        selected = coordinates
+        view = self._views.get(frozenset(selected.items()))
+        if view is None:
             message = "layout capture needs one reachable coordinate combination"
             raise ValueError(message)
         unknown_index = Unknown(UnknownReason.INCOMPLETE, "preceding rendered pages have not been certified")
@@ -446,17 +367,17 @@ class LayoutSnapshot:
                 for ordinal, fragment in enumerate(fragments)
                 if complete or all(selected.get(identity) == index for identity, index in fragment.page)
             )
-        capture = self.captures[coordinate]
+        capture = view.capture
         return LayoutContext(
             authored=DocumentScope(
                 ScopeReader(capture, frozenset(capture.references), consume), len(capture.references)
             ),
             placed=DocumentScope(ScopeReader(capture, self.placed, consume), len(capture.references)),
-            visible=DocumentScope(ScopeReader(capture, self.visible[coordinate], consume), len(capture.references)),
+            visible=DocumentScope(ScopeReader(capture, view.visible, consume), len(capture.references)),
             regions=MappingProxyType(regions),
             locate=_LocationReader(capture, MappingProxyType(locations), regions, complete, consume),
             containing=containing,
             capabilities=self.capabilities,
             localization=self.localization,
-            invocations=self.invocations[coordinate],
+            invocations=view.invocations,
         )
