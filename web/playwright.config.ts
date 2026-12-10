@@ -24,6 +24,8 @@ export default defineConfig({
   use: {
     baseURL: APP_URL,
     locale: "en-US",
+    // Axe opens a second tab during analysis. Keep navigation stable when the test page loses focus.
+    reducedMotion: "reduce",
     serviceWorkers: "block",
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
