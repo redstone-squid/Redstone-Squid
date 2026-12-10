@@ -26,6 +26,7 @@ from squid.core.builds.domain.expansion_math import (
     RoundedFormula,
     scale_formula,
 )
+from squid.core.builds.domain.expansion_titles import OpeningSample, OpeningTitle
 
 _TIMING_METHODS = ("opening", "opening_visible", "closing", "closing_visible", "opening_reset", "closing_reset")
 _UNIT_SCALES = {"game_tick": 1, "redstone_tick": 2, "second": 20}
@@ -150,6 +151,37 @@ class NormalizedExpansion:
                     return True
         return False
 
+    def review(self, sample: OpeningSample) -> ExpansionReview:
+        """Check these facts against the measured opening, for an editor to show as warnings."""
+        width, height, depth = sample
+        diagnostics = [*self.diagnostics, *(issue for branch in self.branches for issue in branch.diagnostics)]
+        status = None
+        if width is not None and height is not None and width > 0 and height > 0 and (depth or 1) > 0:
+            point = self.evaluate((width, height, depth or 1))
+            statuses = {configuration.status for configuration in point.configurations}
+            status = next(
+                (
+                    candidate
+                    for candidate in (
+                        PointStatus.SUPPORTED,
+                        PointStatus.UNRESOLVED,
+                        PointStatus.OUTSIDE_DOMAIN,
+                        PointStatus.UNMAPPED,
+                    )
+                    if candidate in statuses
+                ),
+                None,
+            )
+            diagnostics.extend(issue for configuration in point.configurations for issue in configuration.diagnostics)
+        # Optional facts such as volume are reported missing when absent; only the opening
+        # and timing units need an answer for the facts to mean something.
+        kept = {
+            (issue.path, issue.code): issue
+            for issue in diagnostics
+            if issue.code != "missing" or issue.path.endswith((".opening_width", ".opening_height", ".unit"))
+        }
+        return ExpansionReview(OpeningTitle.from_expansion(sample, self.source).size, status, tuple(kept.values()))
+
     def evaluate(self, opening: tuple[int, int, int]) -> PointEvaluation:
         """Evaluate each branch at a positive integer opening, without enumerating sizes.
 
@@ -168,6 +200,21 @@ class NormalizedExpansion:
             tuple(_evaluate_branch(self, branch, opening) for branch in self.branches),
             self.diagnostics,
         )
+
+
+@dataclass(frozen=True, slots=True)
+class ExpansionReview:
+    """What a door's expansion facts mean to the person editing them.
+
+    `title` is the opening as build titles will show it, empty when the facts don't make one.
+    `sample` says whether a configuration exists at the measured opening, None until the
+    opening's width and height are known. `diagnostics` are fields Squid can't calculate with;
+    they are kept as written but don't count toward records.
+    """
+
+    title: str
+    sample: PointStatus | None
+    diagnostics: tuple[ExpansionDiagnostic, ...]
 
 
 @dataclass(frozen=True, slots=True)
