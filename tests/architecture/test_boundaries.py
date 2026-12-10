@@ -842,8 +842,8 @@ def test_minecraft_authorization_does_not_import_account_persistence() -> None:
 def test_the_engine_needs_no_transport_install() -> None:
     """Reject transport and storage imports throughout the portable UI engine.
 
-    The scan includes function bodies and TYPE_CHECKING blocks. Only the two execution
-    backend modules may import AnyIO; a separate subprocess test checks that importing
+    The scan includes function bodies and TYPE_CHECKING blocks. Only the execution
+    backend module may import AnyIO; a separate subprocess test checks that importing
     the engine works when AnyIO is unavailable.
     """
     root = Path("packages/squid-ui/src/squid_ui")
@@ -874,7 +874,7 @@ def test_the_engine_needs_no_transport_install() -> None:
             }:
                 # Owned services are an optional execution extra. Its backend imports AnyIO
                 # optionally; ordinary authoring and rendering must still import without it.
-                if path in {root / "runtime" / "services.py", root / "runtime" / "tasks.py"} and found == {"anyio"}:
+                if path == root / "runtime" / "tasks.py" and found == {"anyio"}:
                     continue
                 violations.append(f"{path}:{node.lineno}: {sorted(found)}")
 

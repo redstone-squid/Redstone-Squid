@@ -1,6 +1,10 @@
 """Task ancestry and the optional AnyIO execution backend."""
 
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
+
+if TYPE_CHECKING:
+    from anyio.abc import TaskGroup as TaskGroup
+    from anyio.abc import TaskStatus as TaskStatus
 
 
 class _UnavailableBackend:

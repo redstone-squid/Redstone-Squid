@@ -1,0 +1,239 @@
+"""Managed service declarations and the activation handles observed by their consumers."""
+
+import asyncio
+from abc import ABC, abstractmethod
+from collections.abc import Generator, Iterable
+from enum import Enum, auto
+from typing import TYPE_CHECKING
+
+from squid_reactivity import Reactive
+from squid_reactivity.completion import Completion
+from squid_ui.runtime.tasks import anyio, task_is_within
+
+if TYPE_CHECKING:
+    from squid_ui.runtime.tasks import TaskStatus
+
+
+class ManagedService(Reactive, ABC):
+    """A reactive model with a framework-managed execution lifecycle.
+
+    Like any Reactive subclass, a service can declare state, computed values, and
+    resources for consumers to observe. It also implements ``run``, which the
+    framework starts and cancels through an explicit owner. Constructing or reading
+    the service does not start its work.
+
+    Register the service with ``Component.own`` to tie its work to the component's
+    mounted lifetime, or with a ``ServiceOwner`` for an application or session.
+    Each instance belongs to one owner for life, but any number of consumers can
+    share it. A run ends when ``run`` returns or its owner cancels it. On remount,
+    the same instance starts a new run after the previous run finishes cleaning up.
+
+    Reactive state remains readable between runs and follows the usual transaction
+    rules: writes inside transactions must target declared state. Readiness and
+    ``current_run`` are execution signals; they do not notify reactive readers.
+
+    Keep construction cheap. Acquire subscriptions and connections in ``run`` and
+    release them when that run ends. Methods using those resources must check that
+    they are available: retaining the service or awaiting readiness does not keep
+    them open. See ``run`` for readiness and cancellation-safe cleanup conventions.
+    """
+
+    # Ownership and activation are runtime bookkeeping, outside state transactions.
+    _reactive_internal_attributes = frozenset({"_service_owner", "_service_run"})
+
+    _service_owner: object | None = None
+    _service_run: ServiceRun | None = None
+
+    @property
+    def current_run(self) -> ServiceRun | None:
+        """Observe the latest activation, or None before activation or after it is released.
+
+        Capture this handle once when waiting on another service. It never switches
+        to a later run. Holding it retains that run's outcome, but grants no control
+        over its lifetime. Readiness is a milestone, not a lease on live resources.
+        """
+        return self._service_run
+
+    @abstractmethod
+    async def run(self, *, task_status: TaskStatus[None]) -> None:
+        """Set up the service, call ``task_status.started()``, then do its work.
+
+        When the component unmounts, its owner cancels this run. Use context managers
+        or finally blocks to release the resources it acquired. A later mount runs
+        the same service again, after the previous run has finished cleaning up.
+
+        Closing a connection may need to await a response. Since the run is already
+        cancelled, put those awaits inside a shielded cancel scope so cleanup can
+        finish. Give remote operations a timeout appropriate to the resource::
+
+            connection = await connect()
+            try:
+                task_status.started()
+                await connection.follow_updates()
+            finally:
+                with anyio.CancelScope(shield=True):
+                    with anyio.fail_after(5):
+                        await connection.aclose()
+
+        Here the shield lets closing continue after cancellation, and the timeout
+        reports a cleanup failure if the connection takes more than five seconds.
+        Choose that limit for your connection. If one cleanup step fails, still
+        attempt the others; context managers and AsyncExitStack help arrange this.
+        Nest child task groups inside the resources they use, so workers finish
+        before those resources close.
+
+        Returning ends this run. Returning before calling ``started()`` is a setup
+        failure. Register cleanup as each resource is acquired so partial setup can
+        unwind too. Work that must finish after the panel disappears belongs to an
+        application or session owner that outlives it.
+        """
+
+
+class ServiceRunStatus(Enum):
+    """The execution state of one service activation."""
+
+    STARTING = auto()
+    READY = auto()
+    STOPPING = auto()
+    COMPLETED = auto()
+    CANCELLED = auto()
+    FAILED = auto()
+
+
+class ServiceRun:
+    """Observe one service execution, including its readiness and cleanup.
+
+    Waiting never starts work. The owner starts the execution and controls its
+    cancellation; this handle continues to refer to that run after a remount.
+    """
+
+    def __init__(self) -> None:
+        self._runner_id: int | None = None
+        self._scope: anyio.CancelScope | None = None
+        self._waiting_for: set[ServiceRun] = set()
+        self._cancelled = False
+        self._started = False
+        self._ready = asyncio.Event()
+        self._execution: Completion[ExceptionGroup | None] = Completion()
+        self._errors: list[Exception] = []
+        self._failure: ExceptionGroup | None = None
+
+    @property
+    def status(self) -> ServiceRunStatus:
+        """Return the current execution state; terminal states include completed cleanup."""
+        if self._execution.done:
+            if self._errors:
+                return ServiceRunStatus.FAILED
+            return ServiceRunStatus.CANCELLED if self._cancelled else ServiceRunStatus.COMPLETED
+        if self._cancelled:
+            return ServiceRunStatus.STOPPING
+        return ServiceRunStatus.READY if self._started else ServiceRunStatus.STARTING
+
+    @property
+    def error(self) -> ExceptionGroup | None:
+        """Return the terminal failure, or None while running or after successful cleanup."""
+        return self._failure
+
+    def __await__(self) -> Generator[object]:
+        """Wait for this run and its cleanup, without starting or cancelling it."""
+        return self.wait().__await__()
+
+    def started(self, value: None = None) -> None:
+        """Mark setup complete, following AnyIO's task status convention."""
+        if self._started:
+            message = "service signalled readiness more than once"
+            raise RuntimeError(message)
+        self._started = True
+        self._ready.set()
+
+    def _cancel(self) -> None:
+        """Ask the run to stop. Use ``wait`` to wait for cleanup."""
+        if self._execution.done:
+            return
+        self._cancelled = True
+        if self._scope is not None:
+            self._scope.cancel()
+
+    async def wait(self) -> None:
+        """Wait for this run and its cleanup, raising its failure on every failed wait.
+
+        This observes normal completion as well as cancellation. It neither stops
+        the service nor consumes the outcome. Cancelling the wait leaves work alone.
+        """
+        if _owns_current_activity((self,)) and not self._execution.done:
+            message = "service activity cannot await its own shutdown"
+            raise RuntimeError(message)
+        failure = await self._execution.wait()
+        if failure is not None:
+            raise failure
+
+    async def wait_ready(self) -> None:
+        """Wait for setup, raising if the run ends before readiness.
+
+        Cancelling this wait leaves the service running. Readiness does not
+        guarantee its resources remain available to subsequent operations.
+        """
+        if _owns_current_activity((self,)) and not self._ready.is_set():
+            message = "service activity cannot await its own readiness"
+            raise RuntimeError(message)
+        await self._ready.wait()
+        if self._cancelled or self._errors or not self._started:
+            await self.wait()
+            message = "service activation ended before readiness"
+            raise RuntimeError(message)
+
+    async def _run(self, service: ManagedService, previous: ServiceRun | None) -> None:
+        await self._execution.run(lambda: self._execute(service, previous), lambda: self._failure)
+
+    async def _execute(self, service: ManagedService, previous: ServiceRun | None) -> ExceptionGroup | None:
+
+        self._runner_id = anyio.get_current_task().id
+        try:
+            with anyio.CancelScope() as scope:
+                self._scope = scope
+                if self._cancelled:
+                    scope.cancel()
+                if previous is not None:
+                    await previous._execution.wait()
+                    self._waiting_for.discard(previous)
+                    previous = None
+                await anyio.lowlevel.checkpoint()
+                await service.run(task_status=self)
+                if not self._started:
+                    self._errors.append(RuntimeError("service returned without signalling readiness"))
+        except Exception as error:
+            self._errors.append(error)
+        except BaseException:
+            self._cancelled = True
+            raise
+        finally:
+            # A quick remove/remount/remove can cancel this run while it's still waiting.
+            # Keep it in line so the next run waits for all earlier cleanup to finish.
+            with anyio.CancelScope(shield=True):
+                if previous is not None:
+                    await previous._execution.wait()
+            self._scope = None
+            self._waiting_for.clear()
+            self._runner_id = None
+            if self._errors:
+                self._failure = ExceptionGroup("service activation failed", self._errors)
+            self._ready.set()
+
+        return self._failure
+
+
+def _owns_current_activity(runs: Iterable[ServiceRun]) -> bool:
+    return task_is_within({run._runner_id for run in runs if run._runner_id is not None})
+
+
+async def _wait_ready(runs: tuple[ServiceRun, ...]) -> None:
+    """Wait for setup in parallel so any failure can wake the caller promptly."""
+    if not runs:
+        return
+    if _owns_current_activity(run for run in runs if not run._ready.is_set()):
+        message = "service activity cannot await its own readiness"
+        raise RuntimeError(message)
+
+    async with anyio.create_task_group() as tasks:
+        for run in runs:
+            tasks.start_soon(run.wait_ready)
