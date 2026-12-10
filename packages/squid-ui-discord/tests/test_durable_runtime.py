@@ -1090,3 +1090,178 @@ async def test_recovery_drops_staged_roots_if_the_claim_expires_at_discord() -> 
         assert not tuple(second.sessions.active())
         assert staged and all(binding.message_root.finished for binding in staged)
         tasks.cancel_scope.cancel()
+
+
+@pytest.mark.parametrize("at_startup", [False, True])
+async def test_live_and_reconnecting_claims_are_renewed_during_slow_recovery(at_startup: bool) -> None:
+    pause = Pause()
+    renewals: set[str] = set()
+    keepalive = anyio.Event()
+
+    class Store(MemorySessionStore):
+        hide_second = False
+
+        @override
+        async def list(self) -> tuple[SessionRecord, ...]:
+            rows = await super().list()
+            return rows[:1] if self.hide_second else rows
+
+        @override
+        async def renew(self, token: ClaimToken, lease_seconds: float) -> bool:
+            if pause.entered.is_set():
+                renewals.add(token.key)
+                if len(renewals) == 2:
+                    keepalive.set()
+            return await super().renew(token, lease_seconds)
+
+    class Frontend(FakeFrontend):
+        count = 0
+
+        @override
+        async def reconnect(self, bindings: Sequence[RecoveredBinding]):
+            self.count += 1
+            if self.count == 2:
+                await pause()
+            return await super().reconnect(bindings)
+
+    store = Store()
+    writer = runtime(store, FakeFrontend())
+    async with anyio.create_task_group() as tasks:
+        await tasks.start(writer.run)
+        for key in ("first", "second"):
+            _, opened = await open_counter(writer, key=SessionKey.user(key, 7))
+            assert isinstance(opened, Opened)
+        tasks.cancel_scope.cancel()
+
+    reader = runtime(store, Frontend())
+    async with anyio.create_task_group() as tasks:
+        if at_startup:
+            tasks.start_soon(reader.run)
+        else:
+            store.hide_second = True
+            assert len((await tasks.start(reader.run)).restored) == 1
+            store.hide_second = False
+            tasks.start_soon(reader.recover)
+        with anyio.fail_after(2):
+            await pause.entered.wait()
+            await keepalive.wait()
+        pause.release.set()
+        tasks.cancel_scope.cancel()
+
+
+async def test_stopping_runtime_cancels_external_recovery_before_releasing_claims() -> None:
+    record_id: str | None = None
+    store = MemorySessionStore()
+    pause = Pause()
+    roots: list[RecoveredBinding] = []
+
+    class Frontend(FakeFrontend):
+        @override
+        async def reconnect(self, bindings: Sequence[RecoveredBinding]):
+            roots.extend(bindings)
+            await pause()
+            return await super().reconnect(bindings)
+
+    reader = runtime(store, Frontend())
+    done = anyio.Event()
+
+    async def recover() -> None:
+        with pytest.raises(RuntimeError, match="stopped during recovery"):
+            await reader.recover()
+        done.set()
+
+    async with anyio.create_task_group() as caller:
+        async with anyio.create_task_group() as supervisor:
+            await supervisor.start(reader.run)
+            record_id = await _saved_counter(store)
+            caller.start_soon(recover)
+            await pause.entered.wait()
+            supervisor.cancel_scope.cancel()
+        with anyio.fail_after(2):
+            await done.wait()
+        assert roots and roots[0].message_root.finished
+        assert not reader.snapshot().active
+        assert record_id is not None
+        assert await store.claim(record_id, "replacement", 10) is not None
+
+
+async def test_late_finish_cannot_delete_a_new_owner_of_the_same_record() -> None:
+    old: Session | None = None
+    store = MemorySessionStore()
+    host = runtime(store, FakeFrontend())
+    async with anyio.create_task_group() as tasks:
+        await tasks.start(host.run)
+        _, opened = await open_counter(host)
+        assert isinstance(opened, Opened)
+        old = opened.session
+        tasks.cancel_scope.cancel()
+    async with anyio.create_task_group() as tasks:
+        report = await tasks.start(host.run)
+        assert old is not None
+        assert [item.record_key for item in report.restored] == [old.id]
+        await old.finish()
+        assert await store.load(old.id) is not None
+        assert [record_id for record_id, _, _ in host.snapshot().active] == [old.id]
+        tasks.cancel_scope.cancel()
+
+
+async def test_stopped_admission_cannot_publish_into_a_restarted_supervisor() -> None:
+    store = MemorySessionStore()
+    pause = Pause()
+
+    class Frontend(FakeFrontend):
+        @override
+        async def promote(self, message_root: squid_ui.ext.discord.MessageRoot, result: DeliveryResult):
+            await pause()
+            return await super().promote(message_root, result)
+
+    host = runtime(store, Frontend())
+    root = squid_ui.ext.discord.MessageRoot(Counter(), access=Everyone(), timeout=None)
+
+    async def open_session() -> None:
+        with pytest.raises(RuntimeError, match="stopped during admission"):
+            await host.open(root, delivered_to(message_harness()), recipe="counter", key=SessionKey.user("test", 7))
+
+    async with anyio.create_task_group() as caller:
+        async with anyio.create_task_group() as first:
+            await first.start(host.run)
+            caller.start_soon(open_session)
+            await pause.entered.wait()
+            first.cancel_scope.cancel()
+        async with anyio.create_task_group() as second:
+            await second.start(host.run)
+            pause.release.set()
+            with anyio.fail_after(2):
+                await root.wait()
+            assert not host.snapshot().active
+            assert not tuple(host.sessions.active())
+            assert not await store.list()
+            second.cancel_scope.cancel()
+
+
+async def test_cancelled_membership_checkpoint_stays_queued_for_maintenance(monkeypatch: pytest.MonkeyPatch) -> None:
+    store = MemorySessionStore()
+    durable = runtime(store, FakeFrontend())
+    pause = Pause()
+    save = store.save
+
+    async def paused_save(token: ClaimToken, snapshot_payload: str, record_payload: str) -> bool:
+        await pause()
+        return await save(token, snapshot_payload, record_payload)
+
+    async with anyio.create_task_group() as tasks:
+        await tasks.start(durable.run)
+        _, opened = await open_counter(durable)
+        assert isinstance(opened, Opened)
+        with monkeypatch.context() as patch:
+            patch.setattr(store, "save", paused_save)
+            async with anyio.create_task_group() as membership:
+                membership.start_soon(opened.session.join, 11)
+                await pause.entered.wait()
+                membership.cancel_scope.cancel()
+        pause.release.set()
+        await durable.flush()
+        saved = await store.load(opened.session.id)
+        assert saved is not None
+        assert DurableSessionCodec.loads(saved.record_payload).members == {7, 11}
+        tasks.cancel_scope.cancel()

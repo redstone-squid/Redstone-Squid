@@ -226,10 +226,15 @@ class DurableSessionRuntime:
         self.maintenance_interval = interval
         self.clock = clock
         self._active: dict[str, _ActiveSession] = {}
-        self._by_session: dict[DurableSession, str] = {}
+        self._by_session: dict[DurableSession, _ActiveSession] = {}
         self._dirty: set[str] = set()
         self._wake = asyncio.Event()
+        self._admission_lock = asyncio.Lock()
+        self._generation = 0
         self._maintenance_lock = asyncio.Lock()
+        self._recovery_lock = asyncio.Lock()
+        self._recovering: RecoverySweep | None = None
+        self._recovery_scope: anyio.CancelScope | None = None
         self._running = False
         self._shutting_down = False
         self._last_recovery: RecoveryReport | None = None
@@ -261,7 +266,8 @@ class DurableSessionRuntime:
     async def purge(self, record_keys: Sequence[str]) -> tuple[PurgeResult, ...]:
         """Delete explicitly selected inactive records through a fresh fenced claim."""
         self._require_running()
-        async with self._maintenance_lock:
+        async with self._recovery_lock, self._maintenance_lock:
+            self._require_running()
             return await self._purge(record_keys)
 
     async def _purge(self, record_keys: Sequence[str]) -> tuple[PurgeResult, ...]:
@@ -306,6 +312,7 @@ class DurableSessionRuntime:
         to defer retirement of local incumbents until it commits.
         """
         self._require_running()
+        generation = self._generation
         if not self.components.has(recipe):
             message = f"durable component {recipe!r} is not registered"
             raise MessageRootStateError(message)
@@ -338,20 +345,27 @@ class DurableSessionRuntime:
                 record = self._capture(newcomer, roots, expires_at)
                 # Persist the live session projection; the opening request has no participants yet.
                 # Publishing that empty projection could authorize another user's replacement.
-                token = await self.store.commit(
-                    reservation,
-                    key=snapshot.id,
-                    snapshot_payload=dumps_snapshot(newcomer.snapshot),
-                    record_payload=DurableSessionCodec.dumps(record),
-                    victims=tuple(victim.id for victim in victims if victim.durable),
-                    lease_seconds=self.lease_seconds,
-                )
-                if token is None:
-                    message = "durable admission was lost before the first snapshot committed"
-                    raise MessageRootStateError(message)
-                consumed = True
-                assert isinstance(newcomer, DurableSession)
-                self._bind(newcomer, token, expires_at=expires_at, roots=roots)
+                async with self._admission_lock:
+                    if generation != self._generation or self._shutting_down:
+                        message = "durable session runtime stopped during admission"
+                        raise RuntimeError(message)
+                    # Once the store accepts this admission, its claim must reach the
+                    # runtime even if the opening task is being cancelled.
+                    with anyio.CancelScope(shield=True):
+                        token = await self.store.commit(
+                            reservation,
+                            key=snapshot.id,
+                            snapshot_payload=dumps_snapshot(newcomer.snapshot),
+                            record_payload=DurableSessionCodec.dumps(record),
+                            victims=tuple(victim.id for victim in victims if victim.durable),
+                            lease_seconds=self.lease_seconds,
+                        )
+                        if token is None:
+                            message = "durable admission was lost before the first snapshot committed"
+                            raise MessageRootStateError(message)
+                        consumed = True
+                        assert isinstance(newcomer, DurableSession)
+                        self._bind(newcomer, token, expires_at=expires_at, roots=roots)
 
             try:
                 return await self.sessions._open_coordinated(
@@ -373,7 +387,8 @@ class DurableSessionRuntime:
                 return not_durable
         finally:
             if not consumed:
-                await self.store.abandon(reservation)
+                with anyio.CancelScope(shield=True):
+                    await self.store.abandon(reservation)
 
     async def run(
         self,
@@ -390,43 +405,64 @@ class DurableSessionRuntime:
             message = "durable session runtime is already running"
             raise RuntimeError(message)
         self._running = True
+        self._generation += 1
         self._shutting_down = False
         try:
-            report = await self.recover()
-            task_status.started(report)
-            while True:
-                with anyio.move_on_after(self.maintenance_interval):
-                    await self._wake.wait()
-                self._wake.clear()
-                await self._maintain()
+            async with anyio.create_task_group() as tasks:
+                tasks.start_soon(self._supervise)
+                report = await self.recover()
+                task_status.started(report)
         finally:
             self._shutting_down = True
             # Cancellation stops supervision, but releasing leases and detaching the
             # live sessions must finish before their execution host shuts down.
+            if self._recovery_scope is not None:
+                self._recovery_scope.cancel()
             with anyio.CancelScope(shield=True):
-                for active in tuple(self._active.values()):
-                    try:
-                        await self.store.release(active.token)
-                    except Exception:
-                        logger.exception("could not release durable session claim %s", active.token.key)
-                    active.session._durable_runtime = None
-                self._active.clear()
-                self._by_session.clear()
-                self._dirty.clear()
-                self._running = False
+                async with self._admission_lock, self._recovery_lock, self._maintenance_lock:
+                    await self._release_sessions()
+
+    async def _supervise(self) -> None:
+        while True:
+            with anyio.move_on_after(self.maintenance_interval):
+                await self._wake.wait()
+            self._wake.clear()
+            await self._maintain()
+
+    async def _release_sessions(self) -> None:
+        for active in tuple(self._active.values()):
+            try:
+                await self.store.release(active.token)
+            except Exception:
+                logger.exception("could not release durable session claim %s", active.token.key)
+            active.session._durable_runtime = None
+        self._active.clear()
+        self._by_session.clear()
+        self._dirty.clear()
+        self._running = False
 
     async def recover(self) -> RecoveryReport:
         """Reconnect available records that this runtime does not already own."""
         self._require_running()
-        async with self._maintenance_lock:
+        async with self._recovery_lock:
+            self._require_running()
             sweep = RecoverySweep(self.store, self.components, self.frontend, self.clock)
-            self._last_recovery = await sweep.run(
-                owned=self._active.keys(),
-                owner=self.owner,
-                lease_seconds=self.lease_seconds,
-                adopt=self._adopt_recovered,
-            )
-            return self._last_recovery
+            with anyio.CancelScope() as scope:
+                self._recovery_scope = scope
+                self._recovering = sweep
+                try:
+                    self._last_recovery = await sweep.run(
+                        owned=self._active.keys(),
+                        owner=self.owner,
+                        lease_seconds=self.lease_seconds,
+                        adopt=self._adopt_recovered,
+                    )
+                    return self._last_recovery
+                finally:
+                    self._recovery_scope = None
+                    self._recovering = None
+            message = "durable session runtime stopped during recovery"
+            raise RuntimeError(message)
 
     def _adopt_recovered(
         self,
@@ -435,6 +471,7 @@ class DurableSessionRuntime:
         snapshot: SessionSnapshot,
         by_id: Mapping[str, MessageRoot],
     ) -> None:
+        self._require_running()
         root_state = record.message_roots[0]
         root = by_id[root_state.id]
         attachments = tuple(
@@ -454,7 +491,7 @@ class DurableSessionRuntime:
             quota=record.quota,
             domain=record.domain,
         )
-        self._bind(
+        active = self._bind(
             session,
             token,
             expires_at=record.expires_at,
@@ -463,18 +500,17 @@ class DurableSessionRuntime:
                 for state in record.message_roots
             },
         )
-        self._request_checkpoint(token.key)
+        self._request_checkpoint(active)
 
     def health_for(self, session: DurableSession) -> DurabilityHealth:
-        record_id = self._by_session.get(session)
-        if record_id is None or (active := self._active.get(record_id)) is None:
+        active = self._by_session.get(session)
+        if active is None:
             return DurabilityHealth.CLAIM_LOST
         return active.health
 
     async def _checkpoint_membership(self, session: DurableSession) -> None:
         """Persist a membership change immediately rather than waiting for maintenance."""
-        record_id = self._by_session.get(session)
-        active = None if record_id is None else self._active.get(record_id)
+        active = self._by_session.get(session)
         if active is None:
             return
         await self._checkpoint(active)
@@ -516,37 +552,45 @@ class DurableSessionRuntime:
         *,
         expires_at: float | None,
         roots: dict[MessageRoot, _DurableRoot],
-    ) -> None:
+    ) -> _ActiveSession:
         active = _ActiveSession(session, token, expires_at, roots)
         self._active[token.key] = active
-        self._by_session[session] = token.key
+        self._by_session[session] = active
         session._durable_runtime = self
         for message_root in session.message_roots:
             self._observe(active, message_root)
+        return active
 
     def _observe(self, active: _ActiveSession, message_root: MessageRoot) -> None:
         def committed(_: MessageRoot) -> None:
-            self._request_checkpoint(active.token.key)
+            self._request_checkpoint(active)
 
         async def finished(finished_root: MessageRoot) -> None:
             if finished_root is active.session.root:
-                await self._finish_record(active.token.key)
+                await self._finish_record(active)
                 return
             active.roots.pop(finished_root, None)
-            self._request_checkpoint(active.token.key)
+            self._request_checkpoint(active)
 
         message_root.on_committed(committed)
         message_root.on_finish(finished)
 
-    def _request_checkpoint(self, record_id: str) -> None:
-        if record_id not in self._active:
+    def _request_checkpoint(self, active: _ActiveSession) -> None:
+        record_id = active.token.key
+        if self._active.get(record_id) is not active:
             return
-        self._active[record_id].health = DurabilityHealth.CHECKPOINT_PENDING
+        active.health = DurabilityHealth.CHECKPOINT_PENDING
         self._dirty.add(record_id)
         self._wake.set()
 
     async def _maintain(self) -> None:
         async with self._maintenance_lock:
+            sweep = self._recovering
+            if sweep is not None and (token := sweep.claim) is not None:
+                try:
+                    await self.store.renew(token, self.lease_seconds)
+                except Exception:
+                    logger.exception("could not renew recovering session claim %s", token.key)
             for record_id, active in tuple(self._active.items()):
                 if active.expires_at is not None and active.expires_at <= self.clock():
                     await active.session.finish()
@@ -557,15 +601,17 @@ class DurableSessionRuntime:
                     logger.exception("could not renew durable session claim %s", record_id)
                     renewed = False
                 if not renewed:
-                    await self._lose_claim(record_id)
+                    await self._lose_claim(active)
             for record_id in tuple(sorted(self._dirty)):
-                self._dirty.discard(record_id)
                 if (active := self._active.get(record_id)) is not None:
                     await self._checkpoint(active)
 
     async def _checkpoint(self, active: _ActiveSession) -> bool:
         try:
             async with active.writes:
+                if self._active.get(active.token.key) is not active:
+                    return False
+                self._dirty.discard(active.token.key)
                 record = self._capture(active.session, active.roots, active.expires_at)
                 saved = await self.store.save(
                     active.token,
@@ -573,14 +619,19 @@ class DurableSessionRuntime:
                     DurableSessionCodec.dumps(record),
                 )
             if not saved:
-                await self._lose_claim(active.token.key)
+                await self._lose_claim(active)
                 return False
+        except anyio.get_cancelled_exc_class():
+            self._request_checkpoint(active)
+            raise
         except Exception:
-            active.health = DurabilityHealth.CHECKPOINT_PENDING
-            self._dirty.add(active.token.key)
+            if self._active.get(active.token.key) is active:
+                active.health = DurabilityHealth.CHECKPOINT_PENDING
+                self._dirty.add(active.token.key)
             logger.exception("could not checkpoint durable session %s", active.token.key)
             return False
-        active.health = DurabilityHealth.HEALTHY
+        if active.token.key not in self._dirty:
+            active.health = DurabilityHealth.HEALTHY
         return True
 
     def _capture(
@@ -615,32 +666,32 @@ class DurableSessionRuntime:
             domain=session.domain,
         )
 
-    async def _finish_record(self, record_id: str) -> None:
-        active = self._active.pop(record_id, None)
-        self._dirty.discard(record_id)
-        if active is None:
-            return
-        self._by_session.pop(active.session, None)
+    def _detach(self, active: _ActiveSession) -> bool:
+        # Hooks on old roots can still fire after the same record has been reclaimed.
+        if self._active.get(active.token.key) is not active:
+            return False
+        del self._active[active.token.key]
+        del self._by_session[active.session]
+        self._dirty.discard(active.token.key)
         active.session._durable_runtime = None
+        return True
+
+    async def _finish_record(self, active: _ActiveSession) -> None:
+        if not self._detach(active):
+            return
         if self._shutting_down:
             await self.store.release(active.token)
             return
         if not await self.store.delete(active.token):
             active.health = DurabilityHealth.CLAIM_LOST
 
-    async def _lose_claim(self, record_id: str) -> None:
-        active = self._active.pop(record_id, None)
-        self._dirty.discard(record_id)
-        if active is None:
-            return
-        self._by_session.pop(active.session, None)
-        active.health = DurabilityHealth.CLAIM_LOST
-        active.session._durable_runtime = None
-        await active.session.finish()
+    async def _lose_claim(self, active: _ActiveSession) -> None:
+        if self._detach(active):
+            active.health = DurabilityHealth.CLAIM_LOST
+            await active.session.finish()
 
     def _active_for(self, session: DurableSession) -> _ActiveSession:
-        record_id = self._by_session.get(session)
-        active = None if record_id is None else self._active.get(record_id)
+        active = self._by_session.get(session)
         if active is None:
             message = "durable session no longer owns its record"
             raise MessageRootStateError(message)

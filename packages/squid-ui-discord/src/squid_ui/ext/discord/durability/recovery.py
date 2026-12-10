@@ -58,6 +58,7 @@ class RecoverySweep:
     components: ComponentRegistry
     frontend: DurableFrontend
     clock: Callable[[], float]
+    claim: ClaimToken | None = field(default=None, init=False)
 
     restored: list[RecoveryItem] = field(default_factory=list)
     missing: list[RecoveryItem] = field(default_factory=list)
@@ -88,7 +89,11 @@ class RecoverySweep:
             if token is None:
                 self.claimed_elsewhere.append(_item_from_stored(listed, ""))
                 continue
-            await self._restore(token, lease_seconds, adopt)
+            self.claim = token
+            try:
+                await self._restore(token, lease_seconds, adopt)
+            finally:
+                self.claim = None
         return self.freeze()
 
     async def _restore(self, token: ClaimToken, lease_seconds: float, adopt: AdoptSession) -> None:

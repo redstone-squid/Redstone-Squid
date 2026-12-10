@@ -950,7 +950,8 @@ class SessionManager:
                     try:
                         await before_registration(newcomer, result, selected)
                     except BaseException:
-                        await newcomer.finish()
+                        with anyio.CancelScope(shield=True):
+                            await newcomer.finish()
                         raise
 
                 self._sessions.append(newcomer)
