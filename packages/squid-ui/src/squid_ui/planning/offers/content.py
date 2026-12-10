@@ -741,16 +741,8 @@ def container_offers[RenderTargetT](
 ) -> Offers[RenderTargetT]:
     occurrence = scope.occurrence
     context = scope.context
-    refs = list(occurrence.graph.children.get(occurrence.reference, ()))
+    refs = occurrence.graph.children.get(occurrence.reference, ())
     context.work.consume(len(refs))
-    if isinstance(value, sem.Paginated):
-        refs.sort(key=lambda ref: -1 if ref.keys[-1] == "@header" else 1 if ref.keys[-1] == "@footer" else 0)
-    placement = occurrence.placement
-    if isinstance(value, StructuralGroup):
-        if value.part == "header":
-            placement = Placement.HEADER
-        elif value.part == "footer":
-            placement = Placement.FOOTER
     children = tuple(
         SemanticOccurrence(
             OccurrenceId((*occurrence.identity.path, ref.keys[-1])),
@@ -758,11 +750,7 @@ def container_offers[RenderTargetT](
             ref,
             Placement.HEADER
             if (isinstance(value, RootRegion) and NativeTraits.of(occurrence.graph.units[ref].value).content_axis)
-            or (isinstance(value, sem.Paginated) and ref.keys[-1] == "@header")
-            or (isinstance(value, sem.Section | sem.Article) and ref.keys[-1] == "@heading")
-            else Placement.FOOTER
-            if isinstance(value, sem.Paginated | sem.Section) and ref.keys[-1] == "@footer"
-            else placement,
+            else occurrence.graph.units[ref].placement or occurrence.placement,
             occurrence.origin,
             palette=context.palette,
             enclosing=occurrence.enclosing,

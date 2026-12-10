@@ -4,6 +4,7 @@ from bisect import bisect_left
 from collections import Counter
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from enum import StrEnum
 from functools import cached_property
 from operator import attrgetter
 from types import MappingProxyType
@@ -29,6 +30,13 @@ from squid_ui.planning.interaction_semantics import (
     NavigationChoice,
 )
 from squid_ui.target_types import Renderable
+
+
+class Placement(StrEnum):
+    CONTENT = "content"
+    HEADER = "header"
+    FOOTER = "footer"
+    NAVIGATION = "navigation"
 
 
 class UnsupportedSemanticError(LayoutInvariantError):
@@ -94,6 +102,7 @@ class SemanticUnit[RenderTargetT, ContextT]:
     value: SemanticValue[RenderTargetT, ContextT]
     parent: SemanticRef | None
     atomic: bool
+    placement: Placement | None = None
 
 
 @dataclass(frozen=True)
@@ -215,6 +224,7 @@ class SemanticIndexer[RenderTargetT, ContextT]:
         parent: SemanticRef | None,
         *,
         atomic: bool,
+        placement: Placement | None = None,
     ) -> SemanticRef:
         if self.consume is not None:
             self.consume()
@@ -222,7 +232,7 @@ class SemanticIndexer[RenderTargetT, ContextT]:
         if reference in self.units:
             message = f"duplicate semantic identity {path!r}"
             raise LayoutInvariantError(message)
-        self.units[reference] = SemanticUnit(reference, value, parent, atomic)
+        self.units[reference] = SemanticUnit(reference, value, parent, atomic, placement)
         return reference
 
 
@@ -355,18 +365,21 @@ def semantic_graph[RenderTargetT, ContextT](
             case sem.Container():
                 root = add(cast(SemanticValue[RenderTargetT, ContextT], value), path, parent, atomic=False)
                 if isinstance(value, sem.Section | sem.Article) and value.heading is not None:
-                    visit(value.heading, root, 0, name="@heading")
+                    add(value.heading, (*path, "@heading"), root, atomic=True, placement=Placement.HEADER)
+                if isinstance(value, sem.Paginated):
+                    header = add(
+                        StructuralGroup("header"), (*path, "@header"), root, atomic=False, placement=Placement.HEADER
+                    )
+                    for i, child in enumerate(value.header):
+                        visit(child, header, i)
                 for i, child in enumerate(value.children):
                     visit(child, root, i)
-                parts: tuple[tuple[StructuralGroup, tuple[Renderable[Any, Any], ...]], ...] = ()
-                if isinstance(value, sem.Paginated):
-                    parts = ((StructuralGroup("header"), value.header), (StructuralGroup("footer"), value.footer))
-                elif isinstance(value, sem.Section) and value.footer:
-                    parts = ((StructuralGroup("footer"), value.footer),)
-                for part, children in parts:
-                    slot = add(part, (*path, f"@{part.part}"), root, atomic=False)
-                    for i, child in enumerate(children):
-                        visit(child, slot, i)
+                if isinstance(value, sem.Paginated) or (isinstance(value, sem.Section) and value.footer):
+                    footer = add(
+                        StructuralGroup("footer"), (*path, "@footer"), root, atomic=False, placement=Placement.FOOTER
+                    )
+                    for i, child in enumerate(value.footer):
+                        visit(child, footer, i)
             case (
                 sem.MediaItem()
                 | sem.Paragraph()

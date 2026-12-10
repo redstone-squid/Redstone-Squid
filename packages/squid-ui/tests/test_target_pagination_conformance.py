@@ -124,7 +124,7 @@ def test_semantic_text_and_action_rows_share_the_production_route(target: Target
 def test_section_heading_repeats_when_its_body_fragments(target: Target[Any, Any, Any, Any]) -> None:
     node = sl.paginated(
         sl.section(
-            sl.paragraph("one", key="one"),
+            sl.heading("Body heading"),
             sl.paragraph("two", key="two"),
             title=sl.heading("Details"),
             key="section",
@@ -136,9 +136,10 @@ def test_section_heading_repeats_when_its_body_fragments(target: Target[Any, Any
     region = OccurrenceId(("root", "r"))
     result = plan(node, target=target, composition=CompositionOptions(automatic=True, partitions={region: (1, 2)}))
     assert result.certificate is CertificateScope.FAMILY
-    for index, value in enumerate(("one", "two")):
+    for index, value in enumerate(("Body heading", "two")):
         wire = scene.Codec.dumps(retained_allocation(result).select({region: index}).scene)
         assert "Details" in wire and value in wire
+        assert ("Body heading" in wire) == (index == 0)
 
 
 def test_modal_regions_explain_the_form_surface_constraint() -> None:

@@ -27,6 +27,7 @@ from squid_ui.planning.pagination.navigation import NavFactory
 from squid_ui.planning.resources import EMPTY_COST, ResourceCost, TargetLimits
 from squid_ui.planning.resources import ResourceIdentity as ResourceIdentity
 from squid_ui.planning.semantic_correspondence import SourceScope, budget_floor
+from squid_ui.planning.semantic_index import Placement as Placement
 from squid_ui.planning.semantic_index import SemanticGraph, SemanticValue
 from squid_ui.presentation_state import PresentationState
 from squid_ui.target_types import Axis
@@ -49,13 +50,6 @@ class CertificateScope(StrEnum):
 
     VIEW = "view"
     FAMILY = "family"
-
-
-class Placement(StrEnum):
-    CONTENT = "content"
-    HEADER = "header"
-    FOOTER = "footer"
-    NAVIGATION = "navigation"
 
 
 @dataclass(frozen=True, slots=True)
