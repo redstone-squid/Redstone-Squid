@@ -315,12 +315,7 @@ class PostgresBuildQueries:
         if not found_ids:
             return {}
 
-        credits: dict[int, list[Credit]] = defaultdict(list)
-        creator_accounts: dict[int, set[int]] = defaultdict(set)
-        for credit, linked_account, public_account_id in await session.execute(BuildLoader.credit_rows(found_ids)):
-            credits[credit.build_id].append(credit.to_credit(public_account_id))
-            if credit.role is CreditRole.CREATOR and linked_account is not None:
-                creator_accounts[credit.build_id].add(linked_account)
+        credits, creator_accounts = await BuildLoader.load_credits(session, found_ids)
 
         versions: dict[int, list[str]] = defaultdict(list)
         for build_id, edition, label in await session.execute(
@@ -706,7 +701,8 @@ class PostgresBuildQueries:
             .order_by(None)
             .order_by(BuildCredit.build_id.desc(), BuildCredit.position)
         )
-        for credit, _, public_id in rows:
+        for credit in rows:
+            public_id = credit.public_id
             if public_id in subjects or credit.alias_id in filters.creator_name_ids:
                 continue
             person = public_id or credit.alias_id or credit.name.casefold()

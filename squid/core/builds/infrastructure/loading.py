@@ -2,10 +2,10 @@
 
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from typing import Any
 
-from sqlalchemy import and_, case, func, select, text
+from sqlalchemy import and_, case, func, null, select, text
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased, raiseload, selectinload
@@ -99,7 +99,7 @@ class BuildLoader:
         return previews
 
     @staticmethod
-    def credit_rows(build_ids: Sequence[int]):
+    def credit_rows(build_ids: Sequence[int], *, include_proposals: bool = False):
         """Resolve each credit to its current account and public creator identifier."""
         linked = func.build_credit_accounts().table_valued("build_id", "position", "account_id")
         public = attributed_credits()
@@ -112,15 +112,51 @@ class BuildLoader:
             .correlate(BuildCredit)
             .scalar_subquery()
         )
-        return (
-            select(BuildCredit, linked.c.account_id, public_id)
-            .outerjoin(
-                linked,
-                and_(linked.c.build_id == BuildCredit.build_id, linked.c.position == BuildCredit.position),
+        proposal = aliased(Account)
+        statement = select(
+            BuildCredit.build_id,
+            BuildCredit.id,
+            BuildCredit.alias_id,
+            BuildCredit.name,
+            BuildCredit.kind,
+            BuildCredit.username,
+            BuildCredit.subject,
+            BuildCredit.role,
+            BuildCredit.attribution,
+            BuildCredit.source_message_id,
+            linked.c.account_id.label("linked_account"),
+            public_id.label("public_id"),
+            (proposal.public_account_id if include_proposals else null()).label("proposal_id"),
+        ).outerjoin(linked, and_(linked.c.build_id == BuildCredit.build_id, linked.c.position == BuildCredit.position))
+        if include_proposals:
+            statement = statement.outerjoin(proposal, proposal.id == BuildCredit.proposed_account_id)
+        return statement.where(BuildCredit.build_id.in_(build_ids)).order_by(BuildCredit.build_id, BuildCredit.position)
+
+    @staticmethod
+    async def load_credits(
+        session: AsyncSession, build_ids: Sequence[int], *, include_proposals: bool = False
+    ) -> tuple[dict[int, list[Credit]], dict[int, set[int]]]:
+        credits: dict[int, list[Credit]] = defaultdict(list)
+        creator_accounts: dict[int, set[int]] = defaultdict(set)
+        for row in await session.execute(BuildLoader.credit_rows(build_ids, include_proposals=include_proposals)):
+            credits[row.build_id].append(
+                Credit(
+                    credit_id=row.id,
+                    name_id=row.alias_id,
+                    account_id=row.public_id,
+                    proposed_account_id=row.proposal_id,
+                    name=row.name,
+                    kind=row.kind,
+                    username=row.username,
+                    subject=row.subject,
+                    role=row.role,
+                    attribution=row.attribution,
+                    source_message_id=row.source_message_id,
+                )
             )
-            .where(BuildCredit.build_id.in_(build_ids))
-            .order_by(BuildCredit.build_id, BuildCredit.position)
-        )
+            if row.role is CreditRole.CREATOR and row.linked_account is not None:
+                creator_accounts[row.build_id].add(row.linked_account)
+        return credits, creator_accounts
 
     async def load(self, session: AsyncSession, sql_build: Build) -> Build:
         mapped = await self.load_many(session, [sql_build])
@@ -151,30 +187,7 @@ class BuildLoader:
             if sql_build.submitter_account_id is not None  # pyright: ignore[reportUnnecessaryComparison]
         }
 
-        credits: dict[int, list[Credit]] = {build_id: [] for build_id in build_ids}
-        creator_accounts: dict[int, set[int]] = {build_id: set() for build_id in build_ids}
-        results = (await session.execute(BuildLoader.credit_rows(build_ids))).all()
-        proposals = {row.proposed_account_id for row, _, _ in results if row.proposed_account_id is not None}
-        proposed = (
-            dict(
-                (await session.execute(select(Account.id, Account.public_account_id).where(Account.id.in_(proposals))))
-                .tuples()
-                .all()
-            )
-            if proposals
-            else {}
-        )
-        for row, linked_account, public_account_id in results:
-            credits[row.build_id].append(
-                replace(
-                    row.to_credit(public_account_id),
-                    proposed_account_id=proposed.get(row.proposed_account_id)
-                    if row.proposed_account_id is not None
-                    else None,
-                )
-            )
-            if row.role is CreditRole.CREATOR and linked_account is not None:
-                creator_accounts[row.build_id].add(linked_account)
+        credits, creator_accounts = await BuildLoader.load_credits(session, build_ids, include_proposals=True)
 
         submitter_discord_ids: dict[int, int] = {}
         if account_ids:
@@ -187,21 +200,23 @@ class BuildLoader:
                 submitter_discord_ids[account_id] = int(subject)
 
         versions: dict[int, list[str]] = {build_id: [] for build_id in build_ids}
-        for build_id, version in await session.execute(
-            select(BuildVersion.build_id, Version)
+        for build_id, edition, label in await session.execute(
+            select(BuildVersion.build_id, Version.edition, Version.label)
             .join(Version, BuildVersion.version_id == Version.id)
             .where(BuildVersion.build_id.in_(build_ids))
         ):
-            versions[build_id].append(version.name)
+            versions[build_id].append(f"{edition} {label}")
 
         compatibility: dict[int, list[VersionCompatibility]] = defaultdict(list)
         basis = aliased(Version)
-        for build_id, version, origin, source, at, name, server in await session.execute(
+        for build_id, edition, label, origin, basis_edition, basis_label, at, name, server in await session.execute(
             select(
                 BuildCompatibleVersion.build_id,
-                Version,
+                Version.edition,
+                Version.label,
                 BuildCompatibleVersion.origin,
-                basis,
+                basis.edition,
+                basis.label,
                 BuildVersionReport.reported_at,
                 AccountProfile.display_name,
                 BuildVersionReport.server_key,
@@ -218,7 +233,12 @@ class BuildLoader:
         ):
             compatibility[build_id].append(
                 VersionCompatibility(
-                    version.name, origin, source.name, at.to_stdlib() if at is not None else None, name, server
+                    f"{edition} {label}",
+                    origin,
+                    f"{basis_edition} {basis_label}",
+                    at.to_stdlib() if at is not None else None,
+                    name,
+                    server,
                 )
             )
 
@@ -233,8 +253,17 @@ class BuildLoader:
             )
             .order_by(BuildVersionReport.build_id, BuildVersionReport.version_id, scope, BuildVersionReport.id.desc())
         )
-        for report, version, name in await session.execute(
-            select(BuildVersionReport, Version, AccountProfile.display_name)
+        for build_id, outcome, at, server_key, server_only, edition, label, name in await session.execute(
+            select(
+                BuildVersionReport.build_id,
+                BuildVersionReport.outcome,
+                BuildVersionReport.reported_at,
+                BuildVersionReport.server_key,
+                BuildVersionReport.server_only,
+                Version.edition,
+                Version.label,
+                AccountProfile.display_name,
+            )
             .join(Version, BuildVersionReport.version_id == Version.id)
             .outerjoin(
                 AccountProfile,
@@ -246,15 +275,15 @@ class BuildLoader:
             )
             .order_by(Version.edition, Version.sort_order)
         ):
-            compatibility[report.build_id].append(
+            compatibility[build_id].append(
                 VersionCompatibility(
-                    version.name,
-                    report.outcome,
+                    f"{edition} {label}",
+                    outcome,
                     None,
-                    report.reported_at.to_stdlib(),
+                    at.to_stdlib(),
                     name,
-                    report.server_key,
-                    report.server_only,
+                    server_key,
+                    server_only,
                 )
             )
 
