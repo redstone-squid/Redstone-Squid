@@ -130,8 +130,8 @@ class MultiChoice:
         self.maximum = len(option_keys) if maximum is None else maximum
         self.window_size = window_size
         self.commit = commit
-        self._choice_order = tuple(option_keys)
         self._choices = {entry.key: entry for group in self.groups for entry in group.choices}
+        self._available = {key: entry for key, entry in self._choices.items() if entry.available}
         self._group_for = {entry.key: group.key for group in self.groups for entry in group.choices}
         initial = tuple(dict.fromkeys(committed))
         unknown = set(initial) - set(option_keys)
@@ -167,7 +167,7 @@ class MultiChoice:
     def _ordered(self, selected: Iterable[str]) -> tuple[str, ...]:
         """Order known selections by declaration and unknown ones stably."""
         values = set(selected)
-        return tuple(key for key in self._choice_order if key in values) + tuple(
+        return tuple(key for key in self._choices if key in values) + tuple(
             sorted(key for key in values if key not in self._choices)
         )
 
@@ -225,8 +225,12 @@ class MultiChoice:
                 if isinstance(raw, list | tuple)
                 else (() if raw is None else (str(raw),))
             )
-            selected = tuple(key for key in self._choice_order if key in values)
-            return self._commit_valid(MultiChoiceState(selected, state.committed, state.pages))
+            if self._modal_bounds(state) is None or any(key not in self._available for key in values):
+                return state
+            retained = set(state.staged) - self._available.keys()
+            return self._commit_valid(
+                MultiChoiceState(self._ordered(retained.union(values)), state.committed, state.pages)
+            )
         if page_action := PageAction.parse(action):
             group = next((group for group in self.groups if group.key == page_action.key), None)
             if group is None:
@@ -273,33 +277,43 @@ class MultiChoice:
         labels = [display_text(self._choices[key].label) for key in selected if key in self._choices]
         return f"{len(selected)} selected" + (f": {', '.join(labels)}" if labels else "")
 
+    def _modal_bounds(self, state: MultiChoiceState) -> tuple[int, int] | None:
+        """Reserve room for picks that the modal cannot change."""
+        if not 1 <= len(self._available) <= 25:
+            return None
+        retained = len(set(state.staged) - self._available.keys())
+        minimum = max(0, self.minimum - retained)
+        maximum = min(len(self._available), self.maximum - retained)
+        return (minimum, maximum) if maximum >= max(1, minimum) else None
+
     def form_for(
         self, state: MultiChoiceState, action: str, *, chrome: Chrome = DEFAULT_CHROME
     ) -> FormSpec[Any] | None:
         """Resolve the routed modal action to its small-panel form schema."""
-        if action != "modal" or len(self._choice_order) > 25:
+        if action != "modal" or (bounds := self._modal_bounds(state)) is None:
             return None
+        minimum, maximum = bounds
         return FormSpec(
             chrome.multi_choice_select_options,
             (
                 MultiChoiceField[str, Any](
                     key="selection",
                     label=chrome.multi_choice_options,
-                    required=self.minimum > 0,
+                    required=minimum > 0,
                     options=tuple(
                         ChoiceOption(
                             key,
-                            self._choices[key].label,
+                            choice.label,
                             key,
-                            self._choices[key].description,
+                            choice.description,
                         )
-                        for key in self._choice_order
+                        for key, choice in self._available.items()
                     ),
-                    minimum=self.minimum,
-                    maximum=min(self.maximum, len(self._choice_order)),
+                    minimum=minimum,
+                    maximum=maximum,
                 ),
             ),
-            prefill={"selection": state.staged},
+            prefill={"selection": tuple(key for key in state.staged if key in self._available)},
         )
 
     def render(self, state: MultiChoiceState, controls: MachineControls[MultiChoiceState]) -> DocumentLike:
@@ -344,9 +358,7 @@ class MultiChoice:
             )
 
         direct = stack(*group_nodes)
-        if len(self._choice_order) <= 25:
-            modal = self.form_for(state, "modal", chrome=controls.chrome)
-            assert modal is not None
+        if (modal := self.form_for(state, "modal", chrome=controls.chrome)) is not None:
             # fallback needs layout nodes, so wrap the form control in a container.
             trigger = controls.form(
                 modal,

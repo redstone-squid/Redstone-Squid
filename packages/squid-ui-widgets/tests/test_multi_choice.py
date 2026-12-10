@@ -365,3 +365,31 @@ def test_host_can_override_validation_and_modal_wording() -> None:
     field = form.items[0]
     assert isinstance(field, sl.forms.MultiChoiceField)
     assert field.label == "Roles to pick"
+
+
+def test_modal_only_replaces_available_choices_and_reserves_capacity_for_retained_picks() -> None:
+    panel = sp.MultiChoice(
+        "Roles",
+        (sp.MultiChoiceGroup("roles", "Roles", (sl.choice("Retired", key="old", available=False), *_options("r", 2))),),
+        committed=("old", "r-0"),
+        minimum=2,
+        maximum=2,
+        commit=sp.CommitMode.IMMEDIATE,
+    )
+    state = panel.initial_state
+    form = panel.form_for(state, "modal")
+    assert form is not None
+    field = form.items[0]
+    assert isinstance(field, sl.forms.MultiChoiceField)
+    assert [option.key for option in field.options] == ["r-0", "r-1"]
+    assert form.prefill == {"selection": ("r-0",)}
+    assert field.minimum == field.maximum == 1
+    assert panel.transition(state, "modal", submitted={"selection": ("r-1",)}).committed == ("old", "r-1")
+    assert panel.transition(state, "modal", submitted={"selection": ("old",)}) is state
+
+
+def test_unrepresentable_modal_is_omitted_from_both_drivers() -> None:
+    pattern = sp.MultiChoice("Roles", (sp.MultiChoiceGroup("roles", "Roles", _options("r", 2)),), minimum=3)
+    assert pattern.form_for(pattern.initial_state, "modal") is None
+    assert not query(index_tree(wt.mounted(pattern).nodes), "FormTrigger").exists()
+    assert all(route.action != "modal" for route in wt.routed(pattern).routes)
