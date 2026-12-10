@@ -57,7 +57,9 @@ EXTENDER_RESET_TIMES_REVISION = 17
 TIMING_CONVENTION_REVISION = 18
 RELEASE_CLAIMS_REVISION = 19
 DOOR_EXPANSION_REVISION = 20
-CURRENT_SUBMISSION_SCHEMA_REVISION = DOOR_EXPANSION_REVISION
+UNOFFICIAL_TAG_EDIT_REVISION = 21
+"""Edits list a build's unofficial tag names in the "Other …" fields, from this revision."""
+CURRENT_SUBMISSION_SCHEMA_REVISION = UNOFFICIAL_TAG_EDIT_REVISION
 _CHECKED_IN_REVISIONS = frozenset(range(2, CURRENT_SUBMISSION_SCHEMA_REVISION + 1))
 
 
@@ -310,6 +312,7 @@ def _build_form_manifest(revision: int, *, purpose: FormPurpose) -> FormManifest
                 localize,
                 max_items=5,
                 helped=True,
+                edits=revision >= UNOFFICIAL_TAG_EDIT_REVISION,
             ),
             *(
                 tuple(
@@ -357,6 +360,7 @@ def _build_form_manifest(revision: int, *, purpose: FormPurpose) -> FormManifest
                         localize,
                         max_items=5,
                         helped=True,
+                        edits=revision >= UNOFFICIAL_TAG_EDIT_REVISION,
                     ),
                 )
                 if grouped
@@ -898,15 +902,25 @@ def _pattern_section(localize: Callable[[Text], str], revision: int) -> FormSect
                 localize,
                 max_items=5,
                 helped=True,
+                edits=revision >= UNOFFICIAL_TAG_EDIT_REVISION,
             ),
         ),
     )
 
 
 def _proposal_field(
-    field_id: str, label: Text, localize: Callable[[Text], str], *, max_items: int, helped: bool = False
+    field_id: str,
+    label: Text,
+    localize: Callable[[Text], str],
+    *,
+    max_items: int,
+    helped: bool = False,
+    edits: bool = False,
 ) -> FormField:
-    """A one-per-line list of names missing from a catalogue, which staff review."""
+    """A one-per-line list of names missing from a catalogue, which staff review.
+
+    With `edits`, an edit lists the build's unofficial names here; a saved build may hold more.
+    """
     return FormField(
         id=field_id,
         label=localize(label),
@@ -922,8 +936,8 @@ def _proposal_field(
         repeatable=True,
         constraints=FieldConstraints(max_length=200, max_items=max_items),
         required_capability="repeatable_text",
-        # A saved build's unmatched names are listed by the editor instead.
-        purposes=_SUBMIT_ONLY,
+        edit_rules=EditRules(constraints=FieldConstraints(max_length=200, max_items=400)) if edits else None,
+        purposes=frozenset({FormPurpose.SUBMIT, FormPurpose.EDIT}) if edits else _SUBMIT_ONLY,
     )
 
 

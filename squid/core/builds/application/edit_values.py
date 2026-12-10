@@ -117,6 +117,7 @@ class BuildState:
                 unresolved=UnresolvedTags(
                     restrictions=tuple(pair for pair in spec.unresolved.restrictions if pair[0] not in replaced),
                     patterns=() if "patterns" in replaced else spec.unresolved.patterns,
+                    showcase=spec.unresolved.showcase,
                 ),
             )
         showcase_tags = read_showcase_tags(merged["showcase_tags"])

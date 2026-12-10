@@ -229,7 +229,7 @@ class BuildDraftEditor:
                     message = "The selected catalogue option is no longer available."
                     raise ValidationError(message)
             state = BuildState.of(build)
-            edited = saved.edited(state, answers, saved.unresolved, options)
+            edited = saved.edited(state, answers, options)
             changeset = state.diff(edited)
             if comment:
                 changeset["comment"] = comment

@@ -16,7 +16,7 @@ editor lists them under their section and lets the user remove them; new names g
 proposals instead.
 """
 
-from collections.abc import Awaitable, Callable, Collection, Iterable, Mapping
+from collections.abc import Awaitable, Callable, Iterable, Mapping
 from copy import deepcopy
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, override
@@ -43,7 +43,7 @@ from squid.core.builds.models import Build
 from squid.core.edits.domain import EditValues, RevisionConflictError
 from squid.core.errors import JSONValue
 from squid.core.suggestions.domain import Suggestion
-from squid_i18n import Text, md_tr
+from squid_i18n import Text
 from squid_reactivity import Topic, Transaction
 from squid_ui.content.text import TextLike, md
 from squid_ui.ext.discord.target_types import ComponentsV2Target
@@ -55,7 +55,6 @@ type OptionLoader = Callable[[str], Awaitable[tuple[ChoiceOption, ...]]]
 """Fetch the current choices of one option source, such as `approved_restrictions`."""
 
 _CATEGORY_CHANGED = tr(t"build-editor-category-changed = This build's kind changed. Open a new editor.")
-_MAX_SELECT_OPTIONS = 25
 
 
 class BuildEditWorkspace(sl.Reactive):
@@ -71,8 +70,6 @@ class BuildEditWorkspace(sl.Reactive):
 
     staged: Mapping[str, JSONValue] = sl.state({})
     """Edited answers keyed by field ID; a field the build has no value for holds None or []."""
-    unresolved: UnresolvedTags = sl.state(UnresolvedTags())
-    """Names on the build that match no catalogue entry and that the user has not removed."""
     notice: sl.TextLike = sl.state("")
     option_sets: Mapping[str, tuple[ChoiceOption, ...]] = sl.state({})
     revision: int = sl.state(0)
@@ -110,7 +107,6 @@ class BuildEditWorkspace(sl.Reactive):
         self.saved = BuildAnswers.of(build, self.option_sets)
         self.saved_state = BuildState.of(build)
         self.staged = dict(self.saved.answers)
-        self.unresolved = self.saved.unresolved
         self.notice = ""
         self.history.clear()
 
@@ -211,31 +207,15 @@ class BuildEditWorkspace(sl.Reactive):
             ),
         )
 
-    def remove_unresolved(self, transaction: Transaction, names: Collection[str]) -> None:
-        """Remove names that match no catalogue entry, as one undoable step; must run inside a UI action."""
-        current = self.unresolved
-        self.unresolved = UnresolvedTags(
-            restrictions=tuple(pair for pair in current.restrictions if pair[1] not in names),
-            patterns=tuple(name for name in current.patterns if name not in names),
-        )
-        self.revision += 1
-        self.history.record(transaction, tr(t"build-edit-history-unlisted = Remove names not in the catalogue"))
-
     def changed_fields(self) -> frozenset[str]:
         """IDs of fields whose staged answer differs from the saved one."""
         return frozenset(
             field.id for field in self.fields if self.staged.get(field.id) != self.saved.answers.get(field.id)
         )
 
-    def removed_names(self) -> tuple[str, ...]:
-        """Unresolved names the user removed, in the order the build listed them."""
-        kept = {*self.unresolved.restriction_names(), *self.unresolved.patterns}
-        listed = (*self.saved.unresolved.restriction_names(), *self.saved.unresolved.patterns)
-        return tuple(name for name in listed if name not in kept)
-
     def edited(self) -> BuildState:
         """The saved build's state with the staged answers."""
-        return self.saved.edited(self.saved_state, self.staged, self.unresolved, self.option_sets)
+        return self.saved.edited(self.saved_state, self.staged, self.option_sets)
 
     def changes(self) -> dict[str, JSONValue]:
         """The edit to save; empty when nothing differs from the saved build."""
@@ -372,20 +352,6 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
             sl.divider().keep_with_next(),
             *self.section_overview(self._review_sections() if self.confirming else self._sections()),
         ]
-        if (
-            not self.confirming
-            and not ws.showcase_only
-            and (names := (*ws.unresolved.restriction_names(), *ws.unresolved.patterns))
-        ):
-            children.append(
-                sl.choices(
-                    *(sl.choice(name[:100], key=name) for name in dict.fromkeys(names[:_MAX_SELECT_OPTIONS])),
-                    on_change=self._remove_unlisted,
-                    key="remove_unlisted",
-                    placeholder=tr(t"build-editor-remove-unlisted = Remove names not in the catalogue…"),
-                    maximum=min(len(set(names)), _MAX_SELECT_OPTIONS),
-                )
-            )
         if self.confirming:
             label = tr(t"build-edit-comment = Public edit comment (optional)")
             if self.comment:
@@ -437,44 +403,19 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
         )
 
     def _sections(self) -> list[EditorSection]:
-        ws = self.workspace
-        answers = SectionAnswers(ws)
-        sections: list[EditorSection] = []
-        for section in ws.sections:
-            text = answers.text(section)
-            field_ids = {field.id for field in section.fields}
-            unlisted = (
-                *(ws.unresolved.restriction_names() if "restrictions" in field_ids else ()),
-                *(ws.unresolved.patterns if "patterns" in field_ids else ()),
-            )
-            if unlisted:
-                names = ", ".join(unlisted)
-                text = Text.join("\n", (text, md_tr(t"build-editor-unlisted = Not in the catalogue: {names}")))
-            sections.append(EditorSection(section.id, text))
-        return sections
+        answers = SectionAnswers(self.workspace)
+        return [EditorSection(section.id, answers.text(section)) for section in self.workspace.sections]
 
     def _review_sections(self) -> list[EditorSection]:
-        """Only the changed fields, including cleared ones, and the names the user removed."""
+        """Only the changed fields, including cleared ones."""
         ws = self.workspace
         changed = ws.changed_fields()
-        removed = ws.removed_names()
         answers = SectionAnswers(ws)
-        sections: list[EditorSection] = []
-        for section in ws.sections:
-            fields = tuple(field for field in section.fields if field.id in changed)
-            field_ids = {field.id for field in section.fields}
-            lines: list[TextLike] = []
-            if fields:
-                lines.append(answers.text(FormSection(section.id, section.title, fields), show_empty=True))
-            if removed and field_ids & {"restrictions", "patterns"}:
-                if not lines:
-                    lines.append(md(t"**{section.title}**"))
-                names = ", ".join(removed)
-                lines.append(md_tr(t"build-editor-removed-unlisted = Removed: {names}"))
-                removed = ()
-            if lines:
-                sections.append(EditorSection(section.id, Text.join("\n", lines)))
-        return sections
+        return [
+            EditorSection(section.id, answers.text(FormSection(section.id, section.title, fields), show_empty=True))
+            for section in ws.sections
+            if (fields := tuple(field for field in section.fields if field.id in changed))
+        ]
 
     def _actions(self) -> list[sl.semantic.Action]:
         """The last row: the main step first, then Preview, then the ways out."""
@@ -524,10 +465,6 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
         if not await self._may_event(event):
             return
         await super()._edit_section(section_id, event)
-
-    async def _remove_unlisted(self, event: sl.ChoiceEvent) -> None:
-        if await self._may_event(event):
-            self.workspace.remove_unresolved(event.transaction, event.selected)
 
     async def _search_patterns(self, event: sd.PressEvent[RedstoneSquid]) -> None:
         if not await self._may_event(event) or self.confirming or self.conflict:

@@ -22,7 +22,7 @@ from squid.bot.submission.ui.sections import SectionEditorScreen, modal_chunks, 
 from squid.bot.utils.autocomplete import BotInteraction
 from squid.core.actors import AnonymousActor
 from squid.core.builds.application import BuildService
-from squid.core.builds.domain import BuildStatus, UnresolvedTags
+from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.credits import name_credits, read_credits
 from squid.core.builds.domain.expandable_size import AdjustableAxis, read_axis
 from squid.core.builds.domain.expansion import DoorParameterization
@@ -422,25 +422,25 @@ async def test_review_lists_only_changed_fields_including_cleared_ones() -> None
     assert "2024" not in review
 
 
-async def test_names_outside_the_catalogue_are_listed_and_can_only_be_removed() -> None:
+async def test_names_outside_the_catalogue_are_edited_as_other_restrictions() -> None:
     build = _door(component_restrictions=["Observerless"], miscellaneous_restrictions=["Hand-wired"])
     screen = editor(build)
     await screen.projection.reload()
     workspace = screen.workspace
 
-    assert "Not in the catalogue: Hand-wired" in rendered(screen)
+    assert workspace.answers["restriction_proposals"] == ["Hand-wired"]
+    assert "Hand-wired" in rendered(screen)
     # Kept names are written back, so an unrelated save never drops them.
     with transaction() as tx:
         await workspace.save_values(tx, {"display_name": "Door"})
     assert "miscellaneous_restrictions" not in workspace.changes()
 
     with transaction() as tx:
-        workspace.remove_unresolved(tx, {"Hand-wired"})
+        await workspace.save_values(tx, {"restriction_proposals": []})
 
-    assert workspace.unresolved == UnresolvedTags()
     assert workspace.changes()["miscellaneous_restrictions"] == ["Observerless"]
     screen.confirming = True
-    assert "Removed: Hand-wired" in rendered(screen)
+    assert "Other restrictions" in rendered(screen)
 
 
 async def test_a_showcase_only_editor_offers_just_the_tags() -> None:

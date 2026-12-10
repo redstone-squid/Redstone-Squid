@@ -123,7 +123,7 @@ class PostgresPreviewReader:
                     original = BuildAnswers(subject.edit_source.answers, UnresolvedTags.read(build.extra_info))
                     labels = tuple(ChoiceOption(d.stable_key, d.display_name) for d in approved.values())
                     options = {"approved_restrictions": labels, "approved_patterns": labels}
-                    changes = state.diff(original.edited(state, subject.snapshot.answers, original.unresolved, options))
+                    changes = state.diff(original.edited(state, subject.snapshot.answers, options))
                 elif subject.submission.kind == "edit":
                     changes = {k: v for k, v in subject.facts.items() if k not in {"credits", "showcase_tags"}}
                 if changes:

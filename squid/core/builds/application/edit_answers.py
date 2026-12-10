@@ -10,10 +10,11 @@ The Discord editor edits saved builds with the submission form's sections and pi
    opening and saving a build without touching a field cannot rewrite how that field is stored.
 
 Restrictions and patterns are stored on a build as display names, and some match no approved
-tag. Those names are not in the picker, so they travel beside the answers as `unresolved` names:
-the editor lists them, the user may remove them, and whatever remains is written back so a save
-never drops them silently. Saving turns the names back into tags, so it does not matter which
-restriction list a resolved name is sent in.
+tag. From revision 21 those unofficial names are answers of the "Other restrictions", "Other
+patterns" and "Other tags" fields, so they are edited like any other list; before it they
+travel unchanged beside the answers. Whatever remains is written back so a save never drops
+them silently. Saving turns the names back into tags, so it does not matter which restriction
+list a resolved name is sent in, and a name that now matches an official tag becomes one.
 """
 
 from collections.abc import Mapping, Sequence
@@ -23,9 +24,10 @@ from typing import Any, Self, cast
 from squid.core.builds.application.edit_values import BuildState
 from squid.core.builds.domain import UnresolvedTags, read_showcase_tags
 from squid.core.builds.domain.spec import LINK_KINDS
-from squid.core.builds.domain.tags import RESTRICTION_FIELDS
+from squid.core.builds.domain.tags import RESTRICTION_FIELDS, RestrictionField, normalize_tag_name
 from squid.core.builds.form import CURRENT_SUBMISSION_SCHEMA_REVISION, ChoiceOption, match_choice
 from squid.core.builds.form.binding import DETAIL_FIELDS, SPEC_FIELDS, answers_from_spec, spec_from_answers
+from squid.core.builds.form.manifest import UNOFFICIAL_TAG_EDIT_REVISION
 from squid.core.builds.models import Build
 from squid.core.errors import JSONValue
 from squid.core.tags.domain import TagSemanticKind
@@ -36,7 +38,10 @@ type CatalogueOptions = Mapping[str, Sequence[ChoiceOption]]
 
 @dataclass(frozen=True, slots=True)
 class BuildAnswers:
-    """A saved build as edit-form answers, plus the names no catalogue entry matches."""
+    """A saved build as edit-form answers, plus the names no catalogue entry matches.
+
+    `unresolved` holds every such name; from revision 21 the answers list them too.
+    """
 
     answers: dict[str, JSONValue]
     unresolved: UnresolvedTags
@@ -55,6 +60,20 @@ class BuildAnswers:
         match none of them become `unresolved` names, after the build's existing unresolved names.
         Without `options`, restrictions and patterns are the keys of the build's tags.
         """
+        saved = cls._of(build, options, revision=revision)
+        if revision >= UNOFFICIAL_TAG_EDIT_REVISION:
+            unresolved = saved.unresolved
+            saved.answers.update(
+                {
+                    "restriction_proposals": list(dict.fromkeys(unresolved.restriction_names())),
+                    "pattern_proposals": list(unresolved.patterns),
+                    "showcase_tag_proposals": list(unresolved.showcase),
+                }
+            )
+        return saved
+
+    @classmethod
+    def _of(cls, build: Build, options: CatalogueOptions | None, *, revision: int) -> Self:
         state = BuildState.of(build)
         answers = answers_from_spec(state.spec, revision=revision)
         answers["showcase_tags"] = [tag.to_json() for tag in state.showcase_tags]
@@ -91,16 +110,9 @@ class BuildAnswers:
         answers["patterns"] = pattern_keys
         return cls(answers, unresolved)
 
-    def edited(
-        self,
-        state: BuildState,
-        after: Mapping[str, JSONValue],
-        unresolved: UnresolvedTags,
-        options: CatalogueOptions,
-    ) -> BuildState:
+    def edited(self, state: BuildState, after: Mapping[str, JSONValue], options: CatalogueOptions) -> BuildState:
         """Return `state` with the fields whose answers differ between these answers and `after`.
 
-        `unresolved` is the set of unresolved names the user kept; removing one counts as a change.
         `options` must hold the catalogue choices given to `of`, to turn keys back into names.
         """
 
@@ -108,6 +120,7 @@ class BuildAnswers:
             return any(self.answers.get(field_id) != after.get(field_id) for field_id in field_ids)
 
         spec = state.spec
+        unresolved = self._unresolved(after)
         edited = spec_from_answers(spec.category, after)
         fields: dict[str, Any] = {name: getattr(edited, name) for name, ids in SPEC_FIELDS.items() if changed(ids)}
         if "links" in fields:
@@ -126,6 +139,10 @@ class BuildAnswers:
             fields["unresolved"] = replace(
                 cast(UnresolvedTags, fields.get("unresolved", spec.unresolved)), patterns=unresolved.patterns
             )
+        if unresolved.showcase != self.unresolved.showcase:
+            fields["unresolved"] = replace(
+                cast(UnresolvedTags, fields.get("unresolved", spec.unresolved)), showcase=unresolved.showcase
+            )
         if spec.details is not None and edited.details is not None:
             details = {
                 name: getattr(edited.details, name)
@@ -142,6 +159,26 @@ class BuildAnswers:
             self.answers.get("details_verified") is False and after.get("details_verified") is True
         )
         return BuildState(replace(spec, **fields), showcase_tags, verified)
+
+    def _unresolved(self, after: Mapping[str, JSONValue]) -> UnresolvedTags:
+        """The unofficial names `after` keeps. A kept restriction stays in its restriction list."""
+        if "restriction_proposals" not in self.answers:
+            return self.unresolved
+        lists = {normalize_tag_name(name): owner for owner, name in self.unresolved.restrictions}
+        new: RestrictionField = "miscellaneous_restrictions"
+        return UnresolvedTags().add(
+            restrictions=(
+                (lists.get(normalize_tag_name(name), new), name)
+                for name in _strings(after.get("restriction_proposals"))
+            ),
+            patterns=_strings(after.get("pattern_proposals")),
+            showcase=_strings(after.get("showcase_tag_proposals")),
+        )
+
+
+def _strings(value: JSONValue | None) -> tuple[str, ...]:
+    items = value if isinstance(value, list) else []
+    return tuple(item.strip() for item in items if isinstance(item, str) and item.strip())
 
 
 def _names(keys: JSONValue, options: CatalogueOptions, source: str) -> tuple[str, ...]:

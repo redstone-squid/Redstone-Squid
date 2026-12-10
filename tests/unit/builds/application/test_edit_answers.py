@@ -6,7 +6,7 @@ import pytest
 
 from squid.core.builds.application.edit_answers import BuildAnswers, CatalogueOptions
 from squid.core.builds.application.edit_values import BuildState
-from squid.core.builds.domain import BuildStatus, UnresolvedTags
+from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.expandable_size import FixedAxis, with_axis
 from squid.core.builds.domain.release_claims import BuildCompatibility, EditionClaims, ReleaseClaim
 from squid.core.builds.form import ChoiceOption, build_edit_manifest
@@ -65,14 +65,13 @@ def _changes(
     build: Build,
     answers: dict | None = None,
     *,
-    unresolved: UnresolvedTags | None = None,
     options: CatalogueOptions = OPTIONS,
 ) -> dict:
     """The edit document the editor sends after changing `answers`."""
     before = BuildAnswers.of(build, options)
     state = BuildState.of(build)
     after = before.answers | (answers or {})
-    return state.diff(before.edited(state, after, before.unresolved if unresolved is None else unresolved, options))
+    return state.diff(before.edited(state, after, options))
 
 
 @pytest.mark.parametrize("build", [_door(), _extender(), _utility()], ids=["door", "extender", "utility"])
@@ -122,10 +121,11 @@ def test_general_pattern_answers_survive_an_unrelated_edit() -> None:
     }
 
 
-def test_names_without_a_catalogue_entry_are_kept_aside_as_unresolved() -> None:
+def test_names_without_a_catalogue_entry_are_listed_as_other_restrictions() -> None:
     before = BuildAnswers.of(_door(), OPTIONS)
 
     assert before.answers["restrictions"] == ["seamless"]
+    assert before.answers["restriction_proposals"] == ["Hand-wired"]
     assert before.unresolved.restrictions == (("miscellaneous_restrictions", "Hand-wired"),)
 
     # Saving files resolved names by tag type, so they all travel in one list.
@@ -137,11 +137,38 @@ def test_names_without_a_catalogue_entry_are_kept_aside_as_unresolved() -> None:
 
 
 def test_removing_an_unmatched_name_is_a_change() -> None:
-    changes = _changes(_door(), unresolved=UnresolvedTags())
+    changes = _changes(_door(), {"restriction_proposals": []})
 
     assert changes["miscellaneous_restrictions"] == ["Seamless"]
     assert changes["unresolved"] == {"restrictions": [], "patterns": [], "showcase": []}
     assert "patterns" not in changes
+
+
+def test_unofficial_names_keep_their_restriction_list_and_new_ones_go_to_miscellaneous() -> None:
+    door = _door()
+    door.extra_info = {"unknown_restrictions": {"wiring_placement_restrictions": ["Hand-wired"]}}
+
+    changes = _changes(door, {"restriction_proposals": ["Hand-wired", "Glassless"]})
+
+    assert changes["unresolved"]["restrictions"] == [
+        ["wiring_placement_restrictions", "Hand-wired"],
+        ["miscellaneous_restrictions", "Glassless"],
+    ]
+
+
+def test_unofficial_showcase_names_are_edited_without_touching_restrictions() -> None:
+    changes = _changes(_door(), {"showcase_tag_proposals": ["Speedrun"]})
+
+    assert changes == {"unresolved": {"restrictions": [], "patterns": [], "showcase": ["Speedrun"]}}
+
+
+def test_edits_pinned_before_unofficial_names_were_answers_keep_them() -> None:
+    before = BuildAnswers.of(_door(), OPTIONS, revision=20)
+    state = BuildState.of(_door())
+
+    assert "restriction_proposals" not in before.answers
+    edited = before.edited(state, before.answers | {"restrictions": []}, OPTIONS)
+    assert edited.spec.unresolved.restrictions == (("miscellaneous_restrictions", "Hand-wired"),)
 
 
 def test_one_changed_dimension_sends_the_whole_size() -> None:
