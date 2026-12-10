@@ -189,7 +189,7 @@ class ProfileEditor(sl.Component[ComponentsV2Target, sd.Request]):
 
     def _profile_preview(self, values: sp.EditorValues) -> sl.LayoutNode[ComponentsV2Target, sd.Request]:
         draft = self._raw_profile_update(values).apply(self._profile)
-        fields = tuple(sl.field(field.name, field.value) for field in own_profile_fields(draft))
+        fields = own_profile_fields(draft)
         return sl.section(
             draft.bio and sl.paragraph(draft.bio).truncate(),
             sl.fields(*fields) if fields else None,

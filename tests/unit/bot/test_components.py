@@ -3,9 +3,9 @@
 import discord
 import pytest
 
+import squid_ui as sl
 import squid_ui.ext.discord as sd
 from squid.bot.ui import (
-    CardField,
     card_node,
     link_node,
     render_payload,
@@ -17,7 +17,7 @@ from tests.support.discord import make_message
 
 
 def test_card_node_serializes_as_components_v2() -> None:
-    layout = render_payload([card_node("Status", "Ready", fields=(CardField("Count", "3"),), footer="Updated now")])
+    layout = render_payload([card_node("Status", "Ready", fields=(sl.field("Count", "3"),), footer="Updated now")])
 
     payload = layout.layout.to_components()
     children = payload[0]["components"]

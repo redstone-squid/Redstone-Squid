@@ -12,7 +12,7 @@ from squid.bot.diagnostics.permissions import GuildPermissionDiagnostics
 from squid.bot.edit_controller import EditController
 from squid.bot.i18n import localization_for
 from squid.bot.settings.vote_emoji_editor import VoteEmojiEditor
-from squid.bot.ui import CardField, tr
+from squid.bot.ui import tr
 from squid.bot.utils.permissions import Grants, requires_grant
 from squid.core.actors import Actor
 from squid.core.edits.domain import EditValues
@@ -255,7 +255,7 @@ class ServerSettings(sl.Component[ComponentsV2Target, sd.Request]):
         children: list[sl.LayoutNode[ComponentsV2Target, sd.Request]] = [
             sl.section(
                 description and sl.paragraph(description).truncate(),
-                sl.fields(*(sl.field(field.name, field.value) for field in self._server_fields())),
+                sl.fields(*self._server_fields()),
                 title=sl.heading(tr(t"bot-settings-view-server-settings = Server settings")),
             )
         ]
@@ -329,9 +329,9 @@ class ServerSettings(sl.Component[ComponentsV2Target, sd.Request]):
             tr(t"bot-settings-view-changed-the-bot-language = Changed the bot language"),
         )
 
-    def _server_fields(self) -> list[CardField]:
+    def _server_fields(self) -> list[sl.semantic.Field]:
         fields = [
-            CardField(SETTING_LABELS[setting], self._channel_display(self.channel_id(setting)))
+            sl.field(SETTING_LABELS[setting], self._channel_display(self.channel_id(setting)))
             for setting in CHANNEL_SETTINGS
         ]
         language = (
@@ -339,7 +339,7 @@ class ServerSettings(sl.Component[ComponentsV2Target, sd.Request]):
             if self.locale_override is not None
             else tr(t"settings-follow-server-language = Following this server's Discord language")
         )
-        fields.append(CardField(tr(t"bot-settings-view-bot-language = Bot language"), language))
+        fields.append(sl.field(tr(t"bot-settings-view-bot-language = Bot language"), language))
         return fields
 
     def _channel_display(self, channel_id: int | None) -> sl.TextLike:
@@ -386,7 +386,7 @@ class VotingSettings(sl.Component[ComponentsV2Target, sd.Request]):
         kind_label = KIND_LABELS[self.kind]
         children: list[sl.LayoutNode[ComponentsV2Target, sd.Request]] = [
             sl.section(
-                sl.fields(*(sl.field(field.name, field.value) for field in self._voting_fields())),
+                sl.fields(*self._voting_fields()),
                 scope_note and sl.note(scope_note),
                 title=sl.heading(md_tr(t"bot-settings-view-voting-2 = Voting — {kind_label}")),
             ),
@@ -597,7 +597,7 @@ class VotingSettings(sl.Component[ComponentsV2Target, sd.Request]):
     async def reset_voting(self) -> None:
         await self._save_voting(VoteConfiguration(None, ()))
 
-    def _voting_fields(self) -> list[CardField]:
+    def _voting_fields(self) -> list[sl.semantic.Field]:
         preset = self.configuration.preset
         emojis = (
             Text.join(
@@ -619,8 +619,8 @@ class VotingSettings(sl.Component[ComponentsV2Target, sd.Request]):
             )
         weights = sl.text.Text.join("\n", weight_lines) if weight_lines else md_tr(t"bot-settings-view-none = _None_")
         return [
-            CardField(tr(t"bot-settings-view-emojis = Emojis"), emojis),
-            CardField(tr(t"bot-settings-view-role-multipliers = Role multipliers"), weights),
+            sl.field(tr(t"bot-settings-view-emojis = Emojis"), emojis),
+            sl.field(tr(t"bot-settings-view-role-multipliers = Role multipliers"), weights),
         ]
 
     def _role_display(self, role_id: int) -> sl.TextLike:

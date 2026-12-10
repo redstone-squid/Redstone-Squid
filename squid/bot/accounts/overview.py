@@ -19,7 +19,7 @@ from squid.bot.accounts.profile_editor import ProfileEditor
 from squid.bot.accounts.profile_render import identity_label as _identity_label
 from squid.bot.accounts.profile_render import own_profile_avatar, own_profile_fields, provider_label
 from squid.bot.edit_controller import EditController
-from squid.bot.ui import CardField, tr
+from squid.bot.ui import tr
 from squid.core.accounts.application.edits import (
     PROFILE_EDIT,
     UNLINK_EDIT,
@@ -126,7 +126,7 @@ class AccountOverview(sl.Component[ComponentsV2Target, sd.Request]):
     def render(self) -> sl.DocumentLike[ComponentsV2Target, sd.Request]:
         if self._profile_editor is not None:
             return (self._profile_editor,)
-        fields = tuple(sl.field(field.name, field.value) for field in self._fields())
+        fields = self._fields()
         footer = self._footer()
         media = own_profile_avatar(self._profile, self._identities)
         extra_media = media[1:]
@@ -278,12 +278,12 @@ class AccountOverview(sl.Component[ComponentsV2Target, sd.Request]):
             ProfileValues.patch(update), tr(t"account-history-profile = Edit profile")
         )
 
-    def _fields(self) -> list[CardField]:
+    def _fields(self) -> list[sl.semantic.Field]:
         fields = own_profile_fields(self._profile)
-        fields += [CardField(_identity_label(identity), self.identity_detail(identity)) for identity in self.identities]
+        fields += [sl.field(_identity_label(identity), self.identity_detail(identity)) for identity in self.identities]
         if not fields:
             fields.append(
-                CardField(
+                sl.field(
                     tr(t"account-view-linked-accounts = Linked accounts"),
                     tr(t"account-view-none-yet = _None yet._"),
                 )

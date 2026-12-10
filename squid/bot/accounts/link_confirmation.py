@@ -5,7 +5,7 @@ from typing import override
 
 import squid_ui as sl
 import squid_ui.ext.discord as sd
-from squid.bot.ui import CardField, tr
+from squid.bot.ui import tr
 from squid.core.accounts.domain import (
     PRIVACY_NOTICE,
     PRIVACY_NOTICE_VERSION,
@@ -49,7 +49,7 @@ class LinkConfirmation(sd.Screen[PrivacyNoticeReceipt]):
         user_id: int,
         title: sl.TextLike,
         summary: sl.TextLike,
-        fields: tuple[CardField, ...],
+        fields: tuple[sl.semantic.Field, ...],
         accept_label: sl.TextLike,
     ) -> None:
         self.user_id = user_id
@@ -78,7 +78,7 @@ class LinkConfirmation(sd.Screen[PrivacyNoticeReceipt]):
                 t"Minecraft username so builds credited to that name can be associated with your account."
             ),
             fields=(
-                CardField(
+                sl.field(
                     tr(t"consent-minecraft-account = Minecraft account"),
                     md_tr(
                         t"""
@@ -88,14 +88,14 @@ class LinkConfirmation(sd.Screen[PrivacyNoticeReceipt]):
                         """,
                     ),
                 ),
-                CardField(
+                sl.field(
                     tr(t"consent-discord-account = Discord account"),
                     md_tr(
                         t"consent-value-2 = {user_mention} (`{user_id!s}`)",
                     ),
                 ),
-                CardField(tr(t"consent-build-credit = Build credit"), _link_credit_value(preview)),
-                CardField(
+                sl.field(tr(t"consent-build-credit = Build credit"), _link_credit_value(preview)),
+                sl.field(
                     tr(t"consent-consent-recorded = Privacy notice version"),
                     md_tr(t"consent-notice-versioning = Notice {version}, timed at the moment you agree."),
                 ),
@@ -114,11 +114,10 @@ class LinkConfirmation(sd.Screen[PrivacyNoticeReceipt]):
 
     @override
     def render(self) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request], ...]:
-        card_fields = tuple(sl.field(field.name, field.value) for field in self._fields)
         return (
             sl.section(
                 sl.paragraph(self._summary).truncate(),
-                bool(card_fields) and sl.fields(*card_fields),
+                bool(self._fields) and sl.fields(*self._fields),
                 title=sl.heading(self._title),
             ),
             sl.actions(

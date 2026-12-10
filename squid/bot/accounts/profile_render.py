@@ -4,7 +4,8 @@ Public rendering accepts the account service's already-filtered view. Private
 rendering can include the caller's hidden identities and avatar.
 """
 
-from squid.bot.ui import CardField, tr
+import squid_ui as sl
+from squid.bot.ui import tr
 from squid.core.accounts.application.presentation import claimant_label
 from squid.core.accounts.domain import (
     IdentityDetails,
@@ -49,13 +50,13 @@ def render_links(links: tuple[ProfileLink, ...]) -> Text:
     return Text.join("\n", (text_link(link.label, link.url) for link in links))
 
 
-def own_profile_fields(profile: AccountProfile) -> list[CardField]:
+def own_profile_fields(profile: AccountProfile) -> list[sl.semantic.Field]:
     """Render pronouns and links; the account panel renders identity visibility separately."""
-    fields: list[CardField] = []
+    fields: list[sl.semantic.Field] = []
     if profile.pronouns:
-        fields.append(CardField(tr(t"bot-profile-render-pronouns = Pronouns"), profile.pronouns))
+        fields.append(sl.field(tr(t"bot-profile-render-pronouns = Pronouns"), profile.pronouns))
     if profile.links:
-        fields.append(CardField(tr(t"bot-profile-render-links = Links"), render_links(profile.links)))
+        fields.append(sl.field(tr(t"bot-profile-render-links = Links"), render_links(profile.links)))
     return fields
 
 
@@ -72,27 +73,27 @@ def own_profile_avatar(profile: AccountProfile, identities: tuple[AccountIdentit
     return () if url is None else (url,)
 
 
-def public_profile_fields(profile: PublicCreatorProfile) -> list[CardField]:
+def public_profile_fields(profile: PublicCreatorProfile) -> list[sl.semantic.Field]:
     """Describe what a stranger may see.
 
     Takes an already-filtered `PublicCreatorProfile` rather than filtering here, so the bot and
     the API cannot disagree about visibility.
     """
-    fields: list[CardField] = []
+    fields: list[sl.semantic.Field] = []
     if profile.pronouns:
-        fields.append(CardField(tr(t"bot-profile-render-pronouns = Pronouns"), profile.pronouns))
+        fields.append(sl.field(tr(t"bot-profile-render-pronouns = Pronouns"), profile.pronouns))
     if profile.links:
-        fields.append(CardField(tr(t"bot-profile-render-links = Links"), render_links(profile.links)))
+        fields.append(sl.field(tr(t"bot-profile-render-links = Links"), render_links(profile.links)))
     if profile.identities:
         fields.append(
-            CardField(
+            sl.field(
                 tr(t"bot-profile-render-linked-accounts = Linked accounts"),
                 Text.join("\n", (_public_identity_label(identity) for identity in profile.identities)),
             )
         )
     if profile.aliases:
         fields.append(
-            CardField(
+            sl.field(
                 tr(t"bot-profile-render-creator-credit = Creator credit"),
                 Text.join("\n", (_alias_credit_label(alias.name, alias.build_count) for alias in profile.aliases)),
             )

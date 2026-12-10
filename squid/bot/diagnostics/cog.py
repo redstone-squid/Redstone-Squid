@@ -3,9 +3,10 @@
 from math import isfinite
 from typing import TYPE_CHECKING, Self
 
+import squid_ui as sl
 import squid_ui.ext.discord as sd
 from squid.bot.diagnostics.screen import ErrorReportScreen
-from squid.bot.ui import CardField, card_node
+from squid.bot.ui import card_node
 from squid.bot.utils.permissions import allows, enforce, hide_unless
 from squid.core.diagnostics.application import ErrorReportService
 from squid.core.permissions.domain.catalogue import DIAGNOSTICS_ERROR_CLEAR, DIAGNOSTICS_ERROR_READ
@@ -48,9 +49,9 @@ class Diagnostics[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
                 t"connection-counts = Since startup: {identifies} identifies, {resumes} resumes, {disconnects} disconnects."
             ),
             fields=(
-                CardField(tr(t"connection-ready = Ready"), str(ready)),
-                CardField(tr(t"connection-latency = Heartbeat latency (ms)"), str(latency)),
-                CardField(tr(t"connection-events = Recent events"), events or "—"),
+                sl.field(tr(t"connection-ready = Ready"), str(ready)),
+                sl.field(tr(t"connection-latency = Heartbeat latency (ms)"), str(latency)),
+                sl.field(tr(t"connection-events = Recent events"), events or "—"),
             ),
         )
 

@@ -7,7 +7,6 @@ the layout and handle delivery, using the caller's render-time localization.
 """
 
 from collections.abc import Sequence
-from dataclasses import dataclass
 from enum import IntEnum
 from typing import Any
 
@@ -47,8 +46,6 @@ __all__ = [
     "DISCORD_YELLOW",
     "HOST_DEFAULTS",
     "PALETTES",
-    "CardField",
-    "CardSection",
     "DiscordColour",
     "card_node",
     "error_node",
@@ -62,22 +59,6 @@ __all__ = [
     "user_inline_text",
     "user_markdown_paragraph",
 ]
-
-
-@dataclass(frozen=True, slots=True)
-class CardField:
-    """A labelled value rendered inside a card."""
-
-    name: ui.TextLike
-    value: ui.TextLike
-
-
-@dataclass(frozen=True, slots=True)
-class CardSection:
-    """A titled group of related values rendered inside a card."""
-
-    title: ui.TextLike
-    fields: Sequence[CardField]
 
 
 _OPEN_LINK = tr(t"bot-ui-open-link = Open link")
@@ -167,22 +148,12 @@ HOST_DEFAULTS = sd.MessageRootDefaults(
 """Shared chrome and palette defaults; `sd.install` supplies runtime services and challenge handling."""
 
 
-def _fields(fields: Sequence[CardField]) -> tuple[ui.semantic.Field, ...]:
-    return tuple(ui.field(field.name, field.value) for field in fields)
-
-
-def _groups(sections: Sequence[CardSection]) -> tuple[ui.semantic.Section, ...]:
-    # Separate field nodes can condense independently when the message budget is tight.
-    return tuple(ui.section(ui.heading(s.title), ui.fields(*_fields(s.fields))) for s in sections if s.fields)
-
-
 def card_node(
     title: ui.TextLike,
     description: ui.TextLike | None = None,
     *,
     accent_colour: ui.Accent = ui.Tone.SUCCESS,
-    fields: Sequence[CardField] = (),
-    sections: Sequence[CardSection] = (),
+    fields: Sequence[ui.semantic.Field] = (),
     footer: ui.TextLike | None = None,
     media: Sequence[str] = (),
 ) -> ui.LayoutNode[ComponentsV2Target, sd.Request]:
@@ -194,8 +165,7 @@ def card_node(
         description and ui.paragraph(description).truncate(),
         # `fields`/`extra_media` are tuples: an empty one is falsy but not `False`, and
         # `_children` only skips `None`/`False`, so the truthiness check must be explicit.
-        bool(fields) and ui.fields(*_fields(fields)),
-        *_groups(sections),
+        bool(fields) and ui.fields(*fields),
         bool(extra_media) and ui.media(*extra_media, key="media"),
         footer and ui.note(footer),
         accent=accent_colour,

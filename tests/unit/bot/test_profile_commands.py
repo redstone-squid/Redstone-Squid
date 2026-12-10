@@ -22,7 +22,7 @@ JAVA = replace(AccountIdentity.java(JAVA_UUID, username="Notch"), id=2)
 def _fields_named(fields: list, name: str) -> str | None:
     # Field names and values are deferred messages; compare them in the source language.
     return next(
-        (source_text(field.value) for field in fields if source_text(field.name) == name),
+        (source_text(field.value) for field in fields if source_text(field.label) == name),
         None,
     )
 
