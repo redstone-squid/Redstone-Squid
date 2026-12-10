@@ -7,7 +7,6 @@ They identify content, not which live handler should receive an event.
 IdentityCache memoizes work keyed by the identity of a retained input instead.
 """
 
-import hashlib
 import json
 import sys
 from collections import OrderedDict
@@ -17,6 +16,7 @@ from enum import Enum
 from string.templatelib import Template
 from weakref import WeakKeyDictionary
 
+from squid_ui._fingerprints import digest_parts
 from squid_ui.authoring.semantic import Contextual
 from squid_ui.content.text import Text
 from squid_ui.native import NativeValue
@@ -101,15 +101,7 @@ def planning_fingerprints(
     consume()  # The enclosing sequence in the partition key.
     content = _digest(document, consume, cache).value
     settings = _digest(options, consume, cache).value
-    return _hash_parts(b"sequence", (content,)).hex(), _hash_parts(b"sequence", (content, settings)).hex()
-
-
-def _hash_parts(tag: bytes, parts: Sequence[bytes]) -> bytes:
-    digest = hashlib.blake2s(digest_size=16)
-    for part in (tag, *parts):
-        digest.update(len(part).to_bytes(8, "big"))
-        digest.update(part)
-    return digest.digest()
+    return digest_parts((b"sequence", content)).hex(), digest_parts((b"sequence", content, settings)).hex()
 
 
 @dataclass(frozen=True, slots=True)
@@ -190,7 +182,7 @@ def _digest(value: object, consume: Callable[[], None] | None, cache: Fingerprin
     else:
         tag = b"opaque:" + type(value).__qualname__.encode()
         immutable = False
-    result = _Digest(_hash_parts(tag, parts), weight, immutable)
+    result = _Digest(digest_parts((tag, *parts)), weight, immutable)
     if cache is not None and result.immutable:
         cache.put(original, result, weight=result.weight)
     return result

@@ -3,10 +3,10 @@
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from functools import cached_property
-from hashlib import sha256
 from types import MappingProxyType
 from typing import Any, Literal
 
+from squid_ui._fingerprints import content_fingerprint
 from squid_ui.authoring.adaptations import OptionalContent
 from squid_ui.authoring.presentations import Alternatives, Omission, SemanticRef
 from squid_ui.authoring.semantic import Contextual, FallbackContent, List
@@ -154,11 +154,7 @@ class FamilyLayout:
             contract = self.family.regions[identity].contract
             navigation = None
             if identity in selected:
-                route = (
-                    None
-                    if self.context.mounted
-                    else "composition.page." + sha256("/".join(identity.path).encode()).hexdigest()[:24]
-                )
+                route = None if self.context.mounted else "composition.page." + content_fingerprint(identity.path)[:24]
                 navigation = materialized_navigation(
                     contract.cursor_key or contract.key,
                     PagePosition(page=selected[identity]),

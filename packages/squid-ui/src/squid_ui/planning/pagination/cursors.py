@@ -7,11 +7,11 @@ applies them after delivery succeeds. A controlled pager takes its page from the
 application instead, so the coordinator neither reads nor stores a cursor for it.
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from dataclasses import dataclass, field
-from hashlib import blake2s
 
 from squid_ui import scene
+from squid_ui._fingerprints import content_fingerprint as content_fingerprint
 from squid_ui.errors import LayoutInvariantError
 from squid_ui.interactions.ownership import Controlled
 from squid_ui.layout import Fact, Known
@@ -69,16 +69,6 @@ def recover_anchor(anchor: str | None, previous: tuple[str, ...], available: Map
             if 0 <= index < len(previous) and previous[index] in available:
                 return previous[index]
     return None
-
-
-def content_fingerprint(parts: Sequence[str]) -> str:
-    """Hash the identity of all content owned by a materialized slicer."""
-    digest = blake2s(digest_size=16)
-    for part in parts:
-        encoded = part.encode()
-        digest.update(len(encoded).to_bytes(8, "big"))
-        digest.update(encoded)
-    return digest.hexdigest()
 
 
 @dataclass(slots=True)

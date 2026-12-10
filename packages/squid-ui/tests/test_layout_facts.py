@@ -10,7 +10,7 @@ import squid_ui as sl
 import squid_ui.ext.html as html
 from squid_ui.authoring.semantic import ListItem
 from squid_ui.ext.discord import testing as discord_testing
-from squid_ui.planning import plan
+from squid_ui.planning import CompositionOptions, plan
 from squid_ui.selectors import Match, TreeIndex, select
 
 
@@ -109,3 +109,24 @@ def test_inspecting_a_flat_discord_message_preserves_its_plan() -> None:
     assert inspected.layout.visible.query(select(ListItem).key("item")).count() == 1
     assert inspected.scene == ordinary.scene
     assert inspected.cost == ordinary.cost
+
+
+def test_composed_pager_routes_preserve_authored_key_boundaries() -> None:
+    document = sl.Document(
+        (
+            sl.bullets("One", "Two", key="a/b", group_size=1),
+            sl.section(sl.bullets("Three", "Four", key="b", group_size=1), key="a"),
+        )
+    )
+    result = plan(
+        document,
+        target=discord_testing.target_profile("paths"),
+        composition=CompositionOptions(automatic=True),
+        inspect_layout=True,
+    )
+    assert result.layout is not None
+    flat = result.layout.region(sl.region_ref("a/b")).navigation
+    nested = result.layout.region(sl.region_ref("a", "b")).navigation
+    assert flat is not None and nested is not None
+    assert isinstance(flat.on_next, str) and isinstance(nested.on_next, str)
+    assert flat.on_next != nested.on_next

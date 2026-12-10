@@ -9,9 +9,9 @@ requests into fetches and discards results overtaken by a newer request.
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from enum import StrEnum
-from hashlib import blake2s
 from typing import Protocol
 
+from squid_ui._fingerprints import content_fingerprint
 from squid_ui.chrome import Chrome
 from squid_ui.content.text import TextLike
 
@@ -192,12 +192,7 @@ class LoadedBatch[ItemT]:
 
 def batch_fingerprint[ItemT](items: tuple[ItemT, ...], identity: Callable[[ItemT], str]) -> str:
     """Fingerprint only the identities in one visible batch."""
-    digest = blake2s(digest_size=16)
-    for item in items:
-        encoded = identity(item).encode()
-        digest.update(len(encoded).to_bytes(8, "big"))
-        digest.update(encoded)
-    return digest.hexdigest()
+    return content_fingerprint(map(identity, items))
 
 
 class BatchLoader[ItemT]:
