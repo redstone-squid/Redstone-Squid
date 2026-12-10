@@ -10,7 +10,7 @@ from abc import ABC, abstractmethod
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
-from typing import TYPE_CHECKING, Any, Protocol
+from typing import TYPE_CHECKING, Any, Protocol, Self
 
 from squid_reactivity.transactions import Transaction, TransactionContext
 from squid_ui._placements import placement_scope
@@ -264,17 +264,32 @@ class EntitySelectionEvent[ContextT = object](ActionEvent[ContextT]):
 
 
 @dataclass(frozen=True, slots=True)
-class ChoiceEvent[ContextT = object](ActionEvent[ContextT]):
-    selected: tuple[str, ...] = ()
-    added: tuple[str, ...] = ()
-    removed: tuple[str, ...] = ()
+class _SelectionChange[ValueT, ContextT](ActionEvent[ContextT]):
+    selected: tuple[ValueT, ...] = ()
+    added: tuple[ValueT, ...] = ()
+    removed: tuple[ValueT, ...] = ()
+
+    @classmethod
+    def from_selection(
+        cls, event: ActionEvent[ContextT], previous: tuple[ValueT, ...], selected: tuple[ValueT, ...]
+    ) -> Self:
+        """Report changes in selection order while preserving the original interaction."""
+        return event.recast(
+            cls,
+            selected,
+            tuple(value for value in selected if value not in previous),
+            tuple(value for value in previous if value not in selected),
+        )
 
 
 @dataclass(frozen=True, slots=True)
-class EntityEvent[ContextT = object](ActionEvent[ContextT]):
-    selected: tuple[EntityRef, ...] = ()
-    added: tuple[EntityRef, ...] = ()
-    removed: tuple[EntityRef, ...] = ()
+class ChoiceEvent[ContextT = object](_SelectionChange[str, ContextT]):
+    """A change to the selected option keys."""
+
+
+@dataclass(frozen=True, slots=True)
+class EntityEvent[ContextT = object](_SelectionChange[EntityRef, ContextT]):
+    """A change to the selected entity references."""
 
 
 @dataclass(frozen=True, slots=True)

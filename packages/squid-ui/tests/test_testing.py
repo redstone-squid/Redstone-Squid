@@ -1,6 +1,7 @@
 """Contracts for tree queries, responder doubles, event factories, and import isolation."""
 
 import subprocess
+from typing import override
 
 import pytest
 
@@ -132,6 +133,27 @@ class TestEvents:
         event = st.choice_event("a", "b", added=["b"])
 
         assert (event.selected, event.added, event.removed) == (("a", "b"), ("b",), ())
+
+    async def test_choose_reports_differences_from_the_rendered_selection(self) -> None:
+        received: list[sl.ChoiceEvent] = []
+
+        async def changed(event: sl.ChoiceEvent) -> None:
+            received.append(event)
+
+        class Picker(sl.Component):
+            @override
+            def render(self) -> sl.LayoutNode:
+                return sl.choices(
+                    *(sl.choice(key, key=key) for key in ("a", "b", "c")),
+                    key="letters",
+                    selection=("a", "b"),
+                    maximum=2,
+                    on_change=changed,
+                )
+
+        await st.choose(Picker(), "letters", "c", "a")
+        (event,) = received
+        assert (event.selected, event.added, event.removed) == (("c", "a"), ("c",), ("b",))
 
     def test_a_selection_carries_its_values_and_a_submission_its_mapping(self) -> None:
         assert st.selection_event("a", "b").values == ("a", "b")

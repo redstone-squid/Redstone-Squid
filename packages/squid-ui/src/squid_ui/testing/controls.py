@@ -3,11 +3,9 @@
 from collections.abc import Mapping
 
 from squid_ui.authoring.semantic import Action, Choices, FormTrigger
-from squid_ui.interactions import (
-    ActionResponder,
-)
+from squid_ui.interactions import ActionResponder, ChoiceEvent
 from squid_ui.runtime.definition import AnyComponent
-from squid_ui.testing.events import choice_event, press_event, submit_event
+from squid_ui.testing.events import press_event, selection_event, submit_event
 from squid_ui.testing.tree import Tree, find, render_tree
 
 
@@ -39,7 +37,8 @@ async def choose(
 ) -> None:
     """Directly invoke a picker's change handler with the selected keys, without dispatch."""
     picker = find(render_tree(component), Choices, key=key)
-    await picker.selection.on_change(choice_event(*values, actor=actor, responder=responder))
+    event = selection_event(*values, actor=actor, responder=responder)
+    await picker.selection.on_change(ChoiceEvent.from_selection(event, picker.selection.value, values))
 
 
 async def submit(
