@@ -248,6 +248,27 @@ class TestOperationalInspectorSections:
             assert inspector.section == section
             assert not root.finished
 
+    async def test_inspect_delivered_components(self) -> None:
+        subject = await live_subject()
+        inspector = OperationalInspector(DevToolsRuntime())
+        inspector.section = "roots"
+        inspector.message_root_id = subject.id
+        async with sd.stage(inspector) as ui:
+            for selector, expected in (
+                ("", "Open"),
+                ('Button[label="Open"]', "Open"),
+                ("Button[", "expected an attribute name"),
+                ("Modal", "No matching components."),
+            ):
+                form = await ui.press_for_form("inspect-components")
+                await form.submit({"selector": selector})
+                rendered = str(ui.texts())
+                assert expected.lower() in rendered.lower()
+                assert inspector.component_selector == selector
+            await ui.press("back")
+            assert inspector.message_root_id == subject.id
+            assert inspector.component_selector is None
+
     async def test_switching_tabs_clears_detail_and_confirmation_state(self) -> None:
         inspector = OperationalInspector(DevToolsRuntime())
         inspector.section = "sessions"

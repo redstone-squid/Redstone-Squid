@@ -10,6 +10,7 @@ or network behavior. Import them from ``squid_ui.ext.discord.testing``; the pack
 not re-export testing helpers.
 """
 
+from squid_ui.ext.discord.queries import index_tree, query
 from squid_ui.ext.discord.testing.commands import invoke, invoke_context_menu
 from squid_ui.ext.discord.testing.fixtures import (
     action_row,
@@ -44,7 +45,6 @@ from squid_ui.ext.discord.testing.payloads import (
     payload_problems,
     payload_texts,
 )
-from squid_ui.ext.discord.testing.queries import index_tree, query
 from squid_ui.ext.discord.testing.staging import StagedControl, StagedForm, StagedUI, stage
 
 __all__ = [

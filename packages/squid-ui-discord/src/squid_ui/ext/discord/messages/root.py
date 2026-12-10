@@ -51,7 +51,7 @@ from squid_ui.ext.discord.messages.dispatch import (
     _SubmitDispatch,
 )
 from squid_ui.ext.discord.messages.presenter import _DiscordBinding, _Presenter
-from squid_ui.ext.discord.messages.wiring import _SelectionValues
+from squid_ui.ext.discord.messages.wiring import AnyMountedView, _SelectionValues
 from squid_ui.ext.discord.target_types import ComponentsV2Target, DiscordPy27Adapter, DiscordPyAdapter, DiscordTarget
 from squid_ui.interactions import ActionEvent, ActionMode
 from squid_ui.interactions.forms import FormSpec, SubmitHandler
@@ -418,6 +418,11 @@ class MessageRoot[
         requests and cleanup failures do not change it.
         """
         return self._close_reason
+
+    @property
+    def delivered_views(self) -> tuple[AnyMountedView, ...]:
+        """Native views for the delivered message and its continuations."""
+        return tuple(message.view for message in self._presenter.publication.messages if message.view is not None)
 
     @property
     def plan(self) -> PlanResult | None:

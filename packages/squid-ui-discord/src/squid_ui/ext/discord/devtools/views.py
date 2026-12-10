@@ -48,6 +48,8 @@ from squid_ui.ext.discord.devtools.runtime import (
     DurableRecordInspection,
     OperationalSnapshot,
 )
+from squid_ui.ext.discord.queries import query
+from squid_ui.selectors import SelectorSyntaxError
 
 SESSION_SECONDS = 300
 """Short-lived on purpose: an inspector left open is one more message root in its own list."""
@@ -253,6 +255,7 @@ class OperationalInspector(sl.Component):
     session_id: str | None = sl.state(None)
     revision: int = sl.state(0)
     notice: sl.TextLike | None = sl.state(None)
+    component_selector: str | None = sl.state(None)
     confirming_session: str | None = sl.state(None)
     confirming_action: str | None = sl.state(None)
     selected_records: tuple[str, ...] = sl.state(())
@@ -324,6 +327,8 @@ class OperationalInspector(sl.Component):
         if self.message_root_id is not None:
             message_root = squid_ui.ext.discord.live.find(self.message_root_id)
             if message_root is not None:
+                if self.component_selector is not None:
+                    return self._components(message_root, self.component_selector)
                 detail = self._devtools_runtime.inspect_root(self.message_root_id)
                 histories = (
                     "\n".join(
@@ -345,6 +350,7 @@ class OperationalInspector(sl.Component):
                         title=sl.heading(f"MessageRoot {self.message_root_id}"),
                     ),
                 ]
+                children.append(self._selector_form("Inspect components"))
                 children.extend(
                     (
                         sl.section(sl.code(plan_text(detail.snapshot)), title=sl.heading("Plan")),
@@ -410,6 +416,45 @@ class OperationalInspector(sl.Component):
         if notice is not None:
             nodes.insert(0, sl.status(notice, tone=sl.Tone.WARNING))
         return (*nodes, self._controls(back=True))
+
+    def _selector_form(self, label: str) -> sl.LayoutNode:
+        field = sl.forms.TextField(
+            key="selector",
+            label="Selector (blank for all)",
+            required=False,
+            placeholder="ActionRow > Button",
+            maximum=200,
+        )
+        form = sl.forms.FormSpec("Inspect components", (field,)).with_prefill(
+            {"selector": self.component_selector or ""}
+        )
+        return sl.form_trigger(label, form, key="inspect-components", on_submit=self._inspect_components)
+
+    async def _inspect_components(self, event: sl.SubmitEvent) -> None:
+        self.component_selector = str(event.values.get("selector") or "").strip()
+
+    def _components(self, root: squid_ui.ext.discord.MessageRoot, selector: str) -> Sequence[sl.LayoutNode]:
+        rows: list[str] = []
+        views = root.delivered_views
+        try:
+            for index, view in enumerate(views, 1):
+                for match in query(view, selector or "*").all():
+                    node = match.node
+                    label = getattr(node, "label", None) or getattr(node, "content", None) or ""
+                    rows.append(f"{index} · {match.path} · {type(node).__name__} {str(label)[:72]}".rstrip())
+        except SelectorSyntaxError as error:
+            body = sl.paragraph(str(error))
+        else:
+            body = (
+                sl.bullets(*rows, key="matches", page_size=6)
+                if rows
+                else sl.paragraph("No matching components." if views else "No delivered view.")
+            )
+        return (
+            sl.section(body, title=sl.heading(f"Components · {selector or 'all'}")),
+            self._selector_form("Change selector"),
+            self._controls(back=True),
+        )
 
     def _sessions(self, snapshot: OperationalSnapshot) -> Sequence[sl.LayoutNode]:
         if self.session_id is not None:
@@ -694,6 +739,7 @@ class OperationalInspector(sl.Component):
         return sl.actions(*controls, key="controls", overflow="menu")
 
     async def _select_section(self, event: sl.ChoiceEvent) -> None:
+        self.component_selector = None
         self.section = event.selected[0]
         self.message_root_id = None
         self.session_id = None
@@ -702,6 +748,7 @@ class OperationalInspector(sl.Component):
         self.confirming_action = None
 
     async def _open_root(self, event: sl.ChoiceEvent) -> None:
+        self.component_selector = None
         self.message_root_id = event.selected[0]
 
     async def _open_session(self, event: sl.ChoiceEvent) -> None:
@@ -818,6 +865,9 @@ class OperationalInspector(sl.Component):
         self._run_operation(event, purge, name="Purge")
 
     async def _back(self, event: sl.ActionEvent) -> None:
+        if self.component_selector is not None:
+            self.component_selector = None
+            return
         self.message_root_id = None
         self.session_id = None
         self.confirming_session = None
