@@ -18,6 +18,7 @@ from sqlalchemy import (
     Identity,
     Index,
     Integer,
+    SmallInteger,
     Text,
     UniqueConstraint,
     func,
@@ -277,6 +278,7 @@ class BuildImageMirror(Base, kw_only=True):
     thumbnail_content: Mapped[bytes | None]
     medium_url: Mapped[str | None] = mapped_column(Text)
     medium_content: Mapped[bytes | None]
+    preview_version: Mapped[int] = mapped_column(SmallInteger, server_default=text("0"))
 
 
 class ImageMirrorHostCooldown(Base, kw_only=True):
@@ -302,3 +304,4 @@ class RetainedMediaPreview(Base, kw_only=True):
     retry_at: Mapped[Instant] = mapped_column(InstantUTC())
     square_content: Mapped[bytes | None]
     medium_content: Mapped[bytes | None]
+    preview_version: Mapped[int] = mapped_column(SmallInteger, server_default=text("0"))

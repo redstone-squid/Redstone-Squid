@@ -21,6 +21,9 @@ from squid.core.media.domain import MediaKind
 from squid.core.media.errors import InvalidMediaError, MediaLimitExceededError, MediaProcessingError
 from squid.core.unit_of_work import UnitOfWork, UnitOfWorkFactory
 
+PREVIEW_VERSION = 1
+"""The preview encoding in use. Raising it regenerates every stored preview, keeping the old ones until then."""
+
 DISCORD_IMAGE_PROXIES = {"images-ext-1.discordapp.net", "images-ext-2.discordapp.net"}
 
 logger = logging.getLogger(__name__)

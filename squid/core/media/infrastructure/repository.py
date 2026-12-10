@@ -12,7 +12,7 @@ from sqlalchemy.orm import with_expression
 from whenever import Instant
 
 from squid.core.builds.domain import BuildStatus
-from squid.core.media.application.image_mirrors import RetainedPreviewClaim
+from squid.core.media.application.image_mirrors import PREVIEW_VERSION, RetainedPreviewClaim
 from squid.core.media.application.jobs import (
     MEDIA_ARTIFACT_PUBLICATION_LEASE,
     ArtifactCleanupClaim,
@@ -140,7 +140,8 @@ class PostgresMediaJobRepository(MediaJobRepository):
                         SELECT a.id FROM media_artifacts a
                         LEFT JOIN retained_media_previews p ON p.artifact_id = a.id
                         WHERE a.role = 'output' AND a.content_type IN :content_types
-                            AND p.medium_content IS NULL AND coalesce(p.attempts, 0) < 3
+                            AND (p.medium_content IS NULL OR p.preview_version < :version)
+                            AND coalesce(p.attempts, 0) < 3
                             AND (p.retry_at IS NULL OR p.retry_at <= now())
                     ), claim AS (
                         INSERT INTO retained_media_previews (artifact_id, attempts, retry_at)
@@ -152,7 +153,8 @@ class PostgresMediaJobRepository(MediaJobRepository):
                         ON CONFLICT (artifact_id) DO UPDATE SET
                             attempts = retained_media_previews.attempts + 1,
                             retry_at = now() + interval '10 minutes'
-                        WHERE retained_media_previews.medium_content IS NULL
+                        WHERE (retained_media_previews.medium_content IS NULL
+                                OR retained_media_previews.preview_version < :version)
                             AND retained_media_previews.attempts < 3
                             AND retained_media_previews.retry_at <= now()
                         RETURNING artifact_id, attempts
@@ -163,7 +165,7 @@ class PostgresMediaJobRepository(MediaJobRepository):
                     FROM claim JOIN media_artifacts a ON a.id = claim.artifact_id
                     LEFT JOIN media_artifacts t ON t.upload_id = a.upload_id AND t.role = 'video_thumbnail'
                 """).bindparams(bindparam("content_types", expanding=True)),
-                {"content_types": sorted(IMAGE_CONTENT_TYPES | VIDEO_CONTENT_TYPES)},
+                {"content_types": sorted(IMAGE_CONTENT_TYPES | VIDEO_CONTENT_TYPES), "version": PREVIEW_VERSION},
             )
         ).one_or_none()
         return RetainedPreviewClaim(*row) if row is not None else None
@@ -171,10 +173,17 @@ class PostgresMediaJobRepository(MediaJobRepository):
     async def store_retained_previews(self, claim: RetainedPreviewClaim, square: bytes, medium: bytes) -> None:
         await self._active_session().execute(
             text("""
-                UPDATE retained_media_previews SET square_content = :square, medium_content = :medium
+                UPDATE retained_media_previews
+                SET square_content = :square, medium_content = :medium, preview_version = :version
                 WHERE artifact_id = :id AND attempts = :attempts
             """),
-            {"id": claim.artifact_id, "attempts": claim.attempts, "square": square, "medium": medium},
+            {
+                "id": claim.artifact_id,
+                "attempts": claim.attempts,
+                "square": square,
+                "medium": medium,
+                "version": PREVIEW_VERSION,
+            },
         )
 
     async def stage_source(self, upload: MediaUploadMetadata) -> None:

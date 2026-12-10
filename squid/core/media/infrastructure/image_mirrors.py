@@ -17,6 +17,7 @@ from yarl import URL
 
 from squid.core.media.application.image_mirrors import (
     DISCORD_IMAGE_PROXIES,
+    PREVIEW_VERSION,
     ImageHostRateLimited,
     ImageMirrorDeferred,
     ImageMirrorUnitOfWork,
@@ -302,17 +303,19 @@ class PostgresImageMirrorRepository:
             LEFT JOIN build_image_mirrors m ON m.build_id = l.build_id AND m.url = l.url
             WHERE b.submission_status = 1 AND l.media_type IN ('image', 'render')
                 AND (l.url LIKE 'https://%' OR m.content IS NOT NULL)
-                AND m.medium_content IS NULL AND coalesce(m.thumbnail_attempts, 0) < 3
+                AND (m.medium_content IS NULL OR m.preview_version < :version)
+                AND coalesce(m.thumbnail_attempts, 0) < 3
                 AND (m.thumbnail_retry_at IS NULL OR m.thumbnail_retry_at <= now())
             ORDER BY l.build_id DESC, l.media_type DESC, l.url LIMIT 1
             ON CONFLICT (build_id, url) DO UPDATE SET
                 thumbnail_attempts = build_image_mirrors.thumbnail_attempts + 1,
                 thumbnail_retry_at = now() + interval '10 minutes'
-            WHERE build_image_mirrors.medium_content IS NULL
+            WHERE (build_image_mirrors.medium_content IS NULL OR build_image_mirrors.preview_version < :version)
                 AND build_image_mirrors.thumbnail_attempts < 3
                 AND (build_image_mirrors.thumbnail_retry_at IS NULL OR build_image_mirrors.thumbnail_retry_at <= now())
             RETURNING id, build_id, url, thumbnail_attempts, content
-        """)
+        """),
+                {"version": PREVIEW_VERSION},
             )
         ).first()
         return (
@@ -323,7 +326,7 @@ class PostgresImageMirrorRepository:
         await self._active_session().execute(
             text("""
             UPDATE build_image_mirrors SET thumbnail_content = :square, thumbnail_url = :base_url,
-                medium_content = :medium, medium_url = :medium_url
+                medium_content = :medium, medium_url = :medium_url, preview_version = :version
             WHERE id = :id AND thumbnail_attempts = :attempts
         """),
             {
@@ -331,6 +334,7 @@ class PostgresImageMirrorRepository:
                 "medium": medium,
                 "base_url": base_url,
                 "medium_url": base_url + "?size=medium",
+                "version": PREVIEW_VERSION,
                 "id": claim.id,
                 "attempts": claim.attempts,
             },
