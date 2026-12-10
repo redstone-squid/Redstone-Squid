@@ -23,10 +23,10 @@ from squid.core.records.application.doors.region_publications import (
     PointPublication,
 )
 from squid.core.records.application.history import DoorHolderHistory
-from squid.core.records.application.ports import RecordUnitOfWork
+from squid.core.records.application.ports import DoorCandidateReader, RecordVersionReader
 from squid.core.records.domain import BuildKind, RecordCriterion, RecordFact, RecordVersionShortcut
 from squid.core.records.domain.door_evidence import LiveDoorRecord
-from squid.core.unit_of_work import UnitOfWorkFactory
+from squid.core.unit_of_work import ReadUnitOfWork, UnitOfWorkFactory
 
 
 class DoorPointQuery(DoorRecordQuery):
@@ -88,7 +88,13 @@ class DoorPointResult:
         return cls(evaluation, status, DoorHolderHistory.reconstruct(evaluation), unresolved, missing)
 
 
-class DoorQueryUnitOfWork(RecordUnitOfWork, Protocol):
+class DoorQueryUnitOfWork(ReadUnitOfWork, Protocol):
+    @property
+    def record_settings(self) -> RecordVersionReader: ...
+
+    @property
+    def record_candidates(self) -> DoorCandidateReader: ...
+
     @property
     def record_regions(self) -> DoorRegionReader: ...
 

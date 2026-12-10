@@ -62,7 +62,7 @@ class _Proof:
         )
 
 
-class PostgresDoorRecordRegions:
+class PostgresDoorRegionReader:
     def __init__(self, active_session: Callable[[], AsyncSession]) -> None:
         self._active_session = active_session
 
@@ -73,6 +73,74 @@ class PostgresDoorRecordRegions:
         )
         return tuple(DoorRecordQuery.model_validate(row) for row in rows)
 
+    @staticmethod
+    def _listing() -> Select[
+        DoorRegionQuery, DoorRegionAttemptRow, ComputationRun, DoorRegionAttemptRow, ComputationRun
+    ]:
+        latest = aliased(DoorRegionAttemptRow)
+        publication = aliased(DoorRegionAttemptRow)
+        latest_run = aliased(ComputationRun)
+        published_run = aliased(ComputationRun)
+        return (
+            select(DoorRegionQuery, latest, latest_run, publication, published_run)
+            .select_from(DoorRegionQuery)
+            .join(
+                latest,
+                and_(
+                    latest.query_id == DoorRegionQuery.id,
+                    latest.run_id == DoorRegionQuery.latest_run_id,
+                ),
+            )
+            .join(latest_run, latest_run.id == latest.run_id)
+            .outerjoin(
+                publication,
+                and_(
+                    publication.query_id == DoorRegionQuery.id,
+                    publication.run_id == DoorRegionQuery.published_run_id,
+                ),
+            )
+            .outerjoin(published_run, published_run.id == publication.run_id)
+        )
+
+    async def current(self, query: DoorRecordQuery) -> DoorRegionPublication | None:
+        rows = await self._active_session().execute(self._listing().where(DoorRegionQuery.identity_key == query.key))
+        row = rows.one_or_none()
+        return None if row is None else _publication(*row)
+
+    async def history(self, query: DoorRecordQuery, opening: tuple[int, int, int]) -> tuple[PointPublication, ...]:
+        rows = await self._active_session().stream(
+            select(DoorRegionAttemptRow, ComputationRun)
+            .join(ComputationRun, ComputationRun.id == DoorRegionAttemptRow.run_id)
+            .join(DoorRegionQuery, DoorRegionQuery.id == DoorRegionAttemptRow.query_id)
+            .where(DoorRegionQuery.identity_key == query.key, DoorRegionAttemptRow.published)
+            .order_by(DoorRegionAttemptRow.run_id)
+        )
+        history: list[PointPublication] = []
+        previous = None
+        async for attempt, run in rows:
+            region = None if attempt.result is None else DoorRegionResult.model_validate(attempt.result).at(opening)
+            resolution = region.resolution if region is not None else RecordResolution()
+            configurations = region.configurations if region is not None else ()
+            state = (attempt.retired, attempt.version_id, resolution, configurations)
+            if state != previous:
+                history.append(
+                    PointPublication(
+                        attempt.checked_at.to_stdlib(),
+                        run.id,
+                        run.rules_revision_id,
+                        attempt.version_id,
+                        resolution.holder_ids,
+                        resolution.tied_ids,
+                        resolution.gaps,
+                        configurations,
+                        attempt.retired,
+                    )
+                )
+                previous = state
+        return tuple(history)
+
+
+class PostgresDoorRegionPublisher(PostgresDoorRegionReader):
     async def publish(
         self,
         run: ComputationRun,
@@ -165,72 +233,6 @@ class PostgresDoorRecordRegions:
             )
         session.add_all(attempts)
         await session.flush()
-
-    @staticmethod
-    def _listing() -> Select[
-        DoorRegionQuery, DoorRegionAttemptRow, ComputationRun, DoorRegionAttemptRow, ComputationRun
-    ]:
-        latest = aliased(DoorRegionAttemptRow)
-        publication = aliased(DoorRegionAttemptRow)
-        latest_run = aliased(ComputationRun)
-        published_run = aliased(ComputationRun)
-        return (
-            select(DoorRegionQuery, latest, latest_run, publication, published_run)
-            .select_from(DoorRegionQuery)
-            .join(
-                latest,
-                and_(
-                    latest.query_id == DoorRegionQuery.id,
-                    latest.run_id == DoorRegionQuery.latest_run_id,
-                ),
-            )
-            .join(latest_run, latest_run.id == latest.run_id)
-            .outerjoin(
-                publication,
-                and_(
-                    publication.query_id == DoorRegionQuery.id,
-                    publication.run_id == DoorRegionQuery.published_run_id,
-                ),
-            )
-            .outerjoin(published_run, published_run.id == publication.run_id)
-        )
-
-    async def current(self, query: DoorRecordQuery) -> DoorRegionPublication | None:
-        rows = await self._active_session().execute(self._listing().where(DoorRegionQuery.identity_key == query.key))
-        row = rows.one_or_none()
-        return None if row is None else _publication(*row)
-
-    async def history(self, query: DoorRecordQuery, opening: tuple[int, int, int]) -> tuple[PointPublication, ...]:
-        rows = await self._active_session().stream(
-            select(DoorRegionAttemptRow, ComputationRun)
-            .join(ComputationRun, ComputationRun.id == DoorRegionAttemptRow.run_id)
-            .join(DoorRegionQuery, DoorRegionQuery.id == DoorRegionAttemptRow.query_id)
-            .where(DoorRegionQuery.identity_key == query.key, DoorRegionAttemptRow.published)
-            .order_by(DoorRegionAttemptRow.run_id)
-        )
-        history: list[PointPublication] = []
-        previous = None
-        async for attempt, run in rows:
-            region = None if attempt.result is None else DoorRegionResult.model_validate(attempt.result).at(opening)
-            resolution = region.resolution if region is not None else RecordResolution()
-            configurations = region.configurations if region is not None else ()
-            state = (attempt.retired, attempt.version_id, resolution, configurations)
-            if state != previous:
-                history.append(
-                    PointPublication(
-                        attempt.checked_at.to_stdlib(),
-                        run.id,
-                        run.rules_revision_id,
-                        attempt.version_id,
-                        resolution.holder_ids,
-                        resolution.tied_ids,
-                        resolution.gaps,
-                        configurations,
-                        attempt.retired,
-                    )
-                )
-                previous = state
-        return tuple(history)
 
 
 def _publication(

@@ -24,7 +24,7 @@ from squid.core.records.domain.events import RecordChangeKind, RecordRunPublishe
 from squid.core.records.domain.frontier import FrontierResolution
 from squid.core.records.domain.models import RecomputeTarget
 from squid.core.records.infrastructure.categories import category_ids
-from squid.core.records.infrastructure.doors.region_publications import PostgresDoorRecordRegions
+from squid.core.records.infrastructure.doors.region_publications import PostgresDoorRegionPublisher
 from squid.core.records.infrastructure.queue import PostgresRecordQueue
 from squid.core.records.infrastructure.reads import release_ids
 from squid.core.records.infrastructure.release_timelines import replace_release_timelines
@@ -84,7 +84,10 @@ class PostgresRecordPublication:
     """Stage a computed batch's titles, standings and memberships in the caller's transaction."""
 
     def __init__(
-        self, active_session: Callable[[], AsyncSession], queue: PostgresRecordQueue, regions: PostgresDoorRecordRegions
+        self,
+        active_session: Callable[[], AsyncSession],
+        queue: PostgresRecordQueue,
+        regions: PostgresDoorRegionPublisher,
     ) -> None:
         self._active_session = active_session
         self._queue = queue

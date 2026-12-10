@@ -70,21 +70,7 @@ class StoredRecord:
     frontier: FrontierResolution | None = None
 
 
-class RecordCandidateRepository(Protocol):
-    """Load approved builds eligible to become computation candidates."""
-
-    async def begin_computation(self) -> None:
-        """Pin a consistent read/write snapshot; call first in a fresh unit of work."""
-        ...
-
-    async def bedrock_version_ids(self) -> frozenset[int]: ...
-
-    async def list_confirmed(self, kind: BuildKind) -> Sequence[CandidateBuild]: ...
-
-    async def get(self, build_id: int) -> CandidateBuild | None:
-        """The build as a candidate, or None unless it is a door or extender that competes."""
-        ...
-
+class DoorCandidateReader(Protocol):
     async def list_for_door_widths(
         self,
         height: int,
@@ -104,6 +90,22 @@ class RecordCandidateRepository(Protocol):
         ...
 
 
+class RecordCandidateRepository(DoorCandidateReader, Protocol):
+    """Load approved builds eligible to become computation candidates."""
+
+    async def begin_computation(self) -> None:
+        """Pin a consistent read/write snapshot; call first in a fresh unit of work."""
+        ...
+
+    async def bedrock_version_ids(self) -> frozenset[int]: ...
+
+    async def list_confirmed(self, kind: BuildKind) -> Sequence[CandidateBuild]: ...
+
+    async def get(self, build_id: int) -> CandidateBuild | None:
+        """The build as a candidate, or None unless it is a door or extender that competes."""
+        ...
+
+
 class PublicBuildSummaryReader(Protocol):
     """Load only build fields approved for public record details."""
 
@@ -116,14 +118,16 @@ class RecordBuildReader(PublicBuildSummaryReader, Protocol):
     async def get_public_mentions(self, build_ids: Sequence[int]) -> Sequence[PublicBuildMention]: ...
 
 
-class RecordSettingsRepository(Protocol):
+class RecordVersionReader(Protocol):
+    async def active_current_version_id(self, edition: Edition = "Java") -> int | None: ...
+
+
+class RecordSettingsRepository(RecordVersionReader, Protocol):
     """The active rules revision and release aliases."""
 
     async def active_rules_revision_id(self) -> int: ...
 
     async def set_version_alias(self, edition: Edition, name: str, version_id: int) -> RecordReleaseAlias: ...
-
-    async def active_current_version_id(self, edition: Edition = "Java") -> int | None: ...
 
     async def refresh_current_version(self) -> None: ...
 
