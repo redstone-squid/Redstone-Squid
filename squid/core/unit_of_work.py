@@ -20,7 +20,17 @@ class EventFact(Protocol):
     def payload(self) -> dict[str, object]: ...
 
 
-class UnitOfWork(Protocol):
+class ReadUnitOfWork(Protocol):
+    """Read through repositories bound to one transaction."""
+
+    async def __aenter__(self) -> Self: ...
+
+    async def __aexit__(
+        self, exc_type: type[BaseException] | None, exc: BaseException | None, traceback: TracebackType | None
+    ) -> None: ...
+
+
+class UnitOfWork(ReadUnitOfWork, Protocol):
     """Group repository changes in a transaction that the caller must commit.
 
     Enter the scope with `async with` and use it from one task. Call `commit()`
@@ -28,12 +38,6 @@ class UnitOfWork(Protocol):
     the scope no longer accepts repository calls, even before the context exits.
     Loaded entities detach when the scope closes, so later edits are not saved.
     """
-
-    async def __aenter__(self) -> Self: ...
-
-    async def __aexit__(
-        self, exc_type: type[BaseException] | None, exc: BaseException | None, traceback: TracebackType | None
-    ) -> None: ...
 
     async def emit(self, event: EventFact) -> None: ...
 
@@ -51,4 +55,4 @@ class AttributedUnitOfWork(UnitOfWork, Protocol):
     def context(self) -> ActingContext: ...
 
 
-type UnitOfWorkFactory[UowT: UnitOfWork] = Callable[[], UowT]
+type UnitOfWorkFactory[UowT: ReadUnitOfWork] = Callable[[], UowT]
