@@ -25,8 +25,6 @@ def routers[ClientT: discord.Client](client: ClientT) -> tuple[Router[ClientT], 
 
 def install(router: Router[Any], client: discord.Client) -> None:
     """Freeze route structure and install one dynamic dispatcher per router and client."""
-    for group in router._groups:
-        group._freeze()
     installed = _INSTALLED.setdefault(client, [])
     if router in installed:
         return
@@ -35,9 +33,18 @@ def install(router: Router[Any], client: discord.Client) -> None:
         if collision is not None:
             message = f"client already has a router this one collides with: {collision}"
             raise ValueError(message)
-    router._registered = True
-    installed.append(router)
+    groups = router._all_groups()
+    for group in groups:
+        group._validate_handlers()
     client.add_dynamic_items(_dispatch_item(router))
+
+    installed.append(router)
+    router._registered = True
+    router._middleware.frozen = True
+    for group in groups:
+        group._frozen = True
+        for ancestor in group._lineage():
+            ancestor._middleware.frozen = True
 
 
 def _dispatch_item(router: Router[Any]) -> type[discord.ui.DynamicItem[discord.ui.Item[Any]]]:

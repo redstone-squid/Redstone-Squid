@@ -828,6 +828,31 @@ class TestMiddleware:
             f"{__name__}.TestMiddleware.test_descriptions_include_effective_middleware_provenance.<locals>.GroupPolicy",
         )
 
+    async def test_middleware_follows_its_group_when_prefixes_coincide(self) -> None:
+        seen: list[str] = []
+
+        class Guard(squid_ui.ext.discord.routing.Middleware[discord.Client]):
+            @override
+            async def dispatch(self, request, proceed) -> None:
+                seen.append("guard")
+
+        async def handler(interaction) -> None:
+            seen.append("handler")
+
+        first = squid_ui.ext.discord.routing.RouteGroup[discord.Client]("feature")
+        second = squid_ui.ext.discord.routing.RouteGroup[discord.Client]("feature")
+        first.add(first.define("public"), handler)
+        handle = second.add(second.define("restricted"), handler)
+        second.add_middleware(Guard())
+        router = Router[discord.Client]()
+        router.include(first)
+        router.include(second)
+        router.register(_FakeClient())  # type: ignore[arg-type]
+
+        await router.dispatch(interaction_harness(), handle.id())
+        assert seen == ["guard"]
+        assert router.describe()[1].middleware == (f"{__name__}.{Guard.__qualname__}",)
+
     def test_middleware_freezes_at_registration(self) -> None:
         class Policy(squid_ui.ext.discord.routing.Middleware[discord.Client]):
             @override
@@ -841,7 +866,7 @@ class TestMiddleware:
         router = Router(namespace=root, on_gone=_noop)
         router.register(_FakeClient())  # type: ignore[arg-type]
 
-        with pytest.raises(RuntimeError, match=r"before Router\.register"):
+        with pytest.raises(RuntimeError, match="before registration"):
             router.add_middleware(Policy())
         with pytest.raises(RuntimeError, match="before registration"):
             polls.add_middleware(Policy())
@@ -1261,6 +1286,29 @@ class TestClientRegistration:
         second.register(client)  # type: ignore[arg-type]
 
         assert squid_ui.ext.discord.routing.routers(client) == (first, second)  # type: ignore[arg-type]
+
+    def test_registration_can_be_retried_after_client_failure(self) -> None:
+        class RetryClient(_FakeClient):
+            fail = True
+
+            @override
+            def add_dynamic_items(self, *items: type) -> None:
+                if self.fail:
+                    self.fail = False
+                    raise RuntimeError("installation unavailable")
+                super().add_dynamic_items(*items)
+
+        client = RetryClient()
+        group = squid_ui.ext.discord.routing.RouteGroup[discord.Client]("feature")
+        group.add(group.define("first"), _noop)
+        router = Router[discord.Client]()
+        router.include(group)
+        with pytest.raises(RuntimeError, match="installation unavailable"):
+            router.register(client)  # type: ignore[arg-type]
+        assert not squid_ui.ext.discord.routing.routers(client)  # type: ignore[arg-type]
+        group.add(group.define("second"), _noop)
+        router.register(client)  # type: ignore[arg-type]
+        assert len(client.items) == 1
 
     def test_registering_the_same_pair_again_is_a_no_op(self) -> None:
         client = _FakeClient()

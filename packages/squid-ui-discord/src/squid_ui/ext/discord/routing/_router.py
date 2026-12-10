@@ -27,6 +27,7 @@ from ._contracts import (
     RouteLike,
     RouteRequest,
     _accepted,
+    _MiddlewareStack,
     _Registration,
 )
 from ._dispatch import execute
@@ -68,8 +69,7 @@ class Router[BotT: discord.Client]:
             raise ValueError(message)
         self._routes: list[RouteHandle[...]] = []
         self._groups: list[RouteGroup[BotT]] = []
-        self._middleware: list[Middleware[BotT]] = []
-        self._middleware_keys: dict[str, int] = {}
+        self._middleware = _MiddlewareStack[BotT]()
         self._registered = False
         self._tables: dict[RouteComponent, RouteTable[RouteHandle[...]]] = {}
         self.namespace = namespace_value
@@ -96,7 +96,7 @@ class Router[BotT: discord.Client]:
                 group_prefix=registration.group_prefix,
                 middleware=tuple(
                     f"{type(middleware).__module__}.{type(middleware).__qualname__}"
-                    for middleware in self._middleware_for(registration.group_prefix)
+                    for middleware in self._middleware_for(registration.group)
                 ),
             )
             for registration in self._registrations()
@@ -131,17 +131,7 @@ class Router[BotT: discord.Client]:
         keys must be installed before registration. Without a key, repeated instances
         are ignored by object identity.
         """
-        if key is not None and key in self._middleware_keys:
-            self._middleware[self._middleware_keys[key]] = middleware
-            return
-        if key is None and any(existing is middleware for existing in self._middleware):
-            return
-        if self._registered:
-            message = "router middleware must be added before Router.register(client)"
-            raise RuntimeError(message)
-        if key is not None:
-            self._middleware_keys[key] = len(self._middleware)
-        self._middleware.append(middleware)
+        self._middleware.add(middleware, key)
 
     def _validate_group(self, group: RouteGroup[Any]) -> None:
         """Validate a child added below an already-included group."""
@@ -186,11 +176,10 @@ class Router[BotT: discord.Client]:
                     seen.append(group)
         return tuple(seen)
 
-    def _middleware_for(self, group_prefix: str | None) -> tuple[Middleware[BotT], ...]:
+    def _middleware_for(self, group: RouteGroup[BotT] | None) -> tuple[Middleware[BotT], ...]:
         """Router middleware followed by the matched group's inherited middleware."""
-        if group_prefix is None:
+        if group is None:
             return tuple(self._middleware)
-        group = next(group for group in self._all_groups() if group.prefix == group_prefix)
         return (*self._middleware, *(middleware for member in group._lineage() for middleware in member._middleware))
 
     def route[**P](
@@ -431,7 +420,7 @@ class Router[BotT: discord.Client]:
         await execute(
             request,
             operation,
-            self._middleware_for(request.group_prefix),
+            self._middleware_for(None if registration is None else registration.group),
             source=source,
             profiler=self.profiler,
             on_error=self.on_error,

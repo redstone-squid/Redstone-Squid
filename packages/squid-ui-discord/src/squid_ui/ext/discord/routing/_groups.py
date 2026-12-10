@@ -7,7 +7,16 @@ from typing import TYPE_CHECKING, Any, Concatenate
 import discord
 from squid_ui.routing import Route
 
-from ._contracts import Middleware, RouteComponent, RouteHandle, RouteHandler, RouteLike, _accepted, _Registration
+from ._contracts import (
+    Middleware,
+    RouteComponent,
+    RouteHandle,
+    RouteHandler,
+    RouteLike,
+    _accepted,
+    _MiddlewareStack,
+    _Registration,
+)
 
 if TYPE_CHECKING:
     from ._router import Router
@@ -31,8 +40,7 @@ class RouteGroup[BotT: discord.Client]:
         self._children: list[RouteGroup[BotT]] = []
         self._definitions: list[Route] = []
         self._routes: list[RouteHandle[...]] = []
-        self._middleware: list[Middleware[BotT]] = []
-        self._middleware_keys: dict[str, int] = {}
+        self._middleware = _MiddlewareStack[BotT]()
         self._routers: weakref.WeakSet[Router[Any]] = weakref.WeakSet()
         self._frozen = False
 
@@ -139,7 +147,7 @@ class RouteGroup[BotT: discord.Client]:
             raise ValueError(message)
         if isinstance(handler, RouteHandle):
             handler = handler._registration.handler
-        registration = _Registration(route, handler, component, _accepted(route, handler, component), self.prefix)
+        registration = _Registration(route, handler, component, _accepted(route, handler, component), self)
         for handle in self._routes:
             existing = handle._registration
             if existing.component is component and existing.route == route:
@@ -159,28 +167,15 @@ class RouteGroup[BotT: discord.Client]:
         keys must be installed before registration. Without a key, repeated instances
         are ignored by object identity.
         """
-        if key is not None and key in self._middleware_keys:
-            self._middleware[self._middleware_keys[key]] = middleware
-            return
-        if key is None and any(existing is middleware for existing in self._middleware):
-            return
-        if self._frozen:
-            message = f"middleware for route group {self.prefix!r} must be added before registration"
-            raise RuntimeError(message)
-        if key is not None:
-            self._middleware_keys[key] = len(self._middleware)
-        self._middleware.append(middleware)
+        self._middleware.add(middleware, key)
 
-    def _freeze(self) -> None:
+    def _validate_handlers(self) -> None:
         missing = [
             route.format for route in self._definitions if not any(handle.route == route for handle in self._routes)
         ]
         if missing:
             message = f"route group {self.prefix!r} has identities without handlers: {missing}"
             raise RuntimeError(message)
-        self._frozen = True
-        for child in self._children:
-            child._freeze()
 
     def _walk(self) -> tuple[RouteGroup[BotT], ...]:
         """This group and every descendant in definition order."""
