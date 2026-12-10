@@ -18,6 +18,7 @@ from squid_ui.routing import Route, RouteTable
 
 from ._client import install
 from ._contracts import (
+    _MOUNT_NAMESPACE,
     GoneHook,
     Middleware,
     RouteComponent,
@@ -29,6 +30,7 @@ from ._contracts import (
     _accepted,
     _MiddlewareStack,
     _Registration,
+    _validate_route_namespace,
 )
 from ._dispatch import execute
 from ._groups import RouteGroup
@@ -60,6 +62,9 @@ class Router[BotT: discord.Client]:
             namespace_value = namespace_group.prefix
         if namespace_value is not None and (not namespace_value or ":" in namespace_value):
             message = "a router namespace must be one non-empty route segment"
+            raise ValueError(message)
+        if namespace_value == _MOUNT_NAMESPACE:
+            message = f"a router cannot claim the reserved mount namespace '{_MOUNT_NAMESPACE}:'"
             raise ValueError(message)
         if namespace_value is not None and on_gone is None:
             message = "a namespaced router needs an on_gone hook for retired controls"
@@ -238,9 +243,7 @@ class Router[BotT: discord.Client]:
         reaches, because an ambiguous table never registers in the first place.
         """
         route = Route(route) if isinstance(route, str) else route
-        if route.accepts_first_segment("ctl"):
-            message = f"route {route.format!r} enters the reserved mount namespace 'ctl:'"
-            raise ValueError(message)
+        _validate_route_namespace(route)
         if self.namespace is not None and (not route.canonical_starts_with(self.namespace) or len(route.segments) == 1):
             message = f"route {route.format!r} must live under the reserved namespace {self.namespace!r}"
             raise ValueError(message)

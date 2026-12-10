@@ -297,6 +297,20 @@ class TestRouter:
         with pytest.raises(ValueError, match="mount namespace"):
             Router().add(sl.routing.Route("new:{value}", aliases=("ctl:{value}",)), _noop)
 
+    @pytest.mark.parametrize(
+        ("prefix", "aliases"),
+        [("ctl", ()), ("app", ("ctl:{value}",)), ("app", ("{value}:fixed",))],
+    )
+    def test_group_definitions_cannot_enter_the_mount_namespace(self, prefix: str, aliases: tuple[str, ...]) -> None:
+        group = squid_ui.ext.discord.routing.RouteGroup(prefix)
+        with pytest.raises(ValueError, match="mount namespace"):
+            group.define("open:{value}", aliases=aliases)
+
+    @pytest.mark.parametrize("namespace", ["ctl", squid_ui.ext.discord.routing.RouteGroup("ctl")])
+    def test_retired_control_fallback_cannot_claim_the_mount_namespace(self, namespace) -> None:
+        with pytest.raises(ValueError, match="mount namespace"):
+            Router(namespace=namespace, on_gone=_noop)
+
     async def test_a_failing_handler_reaches_the_error_hook(self) -> None:
         seen: list[str] = []
 

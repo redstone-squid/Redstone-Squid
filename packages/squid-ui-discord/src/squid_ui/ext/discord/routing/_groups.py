@@ -16,6 +16,7 @@ from ._contracts import (
     _accepted,
     _MiddlewareStack,
     _Registration,
+    _validate_route_namespace,
 )
 
 if TYPE_CHECKING:
@@ -69,6 +70,7 @@ class RouteGroup[BotT: discord.Client]:
         Changing aliases or defining an overlapping route still fails.
         """
         route = Route(f"{self.prefix}:{format}", aliases=aliases)
+        _validate_route_namespace(route)
         for existing in self._definitions:
             if existing.format == route.format:
                 if existing.aliases != route.aliases:

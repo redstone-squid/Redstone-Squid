@@ -29,6 +29,15 @@ type RouteProceed = Callable[[], Awaitable[None]]
 """Proceed through the remaining middleware to the already-resolved handler."""
 
 
+_MOUNT_NAMESPACE = "ctl"
+
+
+def _validate_route_namespace(route: Route) -> None:
+    if route.accepts_first_segment(_MOUNT_NAMESPACE):
+        message = f"route {route.format!r} enters the reserved mount namespace '{_MOUNT_NAMESPACE}:'"
+        raise ValueError(message)
+
+
 class RouteComponent(StrEnum):
     """The Discord component type playing the role of an HTTP method."""
 
