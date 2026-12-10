@@ -153,7 +153,7 @@ minecraft-page-title = Link a Minecraft player
 trial-title = Draft workflow
 trial-disclaimer = Fixture only: uploads and server responses are simulated locally. No data leaves this page. The title Reserved triggers server validation.
 trial-details = Build details
-trial-category = Category
+trial-category = Build kind
 trial-door = Piston door
 trial-utility = Utility
 trial-width = Opening width
@@ -196,13 +196,13 @@ offline-title = You are offline
 offline-body = This page needs a connection. Reconnect and try again.
 
 records-empty = No records have been published yet.
-records-category = Category
-door-opening-label = Opening
+records-category = Record category
+door-opening-label = Door size
 door-opening-placeholder = 3x3, 3-5x4, 4+x4+, nx(n+1)…
-door-opening-clear = Clear opening
-door-opening-help-label = Opening syntax help
+door-opening-clear = Clear door size
+door-opening-help-label = Door size syntax help
 door-opening-hint = Write width x height, as in 3x3. Use 3-5 for a range, 4+ for 4 or more, and n for sides that grow together, as in nx(n+1), n>=3.
-door-opening-suggestions = Suggested openings
+door-opening-suggestions = Suggested door sizes
 door-opening-any = Any
 door-opening-choice = { $opening } · { NUMBER($builds) }
 door-opening-exact = { NUMBER($width) }×{ NUMBER($height) }
@@ -220,7 +220,7 @@ records-categories-total = { $count ->
     [one] { NUMBER($count) } category
    *[other] { NUMBER($count) } categories
     }
-records-series-total = { NUMBER($count) } series
+records-series-heading = { $criterion } · { $pattern }
 records-series-length = Length { NUMBER($length) }
 records-series-shared = Shared
 records-criteria = Criteria
@@ -253,7 +253,7 @@ records-filter-restriction-count = { NUMBER($count) } restrictions
 records-filter-required-restrictions = Required restrictions
 records-filter-required-restrictions-hint = Records need every restriction chosen here.
 records-filter-creator = Creator
-records-filter-creator-hint = Records whose current holder credits the chosen creators.
+records-filter-creator-hint = Records held by builds that credit the selected creators.
 records-filter-creator-count = { NUMBER($count) } creators
 records-filter-unknown-creator = Unknown creator
 records-filter-tag-count = { NUMBER($count) } tags
@@ -276,10 +276,10 @@ records-change-tying = tying with
 records-change-joined-frontier = joined the frontier
 records-change-new = new record
 records-change-value = { $value }, was { $previous }
-record-holders = Record holder
-record-co-holders = Shared record
+record-holders = Current record
+record-co-holders = Builds sharing this record
 record-co-holders-description = These builds were completed at the same moment, so they share the record.
-record-co-holders-missing = These builds tie on the known facts. The first missing tiebreaker is “{ $field }”.
+record-co-holders-missing = These builds match on the known measurements. The first missing tiebreaker is “{ $field }”.
 record-no-holders = No build holds this record yet.
 record-no-holders-in = No build holds this record in { $release }.
 record-contenders = Could take this record
@@ -315,17 +315,17 @@ schematic-viewer-label = 3D view of { $title }
 schematic-viewer-help = Drag to rotate, right-drag to pan, and scroll or pinch to zoom.
 schematic-viewer-failed = The 3D view could not load.
 schematic-viewer-retry = Try again
-build-dimensions = Dimensions
+build-dimensions = Build dimensions
 build-sample-dimensions = Sample dimensions
 build-sample-volume = Sample volume
 build-reported-volume = Reported volume
 build-configuration = Configuration { $number }
-build-opening = Opening
+build-opening = Opening time
 build-view = View build
 build-dimension-unknown = ?
 build-approximate-measurement = ≈{ $value }
-build-opening-reset = Opening reset
-build-closing-reset = Closing reset
+build-opening-reset = Opening reset time
+build-closing-reset = Closing reset time
 build-volume-discrepancy = Dimensions imply { $calculated } blocks. Submitted volume is { $submitted } blocks.
 build-timing-unknown = Unknown
 common-next = Next
@@ -496,7 +496,7 @@ story-laptop-cli = Laptop CLI
 story-last-used-yesterday = Last used yesterday
 story-iris-door-was-approved = Iris door was approved
 story-list-item-description = One row of a List.
-story-record-holders = Record holders
+story-record-holders = Record-holding builds
 story-changes-to-copper-bolt-5-5 = Changes to Copper Bolt 5×5
 story-8-gt = 8 gt
 story-version = Version
@@ -531,7 +531,7 @@ story-video = Video
 story-notes = Notes
 story-opens-in-0-45-s = Opens in 0.45 s.
 story-pending-label = Pending
-story-record-holder = Record holder
+story-record-holder = Record-holding build
 story-seamless = Seamless
 story-flush-label = Flush
 story-java-1-21 = Java 1.21
@@ -1447,8 +1447,8 @@ reports-incorrect-data = { $count ->
    *[other] Incorrect data, reported { $count } times
 }
 reports-wrong-category = { $count ->
-    [one] Wrong category, reported once
-   *[other] Wrong category, reported { $count } times
+    [one] Wrong build kind, reported once
+   *[other] Wrong build kind, reported { $count } times
 }
 reports-invalid = { $count ->
     [one] Not a real build, reported once
@@ -1464,7 +1464,7 @@ reports-belongs-in = Belongs in { $category }
 reports-filed-by = { $reporter }, { DATETIME($date, dateStyle: "medium") }
 reports-former-member = A former member
 reports-anonymous = Someone anonymous
-reports-category-hint = Change the category with /build change-category on Discord, then mark this fixed.
+reports-category-hint = Change the build kind with /build change-category on Discord, then mark this fixed.
 reports-fixed = Mark fixed
 reports-dismiss = Dismiss
 reports-take-down = Take down
@@ -1603,9 +1603,9 @@ build-blocks = { $count ->
    *[other] { NUMBER($count) } blocks
 }
 build-opens-in = Opens in { $time }
-build-closing = Closing
-build-visible-opening = Visible opening
-build-visible-closing = Visible closing
+build-closing = Closing time
+build-visible-opening = Visible opening time
+build-visible-closing = Visible closing time
 build-extension = Extension
 build-retraction = Retraction
 build-door-size = Doorway
@@ -1618,7 +1618,7 @@ build-animation-restrictions = Animation restrictions
 build-component-restrictions = Component restrictions
 build-miscellaneous-restrictions = Miscellaneous restrictions
 build-category-other = Other
-build-records = Records
+build-records = Records held
 build-category-record = { $criterion } record
 build-category-record-in-edition = { $edition } { $criterion } record
 build-record-count = { $count ->
@@ -1648,12 +1648,12 @@ build-report-description = Tell moderators what is wrong with this build.
 build-report-kind = What is wrong?
 build-report-incorrect-data = Incorrect data
 build-report-incorrect-data-hint = Something on the page is wrong, such as its size or timings.
-build-report-wrong-category = Wrong category
-build-report-wrong-category-hint = It belongs in another category, such as an extender listed as a door.
+build-report-wrong-category = Wrong build kind
+build-report-wrong-category-hint = For example, an extender listed as a door.
 build-report-invalid = Not a real build
 build-report-invalid-hint = A meme, a joke or a test post.
-build-report-category = Category it belongs in
-build-report-category-hint = Only for a wrong category.
+build-report-category = Correct build kind
+build-report-category-hint = Only for an incorrect build kind.
 build-report-note = Details
 build-report-optional = optional
 build-report-note-hint = Needed for incorrect data, such as “The door is 3x3, not 2x2.”
@@ -1665,7 +1665,7 @@ record-report-title = Report { $record }
 record-report-description = Tell moderators which build should hold this record.
 record-report-note = Which build should hold it?
 record-report-note-hint = Link its page, or describe it if nobody has submitted it yet.
-record-report-holder-hint = If a holder's own details are wrong, report the build instead.
+record-report-holder-hint = If a record-holding build has incorrect details, report the build.
 record-report-holder = Report { $build }
 record-report-back = Back to the record
 reports-signed-out = You're not signed in, so moderators can't ask you about this report.
@@ -1809,7 +1809,7 @@ creator-builds-per-year = Builds per year
 creator-builds-per-year-description = How many credited builds were submitted each year.
 creator-year = Year
 record-since = Record since { DATETIME($date, dateStyle: "medium") }
-record-former = Former holder
+record-former = Previously held
 record-none-yet = None yet
 record-history-since = Since { DATETIME($from, dateStyle: "medium") }
 record-held-range = Held from { DATETIME($from, dateStyle: "medium") } to { DATETIME($until, dateStyle: "medium") }
@@ -1826,8 +1826,8 @@ record-frontier-saved = { $fact } { $amount } faster
 record-frontier-measured = { $fact } measured
 record-frontier-holders =
     { $count ->
-        [one] Record holder
-       *[other] Record holders
+        [one] Record-holding build
+       *[other] Record-holding builds
     }
 record-more-holders = { $count } more
 submission-records-missing-fields = Add { $fields } to see every record.
@@ -1900,15 +1900,15 @@ story-icon-fallback = Thumbnail fallback
 submission-records-ties-description = It matches the record on every measure but was completed later, so the record stands.
 story-build-of-the-week = Build of the week
 
-records-across-openings = Across opening sizes
+records-across-openings = Across door sizes
 records-region-count = { NUMBER($count) } opening regions
 records-region-unbounded = { $variable } ≥ 0
 records-region-bounded = 0 ≤ { $variable } ≤ { NUMBER($maximum) }
 records-region-ranged = { $opening } for { $bounds }
 records-region-conditions = Where the opening w × h × d has { $conditions }
 records-region-except = Except { $opening }
-records-region-no-holder = No public holder
-build-opening-formulas = Opening formula
+records-region-no-holder = No public record-holding build
+build-opening-formulas = Door size formula
 
 ## Drafts and the draft editor
 

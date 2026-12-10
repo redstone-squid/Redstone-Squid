@@ -171,9 +171,9 @@
     <div data-swap="records-results">
       {#if listing.items.length > 0}
         <ResultsToolbar
-          count={listing.view === "series"
-            ? m.recordsSeriesTotal({ count: listing.total })
-            : m.recordsCategoriesTotal({ count: listing.total })}
+          count={listing.view === "grid"
+            ? m.recordsCategoriesTotal({ count: listing.total })
+            : undefined}
           {sort}
         >
           {#snippet extra()}

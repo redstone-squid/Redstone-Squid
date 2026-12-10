@@ -8,8 +8,7 @@
   import Timestamp from "@/ui/content/Timestamp.svelte";
   import Card from "@/ui/data/Card.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
-  import BuildPreview from "./BuildPreview.svelte";
-  import CreatorLinks from "./CreatorLinks.svelte";
+  import RecordHolder from "./RecordHolder.svelte";
   import {
     buildHref,
     frontierTiebreak,
@@ -66,23 +65,7 @@
               {#if tiebreak !== undefined}
                 <Text size="xs" tone="muted">{tiebreak}</Text>
               {/if}
-              {#if holder !== undefined}
-                <Layout pattern="cluster" gap="xs" align="center" wrap={false}>
-                  <BuildPreview
-                    build={holderBuild(holder)}
-                    thumbnail="square"
-                    class="size-8 shrink-0 rounded-xs"
-                  />
-                  <Layout pattern="stack" gap="none">
-                    <CreatorLinks as="span" size="xs" creators={holder.creators} />
-                    {#if point.holders.length > 1}
-                      <Text as="span" size="xs" tone="muted">
-                        {m.recordMoreHolders({ count: point.holders.length - 1 })}
-                      </Text>
-                    {/if}
-                  </Layout>
-                </Layout>
-              {/if}
+              <RecordHolder holders={point.holders.map(holderBuild)} />
             </Card>
           {/each}
         </Layout>

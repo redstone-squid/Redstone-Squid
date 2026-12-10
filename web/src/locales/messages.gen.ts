@@ -1859,15 +1859,15 @@ export function trialDetails(locale: Locale = getLocale()): string {
   }
 }
 
-/** Category */
+/** Build kind */
 export function trialCategory(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Category";
+      return "Build kind";
     case "zh-CN":
-      return "类别";
+      return "作品类型";
     case "en-XA":
-      return "[" + "Çåţéĝöŕý" + "····]";
+      return "[" + "Ɓûîļđ ķîñđ" + "····]";
   }
 }
 
@@ -2357,27 +2357,27 @@ export function recordsEmpty(locale: Locale = getLocale()): string {
   }
 }
 
-/** Category */
+/** Record category */
 export function recordsCategory(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Category";
+      return "Record category";
     case "zh-CN":
-      return "类别";
+      return "纪录类别";
     case "en-XA":
-      return "[" + "Çåţéĝöŕý" + "····]";
+      return "[" + "Ŕéçöŕđ çåţéĝöŕý" + "······]";
   }
 }
 
-/** Opening */
+/** Door size */
 export function doorOpeningLabel(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Opening";
+      return "Door size";
     case "zh-CN":
-      return "门洞";
+      return "门洞尺寸";
     case "en-XA":
-      return "[" + "Öþéñîñĝ" + "···]";
+      return "[" + "Đööŕ šîžé" + "····]";
   }
 }
 
@@ -2393,27 +2393,27 @@ export function doorOpeningPlaceholder(locale: Locale = getLocale()): string {
   }
 }
 
-/** Clear opening */
+/** Clear door size */
 export function doorOpeningClear(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Clear opening";
+      return "Clear door size";
     case "zh-CN":
-      return "清除门洞";
+      return "清除门洞尺寸";
     case "en-XA":
-      return "[" + "Çļéåŕ öþéñîñĝ" + "······]";
+      return "[" + "Çļéåŕ đööŕ šîžé" + "······]";
   }
 }
 
-/** Opening syntax help */
+/** Door size syntax help */
 export function doorOpeningHelpLabel(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Opening syntax help";
+      return "Door size syntax help";
     case "zh-CN":
-      return "门洞筛选语法帮助";
+      return "门洞尺寸格式帮助";
     case "en-XA":
-      return "[" + "Öþéñîñĝ šýñţåẋ ĥéļþ" + "········]";
+      return "[" + "Đööŕ šîžé šýñţåẋ ĥéļþ" + "·········]";
   }
 }
 
@@ -2433,15 +2433,15 @@ export function doorOpeningHint(locale: Locale = getLocale()): string {
   }
 }
 
-/** Suggested openings */
+/** Suggested door sizes */
 export function doorOpeningSuggestions(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Suggested openings";
+      return "Suggested door sizes";
     case "zh-CN":
-      return "推荐门洞";
+      return "建议的门洞尺寸";
     case "en-XA":
-      return "[" + "Šûĝĝéšţéđ öþéñîñĝš" + "········]";
+      return "[" + "Šûĝĝéšţéđ đööŕ šîžéš" + "········]";
   }
 }
 
@@ -2675,15 +2675,24 @@ export function recordsCategoriesTotal(
   }
 }
 
-/** { NUMBER($count) } series */
-export function recordsSeriesTotal(args: { count: number }, locale: Locale = getLocale()): string {
+/** { $criterion } · { $pattern } */
+export function recordsSeriesHeading(
+  args: { criterion: string | number; pattern: string | number },
+  locale: Locale = getLocale(),
+): string {
   switch (locale) {
     case "en":
-      return formatNumber(locale, args.count) + " series";
+      return formatValue(locale, args.criterion) + " · " + formatValue(locale, args.pattern);
     case "zh-CN":
-      return formatNumber(locale, args.count) + " 个系列";
+      return formatValue(locale, args.pattern) + " · " + formatValue(locale, args.criterion);
     case "en-XA":
-      return "[" + formatNumber(locale, args.count) + " šéŕîéš" + "···]";
+      return (
+        "[" +
+        formatValue(locale, args.criterion) +
+        " · " +
+        formatValue(locale, args.pattern) +
+        "··]"
+      );
   }
 }
 
@@ -3086,17 +3095,17 @@ export function recordsFilterCreator(locale: Locale = getLocale()): string {
   }
 }
 
-/** Records whose current holder credits the chosen creators. */
+/** Records held by builds that credit the selected creators. */
 export function recordsFilterCreatorHint(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Records whose current holder credits the chosen creators.";
+      return "Records held by builds that credit the selected creators.";
     case "zh-CN":
-      return "当前持有作品署名了所选作者的纪录。";
+      return "由署名所选创作者的作品保持的纪录。";
     case "en-XA":
       return (
         "[" +
-        "Ŕéçöŕđš ŵĥöšé çûŕŕéñţ ĥöļđéŕ çŕéđîţš ţĥé çĥöšéñ çŕéåţöŕš." +
+        "Ŕéçöŕđš ĥéļđ ƀý ƀûîļđš ţĥåţ çŕéđîţ ţĥé šéļéçţéđ çŕéåţöŕš." +
         "·······················]"
       );
   }
@@ -3383,15 +3392,27 @@ export function recordsChangeValue(
   }
 }
 
-/** Shared record */
+/** Current record */
+export function recordHolders(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Current record";
+    case "zh-CN":
+      return "当前纪录";
+    case "en-XA":
+      return "[" + "Çûŕŕéñţ ŕéçöŕđ" + "······]";
+  }
+}
+
+/** Builds sharing this record */
 export function recordCoHolders(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Shared record";
+      return "Builds sharing this record";
     case "zh-CN":
-      return "共同保持";
+      return "共同保持此纪录的作品";
     case "en-XA":
-      return "[" + "Šĥåŕéđ ŕéçöŕđ" + "······]";
+      return "[" + "Ɓûîļđš šĥåŕîñĝ ţĥîš ŕéçöŕđ" + "···········]";
   }
 }
 
@@ -3411,7 +3432,7 @@ export function recordCoHoldersDescription(locale: Locale = getLocale()): string
   }
 }
 
-/** These builds tie on the known facts. The first missing tiebreaker is “{ $field }”. */
+/** These builds match on the known measurements. The first missing tiebreaker is “{ $field }”. */
 export function recordCoHoldersMissing(
   args: { field: string | number },
   locale: Locale = getLocale(),
@@ -3419,23 +3440,21 @@ export function recordCoHoldersMissing(
   switch (locale) {
     case "en":
       return (
-        "These builds tie on the known facts. The first missing tiebreaker is “" +
+        "These builds match on the known measurements. The first missing tiebreaker is “" +
         formatValue(locale, args.field) +
         "”."
       );
     case "zh-CN":
       return (
-        "根据已知信息，这些作品并列。要分出先后，首先需要补充“" +
-        formatValue(locale, args.field) +
-        "”。"
+        "这些作品的已知数据相同。首个缺少的决胜条件是“" + formatValue(locale, args.field) + "”。"
       );
     case "en-XA":
       return (
         "[" +
-        "Ţĥéšé ƀûîļđš ţîé öñ ţĥé ķñöŵñ ƒåçţš. Ţĥé ƒîŕšţ ɱîššîñĝ ţîéƀŕéåķéŕ îš “" +
+        "Ţĥéšé ƀûîļđš ɱåţçĥ öñ ţĥé ķñöŵñ ɱéåšûŕéɱéñţš. Ţĥé ƒîŕšţ ɱîššîñĝ ţîéƀŕéåķéŕ îš “" +
         formatValue(locale, args.field) +
         "”." +
-        "·····························]"
+        "·································]"
       );
   }
 }
@@ -3907,15 +3926,15 @@ export function schematicViewerRetry(locale: Locale = getLocale()): string {
   }
 }
 
-/** Dimensions */
+/** Build dimensions */
 export function buildDimensions(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Dimensions";
+      return "Build dimensions";
     case "zh-CN":
-      return "尺寸";
+      return "作品尺寸";
     case "en-XA":
-      return "[" + "Đîɱéñšîöñš" + "····]";
+      return "[" + "Ɓûîļđ đîɱéñšîöñš" + "·······]";
   }
 }
 
@@ -3970,15 +3989,15 @@ export function buildConfiguration(
   }
 }
 
-/** Opening */
+/** Opening time */
 export function buildOpening(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Opening";
+      return "Opening time";
     case "zh-CN":
       return "开门时间";
     case "en-XA":
-      return "[" + "Öþéñîñĝ" + "···]";
+      return "[" + "Öþéñîñĝ ţîɱé" + "·····]";
   }
 }
 
@@ -4021,27 +4040,27 @@ export function buildApproximateMeasurement(
   }
 }
 
-/** Opening reset */
+/** Opening reset time */
 export function buildOpeningReset(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Opening reset";
+      return "Opening reset time";
     case "zh-CN":
-      return "开启复位";
+      return "开门复位时间";
     case "en-XA":
-      return "[" + "Öþéñîñĝ ŕéšéţ" + "······]";
+      return "[" + "Öþéñîñĝ ŕéšéţ ţîɱé" + "········]";
   }
 }
 
-/** Closing reset */
+/** Closing reset time */
 export function buildClosingReset(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Closing reset";
+      return "Closing reset time";
     case "zh-CN":
-      return "关闭复位";
+      return "关门复位时间";
     case "en-XA":
-      return "[" + "Çļöšîñĝ ŕéšéţ" + "······]";
+      return "[" + "Çļöšîñĝ ŕéšéţ ţîɱé" + "········]";
   }
 }
 
@@ -4548,15 +4567,15 @@ export function storyIrisDoorWasApproved(locale: Locale = getLocale()): string {
   }
 }
 
-/** Record holders */
+/** Record-holding builds */
 export function storyRecordHolders(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Record holders";
+      return "Record-holding builds";
     case "zh-CN":
-      return "纪录保持者";
+      return "保持纪录的作品";
     case "en-XA":
-      return "[" + "Ŕéçöŕđ ĥöļđéŕš" + "······]";
+      return "[" + "Ŕéçöŕđ-ĥöļđîñĝ ƀûîļđš" + "·········]";
   }
 }
 
@@ -4644,15 +4663,15 @@ export function storyPendingLabel(locale: Locale = getLocale()): string {
   }
 }
 
-/** Record holder */
+/** Record-holding build */
 export function storyRecordHolder(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Record holder";
+      return "Record-holding build";
     case "zh-CN":
-      return "纪录保持者";
+      return "保持纪录的作品";
     case "en-XA":
-      return "[" + "Ŕéçöŕđ ĥöļđéŕ" + "······]";
+      return "[" + "Ŕéçöŕđ-ĥöļđîñĝ ƀûîļđ" + "········]";
   }
 }
 
@@ -9709,7 +9728,7 @@ export function reportsIncorrectData(
   }
 }
 
-/** { $count -> [one] Wrong category, reported once *[other] Wrong category, reported { $count } times } */
+/** { $count -> [one] Wrong build kind, reported once *[other] Wrong build kind, reported { $count } times } */
 export function reportsWrongCategory(
   args: { count: number },
   locale: Locale = getLocale(),
@@ -9720,8 +9739,8 @@ export function reportsWrongCategory(
         locale,
         args.count,
         {
-          one: "Wrong category, reported once",
-          other: "Wrong category, reported " + formatNumber(locale, args.count) + " times",
+          one: "Wrong build kind, reported once",
+          other: "Wrong build kind, reported " + formatNumber(locale, args.count) + " times",
         },
         "other",
       );
@@ -9742,12 +9761,12 @@ export function reportsWrongCategory(
           locale,
           args.count,
           {
-            one: "Ŵŕöñĝ çåţéĝöŕý, ŕéþöŕţéđ öñçé",
-            other: "Ŵŕöñĝ çåţéĝöŕý, ŕéþöŕţéđ " + formatNumber(locale, args.count) + " ţîɱéš",
+            one: "Ŵŕöñĝ ƀûîļđ ķîñđ, ŕéþöŕţéđ öñçé",
+            other: "Ŵŕöñĝ ƀûîļđ ķîñđ, ŕéþöŕţéđ " + formatNumber(locale, args.count) + " ţîɱéš",
           },
           "other",
         ) +
-        "·············]"
+        "··············]"
       );
   }
 }
@@ -9933,18 +9952,18 @@ export function reportsAnonymous(locale: Locale = getLocale()): string {
   }
 }
 
-/** Change the category with /build change-category on Discord, then mark this fixed. */
+/** Change the build kind with /build change-category on Discord, then mark this fixed. */
 export function reportsCategoryHint(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Change the category with /build change-category on Discord, then mark this fixed.";
+      return "Change the build kind with /build change-category on Discord, then mark this fixed.";
     case "zh-CN":
-      return "请先在 Discord 中用 /build change-category 更改分类，再标记为已修正。";
+      return "在 Discord 中用 /build change-category 更改作品类型，然后将此报告标记为已修正。";
     case "en-XA":
       return (
         "[" +
-        "Çĥåñĝé ţĥé çåţéĝöŕý ŵîţĥ /ƀûîļđ çĥåñĝé-çåţéĝöŕý öñ Đîšçöŕđ, ţĥéñ ɱåŕķ ţĥîš ƒîẋéđ." +
-        "·································]"
+        "Çĥåñĝé ţĥé ƀûîļđ ķîñđ ŵîţĥ /ƀûîļđ çĥåñĝé-çåţéĝöŕý öñ Đîšçöŕđ, ţĥéñ ɱåŕķ ţĥîš ƒîẋéđ." +
+        "··································]"
       );
   }
 }
@@ -11134,39 +11153,39 @@ export function buildOpensIn(
   }
 }
 
-/** Closing */
+/** Closing time */
 export function buildClosing(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Closing";
+      return "Closing time";
     case "zh-CN":
       return "关门时间";
     case "en-XA":
-      return "[" + "Çļöšîñĝ" + "···]";
+      return "[" + "Çļöšîñĝ ţîɱé" + "·····]";
   }
 }
 
-/** Visible opening */
+/** Visible opening time */
 export function buildVisibleOpening(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Visible opening";
+      return "Visible opening time";
     case "zh-CN":
       return "可见开门时间";
     case "en-XA":
-      return "[" + "Ṽîšîƀļé öþéñîñĝ" + "······]";
+      return "[" + "Ṽîšîƀļé öþéñîñĝ ţîɱé" + "········]";
   }
 }
 
-/** Visible closing */
+/** Visible closing time */
 export function buildVisibleClosing(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Visible closing";
+      return "Visible closing time";
     case "zh-CN":
       return "可见关门时间";
     case "en-XA":
-      return "[" + "Ṽîšîƀļé çļöšîñĝ" + "······]";
+      return "[" + "Ṽîšîƀļé çļöšîñĝ ţîɱé" + "········]";
   }
 }
 
@@ -11314,15 +11333,15 @@ export function buildCategoryOther(locale: Locale = getLocale()): string {
   }
 }
 
-/** Records */
+/** Records held */
 export function buildRecords(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Records";
+      return "Records held";
     case "zh-CN":
-      return "纪录";
+      return "保持过的纪录";
     case "en-XA":
-      return "[" + "Ŕéçöŕđš" + "···]";
+      return "[" + "Ŕéçöŕđš ĥéļđ" + "·····]";
   }
 }
 
@@ -11707,31 +11726,27 @@ export function buildReportIncorrectDataHint(locale: Locale = getLocale()): stri
   }
 }
 
-/** Wrong category */
+/** Wrong build kind */
 export function buildReportWrongCategory(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Wrong category";
+      return "Wrong build kind";
     case "zh-CN":
-      return "类别错误";
+      return "作品类型错误";
     case "en-XA":
-      return "[" + "Ŵŕöñĝ çåţéĝöŕý" + "······]";
+      return "[" + "Ŵŕöñĝ ƀûîļđ ķîñđ" + "·······]";
   }
 }
 
-/** It belongs in another category, such as an extender listed as a door. */
+/** For example, an extender listed as a door. */
 export function buildReportWrongCategoryHint(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "It belongs in another category, such as an extender listed as a door.";
+      return "For example, an extender listed as a door.";
     case "zh-CN":
-      return "它属于另一个类别，例如被列为门的伸缩装置。";
+      return "例如，伸缩装置被列为门。";
     case "en-XA":
-      return (
-        "[" +
-        "Îţ ƀéļöñĝš îñ åñöţĥéŕ çåţéĝöŕý, šûçĥ åš åñ éẋţéñđéŕ ļîšţéđ åš å đööŕ." +
-        "····························]"
-      );
+      return "[" + "Ƒöŕ éẋåɱþļé, åñ éẋţéñđéŕ ļîšţéđ åš å đööŕ." + "·················]";
   }
 }
 
@@ -11759,27 +11774,27 @@ export function buildReportInvalidHint(locale: Locale = getLocale()): string {
   }
 }
 
-/** Category it belongs in */
+/** Correct build kind */
 export function buildReportCategory(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Category it belongs in";
+      return "Correct build kind";
     case "zh-CN":
-      return "应属类别";
+      return "正确的作品类型";
     case "en-XA":
-      return "[" + "Çåţéĝöŕý îţ ƀéļöñĝš îñ" + "·········]";
+      return "[" + "Çöŕŕéçţ ƀûîļđ ķîñđ" + "········]";
   }
 }
 
-/** Only for a wrong category. */
+/** Only for an incorrect build kind. */
 export function buildReportCategoryHint(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Only for a wrong category.";
+      return "Only for an incorrect build kind.";
     case "zh-CN":
-      return "仅用于类别错误。";
+      return "仅在作品类型错误时填写。";
     case "en-XA":
-      return "[" + "Öñļý ƒöŕ å ŵŕöñĝ çåţéĝöŕý." + "···········]";
+      return "[" + "Öñļý ƒöŕ åñ îñçöŕŕéçţ ƀûîļđ ķîñđ." + "··············]";
   }
 }
 
@@ -11932,18 +11947,18 @@ export function recordReportNoteHint(locale: Locale = getLocale()): string {
   }
 }
 
-/** If a holder's own details are wrong, report the build instead. */
+/** If a record-holding build has incorrect details, report the build. */
 export function recordReportHolderHint(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "If a holder's own details are wrong, report the build instead.";
+      return "If a record-holding build has incorrect details, report the build.";
     case "zh-CN":
-      return "如果是保持者本身的信息有误，请改为举报该作品。";
+      return "如果保持纪录的作品资料有误，请举报该作品。";
     case "en-XA":
       return (
         "[" +
-        "Îƒ å ĥöļđéŕ'š öŵñ đéţåîļš åŕé ŵŕöñĝ, ŕéþöŕţ ţĥé ƀûîļđ îñšţéåđ." +
-        "·························]"
+        "Îƒ å ŕéçöŕđ-ĥöļđîñĝ ƀûîļđ ĥåš îñçöŕŕéçţ đéţåîļš, ŕéþöŕţ ţĥé ƀûîļđ." +
+        "···························]"
       );
   }
 }
@@ -13628,15 +13643,15 @@ export function recordSince(args: { date: Date | string }, locale: Locale = getL
   }
 }
 
-/** Former holder */
+/** Previously held */
 export function recordFormer(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Former holder";
+      return "Previously held";
     case "zh-CN":
-      return "曾持有此纪录";
+      return "曾保持此纪录";
     case "en-XA":
-      return "[" + "Ƒöŕɱéŕ ĥöļđéŕ" + "······]";
+      return "[" + "Þŕéṽîöûšļý ĥéļđ" + "······]";
   }
 }
 
@@ -13871,21 +13886,31 @@ export function recordFrontierMeasured(
   }
 }
 
-/** { $count -> [one] Record holder *[other] Record holders } */
+/** { $count -> [one] Record-holding build *[other] Record-holding builds } */
 export function recordFrontierHolders(
   args: { count: number },
   locale: Locale = getLocale(),
 ): string {
   switch (locale) {
     case "en":
-      return select(locale, args.count, { one: "Record holder", other: "Record holders" }, "other");
+      return select(
+        locale,
+        args.count,
+        { one: "Record-holding build", other: "Record-holding builds" },
+        "other",
+      );
     case "zh-CN":
-      return select(locale, args.count, { other: "纪录保持者" }, "other");
+      return select(locale, args.count, { other: "保持纪录的作品" }, "other");
     case "en-XA":
       return (
         "[" +
-        select(locale, args.count, { one: "Ŕéçöŕđ ĥöļđéŕ", other: "Ŕéçöŕđ ĥöļđéŕš" }, "other") +
-        "······]"
+        select(
+          locale,
+          args.count,
+          { one: "Ŕéçöŕđ-ĥöļđîñĝ ƀûîļđ", other: "Ŕéçöŕđ-ĥöļđîñĝ ƀûîļđš" },
+          "other",
+        ) +
+        "·········]"
       );
   }
 }
@@ -14479,15 +14504,15 @@ export function submissionRecordsTiesDescription(locale: Locale = getLocale()): 
   }
 }
 
-/** Across opening sizes */
+/** Across door sizes */
 export function recordsAcrossOpenings(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Across opening sizes";
+      return "Across door sizes";
     case "zh-CN":
-      return "跨开口尺寸";
+      return "不同门洞尺寸";
     case "en-XA":
-      return "[" + "Åçŕöšš öþéñîñĝ šîžéš" + "········]";
+      return "[" + "Åçŕöšš đööŕ šîžéš" + "·······]";
   }
 }
 
@@ -14596,27 +14621,27 @@ export function recordsRegionExcept(
   }
 }
 
-/** No public holder */
+/** No public record-holding build */
 export function recordsRegionNoHolder(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "No public holder";
+      return "No public record-holding build";
     case "zh-CN":
-      return "无公开纪录保持者";
+      return "暂无公开的纪录保持作品";
     case "en-XA":
-      return "[" + "Ñö þûƀļîç ĥöļđéŕ" + "·······]";
+      return "[" + "Ñö þûƀļîç ŕéçöŕđ-ĥöļđîñĝ ƀûîļđ" + "············]";
   }
 }
 
-/** Opening formula */
+/** Door size formula */
 export function buildOpeningFormulas(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Opening formula";
+      return "Door size formula";
     case "zh-CN":
-      return "开口公式";
+      return "门洞尺寸公式";
     case "en-XA":
-      return "[" + "Öþéñîñĝ ƒöŕɱûļå" + "······]";
+      return "[" + "Đööŕ šîžé ƒöŕɱûļå" + "·······]";
   }
 }
 

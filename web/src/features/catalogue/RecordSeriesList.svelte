@@ -14,6 +14,7 @@
     recordMeasurements,
     seriesSizeLabel,
   } from "./presentation";
+  import { recordCriterionLabel } from "@/locales/vocabulary.gen";
   import RecordFrontierSeries from "./RecordFrontierSeries.svelte";
   import type { RecordScope } from "./records-route";
   import RecordHolder from "./RecordHolder.svelte";
@@ -57,8 +58,14 @@
 
 <Layout pattern="stack" gap="xl">
   {#each series as group, groupIndex (`${String(group.release?.version_id)}:${String(group.series_id)}`)}
+    {@const firstRecord = group.records[0]}
     <Section
-      title={group.catalogue_name.formal.first_line}
+      title={firstRecord
+        ? m.recordsSeriesHeading({
+            criterion: recordCriterionLabel(firstRecord.criterion),
+            pattern: group.catalogue_name.formal.first_line,
+          })
+        : group.catalogue_name.formal.first_line}
       description={group.catalogue_name.formal.second_line ?? undefined}
     >
       {#if group.records[0]?.criterion === "frontier"}

@@ -109,7 +109,7 @@ test("lists the door catalogue as series of its first criterion and switches to 
       name: m.recordsCriterionCurrent({ criterion: recordCriterionLabel("fastest", "en") }, "en"),
     }),
   ).toBeVisible();
-  const series = page.getByRole("region", { name: "Seamless door" });
+  const series = page.getByRole("region", { name: "Fastest · Seamless door" });
   // Series cards, previews included, lead to their records.
   await expect(series.locator('a[href^="/builds/"]')).toHaveCount(0);
   await series.getByRole("link", { name: "5×5", exact: true }).click();

@@ -299,6 +299,7 @@
       </Section>
     {:else if record.holder_builds[0]}
       <FeaturedBuild
+        featureLabel={m.recordHolders()}
         build={record.holder_builds[0]}
         {measurements}
         since={record.holder_since ?? null}

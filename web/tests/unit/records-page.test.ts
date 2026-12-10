@@ -50,6 +50,7 @@ describe("records page", () => {
       criteria: ["smallest"],
       opening: "",
       doorType: null,
+      direction: null,
       sort: "catalogue",
       patterns: [],
       patternMatch: "any",
@@ -488,7 +489,7 @@ describe("records page", () => {
       series: [series([sized(1, 2, [mention, { ...mention, build_id: 99 }]), sized(2, 3, [])])],
     });
 
-    const section = screen.getByRole("region", { name: "Seamless door" });
+    const section = screen.getByRole("region", { name: "Smallest · Seamless door" });
     const [first, second, three] = within(section).getAllByRole("listitem");
     if (!first || !second || !three) throw new Error("The series needs a card per holder.");
     // A shared holder's card, preview included, leads to the record, which leads on to the
@@ -548,7 +549,7 @@ describe("records page", () => {
     };
     render(RecordSeriesList, { series: [series([frontier])] });
 
-    const section = screen.getByRole("region", { name: "Seamless door" });
+    const section = screen.getByRole("region", { name: "Speed-Size Frontier · Seamless door" });
     expect(within(section).getByRole("link", { name: "2×2" })).toHaveAttribute(
       "href",
       "/records/java/1-smallest-2-2-seamless-door",
@@ -577,7 +578,6 @@ describe("records page", () => {
       pagination: {},
     });
 
-    expect(screen.getByText(m.recordsSeriesTotal({ count: 1 }))).toBeVisible();
     const toggle = screen.getByRole("button", {
       name: m.recordsCriterionCurrent({ criterion: recordCriterionLabel("fastest") }),
     });
