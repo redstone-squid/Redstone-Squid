@@ -23,6 +23,8 @@ COMMENT ON TABLE public.catalogue_reports IS 'A visitor''s report that a publish
 
 COMMENT ON COLUMN public.catalogue_reports.category IS 'The category the reporter thinks the build belongs in.';
 
+COMMENT ON COLUMN public.catalogue_reports.cleanup_revision IS 'The build revision inspected by the description cleanup, if it filed this report.';
+
 ALTER TABLE ONLY public.catalogue_reports ALTER COLUMN id SET DEFAULT nextval('public.catalogue_reports_id_seq'::regclass);
 
 ALTER TABLE ONLY public.catalogue_reports

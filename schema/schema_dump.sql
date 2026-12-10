@@ -3387,6 +3387,13 @@ COMMENT ON COLUMN public.catalogue_reports.category IS 'The category the reporte
 
 
 --
+-- Name: COLUMN catalogue_reports.cleanup_revision; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.catalogue_reports.cleanup_revision IS 'The build revision inspected by the description cleanup, if it filed this report.';
+
+
+--
 -- Name: catalogue_reports_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
