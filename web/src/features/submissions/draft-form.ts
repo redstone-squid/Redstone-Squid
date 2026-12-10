@@ -31,7 +31,7 @@ export const WEB_CAPABILITIES = [
   "repeatable_text",
   "showcase_tag_values",
   "link_list",
-  "compatibility",
+  "release_claims",
 ];
 
 /** Lists this long or shorter show every option at once; longer ones become a combobox. */

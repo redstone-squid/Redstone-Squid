@@ -7,6 +7,7 @@ import pytest
 from squid.core.builds.application.edit_answers import BuildAnswers, CatalogueOptions
 from squid.core.builds.application.edit_values import BuildState
 from squid.core.builds.domain import BuildStatus, UnresolvedTags
+from squid.core.builds.domain.release_claims import BuildCompatibility, EditionClaims, ReleaseClaim
 from squid.core.builds.form import ChoiceOption, build_edit_manifest
 from squid.core.builds.models import Build, Door, Extender, Utility
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
@@ -34,7 +35,7 @@ def _extender() -> Extender:
 
 
 def _utility() -> Utility:
-    utility = Utility(id=3, submission_status=BuildStatus.APPROVED, submitter_account_id=1, versions=["Java 1.21"])
+    utility = Utility(id=3, submission_status=BuildStatus.APPROVED, submitter_account_id=1, versions=["Java 1.21.0"])
     compact = TagDefinition(
         id=1,
         stable_key="compact",
@@ -84,13 +85,19 @@ def test_every_answer_is_a_field_of_the_edit_form(build: Build) -> None:
     assert BuildAnswers.of(build, OPTIONS).answers.keys() <= fields
 
 
-def test_versions_and_showcase_tags_are_replaced_as_lists() -> None:
+def test_legacy_versions_are_editable_as_release_claims_alongside_showcase_tags() -> None:
     before = BuildAnswers.of(_utility(), OPTIONS)
 
-    assert before.answers["versions"] == ["Java 1.21"]
+    assert (
+        before.answers["compatibility"]
+        == BuildCompatibility((EditionClaims("Java", (ReleaseClaim("exact", "1.21.0"),)),)).to_json()
+    )
     assert before.answers["showcase_tags"] == [{"key": "compact"}, {"key": "speed", "value": "1.5"}]
-    changes = _changes(_utility(), {"versions": [], "showcase_tags": [{"key": "compact"}, {"key": "tileable"}]})
-    assert changes == {"versions": [], "showcase_tags": [{"key": "compact"}, {"key": "tileable"}]}
+    changes = {
+        "compatibility": BuildCompatibility((EditionClaims("Bedrock"),)).to_json(),
+        "showcase_tags": [{"key": "compact"}, {"key": "tileable"}],
+    }
+    assert _changes(_utility(), changes) == changes
 
 
 def test_changing_only_a_showcase_tag_value_changes_the_tags() -> None:

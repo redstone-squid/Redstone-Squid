@@ -19,11 +19,13 @@ from squid.bot.submission.ui.drafts import DraftEditorScreen, field_names
 from squid.bot.ui import error_node
 from squid.core.builds.domain import BuildCategory, BuildSpec, DoorOrientationLiteral
 from squid.core.builds.domain.models import BuildCategoryLiteral
-from squid.core.builds.form import FormManifest, SubmissionOrigin
+from squid.core.builds.domain.release_claims import BuildCompatibility, EditionClaims, ReleaseClaim
+from squid.core.builds.form import FormManifest, SubmissionOrigin, match_choice
 from squid.core.submissions.application.credit_text import parse_credit_lines
 from squid.core.submissions.application.prefill import prefill_submission
 from squid.core.submissions.domain import DraftChange, DraftChangeKey, FieldOperation, FieldOperationKind
 from squid.core.submissions.domain.identity import discord_uuid7
+from squid.core.versions.domain import MinecraftVersion
 from squid_i18n import md_tr, tr
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
@@ -104,9 +106,24 @@ async def open_submission_form(
     if description is not None and (parsed_description := optional_text(description)) is not None:
         spec = replace(spec, description=parsed_description)
 
+    forms = request.client.current_application().submission_forms
     if versions is not None and (version := optional_text(versions)) is not None:
-        spec = replace(spec, version_spec=version)
-    manifest = await request.client.current_application().submission_forms.manifest(locale=None)
+        if version.casefold() == "java":
+            entry = EditionClaims("Java")
+        elif version.casefold() == "bedrock":
+            entry = EditionClaims("Bedrock")
+        else:
+            options = await forms.options("approved_source_versions", category_code, locale=None)
+            selected = match_choice(version, options.options) or match_choice(f"Java {version}", options.options)
+            if selected is None:
+                return error_node(
+                    tr(t"submit-check-minecraft-version = Check the Minecraft version"),
+                    tr(t"submit-choose-known-edition-release = Enter Java, Bedrock, or a release from the catalogue."),
+                )
+            release = MinecraftVersion.parse(selected)
+            entry = EditionClaims(release.edition, (ReleaseClaim("exact", release.number),))
+        spec = replace(spec, compatibility=BuildCompatibility((entry,)))
+    manifest = await forms.manifest(locale=None)
     # Derive the draft ID from the interaction so a retried command reopens the same draft.
     draft_id = (
         discord_uuid7(request.interaction.id, f"discord-submission:{request.interaction.id}")

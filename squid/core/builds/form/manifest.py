@@ -273,6 +273,7 @@ def _build_form_manifest(revision: int, *, purpose: FormPurpose) -> FormManifest
                 id="compatibility",
                 label=localize(tr(t"submissions-minecraft-compatibility = Minecraft compatibility")),
                 control=ControlKind.COMPATIBILITY,
+                required_capability="release_claims",
                 value_kind=ValueKind.COMPATIBILITY,
                 option_source="approved_source_versions",
                 required=True,

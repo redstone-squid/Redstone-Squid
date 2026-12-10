@@ -31,7 +31,13 @@ API_FEATURES: Final = frozenset(
     }
 )
 
-RENDERER_CAPABILITIES: Final = ("repeatable_text", "typed_credits", "showcase_tag_values", "link_list")
+RENDERER_CAPABILITIES: Final = (
+    "repeatable_text",
+    "typed_credits",
+    "showcase_tag_values",
+    "link_list",
+    "release_claims",
+)
 RENDERER_CONTROLS: Final[tuple[RendererControl, ...]] = (
     "text",
     "number",

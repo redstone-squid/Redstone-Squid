@@ -18,6 +18,7 @@ from squid.bot.catalogue.build_label import build_label
 from squid.bot.catalogue.schematics.presentation import schematic_caption
 from squid.bot.submission.attachment_display import attachment_issue_line
 from squid.bot.submission.ui.attachment_review import review_attachments
+from squid.bot.submission.ui.compatibility import summary as compatibility_summary
 from squid.bot.submission.ui.expandable_size import expandable_size_text
 from squid.bot.submission.ui.source_preview import preview_build_source
 from squid.bot.ui import (
@@ -564,11 +565,7 @@ def build_metadata_fields(build: Build) -> dict[str, str]:
         build.versions if build.effective_version_names is None else build.effective_version_names
     )
     if declaration := build.compatibility:
-        fields["Versions"] = "\n".join(
-            ", ".join(str(item) for item in ranges if item.first.edition == entry.edition)
-            or f"{entry.edition} · Release unknown"
-            for entry in declaration.editions
-        )
+        fields["Versions"] = compatibility_summary(declaration, ranges)
     else:
         fields["Versions"] = ", ".join(map(str, ranges)) or build.version_spec or "Unknown"
 

@@ -158,6 +158,10 @@ class Intake(SubmissionAttachmentIntake):
         self.files: tuple[SuppliedAttachment, ...] = ()
 
     @override
+    async def get(self, draft_id: UUID, source_id: UUID) -> SuppliedAttachment:
+        return next(file for file in self.files if file.id == source_id)
+
+    @override
     async def list(self, draft_id: UUID) -> tuple[SuppliedAttachment, ...]:
         return self.files
 

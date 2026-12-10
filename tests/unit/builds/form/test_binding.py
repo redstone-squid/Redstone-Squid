@@ -2,6 +2,7 @@
 
 from squid.core.builds.domain import BuildCategory, BuildSpec, DoorSpec, ExtenderSpec, MediaLink
 from squid.core.builds.domain.credits import name_credits
+from squid.core.builds.domain.release_claims import BuildCompatibility, EditionClaims, ReleaseClaim
 from squid.core.builds.domain.timing import TimingConvention
 from squid.core.builds.form import build_edit_manifest
 from squid.core.builds.form.binding import answers_from_spec, spec_from_answers
@@ -13,7 +14,7 @@ def _door() -> BuildSpec:
         display_name="Vault",
         timing_convention=TimingConvention.MID,
         dimensions=(9, 8, None),
-        versions=("Java 1.20.4",),
+        compatibility=BuildCompatibility((EditionClaims("Java", (ReleaseClaim("exact", "1.20.4"),)),)),
         credits=tuple(name_credits(["Alice"], legacy=True)),
         links=(MediaLink("https://example.com/a.png", "image"),),
         server_address="play.example.com",
@@ -31,6 +32,7 @@ def _door() -> BuildSpec:
 def test_door_and_extender_round_trip_through_answers() -> None:
     extender = BuildSpec(
         category=BuildCategory.EXTENDER,
+        compatibility=BuildCompatibility((EditionClaims("Bedrock"),)),
         details=ExtenderSpec(
             orientation="Upward", extension_length=3, retraction_time=6, extension_reset_time=2, retraction_reset_time=4
         ),

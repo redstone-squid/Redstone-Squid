@@ -9,7 +9,7 @@ import squid_ui as sl
 import squid_ui.ext.discord as sd
 from squid.core.builds.domain.release_claims import BuildCompatibility, EditionClaims, ReleaseClaim
 from squid.core.i18n import tr
-from squid.core.versions.domain import Edition, MinecraftVersion
+from squid.core.versions.domain import Edition, MinecraftVersion, ReleaseRange
 from squid.core.versions.errors import InvalidVersionError
 from squid_i18n import Text
 from squid_ui.content.text import md
@@ -23,11 +23,19 @@ def _label(claim: ReleaseClaim) -> str:
     return f"{'!' if claim.exclude else ''}{claim.first}{end}"
 
 
-def summary(declaration: BuildCompatibility) -> str:
-    return "\n".join(
-        f"{entry.edition} · {', '.join(map(_label, entry.claims)) or Text.resolve(tr(t'build-edit-release-unknown = Release unknown'))}"
-        for entry in declaration.editions
-    )
+def summary(declaration: BuildCompatibility, ranges: tuple[ReleaseRange, ...] = ()) -> str:
+    lines = []
+    for entry in declaration.editions:
+        if entry.claims:
+            releases = ", ".join(map(_label, entry.claims))
+        else:
+            releases = ", ".join(
+                str(item).removeprefix(f"{entry.edition} ") for item in ranges if item.first.edition == entry.edition
+            )
+        lines.append(
+            f"{entry.edition} · {releases or Text.resolve(tr(t'build-edit-release-unknown = Release unknown'))}"
+        )
+    return "\n".join(lines)
 
 
 class CompatibilityEditor:

@@ -24,6 +24,7 @@ from squid.core.builds.application.edits import build_target
 from squid.core.builds.application.ports import BuildSchematicSummary
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.credits import name_credits
+from squid.core.builds.domain.release_claims import BuildCompatibility, EditionClaims, ReleaseClaim
 from squid.core.builds.models import Build, BuildLink, Door
 from squid.core.edits.domain import Revision, RevisionConflictError
 from squid.core.media.application.build_media import PublishedBuildMedia, PublishedMediaItem
@@ -547,6 +548,19 @@ def test_build_card_credits_the_sponsoring_server_and_website(display_build: Bui
 
     assert metadata["Sponsoring Server"] == "Sponsor Network"
     assert metadata["Sponsor Website"] == "https://example.test/"
+
+
+def test_build_card_shows_declared_editions_and_bounds_before_the_catalogue_is_loaded(display_build: Build) -> None:
+    display_build.compatibility = BuildCompatibility(
+        (
+            EditionClaims("Java", (ReleaseClaim("from", "1.20.4"),)),
+            EditionClaims("Bedrock"),
+        )
+    )
+    assert build_metadata_fields(display_build)["Versions"].splitlines() == [
+        "Java · 1.20.4+",
+        "Bedrock · Release unknown",
+    ]
 
 
 def test_build_card_shows_reported_estimate_as_volume_when_dimensions_are_missing(display_build: Build) -> None:

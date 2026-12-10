@@ -70,7 +70,11 @@ async def test_draft_edits_survive_readback(
     async with AsyncClient(transport=asgi_transport(app), base_url="http://test") as client:
         created = await client.post(
             "/submissions/drafts",
-            json={"category": "other", "origin": "web", "client_capabilities": ["repeatable_text", "typed_credits"]},
+            json={
+                "category": "other",
+                "origin": "web",
+                "client_capabilities": ["repeatable_text", "typed_credits", "release_claims"],
+            },
         )
         assert created.status_code == 201, created.text
         path = f"/submissions/drafts/{created.json()['id']}"

@@ -607,7 +607,10 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
 
     async def _preview(self, event: sd.PressEvent) -> None:
         preview = deepcopy(self.build)
-        preview.apply_spec(self.workspace.edited().spec)
+        staged = self.workspace.edited().spec
+        preview.apply_spec(staged)
+        if staged.compatibility != self.build.compatibility:
+            preview.effective_version_names = list(self.build.reported_versions)
         await self.open_child(event, BuildEditPreview(self._render_build(preview)), on_result=self._child_closed)
 
     async def _review(self, event: sl.ActionEventView) -> None:

@@ -301,7 +301,7 @@ class BuildCommands[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
             "versions": sd.Option(
                 name=tr(t"command-build-submit-versions-name = versions"),
                 description=md_tr(
-                    t"submit-confirmed-version-prompt = A Minecraft release the build works in, e.g. Java 1.21.4.",
+                    t"submit-confirmed-version-prompt = Minecraft edition or release, e.g. Bedrock or Java 1.21.4.",
                 ),
                 autocomplete=suggests("approved_source_versions"),
             ),
