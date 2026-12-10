@@ -28,7 +28,7 @@ from squid_ui.interactions.forms import FormSpec, TextField
 from squid_ui.runtime.definition import Component
 from squid_ui.sources import BatchSource, batch_footer
 from squid_ui_widgets._content import require_key
-from squid_ui_widgets._window import LoadingCopy
+from squid_ui_widgets._source_page import LoadingCopy
 from squid_ui_widgets.browsing import BrowseSession, BrowseSnapshot, Movement
 
 type SearchProvider[ItemT] = Callable[[str], BatchSource[ItemT]]

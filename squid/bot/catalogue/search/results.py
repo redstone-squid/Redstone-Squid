@@ -464,7 +464,7 @@ class SearchScreen(sd.Screen[None, Any, RedstoneSquid]):
     def focus(self) -> SearchFocus | None:
         hit = self._browser.opened
         if isinstance(hit, BuildSearchHit):
-            detail = self._browser._detail.status
+            detail = self._browser.detail_content.status
             if isinstance(detail, sl.resources.Ready) and isinstance(detail.value, _GroupedBuildDetail):
                 return detail.value.focus
             return SearchFocus(SearchResultAnchor("build", hit.source_id))

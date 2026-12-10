@@ -7,7 +7,7 @@ from typing import override
 from squid_reactivity import untracked
 from squid_reactivity.operations import Failed
 from squid_reactivity.resources import PendingMode, resource
-from squid_ui.authoring.semantic import Action, Actions, ControlOverflow, DocumentLike, Link, ListItem, RoutedAction
+from squid_ui.authoring.semantic import Action, ControlOverflow, DocumentLike, Link, ListItem, RoutedAction
 from squid_ui.chrome import CHROME_CONTEXT, DEFAULT_CHROME
 from squid_ui.content.text import Text, TextLike
 from squid_ui.factories import (
@@ -25,31 +25,22 @@ from squid_ui.factories import (
 )
 from squid_ui.interactions import ActionEvent, ActionEventView, ChoiceEvent
 from squid_ui.layout import element_ref
-from squid_ui.planning.pagination.navigation import (
-    NAV_FACTORY_CONTEXT,
-    NavigationContext,
-    NavNode,
-    default_nav,
-    fetch_size_button,
-)
-from squid_ui.runtime.definition import Component
 from squid_ui.sources import (
     BatchSource,
     Chronology,
     LoadedBatch,
-    Position,
     batch_footer,
 )
 from squid_ui.target_types import RenderTarget
 from squid_ui_widgets._content import ContentLike, normalize_content, require_key
-from squid_ui_widgets._window import (
+from squid_ui_widgets._source_page import (
     DEFAULT_LOADING_COPY,
     LoadingCopy,
     PageOverflow,
-    source_navigation_state,
+    SourcePage,
     step_labels,
 )
-from squid_ui_widgets.browsing import BrowseSession, Movement
+from squid_ui_widgets.browsing import BrowseSession
 
 type BrowserDetail[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = object] = Callable[
     [ItemT], ContentLike[RenderTargetT, ContextT]
@@ -64,7 +55,9 @@ type BrowserOverview[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT
 _MAX_FETCH_SIZE = 25
 
 
-class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = object](Component[RenderTargetT, ContextT]):
+class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = object](
+    SourcePage[ItemT, RenderTargetT, ContextT]
+):
     """Browse a batch source and open one item's detail content.
 
     The list shows your overview, a bullet per item, an item picker, then navigation.
@@ -86,6 +79,8 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
     resource on focus changes and must be safe to retry. Refreshing the same item
     retains its detail component, which owns refresh of its domain data.
     """
+
+    maximum_fetch_size = _MAX_FETCH_SIZE
 
     def __init__(
         self,
@@ -136,15 +131,12 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
         self.refresh_on_back = refresh_on_back
 
     @property
-    def source(self) -> BatchSource[ItemT]:
-        return self.session.source
-
-    @property
     def opened(self) -> ItemT | None:
         return self.session.focused_item
 
     @resource(pending=PendingMode.ATOMIC)
-    async def _detail(self) -> ContentLike[RenderTargetT, ContextT] | None:
+    async def detail_content(self) -> ContentLike[RenderTargetT, ContextT] | None:
+        """The detail content for the focused item."""
         # Only a focus change replaces the child. Refreshing the same item leaves its
         # editor state intact; the child owns refresh of its own domain data.
         _visit = self.session.visit
@@ -153,35 +145,12 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
             item = self.session.focused_item
         return self.detail(item) if key is not None and item is not None else None
 
-    @property
-    def fetch_size(self) -> int:
-        return self.session.fetch_size
-
-    async def _resize(self, revision: int, _event: ActionEvent, fetch_size: int) -> None:
-        if not 1 <= fetch_size <= _MAX_FETCH_SIZE:
-            message = f"Browser.fetch_size must be between 1 and {_MAX_FETCH_SIZE}"
-            raise ValueError(message)
-        self.session.resize(fetch_size, revision=revision)
-
-    async def refresh(self) -> None:
-        self.session.move("refresh", revision=self.session.revision)
-        if self.session.operation is not None:
-            await self.session.operation
-
-    async def _move(self, movement: Movement, revision: int, _event: ActionEvent) -> None:
-        self.session.move(movement, revision=revision)
-
-    async def _seek(self, revision: int, _event: ActionEvent, page: int) -> None:
-        self.session.move("seek", revision=revision, position=Position(offset=page * self.fetch_size))
-
-    async def _retry(self, revision: int, _event: ActionEvent) -> None:
-        self.session.retry(revision=revision)
-
     async def _selected(self, revision: int, event: ChoiceEvent) -> None:
         if len(event.selected) == 1:
             self.session.open(event.selected[0], revision=revision)
 
-    async def _back(self, event: ActionEventView) -> None:
+    async def return_to_overview(self, event: ActionEventView) -> None:
+        """Close the current detail and reveal its row in the overview."""
         await self._back_at(self.session.revision, event)
 
     async def _back_at(self, revision: int, event: ActionEventView, *, refresh: bool = False) -> None:
@@ -212,20 +181,6 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
             assert item is not None
             return self._render_detail(current.loaded, item, status_text=status_text, retry=failed)
         return self._render_overview(current.loaded, status_text=status_text, retry=failed)
-
-    def _status(self, message: TextLike, *, retry: bool = False) -> DocumentLike[RenderTargetT, ContextT]:
-        """Render a source status without a stale batch."""
-        return stack(
-            heading(self.title) if self.title is not None else None,
-            note(message),
-            build_actions(
-                action(self.copy.retry, partial(self._retry, self.session.revision), key=f"{self.key}.retry"),
-                key=f"{self.key}.retry-row",
-                overflow="menu",
-            )
-            if retry
-            else None,
-        )
 
     def _render_overview(
         self,
@@ -275,52 +230,8 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
             picker,
             *self._navigation(loaded),
             note(status_text) if status_text is not None else None,
-            build_actions(
-                action(self.copy.retry, partial(self._retry, self.session.revision), key=f"{self.key}.retry"),
-                key=f"{self.key}.retry-row",
-                overflow="menu",
-            )
-            if retry
-            else None,
+            self._retry_row() if retry else None,
             note(footer) if (footer := batch_footer(chrome, self.source, loaded, self.fetch_size)) else None,
-        )
-
-    def _navigation(self, loaded: LoadedBatch[ItemT]) -> tuple[NavNode, ...]:
-        """Bind shared source navigation facts to mounted handlers."""
-        chrome = self.inject(CHROME_CONTEXT, DEFAULT_CHROME)
-        nav = self.inject(NAV_FACTORY_CONTEXT, default_nav)
-        state = source_navigation_state(
-            loaded,
-            self.source.capabilities,
-            key=self.key,
-            fetch_size=self.fetch_size,
-            chrome=chrome,
-            chronology=self.chronology,
-        )
-        size = (
-            fetch_size_button(
-                self.key,
-                self.fetch_size,
-                partial(self._resize, self.session.revision),
-                maximum=_MAX_FETCH_SIZE,
-                chrome=chrome,
-            )
-            if self.show_fetch_size
-            else None
-        )
-        if state is None:
-            return (Actions((size,), key=f"{self.key}.size-controls"),) if size is not None else ()
-        return tuple(
-            nav(
-                NavigationContext(
-                    state,
-                    partial(self._move, "previous", self.session.revision),
-                    partial(self._move, "next", self.session.revision),
-                    partial(self._seek, self.session.revision) if state.extent is not None else None,
-                    chrome=chrome,
-                    fetch_size=size,
-                )
-            )
         )
 
     def _render_detail(
@@ -334,7 +245,7 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
         """Render one opened item and its local actions."""
         chrome = self.inject(CHROME_CONTEXT, DEFAULT_CHROME)
         items = loaded.batch.items
-        detail_value = self._detail.value
+        detail_value = self.detail_content.value
         assert detail_value is not None
         detail = normalize_content(detail_value, name="Browser.detail")
         previous_label, next_label = step_labels(chrome, self.chronology)
@@ -367,13 +278,7 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
                 overflow=ControlOverflow.WRAP,
             ),
             note(status_text) if status_text is not None else None,
-            build_actions(
-                action(self.copy.retry, partial(self._retry, self.session.revision), key=f"{self.key}.retry"),
-                key=f"{self.key}.retry-row",
-                overflow="menu",
-            )
-            if retry
-            else None,
+            self._retry_row() if retry else None,
         )
 
 

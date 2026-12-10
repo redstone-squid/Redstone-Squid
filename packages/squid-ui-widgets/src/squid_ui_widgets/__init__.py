@@ -13,7 +13,7 @@ to persist those values or perform business actions.
 
 from squid_ui_widgets import guards, machines
 from squid_ui_widgets._actions import MachineKeySegment, PageDirection
-from squid_ui_widgets._window import DEFAULT_LOADING_COPY, LoadingCopy, PageOverflow
+from squid_ui_widgets._source_page import DEFAULT_LOADING_COPY, LoadingCopy, PageOverflow
 from squid_ui_widgets.agreement import Agreement, AgreementParticipant, AgreementResolveHandler
 from squid_ui_widgets.browser import Browser, BrowserDetail, BrowserOverview
 from squid_ui_widgets.browsing import BrowseSession, BrowseSnapshot

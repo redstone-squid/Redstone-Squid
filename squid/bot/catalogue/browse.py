@@ -748,7 +748,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
                 await self._run_search(saved.query, saved.sort)
             if expanded:
                 await self._open_search_editor()
-        await self._browser._back(event)
+        await self._browser.return_to_overview(event)
 
     async def _open_holder(self, build_id: int, event: sl.ActionEvent[Any]) -> None:
         if not await self._select(build_id):
@@ -941,8 +941,8 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
         )
         # Prepare the detail before a modal switches views. The parent keeps its own
         # collection and focus while this explicitly opened child browses by build ID.
-        await browser._detail.resolve()
-        detail = cast(_BuildDetail, browser._detail.value)
+        await browser.detail_content.resolve()
+        detail = cast(_BuildDetail, browser.detail_content.value)
         await detail.projection.resolve()
         self._selected = browser
 

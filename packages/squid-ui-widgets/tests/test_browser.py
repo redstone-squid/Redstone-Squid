@@ -11,7 +11,7 @@ from squid_ui import testing as engine
 from squid_ui.chrome import DEFAULT_CHROME
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.ext.discord.testing import commit_render, stage
-from squid_ui_widgets._window import source_navigation_state
+from squid_ui_widgets._source_page import source_navigation_state
 
 
 @dataclass(frozen=True, slots=True)
@@ -84,7 +84,7 @@ async def test_on_back_replaces_returning_to_the_list() -> None:
     )
     browser.session.replace(loaded)
     await engine.choose(browser, "browser.open", "a")
-    await browser._detail.resolve()
+    await browser.detail_content.resolve()
 
     await engine.press(browser, "browser.back")
 
@@ -187,7 +187,7 @@ async def test_stepping_between_items_follows_the_list_order_in_time() -> None:
     browser.session.replace(loaded)
 
     await engine.choose(browser, "browser.open", "a")
-    await browser._detail.resolve()
+    await browser.detail_content.resolve()
     tree = engine.render_tree(browser)
 
     assert engine.labels(engine.find(tree, sl.semantic.Action, key="browser.item-previous")) == ["Older"]
@@ -200,7 +200,7 @@ async def test_a_single_item_has_no_step_buttons() -> None:
     browser.session.replace(loaded)
 
     await engine.choose(browser, "browser.open", "a")
-    await browser._detail.resolve()
+    await browser.detail_content.resolve()
 
     tree = engine.render_tree(browser)
     assert not {"browser.item-previous", "browser.item-next"} & set(engine.keys(tree))
