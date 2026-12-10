@@ -10,7 +10,7 @@ from squid_ui.content.emoji import Emoji
 from squid_ui.content.entity import ConversationType, EntityRef, EntityType
 from squid_ui.content.text import Markup
 from squid_ui.palette import ActionStyle, Color
-from squid_ui.scene.model import ActionMode, Body, JsonValue, RoutedSceneNode, SceneNode, SceneValue
+from squid_ui.scene.model import ActionMode, Body, JsonValue, SceneNode, SceneValue
 
 
 @dataclass(frozen=True, slots=True)
@@ -88,7 +88,7 @@ class Button(SceneNode):
 
 
 @dataclass(frozen=True, slots=True)
-class RoutedButton(RoutedSceneNode):
+class RoutedButton(SceneNode):
     """A button carrying a durable route ID instead of a process-local handler.
 
     Hosts dispatch the route without a live UI session; the codec preserves the
@@ -129,7 +129,7 @@ class Select(SceneNode):
 
 
 @dataclass(frozen=True, slots=True)
-class RoutedSelect(RoutedSceneNode):
+class RoutedSelect(SceneNode):
     DISPLAY_FIELDS: ClassVar[tuple[str, ...]] = ("options",)
 
     KIND: ClassVar[str] = "routed_select"

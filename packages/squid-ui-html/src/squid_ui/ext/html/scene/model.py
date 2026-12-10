@@ -9,7 +9,7 @@ from pydantic import Field
 
 from squid_ui.content.text import Markup
 from squid_ui.palette import Color
-from squid_ui.scene.model import ActionMode, Body, RoutedSceneNode, SceneNode
+from squid_ui.scene.model import ActionMode, Body, SceneNode
 
 
 class HtmlTag(StrEnum):
@@ -143,7 +143,7 @@ class HtmlActionRef(SceneNode):
 
 
 @dataclass(frozen=True, slots=True)
-class HtmlRouteRef(RoutedSceneNode):
+class HtmlRouteRef(SceneNode):
     """A durable route identifier dispatched by the browser host."""
 
     route_id: str

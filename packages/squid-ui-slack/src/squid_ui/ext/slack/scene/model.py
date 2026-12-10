@@ -13,7 +13,7 @@ from typing import Annotated, ClassVar
 from pydantic import Field
 
 from squid_ui.content.entity import ConversationType
-from squid_ui.scene.model import ActionMode, Body, RoutedSceneNode, SceneNode
+from squid_ui.scene.model import ActionMode, Body, SceneNode
 
 
 class SlackTextKind(StrEnum):
@@ -61,7 +61,7 @@ class SlackActionRef(SceneNode):
 
 
 @dataclass(frozen=True, slots=True)
-class SlackRouteRef(RoutedSceneNode):
+class SlackRouteRef(SceneNode):
     """Reference to one host-owned stateless route."""
 
     route_id: Annotated[str, Field(max_length=255)]
