@@ -7,7 +7,7 @@ import tarfile
 import zipfile
 from pathlib import Path
 
-from squid_ui_release import DISTRIBUTIONS
+from squid_ui_release import DISTRIBUTIONS, current_version
 
 
 def _requirement_name_and_specifier(raw: str) -> tuple[str, str]:
@@ -18,7 +18,7 @@ def _requirement_name_and_specifier(raw: str) -> tuple[str, str]:
     return name, match.group(2).strip()
 
 
-def _validate_wheel(path: Path, distribution: str, package: str, version: str) -> None:
+def _validate_wheel(path: Path, distribution: str, package: str, version: str, *, pypi: bool) -> None:
     with zipfile.ZipFile(path) as wheel:
         members = wheel.namelist()
         metadata_names = [name for name in members if name.endswith(".dist-info/METADATA")]
@@ -40,6 +40,13 @@ def _validate_wheel(path: Path, distribution: str, package: str, version: str) -
         assert any(name.endswith(".dist-info/licenses/LICENSE") for name in members)
         for raw_requirement in metadata.get_all("Requires-Dist", []):
             name, specifier = _requirement_name_and_specifier(raw_requirement)
+            if pypi and specifier.startswith("@"):
+                message = (
+                    f"{distribution} declares a direct URL requirement: {raw_requirement}. "
+                    "PyPI requires a dependency published on a package index. "
+                    "Replace the URL with a published version before tagging a release."
+                )
+                raise SystemExit(message)
             if name in DISTRIBUTIONS:
                 assert specifier == f"=={version}"
 
@@ -56,16 +63,18 @@ def main() -> None:
     """Check that one complete, internally compatible release set was built."""
     parser = argparse.ArgumentParser()
     parser.add_argument("directory", type=Path)
-    parser.add_argument("version", help="the release version every distribution must carry")
+    parser.add_argument("version", nargs="?", help="expected version (defaults to the workspace version)")
+    parser.add_argument("--pypi", action="store_true", help="reject direct URL dependencies before publishing")
     args = parser.parse_args()
+    version = args.version or current_version()
     expected_files: set[str] = set()
     for distribution, package in DISTRIBUTIONS.items():
         artifact_name = distribution.replace("-", "_")
-        wheel_name = f"{artifact_name}-{args.version}-py3-none-any.whl"
-        sdist_name = f"{artifact_name}-{args.version}.tar.gz"
+        wheel_name = f"{artifact_name}-{version}-py3-none-any.whl"
+        sdist_name = f"{artifact_name}-{version}.tar.gz"
         expected_files.update({wheel_name, sdist_name})
-        _validate_wheel(args.directory / wheel_name, distribution, package, args.version)
-        _validate_sdist(args.directory / sdist_name, distribution, package, args.version)
+        _validate_wheel(args.directory / wheel_name, distribution, package, version, pypi=args.pypi)
+        _validate_sdist(args.directory / sdist_name, distribution, package, version)
 
     actual_files = {path.name for path in args.directory.iterdir() if path.name != ".gitignore"}
     assert actual_files == expected_files

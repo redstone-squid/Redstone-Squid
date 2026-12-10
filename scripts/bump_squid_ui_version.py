@@ -11,10 +11,9 @@ Run from the repository root, then run ``uv lock`` to update workspace versions.
 import argparse
 import re
 import sys
-import tomllib
 from pathlib import Path
 
-from squid_ui_release import DISTRIBUTIONS, VERSION_PATTERN
+from squid_ui_release import DISTRIBUTIONS, VERSION_PATTERN, current_version
 
 # Files that must carry the release version literal: the manifests and the metadata
 # tests that pin them. One of these losing the literal means the release process moved
@@ -41,11 +40,6 @@ EXEMPT_FILES = frozenset(
 )
 
 
-def _current_version() -> str:
-    manifest = Path("packages/squid-ui/pyproject.toml")
-    return tomllib.loads(manifest.read_text(encoding="utf-8"))["project"]["version"]
-
-
 def _strays(old: str) -> list[Path]:
     """Files outside the allowlist that still carry the version literal."""
     allowed = {*REQUIRED_FILES, *OPTIONAL_FILES, *EXEMPT_FILES}
@@ -68,7 +62,7 @@ def main() -> None:
     args = parser.parse_args()
     new = args.version
     assert re.fullmatch(VERSION_PATTERN, new), f"{new!r} is not a release or pre-release version"
-    old = _current_version()
+    old = current_version()
     if old == new:
         sys.exit(f"the suite is already at {new}")
 

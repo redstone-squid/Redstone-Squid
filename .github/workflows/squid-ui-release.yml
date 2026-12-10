@@ -57,7 +57,7 @@ jobs:
           RELEASE_VERSION: ${{ steps.release.outputs.version }}
         run: |
           python scripts/build_squid_ui_dist.py dist
-          python scripts/check_squid_ui_dist.py dist "$RELEASE_VERSION"
+          python scripts/check_squid_ui_dist.py --pypi dist "$RELEASE_VERSION"
 
       - name: Upload release set
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
