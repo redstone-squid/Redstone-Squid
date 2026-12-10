@@ -5,6 +5,7 @@ import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import DraftAttachments from "@/features/submissions/DraftAttachments.svelte";
+import CreditsField from "@/features/submissions/CreditsField.svelte";
 import DraftEditor from "@/features/submissions/DraftEditor.svelte";
 import DraftField from "@/features/submissions/DraftField.svelte";
 import ShowcaseTagsField from "@/features/submissions/ShowcaseTagsField.svelte";
@@ -108,15 +109,27 @@ describe("DraftForm", () => {
         {
           opening_time: 30,
           door_orientation: "skydoor",
-          credits: [{ name: "Sam", role: "designer" }],
+          credits: [{ name: "Sam", role: "designer", display_role: "Layout" }],
         },
       ),
     ).toEqual([
       { label: "Door type", before: "Door", after: "Skydoor", kind: "changed" },
       { label: "Opening time", before: "8 gt", after: "30 gt", kind: "changed" },
-      { label: "Credits", before: null, after: "Sam (Designer)", kind: "added" },
+      { label: "Credits", before: null, after: "Sam (Designer: Layout)", kind: "added" },
     ]);
   });
+});
+
+it("keeps a credit's identity while its part changes, and drops the part once cleared", async () => {
+  const onedit = vi.fn();
+  const linked = { name: "Sam", role: "creator", subject: "42", credit_id: "c1" };
+  render(CreditsField, { label: "Credits", value: [linked], onedit });
+  const part = screen.getByRole("textbox", { name: /Their part/ });
+
+  await userEvent.type(part, "ROM");
+  expect(onedit).toHaveBeenLastCalledWith([{ ...linked, display_role: "ROM" }]);
+  await userEvent.clear(part);
+  expect(onedit).toHaveBeenLastCalledWith([linked]);
 });
 
 it("follows a finalization to the submission or the published build", () => {

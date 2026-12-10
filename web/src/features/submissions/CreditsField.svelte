@@ -7,8 +7,9 @@
   import { creditRoles, readCredits, type Credit, type FieldValue } from "./draft-form";
 
   /**
-   * Credits as rows of a name and a role. A credit keeps the identity another client linked
-   * to it, such as a Discord account, until its name is changed; then it is a plain name.
+   * Credits as rows of a name, a role and, optionally, their part in their own words. A credit
+   * keeps the identity another client linked to it, such as a Discord account, until its name
+   * is changed; then it is a plain name.
    */
   type Props = {
     label: string;
@@ -22,21 +23,30 @@
   };
   let { label, detail, hint, error, disabled = false, value, max, onedit }: Props = $props();
 
-  type Row = { name: string; role: string; original?: Credit };
+  type Row = { name: string; role: string; part: string; original?: Credit };
   const rows = (credits: Credit[]): Row[] =>
-    credits.map((credit) => ({ name: credit.name, role: credit.role, original: credit }));
+    credits.map((credit) => ({
+      name: credit.name,
+      role: credit.role,
+      part: typeof credit.display_role === "string" ? credit.display_role : "",
+      original: credit,
+    }));
   // Start with one blank row so a new draft asks for the first name straight away.
-  let items = $state<Row[]>(
-    readCredits(value).length > 0 ? rows(readCredits(value)) : [{ name: "", role: "creator" }],
-  );
+  let items = $state<Row[]>(readCredits(value).length > 0 ? rows(readCredits(value)) : [blank()]);
   const roles = creditRoles();
+
+  function blank(): Row {
+    return { name: "", role: "creator", part: "" };
+  }
 
   function changed(): void {
     onedit(
-      items.flatMap(({ name, role, original }) => {
+      items.flatMap(({ name, role, part, original }) => {
         const trimmed = name.trim();
         if (trimmed === "") return [];
-        return [original?.name === trimmed ? { ...original, role } : { name: trimmed, role }];
+        const credit = original?.name === trimmed ? { ...original, role } : { name: trimmed, role };
+        delete credit.display_role;
+        return [part.trim() === "" ? credit : { ...credit, display_role: part.trim() }];
       }),
     );
   }
@@ -48,7 +58,7 @@
   {hint}
   {error}
   bind:items={() => items, (next) => ((items = next), changed())}
-  newItem={() => ({ name: "", role: "creator" })}
+  newItem={blank}
   {max}
   reorderable
   labels={{
@@ -79,6 +89,19 @@
         value={item.role}
         onchange={(event) => {
           item.role = event.currentTarget.value;
+          changed();
+        }}
+      />
+      <TextField
+        label={m.draftCreditPart()}
+        detail={m.draftCreditPartOptional()}
+        width="md"
+        maxlength={100}
+        placeholder={m.draftCreditPartExample()}
+        {disabled}
+        value={item.part}
+        oninput={(event) => {
+          item.part = event.currentTarget.value;
           changed();
         }}
       />

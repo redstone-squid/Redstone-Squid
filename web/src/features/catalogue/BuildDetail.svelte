@@ -214,13 +214,25 @@
     ...("patterns" in details && details.patterns.length > 0
       ? [{ term: m.buildPatterns(), value: formatList(details.patterns) }]
       : []),
-    // Plain creators are already named under the title; other roles are listed here.
-    ...Object.entries(groupBy(build.credits ?? [], (credit) => credit.role))
-      .filter(([role]) => role !== "creator")
-      .map(([role, credits]) => ({
-        term: creditRoleLabel(role as CreditRole),
-        value: formatList(credits.map((credit) => credit.name)),
-      })),
+    // Creators are already named under the title; other roles, and creators' own words for
+    // their part, are listed here.
+    ...Object.entries(
+      groupBy(
+        (build.credits ?? []).filter(
+          (credit) => credit.role !== "creator" || credit.display_role != null,
+        ),
+        (credit) => credit.role,
+      ),
+    ).map(([role, credits]) => ({
+      term: creditRoleLabel(role as CreditRole),
+      value: formatList(
+        credits.map((credit) =>
+          credit.display_role == null
+            ? credit.name
+            : m.buildCreditPart({ name: credit.name, part: credit.display_role }),
+        ),
+      ),
+    })),
     ...[
       {
         term: m.buildWiringPlacementRestrictions(),

@@ -12573,6 +12573,23 @@ export function buildUnofficialTags(locale: Locale = getLocale()): string {
   }
 }
 
+/** { $name } ({ $part }) */
+export function buildCreditPart(
+  args: { name: string | number; part: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return formatValue(locale, args.name) + " (" + formatValue(locale, args.part) + ")";
+    case "zh-CN":
+      return formatValue(locale, args.name) + "（" + formatValue(locale, args.part) + "）";
+    case "en-XA":
+      return (
+        "[" + formatValue(locale, args.name) + " (" + formatValue(locale, args.part) + ")" + "··]"
+      );
+  }
+}
+
 /** { $name }: { $value } */
 export function buildTagValue(
   args: { name: string | number; value: string | number },
@@ -15747,6 +15764,80 @@ export function draftCreditRole(locale: Locale = getLocale()): string {
       return "角色";
     case "en-XA":
       return "[" + "Ŕöļé" + "··]";
+  }
+}
+
+/** Their part */
+export function draftCreditPart(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Their part";
+    case "zh-CN":
+      return "负责部分";
+    case "en-XA":
+      return "[" + "Ţĥéîŕ þåŕţ" + "····]";
+  }
+}
+
+/** optional */
+export function draftCreditPartOptional(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "optional";
+    case "zh-CN":
+      return "可选";
+    case "en-XA":
+      return "[" + "öþţîöñåļ" + "····]";
+  }
+}
+
+/** e.g. ROM programming */
+export function draftCreditPartExample(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "e.g. ROM programming";
+    case "zh-CN":
+      return "例如：ROM 编程";
+    case "en-XA":
+      return "[" + "é.ĝ. ŔÖṀ þŕöĝŕåɱɱîñĝ" + "········]";
+  }
+}
+
+/** { $name } ({ $role }: { $part }) */
+export function draftCreditWithPart(
+  args: { name: string | number; part: string | number; role: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return (
+        formatValue(locale, args.name) +
+        " (" +
+        formatValue(locale, args.role) +
+        ": " +
+        formatValue(locale, args.part) +
+        ")"
+      );
+    case "zh-CN":
+      return (
+        formatValue(locale, args.name) +
+        "（" +
+        formatValue(locale, args.role) +
+        "：" +
+        formatValue(locale, args.part) +
+        "）"
+      );
+    case "en-XA":
+      return (
+        "[" +
+        formatValue(locale, args.name) +
+        " (" +
+        formatValue(locale, args.role) +
+        ": " +
+        formatValue(locale, args.part) +
+        ")" +
+        "··]"
+      );
   }
 }
 

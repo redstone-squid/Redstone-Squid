@@ -790,3 +790,17 @@ describe("record showcase", () => {
     expect(screen.queryByRole("heading", { name: "Trapdoors" })).toBeNull();
   });
 });
+
+it("lists creators who named their part beside the other roles", () => {
+  const { door } = buildDetailScenarios();
+  const [creator, layout] = door.credits ?? [];
+  if (!creator || !layout) throw new Error("The door fixture credits a creator and a layout.");
+  render(BuildDetailPage, {
+    build: { ...door, credits: [{ ...creator, display_role: "Piston logic" }, layout] },
+  });
+
+  expect(
+    screen.getByText(m.buildCreditPart({ name: creator.name, part: "Piston logic" })),
+  ).toBeVisible();
+  expect(screen.getByText(layout.name, { selector: "dd" })).toBeVisible();
+});

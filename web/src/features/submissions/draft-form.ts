@@ -270,7 +270,13 @@ export class DraftForm {
     if (field.control === "credits")
       return formatList(
         readCredits(value).map((credit) =>
-          m.draftCredit({ name: credit.name, role: roleLabel(credit.role) }),
+          typeof credit.display_role === "string"
+            ? m.draftCreditWithPart({
+                name: credit.name,
+                role: roleLabel(credit.role),
+                part: credit.display_role,
+              })
+            : m.draftCredit({ name: credit.name, role: roleLabel(credit.role) }),
         ),
       );
     if (field.control === "links") {
