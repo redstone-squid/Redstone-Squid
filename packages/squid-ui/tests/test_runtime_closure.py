@@ -146,3 +146,84 @@ async def test_finishing_during_load_releases_the_batch_and_leaves_the_component
     replacement.commit(await replacement.load())
     assert panel._loaded
     replacement.finish()
+
+
+@pytest.mark.parametrize("hook", ["mount", "show", "hide", "unmount"])
+@pytest.mark.parametrize("incremental", [False, True])
+def test_finishing_from_delivery_hooks_settles_only_started_lifetimes(hook: str, incremental: bool) -> None:
+    events: list[tuple[str, str]] = []
+    closed_at: int | None = None
+
+    class Child(Panel):
+        def __init__(self, label: str) -> None:
+            self.label = label
+
+        def record(self, action: str, name: str) -> None:
+            nonlocal closed_at
+            events.append((action, name))
+            if self.label == "trigger" and action == hook and closed_at is None:
+                closed_at = len(events)
+                runtime.finish()
+
+        @override
+        def on_mount(self) -> None:
+            self.record("mount", self.label)
+
+        @override
+        def on_show(self, placement: str) -> None:
+            self.record("show", placement)
+
+        @override
+        def on_hide(self, placement: str) -> None:
+            self.record("hide", placement)
+
+        @override
+        def on_unmount(self) -> None:
+            self.record("unmount", self.label)
+
+    class Screen(Panel):
+        children_shown: bool = ui.state(False)
+
+        @override
+        def render(self) -> ui.LayoutNode:
+            if self.children_shown:
+                if incremental:
+                    return ui.stack(trigger.keyed("a"), sibling.keyed("b"))
+                return ui.stack(trigger.keyed("a"), sibling.keyed("b"), trigger.keyed("c"))
+            return ui.paragraph("closed")
+
+    trigger, sibling, screen = Child("trigger"), Child("sibling"), Screen()
+
+    class Root(Panel):
+        @override
+        def render(self) -> ui.LayoutNode:
+            return ui.stack(screen)
+
+    runtime = ComponentRuntime(Root())
+    runtime.commit(runtime.prepare())
+    screen.children_shown = True
+    if not incremental:
+        runtime.invalidate()
+    candidate = runtime.prepare(reuse_committed=True)
+    assert runtime._cache.can_apply_delta(candidate.tree) is incremental
+    assert runtime.commit(candidate) is None
+    if hook in {"hide", "unmount"}:
+        screen.children_shown = False
+        if not incremental:
+            runtime.invalidate()
+        assert runtime.commit(runtime.prepare(reuse_committed=True)) is None
+
+    assert closed_at is not None
+    assert all(action in {"hide", "unmount"} for action, _ in events[closed_at:])
+    for opened, closed in (("mount", "unmount"), ("show", "hide")):
+        started = [name for action, name in events if action == opened]
+        ended = [name for action, name in events if action == closed]
+        assert sorted(started) == sorted(ended)
+        assert len(started) == len(set(started))
+
+    assert runtime.closed
+    assert not runtime.components and not runtime.visible_components
+    assert runtime.queries.read() == ()
+    assert runtime.subscriptions.subscribed_addresses == ()
+    assert runtime._cache.committed is None
+    assert trigger._runtime is sibling._runtime is screen._runtime is None

@@ -42,9 +42,33 @@ class RenderCache[RenderTargetT: RenderTarget]:
         """The tree the runtime last committed."""
         return self._committed
 
-    def adopt(self, tree: ComponentTree[RenderTargetT]) -> None:
-        """Record a newly committed tree."""
+    def can_apply_delta(self, tree: ComponentTree[RenderTargetT]) -> bool:
+        """Whether the cached placement edits describe independent instance changes."""
+        previous = self._committed
+        if previous is None or tree._topology_base is not previous._topology:
+            return False
+        if not tree._removed_components and not tree._added_components:
+            return True
+        return (
+            len(set(previous.components.values())) == len(previous.components)
+            and len(set(tree.components.values())) == len(tree.components)
+            and not (
+                {component for _, component in tree._removed_components}
+                & {component for _, component in tree._added_components}
+            )
+        )
+
+    def adopt(self, tree: ComponentTree[RenderTargetT], *, incremental: bool) -> None:
+        """Prune speculative snapshots to the delivered topology, preserving hook invalidations."""
         self._committed = tree
+        if incremental:
+            for _, component in tree._removed_components:
+                self._paths.pop(component, None)
+            for path, component in tree._added_components:
+                self._paths.setdefault(component, set()).add(path)
+            self._discard_removed(tree._removed_components)
+        else:
+            self._retain(tree.components)
 
     def remember(self, tree: ComponentTree[RenderTargetT], revision: int) -> None:
         """Offer a complete tree for reuse until the runtime revision moves past ``revision``."""
@@ -251,15 +275,7 @@ class RenderCache[RenderTargetT: RenderTarget]:
         self._force_all = False
         self._dirty_paths.clear()
 
-    def remove_path(self, component: AnyComponent) -> None:
-        """Forget a removed component after its unmount hook has run."""
-        self._paths.pop(component, None)
-
-    def add_path(self, component: AnyComponent, path: str) -> None:
-        """Index an incrementally added component before its mount hook runs."""
-        self._paths.setdefault(component, set()).add(path)
-
-    def discard_removed(self, removed: Iterable[tuple[str, AnyComponent]]) -> None:
+    def _discard_removed(self, removed: Iterable[tuple[str, AnyComponent]]) -> None:
         """Drop removed snapshots without disturbing replacements or hook invalidations."""
         for path, component in removed:
             if component not in self._paths:
@@ -270,7 +286,7 @@ class RenderCache[RenderTargetT: RenderTarget]:
             if cached is not None and cached.component is component:
                 self._subtrees.pop(path)
 
-    def retain(self, components: Mapping[str, AnyComponent]) -> None:
+    def _retain(self, components: Mapping[str, AnyComponent]) -> None:
         """Reconcile a complete delivered topology after lifecycle hooks have run.
 
         Dirty causes deliberately survive: hooks can change state after the candidate

@@ -16,10 +16,12 @@ from squid_ui.presentation_state import PresentationState, RevealsConsumed
 from squid_ui.profiling import NOOP_OPERATION, OperationRecorder
 from squid_ui.runtime.definition import AnyComponent, Component
 from squid_ui.runtime.expansion import render_component_tree
+from squid_ui.runtime.lifecycle import ComponentLifecycle
 from squid_ui.runtime.loading import load_until_renderable
 from squid_ui.runtime.preparation import ComponentPreparation, needs_load
 from squid_ui.runtime.render_cache import RenderCache
-from squid_ui.runtime.services import ServiceFailure, UIExecutionHost, _ServiceLifecycle
+from squid_ui.runtime.services import ServiceFailure, UIExecutionHost
+from squid_ui.runtime.services.lifecycle import ServiceLifecycle
 from squid_ui.runtime.tree import ComponentTree
 from squid_ui.selectors.source import QueryRoot
 from squid_ui.target_types import RenderTarget
@@ -79,10 +81,9 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
     ) -> None:
         self.preparation = ComponentPreparation()
         self.queries = QueryRoot()
-        self._closed = False
         self.root = root
-        self._services = _ServiceLifecycle(execution_host, on_service_error)
-        self._hook_errors: list[Exception] = []
+        self._services = ServiceLifecycle(execution_host, on_service_error)
+        self._lifecycle = ComponentLifecycle(self._services)
         self._claimed: set[AnyComponent] = set()
         self.claim(root)
         self.presentation = presentation if presentation is not None else PresentationState()
@@ -91,10 +92,6 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
         self.subscriptions = Subscriptions(self._reactive_changed)
         self._context = dict(context or {})
         self._context_view = MappingProxyType(self._context)
-        self._visible: dict[str, AnyComponent] = {}
-        self._visible_view = MappingProxyType(self._visible)
-        self._components: dict[str, AnyComponent] = {}
-        self._components_view = MappingProxyType(self._components)
         self._cache = RenderCache[RenderTargetT]()
         self._staged: RenderCandidate[RenderTargetT] | None = None
         self.revision = 0
@@ -111,10 +108,10 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
     @property
     def closed(self) -> bool:
         """Whether finish has begun; service cleanup may still be running."""
-        return self._closed
+        return self._lifecycle.closed
 
     def _require_open(self) -> None:
-        if self._closed:
+        if self.closed:
             message = "component runtime is closed"
             raise RuntimeError(message)
 
@@ -126,15 +123,15 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
     @property
     def components(self) -> Mapping[str, AnyComponent]:
         """Live read-only placements in the committed tree, cleared by ``finish``."""
-        return self._components_view
+        return self._lifecycle.components
 
     @property
     def visible_components(self) -> Mapping[str, AnyComponent]:
         """Placements present in the last successfully delivered interface."""
-        return self._visible_view
+        return self._lifecycle.visible
 
     def _reactive_changed(self, address: DependencyAddress) -> None:
-        if self._closed:
+        if self.closed:
             return
         self.invalidate_address(address)
         if self.on_reactive_invalidate is not None:
@@ -167,7 +164,7 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
             return self._staged
         if self._staged is not None:
             self._settle(self._staged, release=False)
-        self._release_unused_claims(set(self._components.values()) | set(tree.components.values()) | set(tree.deferred))
+        self._release_unused_claims(set(self.components.values()) | set(tree.components.values()) | set(tree.deferred))
         self.subscriptions.stage(tree.observations)
         self._staged = RenderCandidate(tree, self.revision, terminal)
         return self._staged
@@ -202,7 +199,7 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
         self._staged = None
         self.subscriptions.commit()
         self._commit_tree(tree, rendered_revision=candidate.revision, visible=paths, document=document)
-        return self._take_hook_errors()
+        return self._lifecycle.take_errors()
 
     def discard(self, candidate: RenderCandidate[RenderTargetT]) -> None:
         """Release a candidate's prospective reads while retaining the delivered tree's reads."""
@@ -220,8 +217,8 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
         self._staged = None
         self.subscriptions.discard()
         if release:
-            self.placements.retain(self._components)
-            self._release_unused_claims(set(self._components.values()))
+            self.placements.retain(self.components)
+            self._release_unused_claims(set(self.components.values()))
         # Its components may be released, so the tree must not be reused for a later render.
         self._cache.forget(candidate.tree)
 
@@ -235,7 +232,7 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
 
     def invalidate_addresses(self, addresses: Iterable[BusAddress]) -> None:
         """Invalidate only component snapshots that observed any current bus address."""
-        if self._closed:
+        if self.closed:
             return
         requested = set(addresses)
         if not requested:
@@ -260,7 +257,7 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
         check_dependencies: bool,
     ) -> None:
         """Record one invalidation revision for a component set."""
-        if self._closed:
+        if self.closed:
             return
         self.revision += 1
         self.dirty = True
@@ -296,7 +293,7 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
                 self._validate_execution_host(tree)
             return self._stage(tree, terminal=terminal)
         except BaseException:
-            retained = set(self._components.values())
+            retained = set(self.components.values())
             if self._staged is not None:
                 retained.update(self._staged.tree.components.values())
                 retained.update(self._staged.tree.deferred)
@@ -369,19 +366,24 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
     ) -> None:
         """Reconcile lifecycle after the candidate has adopted its subscriptions."""
         desired = {path: tree.components[path] for path in visible}
-        self._hide_removed(desired)
+        self._lifecycle.hide_removed(desired)
+        if self.closed:
+            return
         if tree is not self._cache.committed:
-            incremental = self._can_reconcile_incrementally(tree)
+            incremental = self._cache.can_apply_delta(tree)
             if incremental:
-                self._reconcile_incremental(tree)
+                self._lifecycle.apply_delta(tree._removed_components, tree._added_components)
             else:
-                self._reconcile_components(tree)
-            self._cache.adopt(tree)
+                self._lifecycle.reconcile(tree.components)
+            if self.closed:
+                return
+            self._release_unused_claims(set(tree.components.values()))
+            self._cache.adopt(tree, incremental=incremental)
             self.placements.retain(tree.components)
-            if not incremental:
-                self._cache.retain(tree.components)
         self.queries.publish(self._query_tree(tree, document) if document is not None else tree)
-        self._show_added(desired)
+        self._lifecycle.show_added(desired)
+        if self.closed:
+            return
         if self.revision == rendered_revision:
             self._cache.remember(tree, self.revision)
         self.dirty = self.revision != rendered_revision
@@ -406,108 +408,6 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
         for i, node in enumerate(document.children):
             collect(node, str(i))
         return replace(tree, query_nodes=nodes)
-
-    def _hide_removed(self, desired: Mapping[str, AnyComponent]) -> None:
-        for path, component in sorted(
-            self._visible.items(), key=lambda item: (_component_depth(item[0]), item[0]), reverse=True
-        ):
-            if desired.get(path) is component:
-                continue
-            self._visible.pop(path)
-            try:
-                component.on_hide(path)
-            except Exception as error:
-                self._hook_errors.append(error)
-
-    def _show_added(self, desired: Mapping[str, AnyComponent]) -> None:
-        for path, component in sorted(desired.items(), key=lambda item: (_component_depth(item[0]), item[0])):
-            if self._visible.get(path) is component:
-                continue
-            self._visible[path] = component
-            try:
-                component.on_show(path)
-            except Exception as error:
-                self._hook_errors.append(error)
-
-    def _can_reconcile_incrementally(self, tree: ComponentTree[RenderTargetT]) -> bool:
-        # Shared or relocated instances need reconciliation by identity across the whole tree.
-        committed = self._cache.committed
-        return (
-            committed is not None
-            and tree._topology_base is committed._topology
-            and len(set(self._components.values())) == len(self._components)
-            and len(set(tree.components.values())) == len(tree.components)
-            and not (
-                {component for _, component in tree._removed_components}
-                & {component for _, component in tree._added_components}
-            )
-        )
-
-    def _reconcile_incremental(self, tree: ComponentTree[RenderTargetT]) -> None:
-        """Apply placement changes when each instance has one unchanged location."""
-        for path, component in sorted(
-            tree._removed_components,
-            key=lambda item: _component_depth(item[0]),
-            reverse=True,
-        ):
-            self._unmount(component)
-            component._detach(self)
-            if self._components.get(path) is component:
-                self._components.pop(path)
-            self._cache.remove_path(component)
-        for path, component in sorted(tree._added_components, key=lambda item: _component_depth(item[0])):
-            self._components[path] = component
-            self._cache.add_path(component, path)
-            self._mount(component, path)
-        self._cache.discard_removed(tree._removed_components)
-        self._release_unused_claims(set(tree.components.values()))
-
-    def _reconcile_components(self, tree: ComponentTree[RenderTargetT]) -> None:
-        """Mount and unmount each changed instance once, including shared placements."""
-        old_instances = set(self._components.values())
-        new_instances = set(tree.components.values())
-        removed = [(path, component) for path, component in self._components.items() if component not in new_instances]
-        added = [(path, component) for path, component in tree.components.items() if component not in old_instances]
-        visited: set[AnyComponent] = set()
-        for _path, component in sorted(removed, key=lambda item: _component_depth(item[0]), reverse=True):
-            if component not in visited:
-                visited.add(component)
-                self._unmount(component)
-        visited.clear()
-        for path, component in sorted(added, key=lambda item: _component_depth(item[0])):
-            if component not in visited:
-                visited.add(component)
-                self._mount(component, path)
-        self._release_unused_claims(new_instances)
-        self._components.clear()
-        self._components.update(tree.components)
-
-    def _mount(self, component: AnyComponent, path: str) -> None:
-        self.claim(component)
-        owner = component._owned_services
-        try:
-            if owner is not None:
-                self._services.activate(owner, path)
-            component.on_mount()
-        except Exception as error:
-            if owner is not None:
-                self._services.cancel(owner)
-            self._hook_errors.append(error)
-
-    def _unmount(self, component: AnyComponent) -> None:
-        # Cancel first so services start shutting down even if the unmount hook raises.
-        if (owner := component._owned_services) is not None:
-            self._services.cancel(owner)
-        try:
-            component.on_unmount()
-        except Exception as error:
-            self._hook_errors.append(error)
-
-    def _take_hook_errors(self) -> ExceptionGroup[Exception] | None:
-        if self._hook_errors:
-            errors, self._hook_errors = self._hook_errors, []
-            return ExceptionGroup("component lifecycle hooks failed", errors)
-        return None
 
     def check_service_wait(self) -> None:
         """Reject a caller whose own service run would be included in shutdown."""
@@ -542,36 +442,21 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
         if a hook fails. Inspection and service waits remain available; create a new
         runtime to render again. Call ``await runtime.wait_services()`` for cleanup.
         """
-        if self._closed:
+        if self.closed:
             return
-        self._closed = True
-        self._hide_removed({})
+        self._lifecycle.close()
         if self._staged is not None:
             self.discard(self._staged)
         self.placements.retain({})
         self.presentation.apply_updates((RevealsConsumed(tuple(self.presentation.pending_reveals.values())),))
         self.subscriptions.clear()
-        visited: set[AnyComponent] = set()
-        for _path, component in sorted(
-            self._components.items(),
-            key=lambda item: _component_depth(item[0]),
-            reverse=True,
-        ):
-            if component not in visited:
-                visited.add(component)
-                self._unmount(component)
         for component in self._claimed:
             component._detach(self)
         self._claimed.clear()
         self.preparation.close()
-        self._components.clear()
         self._cache.clear()
         self.queries.publish(())
         self.presentation.retained_composition = None
-        errors = self._take_hook_errors()
+        errors = self._lifecycle.take_errors()
         if errors is not None:
             raise errors
-
-
-def _component_depth(path: str) -> int:
-    return 0 if path == "$" else path.count(".") + 1
