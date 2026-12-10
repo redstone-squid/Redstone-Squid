@@ -490,3 +490,40 @@ async def test_shutdown_during_hydration_does_not_publish_a_handle(slot: Slot[st
             await pool.close()
             resume.set()
         assert pool.active() == {}
+
+
+@pytest.mark.parametrize("supersede", [False, True])
+async def test_cancelled_write_resumes_with_the_latest_snapshot(
+    slot: Slot[str, Mapping[str, object]], supersede: bool
+) -> None:
+    entered = asyncio.Event()
+
+    class PausedOnce(MemoryScopedStore):
+        @override
+        async def put[S: Hashable, V](
+            self, slot: Slot[S, V], scope: S, value: V, *, ttl: timedelta | None = None
+        ) -> None:
+            if not entered.is_set():
+                entered.set()
+                await anyio.sleep_forever()
+            await super().put(slot, scope, value, ttl=ttl)
+
+    store = PausedOnce()
+    errors: list[BaseException] = []
+    pool = PersistentStatePool(make_preferences, store=store, slot=slot, on_error=errors.append)
+    with anyio.fail_after(2):
+        async with anyio.create_task_group() as first:
+            await first.start(pool.run)
+            model = await pool.load("guild")
+            model.theme = "light"
+            await entered.wait()
+            if supersede:
+                model.theme = "blue"
+            first.cancel_scope.cancel()
+
+        async with anyio.create_task_group() as second:
+            await second.start(pool.run)
+            await pool.flush()
+            assert await store.get(slot, "guild") == {"theme": "blue" if supersede else "light"}
+            await pool.close()
+    assert errors == []

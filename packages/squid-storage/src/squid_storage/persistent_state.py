@@ -51,8 +51,7 @@ class PersistentStatePool[ScopeT: Hashable, SharedT: Reactive]:
         self._pending: dict[ScopeT, Mapping[str, object]] = {}
         self._load_lock = asyncio.Lock()
         self._pending_event = asyncio.Event()
-        self._idle = asyncio.Event()
-        self._idle.set()
+        self._write_lock = asyncio.Lock()
         self._running = False
         self._closing = False
 
@@ -60,8 +59,8 @@ class PersistentStatePool[ScopeT: Hashable, SharedT: Reactive]:
         """Own the persistence worker until close drains it or the caller cancels.
 
         Use await tasks.start(pool.run) to wait until loading can begin. This coroutine
-        owns both entry and exit of the task group, even when requests load or close the
-        pool from other tasks.
+        drains pending snapshots. After cancellation, a later run resumes with the newest
+        snapshot for each scope.
         """
         if self._running:
             msg = "persisted pool is already running"
@@ -71,9 +70,13 @@ class PersistentStatePool[ScopeT: Hashable, SharedT: Reactive]:
             raise RuntimeError(msg)
         self._running = True
         try:
-            async with anyio.create_task_group() as tasks:
-                tasks.start_soon(self._drain)
-                task_status.started()
+            task_status.started()
+            while True:
+                await self._pending_event.wait()
+                self._pending_event.clear()
+                await self.flush()
+                if self._closing:
+                    return
         finally:
             self._running = False
 
@@ -151,14 +154,22 @@ class PersistentStatePool[ScopeT: Hashable, SharedT: Reactive]:
             self._models.clear()
 
     async def flush(self) -> None:
-        """Wait until the worker is idle, including any writes queued while waiting.
+        """Write pending snapshots, including updates staged during a write.
 
-        Coalesced snapshots are not written individually, and failed writes do not make
-        flush raise. Return immediately if the worker is not running.
+        A cancelled write stays queued unless a newer snapshot superseded it.
+        An explicit flush also drains a stopped pool.
         """
-        if not self._running:
-            return
-        await self._idle.wait()
+        async with self._write_lock:
+            while self._pending:
+                scope, values = self._pending.popitem()
+                try:
+                    await self.store.put(self.slot, scope, values)
+                except anyio.get_cancelled_exc_class():
+                    self._pending.setdefault(scope, values)
+                    self._pending_event.set()
+                    raise
+                except Exception as error:
+                    self._report(error)
 
     async def close(self) -> None:
         """Drain pending writes and stop accepting loads; `run` returns once drained."""
@@ -167,8 +178,7 @@ class PersistentStatePool[ScopeT: Hashable, SharedT: Reactive]:
         # that outlived its pool needs to hear.
         self._closing = True
         self._pending_event.set()
-        if self._running:
-            await self._idle.wait()
+        await self.flush()
 
     def _detach(self, scope: ScopeT) -> None:
         listener = self._listeners.pop(scope, None)
@@ -183,22 +193,7 @@ class PersistentStatePool[ScopeT: Hashable, SharedT: Reactive]:
             self._report(RuntimeError(f"persisted pool is closed; dropped a write for scope {scope!r}"))
             return
         self._pending[scope] = values
-        self._idle.clear()
         self._pending_event.set()
-
-    async def _drain(self) -> None:
-        while True:
-            await self._pending_event.wait()
-            self._pending_event.clear()
-            while self._pending:
-                scope, values = self._pending.popitem()
-                try:
-                    await self.store.put(self.slot, scope, values)
-                except BaseException as error:
-                    self._report(error)
-            self._idle.set()
-            if self._closing:
-                return
 
     def _report(self, error: BaseException) -> None:
         if self._on_error is None:

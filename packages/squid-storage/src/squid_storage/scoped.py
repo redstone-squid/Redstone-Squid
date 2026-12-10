@@ -19,6 +19,8 @@ from os import PathLike
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
+import anyio
+
 from squid_storage.stores import _validate_table_name
 
 if TYPE_CHECKING:
@@ -277,7 +279,8 @@ class SQLiteScopedStore:
             raise TypeError(msg)
         ttl_seconds = _effective_ttl(slot, ttl)
         await self._initialize()
-        await asyncio.to_thread(self._put, slot.name, scope_key, payload, slot.version, ttl_seconds)
+        # An interrupted thread must finish before a later snapshot can overwrite it.
+        await anyio.to_thread.run_sync(self._put, slot.name, scope_key, payload, slot.version, ttl_seconds)
 
     async def delete[S: Hashable, V](self, slot: Slot[S, V], scope: S) -> bool:
         scope_key = _encode_scope(scope, self._scope_encoder)
