@@ -8,7 +8,7 @@ import squid_ui as sl
 import squid_ui.ext.discord as sd
 import squid_ui_widgets as sp
 from squid.bot.app import RedstoneSquid
-from squid.bot.catalogue.build_label import build_label
+from squid.bot.catalogue.build_label import build_label, build_subtitle
 from squid.bot.catalogue.record_display import record_result_line, record_standings
 from squid.bot.catalogue.rows import DETAIL_INDENT, build_row, catalogue_row
 from squid.bot.catalogue.search.clauses import CatalogueQuery
@@ -652,8 +652,12 @@ def _record_line(record: RecordSearchHit, common_criterion: RecordCriterion | No
 
 def _title(hit: BuildSearchHit | MetadataSearchHit) -> Text:
     if isinstance(hit, BuildSearchHit):
-        return build_label(hit, render_name=lambda name: _highlighted(hit.evidence.highlight(name, "title")))
+        return build_label(hit, render_name=_title_highlighter(hit))
     return _highlighted(hit.evidence.highlight(hit.title, "title"))
+
+
+def _title_highlighter(hit: BuildSearchHit) -> Callable[[str], Text]:
+    return lambda name: _highlighted(hit.evidence.highlight(name, "title"))
 
 
 def _match_note(hit: SearchHit, shared_filters: frozenset[tuple[str, str]]) -> Text | None:
@@ -729,8 +733,6 @@ def _hit_label(hit: SearchHit) -> Text:
 
 def _result_label(hit: SearchHit, request: SearchRequest) -> str:
     title = _hit_label(hit).resolve()
-    if isinstance(hit, BuildSearchHit) and hit.given_name:
-        title = f"{title} · {hit.given_name}"
     if isinstance(hit, BuildSearchHit) and request.group_by_build:
         # Tied holders can share the same heading; keep their picker labels distinct.
         if request.scope is SearchScope.RECORDS and hit.records:
@@ -765,6 +767,8 @@ def _result_description(
             extra = len(hit.records) - 1
             return record + f" (+{extra}) · #{hit.source_id}" if extra else record + f" · #{hit.source_id}"
         build = build_row(hit.source_id, _title(hit), hit.dimensions)
+        if subtitle := build_subtitle(hit, render_name=_title_highlighter(hit)):
+            build = Text.join("\n", (build, subtitle))
         note = _match_note(hit, shared_filters)
         if not request.group_by_build:
             return Text.join("\n", (build, note)) if note is not None else build

@@ -13,7 +13,7 @@ import squid_ui_widgets as sp
 from squid.bot.accounts.identity import with_account
 from squid.bot.app import RedstoneSquid
 from squid.bot.catalogue.build_feedback import BuildReportScreen, BuildVersionsScreen
-from squid.bot.catalogue.build_label import build_label
+from squid.bot.catalogue.build_label import build_label, build_subtitle
 from squid.bot.catalogue.record_browser import CATALOGUE_PAGE_SIZE, record_browser
 from squid.bot.catalogue.records import RecordsScreen
 from squid.bot.catalogue.rows import build_row
@@ -1205,20 +1205,16 @@ def _has_or(expression: QueryExpression) -> bool:
 
 def _build_label(build: Build | ListedBuild) -> str:
     """A plain-text label for selection menus, which cannot show the title's Markdown."""
-    if isinstance(build, ListedBuild):
-        shown, author = build.summary, build.summary.given_name
-    else:
-        shown, author = build, build.display_name
-    name = build_label(shown).resolve()
-    if author and author != shown.catalogue_name.inline:
-        name = f"{name} · {author}"
+    name = build_label(build.summary if isinstance(build, ListedBuild) else build).resolve()
     return truncate_display_text(f"#{build.id} {name}", 100)
 
 
 def _build_summary(build: ListedBuild) -> sl.TextLike:
     """A compact list entry; the full card is reserved for an opened build."""
     size = build.summary.dimensions
-    return build_row(build.id, build_label(build.summary), (size.width, size.height, size.depth))
+    row = build_row(build.id, build_label(build.summary), (size.width, size.height, size.depth))
+    subtitle = build_subtitle(build.summary)
+    return Text.join("\n", (row, subtitle)) if subtitle else row
 
 
 class _OpenBuildForm(sl.forms.Form[sd.Request[Any, Any]]):

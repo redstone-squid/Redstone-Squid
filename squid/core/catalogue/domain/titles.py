@@ -166,7 +166,7 @@ class CatalogueName:
         A name such as "3x3 Piston Door" under the title "3x3 Flush Piston Door" tells readers
         nothing new, so screens that lead with the given name fall back to the catalogue name.
         """
-        if given_name is None or not (given_name := given_name.strip()):
+        if given_name is None or not (given_name := " ".join(given_name.split())):
             return None
         words = set(re.findall(r"\w+", f"{self.inline} {self.formal.first_line}".casefold()))
         return None if set(re.findall(r"\w+", given_name.casefold())) <= words else given_name

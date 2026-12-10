@@ -228,14 +228,19 @@ def build_card(
     schematic: BuildSchematicSummary | None = None,
 ) -> sl.LayoutNode[ComponentsV2Target, sd.Request]:
     """Compose the full card from a build and its resolved resources."""
-    heading = build.catalogue_name.formal
+    name = build.catalogue_name
+    heading = name.formal
     fields = build_metadata_fields(build)
     fallbacks = _field_ladders(build)
     restrictions = _build_restrictions(build)
     description = build.description
     return sl.section(
-        sl.note(user_inline_text(heading.second_line)) if heading.second_line else None,
-        sl.note(user_inline_text(build.display_name)) if build.display_name else None,
+        # A creator's name heads the card, so the whole catalogue name moves under it.
+        sl.note(user_inline_text(name.inline))
+        if name.distinct(build.display_name)
+        else sl.note(user_inline_text(heading.second_line))
+        if heading.second_line
+        else None,
         restrictions and sl.paragraph(restrictions),
         description and user_markdown_paragraph(description),
         sl.paragraph(user_inline_text(f"Based on #{build.predecessor_id} · {build.iteration_note}"))

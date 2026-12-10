@@ -8,9 +8,13 @@ substitute the test file for your screen.
 
 ## Catalogue names
 
-Use `build_label(build)` in a build picker or list and `build_label(build, formal=True)` for
-the first detail line. It adds the review prefix and AI marker. Record rows use `catalogue_name.inline`. On a detail screen, render both
-lines of `catalogue_name.formal` together, followed by the optional author name.
+A build has a catalogue name, which says what it is, and may have a creator's name, which says
+which one it is. The subject of the screen decides which leads. `build_label(build)` names a
+build by its creator's name when that adds anything, else its catalogue name, and adds the review
+prefix and AI marker. Use `formal=True` for a detail heading. On screens about builds, such as
+lists and the build card, put `build_subtitle(build)` on the next line. Record rows lead with
+the record's `catalogue_name.inline` and name holders by `build_label` alone.
+
 For example, **Smallest Observerless 2x2 Door (Directional)** has the formal
 first line **Smallest 2x2 Door** and second line **Observerless Directional**.
 

@@ -227,7 +227,7 @@ def test_floor_hipster_replaces_door_orientation(restriction: TitleTerm, orienta
     ("given", "expected"),
     [
         ("Thunderdoor", "Thunderdoor"),
-        ("  Piston door v2 ", "Piston door v2"),
+        ("  Piston\n door v2 ", "Piston door v2"),
         ("3x3 piston door", None),
         ("Flush door", None),
         ("   ", None),
