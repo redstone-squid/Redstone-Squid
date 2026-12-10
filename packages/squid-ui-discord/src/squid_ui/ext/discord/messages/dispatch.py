@@ -13,7 +13,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from dataclasses import field as dataclass_field
 from datetime import datetime
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any, cast, override
 
 import anyio
 
@@ -35,8 +35,9 @@ from squid_ui.ext.discord.actions import ActionResponder
 from squid_ui.ext.discord.lifetime import DiscordUIRuntimeMissing
 from squid_ui.ext.discord.messages.candidates import _BusyPaint, _DispatchProfile, _RenewalBinding, _SubmitBinding
 from squid_ui.ext.discord.messages.contracts import ChallengeRequest
-from squid_ui.ext.discord.messages.presenter import _acknowledge, _unwrapped
+from squid_ui.ext.discord.messages.presenter import _unwrapped
 from squid_ui.ext.discord.messages.publication import _ControlDisposition
+from squid_ui.ext.discord.messages.reconciliation import _acknowledge
 from squid_ui.ext.discord.messages.wiring import _EntityValues, _SelectionValues
 from squid_ui.ext.discord.request import Request, _resolve_request
 from squid_ui.interactions import (
@@ -690,13 +691,16 @@ class _PressDispatch(_Dispatch):
         self.kind = InteractionKind.PRESS if selection is None else InteractionKind.SELECTION
         self.control_message = self.presenter.message_index(interaction)
 
+    @override
     def live_generation(self) -> int:
         assert self.control_message is not None
         return self.presenter.publication.message_generation(self.control_message)
 
+    @override
     def rebase(self, binding: ActionBinding) -> ActionBinding | None:
         return self.presenter.publication.handlers.get(self.key)
 
+    @override
     async def route(self) -> None:
         publication = self.presenter.publication
         interaction = self.interaction
@@ -738,6 +742,7 @@ class _PressDispatch(_Dispatch):
             self.key = binding.key
         await self.dispatch_binding(binding)
 
+    @override
     async def run(self, binding: ActionBinding) -> None:
         busy = (
             None
@@ -821,12 +826,15 @@ class _ScreenResultDispatch(_PressDispatch):
         self.accepted = False
         """Whether the callback returned while the parent was still open."""
 
+    @override
     def live_generation(self) -> int:
         return self.presenter.publication.generation
 
+    @override
     def rebase(self, binding: ActionBinding) -> ActionBinding | None:
         return binding
 
+    @override
     async def route(self) -> None:
         async def accept(event: ActionEvent) -> None:
             # The Discord event resolver supplies a parent-scoped Request; the generic
@@ -839,6 +847,7 @@ class _ScreenResultDispatch(_PressDispatch):
 
         await self.dispatch_binding(ActionBinding(self.key, accept))
 
+    @override
     async def run(self, binding: ActionBinding) -> None:
         # Access and shutdown are checked after acquiring the parent's lock: either
         # can change while another action holds it.
@@ -876,6 +885,7 @@ class _SubmitDispatch(_Dispatch):
         assert self.binding.spec is not None
         return self.binding.spec
 
+    @override
     def rebase(self, binding: ActionBinding) -> ActionBinding | None:
         newest = self.presenter.publication.form_bindings.get(self.key)
         self.missing = newest is None or newest.spec.field_keys != self.spec.field_keys
@@ -891,10 +901,12 @@ class _SubmitDispatch(_Dispatch):
             unavailable=newest.unavailable,
         )
 
+    @override
     async def route(self) -> None:
         if await self.begin():
             await self.dispatch_binding(self.binding)
 
+    @override
     async def run(self, binding: ActionBinding) -> None:
         unavailable = self.binding.unavailable
         if self.missing and unavailable is not None:

@@ -10,6 +10,7 @@ from squid_reactivity import transaction
 from squid_reactivity.transactions import readonly_transaction
 from squid_ui.ext.discord import Everyone, MessageRoot
 from squid_ui.ext.discord import testing as sd
+from squid_ui.ext.discord.messages.reconciliation import _MessageReconciliation
 from squid_ui.ext.discord.testing import stage
 from squid_ui.interactions import Actor, PressEvent
 from squid_ui.runtime import ComponentRuntime
@@ -64,7 +65,7 @@ async def test_failed_delivery_preserves_the_request_and_old_cursor(monkeypatch:
             async def fail(*args: object, **kwargs: object) -> None:
                 raise RuntimeError("delivery failed")
 
-            patch.setattr(ui.root._presenter, "_deliver", fail)
+            patch.setattr(_MessageReconciliation, "update", fail)
             with pytest.raises(RuntimeError, match="delivery failed"):
                 await ui.press("reveal")
         assert ui.root.presentation.cursor("$/rows") == old
@@ -114,7 +115,7 @@ async def test_older_candidate_does_not_consume_a_newer_request_for_the_same_tar
     await root.send(sd.delivered_to(message))
     scope = root.runtime.placements.for_key("reveal")
     assert scope is not None
-    reference = sl.element_ref(sl.semantic.Action, "row-2")
+    reference = sl.ElementRef[object](sl.semantic.Action, ("row-2",))
     root.presentation.request_reveal(scope, reference)
     candidate = root._presenter.stage()
     root.presentation.request_reveal(scope, reference)
@@ -127,6 +128,7 @@ async def test_older_candidate_does_not_consume_a_newer_request_for_the_same_tar
 
 async def test_latest_commands_win_per_region_and_independent_regions_move_together() -> None:
     class Pair(Rows):
+        @override
         async def _reveal(self, event: sl.PressEvent) -> None:
             event.reveal(sl.element_ref(sl.semantic.Action, "left-2"))
             event.reveal(sl.element_ref(sl.semantic.Action, "right-1"))
@@ -204,7 +206,7 @@ async def test_later_page_turn_supersedes_a_failed_reveal(monkeypatch: pytest.Mo
             async def fail(*args: object, **kwargs: object) -> None:
                 raise RuntimeError("delivery failed")
 
-            patch.setattr(ui.root._presenter, "_deliver", fail)
+            patch.setattr(_MessageReconciliation, "update", fail)
             with pytest.raises(RuntimeError, match="delivery failed"):
                 await ui.press("reveal")
         await ui.press(selector='Button[label="Next"]')
@@ -216,6 +218,7 @@ async def test_later_page_turn_supersedes_a_failed_reveal(monkeypatch: pytest.Mo
 
 async def test_absent_target_is_a_one_shot_noop() -> None:
     class Missing(Rows):
+        @override
         async def _reveal(self, event: sl.PressEvent) -> None:
             event.reveal(sl.element_ref(sl.semantic.Action, "absent"))
 
@@ -227,6 +230,7 @@ async def test_absent_target_is_a_one_shot_noop() -> None:
 
 async def test_reveal_can_certify_a_partial_destination() -> None:
     class Partial(Rows):
+        @override
         async def _reveal(self, event: sl.PressEvent) -> None:
             event.reveal(sl.element_ref(sl.semantic.ListItem, "last"))
 

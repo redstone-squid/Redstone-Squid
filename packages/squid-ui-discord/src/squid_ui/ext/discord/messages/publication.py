@@ -24,14 +24,13 @@ from squid_ui.ext.discord import delivery as deliver
 from squid_ui.ext.discord.delivery import DeleteHandle, DeliveryResult, EditHandle, StaleHandleError, _is_stale
 from squid_ui.ext.discord.messages.candidates import (
     _Candidate,
-    _DeliveryAttempt,
-    _DeliveryReport,
     _MessagePlan,
     _PlanEnvironment,
     _PlannedRender,
 )
 from squid_ui.ext.discord.messages.contracts import MessageRootStatus
 from squid_ui.ext.discord.messages.payload import MessagePayload
+from squid_ui.ext.discord.messages.reconciliation import _DeliveryReport, _MessageReconciliation
 from squid_ui.ext.discord.messages.wiring import AnyMountedView
 from squid_ui.ext.discord.target_types import DiscordTarget
 from squid_ui.interactions import ActionBinding, ActionMode
@@ -49,6 +48,7 @@ class _MessageStatus(Enum):
     MISSED = auto()
     UNCERTAIN = auto()
     UNADOPTED = auto()
+    RETIRING = auto()
 
 
 class _ControlDisposition(Enum):
@@ -76,6 +76,10 @@ class _Message:
     view: AnyMountedView | None = None
     generation: int = 0
     status: _MessageStatus = _MessageStatus.CURRENT
+
+    @property
+    def retiring(self) -> bool:
+        return self.status is _MessageStatus.RETIRING
 
     @property
     def needs_repair(self) -> bool:
@@ -147,14 +151,16 @@ class _Message:
         """Delete the message from Discord, logging rather than raising when it cannot."""
         if not self.sent:
             return
-        self.sent = False
         if self.delete_handle is None:
+            self.sent = False
             logger.warning("mount %s cannot delete a message it no longer needs", mount_id)
             return
+        self.status = _MessageStatus.RETIRING
         try:
             await self.delete_handle.delete()
         except StaleHandleError, discord.NotFound:
             logger.debug("mount %s could not delete a message it no longer needs", mount_id, exc_info=True)
+        self.sent = False
 
     def close(self) -> None:
         if self.view is not None:
@@ -310,7 +316,7 @@ class _MessagePublication[RenderTargetT: DiscordTarget]:
             return _ControlDisposition.STALE
         if 0 <= index < len(self.messages):
             message = self.messages[index]
-            if generation == message.generation and message.status is _MessageStatus.UNADOPTED:
+            if message.retiring or (generation == message.generation and message.status is _MessageStatus.UNADOPTED):
                 return _ControlDisposition.REFRESH
         return _ControlDisposition.RUN
 
@@ -516,9 +522,11 @@ class _MessagePublication[RenderTargetT: DiscordTarget]:
         self.mark_dirty()
 
     @contextmanager
-    def delivery(self, candidate: _Candidate[RenderTargetT]) -> Generator[_DeliveryAttempt]:
+    def delivery(
+        self, candidate: _Candidate[RenderTargetT], profile: OperationRecorder
+    ) -> Generator[_MessageReconciliation[RenderTargetT]]:
         """Record completed and uncertain writes if the transport is interrupted."""
-        attempt = _DeliveryAttempt()
+        attempt = _MessageReconciliation(self, candidate, profile)
         try:
             yield attempt
         except BaseException:
@@ -526,7 +534,9 @@ class _MessagePublication[RenderTargetT: DiscordTarget]:
                 self._record_interruption(candidate, attempt)
             raise
 
-    def _record_interruption(self, candidate: _Candidate[RenderTargetT], attempt: _DeliveryAttempt) -> None:
+    def _record_interruption(
+        self, candidate: _Candidate[RenderTargetT], attempt: _MessageReconciliation[RenderTargetT]
+    ) -> None:
         assert candidate.drawn is not None
         for index, drawn in enumerate(candidate.drawn):
             if index not in attempt.written and index != attempt.writing:
@@ -567,10 +577,12 @@ class _MessagePublication[RenderTargetT: DiscordTarget]:
         `trim(0)` deletes the first message too but keeps its place, so the root still
         reports the generation it last showed.
         """
-        while len(self.messages) > max(count, 1):
-            message = self.messages.pop()
-            message.close()
+        # Finish an interrupted deletion even if a newer render needs its position again.
+        while len(self.messages) > 1 and (len(self.messages) > count or self.messages[-1].retiring):
+            message = self.messages[-1]
             await message.delete(self._mount_id)
+            message.close()
+            self.messages.pop()
         if count == 0:
             await self.messages[0].delete(self._mount_id)
 

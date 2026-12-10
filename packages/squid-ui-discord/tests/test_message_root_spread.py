@@ -4,9 +4,11 @@ Every test mounts the same component under a reduced component limit, so its doc
 needs two or three messages. Recorded message and interaction calls stand in for Discord.
 """
 
+import asyncio
 from dataclasses import replace
 from typing import Any, override
 
+import anyio
 import discord
 import pytest
 
@@ -263,7 +265,7 @@ async def test_an_unreachable_message_goes_stale_and_is_repainted_when_pressed()
 async def test_a_partial_write_keeps_the_last_confirmed_view_of_the_missed_message() -> None:
     delivery = Delivery()
     root, panel = await mounted(delivery)
-    before = root._presenter.publication.messages[0]
+    before = replace(root._presenter.publication.messages[0])
     root._presenter.publication.first.handle = None
     panel.title = "Updated"
     panel.count = 7
@@ -285,25 +287,28 @@ async def test_a_partial_write_keeps_the_last_confirmed_view_of_the_missed_messa
     assert root._presenter.publication.messages[0].needs_repair
 
 
-async def test_an_interrupted_spread_can_repair_a_message_already_written(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("error", [RuntimeError, asyncio.CancelledError])
+async def test_an_interrupted_spread_can_repair_a_message_already_written(
+    monkeypatch: pytest.MonkeyPatch, error: type[BaseException]
+) -> None:
     delivery = Delivery()
     root, panel = await mounted(delivery)
     adopted = root.plan
-    before = root._presenter.publication.messages[1]
+    before = replace(root._presenter.publication.messages[1])
     continuation = root._presenter.publication.continuations[0]
     delivery_type = type(continuation)
     write = delivery_type.write
 
     async def interrupted(self: Any, *args: Any, **kwargs: Any) -> Any:
         if self is continuation:
-            raise RuntimeError("interrupted continuation write")
+            raise error("interrupted continuation write")
         return await write(self, *args, **kwargs)
 
     panel.title = "Updated"
     panel.count = 7
     with monkeypatch.context() as patch:
         patch.setattr(delivery_type, "write", interrupted)
-        with pytest.raises(RuntimeError, match="interrupted continuation write"):
+        with pytest.raises(error, match="interrupted continuation write"):
             await root.refresh()
 
     primary, later = root._presenter.publication.messages
@@ -381,16 +386,16 @@ async def test_unreachable_spread_commits_for_recovery_without_claiming_a_write(
 
     candidate = root._presenter.stage()
     with root._presenter.publication.attempt(candidate):
-        outcome = await root._presenter._deliver(
-            candidate,
-            destination=None,
-            through=None,
-            source=0,
-            interaction=None,
-            files=True,
-            everything=False,
-            profile=NOOP_OPERATION,
-        )
+        with root._presenter.publication.delivery(candidate, NOOP_OPERATION) as reconciliation:
+            outcome = await reconciliation.update(
+                through=None,
+                source=0,
+                interaction=None,
+                ephemeral=root.ephemeral,
+                max_messages=root.max_messages,
+                keep_attachments=False,
+                force=False,
+            )
         assert outcome.committable
         assert outcome.written == frozenset()
         assert outcome.missed == {0, 1}
@@ -424,3 +429,76 @@ async def test_a_press_renews_primary_delete_authority_too() -> None:
 
     assert len(fresh.deletions) == 1
     assert old.deletions == []
+
+
+async def test_cancelled_follow_up_keeps_the_first_send_for_refresh() -> None:
+    delivery = Delivery()
+    root = MessageRoot(Panel(), access=Everyone(), timeout=None, target=TARGET, max_messages=3)
+    with anyio.CancelScope() as scope:
+
+        async def follow_up(payload: MessagePayload) -> DeliveryResult:
+            if not scope.cancel_called:
+                scope.cancel()
+                await anyio.sleep_forever()
+            return await delivery.destination(payload)
+
+        async def first(payload: MessagePayload) -> DeliveryResult:
+            return replace(await delivery.destination(payload), follow_up=follow_up)
+
+        await root.send(first)
+
+    assert scope.cancelled_caught
+    assert len(delivery.sent) == 1
+    assert root.plan is None
+    assert root._presenter.publication.stale == {0, 1}
+
+    await root.refresh()
+
+    assert len(delivery.sent) == 2
+    assert root.plan is not None
+    assert not root._presenter.publication.stale
+    assert delivery.texts(1) == ["count: 0"]
+
+
+@pytest.mark.parametrize("regrow", [False, True])
+async def test_cancelled_continuation_deletion_is_retried_before_position_reuse(regrow: bool) -> None:
+    delivery = Delivery()
+    root, panel = await mounted(delivery, notes=6)
+    publication = root._presenter.publication
+    last = publication.messages[2]
+    adopted = root.plan
+    handle = last.delete_handle
+    assert handle is not None
+
+    with anyio.CancelScope() as scope:
+
+        class InterruptedDelete:
+            async def delete(self) -> None:
+                scope.cancel()
+                await anyio.sleep_forever()
+
+        last.delete_handle = InterruptedDelete()
+        panel.notes = 1
+        await root.refresh()
+
+    assert scope.cancelled_caught
+    assert root.plan is adopted
+    assert publication.messages[-1] is last and last.sent and last.retiring
+    last.delete_handle = handle
+    if regrow:
+        panel.notes = 6
+
+    if regrow:
+        await root.refresh()
+    else:
+        # A click from the retiring message repairs delivery before looking up its control.
+        press = press_from(delivery, 2)
+        await root.dispatch("inc", press, generation=last.generation)
+        assert panel.count == 0
+        assert len(press.deferrals) == 1
+
+    assert len(delivery.messages[2].deletions) == 1
+    assert not publication.stale
+    assert len(publication.messages) == (3 if regrow else 2)
+    if regrow:
+        assert publication.messages[2].message_id == delivery.messages[3].id

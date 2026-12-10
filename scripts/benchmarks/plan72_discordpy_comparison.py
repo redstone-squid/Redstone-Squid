@@ -22,7 +22,8 @@ import squid_ui as sl
 from squid_ui import scene
 from squid_ui.ext.discord import DISCORD_V2_DPY27, Everyone, MessageRoot
 from squid_ui.ext.discord import scene as discord_scene
-from squid_ui.ext.discord.messages.candidates import _Candidate, _DeliveryReport
+from squid_ui.ext.discord.messages.candidates import _Candidate
+from squid_ui.ext.discord.messages.reconciliation import _DeliveryReport
 from squid_ui.ext.discord.primitives import ActionStyle, RoutedButton, Row
 from squid_ui.ext.discord.rendering.cache import RenderProgramCache
 from squid_ui.ext.discord.rendering.v2 import V2Renderer

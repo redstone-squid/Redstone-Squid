@@ -9,7 +9,7 @@ import anyio
 import discord
 from squid_ui.ext.discord import scene
 from squid_ui.ext.discord.limits import LIMITS, MessageLimits, V2Limits
-from squid_ui.ext.discord.messages.candidates import _DeliveryReport
+from squid_ui.ext.discord.messages.reconciliation import _DeliveryReport
 from squid_ui.ext.discord.messages.root import MessageRoot
 from squid_ui.ext.discord.messages.scheduler import MessageRootScheduler
 from squid_ui.ext.discord.messages.wiring import AnyMountedView, ClassicMountedView, MountedView

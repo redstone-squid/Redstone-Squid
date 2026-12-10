@@ -15,7 +15,7 @@ from typing import Any, cast, override
 import squid_ui as sl
 from squid_ui import Component, computed, state
 from squid_ui.ext.discord import Everyone, MessageRoot
-from squid_ui.ext.discord.messages.candidates import _DeliveryReport
+from squid_ui.ext.discord.messages.reconciliation import _DeliveryReport
 from squid_ui.ext.discord.primitives import Panel, Text
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.ext.discord.testing import commit_render, delivered_to, message_harness

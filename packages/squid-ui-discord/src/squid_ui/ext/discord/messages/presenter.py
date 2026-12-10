@@ -30,8 +30,6 @@ from squid_ui.ext.discord import live
 from squid_ui.ext.discord.capabilities import DiscordAdapterCapability
 from squid_ui.ext.discord.messages.candidates import (
     _Candidate,
-    _DeliveryAttempt,
-    _DeliveryReport,
     _DispatchProfile,
     _DrawnMessage,
     _MessagePlan,
@@ -42,6 +40,7 @@ from squid_ui.ext.discord.messages.candidates import (
 from squid_ui.ext.discord.messages.contracts import MessageAddress, MessageRootStatus, RenewEphemeral
 from squid_ui.ext.discord.messages.payload import MessageMode
 from squid_ui.ext.discord.messages.publication import _MessagePublication
+from squid_ui.ext.discord.messages.reconciliation import _acknowledge, _DeliveryReport
 from squid_ui.ext.discord.messages.wiring import (
     AnyMountedView,
     ClassicMountedView,
@@ -151,31 +150,6 @@ def _unwrapped() -> Generator[None]:
         if (sole := _sole_error(group)) is not None:
             raise sole from None
         raise
-
-
-async def _acknowledge(
-    interaction: discord.Interaction,
-    *,
-    profile: _DispatchProfile | None = None,
-    source: str = "framework",
-) -> bool:
-    """Defer an unanswered interaction, reporting whether this call answered it."""
-    deferred = False
-    if not interaction.response.is_done():
-        try:
-            await interaction.response.defer()
-        except discord.InteractionResponded:
-            pass
-        except discord.HTTPException as error:
-            # Discord can accept an in-flight handler response before discord.py
-            # marks it done. Losing that race must not cancel the handler's task group.
-            if error.code != 40060:
-                raise
-        else:
-            deferred = True
-    if profile is not None:
-        profile.acknowledge(source if deferred else "action")
-    return deferred
 
 
 _SETTLING: ContextVar[object | None] = ContextVar("squid_ui.ext.discord_settling_presenter", default=None)
@@ -551,7 +525,7 @@ class _Presenter[RenderTargetT: DiscordTarget]:
                     if disabled:
                         _disable_controls(view)
                     drawn.append(_DrawnMessage(message, view, rendered))
-            if wiring.keys != planned.handlers.keys() or drawn[0].rendered.assets != planned.assets:
+            if wiring.keys != set(planned.handlers) or drawn[0].rendered.assets != planned.assets:
                 message = "Discord drawing changed the planned action or attachment shape"
                 raise LayoutInvariantError(message)
             cleanup.pop_all()
@@ -868,16 +842,19 @@ class _Presenter[RenderTargetT: DiscordTarget]:
                     self.publication.suppress(candidate, profile)
                 return _Presentation(PresentationStatus.UNCHANGED)
             try:
-                report = await self._deliver(
-                    candidate,
-                    destination=destination,
-                    through=through,
-                    source=source,
-                    interaction=interaction,
-                    files=files,
-                    everything=everything,
-                    profile=profile,
-                )
+                with self.publication.delivery(candidate, profile) as reconciliation:
+                    if destination is not None:
+                        report = await reconciliation.send(destination, self._sent)
+                    else:
+                        report = await reconciliation.update(
+                            through=through,
+                            source=source,
+                            interaction=interaction,
+                            ephemeral=bool(self.ephemeral),
+                            max_messages=self.root.max_messages,
+                            keep_attachments=not files,
+                            force=everything,
+                        )
             except deliver.DeliveryAbandoned:
                 logger.debug("mount %s was not delivered: the message_destination abandoned it", self.root.id)
                 report = _DeliveryReport(committable=False, written=frozenset(), interaction_written=False)
@@ -918,125 +895,9 @@ class _Presenter[RenderTargetT: DiscordTarget]:
         candidate = await self.stage_loaded(profile=profile)
         return await self.present_update(candidate, through=through, source=source, profile=profile)
 
-    async def _deliver(
-        self,
-        candidate: _Candidate[RenderTargetT],
-        *,
-        destination: deliver.MessageDestination | None,
-        through: deliver.EditHandle | None,
-        source: int,
-        interaction: discord.Interaction | None,
-        files: bool,
-        everything: bool,
-        profile: OperationRecorder,
-    ) -> _DeliveryReport:
-        """Write a drawn candidate's messages, and report which were written or missed.
-
-        A first send writes message 0 through `destination`; later writes use `through`,
-        which addresses message `source`, before the message's standing authority.
-        `files=False` leaves the messages' attachments alone: a terminal disable-edit changes
-        only the controls, and an empty asset set would otherwise strip them.
-
-        A single message is committable only if it was written. A spread is committable
-        even when no message could be reached: the commit then records each missed message
-        as stale. Rolling back instead would leave the reachable messages unable to act,
-        because every later press would find the root behind its state and only try the
-        same repaint again. `everything` writes every message regardless, for the terminal
-        edit whose disabled controls look like the live scene.
-
-        An interrupted attempt records completed writes and marks the in-flight write
-        uncertain so publication can repair affected messages.
-        """
-        drawn = candidate.drawn
-        assert drawn is not None
-        publication = self.publication
-        keep_attachments = not files
-        with publication.delivery(candidate) as attempt:
-            if destination is not None:
-                destination_type = f"{type(destination).__module__}.{type(destination).__qualname__}"
-                with profile.span("discord_write", attributes={"message_destination": destination_type}):
-                    sent = await destination(drawn[0].payload)
-                publication.first.take(sent)
-                publication.follow_up = sent.follow_up
-                self.ephemeral = sent.ephemeral
-                self.note_address(sent.message)
-                attempt.written.add(0)
-                await self._send_unsent(candidate, attempt, interaction=None)
-                return _DeliveryReport(
-                    committable=True,
-                    written=frozenset(attempt.written),
-                    interaction_written=False,
-                    missed=frozenset(range(len(drawn))) - attempt.written,
-                    sent=sent,
-                )
-            if not publication.needs_spread_delivery(candidate, max_messages=self.root.max_messages):
-                attempt.writing = 0
-                handle = await publication.first.write(
-                    drawn[0].payload, keep_attachments=keep_attachments, through=through, profile=profile
-                )
-                attempt.completed(written=handle is not None)
-                return _DeliveryReport(
-                    committable=handle is not None,
-                    written=frozenset(attempt.written),
-                    interaction_written=handle is not None and handle is through,
-                )
-            # The message `through` addresses is written first, so the press is answered
-            # before the slower edits. New messages are sent last: a follow-up needs the
-            # interaction to have been answered, and is acknowledged here when no write did so.
-            needed = (True,) * len(drawn) if everything else publication.needs_write(candidate)
-            answered = False
-            for index in sorted(range(len(needed)), key=lambda index: index != source):
-                if not needed[index] or index >= len(publication.messages) or not publication.messages[index].sent:
-                    continue
-                own = through if index == source else None
-                if own is None and interaction is not None:
-                    # A different message's webhook edit cannot answer this click. Do not
-                    # leave its acknowledgement waiting for that network request to finish.
-                    await _acknowledge(interaction)
-                attempt.writing = index
-                handle = await publication.messages[index].write(
-                    drawn[index].payload, keep_attachments=keep_attachments, through=own, profile=profile
-                )
-                attempt.completed(written=handle is not None)
-                answered = answered or (handle is not None and handle is through)
-            await self._send_unsent(candidate, attempt, interaction=interaction)
-            await publication.trim(len(drawn))
-            return _DeliveryReport(
-                committable=True,
-                written=frozenset(attempt.written),
-                interaction_written=answered,
-                missed=frozenset(
-                    index for index, required in enumerate(needed) if required and index not in attempt.written
-                ),
-            )
-
-    async def _send_unsent(
-        self,
-        candidate: _Candidate[RenderTargetT],
-        attempt: _DeliveryAttempt,
-        *,
-        interaction: discord.Interaction | None,
-    ) -> None:
-        """Send the candidate's messages that Discord does not have yet, in reading order.
-
-        A message that cannot be sent now is sent by the next press, and later messages wait
-        for it so they keep their order.
-        """
-        drawn = candidate.drawn
-        assert drawn is not None
-        publication = self.publication
-        start = next((index for index, message in enumerate(publication.messages) if not message.sent), None)
-        for index in range(len(publication.messages) if start is None else max(start, 1), len(drawn)):
-            destination = publication.follow_up
-            if interaction is not None and not interaction.is_expired():
-                if not interaction.response.is_done():
-                    await _acknowledge(interaction)
-                destination = deliver.respond_to(interaction, ephemeral=bool(self.ephemeral), wait=True)
-            attempt.writing = index
-            written = await publication.create(index, drawn[index].payload, destination)
-            attempt.completed(written=written)
-            if not written:
-                break
+    def _sent(self, result: deliver.DeliveryResult) -> None:
+        self.ephemeral = result.ephemeral
+        self.note_address(result.message)
 
     async def present_terminal(
         self,

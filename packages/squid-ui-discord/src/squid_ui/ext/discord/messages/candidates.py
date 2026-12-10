@@ -16,7 +16,6 @@ from squid_ui.content.assets import Asset
 from squid_ui.content.text import Localization, TextLike
 from squid_ui.errors import LayoutInvariantError
 from squid_ui.ext.discord import scene
-from squid_ui.ext.discord.delivery import DeliveryResult
 from squid_ui.ext.discord.messages.attachments import attachment_assets
 from squid_ui.ext.discord.messages.payload import MessagePayload
 from squid_ui.ext.discord.messages.wiring import AnyMountedView
@@ -124,36 +123,6 @@ class _MessagePlan[BodyT = scene.Body]:
         if (fingerprint := left.cached_fingerprint) is not None and (previous := right.cached_fingerprint) is not None:
             return fingerprint == previous
         return self.plan.scene == other.plan.scene
-
-
-@dataclass(frozen=True, slots=True)
-class _DeliveryReport:
-    """Which messages delivery wrote or missed, and whether it answered the press.
-
-    Message 0 is the first message. A spread can be adopted even if no message was
-    reachable, so publication can track stale messages for repair. `sent` is what a
-    destination returned for a root's first send.
-    """
-
-    committable: bool
-    written: frozenset[int]
-    interaction_written: bool
-    missed: frozenset[int] = frozenset()
-    sent: DeliveryResult | None = None
-
-
-@dataclass(slots=True)
-class _DeliveryAttempt:
-    """Writes we can account for even if an attempt exits before returning a report."""
-
-    written: set[int] = field(default_factory=set)
-    writing: int | None = None
-
-    def completed(self, *, written: bool) -> None:
-        if written:
-            assert self.writing is not None
-            self.written.add(self.writing)
-        self.writing = None
 
 
 @dataclass(slots=True)

@@ -12,10 +12,11 @@ from squid_ui import actions as build_actions
 from squid_ui.errors import LayoutInvariantError
 from squid_ui.ext.discord import Everyone, MessageRoot, MessageRootScheduler, RenewEphemeral, delivery
 from squid_ui.ext.discord.messages import presenter
-from squid_ui.ext.discord.messages.candidates import _Candidate, _DeliveryReport, _PlannedRender
+from squid_ui.ext.discord.messages.candidates import _Candidate, _PlannedRender
 from squid_ui.ext.discord.messages.contracts import MessageRootStatus
 from squid_ui.ext.discord.messages.payload import MessagePayload
 from squid_ui.ext.discord.messages.publication import _Message
+from squid_ui.ext.discord.messages.reconciliation import _DeliveryReport
 from squid_ui.ext.discord.primitives import Text
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.ext.discord.testing import delivered_to, interaction_harness, message_harness
@@ -150,7 +151,7 @@ async def test_cancelling_refresh_preserves_live_state(monkeypatch: pytest.Monke
             raise AssertionError("the edit should have been cancelled")
 
         with monkeypatch.context() as patch:
-            patch.setattr(root._presenter, "_deliver", cancel_delivery)
+            patch.setattr(type(root._presenter.publication.first), "write", cancel_delivery)
             await root.refresh()
 
     assert scope.cancelled_caught
@@ -192,7 +193,7 @@ async def test_cancelling_renewal_discards_only_the_framework_view(monkeypatch: 
             raise AssertionError("the renewal edit should have been cancelled")
 
         with monkeypatch.context() as patch:
-            patch.setattr(root._presenter, "_deliver", cancel_delivery)
+            patch.setattr(type(root._presenter.publication.first), "write", cancel_delivery)
             await root.refresh()
 
     assert scope.cancelled_caught

@@ -4,6 +4,7 @@ import anyio
 import pytest
 
 import squid_ui_widgets as sp
+from squid_ui.ext.discord.messages.reconciliation import _MessageReconciliation
 from squid_ui.ext.discord.testing import stage
 from squid_ui.sources import Batch, Position, SourceCapabilities, list_source
 
@@ -92,7 +93,7 @@ async def test_failed_back_delivery_keeps_the_reveal_pending_for_retry(monkeypat
             async def failed_delivery(*args: object, **kwargs: object) -> None:
                 raise RuntimeError("delivery failed")
 
-            patch.setattr(ui.root._presenter, "_deliver", failed_delivery)
+            patch.setattr(_MessageReconciliation, "update", failed_delivery)
             with pytest.raises(RuntimeError, match="delivery failed"):
                 await ui.press("browser.back")
         assert ui.root.presentation.cursor("browser.items").position == previous
