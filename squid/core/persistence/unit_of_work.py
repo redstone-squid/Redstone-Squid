@@ -32,7 +32,10 @@ class SessionUnitOfWork:
     unit of work is active; committing ends that access even if the commit fails.
     """
 
-    def __init__(self, sessions: async_sessionmaker[AsyncSession], context: ActingContext) -> None:
+    def __init__(
+        self, sessions: async_sessionmaker[AsyncSession], context: ActingContext, *, read_only: bool = False
+    ) -> None:
+        self._read_only = read_only
         self._sessions = sessions
         self._context = context
         self._impersonation_use = context.effective.audit_reference
@@ -59,7 +62,11 @@ class SessionUnitOfWork:
             # Check out the connection up front, so an exhausted pool or unreachable database is
             # reported as such rather than as whichever query happened to run first. Checkout sends
             # no statement, so callers can still choose the transaction's isolation level.
-            await self._session.connection()
+            if self._read_only:
+                # asyncpg includes READ ONLY in BEGIN and resets the option on pool return.
+                await self._session.connection(execution_options={"postgresql_readonly": True})
+            else:
+                await self._session.connection()
         except (PoolTimeoutError, DBAPIError, OSError) as error:
             await self._close()
             raise DatabaseUnavailableError from error
@@ -67,7 +74,8 @@ class SessionUnitOfWork:
             await self._close()
             raise
         try:
-            await bind_work_attribution(self._session, self._context)
+            if not self._read_only:
+                await bind_work_attribution(self._session, self._context)
         except BaseException:
             await self._close()
             raise
@@ -78,6 +86,9 @@ class SessionUnitOfWork:
         """Commit the transaction and stop accepting repository operations."""
         session = self._active_session()
         try:
+            if self._read_only:
+                msg = "A read-only unit of work cannot commit."
+                raise InvalidStateError(msg)
             await self._before_commit()
             await session.commit()
         finally:

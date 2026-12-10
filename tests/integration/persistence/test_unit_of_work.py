@@ -1,6 +1,7 @@
 import pytest
 from pydantic import SecretStr
 from sqlalchemy import text
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
@@ -41,3 +42,22 @@ async def test_work_can_still_choose_its_isolation_level(
             level = await uow.record_candidates._active_session().scalar(text("SHOW transaction_isolation"))
 
     assert level == "repeatable read"
+
+
+async def test_read_only_work_rejects_writes_and_returns_a_writable_connection(
+    async_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    async with SqlAlchemyUnitOfWork(async_session_factory, TEST_WORKER, read_only=True) as read:
+        session = read.record_candidates._active_session()
+        backend = await session.scalar(text("SELECT pg_backend_pid()"))
+        assert await session.scalar(text("SHOW transaction_read_only")) == "on"
+        assert not await session.scalar(text("SELECT current_setting('squid.work_attribution', true)"))
+        with pytest.raises(DBAPIError) as error:
+            await session.execute(text("CREATE TABLE read_only_probe (id integer)"))
+        assert getattr(error.value.orig, "sqlstate", None) == "25006"
+
+    async with SqlAlchemyUnitOfWork(async_session_factory, TEST_WORKER) as write:
+        session = write.record_candidates._active_session()
+        assert await session.scalar(text("SELECT pg_backend_pid()")) == backend
+        assert await session.scalar(text("SHOW transaction_read_only")) == "off"
+        assert await session.scalar(text("SELECT current_setting('squid.work_attribution')"))

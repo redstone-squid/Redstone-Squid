@@ -88,11 +88,12 @@ class SqlAlchemyUnitOfWork(SessionUnitOfWork):
         sessions: async_sessionmaker[AsyncSession],
         context: ActingContext,
         *,
+        read_only: bool = False,
         media_base_url: str | None = None,
         verification_code_pepper: str | None = None,
         idempotency_cipher: IdempotencyResponseCipher | None = None,
     ) -> None:
-        super().__init__(sessions, context)
+        super().__init__(sessions, context, read_only=read_only)
         self._media_base_url = media_base_url
         self._verification_code_pepper = verification_code_pepper
         self._idempotency_cipher = idempotency_cipher
