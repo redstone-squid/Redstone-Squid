@@ -242,6 +242,22 @@ def test_modal_rejects_missing_nested_and_multiple_forms(document) -> None:
         sl.planning.plan(document, target=MODAL)
 
 
+def test_modal_rejects_a_second_form_in_an_item() -> None:
+    spec = forms.FormSpec("Edit", (forms.TextField("Name", "name"),))
+    document = sl.Document(
+        (
+            sl.form_trigger("Edit", spec, key="edit", on_submit=_submitted),
+            sl.items(
+                sl.item("Details", sl.form_trigger("Rename", spec, key="rename", on_submit=_submitted), key="details"),
+                key="entries",
+            ),
+        )
+    )
+
+    with pytest.raises(sl.LayoutInvariantError, match="must be top-level"):
+        sl.planning.plan(document, target=MODAL)
+
+
 def test_block_reservation_and_strict_degradation() -> None:
     document = sl.stack(*(sl.paragraph(f"Block {index}").optional() for index in range(3)))
     result = sl.planning.plan(document, target=MESSAGE, reservation=ResourceCost({SlackAxis.BLOCKS: 49}))

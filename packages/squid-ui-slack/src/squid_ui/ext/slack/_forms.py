@@ -1,38 +1,27 @@
 """Build and validate a Slack modal's portable form fields without another planner."""
 
 import hashlib
-from dataclasses import dataclass, is_dataclass
-from dataclasses import fields as dataclass_fields
+from dataclasses import dataclass
 from string.templatelib import Template
 from typing import Any
 
 from squid_i18n import Text as TextExpression
-from squid_ui.authoring import semantic as sem
-from squid_ui.authoring.semantic import Document, DocumentLike, is_portable_node
+from squid_ui.authoring.semantic import Document, DocumentLike, FormTrigger
 from squid_ui.content.text import Localization, resolve_text
 from squid_ui.errors import LayoutInvariantError
 from squid_ui.ext.slack import scene
 from squid_ui.ext.slack.limits import SlackModalLimits
 from squid_ui.interactions import forms
+from squid_ui.selectors import ui_children
 
 
 def _nested_form(node: object) -> bool:
-    if isinstance(node, sem.FormTrigger):
-        return True
-    if not is_dataclass(node):
-        return False
-    for held in dataclass_fields(node):
-        value = getattr(node, held.name)
-        if is_portable_node(value) and _nested_form(value):
-            return True
-        if isinstance(value, tuple) and any(is_portable_node(item) and _nested_form(item) for item in value):
-            return True
-    return False
+    return isinstance(node, FormTrigger) or any(_nested_form(child) for _, child in ui_children(node))
 
 
-def modal_form(rendered: DocumentLike[Any]) -> sem.FormTrigger:
+def modal_form(rendered: DocumentLike[Any]) -> FormTrigger:
     document = Document.of(rendered)
-    roots = tuple(child for child in document.children if isinstance(child, sem.FormTrigger))
+    roots = tuple(child for child in document.children if isinstance(child, FormTrigger))
     if len(roots) != 1:
         message = "Slack modal planning requires exactly one top-level sl.form_trigger()"
         raise LayoutInvariantError(message)
