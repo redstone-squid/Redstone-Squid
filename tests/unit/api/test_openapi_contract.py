@@ -98,6 +98,7 @@ def test_every_mutating_operation_accepts_an_idempotency_key(document: dict[str,
             if method == "post" and path in {
                 "/v1/records/lookup",
                 "/v1/records/lookup/published",
+                "/v1/builds/door-expansion/review",
             }:
                 continue
             parameters = [*path_item.get("parameters", []), *operation.get("parameters", [])]

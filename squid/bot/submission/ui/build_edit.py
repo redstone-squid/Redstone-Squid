@@ -18,9 +18,8 @@ proposals instead.
 
 from collections.abc import Awaitable, Callable, Collection, Iterable, Mapping
 from copy import deepcopy
-from dataclasses import replace
 from types import MappingProxyType
-from typing import TYPE_CHECKING, Any, ClassVar, override
+from typing import TYPE_CHECKING, Any, override
 from uuid import UUID
 
 import squid_ui as sl
@@ -29,7 +28,6 @@ from squid.bot.edit_controller import EditController
 from squid.bot.edit_history import history_controls
 from squid.bot.submission.build_card import CardRenderer
 from squid.bot.submission.ui.editor import BuildEditorScreen, EditorSection
-from squid.bot.submission.ui.expandable_size import DoorSizeEditor
 from squid.bot.submission.ui.sections import SectionAnswers, form_sections, problem_text
 from squid.bot.ui import tr
 from squid.core.actors import Actor
@@ -39,10 +37,9 @@ from squid.core.builds.application.edits import BUILD_EDIT, build_target
 from squid.core.builds.domain import BuildStatus, UnresolvedTags
 from squid.core.builds.domain.compatibility import BuildEditions
 from squid.core.builds.domain.edit_policy import BuildEditDecision, decide_build_edit
-from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.errors import BuildEditValidationError, InvalidBuildError
 from squid.core.builds.form import ChoiceOption, FormField, FormManifest, FormSection, SubmissionOrigin
-from squid.core.builds.models import Build, Door
+from squid.core.builds.models import Build
 from squid.core.edits.domain import EditValues, RevisionConflictError
 from squid.core.errors import JSONValue
 from squid.core.suggestions.domain import Suggestion
@@ -74,7 +71,6 @@ class BuildEditWorkspace(sl.Reactive):
 
     staged: Mapping[str, JSONValue] = sl.state({})
     """Edited answers keyed by field ID; a field the build has no value for holds None or []."""
-    expansion: DoorParameterization | None = sl.state(None)
     unresolved: UnresolvedTags = sl.state(UnresolvedTags())
     """Names on the build that match no catalogue entry and that the user has not removed."""
     notice: sl.TextLike = sl.state("")
@@ -113,8 +109,6 @@ class BuildEditWorkspace(sl.Reactive):
         self.reported_versions = build.reported_versions
         self.saved = BuildAnswers.of(build, self.option_sets)
         self.saved_state = BuildState.of(build)
-        self.saved_expansion = build.parameterization if isinstance(build, Door) else None
-        self.expansion = self.saved_expansion
         self.staged = dict(self.saved.answers)
         self.unresolved = self.saved.unresolved
         self.notice = ""
@@ -241,30 +235,11 @@ class BuildEditWorkspace(sl.Reactive):
 
     def edited(self) -> BuildState:
         """The saved build's state with the staged answers."""
-        state = self.saved.edited(self.saved_state, self.staged, self.unresolved, self.option_sets)
-        if self.expansion != self.saved_expansion and (door := state.spec.door) is not None:
-            state = replace(state, spec=replace(state.spec, details=replace(door, parameterization=self.expansion)))
-        return state
+        return self.saved.edited(self.saved_state, self.staged, self.unresolved, self.option_sets)
 
     def changes(self) -> dict[str, JSONValue]:
         """The edit to save; empty when nothing differs from the saved build."""
         return self.saved_state.diff(self.edited())
-
-    def stage_expansion(
-        self,
-        transaction: Transaction,
-        expansion: DoorParameterization | None,
-        *,
-        base_revision: int | None = None,
-    ) -> None:
-        if base_revision is not None and base_revision != self.revision:
-            self.notice = tr(t"build-editor-stale-form = These answers changed while the form was open. Open it again.")
-            return
-        self.notice = ""
-        if self.expansion != expansion:
-            self.expansion = expansion
-            self.revision += 1
-            self.history.record(transaction, tr(t"expandable-size-history = Edit expandable size"))
 
 
 class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
@@ -279,8 +254,6 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
     policy = sd.ResponseSpec(
         timeout=900, live_updates=True, retain_routed_on_timeout=True, session=sd.SessionSpec("build-edit")
     )
-
-    section_editors: ClassVar[Mapping[str, type[DoorSizeEditor]]] = {DoorSizeEditor.section_id_key: DoorSizeEditor}
 
     _base_revision: int = sl.state(0)
     comment: str = sl.state("")
@@ -469,8 +442,6 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
         sections: list[EditorSection] = []
         for section in ws.sections:
             text = answers.text(section)
-            if (editor := self.section_editors.get(section.id)) is not None:
-                text = Text.join("\n", (text, editor.summary(ws)))
             field_ids = {field.id for field in section.fields}
             unlisted = (
                 *(ws.unresolved.restriction_names() if "restrictions" in field_ids else ()),
@@ -495,10 +466,6 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
             lines: list[TextLike] = []
             if fields:
                 lines.append(answers.text(FormSection(section.id, section.title, fields), show_empty=True))
-            if (editor := self.section_editors.get(section.id)) is not None and (
-                review := editor.review(ws)
-            ) is not None:
-                lines.append(review)
             if removed and field_ids & {"restrictions", "patterns"}:
                 if not lines:
                     lines.append(md(t"**{section.title}**"))
@@ -555,11 +522,6 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
     @override
     async def _edit_section(self, section_id: str, event: sd.PressEvent) -> None:
         if not await self._may_event(event):
-            return
-        if (editor := self.section_editors.get(section_id)) is not None and self.workspace.section(
-            section_id
-        ) is not None:
-            await self.open_child(event, editor(self.workspace), on_result=self._child_closed)
             return
         await super()._edit_section(section_id, event)
 

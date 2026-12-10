@@ -7,11 +7,13 @@ import pytest
 from squid.core.builds.application.edit_answers import BuildAnswers, CatalogueOptions
 from squid.core.builds.application.edit_values import BuildState
 from squid.core.builds.domain import BuildStatus, UnresolvedTags
+from squid.core.builds.domain.expandable_size import FixedAxis, with_axis
 from squid.core.builds.domain.release_claims import BuildCompatibility, EditionClaims, ReleaseClaim
 from squid.core.builds.form import ChoiceOption, build_edit_manifest
 from squid.core.builds.models import Build, Door, Extender, Utility
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
 from squid.core.tags.models import TagAssignment, TagDefinition
+from tests.support.expansion import expansion_document
 
 OPTIONS = {
     "approved_restrictions": (ChoiceOption("seamless", "Seamless"), ChoiceOption("flush", "Flush")),
@@ -173,3 +175,18 @@ def test_clearing_a_text_field_clears_it() -> None:
     door.display_name = "Fast door"
 
     assert _changes(door, {"display_name": "  "}) == {"display_name": None}
+
+
+def test_expansion_facts_are_an_answer_that_replaces_the_stored_document() -> None:
+    door = _door()
+    door.parameterization = document = expansion_document()
+    answers = BuildAnswers.of(door, OPTIONS).answers
+    edited = with_axis(document, "depth", FixedAxis(2))
+    assert edited is not None
+
+    assert answers["door_expansion"] == document.model_dump(mode="json")
+    assert _changes(door) == {}
+    assert _changes(door, {"door_expansion": edited.model_dump(mode="json")})["details"]["parameterization"] == (
+        edited.model_dump(mode="json")
+    )
+    assert _changes(door, {"door_expansion": None})["details"]["parameterization"] is None

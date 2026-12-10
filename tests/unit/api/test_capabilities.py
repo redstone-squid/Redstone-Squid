@@ -41,5 +41,6 @@ async def test_capabilities_keep_namespaces_independent() -> None:
         "showcase_tag_values",
         "link_list",
         "release_claims",
+        "door_expansion",
     )
     assert response.sanitization.schematics == "unavailable"

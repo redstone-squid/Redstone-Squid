@@ -56,7 +56,8 @@ GROUPED_CONTROLS_REVISION = 16
 EXTENDER_RESET_TIMES_REVISION = 17
 TIMING_CONVENTION_REVISION = 18
 RELEASE_CLAIMS_REVISION = 19
-CURRENT_SUBMISSION_SCHEMA_REVISION = RELEASE_CLAIMS_REVISION
+DOOR_EXPANSION_REVISION = 20
+CURRENT_SUBMISSION_SCHEMA_REVISION = DOOR_EXPANSION_REVISION
 _CHECKED_IN_REVISIONS = frozenset(range(2, CURRENT_SUBMISSION_SCHEMA_REVISION + 1))
 
 
@@ -590,6 +591,22 @@ def _door_form(localize: Callable[[Text], str], revision: int) -> CategoryForm:
             ChoiceOption("trapdoor", localize(tr(t"submissions-application-forms-trapdoor = Trapdoor"))),
         ),
     )
+    if revision >= DOOR_EXPANSION_REVISION:
+        opening += (
+            FormField(
+                id="door_expansion",
+                label=localize(tr(t"submissions-door-expansion = Other sizes")),
+                help_text=localize(
+                    tr(
+                        t"submissions-door-expansion-help = "
+                        t"For a design that can be built wider, taller or deeper than your schematic."
+                    )
+                ),
+                control=ControlKind.DOOR_EXPANSION,
+                value_kind=ValueKind.DOOR_EXPANSION,
+                required_capability="door_expansion",
+            ),
+        )
     ordered = revision >= SECTION_ORDER_REVISION
     return CategoryForm(
         code="door",

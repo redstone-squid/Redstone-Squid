@@ -14,7 +14,7 @@ from squid.core.builds.domain.credits import name_credits
 from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.domain.release_claims import BuildCompatibility, EditionClaims, ReleaseClaim
 from squid.core.builds.form import IMPORT_PROVENANCE_REVISION, FormManifest, FormProgress, SubmissionOrigin
-from squid.core.builds.form.manifest import RELEASE_CLAIMS_REVISION
+from squid.core.builds.form.manifest import DOOR_EXPANSION_REVISION, RELEASE_CLAIMS_REVISION
 from squid.core.errors import InvalidStateError, JSONValue, ValidationError
 from squid.core.i18n import tr
 from squid.core.messages.domain import MessageSnapshot
@@ -117,6 +117,7 @@ class StoredDraft:
     inferred: bool = False
     submission_actor_account_id: int | None = None
     door_expansion: DoorParameterization | None = None
+    """Expansion facts of a draft pinned before revision 20, which keeps them in `answers`."""
     source_messages: tuple[MessageSnapshot, ...] = ()
     source_files: tuple[SubmissionSourceFile, ...] = ()
     source_issues: tuple[str, ...] = ()
@@ -314,6 +315,8 @@ class CheckedInFormRevisionMigration:
             answers["showcase_tags"] = [{"key": key} if isinstance(key, str) else key for key in keys]
         if source.revision < IMPORT_PROVENANCE_REVISION <= target.revision:
             answers.pop("ai_generated", None)
+        if target.revision == DOOR_EXPANSION_REVISION and draft.edit_source is None and draft.door_expansion:
+            answers["door_expansion"] = draft.door_expansion.model_dump(mode="json")
         if target.revision == RELEASE_CLAIMS_REVISION and draft.edit_source is None:
             value = answers.pop("version_compatibility", None)
             if isinstance(value, str):
@@ -414,7 +417,6 @@ class SubmissionDraftService:
         now: Instant | None = None,
         draft_id: UUID | None = None,
         inferred: bool = False,
-        door_expansion: DoorParameterization | None = None,
         source_messages: tuple[MessageSnapshot, ...] = (),
         source_files: tuple[SubmissionSourceFile, ...] = (),
         source_issues: tuple[str, ...] = (),
@@ -430,9 +432,6 @@ class SubmissionDraftService:
                 t"= Paper drafts require server-derived installation identity."
             )
             raise ValidationError(msg)
-        if door_expansion is not None and category != "door":
-            message = "Expansion facts can only be retained on door drafts."
-            raise ValidationError(message)
         if inferred and origin is not SubmissionOrigin.DISCORD:
             message = "Inferred drafts require Discord source origin."
             raise ValidationError(message)
@@ -463,7 +462,6 @@ class SubmissionDraftService:
             expires_at=None,
             source_installation_id=source_installation_id,
             inferred=inferred,
-            door_expansion=door_expansion,
             source_messages=source_messages,
             source_files=source_files,
             source_issues=source_issues,

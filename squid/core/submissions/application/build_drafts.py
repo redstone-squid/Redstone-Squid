@@ -133,7 +133,6 @@ class BuildDraftEditor:
                 predecessor_id=build_id,
                 iteration_note=note,
                 initial_answers=prefill.answers,
-                door_expansion=source.door.parameterization if source.door else None,
             )
         answers = self.public_answers(build).answers
         return await self.drafts.create(

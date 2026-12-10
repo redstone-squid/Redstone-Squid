@@ -11,6 +11,8 @@ from collections.abc import Iterable, Mapping
 from dataclasses import fields, replace
 from typing import Any, Literal, cast
 
+from pydantic import ValidationError as PydanticValidationError
+
 from squid.core.builds.domain import (
     BuildCategory,
     BuildSpec,
@@ -22,11 +24,13 @@ from squid.core.builds.domain import (
     creator_names,
 )
 from squid.core.builds.domain.credits import name_credits, read_credits
+from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.domain.release_claims import BuildCompatibility
 from squid.core.builds.domain.spec import ENTRANCE_TIMINGS, LINK_KINDS
 from squid.core.builds.domain.timing import TimingConvention
 from squid.core.builds.form.manifest import (
     CURRENT_SUBMISSION_SCHEMA_REVISION,
+    DOOR_EXPANSION_REVISION,
     EXTENDER_RESET_TIMES_REVISION,
     GROUPED_CONTROLS_REVISION,
     MEASUREMENT_PRECISION_REVISION,
@@ -80,6 +84,7 @@ _APPROXIMATION_FIELDS = {f"{name}_approximate": f"{_NUMBERS[name]}_approximate" 
 DETAIL_FIELDS: Mapping[str, tuple[str, ...]] = {
     "door_dimensions": ("opening_width", "opening_height", "opening_depth"),
     "orientation": ("door_orientation", "movement_orientation"),
+    "parameterization": ("door_expansion",),
     **{name: (field_id,) for name, field_id in _NUMBERS.items()},
     **{f"{name}_approximate": (f"{_NUMBERS[name]}_approximate", _NUMBERS[name]) for name in ENTRANCE_TIMINGS},
 }
@@ -149,6 +154,10 @@ def answers_from_spec(
             "opening_depth": door.door_dimensions[2],
             "door_orientation": door.orientation.lower() if door.orientation is not None else None,
         }
+        if revision >= DOOR_EXPANSION_REVISION:
+            answers["door_expansion"] = (
+                door.parameterization.model_dump(mode="json") if door.parameterization is not None else None
+            )
     elif (entrance := spec.entrance) is not None:
         answers |= dict(zip(DETAIL_FIELDS["door_dimensions"], entrance.door_dimensions, strict=True))
     elif (extender := spec.extender) is not None:
@@ -239,9 +248,14 @@ def spec_from_answers(category: BuildCategory | None, answers: Mapping[str, JSON
     )
     if isinstance(spec.details, DoorSpec):
         orientation = text("door_orientation")
+        try:
+            expansion = DoorParameterization.model_validate(answers["door_expansion"])
+        except KeyError, PydanticValidationError:
+            expansion = None
         details = DoorSpec(
             orientation=cast(DoorOrientationLiteral, orientation.title()) if orientation is not None else None,
             door_dimensions=(integer("opening_width"), integer("opening_height"), integer("opening_depth")),
+            parameterization=expansion,
         )
     elif isinstance(spec.details, EntranceSpec):
         details = EntranceSpec(

@@ -34,7 +34,7 @@ def test_operation_rejects_oversized_and_deep_json_before_copying() -> None:
         operation("description", "x" * MAX_DRAFT_OPERATION_VALUE_BYTES)
 
     deeply_nested: object = "value"
-    for _ in range(6):
+    for _ in range(7):
         wrapped: list[object] = [deeply_nested]
         deeply_nested = wrapped
     with pytest.raises(ValueError, match="nested too deeply"):

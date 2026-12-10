@@ -41,7 +41,6 @@ async def materialize_candidate(
         category=prefill.category,
         origin=SubmissionOrigin.DISCORD,
         inferred=True,
-        door_expansion=source.door.parameterization if source.door is not None else None,
         source_messages=candidate.source_messages,
         source_files=candidate.source_files,
         source_issues=prefill.unresolved,

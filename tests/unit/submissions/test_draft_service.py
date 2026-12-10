@@ -44,6 +44,7 @@ from squid.core.submissions.errors import (
 )
 from squid.core.unit_of_work import EventFact
 from tests.support.draft_uow import DraftScope
+from tests.support.expansion import expansion_document
 
 FORM_CAPABILITIES = frozenset({"repeatable_text", "typed_credits", "release_claims"})
 
@@ -275,7 +276,7 @@ async def test_create_pins_schema_and_enforces_renderer_capabilities() -> None:
     )
 
     assert draft.snapshot.schema_id == "build_submission.v1"
-    assert draft.snapshot.schema_revision == 19
+    assert draft.snapshot.schema_revision == 20
     assert draft.expires_at == NOW.add(days=7, days_assumed_24h_ok=True)
 
 
@@ -700,6 +701,23 @@ async def test_shared_editor_resumes_on_current_form_without_touching_expiry() -
     assert "compatibility" in current.snapshot.answers
     assert current.expires_at == draft.expires_at
     assert await editor.open_editor(DRAFT_ID) == current
+
+
+async def test_manifest_upgrade_moves_retained_expansion_facts_into_the_answers() -> None:
+    repository = FakeDraftRepository()
+    service = await _service_with_draft(repository)
+    draft = repository.drafts[DRAFT_ID]
+    document = expansion_document()
+    repository.drafts[DRAFT_ID] = replace(
+        draft,
+        snapshot=replace(draft.snapshot, category="door", schema_revision=19, answers={}),
+        door_expansion=document,
+    )
+
+    upgraded = await service(actor=UserActor(account_id=7)).upgrade_manifest(
+        DRAFT_ID, expected_revision=0, target_revision=20, locale="en"
+    )
+    assert upgraded.draft.snapshot.answers == {"door_expansion": document.model_dump(mode="json")}
 
 
 async def test_manifest_upgrade_failure_does_not_touch_the_draft() -> None:

@@ -6,6 +6,7 @@ from unittest.mock import AsyncMock
 from uuid import uuid4
 
 import pytest
+from litestar.testing import TestClient
 from pydantic import ValidationError
 
 from squid.api.security import Caller
@@ -21,7 +22,7 @@ from squid.core.errors import AuthorizationError
 from squid.runtime import ApiApplication
 from tests.support.build_edit_runner import BuildEditRecorder
 from tests.support.litestar import make_request
-from tests.unit.api.fakes import MockPublicRecords, credential_nodes
+from tests.unit.api.fakes import MockPublicRecords, build_app, credential_nodes
 
 ACCOUNT = Caller(
     kind="account",
@@ -160,3 +161,23 @@ def test_lists_and_details_cannot_be_null() -> None:
     ):
         with pytest.raises(ValidationError):
             BuildChanges.model_validate(invalid)
+
+
+def test_door_expansion_review_checks_the_schematic_against_the_range() -> None:
+    app, _ = build_app()
+    expansion = {
+        "parameters": [{"name": "w", "minimum": 3, "maximum_kind": "unbounded", "repeating_steps": [1]}],
+        "branches": [{"opening_width": "w", "opening_height": "4", "domain": "w is odd"}],
+    }
+    with TestClient(app) as client:
+        response = client.post(
+            "/v1/builds/door-expansion/review", json={"expansion": expansion, "opening": [2, 4, None]}
+        )
+        assert client.post("/v1/builds/door-expansion/review", json={"expansion": {"branches": 3}}).status_code == 422
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "title": "4 high",
+        "sample": "outside_domain",
+        "diagnostics": [{"path": "branches[0].domain", "code": "unsupported"}],
+    }

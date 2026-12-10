@@ -7,7 +7,7 @@ import squid_ui as sl
 import squid_ui.ext.discord as sd
 from squid.bot.edit_controller import EditController
 from squid.bot.routes import AppRequest, AppRoutes
-from squid.bot.submission.ui.expandable_size import expandable_size_text
+from squid.bot.submission.ui.expandable_size import expansion_summary
 from squid.core.actors import Actor
 from squid.core.builds.application.category_edits import BUILD_CATEGORY_EDIT, BuildCategoryChange
 from squid.core.builds.application.edit_schema import DoorChanges, ExtenderChanges
@@ -306,5 +306,6 @@ def _facts(build: Build) -> tuple[Text, ...]:
         return ()
     lines = tuple(Text(t"{label}: {value}") for label, value in details.items() if value is not None)
     if isinstance(build, Door) and build.parameterization is not None:
-        return (*lines, expandable_size_text(build.parameterization))
+        summary = expansion_summary(build.parameterization)
+        return (*lines, tr(t"expansion-other-sizes = Other sizes: {summary}"))
     return lines

@@ -110,7 +110,7 @@ async def test_unknown_category_requires_explicit_selection() -> None:
     assert candidate.spec.category is None
 
 
-async def test_expansion_survives_materialization_outside_the_form_answers() -> None:
+async def test_expansion_reaches_the_form_answers() -> None:
     document = expansion_document()
     candidate = InferenceCandidate(
         uuid4(), uuid4(), 7, BuildSpec(category=BuildCategory.DOOR, details=DoorSpec(parameterization=document)), ()
@@ -120,5 +120,4 @@ async def test_expansion_survives_materialization_outside_the_form_answers() -> 
         cast(SubmissionDraftService, Drafts()),
         cast(SubmissionFormService, Forms()),
     )
-    assert stored.door_expansion == document
-    assert "door_expansion" not in stored.snapshot.answers
+    assert stored.snapshot.answers["door_expansion"] == document.model_dump(mode="json")

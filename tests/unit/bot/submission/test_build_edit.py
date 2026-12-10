@@ -17,14 +17,15 @@ from squid.bot.submission.cog import BuildCommands
 from squid.bot.submission.ui.build_edit import BuildEditScreen
 from squid.bot.submission.ui.credits import CreditEditor
 from squid.bot.submission.ui.editor import EditorSection
-from squid.bot.submission.ui.expandable_size import DoorSizeEditor
+from squid.bot.submission.ui.expandable_size import ExpansionScreen
 from squid.bot.submission.ui.sections import SectionEditorScreen, modal_chunks, present_chunk_form
 from squid.bot.utils.autocomplete import BotInteraction
 from squid.core.actors import AnonymousActor
 from squid.core.builds.application import BuildService
 from squid.core.builds.domain import BuildStatus, UnresolvedTags
 from squid.core.builds.domain.credits import name_credits, read_credits
-from squid.core.builds.domain.expandable_size import ExpandableSize
+from squid.core.builds.domain.expandable_size import AdjustableAxis, read_axis
+from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.form import ChoiceOption, FormManifest, VisibilityOperator, VisibilityRule
 from squid.core.builds.models import Build, Door, Extender, OtherBuild
 from squid.core.suggestions.application import SuggestionRegistry, SuggestionService, SuggestionSource
@@ -303,36 +304,57 @@ def test_editor_visibility_follows_staged_answers_and_rollback() -> None:
     assert "display_name" in {field.id for section in workspace.sections for field in section.fields}
 
 
-async def test_basic_expandable_size_stages_a_range_alongside_the_measured_size() -> None:
+async def test_other_sizes_stage_a_range_and_formulas_alongside_the_measured_size() -> None:
     build = _door(door_width=3, door_height=3)
     workspace = editor(build).workspace
-    child = DoorSizeEditor(workspace)
+    child = ExpansionScreen(workspace)
     root = sd.MessageRoot(child, access=sd.Owner(7), timeout=None)
     assert_within_limits(commit_render(root))
+
     event = AsyncMock()
-    await child._basic(event)
+    await child._edit_axis("width", event)
     spec = event.present_form.call_args.args[0]
     save = event.present_form.call_args.kwargs["on_submit"]
-    parsed = await spec.evaluate(
-        {"axis": "width", "minimum": "3", "maximum_kind": "finite", "maximum": "15", "step": "1"}
-    )
+    parsed = await spec.evaluate({"kind": "adjustable", "start": "3", "largest": "15", "step": "1"})
     assert not parsed.errors
     with transaction() as tx:
         await save(SimpleNamespace(values=parsed.values, transaction=tx))
-    size = ExpandableSize(axis="width", minimum=3, maximum_kind="finite", maximum=15)
+    assert_within_limits(commit_render(root))
+
+    await child._edit_timings(0, event)
+    spec = event.present_form.call_args.args[0]
+    save = event.present_form.call_args.kwargs["on_submit"]
+    parsed = await spec.evaluate({"timings": "opening: 2w+3 gt"})
+    assert not parsed.errors
+    with transaction() as tx:
+        await save(SimpleNamespace(values=parsed.values, transaction=tx))
+
     changes = workspace.changes()
     assert changes.keys() == {"details"}
-    assert cast(dict, changes["details"])["parameterization"] == size.to_expansion().model_dump(mode="json")
+    expansion = DoorParameterization.model_validate(cast(dict, changes["details"])["parameterization"])
+    assert read_axis(expansion, "width") == AdjustableAxis(parameter="w", minimum=3, maximum_kind="finite", maximum=15)
+    assert [(timing.method, timing.expression, timing.unit) for timing in expansion.branches[0].timings] == [
+        ("opening", "2w+3", "game_tick")
+    ]
     assert build.door_dimensions == (3, 3, None)
     assert build.parameterization is None
-    assert ExpandableSize.from_expansion(workspace.expansion) == size
-    assert (
-        ExpandableSize.from_expansion(size.to_expansion().model_copy(update={"raw_description": "Original evidence"}))
-        is None
-    )
+    assert any("Covers the size in your schematic" in text for text in payload_texts(commit_render(root)))
 
-    await workspace.history.undo()
-    assert workspace.changes() == {}
+    assert (await workspace.history.undo()).applied
+    undone = DoorParameterization.model_validate(workspace.answers["door_expansion"])
+    assert undone.branches[0].timings == ()
+    assert read_axis(undone, "width") == read_axis(expansion, "width")
+
+
+async def test_other_sizes_reject_a_range_that_cannot_reach_its_maximum() -> None:
+    workspace = editor(_door(door_width=3, door_height=3)).workspace
+    event = AsyncMock()
+    await ExpansionScreen(workspace)._edit_axis("width", event)
+    spec = event.present_form.call_args.args[0]
+
+    parsed = await spec.evaluate({"kind": "adjustable", "start": "3", "largest": "8", "step": "2"})
+
+    assert parsed.errors
 
 
 async def test_section_modal_allows_an_unchanged_invalid_timing() -> None:

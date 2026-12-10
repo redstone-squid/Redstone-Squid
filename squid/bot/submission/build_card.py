@@ -19,7 +19,7 @@ from squid.bot.catalogue.schematics.presentation import schematic_caption
 from squid.bot.submission.attachment_display import attachment_issue_line
 from squid.bot.submission.ui.attachment_review import review_attachments
 from squid.bot.submission.ui.compatibility import summary as compatibility_summary
-from squid.bot.submission.ui.expandable_size import expandable_size_text
+from squid.bot.submission.ui.expandable_size import expansion_summary
 from squid.bot.submission.ui.source_preview import preview_build_source
 from squid.bot.ui import (
     truncate_display_text,
@@ -506,7 +506,7 @@ def build_metadata_fields(build: Build) -> dict[str, str]:
             fields["Reported dimensions"] = "\n".join(dimensions)
         if volumes:
             fields["Configuration volumes"] = "\n".join(volumes)
-        fields["Expandable Size"] = expandable_size_text(build.parameterization).resolve()
+        fields["Expandable Size"] = expansion_summary(build.parameterization).resolve()
     timings: dict[str, tuple[int | None, bool]] = {}
     if isinstance(build, Entrance):
         timings = {

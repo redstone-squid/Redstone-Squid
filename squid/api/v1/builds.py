@@ -47,6 +47,8 @@ from squid.api.v1.schemas.builds import (
     BuildStatusFilter,
     CompatibilityReportRequest,
     CompatibilityReportResult,
+    DoorExpansionReview,
+    DoorExpansionReviewRequest,
     DoorOpening,
     PendingVersionResultsView,
     VersionResultDecision,
@@ -70,6 +72,7 @@ from squid.core.builds.domain import (
     ExtenderDirectionLiteral,
     OpeningChoice,
 )
+from squid.core.builds.domain.expansion_evaluation import NormalizedExpansion
 from squid.core.builds.errors import (
     BuildNotFoundError,
     BuildRevisionRequiredError,
@@ -506,6 +509,22 @@ async def list_build_tag_choices(
     return ListResponse(choices, headers={"Cache-Control": "no-store"} if personal else None)
 
 
+@post(
+    "/door-expansion/review",
+    status_code=200,
+    responses=responses(400, 422),
+    operation_id="builds_review_door_expansion",
+    security=[ANONYMOUS],
+    opt=contract(cli=transport_only()),
+)
+async def review_door_expansion(
+    data: JSONBody[DoorExpansionReviewRequest], caller: CurrentCaller
+) -> DoorExpansionReview:
+    """Check a door's expansion facts against its measured opening, as editors do while typing."""
+    review = NormalizedExpansion.from_source(data.expansion).review(data.opening)
+    return DoorExpansionReview.from_review(review)
+
+
 @get(
     "/openings",
     responses=responses(400, 422, 503),
@@ -687,6 +706,7 @@ router = Router(
         get_retained_thumbnail,
         list_build_openings,
         list_build_tag_choices,
+        review_door_expansion,
         list_builds,
         report_compatibility,
         pending_version_results,

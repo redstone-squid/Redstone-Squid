@@ -9,6 +9,7 @@ from squid.core.builds.domain import ShowcaseTag, read_showcase_tags
 from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.form import SubmissionOrigin
 from squid.core.builds.form.binding import spec_from_answers
+from squid.core.builds.form.manifest import DOOR_EXPANSION_REVISION
 from squid.core.errors import InvalidStateError, JSONValue
 from squid.core.sponsors import PublicSponsor
 from squid.core.submissions.domain import DraftSnapshot
@@ -51,7 +52,7 @@ def normalize_submission(
         rights_attested=_required_bool(answers, "rights_attestation") if public else False,
     )
     spec = spec_from_answers(SubmissionCategory(draft.category).build_category, answers)
-    if spec.door is not None:
+    if spec.door is not None and draft.schema_revision < DOOR_EXPANSION_REVISION:
         spec = replace(spec, details=replace(spec.door, parameterization=door_expansion))
     return NormalizedSubmission(
         source_draft_id=draft.id,

@@ -24,6 +24,7 @@ from squid.core.builds.domain import BuildStatus, DoorOpeningFilter
 from squid.core.builds.domain.compatibility import CompatibilityRun
 from squid.core.builds.domain.edit_policy import BuildEditMode
 from squid.core.builds.domain.expansion import DoorParameterization
+from squid.core.builds.domain.expansion_evaluation import ExpansionReview, PointStatus
 from squid.core.builds.history import BuildLastEdit, HistoryActor
 from squid.core.builds.models import Build, Door, Entrance, Extender
 from squid.core.media.application.build_media import PublishedMediaItem
@@ -185,6 +186,59 @@ class GeneralDetails(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     category: Literal["Utility", "Other"]
+
+
+type OpeningAxisSample = Annotated[int, Field(ge=1, le=2**31 - 1)] | None
+
+
+class DoorExpansionReviewRequest(BaseModel):
+    """Expansion facts to check, and the opening measured in the schematic."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    expansion: DoorParameterization
+    opening: tuple[OpeningAxisSample, OpeningAxisSample, OpeningAxisSample] = (None, None, None)
+    """Width, height and depth; null for a size not measured yet. A null depth means one block."""
+
+
+class ExpansionDiagnosticResponse(BaseModel):
+    """A field Squid can't calculate with, such as `branches[0].volume`."""
+
+    path: str
+    code: Literal[
+        "missing",
+        "unsupported",
+        "ambiguous_mapping",
+        "invalid_value",
+        "volume_conflict",
+        "duplicate",
+        "incomplete_domain",
+    ]
+
+
+class DoorExpansionReview(BaseModel):
+    """What the facts mean: the title they give, whether they cover the schematic, and problems.
+
+    `sample` is supported when a variant covers the measured opening, outside_domain when none
+    does, unresolved when the facts don't settle it, unmapped when no variant states its opening,
+    and null until the opening's width and height are known. Problems don't block submission;
+    the fields they name are kept as written but don't count toward records.
+    """
+
+    title: str
+    sample: PointStatus | None
+    diagnostics: list[ExpansionDiagnosticResponse]
+
+    @classmethod
+    def from_review(cls, review: ExpansionReview) -> Self:
+        return cls(
+            title=review.title,
+            sample=review.sample,
+            diagnostics=[
+                ExpansionDiagnosticResponse.model_validate({"path": issue.path, "code": issue.code})
+                for issue in review.diagnostics
+            ],
+        )
 
 
 type BuildDetails = Annotated[

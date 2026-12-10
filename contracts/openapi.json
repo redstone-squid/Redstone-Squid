@@ -10736,6 +10736,95 @@
         }
       }
     },
+    "/v1/builds/door-expansion/review": {
+      "post": {
+        "tags": [
+          "builds"
+        ],
+        "summary": "ReviewDoorExpansion",
+        "description": "Check a door's expansion facts against its measured opening, as editors do while typing.",
+        "operationId": "builds_review_door_expansion",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DoorExpansionReviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Request fulfilled, document follows",
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DoorExpansionReview"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          }
+        },
+        "deprecated": false,
+        "security": [
+          {}
+        ],
+        "x-squid-cli": {
+          "classification": "transport-only"
+        }
+      }
+    },
     "/v1/builds": {
       "get": {
         "tags": [
@@ -50496,7 +50585,8 @@
           "credits",
           "showcase_tags",
           "links",
-          "compatibility"
+          "compatibility",
+          "door_expansion"
         ],
         "title": "ControlKind",
         "description": "Control types a submission client may render."
@@ -51568,6 +51658,88 @@
         "type": "object",
         "required": [],
         "title": "DoorDetection"
+      },
+      "DoorExpansionReview": {
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "sample": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PointStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "diagnostics": {
+            "items": {
+              "$ref": "#/components/schemas/ExpansionDiagnosticResponse"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object",
+        "required": [
+          "diagnostics",
+          "sample",
+          "title"
+        ],
+        "title": "DoorExpansionReview"
+      },
+      "DoorExpansionReviewRequest": {
+        "properties": {
+          "expansion": {
+            "$ref": "#/components/schemas/DoorParameterization"
+          },
+          "opening": {
+            "prefixItems": [
+              {
+                "oneOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              {
+                "oneOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              {
+                "oneOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            ],
+            "type": "array",
+            "default": [
+              null,
+              null,
+              null
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "expansion"
+        ],
+        "title": "DoorExpansionReviewRequest"
       },
       "DoorHolderHistory": {
         "properties": {
@@ -54094,6 +54266,31 @@
           "path"
         ],
         "title": "ExpansionDiagnostic"
+      },
+      "ExpansionDiagnosticResponse": {
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string",
+            "enum": [
+              "missing",
+              "unsupported",
+              "ambiguous_mapping",
+              "invalid_value",
+              "volume_conflict",
+              "duplicate",
+              "incomplete_domain"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "path"
+        ],
+        "title": "ExpansionDiagnosticResponse"
       },
       "ExpansionEvidence": {
         "properties": {
@@ -62731,7 +62928,8 @@
                 "credits",
                 "showcase_tags",
                 "links",
-                "compatibility"
+                "compatibility",
+                "door_expansion"
               ]
             },
             "type": "array"
@@ -67697,7 +67895,8 @@
           "credit_list",
           "showcase_tag_list",
           "compatibility",
-          "link_list"
+          "link_list",
+          "door_expansion"
         ],
         "title": "ValueKind",
         "description": "Canonical JSON value expected from a field."

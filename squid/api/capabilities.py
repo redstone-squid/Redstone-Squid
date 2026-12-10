@@ -17,6 +17,7 @@ type RendererControl = Literal[
     "showcase_tags",
     "links",
     "compatibility",
+    "door_expansion",
 ]
 
 API_VERSION: Final = "1.0.0"
@@ -37,6 +38,7 @@ RENDERER_CAPABILITIES: Final = (
     "showcase_tag_values",
     "link_list",
     "release_claims",
+    "door_expansion",
 )
 RENDERER_CONTROLS: Final[tuple[RendererControl, ...]] = (
     "text",
@@ -49,4 +51,5 @@ RENDERER_CONTROLS: Final[tuple[RendererControl, ...]] = (
     "showcase_tags",
     "links",
     "compatibility",
+    "door_expansion",
 )

@@ -486,14 +486,16 @@ async def test_a_choice_in_an_editor_message_redraws_the_panel() -> None:
 async def test_door_size_may_omit_depth_but_not_width() -> None:
     application, drafts = setup("door")
     editor = await open_editor(application, drafts)
-    async with stage(editor) as ui:
-        form = await ui.press_for_form("door_geometry.edit")
+    # Other sizes need their own message, so the door's size has its own editor message.
+    async with stage(SectionEditorScreen(editor.workspace, "door_geometry")) as ui:
+        assert "**Other sizes:** Built at one size" in ui.texts()
+        form = await ui.press_for_form("form_door_geometry_0")
         await form.submit({"opening_size": "2 x 3", "door_orientation": "door"})
         assert "opening_depth" not in drafts.current.snapshot.answers
         assert any("Door size: 2 x 3 x ?" in text for text in ui.texts())
         assert not any("Door size: 2 x 3 x ? —" in text for text in ui.texts())
 
-        form = await ui.press_for_form("door_geometry.edit")
+        form = await ui.press_for_form("form_door_geometry_0")
         await form.submit({"opening_size": "? x 3", "door_orientation": "door"})
         assert any("Door size: ? x 3 x ? — ⚠️" in text for text in ui.texts())
 

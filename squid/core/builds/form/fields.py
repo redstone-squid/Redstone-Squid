@@ -12,7 +12,10 @@ from dataclasses import dataclass, field, replace
 from enum import StrEnum
 from typing import Self
 
+from pydantic import ValidationError as PydanticValidationError
+
 from squid.core.builds.domain.credits import read_credits
+from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.domain.release_claims import BuildCompatibility
 from squid.core.builds.domain.showcase import read_showcase_tags
 from squid.core.builds.domain.spec import MediaLink
@@ -87,6 +90,7 @@ class ControlKind(StrEnum):
     SHOWCASE_TAGS = "showcase_tags"
     LINKS = "links"
     COMPATIBILITY = "compatibility"
+    DOOR_EXPANSION = "door_expansion"
 
 
 class ValueKind(StrEnum):
@@ -104,6 +108,8 @@ class ValueKind(StrEnum):
     COMPATIBILITY = "compatibility"
     LINK_LIST = "link_list"
     """Links as `{"url": ..., "kind": ...}` objects; see `MediaLink.read_list`."""
+    DOOR_EXPANSION = "door_expansion"
+    """A `DoorParameterization` document, or null for a door built at one size."""
 
 
 class FieldUnit(StrEnum):
@@ -811,6 +817,12 @@ def _matches_kind(value: JSONValue, kind: ValueKind) -> bool:
             try:
                 BuildCompatibility.from_json(value)
             except InvalidVersionError:
+                return False
+            return True
+        case ValueKind.DOOR_EXPANSION:
+            try:
+                DoorParameterization.model_validate(value)
+            except PydanticValidationError:
                 return False
             return True
         case ValueKind.STRING:

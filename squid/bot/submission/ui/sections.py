@@ -25,6 +25,7 @@ import squid_ui.ext.discord as sd
 from squid.bot.submission.parse import format_dimensions, parse_dimensions
 from squid.bot.submission.ui.compatibility import CompatibilityEditor, summary
 from squid.bot.submission.ui.credits import CreditEditor
+from squid.bot.submission.ui.expandable_size import ExpansionScreen, expansion_summary, read_expansion, review_lines
 from squid.bot.submission.ui.showcase_tags import ShowcaseTagEditor, read_answer, tags_text
 from squid.core.builds.application.input import parse_build_ticks
 from squid.core.builds.domain import MediaLink, ShowcaseTag
@@ -215,6 +216,21 @@ class SectionEditorScreen(sd.Screen[None]):
         for field in section.fields:
             if field.value_kind is ValueKind.COMPATIBILITY:
                 children.extend(CompatibilityEditor(ws).render())
+            elif field.value_kind is ValueKind.DOOR_EXPANSION:
+                expansion = read_expansion(answers.get(field.id))
+                header = Text.join(" ", (md(t"**{field.label}:**"), expansion_summary(expansion)))
+                lines = [header, *(review_lines(ws, expansion) if expansion is not None else ())]
+                children.append(
+                    sl.cluster(
+                        sl.paragraph(Text.join("\n", lines)),
+                        sl.action_row(
+                            sl.action(
+                                tr(t"expansion-edit = Edit other sizes"), self._edit_expansion, key="edit_expansion"
+                            )
+                        ),
+                        key="expansion",
+                    ).unbreakable()
+                )
             elif field.option_source is not None:
                 if (
                     field.id == "tested_server"
@@ -392,6 +408,12 @@ class SectionEditorScreen(sd.Screen[None]):
             value = event.selected[0] if event.selected else None
         await ws.save_values(event.transaction, {field.id: value})
 
+    async def _edit_expansion(self, event: sd.PressEvent) -> None:
+        await self.open_child(event, ExpansionScreen(self.workspace), on_result=self._expansion_closed)
+
+    async def _expansion_closed(self, event: sd.ScreenResultEvent[None]) -> None:
+        """The expansion screen saves through the shared workspace."""
+
     async def _done(self, event: sd.PressEvent) -> None:
         self.complete(event, None)
 
@@ -501,6 +523,8 @@ def _value_text(ws: AnswerWorkspace, field: FormField, value: JSONValue) -> Text
     """Show an answer the way the submitter chose it: option labels, Yes or No, and seconds."""
     if field.value_kind is ValueKind.COMPATIBILITY:
         return md(t"{summary(BuildCompatibility.from_json(value))}")
+    if field.value_kind is ValueKind.DOOR_EXPANSION:
+        return expansion_summary(read_expansion(value))
     if isinstance(value, bool):
         return tr(t"draft-editor-yes = Yes") if value else tr(t"draft-editor-no = No")
     labels = {option.value: option.label for option in field.options}
@@ -743,7 +767,7 @@ def modal_chunks(section: FormSection) -> tuple[FormSection, ...]:
     typed = tuple(
         field
         for field in section.fields
-        if field.option_source is None and field.value_kind is not ValueKind.CREDIT_LIST
+        if field.option_source is None and field.value_kind not in {ValueKind.CREDIT_LIST, ValueKind.DOOR_EXPANSION}
     )
     # Even groups keep related fields together, such as three opening and three closing timings.
     if not typed:
