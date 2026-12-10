@@ -8,12 +8,12 @@ Planning and schema validation check most target limits, rather than these const
 
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import Annotated
+from typing import Annotated, ClassVar
 
 from pydantic import Field
 
 from squid_ui.content.entity import ConversationType
-from squid_ui.scene.model import ActionMode, Body, SceneNode
+from squid_ui.scene.model import ActionMode, Body, RoutedSceneNode, SceneNode
 
 
 class SlackTextKind(StrEnum):
@@ -37,6 +37,8 @@ class SlackText(SceneNode):
 class SlackOption(SceneNode):
     """One static-select, radio, or checkbox option."""
 
+    DISPLAY_FIELDS: ClassVar[tuple[str, ...]] = ("label", "description")
+
     label: SlackText
     value: Annotated[str, Field(max_length=150)]
     description: SlackText | None = None
@@ -59,7 +61,7 @@ class SlackActionRef(SceneNode):
 
 
 @dataclass(frozen=True, slots=True)
-class SlackRouteRef(SceneNode):
+class SlackRouteRef(RoutedSceneNode):
     """Reference to one host-owned stateless route."""
 
     route_id: Annotated[str, Field(max_length=255)]
@@ -77,6 +79,8 @@ class SlackAssetRef(SceneNode):
 @dataclass(frozen=True, slots=True)
 class SlackButton(SceneNode):
     """A button with exactly one destination: action, route, URL, or delivery asset."""
+
+    DISPLAY_FIELDS: ClassVar[tuple[str, ...]] = ("label",)
 
     label: SlackText
     action: SlackActionRef | None = None
@@ -111,6 +115,8 @@ class SlackSelect(SceneNode):
     `CONVERSATIONS`. Other count and length limits are checked outside this model.
     """
 
+    DISPLAY_FIELDS: ClassVar[tuple[str, ...]] = ("placeholder", "options")
+
     action: SlackActionRef | None = None
     route: SlackRouteRef | None = None
     action_id: Annotated[str, Field(max_length=255)] | None = None
@@ -139,6 +145,8 @@ class SlackSelect(SceneNode):
 class SlackTextInput(SceneNode):
     """A plain-text input used inside a Slack modal."""
 
+    DISPLAY_FIELDS: ClassVar[tuple[str, ...]] = ("placeholder",)
+
     action_id: Annotated[str, Field(max_length=255)]
     initial_value: str | None = None
     placeholder: SlackText | None = None
@@ -162,6 +170,8 @@ class SlackNumberInput(SceneNode):
 class SlackDatePicker(SceneNode):
     """A calendar-date input used inside a Slack modal."""
 
+    DISPLAY_FIELDS: ClassVar[tuple[str, ...]] = ("placeholder",)
+
     action_id: Annotated[str, Field(max_length=255)]
     initial_date: str | None = None
     placeholder: SlackText | None = None
@@ -170,6 +180,8 @@ class SlackDatePicker(SceneNode):
 @dataclass(frozen=True, slots=True)
 class SlackTimePicker(SceneNode):
     """A local-time input used inside a Slack modal."""
+
+    DISPLAY_FIELDS: ClassVar[tuple[str, ...]] = ("placeholder",)
 
     action_id: Annotated[str, Field(max_length=255)]
     initial_time: str | None = None
@@ -180,6 +192,8 @@ class SlackTimePicker(SceneNode):
 class SlackCheckboxes(SceneNode):
     """A checkbox group used inside a Slack modal."""
 
+    DISPLAY_FIELDS: ClassVar[tuple[str, ...]] = ("options",)
+
     action_id: Annotated[str, Field(max_length=255)]
     options: Annotated[tuple[SlackOption, ...], Field(max_length=10)]
     initial_values: tuple[str, ...] = ()
@@ -188,6 +202,8 @@ class SlackCheckboxes(SceneNode):
 @dataclass(frozen=True, slots=True)
 class SlackRadioButtons(SceneNode):
     """A radio group used inside a Slack modal."""
+
+    DISPLAY_FIELDS: ClassVar[tuple[str, ...]] = ("options",)
 
     action_id: Annotated[str, Field(max_length=255)]
     options: Annotated[tuple[SlackOption, ...], Field(max_length=10)]
@@ -219,6 +235,8 @@ type SlackInputElement = (
 class SlackSection(SceneNode):
     """A section block with optional fields and accessory."""
 
+    DISPLAY_FIELDS: ClassVar[tuple[str, ...]] = ("text", "fields", "accessory")
+
     text: SlackText | None = None
     fields: Annotated[tuple[SlackText, ...], Field(max_length=10)] = ()
     accessory: SlackElement | None = None
@@ -228,12 +246,16 @@ class SlackSection(SceneNode):
 class SlackHeader(SceneNode):
     """A plain-text header block."""
 
+    DISPLAY_FIELDS: ClassVar[tuple[str, ...]] = ("text",)
+
     text: SlackText
 
 
 @dataclass(frozen=True, slots=True)
 class SlackContext(SceneNode):
     """A context block containing text snippets."""
+
+    DISPLAY_FIELDS: ClassVar[tuple[str, ...]] = ("elements",)
 
     elements: Annotated[tuple[SlackText, ...], Field(max_length=10)]
 
@@ -247,6 +269,8 @@ class SlackDivider(SceneNode):
 class SlackImage(SceneNode):
     """An image block with alternative text."""
 
+    DISPLAY_FIELDS: ClassVar[tuple[str, ...]] = ("title",)
+
     image_url: Annotated[str, Field(max_length=3000)]
     alt_text: Annotated[str, Field(max_length=2000)]
     title: SlackText | None = None
@@ -256,6 +280,8 @@ class SlackImage(SceneNode):
 class SlackActions(SceneNode):
     """One row of Slack interactive elements."""
 
+    DISPLAY_FIELDS: ClassVar[tuple[str, ...]] = ("elements",)
+
     elements: Annotated[tuple[SlackButton | SlackSelect, ...], Field(max_length=25)]
     block_id: Annotated[str, Field(max_length=255)] | None = None
 
@@ -263,6 +289,8 @@ class SlackActions(SceneNode):
 @dataclass(frozen=True, slots=True)
 class SlackInput(SceneNode):
     """One labelled modal field with stable block and action identifiers."""
+
+    DISPLAY_FIELDS: ClassVar[tuple[str, ...]] = ("label", "element", "hint")
 
     block_id: Annotated[str, Field(max_length=255)]
     label: SlackText
@@ -275,12 +303,16 @@ class SlackInput(SceneNode):
 class SlackTable(SceneNode):
     """A table block whose cells are already allocated Slack text objects."""
 
+    DISPLAY_FIELDS: ClassVar[tuple[str, ...]] = ("rows",)
+
     rows: Annotated[tuple[Annotated[tuple[SlackText, ...], Field(max_length=20)], ...], Field(max_length=100)]
 
 
 @dataclass(frozen=True, slots=True)
 class SlackCard(SceneNode):
     """A Slack card with optional title, description, image, and button actions."""
+
+    DISPLAY_FIELDS: ClassVar[tuple[str, ...]] = ("title", "description", "actions")
 
     title: SlackText | None = None
     description: SlackText | None = None
@@ -291,6 +323,8 @@ class SlackCard(SceneNode):
 @dataclass(frozen=True, slots=True)
 class SlackCarousel(SceneNode):
     """A carousel block containing up to ten cards."""
+
+    DISPLAY_FIELDS: ClassVar[tuple[str, ...]] = ("cards",)
 
     cards: Annotated[tuple[SlackCard, ...], Field(max_length=10)]
 
@@ -307,6 +341,8 @@ class SlackAlertStyle(StrEnum):
 @dataclass(frozen=True, slots=True)
 class SlackAlert(SceneNode):
     """A modal alert block."""
+
+    DISPLAY_FIELDS: ClassVar[tuple[str, ...]] = ("title", "text")
 
     title: SlackText
     text: SlackText | None = None
@@ -332,6 +368,8 @@ type SlackBlock = (
 class SlackMessage(Body):
     """A Block Kit message plus its screen-reader fallback text."""
 
+    DISPLAY_FIELDS: ClassVar[tuple[str, ...]] = ("blocks",)
+
     KIND = "slack_message"
 
     text: Annotated[str, Field(max_length=40000)]
@@ -341,6 +379,8 @@ class SlackMessage(Body):
 @dataclass(frozen=True, slots=True)
 class SlackModalView(Body):
     """A complete Slack modal view."""
+
+    DISPLAY_FIELDS: ClassVar[tuple[str, ...]] = ("title", "blocks", "close", "submit")
 
     KIND = "slack_modal"
 
@@ -355,6 +395,8 @@ class SlackModalView(Body):
 @dataclass(frozen=True, slots=True)
 class SlackHomeView(Body):
     """A complete Slack App Home view."""
+
+    DISPLAY_FIELDS: ClassVar[tuple[str, ...]] = ("blocks",)
 
     KIND = "slack_home"
 
@@ -403,31 +445,3 @@ __all__ = [
     "SlackTextKind",
     "SlackTimePicker",
 ]
-
-
-SlackMessage.DISPLAY_FIELDS = ("blocks",)
-SlackModalView.DISPLAY_FIELDS = ("title", "blocks", "close", "submit")
-SlackHomeView.DISPLAY_FIELDS = ("blocks",)
-SlackSection.DISPLAY_FIELDS = ("text", "fields", "accessory")
-SlackHeader.DISPLAY_FIELDS = ("text",)
-SlackContext.DISPLAY_FIELDS = ("elements",)
-SlackDivider.DISPLAY_FIELDS = ()
-SlackImage.DISPLAY_FIELDS = ("title",)
-SlackActions.DISPLAY_FIELDS = ("elements",)
-SlackInput.DISPLAY_FIELDS = ("label", "element", "hint")
-SlackTable.DISPLAY_FIELDS = ("rows",)
-SlackCard.DISPLAY_FIELDS = ("title", "description", "actions")
-SlackCarousel.DISPLAY_FIELDS = ("cards",)
-SlackAlert.DISPLAY_FIELDS = ("title", "text")
-SlackText.DISPLAY_FIELDS = ()
-SlackOption.DISPLAY_FIELDS = ("label", "description")
-SlackButton.DISPLAY_FIELDS = ("label",)
-SlackSelect.DISPLAY_FIELDS = ("placeholder", "options")
-SlackTextInput.DISPLAY_FIELDS = ("placeholder",)
-SlackNumberInput.DISPLAY_FIELDS = ()
-SlackDatePicker.DISPLAY_FIELDS = ("placeholder",)
-SlackTimePicker.DISPLAY_FIELDS = ("placeholder",)
-SlackCheckboxes.DISPLAY_FIELDS = ("options",)
-SlackRadioButtons.DISPLAY_FIELDS = ("options",)
-
-SlackRouteRef.ROUTE_FIELDS = ("route_id",)

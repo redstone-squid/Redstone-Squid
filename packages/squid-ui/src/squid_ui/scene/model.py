@@ -4,7 +4,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
-from typing import Any, ClassVar, cast
+from typing import Any, ClassVar
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -45,11 +45,13 @@ class SceneNode:
 
     __slots__ = ()
     DISPLAY_FIELDS: ClassVar[tuple[str, ...]] = ()
-    ROUTE_FIELDS: ClassVar[tuple[str, ...]] = ()
 
-    def route_ids(self) -> tuple[str, ...]:
-        """Return the durable route IDs carried directly by this scene value."""
-        return tuple(cast(str, getattr(self, name)) for name in self.ROUTE_FIELDS)
+
+class RoutedSceneNode(SceneNode):
+    """A scene value carrying one durable route identifier."""
+
+    __slots__ = ()
+    route_id: str
 
 
 class Body(SceneNode):

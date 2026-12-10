@@ -9,7 +9,7 @@ from pydantic import Field
 
 from squid_ui.content.text import Markup
 from squid_ui.palette import Color
-from squid_ui.scene.model import ActionMode, Body, SceneNode
+from squid_ui.scene.model import ActionMode, Body, RoutedSceneNode, SceneNode
 
 
 class HtmlTag(StrEnum):
@@ -143,7 +143,7 @@ class HtmlActionRef(SceneNode):
 
 
 @dataclass(frozen=True, slots=True)
-class HtmlRouteRef(SceneNode):
+class HtmlRouteRef(RoutedSceneNode):
     """A durable route identifier dispatched by the browser host."""
 
     route_id: str
@@ -211,6 +211,8 @@ class HtmlText(SceneNode):
 class HtmlElement(SceneNode):
     """One allowlisted element with typed references and no raw HTML or style escape hatch."""
 
+    DISPLAY_FIELDS: ClassVar[tuple[str, ...]] = ("children",)
+
     KIND: ClassVar[str] = "html_element"
 
     tag: HtmlTag
@@ -244,14 +246,9 @@ type HtmlNode = HtmlText | HtmlElement
 class HtmlBody(Body):
     """A semantic HTML fragment whose text and typed references are interpreted by a renderer."""
 
+    DISPLAY_FIELDS: ClassVar[tuple[str, ...]] = ("children",)
+
     KIND: ClassVar[str] = "html"
 
     children: tuple[HtmlNode, ...] = ()
     locale: str | None = None
-
-
-HtmlBody.DISPLAY_FIELDS = ("children",)
-HtmlElement.DISPLAY_FIELDS = ("children",)
-HtmlText.DISPLAY_FIELDS = ()
-
-HtmlRouteRef.ROUTE_FIELDS = ("route_id",)

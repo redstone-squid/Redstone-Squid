@@ -10,7 +10,7 @@ from squid_ui.content.emoji import Emoji
 from squid_ui.content.entity import ConversationType, EntityRef, EntityType
 from squid_ui.content.text import Markup
 from squid_ui.palette import ActionStyle, Color
-from squid_ui.scene.model import ActionMode, Body, JsonValue, SceneNode, SceneValue
+from squid_ui.scene.model import ActionMode, Body, JsonValue, RoutedSceneNode, SceneNode, SceneValue
 
 
 @dataclass(frozen=True, slots=True)
@@ -88,7 +88,7 @@ class Button(SceneNode):
 
 
 @dataclass(frozen=True, slots=True)
-class RoutedButton(SceneNode):
+class RoutedButton(RoutedSceneNode):
     """A button carrying a durable route ID instead of a process-local handler.
 
     Hosts dispatch the route without a live UI session; the codec preserves the
@@ -115,6 +115,8 @@ class Option(SceneNode):
 
 @dataclass(frozen=True, slots=True)
 class Select(SceneNode):
+    DISPLAY_FIELDS: ClassVar[tuple[str, ...]] = ("options",)
+
     KIND: ClassVar[str] = "select"
 
     options: tuple[Option, ...]
@@ -127,7 +129,9 @@ class Select(SceneNode):
 
 
 @dataclass(frozen=True, slots=True)
-class RoutedSelect(SceneNode):
+class RoutedSelect(RoutedSceneNode):
+    DISPLAY_FIELDS: ClassVar[tuple[str, ...]] = ("options",)
+
     KIND: ClassVar[str] = "routed_select"
 
     options: Annotated[tuple[Option, ...], Field(max_length=25)]
@@ -155,6 +159,8 @@ class EntitySelect(SceneNode):
 
 @dataclass(frozen=True, slots=True)
 class Row(SceneNode):
+    DISPLAY_FIELDS: ClassVar[tuple[str, ...]] = ("items",)
+
     KIND: ClassVar[str] = "row"
 
     items: tuple[Link | PremiumButton | Button | RoutedButton | Extension, ...]
@@ -179,6 +185,8 @@ class GalleryItem(SceneNode):
 
 @dataclass(frozen=True, slots=True)
 class Gallery(SceneNode):
+    DISPLAY_FIELDS: ClassVar[tuple[str, ...]] = ("items",)
+
     KIND: ClassVar[str] = "gallery"
 
     items: tuple[GalleryItem, ...]
@@ -186,6 +194,8 @@ class Gallery(SceneNode):
 
 @dataclass(frozen=True, slots=True)
 class Section(SceneNode):
+    DISPLAY_FIELDS: ClassVar[tuple[str, ...]] = ("texts", "accessory")
+
     KIND: ClassVar[str] = "section"
 
     texts: tuple[Text, ...]
@@ -194,6 +204,8 @@ class Section(SceneNode):
 
 @dataclass(frozen=True, slots=True)
 class Panel(SceneNode):
+    DISPLAY_FIELDS: ClassVar[tuple[str, ...]] = ("children",)
+
     KIND: ClassVar[str] = "panel"
 
     children: tuple[Node, ...]
@@ -238,6 +250,8 @@ type Node = (
 class ComponentsV2(Body):
     """A Components V2 message: the component tree is the whole message."""
 
+    DISPLAY_FIELDS: ClassVar[tuple[str, ...]] = ("children",)
+
     KIND: ClassVar[str] = "components_v2"
 
     children: tuple[Node, ...] = ()
@@ -275,6 +289,8 @@ class Embed(SceneValue):
     and other values Discord derives when unfurling a URL are outside the scene.
     """
 
+    DISPLAY_FIELDS: ClassVar[tuple[str, ...]] = ("author", "fields", "thumbnail", "image", "footer")
+
     title: str | None = None
     url: str | None = None
     description: str | None = None
@@ -297,6 +313,8 @@ type Control = Link | PremiumButton | Button | RoutedButton | Select | RoutedSel
 class ClassicRow(SceneNode):
     """One classic action row. Row assignment is a planning decision, not a drawing one."""
 
+    DISPLAY_FIELDS: ClassVar[tuple[str, ...]] = ("controls",)
+
     controls: Annotated[tuple[Control, ...], Field(max_length=5)] = ()
 
 
@@ -304,41 +322,10 @@ class ClassicRow(SceneNode):
 class ClassicMessage(Body):
     """A pre-Components-V2 message: content, embeds, and up to five action rows."""
 
+    DISPLAY_FIELDS: ClassVar[tuple[str, ...]] = ("embeds", "rows")
+
     KIND: ClassVar[str] = "classic_message"
 
     content: str | None = None
     embeds: tuple[Embed, ...] = ()
     rows: Annotated[tuple[ClassicRow, ...], Field(max_length=5)] = ()
-
-
-ComponentsV2.DISPLAY_FIELDS = ("children",)
-ClassicMessage.DISPLAY_FIELDS = ("embeds", "rows")
-ClassicRow.DISPLAY_FIELDS = ("controls",)
-Embed.DISPLAY_FIELDS = ("author", "fields", "thumbnail", "image", "footer")
-EmbedAuthor.DISPLAY_FIELDS = ()
-EmbedField.DISPLAY_FIELDS = ()
-EmbedFooter.DISPLAY_FIELDS = ()
-EmbedMedia.DISPLAY_FIELDS = ()
-Text.DISPLAY_FIELDS = ()
-Time.DISPLAY_FIELDS = ()
-ZonedTime.DISPLAY_FIELDS = ()
-File.DISPLAY_FIELDS = ()
-Separator.DISPLAY_FIELDS = ()
-Link.DISPLAY_FIELDS = ()
-PremiumButton.DISPLAY_FIELDS = ()
-Button.DISPLAY_FIELDS = ()
-RoutedButton.DISPLAY_FIELDS = ()
-Option.DISPLAY_FIELDS = ()
-Select.DISPLAY_FIELDS = ("options",)
-RoutedSelect.DISPLAY_FIELDS = ("options",)
-EntitySelect.DISPLAY_FIELDS = ()
-Row.DISPLAY_FIELDS = ("items",)
-Thumbnail.DISPLAY_FIELDS = ()
-GalleryItem.DISPLAY_FIELDS = ()
-Gallery.DISPLAY_FIELDS = ("items",)
-Section.DISPLAY_FIELDS = ("texts", "accessory")
-Panel.DISPLAY_FIELDS = ("children",)
-Extension.DISPLAY_FIELDS = ()
-
-RoutedButton.ROUTE_FIELDS = ("route_id",)
-RoutedSelect.ROUTE_FIELDS = ("route_id",)
