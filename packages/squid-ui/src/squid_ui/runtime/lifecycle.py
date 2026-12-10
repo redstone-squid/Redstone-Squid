@@ -86,14 +86,29 @@ class ComponentLifecycle:
             owner = component._owned_services
             try:
                 if owner is not None:
-                    self.services.activate(owner, min(paths, key=_depth))
+                    self.services.activate(owner)
                 component.on_mount()
             except Exception as error:
                 if owner is not None:
+                    self._retire_services(component, paths)
                     self.services.cancel(owner)
                 self._errors.append(error)
 
+    def _retire_services(self, component: AnyComponent, paths: list[str]) -> None:
+        owner = component._owned_services
+        if owner is None:
+            return
+        for path in paths:
+            while path != "$":
+                path = path.rsplit(".", 1)[0] if "." in path else "$"
+                ancestor = self._mounted.get(path)
+                if ancestor is not None and ancestor._owned_services is not None:
+                    self.services.retire_before(owner, ancestor._owned_services)
+
     def _unmount(self, removed: list[tuple[AnyComponent, list[str]]]) -> None:
+        # Capture ancestry from the delivered placements before any hook can change them.
+        for component, paths in removed:
+            self._retire_services(component, paths)
         for component, paths in sorted(removed, key=lambda item: max(map(_depth, item[1])), reverse=True):
             # A previous hook can finish the runtime and unmount the remaining instances.
             if self._mounted.get(paths[0]) is not component:

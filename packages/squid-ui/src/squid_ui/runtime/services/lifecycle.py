@@ -2,23 +2,21 @@
 
 from squid_ui.runtime.services.host import ServiceFailure, UIExecutionHost
 from squid_ui.runtime.services.owner import ServiceOwner
-from squid_ui.runtime.services.runs import _owns_current_activity, _wait_ready
+from squid_ui.runtime.services.runs import ServiceRun, _owns_current_activity, _wait_ready
 
 
 class ServiceLifecycle:
     """Coordinate services across the committed component tree.
 
-    Each owner is tracked with the path of the component that activated it until it is
-    inactive and its cancelled runs have been awaited. Descendant runs finish cleanup
-    before an ancestor's services are cancelled, so children can still use
-    parent-provided services while shutting down.
+    A retiring child may still use its ancestors' services during cleanup. Record those
+    dependencies against the actual activations before removing the child's placements.
     """
 
     def __init__(self, host: UIExecutionHost | None, on_error: ServiceFailure | None) -> None:
         self.host = host
         self.on_error = on_error
-        # Removed components keep their path here while their cleanup may still need an ancestor.
-        self._owners: dict[ServiceOwner, str] = {}
+        self._owners: dict[ServiceOwner, None] = {}
+        self._retiring_children: dict[ServiceRun, set[ServiceRun]] = {}
 
     def validate(self) -> UIExecutionHost:
         """Check that services have a running host before delivering the tree."""
@@ -28,26 +26,33 @@ class ServiceLifecycle:
         self.host._require_running()
         return self.host
 
-    def activate(self, owner: ServiceOwner, path: str) -> None:
-        self._owners[owner] = path
+    def activate(self, owner: ServiceOwner) -> None:
+        self._owners[owner] = None
         owner.activate(self.validate(), on_error=self.on_error)
 
+    def retire_before(self, child: ServiceOwner, ancestor: ServiceOwner) -> None:
+        """Keep ancestor runs available for a departing child's asynchronous cleanup."""
+        if child is ancestor or not child.active or not ancestor.active:
+            return
+        children = {run for run in child._active_runs() if not run._execution.done}
+        if children:
+            for run in ancestor._active_runs():
+                if not run._execution.done:
+                    self._retiring_children.setdefault(run, set()).update(children)
+
     def cancel(self, owner: ServiceOwner) -> None:
-        path = self._owners.get(owner)
-        descendants = (
-            ()
-            if path is None
-            else tuple(
-                child
-                for child, child_path in self._owners.items()
-                if child is not owner and (path == "$" or child_path.startswith(f"{path}."))
-            )
-        )
-        owner.cancel(after=descendants)
+        if owner.active:
+            runs = owner._active_runs()
+            dependencies = {
+                child for run in runs for child in self._retiring_children.get(run, ()) if not child._execution.done
+            }
+            owner._cancel_after_runs(dependencies)
+            for run in runs:
+                self._retiring_children.pop(run, None)
 
     async def wait_ready(self) -> None:
         # Capture the runs now so a remount during the wait belongs to the next call.
-        runs = tuple(run for owner in self._owners if owner.active for run in owner._ready_runs())
+        runs = tuple(run for owner in self._owners if owner.active for run in owner._active_runs())
         await _wait_ready(runs)
 
     def check_wait(self) -> None:
@@ -72,7 +77,12 @@ class ServiceLifecycle:
             except Exception as error:
                 errors.append(error)
         # Release owners whose cleanup finished, even if another owner failed.
-        self._owners = {owner: path for owner, path in self._owners.items() if owner.active or owner._retired}
+        self._owners = {owner: None for owner in self._owners if owner.active or owner._retired}
+        self._retiring_children = {
+            run: unfinished
+            for run, children in self._retiring_children.items()
+            if not run._execution.done and (unfinished := {child for child in children if not child._execution.done})
+        }
         if errors:
             message = "component service shutdown failed"
             raise ExceptionGroup(message, errors)

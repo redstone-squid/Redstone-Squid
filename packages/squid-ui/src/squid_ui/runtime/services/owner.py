@@ -97,7 +97,9 @@ class ServiceOwner:
         """
         if not self._active:
             return
-        dependencies = {run for owner in after for run in owner._unfinished_runs()}
+        self._cancel_after_runs({run for owner in after for run in owner._unfinished_runs()})
+
+    def _cancel_after_runs(self, dependencies: set[ServiceRun]) -> None:
         runs = {run for run in self._current.values() if not run._execution.done}
         if dependencies and runs:
             # Follow captured activations, since an owner can remount while a predecessor drains.
@@ -183,9 +185,9 @@ class ServiceOwner:
         The wait observes the current runs when it begins; it never follows a remount.
         A service cannot wait for its own readiness before signalling it.
         """
-        await _wait_ready(self._ready_runs())
+        await _wait_ready(self._active_runs())
 
-    def _ready_runs(self) -> tuple[ServiceRun, ...]:
+    def _active_runs(self) -> tuple[ServiceRun, ...]:
         if not self._active:
             msg = "service owner is not active"
             raise RuntimeError(msg)

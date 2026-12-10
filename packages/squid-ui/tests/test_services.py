@@ -1549,3 +1549,104 @@ async def test_resources_and_operations_can_observe_a_service_run(owner: Service
         await run
         owner.cancel()
         await owner.wait()
+
+
+@pytest.mark.parametrize("shared", [False, True])
+async def test_removing_an_ancestor_does_not_wait_for_a_retained_service(shared: bool) -> None:
+    async with running_host() as host:
+        child = OwnedPanel(Recorder())
+
+        class Branch(Component[ComponentsV2Target]):
+            def __init__(self) -> None:
+                self.service = self.own(Recorder())
+
+            @override
+            def render(self) -> DocumentLike[ComponentsV2Target]:
+                return child.keyed("child")
+
+        branch = Branch()
+
+        class Root(Component[ComponentsV2Target]):
+            branched: bool = state(True)
+
+            @override
+            def render(self) -> DocumentLike[ComponentsV2Target]:
+                if self.branched:
+                    return (branch.keyed("branch"), child.keyed("retained")) if shared else branch.keyed("branch")
+                return child.keyed("retained")
+
+        root = Root()
+        runtime = ComponentRuntime(root, execution_host=host)
+        runtime.commit(runtime.prepare())
+        await runtime.wait_services_ready()
+        run = child.service.current_run
+        root.branched = False
+        runtime.commit(runtime.prepare())
+        try:
+            with anyio.fail_after(2):
+                await runtime.wait_services()
+            assert branch.service.stopped.is_set()
+            assert child.service.current_run is run and not child.service.stopped.is_set()
+        finally:
+            runtime.finish()
+            await runtime.wait_services()
+
+
+async def test_retiring_parent_waits_only_for_the_child_generation_it_hosted() -> None:
+    async with running_host() as host:
+        stopping, release = asyncio.Event(), asyncio.Event()
+        parent_service = Recorder()
+
+        class Child(Recorder):
+            @override
+            async def cleanup(self) -> None:
+                stopping.set()
+                await release.wait()
+                await super().cleanup()
+
+        child = OwnedPanel(Child())
+
+        class Branch(Component[ComponentsV2Target]):
+            visible: bool = state(True)
+
+            def __init__(self) -> None:
+                self.service = self.own(parent_service)
+
+            @override
+            def render(self) -> DocumentLike[ComponentsV2Target]:
+                return child.keyed("child") if self.visible else Text("empty")
+
+        branch = Branch()
+
+        class Root(Component[ComponentsV2Target]):
+            branched: bool = state(True)
+
+            @override
+            def render(self) -> DocumentLike[ComponentsV2Target]:
+                return branch.keyed("branch") if self.branched else child.keyed("new")
+
+        root = Root()
+        runtime = ComponentRuntime(root, execution_host=host)
+        runtime.commit(runtime.prepare())
+        await runtime.wait_services_ready()
+        first = child.service.current_run
+        branch.visible = False
+        runtime.commit(runtime.prepare())
+        await stopping.wait()
+        root.branched = False
+        runtime.commit(runtime.prepare())
+        second = child.service.current_run
+        try:
+            assert second is not None and second is not first
+            # A runnable parent would already be stopping after the retirement commit.
+            assert parent_service.current_run is not None
+            assert parent_service.current_run.status is ServiceRunStatus.READY
+            release.set()
+            with anyio.fail_after(2):
+                await runtime.wait_services()
+                await second.wait_ready()
+            assert parent_service.stopped.is_set()
+        finally:
+            release.set()
+            runtime.finish()
+            await runtime.wait_services()
