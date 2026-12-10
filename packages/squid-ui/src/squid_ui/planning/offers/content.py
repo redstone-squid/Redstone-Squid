@@ -453,17 +453,15 @@ def _metric_offers[RenderTargetT](scope: OfferScope[RenderTargetT], value: sem.M
     )
 
 
-def _timestamp_offers[RenderTargetT](
+def timestamp_offers[RenderTargetT](
     scope: OfferScope[RenderTargetT],
     value: sem.Timestamp | sem.ZonedTimestamp,
+    *,
+    native_prefix: str | None = None,
 ) -> Offers[RenderTargetT]:
     occurrence = scope.occurrence
     context = scope.context
-    label = (
-        resolve_text(value.label, context.localization).nodes
-        if isinstance(value, sem.Timestamp | sem.ZonedTimestamp) and value.label is not None
-        else ()
-    )
+    label = () if value.label is None else resolve_text(value.label, context.localization).nodes
     if isinstance(value, sem.Timestamp):
         instant = value.instant
         style = sem.TimeStyle(value.style)
@@ -482,19 +480,20 @@ def _timestamp_offers[RenderTargetT](
         if label
         else ()
     )
+    if native_prefix is not None:
+        prefix = resolve_text(native_prefix, context.localization).nodes
     return (
         RealizationOffer[RenderTargetT, Realization](
             occurrence,
             "time",
             TimeRealization(
                 (*prefix, *time_nodes),
-                instant=instant.astimezone(UTC).isoformat(),
+                instant=instant.astimezone(UTC),
                 display=display,
                 style=style,
                 timezone=timezone,
-                label=label,
                 prefix=prefix,
-                native_prefix=None,
+                native_prefix=native_prefix,
             ),
         ),
     )

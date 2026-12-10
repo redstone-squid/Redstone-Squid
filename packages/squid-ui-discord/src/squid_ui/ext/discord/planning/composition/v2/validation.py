@@ -1,9 +1,6 @@
 """Certify component placement and resource accounting on the built scene."""
 
-from datetime import datetime
-
 from squid_ui.content.assets import Asset
-from squid_ui.content.temporal import ZonedDateTime
 from squid_ui.errors import DrawInvariantError
 from squid_ui.ext.discord import scene
 from squid_ui.ext.discord.capabilities import DiscordCapability
@@ -72,12 +69,8 @@ def validate_scene(
                     raise DrawInvariantError(msg_0)
             case scene.Text(content=content):
                 texts.append(content)
-            case scene.Time():
-                instant = datetime.fromisoformat(node.instant)
-                texts.append((node.prefix or "") + f"<t:{int(instant.timestamp())}:{node.style}>")
-            case scene.ZonedTime():
-                zoned = ZonedDateTime(datetime.fromisoformat(node.instant), node.timezone)
-                texts.append((node.prefix or "") + zoned.isoformat())
+            case scene.Time() | scene.ZonedTime():
+                texts.append((node.prefix or "") + node.display)
             case scene.Gallery(items=items):
                 if len(items) > limits.gallery_items or any(
                     len(item.description or "") > limits.gallery_item_description for item in items

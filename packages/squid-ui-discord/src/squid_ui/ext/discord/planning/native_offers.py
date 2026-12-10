@@ -9,7 +9,7 @@ from squid_ui.content.assets import Asset
 from squid_ui.content.text import resolve_text
 from squid_ui.ext.discord import scene
 from squid_ui.ext.discord.limits import DiscordAxis
-from squid_ui.ext.discord.planning.native import CardSlot, _timestamp_offers
+from squid_ui.ext.discord.planning.native import CardSlot
 from squid_ui.ext.discord.planning.native_extensions import ComposableExtension
 from squid_ui.ext.discord.planning.policy import DiscordOfferScope
 from squid_ui.ext.discord.planning.realizations import (
@@ -35,7 +35,7 @@ from squid_ui.planning.composition import (
     SemanticOccurrence,
     SharedUse,
 )
-from squid_ui.planning.offers.content import line_offers
+from squid_ui.planning.offers.content import line_offers, timestamp_offers
 from squid_ui.planning.offers.navigation import (
     control_key,
     navigation_candidate,
@@ -393,7 +393,14 @@ def native_offers[RenderTargetT](value: NativeValue, scope: DiscordOfferScope[Re
             return _primitive_control_offers(scope, value)
 
         case primitive.Time() | primitive.ZonedTime():
-            return _timestamp_offers(scope, value)
+            if not scope.policy.native_controls:
+                return ()
+            timestamp = (
+                sem.Timestamp(value.instant, sem.TimeStyle(value.style))
+                if isinstance(value, primitive.Time)
+                else sem.ZonedTimestamp(value.value)
+            )
+            return timestamp_offers(scope, timestamp, native_prefix=value.prefix)
 
         case primitive.GalleryItem():
             return ()

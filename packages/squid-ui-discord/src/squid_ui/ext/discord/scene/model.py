@@ -2,12 +2,15 @@
 
 from collections.abc import Mapping
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Annotated, ClassVar
 
-from pydantic import Field
+from pydantic import AfterValidator, Field
 
+from squid_i18n.text import unix_seconds
 from squid_ui.content.emoji import Emoji
 from squid_ui.content.entity import ConversationType, EntityRef, EntityType
+from squid_ui.content.temporal import ZonedDateTime, timezone_from_name
 from squid_ui.content.text import Markup
 from squid_ui.palette import ActionStyle, Color
 from squid_ui.scene.model import ActionMode, Body, JsonValue, SceneNode, SceneValue
@@ -21,22 +24,45 @@ class Text(SceneNode):
     markup: Markup = Markup.PLAIN
 
 
+def _aware_instant(value: str) -> str:
+    if datetime.fromisoformat(value).utcoffset() is None:
+        message = "scene timestamps require an aware ISO-8601 datetime"
+        raise ValueError(message)
+    return value
+
+
+def _timezone_name(value: str) -> str:
+    timezone_from_name(value)
+    return value
+
+
+_Instant = Annotated[str, Field(json_schema_extra={"format": "date-time"}), AfterValidator(_aware_instant)]
+
+
 class Time(SceneValue):
     """An ISO-8601 instant and a target timestamp style, with an optional text prefix."""
 
     KIND: ClassVar[str] = "time"
 
-    instant: str = Field(json_schema_extra={"format": "date-time"})
+    instant: _Instant
     style: str = Field(pattern=r"^(?:t|T|d|D|f|F|R)$")
     prefix: str | None = None
+
+    @property
+    def display(self) -> str:
+        return f"<t:{unix_seconds(datetime.fromisoformat(self.instant))}:{self.style}>"
 
 
 class ZonedTime(SceneValue):
     KIND: ClassVar[str] = "zoned_time"
 
-    instant: str = Field(json_schema_extra={"format": "date-time"})
-    timezone: str = Field(min_length=1)
+    instant: _Instant
+    timezone: Annotated[str, Field(min_length=1), AfterValidator(_timezone_name)]
     prefix: str | None = None
+
+    @property
+    def display(self) -> str:
+        return ZonedDateTime(datetime.fromisoformat(self.instant), self.timezone).isoformat()
 
 
 class File(SceneValue):

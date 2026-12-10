@@ -1,12 +1,10 @@
 """HTML preview drawing for Discord Components V2 scenes."""
 
 import json
-from datetime import datetime
 
 import htpy as h
 from markupsafe import Markup as SafeHtml
 
-from squid_ui.content.temporal import ZonedDateTime
 from squid_ui.content.text import Markup
 from squid_ui.errors import DrawInvariantError
 from squid_ui.ext.discord import _preview_controls as controls
@@ -126,10 +124,9 @@ class DiscordPreviewRenderer:
         ]
 
     def _zoned_time(self, node: scene.ZonedTime) -> h.Element:
-        value = ZonedDateTime(datetime.fromisoformat(node.instant), node.timezone)
         return h.div(class_="squid-text")[
             node.prefix or "",
-            h.time(datetime=node.instant, data_squid_timezone=node.timezone)[value.isoformat()],
+            h.time(datetime=node.instant, data_squid_timezone=node.timezone)[node.display],
         ]
 
     def _file(self, node: scene.File, assets: AssetUrls) -> h.Element:

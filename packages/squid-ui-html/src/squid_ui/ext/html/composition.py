@@ -364,7 +364,7 @@ class HtmlCompositionRules[RenderTargetT]:
                     content = scene.HtmlElement(
                         scene.HtmlTag.TIME,
                         (text((tree.literal(time.display),)),),
-                        time=scene.HtmlTimeRef(time.instant, timezone=time.timezone, style=time.style),
+                        time=scene.HtmlTimeRef(time.instant.isoformat(), timezone=time.timezone, style=time.style),
                     )
                     return (scene.HtmlElement(scene.HtmlTag.P, (*prefix, content)),)
                 case TextRealization() as payload:

@@ -152,6 +152,17 @@ def test_typed_scene_values_reject_invalid_json_fields() -> None:
         scene.Codec.from_dict(raw)
 
 
+@pytest.mark.parametrize(
+    ("index", "field", "value"),
+    [(1, "instant", "1969-12-31T23:59:59"), (2, "instant", "yesterday"), (2, "timezone", "Mars/Olympus")],
+)
+def test_scene_rejects_invalid_timestamps_before_rendering(index: int, field: str, value: str) -> None:
+    raw = scene.Codec.to_dict(_scene())
+    raw["body"]["children"][0]["children"][index][field] = value
+    with pytest.raises(scene.CodecError):
+        scene.Codec.from_dict(raw)
+
+
 def test_scene_protocol_exposes_a_deterministic_cross_language_schema() -> None:
     schema = scene.Codec.schema()
 

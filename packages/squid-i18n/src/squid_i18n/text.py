@@ -9,7 +9,7 @@ from collections.abc import Callable, Generator, Iterable, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, replace
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from enum import StrEnum
 from string import Formatter
 from string.templatelib import Template
@@ -465,7 +465,7 @@ def resolve_text(value: TextLike, localization: Localization) -> _Document:
                     tree.Node(
                         "timestamp",
                         part.instant.isoformat(),
-                        attrs=(("unix", str(int(part.instant.timestamp()))), ("style", part.style)),
+                        attrs=(("unix", str(unix_seconds(part.instant))), ("style", part.style)),
                     )
                 )
     return _Document(tuple(nodes))
@@ -548,6 +548,17 @@ def discord_markup(value: str) -> Text:
     Mentions can ping according to the message's allowed mentions.
     """
     return Text._from_parts((_DiscordMarkup(value),)) if value else Text("")
+
+
+_UNIX_EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
+
+
+def unix_seconds(instant: datetime) -> int:
+    """Return the whole Unix second containing an aware instant."""
+    if instant.utcoffset() is None:
+        message = "Unix timestamps require an aware datetime"
+        raise ValueError(message)
+    return (instant - _UNIX_EPOCH) // timedelta(seconds=1)
 
 
 def timestamp_text(instant: datetime, *, style: Literal["t", "T", "d", "D", "f", "F", "R"] = "f") -> Text:

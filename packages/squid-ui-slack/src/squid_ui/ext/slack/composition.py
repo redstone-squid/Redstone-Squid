@@ -1,9 +1,9 @@
 """Direct Slack realization rules; no HTML planning or HTML scene is involved."""
 
 from dataclasses import dataclass, replace
-from datetime import datetime
 
 from squid_i18n import tree
+from squid_i18n.text import unix_seconds
 from squid_ui.authoring.presentations import FidelityEffect, SemanticRef
 from squid_ui.authoring.semantic import TimeStyle
 from squid_ui.content.assets import Asset
@@ -332,7 +332,7 @@ class SlackCompositionRules[RenderTargetT, BodyT: scene.SlackBody]:
                         display = time.display.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
                         if time.timezone is None:
                             token = _DATE_TOKENS[time.style or TimeStyle.SHORT_DATETIME]
-                            epoch = int(datetime.fromisoformat(time.instant).timestamp())
+                            epoch = unix_seconds(time.instant)
                             display = f"<!date^{epoch}^{token}|{display}>"
                         else:
                             display = f"`{time.display}`"

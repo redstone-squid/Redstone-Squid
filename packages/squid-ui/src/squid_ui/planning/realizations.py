@@ -5,7 +5,8 @@ records. Tables retain keyed columns and cells until a target draws the selected
 `squid_ui.planning.offers` proposes these realizations; neither module fits or paginates them.
 """
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
+from datetime import datetime
 from enum import StrEnum
 from typing import Literal
 
@@ -73,14 +74,13 @@ class MetricRealization(TextRealization):
 
 @dataclass(frozen=True, slots=True)
 class TimeRealization(TextRealization):
-    instant: str = ""
+    instant: datetime = field(kw_only=True)
     display: str = ""
     style: TimeStyle | None = None
     """Display style for an instant; None for a zoned time, which shows its own text."""
     timezone: str | None = None
     prefix: tuple[tree.Node, ...] = ()
     native_prefix: str | None = None
-    label: tuple[tree.Node, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

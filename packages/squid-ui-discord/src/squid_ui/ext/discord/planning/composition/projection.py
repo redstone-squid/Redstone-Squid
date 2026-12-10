@@ -1,10 +1,10 @@
 """Project text and controls into Discord scene values."""
 
 from collections.abc import Callable
-from datetime import datetime
 
 import discord
 from squid_i18n import tree
+from squid_i18n.text import unix_seconds
 from squid_ui.ext.discord import scene
 from squid_ui.planning import controls
 from squid_ui.planning.realizations import (
@@ -26,7 +26,7 @@ def discord_text(payload: TextRealization, escape: Callable[[str], str] | None =
         prefix = discord_time_prefix(payload, escape)
         if payload.timezone is not None:
             return prefix + payload.display
-        return prefix + f"<t:{int(datetime.fromisoformat(payload.instant).timestamp())}:{payload.style}>"
+        return prefix + f"<t:{unix_seconds(payload.instant)}:{payload.style}>"
     if payload.shortening is not None and not payload.visible_nodes:
         return ""
     if payload.role == "code":

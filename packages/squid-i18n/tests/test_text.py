@@ -90,6 +90,11 @@ def test_template_captures_text_values_and_timestamps() -> None:
     assert discord_text(resolve_text(text, Localization())) == "**Ready**: <t:1787409000:f>"
 
 
+def test_pre_epoch_timestamp_uses_the_second_containing_the_instant() -> None:
+    instant = datetime(1969, 12, 31, 23, 59, 59, 999999, tzinfo=UTC)
+    assert discord_text(resolve_text(Text(t"{instant}"), Localization())) == "<t:-1:f>"
+
+
 def test_template_rejects_eager_formatting_of_deferred_text() -> None:
     greeting = tr("Hello", key="greeting")
     with pytest.raises(TypeError, match="stays deferred"):

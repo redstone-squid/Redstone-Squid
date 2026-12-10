@@ -34,10 +34,10 @@ from squid_ui.planning.offers.content import (
     _table_offers,
     _text_block_offers,
     _text_presentation_offers,
-    _timestamp_offers,
     container_offers,
     line_offers,
     paragraph_offers,
+    timestamp_offers,
 )
 from squid_ui.planning.offers.interactions import (
     _choice_rows_offers,
@@ -154,7 +154,7 @@ def _dispatch[RenderTargetT](
         case sem.Metric():
             return _metric_offers(scope, value)
         case sem.Timestamp() | sem.ZonedTimestamp():
-            return _timestamp_offers(scope, value)
+            return timestamp_offers(scope, value)
         case sem.Status():
             return _status_offers(scope, value)
         case sem.ProgressBar():

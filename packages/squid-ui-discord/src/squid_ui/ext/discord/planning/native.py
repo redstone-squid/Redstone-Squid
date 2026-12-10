@@ -1,19 +1,12 @@
 """Discord native structure, preservation rules, and shared planner integration."""
 
 from dataclasses import dataclass
-from datetime import UTC
 from typing import Any, Literal, cast
 
-from squid_i18n import tree
 from squid_ui.authoring import semantic as sem
 from squid_ui.authoring.presentations import Alternative, Alternatives, Fidelity, SemanticRef
-from squid_ui.content.text import resolve_text, timestamp_text
-from squid_ui.ext.discord.planning.policy import DiscordOfferScope
 from squid_ui.ext.discord.primitives import nodes as primitive
 from squid_ui.native import NativeValue
-from squid_ui.planning.composition import RealizationOffer
-from squid_ui.planning.offers.policy import Offers
-from squid_ui.planning.realizations import Realization, TimeRealization
 from squid_ui.planning.semantic_index import SemanticIndexer, UnsupportedSemanticError
 from squid_ui.target_types import Renderable
 
@@ -54,58 +47,6 @@ def variant_alternatives(value: primitive.Variants[Any]) -> Alternatives[Any, An
         tuple(choices),
         key=value.key or "@variants",
         priority=value.priority,
-    )
-
-
-def _timestamp_offers[RenderTargetT](
-    scope: DiscordOfferScope[RenderTargetT],
-    value: sem.Timestamp | sem.ZonedTimestamp | primitive.Time | primitive.ZonedTime,
-) -> Offers[RenderTargetT]:
-    occurrence = scope.occurrence
-    context = scope.context
-    if isinstance(value, primitive.Time | primitive.ZonedTime) and not scope.policy.native_controls:
-        return ()
-    label = (
-        resolve_text(value.label, context.localization).nodes
-        if isinstance(value, sem.Timestamp | sem.ZonedTimestamp) and value.label is not None
-        else ()
-    )
-    if isinstance(value, sem.Timestamp | primitive.Time):
-        instant = value.instant
-        style = sem.TimeStyle(value.style)
-        timestamp = timestamp_text(instant, style=style.value)
-        time_nodes = resolve_text(timestamp, context.localization).nodes
-        display = instant.isoformat()
-        timezone = None
-    else:
-        instant = value.value.instant
-        style = None
-        display = value.value.isoformat()
-        time_nodes = (tree.literal(display),)
-        timezone = value.value.timezone
-    prefix = (
-        (tree.Node("strong", children=(*label, tree.literal(":")), tag="strong", markup="**"), tree.literal(" "))
-        if label
-        else ()
-    )
-    if isinstance(value, primitive.Time | primitive.ZonedTime) and value.prefix is not None:
-        prefix = resolve_text(value.prefix, context.localization).nodes
-        label = prefix
-    return (
-        RealizationOffer[RenderTargetT, Realization](
-            occurrence,
-            "time",
-            TimeRealization(
-                (*prefix, *time_nodes),
-                instant=instant.astimezone(UTC).isoformat(),
-                display=display,
-                style=style,
-                timezone=timezone,
-                label=label,
-                prefix=prefix,
-                native_prefix=value.prefix if isinstance(value, primitive.Time | primitive.ZonedTime) else None,
-            ),
-        ),
     )
 
 

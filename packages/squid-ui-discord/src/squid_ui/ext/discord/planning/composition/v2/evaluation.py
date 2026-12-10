@@ -253,9 +253,9 @@ class CandidateEvaluator[RenderTargetT]:
                 self.rendered_text(discord_text(time, self.context.escape_text))
                 prefix = discord_time_prefix(time, self.context.escape_text) or None
                 return (
-                    scene.Time(instant=time.instant, style=time.style or "f", prefix=prefix)
+                    scene.Time(instant=time.instant.isoformat(), style=time.style or "f", prefix=prefix)
                     if time.timezone is None
-                    else scene.ZonedTime(instant=time.instant, timezone=time.timezone, prefix=prefix),
+                    else scene.ZonedTime(instant=time.instant.isoformat(), timezone=time.timezone, prefix=prefix),
                 )
             case TextRealization() as payload:
                 return self.rendered_text(discord_text(payload, self.context.escape_text))
