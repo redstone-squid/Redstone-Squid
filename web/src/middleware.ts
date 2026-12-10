@@ -98,7 +98,7 @@ const catalogueRequest = defineMiddleware(async (context, next) => {
     } catch (error) {
       if (!(error instanceof ApiError)) throw error;
       if (error.status === 401 && context.locals.requiresSession) {
-        if (context.locals.session?.user) clearApiSession(context);
+        if (apiSessionCookie(context) !== undefined) clearApiSession(context);
         response = context.redirect(
           signInRoute.href({ query: { redirect_to: context.locals.requestedPath } }, { locale }),
           303,

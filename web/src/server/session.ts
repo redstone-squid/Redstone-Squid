@@ -43,6 +43,14 @@ export function requireSession(context: Context): string {
   return cookie;
 }
 
+/** Require a signed-in browser with both cookies needed for a write. */
+export function requireWriteSession(context: Context): Record<string, string> {
+  requireSession(context);
+  const headers = writeHeaders(context);
+  if (headers === undefined) throw new ApiError(401);
+  return headers;
+}
+
 /**
  * Revoke the visitor's session and clear its cookies. The cookies are cleared even when the API
  * call fails, so the browser is signed out either way; an unrevoked session expires on its own.

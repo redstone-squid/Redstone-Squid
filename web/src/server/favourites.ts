@@ -10,7 +10,7 @@ import {
 import { favouritesRoute } from "@/navigation/accounts";
 import { load } from "./api";
 import { cursorLinks } from "./pagination";
-import { requireSession, writeHeaders } from "./session";
+import { requireSession, requireWriteSession } from "./session";
 
 /**
  * Loading for `/me/favourites` and the favourite toggle on build pages. Both write through
@@ -23,8 +23,7 @@ const PAGE_SIZE = 24;
 
 /** Add or remove one favourite as a form asked, or throw 400 for any other form. */
 export async function writeFavourite(context: Context, form: FormData): Promise<void> {
-  const headers = writeHeaders(context);
-  if (headers === undefined) throw new ApiError(401);
+  const headers = requireWriteSession(context);
   const id = Number(form.get("build_id"));
   if (!Number.isSafeInteger(id) || id < 1) throw new ApiError(400);
   const options = { client: context.locals.api, headers, path: { build_id: id } };
@@ -40,7 +39,6 @@ export async function isFavourite(context: Context, buildId: number): Promise<bo
   const matching = await load(
     accountMatchingFavourites({
       client: context.locals.api,
-      headers: { Cookie: requireSession(context) },
       query: { build_ids: [buildId] },
     }),
   );

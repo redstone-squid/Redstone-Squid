@@ -16,9 +16,8 @@ import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import { formatList } from "@/locales/format";
 import * as m from "@/locales/messages.gen";
 import { load } from "@/server/api";
-import { apiSessionCookie } from "@/server/cookies";
 import { isFavourite, writeFavourite } from "@/server/favourites";
-import { signInHref, writeHeaders } from "@/server/session";
+import { requireWriteSession, signInHref } from "@/server/session";
 import { ApiError } from "@/api-client/api-error";
 import { errorMessage } from "@/api-client/mutation";
 
@@ -27,19 +26,16 @@ import { errorMessage } from "@/api-client/mutation";
 const id = Number(Astro.params.id);
 if (!Number.isSafeInteger(id) || id < 1) throw new ApiError(404);
 const client = Astro.locals.api;
-const cookie = apiSessionCookie(Astro);
-const headers = cookie ? { Cookie: cookie } : {};
 const route = buildRoute({ id });
 let failure: string | null = null;
 let added = { version: "", works: "" };
 if (Astro.request.method === "POST") {
-  const writes = writeHeaders(Astro);
-  if (!writes) throw new ApiError(401);
   const form = await Astro.request.formData();
   if (form.has("favourite")) {
     await writeFavourite(Astro, form);
     return Astro.redirect(route.href(), 303);
   }
+  const writes = requireWriteSession(Astro);
   const text = (name: string) => {
     const value = form.get(name);
     return typeof value === "string" ? value.trim() : "";
@@ -85,8 +81,8 @@ if (Astro.request.method === "POST") {
   }
 }
 const [build, results, favourite] = await Promise.all([
-  load(buildsGet({ client, path: { build_id: id }, headers })),
-  load(buildsPendingVersionResults({ client, path: { build_id: id }, headers })),
+  load(buildsGet({ client, path: { build_id: id } })),
+  load(buildsPendingVersionResults({ client, path: { build_id: id } })),
   isFavourite(Astro, id),
 ]);
 const { done, version } = route.read(Astro.url);

@@ -21,9 +21,8 @@ import type {
 } from "@/generated/types.gen";
 import { addToCollectionRoute, collectionRoute, myCollectionsRoute } from "@/navigation/accounts";
 import { load } from "./api";
-import { apiSessionCookie } from "./cookies";
 import { cursorLinks } from "./pagination";
-import { requireSession, returnPath, writeHeaders } from "./session";
+import { requireSession, requireWriteSession, returnPath } from "./session";
 
 /**
  * Loading for `/collections/[id]`, `/me/collections` and `/collections/add`. Every write is a
@@ -73,11 +72,9 @@ function readTarget(kind: string, id: string): Target | null {
 }
 
 async function readCollection(context: Context, id: string) {
-  const cookie = apiSessionCookie(context);
   const response = collectionsGet({
     client: context.locals.api,
     path: { collection_id: id },
-    headers: cookie === undefined ? {} : { Cookie: cookie },
   });
   const collection = await load(response);
   return { collection, etag: (await response).response?.headers.get("ETag") ?? null };
@@ -90,12 +87,12 @@ async function readCollection(context: Context, id: string) {
 type Removed = { target: Target; note: string | null; title: string; before: string | null };
 
 export async function loadCollection(context: Context, id: string) {
+  const { edit, confirm } = collectionRoute.read(context.url);
   let failure: Failure | null = null;
   let removed: Removed | null = null;
 
   if (context.request.method === "POST") {
-    const headers = writeHeaders(context);
-    if (headers === undefined) throw new ApiError(401);
+    const headers = requireWriteSession(context);
     const form = await context.request.formData();
     const write = { client: context.locals.api, path: { collection_id: id } };
     const ifMatch = { ...headers, "If-Match": field(form, "etag") };
@@ -193,11 +190,10 @@ export async function loadCollection(context: Context, id: string) {
     } catch (caught) {
       failure = failureOf(caught);
     }
-  }
+  } else if (edit === "1" || confirm === "delete") requireSession(context);
 
   const { collection, etag } = await readCollection(context, id);
   const { owned } = collection;
-  const { edit, confirm } = collectionRoute.read(context.url);
   return {
     collection,
     etag,
@@ -216,8 +212,7 @@ export async function loadMyCollections(context: Context) {
   let failure: Failure | null = null;
 
   if (context.request.method === "POST") {
-    const writes = writeHeaders(context);
-    if (writes === undefined) throw new ApiError(401);
+    const writes = requireWriteSession(context);
     const form = await context.request.formData();
     try {
       const created = await load(
@@ -296,8 +291,7 @@ export async function loadAddToCollection(context: Context) {
   let failure: Failure | null = null;
 
   if (context.request.method === "POST") {
-    const writes = writeHeaders(context);
-    if (writes === undefined) throw new ApiError(401);
+    const writes = requireWriteSession(context);
     const form = await context.request.formData();
     const checked = new Set(form.getAll("collection").map(String));
     try {

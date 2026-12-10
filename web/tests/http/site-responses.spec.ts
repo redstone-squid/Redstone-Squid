@@ -39,6 +39,50 @@ test("settings distinguishes expired sessions from lookup failures", async ({ re
   expect(await failed.text()).toContain(m.errorServiceTitle("zh-CN"));
 });
 
+test("an expired session can read a build and returns to it after signing in", async ({
+  request,
+}) => {
+  const path = "/zh-cn/builds/1";
+  const headers = { Cookie: "__Host-squid_session=expired; squid_csrf=fixture-csrf" };
+  const build = await request.get(path, { headers });
+  expect(build.status()).toBe(200);
+  expect(await build.text()).toContain(m.favouritesAdd("zh-CN"));
+
+  const post = await request.post(path, {
+    headers,
+    form: { favourite: "add", build_id: "1" },
+    maxRedirects: 0,
+  });
+  expect(post.status()).toBe(303);
+  expect(post.headers().location).toBe(`/zh-cn/sign-in?redirect_to=${encodeURIComponent(path)}`);
+  expect(post.headers()["set-cookie"]).toContain("__Host-squid_session=;");
+});
+
+test("an expired session can read a shared collection and sign in to edit", async ({ request }) => {
+  const owner = {
+    Cookie: "__Host-squid_session=member:shared-collection; squid_csrf=fixture-csrf",
+  };
+  const created = await request.post("/me/collections", {
+    headers: owner,
+    form: { title: "Shared collection", visibility: "public" },
+    maxRedirects: 0,
+  });
+  expect(created.status()).toBe(303);
+  const edit = created.headers().location ?? "";
+  const headers = { Cookie: "__Host-squid_session=expired; squid_csrf=fixture-csrf" };
+  const shared = await request.get(edit.replace("?edit=1", ""), { headers });
+  expect(shared.status()).toBe(200);
+  expect(await shared.text()).toContain("Shared collection");
+
+  for (const response of [
+    await request.get(edit, { headers, maxRedirects: 0 }),
+    await request.post(edit, { headers, maxRedirects: 0, form: { action: "delete" } }),
+  ]) {
+    expect(response.status()).toBe(303);
+    expect(response.headers().location).toBe(`/sign-in?redirect_to=${encodeURIComponent(edit)}`);
+  }
+});
+
 test("a settings POST without a CSRF token renders access denied", async ({ request }) => {
   const response = await request.post("/settings/connections", {
     headers: { Cookie: "__Host-squid_session=member" },
