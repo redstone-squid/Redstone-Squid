@@ -71,7 +71,7 @@ If the door expands in two or more dimensions, use algebraic notations to descri
 
    [REGULAR](https://imgur.com/a/3mj0xbW), [FUNNEL](https://imgur.com/a/m41EKUE), ASDJKE, [CAVE](https://imgur.com/a/Ktst2kL), CORNER, DUAL CAVE CORNER, STAIRCASE, GOLD PLAY BUTTON, VORTEX, PITCH, BAR
 
-   VERTICAL …: The type is rotated 90°. *Only* applies to BAR, GLASS STRIPE, PITCH (YAW)
+   VERTICAL …: The type is rotated 90°. *Only* applies to BAR and PITCH (YAW).
 
    REVERSED …: The type is rotated 180°. *Only* applies to PITCH.
 
@@ -87,7 +87,7 @@ If the door expands in two or more dimensions, use algebraic notations to descri
    [IRIS](https://imgur.com/a/uqqO833), ONION, [STARGATE](https://imgur.com/a/vBCTl8K), FULL STARGATE, [FULL LAMP](https://imgur.com/a/QnhJfEp), [LAMP](https://imgur.com/a/j3Jq04K), [SISSY BAR](https://imgur.com/a/eW6hmtx), CHECKERBOARD, FULL CHECKERBOARD, WINDOWS, REDSTONE BLOCK CENTER  
       SAND: Door blocks are made of sand, gravel, or concrete powder blocks.  
       GLASS: Door blocks are made of glass blocks (but not panes)  
-      GLASS STRIPE: Door blocks in the center row are made of glass  
+      GLASS STRIPE: Door blocks in the center column are made of glass.\
       [CENTER GLASS](https://imgur.com/a/nd7XvxD): Door blocks in the 1x1/2x2 center are made of glass  
       ALWAYS ON LAMP: Lamp stays on in both open/closed states
 
