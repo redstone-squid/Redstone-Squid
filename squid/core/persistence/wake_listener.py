@@ -11,6 +11,7 @@ import contextlib
 import logging
 from collections.abc import Awaitable, Callable
 
+import anyio
 import asyncpg
 from pydantic import SecretStr
 from sqlalchemy import make_url
@@ -68,22 +69,17 @@ class PostgresWakeListener:
                     wake.clear()
                     if active_connection.is_closed():
                         logger.warning("PostgreSQL %s listener disconnected; reconnecting", self._channel)
-                        # The same backoff the failure path takes. A server that
-                        # accepts connections and drops them at once -- a restart
-                        # or a pgbouncer failover -- would otherwise put this
-                        # loop into a connect storm.
-                        await asyncio.sleep(self._reconnect_seconds)
                         break
                     await on_wake()
             except asyncio.CancelledError:
                 raise
             except Exception:
                 logger.exception("PostgreSQL %s listener disconnected; polling remains active", self._channel)
-                await asyncio.sleep(self._reconnect_seconds)
             finally:
                 if connection is not None:
-                    with contextlib.suppress(Exception):
-                        await connection.close()
+                    with anyio.CancelScope(shield=True), contextlib.suppress(Exception):
+                        await connection.close(timeout=3)
+            await asyncio.sleep(self._reconnect_seconds)
 
 
 def asyncpg_dsn(url: SecretStr) -> str:
