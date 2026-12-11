@@ -820,9 +820,12 @@ async def test_large_source_import_preserves_message_order_across_insert_batches
             for id_ in range(12000, 7000, -1)
         ),
     )
-    await transact(repository, lambda uow: uow.builds.save(build), commit=True)
-
-    loaded = await transact(repository, lambda uow: uow.builds.get(build.id))
+    async with repository() as uow:
+        async with uow.builds.editing(actor="test_fixture", source="fixture"):
+            await uow.builds.save(build)
+        await uow.commit()
+    async with repository() as uow:
+        loaded = await uow.builds.get(build.id)
     assert loaded is not None
     assert [source.id for source in loaded.source_messages] == list(range(12000, 7000, -1))
 
