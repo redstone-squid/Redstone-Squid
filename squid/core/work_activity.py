@@ -27,9 +27,12 @@ async def purge_work_activity(
     Each batch commits on its own so no delete holds locks for long. Traces that reach past the
     window stop at the oldest surviving transition.
     """
+    actor.require_worker()
+    if batch_size < 1:
+        msg = "Work activity purge batch size must be positive."
+        raise ValueError(msg)
     cutoff = Instant.now() - WORK_ACTIVITY_RETENTION
     deleted = 0
-    actor.require_worker()
     while True:
         async with uow_factory() as uow:
             batch = await uow.work_activity.delete_before(cutoff, limit=batch_size)

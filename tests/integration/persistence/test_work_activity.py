@@ -2,8 +2,10 @@
 
 from functools import partial
 from typing import ClassVar
+from unittest.mock import Mock
 from uuid import uuid4
 
+import pytest
 from sqlalchemy import insert, select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from whenever import Instant, TimeDelta
@@ -139,6 +141,14 @@ async def test_retried_coalesced_work_retains_both_requests_and_claims(
     assert len(claims) == 2
     assert claims[0]["acquired_claim"] != claims[1]["acquired_claim"]
     assert rows[-1]["parent_claim"] == claims[1]["acquired_claim"]
+
+
+@pytest.mark.parametrize("batch_size", [0, -1])
+async def test_purge_rejects_an_invalid_batch_before_opening_a_transaction(batch_size: int) -> None:
+    factory = Mock()
+    with pytest.raises(ValueError, match="batch size must be positive"):
+        await purge_work_activity(factory, actor=TEST_WORKER.effective, batch_size=batch_size)
+    factory.assert_not_called()
 
 
 async def test_purge_removes_only_activity_past_retention(
