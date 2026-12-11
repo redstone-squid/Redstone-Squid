@@ -133,6 +133,7 @@ class _Worker:
         Timeouts and broken pipes terminate this child. A later request starts its replacement;
         this request is not replayed.
         """
+        sent = False
         try:
             with anyio.fail_after(timeout):
                 async with self._lock:
@@ -149,9 +150,17 @@ class _Worker:
                     frame = Frame(header, tuple(payloads))
                     assert process.stdin is not None and process.stdout is not None
                     process.stdin.write(frame.encode())
+                    sent = True
                     await process.stdin.drain()
                     response = await wire.read_frame(process.stdout)
                     wire.validate_worker_response(response, request_id=self._next_id, operation=operation)
+        except anyio.get_cancelled_exc_class():
+            # A cancelled caller leaves an unread reply on the stream. Retire that
+            # child before the pool makes its slot available to another request.
+            if sent:
+                with anyio.CancelScope(shield=True):
+                    await self._cleanup_failed_worker()
+            raise
         except TimeoutError:
             exit_code = await self._cleanup_failed_worker()
             _record_worker_failure(exit_code, reason="timeout")

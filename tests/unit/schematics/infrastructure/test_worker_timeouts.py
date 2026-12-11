@@ -85,6 +85,17 @@ async def test_timeout_reaps_the_child_without_waiting_for_restart_backoff() -> 
         assert not pool._available.locked()
 
 
+async def test_cancelling_an_inflight_request_retires_its_child() -> None:
+    async with running_child("import time; time.sleep(60)") as (pool, process):
+        with anyio.move_on_after(0.05) as scope:
+            await pool._call_unmeasured("analyze", {}, (b"data",), 5)
+
+        assert scope.cancelled_caught
+        assert process.returncode is not None
+        assert pool._workers[0]._process is None
+        assert not pool._available.locked()
+
+
 async def test_worker_write_and_read_share_one_deadline(caplog: pytest.LogCaptureFixture) -> None:
     response = Frame({"id": 1, "ok": True, "result": {}}).encode()
     script = f"""
