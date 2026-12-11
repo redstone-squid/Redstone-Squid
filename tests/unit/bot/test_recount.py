@@ -125,6 +125,19 @@ async def test_only_links_to_this_server_are_accepted(link: str) -> None:
     assert harness.reactions.recounted == []
 
 
+@pytest.mark.parametrize("snapshot", [_open_poll(), None])
+async def test_recount_requires_the_resolved_message_to_belong_to_the_invoking_server(
+    snapshot: VoteSessionSnapshot | None,
+) -> None:
+    harness = Harness(snapshot=snapshot)
+    guild_id = GUILD_ID + 1
+    response = await harness.run(f"https://discord.com/channels/{guild_id}/200/100", guild_id=guild_id)
+
+    assert "cannot read that message" in response
+    assert harness.reactions.recounted == []
+    assert harness.starboard.recounted == []
+
+
 async def test_a_vote_card_is_recounted_by_anyone_once_per_cooldown() -> None:
     harness = Harness(snapshot=_open_poll())
 

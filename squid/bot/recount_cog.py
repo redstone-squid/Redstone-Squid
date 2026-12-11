@@ -105,6 +105,10 @@ class RecountCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
             return tr(t"bot-recount-give-a-link-to-a-message-in = Give a link to a message in this server.")
         channel_id, message_id = int(match["channel"]), int(match["message"])
 
+        linked = await self.bot.get_or_fetch_message(channel_id, message_id)
+        if linked is None or linked.guild is None or linked.guild.id != guild_id:
+            return tr(t"bot-recount-i-cannot-read-that-message = I cannot read that message.")
+
         # A vote card, recognized by its session.
         snapshot = await self.bot.current_application().votes.get_session_for_message(message_id)
         if snapshot is not None:
@@ -124,11 +128,13 @@ class RecountCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
         # A starboard post or the source message it mirrors.
         await authorize_starboard()
         origin_channel_id, origin_id = await self._starboard_origin(channel_id, message_id)
+        origin = (
+            linked if origin_id == message_id else await self.bot.get_or_fetch_message(origin_channel_id, origin_id)
+        )
+        if origin is None or origin.guild is None or origin.guild.id != guild_id:
+            return tr(t"bot-recount-i-cannot-read-that-message = I cannot read that message.")
         if origin_id in self._origins_in_progress:
             return tr(t"recount-already-running = That message is already being recounted.")
-        origin = await self.bot.get_or_fetch_message(origin_channel_id, origin_id)
-        if origin is None:
-            return tr(t"bot-recount-i-cannot-read-that-message = I cannot read that message.")
         if (wait := self._start(guild_id)) is not None:
             return _cooldown(wait)
         self._origins_in_progress.add(origin_id)
