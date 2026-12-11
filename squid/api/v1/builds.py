@@ -314,6 +314,20 @@ async def get_build(
 
 
 @get(
+    "/{build_id:int}/compare/{other_id:int}",
+    operation_id="builds_compare",
+    responses=responses(404),
+    security=[ANONYMOUS, WEB, DEVICE],
+    opt=contract(cli=transport_only()),
+)
+async def compare_builds(
+    build_id: FromPath[int], other_id: FromPath[int], build_queries: BuildQueries
+) -> tuple[PublicBuildSummary, PublicBuildSummary]:
+    """Return both builds' catalogue measurements, restrictions and releases in URL order."""
+    return await build_queries.compare(build_id, other_id)
+
+
+@get(
     "/{build_id:int}/history",
     responses=responses(404, 422, 503),
     security=[ANONYMOUS],
@@ -677,6 +691,7 @@ router = Router(
     path="/builds",
     tags=["builds"],
     route_handlers=[
+        compare_builds,
         export_builds,
         edit_build,
         get_build,

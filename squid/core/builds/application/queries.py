@@ -599,6 +599,17 @@ class BuildQueryService:
             summaries = await uow.build_queries.get_public_summaries(build_ids)
             return await self._with_record_counts(uow, summaries) if include_record_counts else summaries
 
+    async def compare(self, build_id: int, other_id: int) -> tuple[PublicBuildSummary, PublicBuildSummary]:
+        """Return the two approved builds in link order."""
+        builds = {
+            build.id: build
+            for build in await self.get_public_summaries((build_id, other_id), include_record_counts=False)
+        }
+        for identifier in (build_id, other_id):
+            if identifier not in builds:
+                raise BuildNotFoundError(identifier)
+        return builds[build_id], builds[other_id]
+
     async def get_public_links(self, build_id: int) -> PublicBuildLinks:
         """Return the links of an approved build; any other build has none."""
         async with self._uow_factory() as uow:
