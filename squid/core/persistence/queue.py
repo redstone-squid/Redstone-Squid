@@ -265,7 +265,7 @@ class ClaimedRowQueue[ModelT]:
             .where(tuple_(*spec.key).in_(candidates))
             .values(**values)
             .returning(spec.model)
-            .execution_options(synchronize_session=False)
+            .execution_options(synchronize_session=False, populate_existing=True)
         )
         return tuple((await session.scalars(statement)).all())
 

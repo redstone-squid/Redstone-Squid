@@ -51,6 +51,20 @@ async def test_claiming_stamps_a_token_and_completing_removes_the_row(
     assert await _count(migrated_session_factory, "discord_sync_queue") == 0
 
 
+async def test_claim_refreshes_a_row_already_loaded_in_the_session(
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    await _seed_sync_job(migrated_session_factory)
+    queue = ClaimedRowQueue(DISCORD_SYNC_QUEUE_SPEC)
+    async with migrated_session_factory.begin() as session:
+        previous = (await session.scalars(select(DISCORD_SYNC_QUEUE_SPEC.model))).one()
+        assert previous.claim_token is None
+        (claimed,) = await queue.claim(limit=1, session=session)
+
+        assert claimed is previous
+        assert claimed.claim_token is not None
+
+
 async def test_each_claimed_row_gets_its_own_token(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
