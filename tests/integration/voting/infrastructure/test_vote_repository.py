@@ -1096,9 +1096,10 @@ async def test_review_listing_pages_build_votes_in_creation_order_without_other_
             lambda uow: uow.votes.list_reviews(queue, sort=ReviewSort.OLDEST, selector=FIRST_PAGE, page_size=1),
         )
     assert first.next is not None
+    selector = first.next.selector()
     after = await transact(
         repository,
-        lambda uow: uow.votes.list_reviews(queue, sort=ReviewSort.OLDEST, selector=first.next.selector(), page_size=2),
+        lambda uow: uow.votes.list_reviews(queue, sort=ReviewSort.OLDEST, selector=selector, page_size=2),
     )
     with record_queries(async_session_factory) as page_queries:
         newest = await transact(

@@ -278,7 +278,7 @@ class BuildVersionsScreen(sd.Screen[None, Any, RedstoneSquid]):
 
     def _decision(self, version: str) -> _Node:
         def decide(*, compatible: bool | None) -> sl.semantic.Action:
-            async def pressed(_event: sl.PressEvent) -> None:
+            async def pressed(_event: sd.PressEvent[RedstoneSquid]) -> None:
                 await self._settle(version, compatible)
 
             match compatible:

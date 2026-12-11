@@ -486,7 +486,7 @@ class PostgresBuildRepository:
                     )
                 )
             ).all()
-            if build.id is not None
+            if sql_build not in session.new
             else ()
         )
         if conflicts:
