@@ -188,6 +188,21 @@ async def test_the_client_logs_in_once_on_its_first_request(monkeypatch: pytest.
     ]
 
 
+async def test_configured_client_can_reuse_a_route(monkeypatch: pytest.MonkeyPatch) -> None:
+    requests = RecordedRequests()
+    monkeypatch.setattr(HTTPClient, "request", requests.request)
+    client = rest_client("token", api_url="http://localhost/api")
+    route = Route("GET", "/guilds/10")
+    try:
+        await client.http.request(route)
+        await client.http.request(route)
+    finally:
+        await client.close()
+
+    assert requests.routes[1:] == ["http://localhost/api/guilds/10"] * 2
+    assert route.url == f"{Route.BASE}/guilds/10"
+
+
 async def test_a_failed_login_is_retried_by_the_next_request(monkeypatch: pytest.MonkeyPatch) -> None:
     requests = RecordedRequests(discord_error(DiscordServerError, 503))
     monkeypatch.setattr(HTTPClient, "request", requests.request)

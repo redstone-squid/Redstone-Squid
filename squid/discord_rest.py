@@ -5,6 +5,7 @@ HTTP implementation retains discord.py's bucket accounting and retry behavior.
 """
 
 import asyncio
+from copy import copy
 from typing import Any, override
 
 import anyio
@@ -60,12 +61,14 @@ class _LazyLoginHTTPClient(HTTPClient):
             raise DiscordRestClosedError(msg)
         # static_login calls request recursively in its own task. Other callers
         # must wait even after it has assigned the token but before login finishes.
-        if self._login_task is not asyncio.current_task():
+        if not self._ready and self._login_task is not asyncio.current_task():
             await self._login()
         if self._closed:
             message = "The Discord REST client is closed."
             raise DiscordRestClosedError(message)
-        route.url = rebased_url(self._base, route.url)
+        if self._base != Route.BASE:
+            route = copy(route)
+            route.url = rebased_url(self._base, route.url)
         return await super().request(route, **kwargs)
 
     @override
