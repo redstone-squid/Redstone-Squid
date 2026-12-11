@@ -17,6 +17,7 @@ from sqlalchemy import (
 )
 from sqlalchemy import text as sql_text
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import joinedload
 
 from squid.core.accounts.infrastructure.attribution import attributed_credits, public_account_ids
 from squid.core.accounts.models import Account, CreatorAlias
@@ -272,6 +273,7 @@ class PostgresBuildQueries:
         return (
             await self._active_session().scalars(
                 select(BuildLink)
+                .options(joinedload(BuildLink.mirror))
                 .join(builds, builds.c.id == BuildLink.build_id)
                 .where(BuildLink.build_id == build_id, builds.c.submission_status == BuildStatus.APPROVED)
             )
@@ -368,6 +370,7 @@ class PostgresBuildQueries:
         links: dict[int, list[BuildLink]] = defaultdict(list)
         for link in await session.scalars(
             select(BuildLink)
+            .options(joinedload(BuildLink.mirror))
             .where(BuildLink.build_id.in_(found_ids), BuildLink.media_type.in_(("render", "image")))
             .order_by(BuildLink.build_id, BuildLink.url)
         ):

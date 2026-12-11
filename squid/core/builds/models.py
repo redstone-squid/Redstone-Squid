@@ -1124,7 +1124,7 @@ class BuildLink(Base):
     media_type: Mapped[MediaTypeLiteral | None] = mapped_column(Text, default=None)  # TODO: nullable
 
     mirror: Mapped[_LinkMirror | None] = relationship(
-        viewonly=True, lazy="joined", init=False, repr=False, compare=False
+        viewonly=True, lazy="raise_on_sql", init=False, repr=False, compare=False
     )
 
     @property

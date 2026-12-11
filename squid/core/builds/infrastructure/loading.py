@@ -22,6 +22,7 @@ from squid.core.builds.models import (
     Build,
     BuildCompatibleVersion,
     BuildCredit,
+    BuildLink,
     BuildSourceMessage,
     BuildVersion,
     BuildVersionReport,
@@ -68,7 +69,7 @@ class BuildLoader:
         """
         return (
             selectinload(Build.tags).options(*assignment_display_options()),
-            selectinload(Build.links),
+            selectinload(Build.links).joinedload(BuildLink.mirror),
             raiseload(Build.build_credits),
             raiseload(Build.build_versions),
         )
