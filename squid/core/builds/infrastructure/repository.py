@@ -7,6 +7,7 @@ from collections.abc import Callable, Sequence
 from contextlib import AbstractAsyncContextManager
 from dataclasses import replace
 from decimal import Decimal
+from itertools import batched
 from typing import Any, cast
 
 from sqlalchemy import (
@@ -602,24 +603,25 @@ class PostgresBuildRepository:
         assert all(snapshot.author_id is not None for snapshot in snapshots), "A source message must record its author."
         await ensure_server_settings(session, (snapshot.guild_id for snapshot in snapshots))
         observed_at = Instant.now()
-        await session.execute(
-            pg_insert(Message)
-            .values(
-                [
-                    {
-                        "id": snapshot.id,
-                        "guild_id": snapshot.guild_id,
-                        "channel_id": snapshot.channel_id,
-                        "author_id": snapshot.author_id,
-                        "content": snapshot.content,
-                        "created_at": snapshot.created_at,
-                        "observed_at": observed_at,
-                    }
-                    for snapshot in snapshots
-                ]
+        for batch in batched(snapshots, 1000, strict=False):
+            await session.execute(
+                pg_insert(Message)
+                .values(
+                    [
+                        {
+                            "id": snapshot.id,
+                            "guild_id": snapshot.guild_id,
+                            "channel_id": snapshot.channel_id,
+                            "author_id": snapshot.author_id,
+                            "content": snapshot.content,
+                            "created_at": snapshot.created_at,
+                            "observed_at": observed_at,
+                        }
+                        for snapshot in batch
+                    ]
+                )
+                .on_conflict_do_nothing(index_elements=[Message.id])
             )
-            .on_conflict_do_nothing(index_elements=[Message.id])
-        )
 
     @staticmethod
     async def _sync_source_messages(build: Build, session: AsyncSession, *, store_snapshots: bool = True) -> None:
@@ -639,14 +641,15 @@ class PostgresBuildRepository:
         if store_snapshots:
             await PostgresBuildRepository._store_source_snapshots(build, session)
 
-        await session.execute(
-            pg_insert(BuildSourceMessage).values(
-                [
-                    {"build_id": build.id, "message_id": source.id, "position": position}
-                    for position, source in enumerate(build.source_messages)
-                ]
+        for batch in batched(enumerate(build.source_messages), 1000, strict=False):
+            await session.execute(
+                pg_insert(BuildSourceMessage).values(
+                    [
+                        {"build_id": build.id, "message_id": source.id, "position": position}
+                        for position, source in batch
+                    ]
+                )
             )
-        )
 
     async def approve(self, build: Build) -> None:
         """Mark a persisted build approved, checking and advancing its revision."""

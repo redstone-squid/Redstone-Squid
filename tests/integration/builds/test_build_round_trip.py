@@ -806,6 +806,27 @@ async def test_source_messages_round_trip(
     assert stored.created_at == loaded.submission_time
 
 
+async def test_large_source_import_preserves_message_order_across_insert_batches(
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    account_id = await _seed_catalogue(migrated_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
+    build = OtherBuild(
+        submission_status=BuildStatus.PENDING,
+        submitter_account_id=account_id,
+        versions=["Java 1.21.0"],
+        source_messages=tuple(
+            MessageSnapshot(id=id_, guild_id=4000, channel_id=5000, author_id=7000, content=str(id_))
+            for id_ in range(12000, 7000, -1)
+        ),
+    )
+    await transact(repository, lambda uow: uow.builds.save(build), commit=True)
+
+    loaded = await transact(repository, lambda uow: uow.builds.get(build.id))
+    assert loaded is not None
+    assert [source.id for source in loaded.source_messages] == list(range(12000, 7000, -1))
+
+
 async def test_saving_a_build_keeps_newer_source_message_content(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
