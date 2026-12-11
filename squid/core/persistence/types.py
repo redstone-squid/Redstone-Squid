@@ -57,24 +57,24 @@ class StrEnumText[EnumT: StrEnum](TypeDecorator[EnumT]):
 
     def __init__(self, enum_type: type[EnumT]) -> None:
         super().__init__()
-        self._enum_type = enum_type
+        self.enum_type = enum_type
 
     @property
     @override
     def python_type(self) -> type[EnumT]:
-        return self._enum_type
+        return self.enum_type
 
     @override
     def process_bind_param(self, value: EnumT | str | None, dialect: Dialect) -> str | None:
         if value is None:
             return None
-        return self._enum_type(value).value
+        return self.enum_type(value).value
 
     @override
     def process_result_value(self, value: str | None, dialect: Dialect) -> EnumT | None:
         if value is None:
             return None
-        return self._enum_type(value)
+        return self.enum_type(value)
 
 
 class IntEnumSmallInt[EnumT: IntEnum](TypeDecorator[EnumT]):
@@ -91,24 +91,24 @@ class IntEnumSmallInt[EnumT: IntEnum](TypeDecorator[EnumT]):
 
     def __init__(self, enum_type: type[EnumT]) -> None:
         super().__init__()
-        self._enum_type = enum_type
+        self.enum_type = enum_type
 
     @property
     @override
     def python_type(self) -> type[EnumT]:
-        return self._enum_type
+        return self.enum_type
 
     @override
     def process_bind_param(self, value: EnumT | int | None, dialect: Dialect) -> int | None:
         if value is None:
             return None
-        return self._enum_type(value).value
+        return self.enum_type(value).value
 
     @override
     def process_result_value(self, value: int | None, dialect: Dialect) -> EnumT | None:
         if value is None:
             return None
-        return self._enum_type(value)
+        return self.enum_type(value)
 
 
 def database_now(after: timedelta | None = None) -> ColumnElement[Instant]:

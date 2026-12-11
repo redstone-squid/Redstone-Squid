@@ -4,7 +4,7 @@ from datetime import UTC, datetime, timedelta, timezone
 from enum import IntEnum
 
 import pytest
-from sqlalchemy import Column, MetaData, Table, create_engine, insert, select
+from sqlalchemy import Column, MetaData, Table, create_engine, insert, literal, select
 from sqlalchemy.dialects import sqlite
 from whenever import Instant
 
@@ -80,6 +80,14 @@ def test_int_enum_small_int_round_trips_as_a_member() -> None:
 
     # `is`, not `==`: an `IntEnum` read back as a bare `int` still compares equal.
     assert result is _Colour.GREEN
+
+
+def test_cached_queries_use_their_own_enum_type() -> None:
+    engine = create_engine("sqlite://")
+    with engine.connect() as connection:
+        assert connection.scalar(select(literal(1, IntEnumSmallInt(_Colour)))) is _Colour.GREEN
+        assert connection.scalar(select(literal(1, IntEnumSmallInt(BuildStatus)))) is BuildStatus.APPROVED
+    engine.dispose()
 
 
 def test_build_submission_status_column_coerces_to_status() -> None:
