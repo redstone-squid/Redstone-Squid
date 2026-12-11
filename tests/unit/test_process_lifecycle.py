@@ -1,6 +1,8 @@
 """Shared API, Discord, and worker process lifecycle contract."""
 
+import asyncio
 import inspect
+from contextlib import nullcontext
 from dataclasses import dataclass
 from types import ModuleType
 from typing import Any
@@ -117,3 +119,22 @@ async def test_process_entry_points_own_telemetry_and_logging_cleanup(
         listener.stop.assert_called_once_with()
     else:
         listener.stop.assert_not_called()
+
+
+async def test_worker_constructor_failure_releases_topic_pool(mocker: MockerFixture) -> None:
+    config = WorkerProcessConfig.from_values(
+        {"database": TEST_CONFIG.database, "verification": TEST_CONFIG.verification}
+    )
+    pool = mocker.Mock(close=mocker.AsyncMock())
+    startup = mocker.Mock(open_topic_bridge=mocker.AsyncMock(return_value=mocker.Mock(pool=pool)))
+    runtime = mocker.Mock()
+    runtime.open.return_value = startup
+    mocker.patch.object(worker_app, "create_worker_runtime", return_value=nullcontext(runtime))
+    mocker.patch.object(worker_app, "engine_installed", return_value=False)
+    mocker.patch.object(worker_app, "DatabaseWorker", side_effect=RuntimeError("startup failed"))
+
+    with pytest.raises(RuntimeError, match="startup failed"):
+        await worker_app._run_worker(config, stop_event=asyncio.Event())
+
+    pool.close.assert_awaited_once()
+    pool.terminate.assert_called_once()

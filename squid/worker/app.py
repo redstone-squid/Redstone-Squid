@@ -145,10 +145,6 @@ class DatabaseWorker:
         """The task group owner, so `main` can attach process-level jobs to it."""
         return self._supervisor
 
-    async def close(self) -> None:
-        """Stop and await every worker job before application resources close."""
-        await self._supervisor.close()
-
     def is_ready(self) -> bool:
         """Check scheduler availability independently of individual job outcomes."""
         return all(
@@ -437,15 +433,16 @@ async def _run_worker(config: WorkerProcessConfig, *, stop_event: asyncio.Event 
             with contextlib.suppress(NotImplementedError):
                 loop.add_signal_handler(process_signal, stop.set)
 
-    async with create_worker_runtime(config.runtime) as runtime, AsyncExitStack() as analyzers:
+    async with create_worker_runtime(config.runtime) as runtime, AsyncExitStack() as resources:
         schematic_config = config.runtime.schematics
         if schematic_config.enabled and engine_installed():
             # `running()` owns the workers' stderr pumps, and an anyio task group can only
             # be exited by the task that entered it -- this one.
             pool = SchematicWorkerPool(schematic_config)
-            native_analyzer = await analyzers.enter_async_context(pool.running())
+            native_analyzer = await resources.enter_async_context(pool.running())
         else:
             native_analyzer = NullSchematicAnalyzer("The worker does not have the schematic engine installed.")
+            resources.push_async_callback(native_analyzer.aclose)
         # The worker subscribes to nothing, so its bus stays empty and the bridge is
         # purely an outbound path: a finished render tells the bot's panels to repaint.
         # Process-level wiring is the same in every application; open one to read it.
@@ -453,6 +450,15 @@ async def _run_worker(config: WorkerProcessConfig, *, stop_event: asyncio.Event 
         topic_bridge = (
             await startup.open_topic_bridge(LocalTopicBus()) if startup.open_topic_bridge is not None else None
         )
+        if topic_bridge is not None:
+            topic_pool = topic_bridge.pool
+            resources.callback(topic_pool.terminate)
+
+            @resources.push_async_callback
+            async def close_topic_pool() -> None:
+                with anyio.move_on_after(3.0, shield=True):
+                    await topic_pool.close()
+
         render_base_url = schematic_config.render_public_base_url
 
         def schematic_jobs(context: ActingContext) -> SchematicJobRunner:
@@ -506,19 +512,8 @@ async def _run_worker(config: WorkerProcessConfig, *, stop_event: asyncio.Event 
                 enabled=config.diagnostics.capture_logged_errors,
                 capacity=config.diagnostics.log_capture_queue,
             )
-            try:
-                async with ProcessHealthServer(worker_ready, port=config.worker.health_port):
-                    await stop.wait()
-            finally:
-                await worker.close()
-                if topic_bridge is not None:
-                    with anyio.move_on_after(3.0):
-                        await topic_bridge.pool.close()
-                    topic_bridge.pool.terminate()
-                # The pool's own `running()` closes it; only the null analyzer, which owns
-                # no task group and so is not on the stack, still needs closing here.
-                if not isinstance(native_analyzer, SchematicWorkerPool):
-                    await native_analyzer.aclose()
+            async with ProcessHealthServer(worker_ready, port=config.worker.health_port):
+                await stop.wait()
 
 
 async def main(process_config: WorkerProcessConfig | None = None, *, stop_event: asyncio.Event | None = None) -> None:
