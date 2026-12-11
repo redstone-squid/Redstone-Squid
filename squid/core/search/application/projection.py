@@ -31,9 +31,12 @@ async def refresh_search_index(
     Each batch of up to limit commits on its own. A backlog keeps draining at full speed
     instead of one batch per poll, while the budget bounds how long one run holds the job.
     """
+    actor.require_worker()
+    if limit < 1:
+        msg = "Search projection batch size must be positive."
+        raise ValueError(msg)
     deadline = time.monotonic() + budget_seconds
     succeeded = failed = 0
-    actor.require_worker()
     while True:
         async with uow_factory() as uow:
             batch_succeeded, batch_failed = await uow.search_projection.process_batch(limit=limit)

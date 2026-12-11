@@ -3,6 +3,8 @@
 from dataclasses import dataclass, field
 from functools import partial
 
+import pytest
+
 from squid.core.search.application.projection import refresh_search_index
 from tests.support.database import TEST_WORKER
 from tests.support.unit_of_work import CommittedState, FakeUnitOfWork
@@ -47,3 +49,13 @@ async def test_a_spent_budget_leaves_the_rest_for_the_next_run() -> None:
 
     assert result == (10, 0)
     assert queue.pending == 15
+
+
+@pytest.mark.parametrize("limit", [0, -1])
+async def test_nonpositive_limit_never_starts_a_batch(limit: int) -> None:
+    queue = FakeProjectionQueue(pending=1)
+
+    with pytest.raises(ValueError, match="batch size must be positive"):
+        await refresh_search_index(partial(ProjectionUnitOfWork, queue), actor=TEST_WORKER.effective, limit=limit)
+
+    assert queue.batches == []
