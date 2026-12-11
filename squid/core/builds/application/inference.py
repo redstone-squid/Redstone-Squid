@@ -424,20 +424,19 @@ class BuildInferenceService:
         if result is None:
             return []
 
-        primary_by_id = {message.message_id: message for message in source.primary}
+        primary_positions = {message.message_id: index for index, message in enumerate(source.primary)}
         source_uses = Counter(message_id for value in result.builds for message_id in set(value.source_message_ids))
         builds: list[InferredSpec] = []
         for inferred in result.builds:
-            resolved = [
-                primary_by_id[message_id] for message_id in inferred.source_message_ids if message_id in primary_by_id
-            ]
-            resolved = list(dict.fromkeys(resolved))
-            if not resolved:
+            positions = sorted(
+                {primary_positions[id_] for id_ in inferred.source_message_ids if id_ in primary_positions}
+            )
+            if not positions:
                 logger.debug(
                     "Discarding inferred build with no valid primary source ids: %s", inferred.source_message_ids
                 )
                 continue
-            resolved.sort(key=lambda message: source.primary.index(message))
+            resolved = [source.primary[index] for index in positions]
             # Keep each selected message separately so reviewers can trace the
             # inferred build to its text and follow-up attachments.
             source_messages = tuple(
