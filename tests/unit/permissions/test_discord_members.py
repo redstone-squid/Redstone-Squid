@@ -30,8 +30,8 @@ class StubResponse:
         self.reason = "stubbed"
 
 
-def discord_error(kind: type[HTTPException], status: int) -> HTTPException:
-    return kind(cast(ClientResponse, StubResponse(status)), {"code": 0, "message": "stubbed"})
+def discord_error(kind: type[HTTPException], status: int, code: int = 0) -> HTTPException:
+    return kind(cast(ClientResponse, StubResponse(status)), {"code": code, "message": "stubbed"})
 
 
 class StubHTTPClient:
@@ -101,7 +101,7 @@ async def test_member_returns_none_when_member_is_not_accessible(kind: type[HTTP
 
 
 async def test_a_negative_result_is_cached_like_a_positive_one() -> None:
-    http = StubHTTPClient(discord_error(NotFound, 404))
+    http = StubHTTPClient(discord_error(NotFound, 404, code=10007))
     resolver = resolver_for(http, clock=lambda: 100.0)
 
     assert await resolver.actor(1, 10) is None
@@ -109,8 +109,11 @@ async def test_a_negative_result_is_cached_like_a_positive_one() -> None:
     assert len(http.calls) == 1
 
 
-async def test_recount_retries_unreadable_members_and_accepts_confirmed_absence() -> None:
-    resolver = resolver_for(StubHTTPClient(discord_error(Forbidden, 403), discord_error(NotFound, 404)))
+@pytest.mark.parametrize(("kind", "status", "code"), [(Forbidden, 403, 0), (NotFound, 404, 10004), (NotFound, 404, 0)])
+async def test_recount_retries_unreadable_members_and_accepts_confirmed_absence(
+    kind: type[HTTPException], status: int, code: int
+) -> None:
+    resolver = resolver_for(StubHTTPClient(discord_error(kind, status, code), discord_error(NotFound, 404, code=10007)))
     with pytest.raises(DiscordMemberServiceUnavailableError):
         await resolver.member(10, 7)
     assert await resolver.member(10, 7) is None

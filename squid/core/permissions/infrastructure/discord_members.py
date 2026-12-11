@@ -20,7 +20,7 @@ from squid.core.actors import UserActor
 from squid.core.permissions.errors import DiscordMemberServiceUnavailableError
 from squid.core.unit_of_work import UnitOfWorkFactory
 from squid.core.voting.domain import GuildMember
-from squid.discord_rest import DiscordRestClosedError
+from squid.discord_rest import UNKNOWN_MEMBER_ERROR_CODE, DiscordRestClosedError
 
 
 class DiscordIdLookup(Protocol):
@@ -131,8 +131,8 @@ class DiscordRestGuildMembers:
             # The raw payload is enough: only the role IDs matter, and parsing a Member
             # would need a Guild object, which a gateway-less client does not have.
             payload = await self._client.http.get_member(guild_id, discord_id)
-        except NotFound:
-            return _NotAMember.ABSENT
+        except NotFound as error:
+            return _NotAMember.ABSENT if error.code == UNKNOWN_MEMBER_ERROR_CODE else _NotAMember.UNKNOWN
         except Forbidden:
             return _NotAMember.UNKNOWN
         except DiscordRestClosedError as error:

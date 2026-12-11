@@ -44,14 +44,21 @@ async def test_failed_gateway_batch_does_not_turn_unknown_members_into_absences(
 
 
 @pytest.mark.parametrize("ratelimited", [False, True])
-async def test_single_member_uses_rest_and_only_404_confirms_absence(ratelimited: bool) -> None:
+async def test_single_member_uses_rest_and_only_unknown_member_confirms_absence(ratelimited: bool) -> None:
     client = Mock(spec=discord.Client)
     client.is_ws_ratelimited.return_value = ratelimited
     guild = Mock(spec=discord.Guild)
     guild.get_member.return_value = None
     resolver = DiscordMembers(client)
-    guild.fetch_member = AsyncMock(side_effect=discord.NotFound(Mock(status=404, reason=""), "gone"))
+    guild.fetch_member = AsyncMock(
+        side_effect=discord.NotFound(Mock(status=404, reason=""), {"code": 10007, "message": "Unknown member"})
+    )
     assert await resolver.resolve(guild, [1]) == {1: None}
+    for code in (10004, 0):
+        guild.fetch_member.side_effect = discord.NotFound(
+            Mock(status=404, reason=""), {"code": code, "message": "unknown"}
+        )
+        assert await resolver.resolve(guild, [1]) == {}
     guild.fetch_member.side_effect = discord.Forbidden(Mock(status=403, reason=""), "denied")
     assert await resolver.resolve(guild, [1]) == {}
     guild.fetch_member.side_effect = discord.HTTPException(Mock(status=503, reason=""), "unavailable")
@@ -65,7 +72,12 @@ async def test_gateway_rate_limit_falls_back_to_rest() -> None:
     guild = Mock(spec=discord.Guild)
     guild.get_member.return_value = None
     member = cast(discord.Member, SimpleNamespace(id=1))
-    guild.fetch_member = AsyncMock(side_effect=[member, discord.NotFound(Mock(status=404, reason=""), "gone")])
+    guild.fetch_member = AsyncMock(
+        side_effect=[
+            member,
+            discord.NotFound(Mock(status=404, reason=""), {"code": 10007, "message": "Unknown member"}),
+        ]
+    )
 
     assert await DiscordMembers(client).resolve(guild, [1, 2]) == {1: member, 2: None}
     guild.query_members.assert_not_called()

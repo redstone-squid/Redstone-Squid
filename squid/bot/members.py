@@ -7,6 +7,8 @@ from itertools import batched
 import anyio
 import discord
 
+from squid.discord_rest import UNKNOWN_MEMBER_ERROR_CODE
+
 logger = logging.getLogger(__name__)
 
 
@@ -36,8 +38,9 @@ class DiscordMembers:
                     try:
                         with anyio.fail_after(10):
                             result[user_id] = await guild.fetch_member(user_id)
-                    except discord.NotFound:
-                        result[user_id] = None
+                    except discord.NotFound as error:
+                        if error.code == UNKNOWN_MEMBER_ERROR_CODE:
+                            result[user_id] = None
                     except discord.DiscordException, TimeoutError, OSError:
                         logger.warning("Discord member lookup failed in guild %s", guild.id, exc_info=True)
             else:
