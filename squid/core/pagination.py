@@ -172,10 +172,11 @@ def offset_page[ItemT](
     Without `total`, `rows` is the whole collection. With it, `rows` starts at `offset`.
     """
     offset = offset or 0
+    start = offset if total is None else 0
     if total is None:
-        total, rows = len(rows), rows[offset:]
+        total = len(rows)
     return Page(
-        items=tuple(rows[:page_size]),
+        items=tuple(rows[start : start + page_size]),
         total=total,
         next=PageAnchor(offset=offset + page_size)
         if offset + page_size <= MAX_PAGE_OFFSET and offset + page_size < total
