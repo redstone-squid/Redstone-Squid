@@ -18,7 +18,7 @@ from squid.core.versions.domain import Edition
 FUZZY_SCORE_CUTOFF = 60.0
 """Minimum WRatio score accepted when no literal match exists."""
 
-_WORD_BOUNDARY = re.compile(r"[^0-9a-z]+")
+_WORD_BOUNDARY = re.compile(r"[\W_]+")
 
 
 class MatchTier(IntEnum):

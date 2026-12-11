@@ -24,6 +24,11 @@ def test_word_prefix_matches_a_later_word() -> None:
     assert labels(rank("lamp", RESTRICTIONS, limit=5)) == ["Full Lamp"]
 
 
+def test_localized_word_prefix_outranks_a_match_inside_a_word() -> None:
+    candidates = [Candidate.create("inside", "A大玻璃门"), Candidate.create("word", "B 玻璃门")]
+    assert labels(rank("玻璃", candidates, limit=2)) == ["B 玻璃门", "A大玻璃门"]
+
+
 def test_fuzzy_matches_a_typo_that_matches_nothing_literally() -> None:
     assert labels(rank("flsh", RESTRICTIONS, limit=5)) == ["Flush"]
 
