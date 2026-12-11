@@ -245,7 +245,7 @@ class TestConfigureWorkerLogging:
         assert isinstance(handler, logging.StreamHandler)
         assert handler.level == logging.WARNING
         assert logging.getLogger().level == logging.ERROR
-        assert logging.getLogger("squid").level == logging.INFO
+        assert logging.getLogger("squid").level == logging.WARNING
 
     def test_defaults_match_the_project_wide_levels(self) -> None:
         configure_worker_logging()

@@ -249,7 +249,7 @@ def configure_bot_logging(config: LoggingConfig, *, dev_mode: bool = False) -> Q
     """Configure bot logging and start its queue listener; the caller must stop the returned listener."""
     named_logger_levels = {
         "discord": DEFAULT_LOG_LEVEL,
-        "squid": DEFAULT_LOG_LEVEL,
+        "squid": config.level,
     }
 
     if dev_mode:
@@ -284,7 +284,7 @@ def configure_api_logging(config: LoggingConfig, *, dev_mode: bool = False) -> N
     logging.config.dictConfig(
         build_logging_config(
             config=config,
-            named_logger_levels={"squid": DEFAULT_LOG_LEVEL},
+            named_logger_levels={"squid": config.level},
             include_uvicorn_loggers=True,
             development_mode=dev_mode,
             service_name="redstone-squid-api",
@@ -301,7 +301,7 @@ def configure_service_worker_logging(config: LoggingConfig, *, dev_mode: bool = 
     logging.config.dictConfig(
         build_logging_config(
             config=config,
-            named_logger_levels={"squid": DEFAULT_LOG_LEVEL},
+            named_logger_levels={"squid": config.level},
             development_mode=dev_mode,
             service_name="redstone-squid-worker",
             log_tail_records=config.tail_records,
@@ -337,7 +337,7 @@ def configure_worker_logging(*, level: str = DEFAULT_LOG_LEVEL, root_level: str 
             },
             "loggers": {
                 "squid": {
-                    "level": resolve_level(DEFAULT_LOG_LEVEL),
+                    "level": resolve_level(level),
                     "handlers": ["stderr"],
                     "propagate": False,
                 }
