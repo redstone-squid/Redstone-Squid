@@ -27,7 +27,6 @@ class ChannelHarness:
 
     def __init__(self) -> None:
         self.messages: list[MessageHarness] = []
-        self.repositioned = anyio.Event()
         self.delete_started = anyio.Event()
         self.delete_finished = anyio.Event()
         self.block_delete = False
@@ -41,8 +40,6 @@ class ChannelHarness:
         message = MessageHarness(message_id=len(self.messages) + 101, channel_id=self.id)
         message.delete.callback = self._delete
         self.messages.append(message)
-        if len(self.messages) > 1:
-            self.repositioned.set()
         return message.source
 
     def get_partial_message(self, message_id: int) -> discord.PartialMessage:
@@ -73,7 +70,7 @@ async def test_debounce_completes_delivery_across_network_checkpoints(channel: C
         await sticky.trigger(channel.source)
         assert len(channel.messages) == 1
         with anyio.fail_after(1):
-            await channel.repositioned.wait()
+            await channel.delete_finished.wait()
 
         assert sticky.get_message_id(channel.id) == 102
         assert len(channel.messages[0].deletions) == 1
@@ -119,7 +116,7 @@ async def test_close_cancels_and_settles_inflight_delivery(channel: ChannelHarne
             await sticky.close()
 
         assert channel.delete_finished.is_set()
-        assert len(channel.messages) == 1
+        assert sticky.get_message_id(channel.id) == 102
         with pytest.raises(RuntimeError, match="after closing"):
             await sticky.trigger(channel.source)
 
@@ -165,3 +162,20 @@ async def test_reposition_tolerates_already_deleted_message(channel: ChannelHarn
 
         assert sticky.get_message_id(channel.id) == 102
         await sticky.close()
+
+
+async def test_failed_replacement_preserves_the_visible_sticky(
+    channel: ChannelHarness, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async with BackgroundTaskSupervisor().running() as supervisor:
+        sticky = StubStickyMessage(supervisor)
+        await sticky.trigger(channel.source)
+
+        async def fail(**kwargs: object) -> discord.Message:
+            response = cast(aiohttp.ClientResponse, SimpleNamespace(status=403, reason="Forbidden"))
+            raise discord.Forbidden(response, "Cannot send")
+
+        monkeypatch.setattr(channel, "send", fail)
+        await sticky.reposition(channel.source)
+        assert sticky.get_message_id(channel.id) == 101
+        assert not channel.messages[0].deletions

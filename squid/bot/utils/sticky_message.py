@@ -118,18 +118,6 @@ class StickyMessage(abc.ABC):
             if cancel_debounce:
                 await self._cancel_debounce(channel.id)
             old_id = self._last_message_id.get(channel.id)
-            if old_id is not None:
-                try:
-                    old_msg = channel.get_partial_message(old_id)
-                    await old_msg.delete()
-                except discord.NotFound, discord.Forbidden, discord.HTTPException:
-                    logger.debug(
-                        "Could not delete previous sticky message %s in %s",
-                        old_id,
-                        channel.id,
-                        exc_info=True,
-                    )
-
             presentation = await self.render(channel)
             try:
                 result = await send_to(channel)(presentation)
@@ -141,6 +129,19 @@ class StickyMessage(abc.ABC):
                 self._messages_since_reposition[channel.id] = 0
             except discord.Forbidden, discord.HTTPException:
                 logger.warning("Failed to send sticky message in channel %s", channel.id, exc_info=True)
+                return
+
+            if old_id is not None:
+                try:
+                    old_msg = channel.get_partial_message(old_id)
+                    await old_msg.delete()
+                except discord.NotFound, discord.Forbidden, discord.HTTPException:
+                    logger.debug(
+                        "Could not delete previous sticky message %s in %s",
+                        old_id,
+                        channel.id,
+                        exc_info=True,
+                    )
 
     async def dismiss(self, channel: TextChannel) -> None:
         """Forget the tracked message, cancel its timer, and attempt to delete it from Discord."""
