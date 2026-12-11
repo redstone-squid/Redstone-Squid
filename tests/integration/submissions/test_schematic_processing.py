@@ -46,7 +46,7 @@ from squid.core.versions.application.services import VersionService
 from tests.integration.submissions.test_commit import PreparedBuilds
 from tests.integration.submissions.test_schematics import create_draft, reload
 from tests.support.database import TEST_WORKER
-from tests.support.submission_targets import normalized_submission, seed_account_and_version
+from tests.support.submission_targets import claim_submission, normalized_submission, seed_account_and_version
 from tests.support.unit_of_work import transact
 from tests.unit.schematics.fakes import make_analysis
 
@@ -142,7 +142,7 @@ async def test_original_upload_reaches_build_and_preview_queue(
         ),
         commit=True,
     )
-    (claim,) = await transact(uows, lambda uow: uow.finalization_jobs.claim(now=now, limit=1), commit=True)
+    claim = await claim_submission(uows, now=now)
     executor = BuildSubmissionExecutor(
         PreparedBuilds(), uow_factory=uows, actor=WorkerActor(worker_name="submission-finalization")
     )

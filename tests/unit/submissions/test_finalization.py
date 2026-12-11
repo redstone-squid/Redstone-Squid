@@ -28,6 +28,7 @@ from squid.core.submissions.application import (
     SubmissionPreparation,
     SubmissionRequestResult,
 )
+from squid.core.submissions.application.finalization import FinalizationLease
 from squid.core.submissions.domain import (
     BuildSubmissionRejected,
     BuildSubmissionResult,
@@ -230,10 +231,15 @@ class FakeFinalizationJobs:
         result, self.waiting_drafts = self.waiting_drafts[:limit], self.waiting_drafts[limit:]
         return result
 
-    async def claim(self, *, now: Instant, limit: int) -> tuple[ClaimedFinalizationJob, ...]:
-        assert limit >= 1
-        del now
-        return self.claimed
+    async def claim_next(self, *, now: Instant) -> FinalizationLease | None:
+        if not self.claimed:
+            return None
+        self.active, *rest = self.claimed
+        self.claimed = tuple(rest)
+        return self.active
+
+    async def load_claim(self, lease: FinalizationLease) -> ClaimedFinalizationJob | None:
+        return self.active if lease == self.active else None
 
     async def needs_attention(
         self,
@@ -243,26 +249,26 @@ class FakeFinalizationJobs:
         now: Instant,
         expires_at: Instant,
     ) -> bool:
-        assert job in self.claimed
+        assert job == self.active
         assert expires_at > now
         self.worker_attention = tuple(issues)
         return True
 
     async def fail(
         self,
-        job: ClaimedFinalizationJob,
+        job: FinalizationLease,
         error: str,
         *,
         now: Instant,
-        retry_at: Instant,
+        retry_at: Instant | None,
         expires_at: Instant,
         max_attempts: int,
     ) -> FinalizationFailureOutcome:
-        assert job in self.claimed
-        assert retry_at > now
+        assert job == self.active
+        assert retry_at is None or retry_at > now
         assert expires_at > now
         self.failures.append(error)
-        return FinalizationFailureOutcome(applied=True, dead=job.attempts >= max_attempts)
+        return FinalizationFailureOutcome(applied=True, dead=retry_at is None or job.attempts >= max_attempts)
 
 
 class FakeWriter:

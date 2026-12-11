@@ -8,7 +8,7 @@ import logging
 from dataclasses import dataclass
 from typing import Any
 
-from sqlalchemy import Select, extract, func, literal, select, union_all
+from sqlalchemy import Select, case, extract, func, literal, select, union_all
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from squid.core.door_ranges.infrastructure.repository import RANGE_RECOMPUTE_QUEUE_SPEC
@@ -23,6 +23,8 @@ from squid.core.schematics.infrastructure.render_jobs import SCHEMATIC_RENDER_QU
 from squid.core.search.infrastructure.coverage import missing_current_records, pending_record_requests
 from squid.core.search.infrastructure.embeddings import SEARCH_EMBEDDING_QUEUE_SPEC
 from squid.core.search.infrastructure.projection import SEARCH_PROJECTION_QUEUE_SPEC
+from squid.core.submissions.domain import FinalizationJobStatus
+from squid.core.submissions.models.finalization import SubmissionFinalizationJob
 from squid.core.sync.infrastructure.repository import DISCORD_SYNC_QUEUE_SPEC
 
 logger = logging.getLogger(__name__)
@@ -83,7 +85,22 @@ def _queue_health_select(spec: QueueSpec[Any]) -> Select[str, int, int, int, int
     return statement
 
 
-QUEUE_HEALTH_STATEMENT = union_all(*(_queue_health_select(spec) for spec in QUEUE_SPECS))
+def _finalization_health() -> Select[str, int, int, int, int]:
+    job = SubmissionFinalizationJob
+    ready = job.ready_at(func.now())
+    due = case((job.status == FinalizationJobStatus.CLAIMED, job.claim_expires_at), else_=job.available_at)
+    return select(
+        literal("submission_finalization").label("queue"),
+        func.count().filter(ready).label("ready"),
+        func.count()
+        .filter(job.status == FinalizationJobStatus.CLAIMED, job.claim_expires_at > func.now())
+        .label("in_flight"),
+        func.count().filter(job.status == FinalizationJobStatus.DEAD).label("dead_letters"),
+        extract("epoch", func.now() - func.min(due).filter(ready)).label("oldest_ready_age"),
+    )
+
+
+QUEUE_HEALTH_STATEMENT = union_all(*(_queue_health_select(spec) for spec in QUEUE_SPECS), _finalization_health())
 """One read-only query covering the registered queue specifications."""
 
 

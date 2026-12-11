@@ -26,6 +26,7 @@ EXPECTED_QUEUES = {
     "schematic_renders",
     "search_embeddings",
     "search_projections",
+    "submission_finalization",
 }
 
 

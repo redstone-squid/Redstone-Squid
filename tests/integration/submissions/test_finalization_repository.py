@@ -5,12 +5,12 @@ import copy
 import runpy
 from dataclasses import replace
 from functools import partial
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import pytest
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
-from sqlalchemy import select, text, update
+from sqlalchemy import delete, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import Session
 from whenever import Instant
@@ -26,7 +26,9 @@ from squid.core.media.domain.jobs import MediaJobStatus
 from squid.core.media.models import MediaProcessingJobRecord, MediaUploadRecord
 from squid.core.pagination import FIRST_PAGE
 from squid.core.submissions.application import DraftPreparationSnapshot, StoredDraft
+from squid.core.submissions.application.finalization import ClaimedFinalizationJob, SubmissionFinalizationWorker
 from squid.core.submissions.domain import (
+    BuildSubmissionRejected,
     DraftChange,
     DraftChangeKey,
     DraftSnapshot,
@@ -60,7 +62,9 @@ from squid.core.submissions.models.finalization import (
     SubmissionFinalizationResult,
 )
 from squid.core.submissions.payload_integrity import submission_payload_digest
+from squid.worker.queue_health import QUEUE_HEALTH_STATEMENT
 from tests.support.database import TEST_WORKER
+from tests.support.submission_targets import claim_submission
 from tests.support.unit_of_work import transact
 
 pytestmark = pytest.mark.asyncio
@@ -156,7 +160,7 @@ async def test_enqueue_claim_fence_and_completion_are_atomic(
         ),
         commit=True,
     )
-    (claim,) = await transact(repository, lambda uow: uow.finalization_jobs.claim(now=NOW, limit=1), commit=True)
+    claim = await claim_submission(repository, now=NOW)
     stale = replace(claim, claim_token=UUID("00000000-0000-4000-8000-000000000599"))
     result = FinalizedBuild(41)
 
@@ -178,7 +182,9 @@ async def test_enqueue_claim_fence_and_completion_are_atomic(
     assert receipt.build_id == 41
 
 
-async def test_claim_refuses_a_payload_with_a_conflicting_digest(
+@pytest.mark.parametrize("damage", ["job_digest", "input_digest", "missing_input", "schema"])
+async def test_worker_dead_letters_damaged_input_and_processes_next_draft(
+    damage: str,
     stored_draft: StoredDraft,
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
@@ -194,24 +200,102 @@ async def test_claim_refuses_a_payload_with_a_conflicting_digest(
         ),
         commit=True,
     )
-    async with migrated_session_factory.begin() as session:
-        await session.execute(
-            update(SubmissionFinalizationJob)
-            .where(SubmissionFinalizationJob.draft_id == DRAFT_ID)
-            .values(payload_sha256="0" * 64)
+    healthy = replace(stored_draft, snapshot=replace(stored_draft.snapshot, id=uuid4()))
+    await transact(repository, lambda uow: uow.submission_drafts.create(healthy), commit=True)
+    async with repository() as uow:
+        await uow.finalization_jobs.enqueue(
+            healthy,
+            _payload(healthy),
+            now=NOW.add(seconds=1),
+            expires_at=healthy.expires_at,
+            actor_account_id=healthy.snapshot.owner_account_id,
         )
-
-    with pytest.raises(DataIntegrityError, match="payload integrity"):
-        await transact(repository, lambda uow: uow.finalization_jobs.claim(now=NOW, limit=1), commit=True)
-
-    async with migrated_session_factory() as session:
-        job = await session.scalar(
+        await uow.commit()
+    async with migrated_session_factory.begin() as session:
+        bad_job = await session.scalar(
             select(SubmissionFinalizationJob).where(SubmissionFinalizationJob.draft_id == DRAFT_ID)
         )
-    assert job is not None
-    assert job.status is FinalizationJobStatus.PENDING
-    assert job.attempts == 0
-    assert job.claim_token is None
+        assert bad_job is not None
+        # Historical corruption must be readable even though current writes protect retained inputs.
+        await session.execute(
+            text("ALTER TABLE submission_finalization_inputs DISABLE TRIGGER submission_finalization_inputs_immutable")
+        )
+        if damage == "job_digest":
+            bad_job.payload_sha256 = "0" * 64
+        elif damage == "input_digest":
+            await session.execute(
+                update(SubmissionFinalizationInput)
+                .where(SubmissionFinalizationInput.job_id == bad_job.id)
+                .values(payload_sha256="0" * 64)
+            )
+        elif damage == "missing_input":
+            await session.execute(
+                delete(SubmissionFinalizationInput).where(SubmissionFinalizationInput.job_id == bad_job.id)
+            )
+        else:
+            malformed: dict[str, object] = {"payload_schema": -1}
+            bad_job.payload = malformed
+            bad_job.payload_sha256 = submission_payload_digest(malformed)
+        await session.execute(
+            text("ALTER TABLE submission_finalization_inputs ENABLE TRIGGER submission_finalization_inputs_immutable")
+        )
+
+    class Reviewer:
+        async def execute(self, job: ClaimedFinalizationJob, *, now: Instant) -> BuildSubmissionRejected:
+            assert job.draft_id == healthy.snapshot.id
+            return BuildSubmissionRejected(
+                (SubmissionAttentionIssue("submission", SubmissionAttentionReason.TARGET_REJECTED),)
+            )
+
+    await SubmissionFinalizationWorker(Reviewer(), uow_factory=repository).process_batch(now=NOW.add(seconds=1))
+    async with repository() as uow:
+        damaged = await uow.finalization_jobs.get(DRAFT_ID)
+        good = await uow.finalization_jobs.get(healthy.snapshot.id)
+    assert damaged is not None
+    assert damaged.status is FinalizationJobStatus.DEAD
+    assert damaged.attempts == 1
+    assert damaged.last_error == "DataIntegrityError"
+    assert good is not None
+    assert good.status is FinalizationJobStatus.NEEDS_ATTENTION
+    if damage in {"input_digest", "missing_input"}:
+        assert damaged.input_sha256 is None
+
+
+async def test_queue_health_tracks_the_finalization_lease(
+    stored_draft: StoredDraft,
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
+    now = Instant.now()
+    async with repository() as uow:
+        await uow.finalization_jobs.enqueue(
+            stored_draft,
+            _payload(stored_draft),
+            now=now.subtract(minutes=10),
+            expires_at=stored_draft.expires_at,
+            actor_account_id=stored_draft.snapshot.owner_account_id,
+        )
+        await uow.commit()
+
+    async def counts() -> tuple[int, int, int]:
+        async with migrated_session_factory() as session:
+            rows = await session.execute(QUEUE_HEALTH_STATEMENT)
+            row = next(row for row in rows if row.queue == "submission_finalization")
+            return row.ready, row.in_flight, row.dead_letters
+
+    assert await counts() == (1, 0, 0)
+    expired = await claim_submission(repository, now=now.subtract(minutes=6))
+    assert await counts() == (1, 0, 0)
+    active = await claim_submission(repository, now=now)
+    assert active.claim_token != expired.claim_token
+    assert await counts() == (0, 1, 0)
+    async with repository() as uow:
+        assert await uow.finalization_jobs.load_claim(expired) is None
+        await uow.finalization_jobs.fail(
+            active, "integrity", now=now, retry_at=None, expires_at=now.add(hours=1), max_attempts=3
+        )
+        await uow.commit()
+    assert await counts() == (0, 0, 1)
 
 
 async def _store_media(
@@ -420,7 +504,7 @@ async def test_retry_retains_failed_payload_and_rejects_its_stale_completion(
         ),
         commit=True,
     )
-    (claim,) = await transact(repository, lambda uow: uow.finalization_jobs.claim(now=NOW, limit=1), commit=True)
+    claim = await claim_submission(repository, now=NOW)
     issue = SubmissionAttentionIssue("source_version", SubmissionAttentionReason.UNKNOWN_OPTION)
     await transact(
         repository,
@@ -567,7 +651,7 @@ async def test_unexpected_failures_dead_letter_without_deleting_draft(
         ),
         commit=True,
     )
-    (first,) = await transact(repository, lambda uow: uow.finalization_jobs.claim(now=NOW, limit=1), commit=True)
+    first = await claim_submission(repository, now=NOW)
 
     retry = await transact(
         repository,
@@ -578,14 +662,10 @@ async def test_unexpected_failures_dead_letter_without_deleting_draft(
     )
     assert retry.dead is False
     assert (
-        await transact(
-            repository, lambda uow: uow.finalization_jobs.claim(now=NOW.add(seconds=1), limit=1), commit=True
-        )
-        == ()
+        await transact(repository, lambda uow: uow.finalization_jobs.claim_next(now=NOW.add(seconds=1)), commit=True)
+        is None
     )
-    (second,) = await transact(
-        repository, lambda uow: uow.finalization_jobs.claim(now=NOW.add(seconds=2), limit=1), commit=True
-    )
+    second = await claim_submission(repository, now=NOW.add(seconds=2))
     dead = await transact(
         repository,
         lambda uow: uow.finalization_jobs.fail(

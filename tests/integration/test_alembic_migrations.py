@@ -270,6 +270,7 @@ def test_migrations_create_schema_without_drift(
         "schematic_renders",
         "search_embeddings",
         "search_projections",
+        "submission_finalization",
     }
     assert queue_health_after["discord_sync"].ready == queue_health_before["discord_sync"].ready + 1
     assert queue_health_after["discord_sync"].in_flight == queue_health_before["discord_sync"].in_flight

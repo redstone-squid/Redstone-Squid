@@ -36,7 +36,12 @@ from squid.core.submissions.models.reviews import BuildSubmission
 from tests.support.build_edits import build_edit_session
 from tests.support.build_edits import transact_build_edit as transact
 from tests.support.database import TEST_WORKER
-from tests.support.submission_targets import normalized_submission, seed_account_and_version, submission_build
+from tests.support.submission_targets import (
+    claim_submission,
+    normalized_submission,
+    seed_account_and_version,
+    submission_build,
+)
 
 
 class PreparedBuilds:
@@ -94,8 +99,7 @@ async def claimed_submission(
         ),
         commit=True,
     )
-    (claim,) = await transact(jobs, lambda uow: uow.finalization_jobs.claim(now=now, limit=1), commit=True)
-    return claim
+    return await claim_submission(jobs, now=now)
 
 
 @pytest.mark.parametrize("with_media", [False, True])
@@ -222,9 +226,7 @@ async def test_reclaimed_worker_cannot_create_a_build(
 ) -> None:
     claim = await claimed_submission(migrated_session_factory)
     jobs = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
-    (replacement,) = await transact(
-        jobs, lambda uow: uow.finalization_jobs.claim(now=claim.claimed_at.add(minutes=6), limit=1), commit=True
-    )
+    replacement = await claim_submission(jobs, now=claim.claimed_at.add(minutes=6))
     executor = BuildSubmissionExecutor(
         PreparedBuilds(),
         uow_factory=partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER),
@@ -263,10 +265,8 @@ async def test_staff_permission_is_rechecked_after_build_preparation(
             )
             .values(requested_by_account_id=staff.id)
         )
-    (claim,) = await transact(
-        partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER),
-        lambda uow: uow.finalization_jobs.claim(now=original.claimed_at.add(minutes=6), limit=1),
-        commit=True,
+    claim = await claim_submission(
+        partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER), now=original.claimed_at.add(minutes=6)
     )
 
     class Permissions:
@@ -349,9 +349,7 @@ async def test_merging_a_staff_requester_preserves_owner_and_fences_its_claim(
             )
             is False
         )
-    (replacement,) = await transact(
-        jobs, lambda uow: uow.finalization_jobs.claim(now=Instant.now(), limit=1), commit=True
-    )
+    replacement = await claim_submission(jobs, now=Instant.now())
     assert replacement.requested_by_account_id == survivor.id
     assert replacement.payload.owner_account_id == claim.payload.owner_account_id
     assert replacement.claim_token != claim.claim_token

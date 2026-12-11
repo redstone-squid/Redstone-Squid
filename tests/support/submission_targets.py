@@ -4,6 +4,7 @@ from typing import Any
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from whenever import Instant
 
 from squid.core.accounts.models import Account
 from squid.core.builds.domain import BuildCategory, BuildSpec, BuildStatus
@@ -11,6 +12,7 @@ from squid.core.builds.domain.credits import name_credits
 from squid.core.builds.form import SubmissionOrigin
 from squid.core.builds.models import BUILD_CLASS_BY_CATEGORY, Build, Door, Extender
 from squid.core.sponsors import PublicSponsor
+from squid.core.submissions.application.finalization import ClaimedFinalizationJob, FinalizationUnitOfWork
 from squid.core.submissions.domain import (
     NormalizedSubmission,
     SchematicRightsPolicy,
@@ -18,6 +20,7 @@ from squid.core.submissions.domain import (
     SubmissionTags,
     VerifiedSubmissionArtifacts,
 )
+from squid.core.unit_of_work import UnitOfWorkFactory
 from squid.core.versions.models import Version
 
 
@@ -91,3 +94,17 @@ def normalized_submission(account_id: int, draft_id: UUID, source_version: str) 
         sponsor_attribution=False,
         artifacts=VerifiedSubmissionArtifacts(),
     )
+
+
+async def claim_submission(
+    factory: UnitOfWorkFactory[FinalizationUnitOfWork], *, now: Instant
+) -> ClaimedFinalizationJob:
+    """Reserve and load the next valid attempt in separate worker transactions."""
+    async with factory() as uow:
+        lease = await uow.finalization_jobs.claim_next(now=now)
+        assert lease is not None
+        await uow.commit()
+    async with factory() as uow:
+        job = await uow.finalization_jobs.load_claim(lease)
+        assert job is not None
+        return job

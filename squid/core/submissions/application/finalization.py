@@ -60,13 +60,12 @@ logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True, slots=True)
-class ClaimedFinalizationJob:
-    """A queued finalization attempt and the token identifying its current worker."""
+class FinalizationLease:
+    """Identity and ownership of an attempt, independent of its stored input."""
 
     job_id: UUID
     draft_id: UUID
     draft_revision: int
-    payload: NormalizedSubmission
     attempts: int
     claimed_at: Instant
     claim_token: UUID
@@ -79,6 +78,13 @@ class ClaimedFinalizationJob:
                 t"= claimed submission finalization metadata is invalid"
             )
             raise DataIntegrityError(msg)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ClaimedFinalizationJob(FinalizationLease):
+    """A leased attempt with verified input ready for the executor."""
+
+    payload: NormalizedSubmission
 
 
 @dataclass(frozen=True, slots=True)
@@ -184,7 +190,9 @@ class FinalizationJobRepository(Protocol):
 
     async def reserve_preparations(self, *, now: Instant, limit: int) -> tuple[StoredDraft, ...]: ...
 
-    async def claim(self, *, now: Instant, limit: int) -> Sequence[ClaimedFinalizationJob]: ...
+    async def claim_next(self, *, now: Instant) -> FinalizationLease | None: ...
+
+    async def load_claim(self, lease: FinalizationLease) -> ClaimedFinalizationJob | None: ...
 
     async def needs_attention(
         self,
@@ -197,11 +205,11 @@ class FinalizationJobRepository(Protocol):
 
     async def fail(
         self,
-        job: ClaimedFinalizationJob,
+        job: FinalizationLease,
         error: str,
         *,
         now: Instant,
-        retry_at: Instant,
+        retry_at: Instant | None,
         expires_at: Instant,
         max_attempts: int,
     ) -> FinalizationFailureOutcome: ...
@@ -470,42 +478,53 @@ class SubmissionFinalizationWorker:
                     t"submissions-claim-limit = finalization claim limit must be between 1 and {maximum}",
                 )
             )
-        claimed_at = now or Instant.now()
         if self._preparation is not None:
-            await self._preparation.resume_waiting(now=claimed_at, limit=limit)
-        async with self._uow_factory() as uow:
-            jobs = await uow.finalization_jobs.claim(now=claimed_at, limit=limit)
-            await uow.commit()
-        for job in jobs:
-            with worker_execution("submission-finalization", job.claim_token) as attempt:
-                await self._attempts(attempt)._process(job, now=claimed_at)
+            await self._preparation.resume_waiting(now=now or Instant.now(), limit=limit)
+        for _ in range(limit):
+            async with self._uow_factory() as uow:
+                lease = await uow.finalization_jobs.claim_next(now=now or Instant.now())
+                if lease is None:
+                    return
+                await uow.commit()
+            with worker_execution("submission-finalization", lease.claim_token) as attempt:
+                await self._attempts(attempt)._process(lease, now=now)
 
-    async def _process(self, job: ClaimedFinalizationJob, *, now: Instant) -> None:
-        expires_at = now.add(days=self._retention_days, days_assumed_24h_ok=True)
+    async def _process(self, lease: FinalizationLease, *, now: Instant | None) -> None:
+        retryable = True
         try:
-            result = await self._executor.execute(job, now=now)
+            async with self._uow_factory() as uow:
+                try:
+                    job = await uow.finalization_jobs.load_claim(lease)
+                except DataIntegrityError:
+                    # Retrying the same retained bytes cannot repair them.
+                    retryable = False
+                    raise
+            if job is None:
+                return
+            result = await self._executor.execute(job, now=lease.claimed_at)
         except Exception as error:
-            logger.exception("Submission finalization failed for draft %s, job %s", job.draft_id, job.job_id)
-            retry_at = now.add(seconds=_retry_delay(job.attempts))
+            logger.exception("Submission finalization failed for draft %s, job %s", lease.draft_id, lease.job_id)
+            failed_at = now or Instant.now()
             async with self._uow_factory() as uow:
                 await uow.finalization_jobs.fail(
-                    job,
+                    lease,
                     type(error).__name__,
-                    now=now,
-                    retry_at=retry_at,
-                    expires_at=expires_at,
+                    now=failed_at,
+                    retry_at=failed_at.add(seconds=_retry_delay(lease.attempts)) if retryable else None,
+                    expires_at=failed_at.add(days=self._retention_days, days_assumed_24h_ok=True),
                     max_attempts=self._max_attempts,
                 )
                 await uow.commit()
             return
 
         if isinstance(result, BuildSubmissionRejected):
+            rejected_at = now or Instant.now()
             async with self._uow_factory() as uow:
                 await uow.finalization_jobs.needs_attention(
                     job,
                     result.issues,
-                    now=now,
-                    expires_at=expires_at,
+                    now=rejected_at,
+                    expires_at=rejected_at.add(days=self._retention_days, days_assumed_24h_ok=True),
                 )
                 await uow.commit()
             return

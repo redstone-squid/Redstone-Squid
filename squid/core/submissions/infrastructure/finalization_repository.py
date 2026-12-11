@@ -2,11 +2,12 @@
 
 from collections.abc import Callable, Sequence
 from dataclasses import replace
-from typing import cast, override
+from typing import override
 from uuid import UUID, uuid4
 
-from sqlalchemy import Select, and_, func, or_, select
+from sqlalchemy import Select, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import load_only
 from whenever import Instant
 
 from squid.core.errors import DataIntegrityError, InvalidStateError, ValidationError
@@ -28,6 +29,7 @@ from squid.core.submissions.application.finalization import (
     FinalizationFailureOutcome,
     FinalizationJobRepository,
     FinalizationJobSnapshot,
+    FinalizationLease,
     SubmissionRequestResult,
 )
 from squid.core.submissions.domain import DraftRevisionConflictError, DraftStatus
@@ -242,72 +244,63 @@ class PostgresFinalizationJobRepository(FinalizationJobRepository):
         return tuple(_to_stored(draft) for draft in drafts)
 
     @override
-    async def claim(self, *, now: Instant, limit: int) -> Sequence[ClaimedFinalizationJob]:
-        """Claim ready or expired work for five minutes, replacing each claim token."""
-        if not 1 <= limit <= MAX_FINALIZATION_JOB_CLAIM:
-            msg = f"finalization claim limit must be between 1 and {MAX_FINALIZATION_JOB_CLAIM}"
-            raise ValueError(msg)
-        ready = or_(
-            and_(
-                SubmissionFinalizationJob.status == FinalizationJobStatus.PENDING,
-                SubmissionFinalizationJob.available_at <= now,
-            ),
-            and_(
-                SubmissionFinalizationJob.status == FinalizationJobStatus.CLAIMED,
-                SubmissionFinalizationJob.claim_expires_at <= now,
-            ),
-        )
+    async def claim_next(self, *, now: Instant) -> FinalizationLease | None:
+        """Reserve the next attempt without interpreting either stored payload."""
         session = self._active_session()
-        rows = tuple(
-            (
-                await session.execute(
-                    select(SubmissionFinalizationJob, SubmissionFinalizationInput)
-                    .outerjoin(
-                        SubmissionFinalizationInput,
-                        SubmissionFinalizationInput.job_id == SubmissionFinalizationJob.id,
-                    )
-                    .where(ready)
-                    .order_by(SubmissionFinalizationJob.available_at, SubmissionFinalizationJob.id)
-                    .limit(limit)
-                    .with_for_update(of=SubmissionFinalizationJob, skip_locked=True)
-                )
-            ).all()
-        )
-        claims: list[ClaimedFinalizationJob] = []
-        for job, original_input in rows:
-            original_input = cast(SubmissionFinalizationInput | None, original_input)
-            payload = job.payload
-            if not isinstance(payload, dict):
-                msg = "claimable finalization job has no JSON object payload"
-                raise DataIntegrityError(msg)
-            if job.payload_sha256 != submission_payload_digest(payload):
-                msg = "claimable finalization job failed its payload integrity check"
-                raise DataIntegrityError(msg)
-            if original_input is None:
-                msg = "claimable finalization job has no retained original input"
-                raise DataIntegrityError(msg)
-            _input_digest(original_input)
-            token = uuid4()
-            job.status = FinalizationJobStatus.CLAIMED
-            job.attempts += 1
-            job.claimed_at = now
-            job.claim_token = token
-            job.claim_expires_at = now.add(minutes=_CLAIM_MINUTES)
-            job.updated_at = now
-            claims.append(
-                ClaimedFinalizationJob(
-                    job_id=job.id,
-                    draft_id=job.draft_id,
-                    draft_revision=job.draft_revision,
-                    payload=decode_submission(payload),
-                    attempts=job.attempts,
-                    claimed_at=now,
-                    claim_token=token,
-                    requested_by_account_id=job.requested_by_account_id,
-                )
+        model = SubmissionFinalizationJob
+        job = await session.scalar(
+            select(model)
+            .options(
+                load_only(model.id, model.draft_id, model.draft_revision, model.attempts, model.requested_by_account_id)
             )
-        await session.flush()
-        return tuple(claims)
+            .where(model.ready_at(now))
+            .order_by(model.available_at, model.id)
+            .limit(1)
+            .with_for_update(skip_locked=True)
+        )
+        if job is None:
+            return None
+        token = uuid4()
+        job.status = FinalizationJobStatus.CLAIMED
+        job.attempts += 1
+        job.claimed_at = now
+        job.claim_token = token
+        job.claim_expires_at = now.add(minutes=_CLAIM_MINUTES)
+        job.updated_at = now
+        return FinalizationLease(
+            job_id=job.id,
+            draft_id=job.draft_id,
+            draft_revision=job.draft_revision,
+            attempts=job.attempts,
+            claimed_at=now,
+            claim_token=token,
+            requested_by_account_id=job.requested_by_account_id,
+        )
+
+    @override
+    async def load_claim(self, lease: FinalizationLease) -> ClaimedFinalizationJob | None:
+        """Validate one committed claim. A replaced lease has no work to execute."""
+        job = await self._claimed_job(lease)
+        if job is None:
+            return None
+        payload = job.payload
+        if not isinstance(payload, dict) or job.payload_sha256 != submission_payload_digest(payload):
+            msg = "claimable finalization job failed its payload integrity check"
+            raise DataIntegrityError(msg)
+        original = await self._active_session().get(SubmissionFinalizationInput, job.id)
+        if original is None or _input_digest(original) is None:
+            msg = "retained submission finalization input is missing or damaged"
+            raise DataIntegrityError(msg)
+        return ClaimedFinalizationJob(
+            job_id=lease.job_id,
+            draft_id=lease.draft_id,
+            draft_revision=lease.draft_revision,
+            attempts=lease.attempts,
+            claimed_at=lease.claimed_at,
+            claim_token=lease.claim_token,
+            requested_by_account_id=lease.requested_by_account_id,
+            payload=decode_submission(payload),
+        )
 
     @override
     async def needs_attention(
@@ -350,11 +343,11 @@ class PostgresFinalizationJobRepository(FinalizationJobRepository):
     @override
     async def fail(
         self,
-        job: ClaimedFinalizationJob,
+        job: FinalizationLease,
         error: str,
         *,
         now: Instant,
-        retry_at: Instant,
+        retry_at: Instant | None,
         expires_at: Instant,
         max_attempts: int,
     ) -> FinalizationFailureOutcome:
@@ -367,13 +360,18 @@ class PostgresFinalizationJobRepository(FinalizationJobRepository):
         model = await self._claimed_job(job)
         if model is None:
             return FinalizationFailureOutcome(applied=False, dead=False)
-        dead = model.attempts >= max_attempts
+        dead = retry_at is None or model.attempts >= max_attempts
         model.last_error = error[:4000]
         model.completed_at = None
         _clear_claim(model)
         model.updated_at = now
         if dead:
-            issue = SubmissionAttentionIssue("submission", SubmissionAttentionReason.RETRY_EXHAUSTED)
+            reason = (
+                SubmissionAttentionReason.TARGET_REJECTED
+                if retry_at is None
+                else SubmissionAttentionReason.RETRY_EXHAUSTED
+            )
+            issue = SubmissionAttentionIssue("submission", reason)
             model.status = FinalizationJobStatus.DEAD
             model.dead_at = now
             model.attention_at = None
@@ -386,6 +384,7 @@ class PostgresFinalizationJobRepository(FinalizationJobRepository):
                 draft.expires_at = expires_at
         else:
             model.status = FinalizationJobStatus.PENDING
+            assert retry_at is not None
             model.available_at = retry_at
             model.dead_at = None
             model.attention_at = None
@@ -470,7 +469,7 @@ class PostgresFinalizationJobRepository(FinalizationJobRepository):
 
     async def _claimed_job(
         self,
-        claim: ClaimedFinalizationJob,
+        claim: FinalizationLease,
     ) -> SubmissionFinalizationJob | None:
         session = self._active_session()
         return await session.scalar(
@@ -639,8 +638,7 @@ def _input_digest(original_input: SubmissionFinalizationInput | None) -> str | N
     if original_input is None:
         return None
     if original_input.payload_sha256 != submission_payload_digest(original_input.payload):
-        msg = "retained submission finalization input failed its integrity check"
-        raise DataIntegrityError(msg)
+        return None
     return original_input.payload_sha256
 
 

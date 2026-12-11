@@ -85,7 +85,12 @@ from tests.support.build_edits import build_edit_session
 from tests.support.build_edits import transact_build_edit as transact
 from tests.support.database import TEST_WORKER
 from tests.support.expansion import expansion_document
-from tests.support.submission_targets import normalized_submission, seed_account_and_version, submission_build
+from tests.support.submission_targets import (
+    claim_submission,
+    normalized_submission,
+    seed_account_and_version,
+    submission_build,
+)
 
 
 class NoApprovedTags:
@@ -286,8 +291,7 @@ async def _claim_submission(
         ),
         commit=True,
     )
-    (claim,) = await transact(jobs, lambda uow: uow.finalization_jobs.claim(now=current, limit=1), commit=True)
-    return claim
+    return await claim_submission(jobs, now=current)
 
 
 async def _execute_submission(
@@ -879,9 +883,7 @@ async def test_account_merge_rewrites_pending_payloads_and_fences_claimed_work(
         ),
         commit=True,
     )
-    (stale_claim,) = await transact(
-        finalizations, lambda uow: uow.finalization_jobs.claim(now=queued_at, limit=1), commit=True
-    )
+    stale_claim = await claim_submission(finalizations, now=queued_at)
     assert stale_claim.draft_id == claimed_draft_id
 
     build = submission_build(BuildCategory.OTHER, absorbed.id, draft_id=claimed_draft_id, sponsor=sponsor)
@@ -902,9 +904,7 @@ async def test_account_merge_rewrites_pending_payloads_and_fences_claimed_work(
             await PostgresFinalizationJobRepository(lambda: session).complete(stale_claim, result, now=Instant.now())
             is False
         )
-    (replacement_claim,) = await transact(
-        finalizations, lambda uow: uow.finalization_jobs.claim(now=Instant.now().add(minutes=1), limit=1), commit=True
-    )
+    replacement_claim = await claim_submission(finalizations, now=Instant.now().add(minutes=1))
     assert replacement_claim.draft_id == claimed_draft_id
     assert replacement_claim.payload.owner_account_id == survivor.id
     assert replacement_claim.payload.sponsor == sponsor

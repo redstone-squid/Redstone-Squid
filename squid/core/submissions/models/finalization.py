@@ -1,8 +1,22 @@
 """SQLAlchemy models for durable submission finalization."""
 
 import uuid
+from typing import Any
 
-from sqlalchemy import BigInteger, CheckConstraint, ForeignKey, Index, Integer, Text, UniqueConstraint, func, text
+from sqlalchemy import (
+    BigInteger,
+    CheckConstraint,
+    ColumnElement,
+    ForeignKey,
+    Index,
+    Integer,
+    Text,
+    UniqueConstraint,
+    and_,
+    func,
+    or_,
+    text,
+)
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 from whenever import Instant
@@ -112,6 +126,14 @@ class SubmissionFinalizationJob(Base, kw_only=True):
             postgresql_where=text("status = 'needs_attention'"),
         ),
     )
+
+    @classmethod
+    def ready_at(cls, now: Instant | ColumnElement[Any]) -> ColumnElement[bool]:
+        """Pending attempts whose delay elapsed and abandoned leases due for reclaim."""
+        return or_(
+            and_(cls.status == FinalizationJobStatus.PENDING, cls.available_at <= now),
+            and_(cls.status == FinalizationJobStatus.CLAIMED, cls.claim_expires_at <= now),
+        )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default_factory=uuid.uuid4)
     draft_id: Mapped[uuid.UUID] = mapped_column(
