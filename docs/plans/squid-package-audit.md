@@ -1,15 +1,16 @@
 # Squid package audit
 
-## Where to start
+## Priority fixes
 
-| Priority | User-visible consequence | First change to verify |
-| --- | --- | --- |
-| Record exports | Both JSON and CSV fail on the first populated row. | Give the row and its schema one definition. Exercise both encoders with a real category. |
-| Submission finalization | A damaged row can keep unrelated drafts waiting while worker readiness stays green. | Isolate integrity failures per job. Check that the next valid draft completes and staff can find the damaged one. |
-| Discord publication | A temporary channel-cache miss can cause the reconciler to delete a reachable build card. | Preserve configured destinations across failed lookups. Test an uncached channel that HTTP can resolve. |
-| Vote closure | A readable card with an unresolved member lookup can produce a final tally that omits an observed reaction. | Carry the lookup failure into the final-count retry decision. |
-| Attachment replacement | An HTTP request can fail after adding the replacement. Drafts at the file limit cannot swap attachments. | Reuse the staged, revision-checked membership swap already used by Discord. |
-| Database migrations | Historical backfills depend on current feature implementations. The revision digest omits referenced SQL content. | Freeze the transformation and its inputs before redesigning the feature that supplied them. |
+| Workflow | Implementation and regression check |
+| --- | --- |
+| Record exports | JSON and CSV use the same named projections as the manifest. A populated record exercises the integer `category_id` in both encoders. |
+| Submission finalization | The worker commits one lease before decoding its input. Corrupt input dead-letters that attempt and the next draft can proceed. Queue metrics include waiting age, in-flight work and dead letters. |
+| Discord publication | Build cards, vote cards and initial review sessions use the configured channel and guild IDs. A channel can be missing from the gateway cache and still be a desired destination. |
+| Vote closure | Final counts carry unresolved membership lookups into the poll's retry and staff-review transitions. Recounts resolve distinct user identities in bulk across cards. |
+| Attachment replacement | HTTP and Discord stage replacement bytes before a revision-checked membership swap. Missing originals, full drafts and conflicting replacements have regression coverage. |
+
+Historical migration replay is a separate open priority. Freeze the backfill transformations and their SQL inputs while preserving validation of previously applied revisions. The detailed reports retain the other structural findings at the audited revision.
 
 ## Detailed findings and coverage
 
