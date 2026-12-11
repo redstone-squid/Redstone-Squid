@@ -52,30 +52,31 @@ class RecalculationProposalScreen(sd.Screen[None, Any, "RedstoneSquid"]):
             if proposal.before.get(name) != value
         ]
         nodes: list[sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]] = [
-            sl.section(
-                sl.paragraph(
-                    self.notice
-                    or (
-                        "\n".join(changes)[:3000]
-                        if changes
-                        else tr(t"recalculation-choose-target = Choose a target build to review the changes.")
-                    )
-                ),
-                title=sl.heading(tr(t"recalculation-heading = Review recalculation")),
-            )
+            sl.heading(tr(t"recalculation-heading = Review recalculation")),
         ]
+        if self.notice:
+            nodes.append(sl.status(self.notice))
+        if changes:
+            nodes.append(sl.paragraph("\n".join(changes)[:3000]))
+        elif proposal.build_id is not None:
+            nodes.append(sl.note(tr(t"bot-submission-ui-views-no-changes-to-review-yet = No changes to review yet.")))
         if proposal.build_id is None:
             if self.targets:
                 nodes.append(
+                    sl.paragraph(tr(t"recalculation-choose-target = Choose a target build to review the changes."))
+                )
+                menus = [
                     sl.choices(
                         *(
                             sl.choice(md_tr(t"recalculation-target = Build #{target}"), key=str(target))
-                            for target in self.targets[:25]
+                            for target in self.targets[start : start + 25]
                         ),
-                        key="target",
+                        key=f"target-{start}",
                         on_change=self._match,
-                    )
-                )
+                    ).unbreakable()
+                    for start in range(0, len(self.targets), 25)
+                ]
+                nodes.append(sl.paginated(*menus, key="targets", title=""))
             else:
                 nodes.append(sl.note(tr(t"recalculation-no-target = No existing build is linked to this message.")))
         else:
@@ -97,6 +98,7 @@ class RecalculationProposalScreen(sd.Screen[None, Any, "RedstoneSquid"]):
             self.proposal = await event.context.client.application_for(actor).submission_recalculations.match(
                 self.proposal.id, int(event.selected[0])
             )
+            self.notice = ""
         except SquidError as error:
             self.notice = error.public_text()
 

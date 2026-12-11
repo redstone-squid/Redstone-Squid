@@ -1,7 +1,7 @@
 """The "Scan Build Message" context menu: who may run it, and on what."""
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Literal, cast, override
 from unittest.mock import MagicMock
 from uuid import UUID, uuid4
@@ -14,6 +14,7 @@ import squid_ui.ext.discord as sd
 from squid.bot.submission.cog import BuildCommands
 from squid.bot.submission.indexing import BuildIndexingStickyMessage
 from squid.bot.submission.message_intake import BuildMessageIntake
+from squid.bot.submission.ui.recalculation import RecalculationProposalScreen
 from squid.bot.utils.permissions import PermissionNodeRequired
 from squid.core.accounts.application import AccountService
 from squid.core.accounts.domain import IdentityProvider, PrivacyNoticeReceipt
@@ -37,6 +38,7 @@ from squid_ui.ext.discord.testing import (
     InteractionHarness,
     MessageHarness,
     invoke_context_menu,
+    stage,
 )
 from tests.support.acting import ActorBound
 from tests.support.discord import make_layout_bot, serve
@@ -322,3 +324,22 @@ async def test_production_recalculation_retains_candidates_without_submitting(mo
     assert proposals.create_calls.await_args.kwargs["candidate"] is candidate
     assert proposals.create_calls.await_args.kwargs["owner_account_id"] == 1
     assert proposals.create_calls.await_args.kwargs["source_message_id"] == 123
+
+
+async def test_proposal_review_shows_all_targets_and_keeps_diff_with_notice() -> None:
+    now = Instant.now()
+    proposal = RecalculationProposal(
+        uuid4(), uuid4(), 1, 7, 123, BuildSpec(), None, None, {}, {}, now, now.add(hours=1)
+    )
+    targets = tuple(range(1, 32))
+    async with stage(RecalculationProposalScreen(proposal, targets)) as ui:
+        assert ui.control("target-25").payload["options"][-1]["value"] == "31"
+        ui.assert_within_limits()
+
+    reviewed = replace(proposal, build_id=31, expected_revision=4, before={"width": 2}, after={"width": 3})
+    screen = RecalculationProposalScreen(reviewed, targets)
+    screen.notice = "Review the refreshed diff before approving."
+    async with stage(screen) as ui:
+        assert any("Review the refreshed diff" in text for text in ui.texts())
+        assert any("width: 2 → 3" in text for text in ui.texts())
+        ui.control("approve")
