@@ -126,9 +126,7 @@ class PostgresStarboardRepository:
                 .values(starboard_id=vote.config.id, origin_message_id=origin.id)
                 .on_conflict_do_nothing()
             )
-        return await self._refresh_locked(
-            session, origin.id, {vote.config.id for vote in votes}, force=False, origin=origin
-        )
+        return await self._refresh_locked(session, origin.id, {vote.config.id for vote in votes}, force=False)
 
     async def withdraw_vote(self, origin_message_id: int, user_id: int, emoji: str) -> Sequence[EntryKey]:
         session = self._active_session()
@@ -179,7 +177,7 @@ class PostgresStarboardRepository:
                 .values(starboard_id=vote.config.id, origin_message_id=origin.id)
                 .on_conflict_do_nothing()
             )
-        return await self._refresh_locked(session, origin.id, starboard_ids, force=True, origin=origin)
+        return await self._refresh_locked(session, origin.id, starboard_ids, force=True)
 
     async def clear_votes(self, origin_message_id: int, emoji: str | None = None) -> Sequence[EntryKey]:
         session = self._active_session()
@@ -413,7 +411,6 @@ class PostgresStarboardRepository:
         starboard_ids: set[int] | None,
         *,
         force: bool,
-        origin: OriginMessage | None = None,
     ) -> Sequence[EntryKey]:
         """Recalculate scores while the caller holds the origin's advisory lock.
 
@@ -423,37 +420,22 @@ class PostgresStarboardRepository:
         """
         if starboard_ids is not None and not starboard_ids:
             return ()
-        statement = select(StarboardEntry).where(StarboardEntry.origin_message_id == origin_message_id)
+        weight = case((StarboardVote.direction == "up", StarboardVote.weight), else_=-StarboardVote.weight)
+        statement = (
+            select(StarboardEntry, func.coalesce(func.sum(weight), 0.0), func.count(StarboardVote.user_id))
+            .outerjoin(
+                StarboardVote,
+                (StarboardVote.starboard_id == StarboardEntry.starboard_id)
+                & (StarboardVote.origin_message_id == StarboardEntry.origin_message_id),
+            )
+            .where(StarboardEntry.origin_message_id == origin_message_id)
+            .group_by(StarboardEntry.starboard_id, StarboardEntry.origin_message_id)
+            .order_by(StarboardEntry.starboard_id)
+        )
         if starboard_ids is not None:
             statement = statement.where(StarboardEntry.starboard_id.in_(starboard_ids))
-        entries = (await session.scalars(statement.order_by(StarboardEntry.starboard_id))).all()
-        if origin is None:
-            origin_row = await session.get(
-                OriginMessage, origin_message_id, options=[selectinload(OriginMessage.message)]
-            )
-            if origin_row is None:
-                return ()
-            origin = origin_row
         keys: list[EntryKey] = []
-        for entry_row in entries:
-            score, raw_count = (
-                await session.execute(
-                    select(
-                        func.coalesce(
-                            func.sum(
-                                case(
-                                    (StarboardVote.direction == "up", StarboardVote.weight), else_=-StarboardVote.weight
-                                )
-                            ),
-                            0.0,
-                        ),
-                        func.count(StarboardVote.user_id),
-                    ).where(
-                        StarboardVote.starboard_id == entry_row.starboard_id,
-                        StarboardVote.origin_message_id == origin_message_id,
-                    )
-                )
-            ).one()
+        for entry_row, score, raw_count in await session.execute(statement):
             entry_row.score = round_score(float(score))
             entry_row.raw_count = int(raw_count)
             if force or entry_row.last_rendered_score != entry_row.score:
