@@ -7,6 +7,7 @@ from collections.abc import Callable
 from dataclasses import replace
 from unittest.mock import AsyncMock
 
+import anyio
 import pytest
 from whenever import Instant
 
@@ -121,6 +122,7 @@ def service(
     store: FakeSchematicStore | None = None,
     *,
     limits: SchematicLimits | None = None,
+    duplicate_total_timeout_seconds: float = 15.0,
     engine_installed: bool = True,
     render_enabled: bool = False,
     resource_pack: FakeResourcePack | None = None,
@@ -147,6 +149,7 @@ def service(
             FakeVersionResolver(),
             permissions=PermissionService(uow_factory=permission_uow_factory(EmptyPermissionStore())),
             limits=limits,
+            duplicate_total_timeout_seconds=duplicate_total_timeout_seconds,
             engine_installed=engine_installed,
             render_enabled=render_enabled,
             resource_pack=resource_pack,
@@ -450,6 +453,29 @@ async def test_duplicate_detection_compares_only_shortlisted_near_matches() -> N
     assert len(analyzer.compare_calls) == 1
     assert analyzer.compare_calls[0][2] is FingerprintPreset.SHAPE
     assert analyzer.compare_calls[0][3] is not None
+
+
+async def test_duplicate_detection_returns_known_matches_when_a_download_stalls(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    schematics, analyzer, store = service(duplicate_total_timeout_seconds=0.01)
+    worker = schematics(actor=TEST_WORKER.effective)
+    request = IngestRequest(data=litematic_bytes(), filename="original.litematic")
+    await worker.attach(7, request)
+    candidate = await store.put_file(b"candidate", source_format=SchematicFormat.LITEMATIC)
+    await store.record_analysis(8, candidate, make_analysis(shape="other-shape"), primary=True)
+    upload = await worker.ingest(request)
+
+    async def stalled_download(digest: str) -> bytes:
+        await anyio.sleep_forever()
+        raise AssertionError(digest)
+
+    monkeypatch.setattr(store, "get_file", stalled_download)
+    with anyio.fail_after(2):
+        matches = await worker.find_duplicates(upload)
+
+    assert [(match.build_id, match.tier) for match in matches] == [(7, "identical")]
+    assert analyzer.compare_calls == []
 
 
 async def test_duplicate_detection_discards_comparisons_beyond_the_near_threshold() -> None:

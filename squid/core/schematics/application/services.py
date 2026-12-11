@@ -1,11 +1,12 @@
 """Schematic application services."""
 
-import asyncio
 import contextlib
 import logging
 from collections.abc import Generator, Iterable, Sequence
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
+
+import anyio
 
 from squid.core.actors import Actor, WorkerActor
 from squid.core.errors import DataIntegrityError, SquidError
@@ -395,55 +396,54 @@ class SchematicService:
             return _rank_duplicates(found.values(), self._duplicate_result_limit)
         fuzzy = sorted(fuzzy_by_schematic.values(), key=lambda stored: _metric_distance(analysis, stored))
 
-        left = await self._store.get_file(ingested.sha256)
-        if left is None:
-            return _rank_duplicates(found.values(), self._duplicate_result_limit)
+        with anyio.move_on_after(self._duplicate_total_timeout_seconds) as budget:
+            left = await self._store.get_file(ingested.sha256)
+            if left is None:
+                return _rank_duplicates(found.values(), self._duplicate_result_limit)
 
-        loop = asyncio.get_running_loop()
-        deadline = loop.time() + self._duplicate_total_timeout_seconds
-        for stored in fuzzy[: self._duplicate_max_comparisons]:
-            remaining = deadline - loop.time()
-            if remaining <= 0:
-                break
-            right = await self._store.get_file(stored.file_sha256)
-            if right is None:
-                continue
-            try:
-                comparison = await self._analyzer.compare(
-                    left,
-                    right,
-                    preset=FingerprintPreset.SHAPE,
-                    timeout_seconds=remaining,
-                )
-            except SquidError:
-                logger.warning(
-                    "Could not compare schematic %s with candidate %s; returning partial duplicate results.",
-                    ingested.sha256,
-                    stored.file_sha256,
-                    exc_info=True,
-                    extra={
-                        "squid.build.id": stored.build_id,
-                        "squid.schematic.format": ingested.analysis.metrics.source_format.value,
-                        "squid.schematic.operation": "compare",
-                    },
-                )
-                continue
+            for stored in fuzzy[: self._duplicate_max_comparisons]:
+                right = await self._store.get_file(stored.file_sha256)
+                if right is None:
+                    continue
+                remaining = budget.deadline - anyio.current_time()
+                if remaining <= 0:
+                    break
+                try:
+                    comparison = await self._analyzer.compare(
+                        left,
+                        right,
+                        preset=FingerprintPreset.SHAPE,
+                        timeout_seconds=remaining,
+                    )
+                except SquidError:
+                    logger.warning(
+                        "Could not compare schematic %s with candidate %s; returning partial duplicate results.",
+                        ingested.sha256,
+                        stored.file_sha256,
+                        exc_info=True,
+                        extra={
+                            "squid.build.id": stored.build_id,
+                            "squid.schematic.format": ingested.analysis.metrics.source_format.value,
+                            "squid.schematic.operation": "compare",
+                        },
+                    )
+                    continue
 
-            if comparison.identical:
-                tier: DuplicateTier = "structural-match"
-            elif comparison.footprint_distance <= self._duplicate_near_distance:
-                tier = "near"
-            else:
-                continue
-            _retain_better(
-                found,
-                _duplicate_candidate(
-                    stored,
-                    tier=tier,
-                    distance=comparison.footprint_distance,
-                    detail=comparison.summary,
-                ),
-            )
+                if comparison.identical:
+                    tier: DuplicateTier = "structural-match"
+                elif comparison.footprint_distance <= self._duplicate_near_distance:
+                    tier = "near"
+                else:
+                    continue
+                _retain_better(
+                    found,
+                    _duplicate_candidate(
+                        stored,
+                        tier=tier,
+                        distance=comparison.footprint_distance,
+                        detail=comparison.summary,
+                    ),
+                )
 
         return _rank_duplicates(found.values(), self._duplicate_result_limit)
 
