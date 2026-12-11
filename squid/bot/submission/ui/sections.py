@@ -36,7 +36,7 @@ from squid.core.builds.form import ChoiceOption, FormField, FormManifest, FormSe
 from squid.core.builds.form.fields import is_empty
 from squid.core.errors import JSONValue, ValidationError
 from squid.core.i18n import tr
-from squid.core.submissions.application.credit_text import format_credit, parse_credit_lines
+from squid.core.submissions.application.credit_text import format_credit
 from squid.core.submissions.domain.finalization import (
     SubmissionAttentionReason,
 )
@@ -317,7 +317,9 @@ class SectionEditorScreen(sd.Screen[None]):
         )
         options = self._matching_options(field, selected)
         if not options:
-            lines.append(tr(t"draft-options-empty = No matching choices. Clear the search to see all choices."))
+            header.append(
+                sl.note(tr(t"draft-options-empty = No matching choices. Clear the search to see all choices."))
+            )
             return [*header, search]
         multiple = field.value_kind in {ValueKind.STRING_LIST, ValueKind.SHOWCASE_TAG_LIST}
         windows: list[sd.ScreenNode] = []
@@ -559,11 +561,7 @@ async def present_chunk_form(ws: AnswerWorkspace, chunk: FormSection, event: sd.
     async def submitted(event: sl.SubmitEvent) -> None:
         # A Discord prefill can be shorter than the saved text. Keep the original
         # whenever Discord returns the displayed input verbatim.
-        unchanged = (
-            {entry.key for entry in entries if event.attempted.get(entry.key) == entry.format(entry.default)}
-            if ws.editing_saved_build
-            else set()
-        )
+        unchanged = {entry.key for entry in entries if event.attempted.get(entry.key) == entry.format(entry.default)}
         values: dict[str, JSONValue] = {}
         for group in groups:
             if group.key in unchanged:
@@ -575,12 +573,7 @@ async def present_chunk_form(ws: AnswerWorkspace, chunk: FormSection, event: sd.
             if field.id in grouped or field.id in unchanged:
                 continue
             raw = event.values.get(field.id)
-            if field.value_kind is ValueKind.CREDIT_LIST:
-                values[field.id] = [
-                    credit.to_json()
-                    for credit in parse_credit_lines(str(raw or ""), read_credits(answers.get(field.id, [])))
-                ]
-            elif field.value_kind is ValueKind.STRING_LIST:
+            if field.value_kind is ValueKind.STRING_LIST:
                 values[field.id] = [line.strip() for line in str(raw or "").splitlines() if line.strip()]
             elif field.value_kind is ValueKind.LINK_LIST:
                 values[field.id] = _link_lines(str(raw or ""), answers.get(field.id))
@@ -620,15 +613,6 @@ def _form_entry(field: FormField, value: JSONValue, *, editing: bool = False) ->
     label = field.label[:45]
     help_text = field.help_text or (field.label if len(field.label) > 45 else None)
     description = help_text[:100] if help_text else None
-    if field.value_kind is ValueKind.CREDIT_LIST:
-        return _CreditsField(
-            key=field.id,
-            label=label,
-            required=required,
-            maximum=4000,
-            default="\n".join(format_credit(credit) for credit in read_credits(value or [])),
-            description="One per line: Name, discord:@user, java:IGN, bedrock:Name. Optional: | layout or | contributor",
-        )
     if field.options or field.value_kind is ValueKind.BOOLEAN:
         options: tuple[sl.forms.ChoiceOption[JSONValue], ...] = (
             tuple(sl.forms.ChoiceOption(option.value, option.label[:100], option.value) for option in field.options)
@@ -691,32 +675,22 @@ def _form_entry(field: FormField, value: JSONValue, *, editing: bool = False) ->
             description=description,
             required=required,
             maximum=4000,
-            default="\n".join(_as_list(value))[:4000] if editing else "\n".join(_as_list(value)),
+            default="\n".join(_as_list(value))[:4000],
             placeholder=tr(t"draft-editor-one-per-line = One per line"),
         )
-    maximum = min(4000, field.constraints.max_length or 4000)
+    maximum = 4000 if editing else min(4000, field.constraints.max_length or 4000)
     # Short answers such as a name fit on one line; longer ones get a multi-line box.
-    text_field = sl.forms.TextField[Any] if maximum <= 200 else sl.forms.TextAreaField[Any]
+    text_field = (
+        sl.forms.TextField[Any] if (field.constraints.max_length or 4000) <= 200 else sl.forms.TextAreaField[Any]
+    )
     return text_field(
         key=field.id,
         label=label,
         description=description,
         required=required,
-        maximum=4000 if editing else maximum,
-        default=(value[:4000] if editing else value) if isinstance(value, str) else None,
+        maximum=maximum,
+        default=value[:maximum] if isinstance(value, str) else None,
     )
-
-
-@dataclass(frozen=True, slots=True)
-class _CreditsField(sl.forms.TextAreaField[Any]):
-    @override
-    def parse(self, raw: object) -> str | None:
-        text = super().parse(raw)
-        try:
-            parse_credit_lines(text or "")
-        except ValidationError as error:
-            raise sl.forms.FormValueError(str(error)) from error
-        return text
 
 
 @dataclass(frozen=True, slots=True)

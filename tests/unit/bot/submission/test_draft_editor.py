@@ -53,6 +53,7 @@ from squid.core.edits.domain import (
     RevisionConflictError,
     require_revision,
 )
+from squid.core.errors import JSONValue
 from squid.core.messages.domain import MessageSnapshot
 from squid.core.submissions.application import (
     AppliedDraftChange,
@@ -934,6 +935,27 @@ async def test_file_actions_refresh_staff_authority(operation: str) -> None:
         assert not intake.failed
 
 
+async def test_draft_modal_retains_saved_links_beyond_discords_prefill_limit() -> None:
+    application, drafts = setup()
+    links: list[JSONValue] = [{"url": f"https://example.com/{i}/{'x' * 200}", "kind": "video"} for i in range(25)]
+    drafts.current = replace(drafts.current, snapshot=replace(drafts.current.snapshot, answers={"links": links}))
+    ws = (await open_editor(application, drafts)).workspace
+    section = ws.section("links_location")
+    assert section is not None
+    chunk = next(chunk for chunk in modal_chunks(section) if any(field.id == "links" for field in chunk.fields))
+    event = press()
+    await present_chunk_form(ws, chunk, event)
+    form = event.present_form.call_args.args[0]
+    entry = next(entry for entry in form.items if entry.key == "links")
+    assert len(entry.default) == 4000
+    parsed = await form.evaluate({"links": entry.default})
+    with transaction() as tx:
+        await event.present_form.call_args.kwargs["on_submit"](
+            Mock(values=parsed.values, attempted=parsed.attempted, transaction=tx)
+        )
+    assert drafts.current.snapshot.answers["links"] == links
+
+
 async def test_catalogue_search_keeps_selections_outside_the_results() -> None:
     application, drafts = setup()
     editor = await open_editor(application, drafts)
@@ -952,6 +974,8 @@ async def test_catalogue_search_keeps_selections_outside_the_results() -> None:
             "restrictions", Mock(spec=sl.ChoiceEvent, transaction=tx, selected=()), visible=("full_lamp",)
         )
     assert ws.stored_answers["restrictions"] == ["funnel"]
+    await child._search_options("restrictions", Mock(spec=sl.SubmitEvent, values={"query": "absent-tag"}))
+    assert "No matching choices. Clear the search to see all choices." in rendered_text(child)
 
 
 async def test_credit_row_edit_keeps_provider_identity_and_evidence() -> None:
