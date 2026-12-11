@@ -135,6 +135,13 @@ async def test_multi_value_completes_only_the_last_entry() -> None:
     assert [choice.value for choice in choices] == ["full_lamp,seamless", "full_lamp,semi_seamless"]
 
 
+async def test_multi_value_omits_only_choices_that_exceed_the_value_limit() -> None:
+    interaction = make_autocomplete_interaction(service_with(restriction_source()))
+    prefix = "x" * 91 + ","
+    choices = await suggests("approved_restrictions", multi=True)(interaction, prefix + "seam")
+    assert [choice.value for choice in choices] == [prefix + "seamless"]
+
+
 async def test_multi_value_shows_the_committed_prefix_in_the_label() -> None:
     interaction = make_autocomplete_interaction(service_with(restriction_source()))
     (first, _) = await suggests("approved_restrictions", multi=True)(interaction, "full_lamp, seam")

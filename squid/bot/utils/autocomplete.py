@@ -38,6 +38,9 @@ RESPONSE_BUDGET_SECONDS = 1.2
 AUTOCOMPLETE_CHOICE_LIMIT = 25
 """Discord's response ceiling, independent of shared suggestion query policy."""
 
+CHOICE_VALUE_LIMIT = 100
+"""Discord's cap on a string choice value."""
+
 CHOICE_NAME_LIMIT = 100
 """Discord's cap on a choice's display name."""
 
@@ -124,14 +127,17 @@ async def _choices(
         ),
         authorizer=_InteractionAuthorizer(interaction),
     )
+    items = result.items[:AUTOCOMPLETE_CHOICE_LIMIT]
     if result.replacement is not None:
         # A choice replaces the whole option value, so a source that completes part of the input
         # has to be spliced back into the rest of it here.
-        return [
-            _spliced_choice(item, query, result.replacement, prefix)
-            for item in result.items[:AUTOCOMPLETE_CHOICE_LIMIT]
-        ]
-    return [_choice(item, source, prefix, separator) for item in result.items[:AUTOCOMPLETE_CHOICE_LIMIT]]
+        choices = [_spliced_choice(item, query, result.replacement, prefix) for item in items]
+    else:
+        choices = [_choice(item, source, prefix, separator) for item in items]
+    # Truncating a submitted value would silently change the user's query.
+    return [
+        choice for choice in choices if not isinstance(choice.value, str) or len(choice.value) <= CHOICE_VALUE_LIMIT
+    ]
 
 
 def _spliced_choice(
