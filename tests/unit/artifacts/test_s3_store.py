@@ -10,7 +10,7 @@ import anyio
 import pytest
 
 from squid.config import ObjectStorageConfig
-from squid.core.artifacts.infrastructure import ArtifactTooLargeError, S3ArtifactStore
+from squid.core.artifacts.infrastructure import ArtifactSourceChangedError, ArtifactTooLargeError, S3ArtifactStore
 from squid.core.errors import InvalidStateError
 
 
@@ -98,5 +98,16 @@ async def test_invalid_response_metadata_still_closes_body(store: S3ArtifactStor
 
     with pytest.raises(ValueError, match="invalid literal"):
         await store.get("object", max_bytes=7)
+
+    assert body.closed
+
+
+@pytest.mark.parametrize("declared_size", [4, 8])
+async def test_download_rejects_mismatched_byte_size(store: S3ArtifactStore, client: Mock, declared_size: int) -> None:
+    body = io.BytesIO(b"payload")
+    client.get_object.return_value = {"ContentLength": declared_size, "Body": body}
+
+    with pytest.raises(ArtifactSourceChangedError, match="declared byte size"):
+        await store.get("object", max_bytes=8)
 
     assert body.closed
