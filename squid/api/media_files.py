@@ -1,6 +1,5 @@
 """Serve stored media bytes through a private temporary file."""
 
-import shutil
 import tempfile
 from collections.abc import Awaitable, Callable
 from pathlib import Path
@@ -14,17 +13,18 @@ async def media_file(fetch: Callable[[Path], Awaitable[str]], *, cache_control: 
 
     `fetch` returns the content type, or raises to abort the response.
     """
-    directory = Path(tempfile.mkdtemp(prefix="squid-media-"))
-    path = directory / "content"
+    # Keep the directory owned by the response even if a failed send skips its background task.
+    directory = tempfile.TemporaryDirectory(prefix="squid-media-")
+    path = Path(directory.name) / "content"
     try:
         content_type = await fetch(path)
     except BaseException:
-        shutil.rmtree(directory)
+        directory.cleanup()
         raise
     return File(
         path,
         media_type=content_type,
         content_disposition_type="inline",
         headers={"Cache-Control": cache_control, "X-Content-Type-Options": "nosniff"},
-        background=BackgroundTask(shutil.rmtree, directory),
+        background=BackgroundTask(directory.cleanup),
     )
