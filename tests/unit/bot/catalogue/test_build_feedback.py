@@ -54,7 +54,8 @@ async def test_versions_show_confirmed_and_waiting_results() -> None:
         text = "\n".join(ui.texts())
         assert "Works in: Java 1.21.0 \N{EN DASH} 1.21.2" in text
         assert "Does not work in: Java 1.21.3" in text
-        assert "Java 1.21.4: 1 say it works, 2 say it does not" in text
+        assert "Waiting for confirmation" in text
+        assert "Java 1.21.4: works (1), does not work (2)" in text
         assert not any("decide-" in key for key in ui.root.snapshot().handler_keys)
 
 

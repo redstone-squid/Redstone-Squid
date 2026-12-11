@@ -237,11 +237,9 @@ class BuildVersionsScreen(sd.Screen[None, Any, RedstoneSquid]):
                     )
                 pages.append(sl.stack(*content).unbreakable())
             nodes.append(
-                sl.paginated(
-                    *pages,
-                    key="pending",
-                    title=tr(t"build-versions-waiting = Waiting for confirmation"),
-                    page_size=1,
+                sl.section(
+                    sl.paginated(*pages, key="pending", title="", page_size=1),
+                    title=sl.heading(tr(t"build-versions-waiting = Waiting for confirmation")),
                 )
             )
         result = sl.forms.FormSpec(
@@ -360,4 +358,4 @@ def _tally(result: PendingVersionResults) -> Text:
                *[other] {version}: {works} members say it works
             }}
         """)
-    return tr(t"build-versions-tally-split = {version}: {works} say it works, {fails} say it does not")
+    return tr(t"build-versions-tally-split = {version}: works ({works}), does not work ({fails})")

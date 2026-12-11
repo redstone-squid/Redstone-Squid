@@ -881,13 +881,13 @@ api-request-validation-failed = The request did not pass validation.
 # squid/api/errors.py:47
 api-service-unavailable = A required service is temporarily unavailable. Please try again later.
 
-# squid/core/artifacts/infrastructure.py:107, squid/core/artifacts/infrastructure.py:255
+# squid/core/artifacts/infrastructure.py:107, squid/core/artifacts/infrastructure.py:258
 artifacts-artifact-keys-non = Artifact keys must be non-empty relative paths without traversal.
 
-# squid/core/artifacts/infrastructure.py:361, squid/core/artifacts/infrastructure.py:367
+# squid/core/artifacts/infrastructure.py:364, squid/core/artifacts/infrastructure.py:370
 artifacts-artifact-sources-regular = Artifact sources must be regular files.
 
-# squid/core/artifacts/infrastructure.py:448
+# squid/core/artifacts/infrastructure.py:451
 artifacts-artifact-transfer-budgets = Artifact transfer budgets must be positive.
 
 # squid/core/artifacts/infrastructure.py:141
@@ -1398,28 +1398,28 @@ bot-submission-submit-the-whole-build-e-g-x-x = Build dimensions as width x heig
 # squid/bot/submission/ui/opening.py:98
 bot-submission-ui-opening-cannot-edit-this-build = Cannot edit this build
 
-# squid/bot/submission/ui/build_edit.py:521
+# squid/bot/submission/ui/build_edit.py:527
 bot-submission-ui-views-apply-changes = Apply changes
 
-# squid/bot/submission/ui/build_edit.py:526
+# squid/bot/submission/ui/build_edit.py:532
 bot-submission-ui-views-back = Back
 
-# squid/bot/submission/ui/build_edit.py:552
+# squid/bot/submission/ui/build_edit.py:558
 bot-submission-ui-views-cancel = Cancel
 
-# squid/bot/submission/ui/build_edit.py:396
+# squid/bot/submission/ui/build_edit.py:397
 bot-submission-ui-views-edit-build = Edit build
 
-# squid/bot/submission/ui/build_edit.py:363
+# squid/bot/submission/ui/build_edit.py:364
 bot-submission-ui-views-loading-build = Loading build.
 
-# squid/bot/submission/ui/build_edit.py:621
+# squid/bot/submission/ui/build_edit.py:627, squid/bot/submission/ui/recalculation.py:62
 bot-submission-ui-views-no-changes-to-review-yet = No changes to review yet.
 
-# squid/bot/submission/ui/build_edit.py:550
+# squid/bot/submission/ui/build_edit.py:556
 bot-submission-ui-views-reload-latest = Reload latest
 
-# squid/bot/submission/ui/build_edit.py:532
+# squid/bot/submission/ui/build_edit.py:538
 bot-submission-ui-views-review-changes = Review changes
 
 # squid/bot/tags_view.py:260
@@ -1642,31 +1642,31 @@ bot-verify-hidden-creator-page = Hidden creator page
 # squid/bot/accounts/creator_page.py:48
 bot-verify-that-creator-page-could-not-be-found = That creator page could not be found.
 
-# squid/bot/version_tracking_cog.py:164
+# squid/bot/version_tracking_cog.py:151
 bot-version-tracking-add-minecraft-version = Add Minecraft version
 
-# squid/bot/version_tracking_cog.py:82
+# squid/bot/version_tracking_cog.py:69
 bot-version-tracking-add-version = Add version
 
-# squid/bot/version_tracking_cog.py:105
+# squid/bot/version_tracking_cog.py:92
 bot-version-tracking-added = Added { $version }.
 
-# squid/bot/catalogue/records.py:454, squid/bot/version_tracking_cog.py:171
+# squid/bot/catalogue/records.py:454, squid/bot/version_tracking_cog.py:158
 bot-version-tracking-bedrock = Bedrock
 
-# squid/bot/catalogue/records.py:450, squid/bot/tags_view.py:387, squid/bot/tags_view.py:412, squid/bot/version_tracking_cog.py:167, squid/bot/version_tracking_cog.py:65
+# squid/bot/catalogue/records.py:450, squid/bot/tags_view.py:387, squid/bot/tags_view.py:412, squid/bot/version_tracking_cog.py:154, squid/bot/version_tracking_cog.py:52
 bot-version-tracking-edition = Edition
 
-# squid/bot/catalogue/records.py:453, squid/bot/version_tracking_cog.py:170
+# squid/bot/catalogue/records.py:453, squid/bot/version_tracking_cog.py:157
 bot-version-tracking-java = Java
 
-# squid/bot/version_tracking_cog.py:75
+# squid/bot/version_tracking_cog.py:62
 bot-version-tracking-loading-versions = Loading versions.
 
-# squid/bot/version_tracking_cog.py:174, squid/bot/version_tracking_cog.py:64
+# squid/bot/version_tracking_cog.py:161, squid/bot/version_tracking_cog.py:51
 bot-version-tracking-version = Version
 
-# squid/bot/version_tracking_cog.py:147
+# squid/bot/version_tracking_cog.py:134
 bot-version-tracking-version-added-successfully = Version added successfully: { $version }
 
 # squid/bot/voting/actors.py:26
@@ -1885,7 +1885,7 @@ build-category-visible-closing-ticks = Visible closing time (game ticks)
 # squid/bot/submission/ui/category_change.py:243
 build-category-visible-opening-ticks = Visible opening time (game ticks)
 
-# squid/bot/catalogue/build_feedback.py:251, squid/bot/submission/cog.py:431
+# squid/bot/catalogue/build_feedback.py:259, squid/bot/submission/cog.py:431
 build-compatibility-fails = Does not work
 
 # squid/bot/submission/cog.py:448
@@ -1894,7 +1894,7 @@ build-compatibility-report-pending = Thanks! Your result shows once a maintainer
 # squid/bot/submission/cog.py:444
 build-compatibility-report-saved = Compatibility report saved.
 
-# squid/bot/catalogue/build_feedback.py:250, squid/bot/submission/cog.py:430
+# squid/bot/catalogue/build_feedback.py:258, squid/bot/submission/cog.py:430
 build-compatibility-works = Works
 
 # squid/bot/catalogue/browse.py:1139
@@ -1948,7 +1948,7 @@ build-duration-seconds = { NUMBER($seconds, maximumFractionDigits: 2) } s
 # squid/bot/submission/ui/compatibility.py:68
 build-edit-add-range = Add release or range
 
-# squid/bot/submission/ui/build_edit.py:417
+# squid/bot/submission/ui/build_edit.py:423
 build-edit-comment = Public edit comment (optional)
 
 # squid/bot/submission/ui/compatibility.py:59
@@ -2035,13 +2035,13 @@ build-edit-form-videos = Video links
 # squid/core/builds/form/manifest.py:843
 build-edit-form-world-downloads = World download links
 
-# squid/bot/submission/ui/build_edit.py:193
+# squid/bot/submission/ui/build_edit.py:194
 build-edit-history-fields = Edit build fields
 
-# squid/bot/submission/ui/build_edit.py:651
+# squid/bot/submission/ui/build_edit.py:657
 build-edit-history-save = Save build changes
 
-# squid/bot/submission/ui/build_edit.py:228
+# squid/bot/submission/ui/build_edit.py:229
 build-edit-history-unlisted = Remove names not in the catalogue
 
 # squid/bot/submission/ui/compatibility.py:169
@@ -2053,7 +2053,7 @@ build-edit-include-exclude = Include or exclude
 # squid/bot/submission/ui/compatibility.py:160
 build-edit-last-release = Ending release (for a closed range)
 
-# squid/bot/submission/ui/build_edit.py:595
+# squid/bot/submission/ui/build_edit.py:601
 build-edit-pattern-edition = This pattern does not apply to the selected Minecraft edition.
 
 # squid/bot/submission/ui/compatibility.py:151
@@ -2074,19 +2074,19 @@ build-edit-release-unknown = Release unknown
 # squid/bot/submission/ui/compatibility.py:81
 build-edit-remove-range = Remove release or range…
 
-# squid/bot/submission/ui/build_edit.py:665
+# squid/bot/submission/ui/build_edit.py:671
 build-edit-review-queued = Submitted for review as vote #{ $vote_id }.
 
-# squid/bot/submission/ui/build_edit.py:579
+# squid/bot/submission/ui/build_edit.py:585
 build-edit-search-destination = Add a pattern to build #{ $build_id }
 
-# squid/bot/submission/ui/build_edit.py:542
+# squid/bot/submission/ui/build_edit.py:548
 build-edit-search-patterns = Search patterns
 
-# squid/bot/submission/ui/build_edit.py:588
+# squid/bot/submission/ui/build_edit.py:594
 build-edit-search-unavailable = Return to the editor before adding a pattern.
 
-# squid/bot/submission/ui/build_edit.py:519
+# squid/bot/submission/ui/build_edit.py:525
 build-edit-submit-for-review = Submit for review
 
 # squid/core/builds/form/manifest.py:447
@@ -2104,46 +2104,46 @@ build-edit-vote-title = Proposed edit
 # squid/bot/submission/ui/controls.py:34
 build-editor-build-deleted = That build no longer exists.
 
-# squid/bot/submission/ui/build_edit.py:60
+# squid/bot/submission/ui/build_edit.py:61
 build-editor-category-changed = This build's kind changed. Open a new editor.
 
-# squid/bot/submission/ui/build_edit.py:379
+# squid/bot/submission/ui/build_edit.py:380
 build-editor-concurrent-change = This build changed while you were editing. Reload the latest version; your staged changes will be discarded.
 
 # squid/bot/submission/ui/opening.py:99
 build-editor-edit-access-required = Only the build's submitter or a trusted staff member can edit it.
 
-# squid/bot/submission/ui/build_edit.py:709
+# squid/bot/submission/ui/build_edit.py:715
 build-editor-edit-access-required-views = Only the build's submitter or a trusted staff member can edit it.
 
-# squid/bot/submission/ui/build_edit.py:394
+# squid/bot/submission/ui/build_edit.py:395
 build-editor-edit-tags = Edit tags
 
-# squid/bot/submission/ui/build_edit.py:360
+# squid/bot/submission/ui/build_edit.py:361
 build-editor-expired = This editor expired. Unsaved changes were discarded.
 
-# squid/bot/submission/ui/build_edit.py:457
+# squid/bot/submission/ui/build_edit.py:463
 build-editor-open-new-editor = Open new editor
 
-# squid/bot/submission/ui/build_edit.py:371
+# squid/bot/submission/ui/build_edit.py:372
 build-editor-reloaded-discarded-changes = Fresh editor loaded. Unsaved changes from the previous editor were discarded.
 
-# squid/bot/submission/ui/build_edit.py:412
+# squid/bot/submission/ui/build_edit.py:417
 build-editor-remove-unlisted = Remove names not in the catalogue…
 
-# squid/bot/submission/ui/build_edit.py:506
+# squid/bot/submission/ui/build_edit.py:512
 build-editor-removed-unlisted = Removed: { $names }
 
-# squid/bot/submission/ui/build_edit.py:387
+# squid/bot/submission/ui/build_edit.py:388
 build-editor-review-hint = Review the changed values below, then apply them.
 
-# squid/bot/submission/ui/build_edit.py:389
+# squid/bot/submission/ui/build_edit.py:390
 build-editor-staging-hint = Edit each section, then review and save. Changes are not saved yet.
 
-# squid/bot/submission/ui/build_edit.py:185, squid/bot/submission/ui/build_edit.py:261, squid/bot/submission/ui/expandable_size.py:278, squid/bot/submission/ui/expandable_size.py:304, squid/bot/submission/ui/expandable_size.py:338
+# squid/bot/submission/ui/build_edit.py:186, squid/bot/submission/ui/build_edit.py:262, squid/bot/submission/ui/expandable_size.py:278, squid/bot/submission/ui/expandable_size.py:304, squid/bot/submission/ui/expandable_size.py:338
 build-editor-stale-form = These answers changed while the form was open. Open it again.
 
-# squid/bot/submission/ui/build_edit.py:481
+# squid/bot/submission/ui/build_edit.py:487
 build-editor-unlisted = Not in the catalogue: { $names }
 
 # squid/bot/catalogue/browse.py:755, squid/bot/catalogue/browse.py:953
@@ -2266,31 +2266,31 @@ build-search-sort-help = Order results by a field, ascending or descending.
 # squid/bot/submission/cog.py:91
 build-search-target-types-help = What to look through: records, builds, patterns, restrictions, or all.
 
-# squid/bot/catalogue/build_feedback.py:259
+# squid/bot/catalogue/build_feedback.py:267
 build-versions-add = Add a result
 
-# squid/bot/catalogue/build_feedback.py:238
+# squid/bot/catalogue/build_feedback.py:246
 build-versions-add-title = Add a result
 
-# squid/bot/catalogue/build_feedback.py:315
+# squid/bot/catalogue/build_feedback.py:323
 build-versions-added = Saved.
 
-# squid/bot/catalogue/build_feedback.py:317
+# squid/bot/catalogue/build_feedback.py:325
 build-versions-added-pending = Thanks! Your result shows once a maintainer or moderator confirms it.
 
-# squid/bot/catalogue/build_feedback.py:296
+# squid/bot/catalogue/build_feedback.py:304
 build-versions-cancel = Cancel
 
-# squid/bot/catalogue/build_feedback.py:234
+# squid/bot/catalogue/build_feedback.py:235
 build-versions-choose = Confirm or reject results for a release
 
-# squid/bot/catalogue/build_feedback.py:280
+# squid/bot/catalogue/build_feedback.py:288
 build-versions-confirm-fails = It does not work
 
-# squid/bot/catalogue/build_feedback.py:278
+# squid/bot/catalogue/build_feedback.py:286
 build-versions-confirm-works = It works
 
-# squid/bot/catalogue/build_feedback.py:287
+# squid/bot/catalogue/build_feedback.py:295
 build-versions-decide = What is true for { $version }? Results that agree are confirmed and the rest are rejected.
 
 # squid/bot/catalogue/build_feedback.py:211
@@ -2302,39 +2302,39 @@ build-versions-heading = Versions of { $title }
 # squid/bot/catalogue/build_feedback.py:208
 build-versions-none = No release is confirmed yet.
 
-# squid/bot/catalogue/build_feedback.py:282
+# squid/bot/catalogue/build_feedback.py:290
 build-versions-reject = Reject all
 
-# squid/bot/catalogue/build_feedback.py:242
+# squid/bot/catalogue/build_feedback.py:250
 build-versions-release = Minecraft release
 
-# squid/bot/catalogue/build_feedback.py:243
+# squid/bot/catalogue/build_feedback.py:251
 build-versions-release-help = For example 1.21.4, or Bedrock 1.21.50.
 
-# squid/bot/catalogue/build_feedback.py:248
+# squid/bot/catalogue/build_feedback.py:256
 build-versions-result = Does the build work there?
 
-# squid/bot/catalogue/build_feedback.py:327
+# squid/bot/catalogue/build_feedback.py:335
 build-versions-settled = Updated { $version }.
 
-# squid/bot/catalogue/build_feedback.py:340
+# squid/bot/catalogue/build_feedback.py:348
 build-versions-tally-fails =
     { $fails ->
         [one] { $version }: { $fails } member says it does not work
        *[other] { $version }: { $fails } members say it does not work
     }
 
-# squid/bot/catalogue/build_feedback.py:353
-build-versions-tally-split = { $version }: { $works } say it works, { $fails } say it does not
+# squid/bot/catalogue/build_feedback.py:361
+build-versions-tally-split = { $version }: works ({ $works }), does not work ({ $fails })
 
-# squid/bot/catalogue/build_feedback.py:347
+# squid/bot/catalogue/build_feedback.py:355
 build-versions-tally-works =
     { $works ->
         [one] { $version }: { $works } member says it works
        *[other] { $version }: { $works } members say it works
     }
 
-# squid/bot/catalogue/build_feedback.py:220
+# squid/bot/catalogue/build_feedback.py:242
 build-versions-waiting = Waiting for confirmation
 
 # squid/bot/catalogue/build_feedback.py:206
@@ -3135,10 +3135,10 @@ command-title-baseline-choice-name = choice
 # squid/bot/accounts/cog.py:37
 command-title-baseline-help = Choose the restriction implied by catalogue titles
 
-# squid/bot/version_tracking_cog.py:116
+# squid/bot/version_tracking_cog.py:103
 command-versions-help = Browse recognized Minecraft versions
 
-# squid/bot/version_tracking_cog.py:115
+# squid/bot/version_tracking_cog.py:102
 command-versions-name = versions
 
 # squid/bot/voting/cog.py:328
@@ -3553,7 +3553,7 @@ draft-editor-choose = Choose…
 # squid/bot/submission/ui/drafts.py:952
 draft-editor-choose-file = Choose a file to manage…
 
-# squid/bot/submission/ui/build_edit.py:731, squid/bot/submission/ui/expandable_size.py:247, squid/bot/submission/ui/sections.py:414
+# squid/bot/submission/ui/build_edit.py:737, squid/bot/submission/ui/expandable_size.py:247, squid/bot/submission/ui/sections.py:414
 draft-editor-done = Done
 
 # squid/bot/submission/ui/sections.py:86
@@ -3682,7 +3682,7 @@ draft-editor-picker-other-pages = Choices on other pages are kept.
 # squid/bot/submission/ui/sections.py:258
 draft-editor-picker-required = **{ $label }** · Required
 
-# squid/bot/submission/ui/build_edit.py:547, squid/bot/submission/ui/drafts.py:792
+# squid/bot/submission/ui/build_edit.py:553, squid/bot/submission/ui/drafts.py:792
 draft-editor-preview = Preview
 
 # squid/bot/submission/ui/drafts.py:1193, squid/bot/submission/ui/drafts.py:1195
@@ -4105,7 +4105,7 @@ expandable-size-fragment-too-long = This item is too long for a Discord input. U
 # squid/bot/submission/ui/category_change.py:172, squid/bot/submission/ui/expandable_size.py:26
 expandable-size-height = Opening height
 
-# squid/bot/submission/ui/build_edit.py:267
+# squid/bot/submission/ui/build_edit.py:268
 expandable-size-history = Edit expandable size
 
 # squid/bot/submission/ui/expandable_size.py:228
@@ -5715,28 +5715,28 @@ reactions-staff-multiplier-finite = Staff multiplier must be finite and greater 
 # squid/bot/submission/ui/recalculation.py:48
 recalculation-applied = Applied to build #{ $build_id }, revision { $revision }.
 
-# squid/bot/submission/ui/recalculation.py:86
+# squid/bot/submission/ui/recalculation.py:87
 recalculation-approve = Approve changes
 
-# squid/bot/submission/ui/recalculation.py:61
+# squid/bot/submission/ui/recalculation.py:66
 recalculation-choose-target = Choose a target build to review the changes.
 
-# squid/bot/submission/ui/recalculation.py:64
+# squid/bot/submission/ui/recalculation.py:55
 recalculation-heading = Review recalculation
 
-# squid/bot/submission/ui/recalculation.py:80
+# squid/bot/submission/ui/recalculation.py:81
 recalculation-no-target = No existing build is linked to this message.
 
-# squid/bot/submission/ui/recalculation.py:87
+# squid/bot/submission/ui/recalculation.py:88
 recalculation-renew = Renew review
 
-# squid/bot/submission/ui/recalculation.py:119
+# squid/bot/submission/ui/recalculation.py:121
 recalculation-renewed = Review the refreshed diff before approving.
 
-# squid/bot/submission/ui/recalculation.py:83
+# squid/bot/submission/ui/recalculation.py:84
 recalculation-reviewed = Build #{ $build_id }, reviewed revision { $revision }.
 
-# squid/bot/submission/ui/recalculation.py:72
+# squid/bot/submission/ui/recalculation.py:71
 recalculation-target = Build #{ $target }
 
 # squid/bot/catalogue/record_browser.py:105
@@ -7574,16 +7574,16 @@ ui-tally-option = { $label } — { NUMBER($count) }
 # squid/bot/accounts/creator_page.py:71
 verify-creator-page-hidden = This creator has hidden their page.
 
-# squid/bot/version_tracking_cog.py:91
+# squid/bot/version_tracking_cog.py:78
 versions-add-permission-denied = You are no longer allowed to add versions.
 
-# squid/bot/version_tracking_cog.py:183
+# squid/bot/version_tracking_cog.py:170
 versions-breaking-release = Require new compatibility evidence
 
-# squid/bot/version_tracking_cog.py:176
+# squid/bot/version_tracking_cog.py:163
 versions-breaks-compatibility = Contains breaking changes
 
-# squid/bot/version_tracking_cog.py:180
+# squid/bot/version_tracking_cog.py:167
 versions-compatible-release = Carry build compatibility forward
 
 # squid/core/versions/errors.py:45
@@ -7607,10 +7607,10 @@ versions-minecraft-version-catalog = The Minecraft version catalog is empty.
 # squid/core/versions/errors.py:10
 versions-minecraft-version-invalid = The Minecraft version is invalid.
 
-# squid/bot/version_tracking_cog.py:69
+# squid/bot/version_tracking_cog.py:56
 versions-none-recognized = No Minecraft versions are recognized yet.
 
-# squid/bot/version_tracking_cog.py:68
+# squid/bot/version_tracking_cog.py:55
 versions-recognized-list-title = Recognized Minecraft versions
 
 # squid/core/versions/infrastructure/repository.py:99
