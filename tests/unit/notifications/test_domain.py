@@ -131,6 +131,21 @@ def test_delivery_renderer_uses_configured_public_site_link() -> None:
     )
 
 
+def test_retired_record_delivery_links_to_its_release() -> None:
+    delivery = PendingNotificationDelivery(
+        id=1,
+        generation=1,
+        discord_id=2,
+        nonce=UUID(int=1),
+        claim_token=UUID(int=2),
+        attempts=1,
+        kind=NotificationKind.RECORD_RETIRED,
+        payload={"records": [{"title_id": 33, "title": "Fastest", "edition": "Bedrock", "version_id": 7}]},
+    )
+
+    assert "https://example.test/records/bedrock/33?version=7" in render_delivery(delivery, "https://example.test")
+
+
 def test_staff_submission_delivery_uses_pending_review_command_not_public_link() -> None:
     delivery = PendingNotificationDelivery(
         id=1,
