@@ -591,6 +591,26 @@ async def test_files_are_listed_with_a_status_only_when_they_need_attention() ->
     assert "Use as main schematic" not in labels(files.render())
 
 
+async def test_draft_file_manager_pages_large_intakes_with_their_actions() -> None:
+    application, drafts = setup()
+    intake = application.submission_intake
+    assert isinstance(intake, Intake)
+    intake.files = tuple(
+        SuppliedAttachment(uuid4(), f"{i:02}-{'x' * 180}.png", "image", IntakeStatus.FAILED) for i in range(26)
+    )
+    editor = await open_editor(application, drafts)
+    async with stage(editor) as overview:
+        overview.assert_within_limits()
+    async with stage(FilesEditorScreen(editor.workspace)) as ui:
+        for _ in range(5):
+            await ui.press(selector='Button[label="Next"]')
+        await ui.select("file-25", [str(intake.files[-1].id)])
+        ui.control("remove_file")
+        await ui.press(selector='Button[label="Previous"]')
+        assert not any("remove_file" in key for key in ui.root.snapshot().handler_keys)
+        ui.assert_within_limits()
+
+
 async def test_editor_messages_lock_once_the_draft_is_submitted() -> None:
     application, drafts = setup("door")
     editor = await open_editor(application, drafts)

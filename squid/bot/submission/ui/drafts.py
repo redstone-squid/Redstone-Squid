@@ -38,6 +38,7 @@ from uuid import UUID
 import squid_ui as sl
 import squid_ui.ext.discord as sd
 from squid.bot.accounts.identity import ensure_account
+from squid.bot.chrome import CHROME
 from squid.bot.edit_controller import EditController
 from squid.bot.routes import AppRequest, AppRoutes, ScreenUnavailable
 from squid.bot.submission import draft_intake
@@ -753,9 +754,13 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
         ws = self.workspace
         answers = SectionAnswers(ws)
         sections = self.section_overview([EditorSection(section.id, answers.text(section)) for section in ws.sections])
+        attachments = ws.attachments
+        file_summary = _files_text(ws, files=attachments[:5])
+        if (count := len(attachments) - 5) > 0:
+            file_summary = Text.join("\n", (file_summary, CHROME.and_n_more(count)))
         files: list[Any] = [
             sl.cluster(
-                sl.paragraph(_files_text(ws)),
+                sl.paragraph(file_summary).truncate(),
                 sl.action_row(
                     sl.action(tr(t"draft-editor-edit = Edit"), self._open_files, key="edit_files")
                     if ws.attachments
@@ -932,7 +937,6 @@ class FilesEditorScreen(sd.Screen[None]):
         children: list[Any] = [sl.heading(tr(t"draft-editor-files-heading = Files"))]
         if ws.notice:
             children.append(sl.paragraph(t"⚠️ {ws.notice}"))
-        children.append(sl.paragraph(_files_text(ws, heading=False)))
         schematic_count = sum(item.kind == "schematic" for item in files)
         if schematic_count > 1:
             children.append(
@@ -943,40 +947,26 @@ class FilesEditorScreen(sd.Screen[None]):
                 )
             )
         if files:
-            children.append(
-                sl.choices(
-                    *(sl.choice(item.filename[:100], key=str(item.id)) for item in files),
-                    on_change=self._select_file,
-                    selection=(str(selected.id),) if selected is not None else (),
-                    key="file",
-                    placeholder=tr(t"draft-editor-choose-file = Choose a file to manage…"),
-                )
-            )
-        if selected is not None:
-            children.append(
-                sl.actions(
-                    selected.source is not None
-                    and selected.status is IntakeStatus.PENDING
-                    and sl.action(tr(t"draft-editor-use-file = Use this file"), self._use_file, key="use_file"),
-                    sl.action(tr(t"draft-editor-replace-file = Replace"), self._replace_file, key="replace_file"),
-                    sl.action(
-                        tr(t"draft-editor-remove-file = Remove"),
-                        self._remove_file,
-                        key="remove_file",
-                        tone=sl.Tone.DANGER,
+            pages: list[sd.ScreenNode] = []
+            for start in range(0, len(files), 5):
+                shown = files[start : start + 5]
+                active = selected if selected in shown else None
+                content: list[sd.ScreenNode] = [
+                    sl.paragraph(_files_text(ws, files=shown, heading=False)),
+                    sl.choices(
+                        *(sl.choice(item.filename[:100], key=str(item.id)) for item in shown),
+                        on_change=self._select_file,
+                        selection=(str(active.id),) if active is not None else (),
+                        key=f"file-{start}",
+                        placeholder=tr(t"draft-editor-choose-file = Choose a file to manage…"),
                     ),
-                    selected.kind == "schematic"
-                    and selected.status is IntakeStatus.READY
-                    and schematic_count > 1
-                    and sl.action(
-                        tr(t"draft-editor-main-schematic = Use as main schematic"),
-                        self._make_main_schematic,
-                        key="main_schematic",
-                    ),
-                    key="file-actions",
-                    overflow="menu",
-                )
-            )
+                ]
+                if active is not None:
+                    content.append(self._file_actions(active, schematic_count))
+                pages.append(sl.stack(*content).unbreakable())
+            children.append(sl.paginated(*pages, key="files", page_size=1))
+        else:
+            children.append(sl.paragraph(_files_text(ws, heading=False)))
         children.extend(
             (
                 sl.divider().keep_with_next(),
@@ -987,6 +977,30 @@ class FilesEditorScreen(sd.Screen[None]):
             )
         )
         return (sl.section(*children, accent=sl.AccentRole.BRAND), *self.workspace.edits.controls())
+
+    def _file_actions(self, selected: SuppliedAttachment, schematic_count: int) -> sd.ScreenNode:
+        return sl.actions(
+            selected.source is not None
+            and selected.status is IntakeStatus.PENDING
+            and sl.action(tr(t"draft-editor-use-file = Use this file"), self._use_file, key="use_file"),
+            sl.action(tr(t"draft-editor-replace-file = Replace"), self._replace_file, key="replace_file"),
+            sl.action(
+                tr(t"draft-editor-remove-file = Remove"),
+                self._remove_file,
+                key="remove_file",
+                tone=sl.Tone.DANGER,
+            ),
+            selected.kind == "schematic"
+            and selected.status is IntakeStatus.READY
+            and schematic_count > 1
+            and sl.action(
+                tr(t"draft-editor-main-schematic = Use as main schematic"),
+                self._make_main_schematic,
+                key="main_schematic",
+            ),
+            key="file-actions",
+            overflow="menu",
+        )
 
     def _selected_id(self) -> UUID | None:
         """The selected file, if it is still on the draft."""
@@ -1274,11 +1288,13 @@ def _header(ws: DraftWorkspace, phase: Phase) -> Any:
     return sl.paragraph(Text.join("\n", lines)).truncate()
 
 
-def _files_text(ws: DraftWorkspace, *, heading: bool = True) -> Text:
+def _files_text(ws: DraftWorkspace, *, files: Sequence[SuppliedAttachment] | None = None, heading: bool = True) -> Text:
     """List each file with its kind, adding a status only when the file needs attention."""
     lines: list[TextLike] = [md_tr(t"draft-editor-files-title = **Files**")] if heading else []
     editable = ws.phase in EDITABLE_PHASES
-    if not ws.attachments:
+    if files is None:
+        files = ws.attachments
+    if not files:
         lines.append(
             md_tr(
                 t"draft-editor-files-empty = *No files yet. Add your schematic and any images or videos.*",
@@ -1286,7 +1302,7 @@ def _files_text(ws: DraftWorkspace, *, heading: bool = True) -> Text:
             if editable
             else md_tr(t"draft-editor-files-none = *No files.*")
         )
-    for item in ws.attachments:
+    for item in files:
         kind = {
             "schematic": tr(t"draft-editor-file-kind-schematic = Schematic"),
             "image": tr(t"draft-editor-file-kind-image = Image"),
