@@ -5,6 +5,7 @@ import hmac
 import secrets
 import uuid
 from collections.abc import Callable, Collection, Sequence
+from itertools import batched
 
 from sqlalchemy import ColumnElement, case, delete, func, literal, or_, select, text, update
 from sqlalchemy.dialects.postgresql import insert
@@ -176,6 +177,18 @@ class PostgresAccountRepository:
             await session.scalars(select(Account).where(Account.id.in_(set(account_ids))).order_by(Account.id))
         ).all()
         return await self._load_accounts(session, accounts)
+
+    async def account_ids_for_discord_users(self, user_ids: Collection[int]) -> dict[int, int]:
+        accounts: dict[int, int] = {}
+        for batch in batched(user_ids, 5000, strict=False):
+            rows = await self._active_session().execute(
+                select(AccountIdentity.subject, AccountIdentity.account_id).where(
+                    AccountIdentity.provider == IdentityProvider.DISCORD,
+                    AccountIdentity.subject.in_([str(user_id) for user_id in batch]),
+                )
+            )
+            accounts.update((int(subject), account_id) for subject, account_id in rows)
+        return accounts
 
     async def account_id_for_identity(self, provider: IdentityProvider, subject: str) -> int | None:
         return await self._active_session().scalar(

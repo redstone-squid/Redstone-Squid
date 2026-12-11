@@ -133,6 +133,13 @@ class AccountService:
         self._minecraft_username_lookup = minecraft_username_lookup
         self._verification_code_factory = verification_code_factory
 
+    async def account_ids_for_discord_users(self, user_ids: Collection[int]) -> dict[int, int]:
+        """Return linked Discord user IDs and their accounts in one read transaction."""
+        if not user_ids:
+            return {}
+        async with self._uow_factory() as uow:
+            return await uow.accounts.account_ids_for_discord_users(user_ids)
+
     async def account_id_for_identity(self, provider: IdentityProvider, subject: str) -> int | None:
         async with self._uow_factory() as uow:
             return await uow.accounts.account_id_for_identity(provider, subject)

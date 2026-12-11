@@ -127,6 +127,13 @@ class FakeAccountRepository:
     ) -> Account:
         return self._store(identities, consent)
 
+    async def account_ids_for_discord_users(self, user_ids: Collection[int]) -> dict[int, int]:
+        return {
+            user_id: account_id
+            for user_id in user_ids
+            if (account_id := await self.account_id_for_identity(IdentityProvider.DISCORD, str(user_id))) is not None
+        }
+
     async def account_id_for_identity(self, provider: IdentityProvider, subject: str) -> int | None:
         account = await self.get_by_identity(provider, subject)
         return account.id if account is not None else None

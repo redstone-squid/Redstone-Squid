@@ -1,7 +1,7 @@
 """Reaction adaptation with real consent, actor resolution, routing and task ownership."""
 
 import asyncio
-from collections.abc import AsyncIterator, Sequence
+from collections.abc import AsyncIterator, Collection, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any, Literal, NoReturn, cast, override
@@ -153,6 +153,14 @@ class Accounts(AccountService):
             consent=PrivacyNoticeReceipt(PRIVACY_NOTICE_VERSION, Instant.now()),
         )
     )
+
+    @override
+    async def account_ids_for_discord_users(self, user_ids: Collection[int]) -> dict[int, int]:
+        return {
+            user_id: self.account.id
+            for user_id in user_ids
+            if self.account.identity_for(IdentityProvider.DISCORD, str(user_id))
+        }
 
     @override
     async def account_id_for_identity(self, provider: IdentityProvider, subject: str) -> int | None:

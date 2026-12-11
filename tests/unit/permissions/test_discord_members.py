@@ -109,6 +109,13 @@ async def test_a_negative_result_is_cached_like_a_positive_one() -> None:
     assert len(http.calls) == 1
 
 
+async def test_recount_retries_unreadable_members_and_accepts_confirmed_absence() -> None:
+    resolver = resolver_for(StubHTTPClient(discord_error(Forbidden, 403), discord_error(NotFound, 404)))
+    with pytest.raises(DiscordMemberServiceUnavailableError):
+        await resolver.member(10, 7)
+    assert await resolver.member(10, 7) is None
+
+
 async def test_member_caches_successful_lookup_for_five_minutes() -> None:
     now = [100.0]
     http = StubHTTPClient({"roles": ["1"]}, {"roles": ["2"]})

@@ -179,7 +179,6 @@ from squid.core.tags.models import TagDefinition
 from squid.core.unit_of_work import UnitOfWorkFactory
 from squid.core.versions.application.services import VersionService
 from squid.core.voting.application import VoteService
-from squid.core.voting.application.accounts import DiscordVoterLookup
 from squid.core.voting.application.recount import BallotRecounter
 from squid.core.voting.infrastructure.discord_cards import DiscordVoteCards
 from squid.core.work_activity import purge_work_activity
@@ -771,7 +770,7 @@ class Services:
         members = self.infra.discord_guild_members
         if client is None or members is None:
             return None
-        return BallotRecounter(self.votes, DiscordVoteCards(client), DiscordVoterLookup(self.accounts), members)
+        return BallotRecounter(self.votes, DiscordVoteCards(client), self.accounts, members)
 
     @cached_property
     def accounts(self) -> AccountService:

@@ -1,6 +1,6 @@
 """Rebuilding ballots from the reactions on a session's cards."""
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field, replace
 from typing import override
 
@@ -12,6 +12,7 @@ from squid.core.voting.application.recount import BallotRecounter, CardReactions
 from squid.core.voting.domain import (
     CastVoteResult,
     GuildMember,
+    PollScope,
     VoteMessage,
     Voter,
     VoteRejection,
@@ -20,7 +21,7 @@ from squid.core.voting.domain import (
     VoteStatus,
     VoteVisibility,
 )
-from tests.support.voting import poll_snapshot
+from tests.support.voting import generic_menu, poll_snapshot
 
 CARD = VoteMessage(100, 200, 10)
 
@@ -64,8 +65,12 @@ class Cards:
 class Voters:
     """Discord user N votes as account N + 1000; user 99 has no consented account."""
 
-    async def voter_account_id(self, discord_id: int) -> int | None:
-        return None if discord_id == 99 else discord_id + 1000
+    def __init__(self) -> None:
+        self.lookups: list[tuple[int, ...]] = []
+
+    async def account_ids_for_discord_users(self, user_ids: Collection[int]) -> dict[int, int]:
+        self.lookups.append(tuple(sorted(user_ids)))
+        return {user_id: user_id + 1000 for user_id in user_ids if user_id != 99}
 
 
 def _snapshot(*, anonymous: bool = False, selections: tuple[VoteSelection, ...] = ()) -> VoteSessionSnapshot:
@@ -80,7 +85,9 @@ class Members:
         self.unreadable = unreadable
 
     async def member(self, guild_id: int, discord_user_id: int) -> GuildMember | None:
-        return None if discord_user_id in self.unreadable else GuildMember(discord_user_id)
+        if discord_user_id in self.unreadable:
+            raise TimeoutError
+        return GuildMember(discord_user_id)
 
 
 def _recounter(votes: Votes, cards: Cards, members: Members | None = None) -> BallotRecounter:
@@ -168,3 +175,50 @@ async def test_closed_or_unknown_sessions_are_left_alone(status: VoteStatus | No
     assert not await _recounter(votes, cards).recount(2 if status is None else 1)
 
     assert (votes.casts, cards.removed, cards.added) == ([], [], [])
+
+
+async def test_mirrored_cards_resolve_each_discord_identity_once_and_preserve_ambiguous_choices() -> None:
+    second = VoteMessage(101, 201, 10)
+    votes = Votes(poll_snapshot(status=VoteStatus.COUNTING, messages=(CARD, second)))
+    cards = Cards({100: CardReactions({"1️⃣": [1, 99]}), 101: CardReactions({"1️⃣": [1], "2️⃣": [99]})})
+    voters = Voters()
+    assert votes.snapshot.poll is not None
+    changed, unreadable = await BallotRecounter(votes, cards, voters, Members()).count_cards(
+        votes.snapshot.id, votes.snapshot.poll.count_revision
+    )
+    assert changed
+    assert unreadable == ()
+    assert voters.lookups == [(1, 99)]
+    assert votes.casts == [(Voter.account(1001), "one", "1️⃣", False)]
+    assert all(user_id != 99 for _, user_id in cards.removed)
+
+
+@pytest.mark.parametrize("lookup_failed", [False, True])
+async def test_another_guild_can_establish_the_same_network_poll_ballot(lookup_failed: bool) -> None:
+    class Departed(Members):
+        @override
+        async def member(self, guild_id: int, discord_user_id: int) -> GuildMember | None:
+            if guild_id == CARD.guild_id:
+                if lookup_failed:
+                    raise TimeoutError
+                return None
+            return GuildMember(discord_user_id)
+
+    second = VoteMessage(101, 201, 20)
+    votes = Votes(
+        poll_snapshot(
+            status=VoteStatus.COUNTING,
+            messages=(CARD, second),
+            guild_id=None,
+            scope=PollScope.NETWORK,
+            menu=generic_menu(None),
+        )
+    )
+    cards = Cards({100: CardReactions({"1️⃣": [99]}), 101: CardReactions({"1️⃣": [99]})})
+    assert votes.snapshot.poll is not None
+    changed, unreadable = await _recounter(votes, cards, Departed()).count_cards(
+        votes.snapshot.id, votes.snapshot.poll.count_revision
+    )
+    assert changed
+    assert unreadable == ()
+    assert votes.casts == [(Voter.discord(99), "one", "1️⃣", False)]

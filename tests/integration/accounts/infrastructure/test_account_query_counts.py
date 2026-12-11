@@ -83,6 +83,10 @@ async def test_identity_lookup_reads_only_the_account_id(
         assert len(_selects(statements)) == 1
         assert await uow.accounts.account_id_for_identity(IdentityProvider.DISCORD, "456") is None
 
+        with record_queries(async_session_factory) as statements:
+            assert await uow.accounts.account_ids_for_discord_users({123, 456}) == {123: account.id}
+        assert len(_selects(statements)) == 1
+
 
 async def test_get_many_costs_two_queries_regardless_of_account_count(
     repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork],

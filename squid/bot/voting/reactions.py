@@ -26,9 +26,9 @@ from squid.bot.reactions import (
 from squid.bot.ui import render_payload, text_node
 from squid.bot.voting.actors import describe_rejection, resolve_actor
 from squid.bot.voting.members import ReactingMembers, VoterMemberSync
+from squid.core.accounts.domain import IdentityProvider
 from squid.core.actors import UserActor
 from squid.core.locks import KeyedLock
-from squid.core.voting.application.accounts import DiscordVoterLookup
 from squid.core.voting.application.recount import BallotRecounter
 from squid.core.voting.domain import CastVoteResult, Voter, VoteRejection, VoteSessionSnapshot
 from squid.runtime import JobHandle
@@ -69,15 +69,12 @@ class VoteReactionHandler:
         """How many recount calls are waiting or running, by voting session ID."""
         self._subscription: ReactionSubscription | None = None
 
-    def _voters(self) -> DiscordVoterLookup:
-        return DiscordVoterLookup(self.bot.current_application().accounts)
-
     def _recounter(self) -> BallotRecounter:
         application = self.bot.current_application()
         return BallotRecounter(
             application.votes,
             application.vote_cards(self.bot),
-            DiscordVoterLookup(application.accounts),
+            application.accounts,
             ReactingMembers(self.bot),
         )
 
@@ -140,7 +137,9 @@ class VoteReactionHandler:
         if message is None or member is None:
             return
         # Without an account the member votes under their Discord ID.
-        account_id = await self._voters().voter_account_id(member.id)
+        account_id = await self.bot.current_application().accounts.account_id_for_identity(
+            IdentityProvider.DISCORD, str(member.id)
+        )
         # Build reviews are weighed from stored owner-guild roles; keep this member's current.
         await self._members.record((member,))
         actor = await resolve_actor(self.bot, member, account_id=account_id)
@@ -194,7 +193,9 @@ class VoteReactionHandler:
                 lambda: self.bot.current_application().accounts, payload.user_id
             )
             if account_id is not None and snapshot.selection_for(Voter.account(account_id)) is None:
-                account_id = await self._voters().voter_account_id(payload.user_id)
+                account_id = await self.bot.current_application().accounts.account_id_for_identity(
+                    IdentityProvider.DISCORD, str(payload.user_id)
+                )
             member = await event.member(humans_only=True)
             if member is None:
                 return

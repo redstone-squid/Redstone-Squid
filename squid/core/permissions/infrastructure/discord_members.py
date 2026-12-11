@@ -61,7 +61,7 @@ class DiscordRestGuildMembers:
 
     The account supplies a Discord identity; a member lookup supplies its guild
     roles. Lookups are cached per guild and Discord user for `cache_ttl_seconds`,
-    including absent members and unreadable guilds.
+    including confirmed absences. A denied lookup is retried on the next request.
     """
 
     def __init__(
@@ -93,12 +93,15 @@ class DiscordRestGuildMembers:
     async def member(self, guild_id: int, discord_user_id: int) -> GuildMember | None:
         """Return a Discord user's roles in a guild, or None when they are not a member.
 
-        An unreadable guild also returns None. The REST payload cannot show Manage
-        Server, so `manage_server` is always false. Other lookup failures raise
+        The REST payload cannot show Manage Server, so `manage_server` is always
+        false. Unreadable guilds and other lookup failures raise
         `DiscordMemberServiceUnavailableError`.
         """
         membership = await self._membership(None, discord_user_id, guild_id)
-        if not isinstance(membership, UserActor):
+        if membership is _NotAMember.UNKNOWN:
+            msg = "Discord did not allow the bot to read this guild member."
+            raise DiscordMemberServiceUnavailableError(msg, context={"guild_id": guild_id})
+        if membership is _NotAMember.ABSENT:
             return None
         return GuildMember(discord_user_id, membership.discord_role_ids)
 
@@ -116,7 +119,8 @@ class DiscordRestGuildMembers:
             membership = cached[1]
         else:
             membership = await self._fetch_membership(account_id, discord_id, guild_id)
-            self._cache[cache_key] = (now + self._cache_ttl_seconds, membership)
+            if membership is not _NotAMember.UNKNOWN:
+                self._cache[cache_key] = (now + self._cache_ttl_seconds, membership)
         if not isinstance(membership, UserActor):
             return membership
         # Cache Discord facts, not account ownership: a merge can move an identity.

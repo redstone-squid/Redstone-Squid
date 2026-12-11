@@ -15,7 +15,7 @@ poll may have removed the reaction on purpose after storing the ballot.
 """
 
 import logging
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Protocol
 
@@ -62,18 +62,15 @@ class ReactingMembers(Protocol):
     """Look up the roles a reacting Discord user holds in a card's guild."""
 
     async def member(self, guild_id: int, discord_user_id: int) -> GuildMember | None:
-        """Return the member, or None when they are not one or Discord cannot say."""
+        """Return the member or a confirmed absence. Raise when Discord cannot establish membership."""
         ...
 
 
 class ConsentedVoterLookup(Protocol):
     """Find the account a reacting Discord user may vote with."""
 
-    async def voter_account_id(self, discord_id: int) -> int | None:
-        """Return the account ID if the voter already has an account.
-
-        A reaction alone does not create an account.
-        """
+    async def account_ids_for_discord_users(self, user_ids: Collection[int]) -> dict[int, int]:
+        """Return known accounts by Discord ID without creating accounts for unlinked users."""
         ...
 
 
@@ -92,6 +89,8 @@ class _Ballot:
     option_id: str | None
     """The option the voter's stored ballot now has, if any."""
     changed: bool = False
+    retry_cards: tuple[int, ...] = ()
+    """Cards whose observed reactions still require a successful membership lookup."""
     unresolved: bool = False
     """True when the ballot could not be judged, so its reactions must be left in place."""
 
@@ -138,7 +137,7 @@ class BallotRecounter:
     async def count_cards(
         self, vote_session_id: int, count_revision: int | None = None
     ) -> tuple[bool, tuple[int, ...]]:
-        """Return ballot changes and the IDs of cards whose reactions could not be read."""
+        """Return ballot changes and cards with unreadable reactions or unknown voter eligibility."""
         snapshot = await self._votes.get_session(vote_session_id)
         if snapshot is None:
             return False, ()
@@ -150,11 +149,11 @@ class BallotRecounter:
             return False, ()
         if not snapshot.is_open and count_revision is None:
             return False, ()
-        unreadable: list[int] = []
+        unreadable: set[int] = set()
 
         # Read every reachable card.
         cards: list[tuple[VoteMessage, tuple[str, ...], CardReactions]] = []
-        observed: dict[Voter, list[_ObservedReaction]] = {}
+        observations: list[_ObservedReaction] = []
         for card in snapshot.messages:
             aliases = snapshot.menu.aliases_for_guild(card.guild_id)
             emojis = tuple(alias.emoji for alias in aliases)
@@ -166,22 +165,28 @@ class BallotRecounter:
                 logging.getLogger(__name__).exception("Could not read vote card %s", card.id)
                 reactions = None
             if reactions is None:
-                unreadable.append(card.id)
+                unreadable.add(card.id)
                 continue
             cards.append((card, emojis, reactions))
             for alias in aliases:
-                for user_id in reactions.voters.get(alias.emoji, ()):
-                    account_id = await self._voters.voter_account_id(user_id)
-                    voter = Voter.discord(user_id) if account_id is None else Voter.account(account_id)
-                    observed.setdefault(voter, []).append(
-                        _ObservedReaction(card, user_id, alias.emoji, alias.option_id)
-                    )
+                observations.extend(
+                    _ObservedReaction(card, user_id, alias.emoji, alias.option_id)
+                    for user_id in reactions.voters.get(alias.emoji, ())
+                )
+
+        accounts = await self._voters.account_ids_for_discord_users({reaction.user_id for reaction in observations})
+        observed: dict[Voter, list[_ObservedReaction]] = {}
+        for reaction in observations:
+            account_id = accounts.get(reaction.user_id)
+            voter = Voter.discord(reaction.user_id) if account_id is None else Voter.account(account_id)
+            observed.setdefault(voter, []).append(reaction)
 
         # Cast one ballot per voter and tidy its reactions.
         changed = False
         for voter, reactions_for_voter in observed.items():
             ballot = await self._apply(snapshot, voter, reactions_for_voter, count_revision)
             changed = changed or ballot.changed
+            unreadable.update(ballot.retry_cards)
             if ballot.unresolved:
                 continue
             for reaction in reactions_for_voter:
@@ -193,7 +198,7 @@ class BallotRecounter:
             for emoji in emojis:
                 if emoji not in reactions.own:
                     await self._cards.add_own(card, emoji)
-        return changed, tuple(unreadable)
+        return changed, tuple(sorted(unreadable))
 
     async def _apply(
         self,
@@ -209,26 +214,34 @@ class BallotRecounter:
             return _Ballot(stored)
         if len({reaction.option_id for reaction in reactions}) > 1:
             return _Ballot(stored, unresolved=stored is None)
-        desired = reactions[0]
-        actor = UserActor(account_id=voter.account_id, discord_user_id=desired.user_id, guild_id=desired.card.guild_id)
-        # Discord-only sessions, and voters with no stored roles, are weighed by the roles
-        # they reacted with, so those are looked up; other ballots use stored roles.
-        if snapshot.home_guild_id is not None or voter.account_id is None:
-            try:
-                member = await self._members.member(desired.card.guild_id, desired.user_id)
-            except Exception:
-                logging.getLogger(__name__).warning("Could not read a reacting voter's roles", exc_info=True)
-                member = None
-            if member is None:
-                # Eligibility is unknown. Keep the reactions: in an anonymous poll they are
-                # the only record of the vote.
+        # Mirrored cards can show the same choice in several guilds or under
+        # different Discord identities linked to one account. Any eligible
+        # observation establishes the ballot. Read each membership only once.
+        examined: set[tuple[int, int]] = set()
+        retry: list[int] = []
+        rejected = False
+        for reaction in reactions:
+            guild_id, user_id = reaction.card.guild_id, reaction.user_id
+            if (guild_id, user_id) in examined:
+                continue
+            examined.add((guild_id, user_id))
+            actor = UserActor(account_id=voter.account_id, discord_user_id=user_id, guild_id=guild_id)
+            if snapshot.home_guild_id is not None or voter.account_id is None:
+                try:
+                    member = await self._members.member(guild_id, user_id)
+                except Exception:
+                    logging.getLogger(__name__).warning("Could not read a reacting voter's roles", exc_info=True)
+                    retry.append(reaction.card.id)
+                    continue
+                if member is None:
+                    continue
+                actor = replace(actor, discord_role_ids=member.role_ids, discord_guild_admin=member.manage_server)
+            result = await self._votes._record_observed_reaction(
+                actor, snapshot.id, reaction.option_id, emoji=reaction.emoji, count_revision=count_revision
+            )
+            if result.rejection is VoteRejection.CLOSED:
                 return _Ballot(stored, unresolved=True)
-            actor = replace(actor, discord_role_ids=member.role_ids, discord_guild_admin=member.manage_server)
-        result = await self._votes._record_observed_reaction(
-            actor, snapshot.id, desired.option_id, emoji=desired.emoji, count_revision=count_revision
-        )
-        if result.rejection is VoteRejection.CLOSED:
-            return _Ballot(stored, unresolved=True)
-        if result.accepted:
-            return _Ballot(desired.option_id, changed=True)
-        return _Ballot(stored)
+            if result.accepted:
+                return _Ballot(reaction.option_id, changed=True)
+            rejected = True
+        return _Ballot(stored, unresolved=bool(retry) or not rejected, retry_cards=tuple(retry))

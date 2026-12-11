@@ -12,6 +12,7 @@ from squid.core.pagination import Page, PageSelector, offset_page
 from squid.core.permissions.domain.catalogue import VOTE_LOG_DELETE_CAST, VOTE_WEIGHT_STAFF
 from squid.core.permissions.models import PermissionGrant
 from squid.core.voting.application import VoteService
+from squid.core.voting.application.recount import BallotRecounter, CardReactions
 from squid.core.voting.domain import (
     DEFAULT_VOTE_MENU,
     BallotChange,
@@ -49,6 +50,7 @@ from tests.support.voting import (
     generic_menu,
     poll_snapshot,
 )
+from tests.unit.voting.application.test_recount import Cards, Members, Voters
 
 STAFF = frozenset({VOTE_WEIGHT_STAFF.name})
 DELETE_LOG = frozenset({VOTE_LOG_DELETE_CAST.name})
@@ -1069,6 +1071,22 @@ async def test_a_discord_user_without_an_account_can_vote_but_not_close() -> Non
     assert result.accepted
     # Weighed from the roles they reacted with, since nothing is stored for them.
     assert repository.cast_calls == [CastVoteCall(12, None, OWNER_GUILD_ID, "approve", "👍", 2.0)]
+
+
+async def test_transient_member_failure_prevents_final_count_closure() -> None:
+    poll = poll_snapshot(messages=(VoteMessage(100, 200, 10),))
+    repository = FakeVoteRepository(poll)
+    service = VoteService(actor=WorkerActor(worker_name="test-worker"), uow_factory=lambda: VoteUnitOfWork(repository))
+    cards = Cards({100: CardReactions({"1️⃣": [1]})})
+    recounter = BallotRecounter(service, cards, Voters(), Members(frozenset({1})))
+
+    repository.due = [poll]
+    assert not await service.close_due(recount=recounter.count_cards)
+    assert repository.session is not None
+    assert repository.session.poll is not None
+    assert repository.session.status is VoteStatus.COUNTING
+    assert repository.session.poll.unreadable_cards == (100,)
+    assert cards.removed == []
 
 
 async def test_failed_final_counts_pause_for_review_and_finalize_uses_collected_ballots() -> None:
