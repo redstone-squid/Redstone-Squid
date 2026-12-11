@@ -331,9 +331,11 @@ async def test_proposal_review_shows_all_targets_and_keeps_diff_with_notice() ->
     proposal = RecalculationProposal(
         uuid4(), uuid4(), 1, 7, 123, BuildSpec(), None, None, {}, {}, now, now.add(hours=1)
     )
-    targets = tuple(range(1, 32))
+    targets = tuple(range(1, 152))
     async with stage(RecalculationProposalScreen(proposal, targets)) as ui:
-        assert ui.control("target-25").payload["options"][-1]["value"] == "31"
+        while not any("target-150" in key for key in ui.root.snapshot().handler_keys):
+            await ui.press(next(key for key in ui.root.snapshot().handler_keys if "__cursor_next." in key))
+        assert ui.control("target-150").payload["options"][-1]["value"] == "151"
         ui.assert_within_limits()
 
     reviewed = replace(proposal, build_id=31, expected_revision=4, before={"width": 2}, after={"width": 3})
@@ -343,3 +345,31 @@ async def test_proposal_review_shows_all_targets_and_keeps_diff_with_notice() ->
         assert any("Review the refreshed diff" in text for text in ui.texts())
         assert any("width: 2 → 3" in text for text in ui.texts())
         ui.control("approve")
+
+
+async def test_proposal_review_can_read_the_end_of_a_long_diff() -> None:
+    now = Instant.now()
+    proposal = RecalculationProposal(
+        uuid4(),
+        uuid4(),
+        1,
+        7,
+        123,
+        BuildSpec(),
+        31,
+        4,
+        {},
+        {"notes": "x" * 6500 + "last change"},
+        now,
+        now.add(hours=1),
+    )
+    async with stage(RecalculationProposalScreen(proposal, (31,))) as ui:
+        shown = "".join(ui.texts())
+        for _ in range(10):
+            if "last change" in shown:
+                break
+            await ui.press(next(key for key in ui.root.snapshot().handler_keys if "__cursor_next." in key))
+            shown += "".join(ui.texts())
+        assert "last change" in shown
+        assert shown.count("x") >= 6500
+        ui.assert_within_limits()

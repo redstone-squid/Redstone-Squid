@@ -57,7 +57,7 @@ class RecalculationProposalScreen(sd.Screen[None, Any, "RedstoneSquid"]):
         if self.notice:
             nodes.append(sl.status(self.notice))
         if changes:
-            nodes.append(sl.paragraph("\n".join(changes)[:3000]))
+            nodes.append(sl.paginated(*(sl.paragraph(change) for change in changes), key="changes"))
         elif proposal.build_id is not None:
             nodes.append(sl.note(tr(t"bot-submission-ui-views-no-changes-to-review-yet = No changes to review yet.")))
         if proposal.build_id is None:
