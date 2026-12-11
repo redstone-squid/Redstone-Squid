@@ -77,4 +77,5 @@ def test_traceparent_parsing_rejects_malformed_and_all_zero() -> None:
     assert _traceparent_trace_id(None) is None
     assert _traceparent_trace_id("garbage") is None
     assert _traceparent_trace_id(f"00-{'0' * 32}-00f067aa0ba902b7-01") is None
+    assert _traceparent_trace_id(f"00-{_TRACE_ID}-0000000000000000-01") is None
     assert _traceparent_trace_id(f"  {_TRACEPARENT}  ") == _TRACE_ID

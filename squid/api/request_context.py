@@ -15,7 +15,7 @@ REQUEST_ID_HEADER = "Request-Id"
 _VALID_REQUEST_ID = re.compile(r"[A-Za-z0-9._-]{8,128}")
 
 # Minimal W3C traceparent: version 00, 32-hex trace id, 16-hex span id, 2-hex flags.
-_TRACEPARENT = re.compile(r"00-([0-9a-f]{32})-[0-9a-f]{16}-[0-9a-f]{2}")
+_TRACEPARENT = re.compile(r"00-([0-9a-f]{32})-([0-9a-f]{16})-[0-9a-f]{2}")
 
 
 def _traceparent_trace_id(value: str | None) -> str | None:
@@ -23,7 +23,7 @@ def _traceparent_trace_id(value: str | None) -> str | None:
     if value is None:
         return None
     match = _TRACEPARENT.fullmatch(value.strip())
-    if match is None or match.group(1) == "0" * 32:
+    if match is None or match.group(1) == "0" * 32 or match.group(2) == "0" * 16:
         return None
     return match.group(1)
 
