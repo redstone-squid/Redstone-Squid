@@ -1,12 +1,10 @@
 """Bound request buffering before validation and idempotency fingerprinting."""
 
-import re
-from collections.abc import Callable, Sequence
+from collections.abc import Callable
 from http import HTTPStatus
 
 from litestar import Request
 from litestar.exceptions import HTTPException
-from litestar.routes import BaseRoute, HTTPRoute
 from litestar.types import ASGIApp, Receive, ReceiveMessage, Scope, Send
 
 from squid.api.errors import handle_http_error
@@ -39,7 +37,6 @@ class BoundedRequestBodyMiddleware:
         self,
         app: ASGIApp,
         *,
-        routes: Sequence[BaseRoute] | None = None,
         max_bytes: int = DEFAULT_MAX_REQUEST_BODY_BYTES,
     ) -> None:
         if max_bytes < 1:
@@ -47,12 +44,6 @@ class BoundedRequestBodyMiddleware:
             raise ValueError(msg)
         self._app = app
         self._max_bytes = max_bytes
-        self._exempt = tuple(
-            re.compile(re.sub(r"\\{[^}]+\\}", "[^/]+", re.escape(route.path_format)))
-            for route in routes or ()
-            if isinstance(route, HTTPRoute)
-            and any(getattr(handler.fn, _STREAMS_OWN_BODY, False) for handler, _ in route.route_handler_map.values())
-        )
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if not self._must_bound(scope):
@@ -70,24 +61,16 @@ class BoundedRequestBodyMiddleware:
                 message = messages[next_message]
                 next_message += 1
                 return message
-            return {"type": "http.request", "body": b"", "more_body": False}
+            return await receive()
 
         await self._app(scope, replay_receive, send)
 
     def _must_bound(self, scope: Scope) -> bool:
+        if scope["type"] != "http" or scope["method"] not in _UNSAFE_METHODS:
+            return False
         # Litestar resolves the native handler before entering route middleware.
         handler = scope.get("route_handler")
-        # Non-route ASGI scopes may omit the handler.
-        if (
-            handler is not None  # pyright: ignore[reportUnnecessaryComparison]
-            and getattr(handler.fn, _STREAMS_OWN_BODY, False)
-        ):
-            return False
-        return (
-            scope["type"] == "http"
-            and scope.get("method") in _UNSAFE_METHODS
-            and not any(pattern.fullmatch(scope.get("path", "")) for pattern in self._exempt)
-        )
+        return not getattr(getattr(handler, "fn", None), _STREAMS_OWN_BODY, False)
 
     def _declared_length_exceeds(self, scope: Scope) -> bool:
         for name, raw_value in scope.get("headers", ()):

@@ -1,11 +1,14 @@
 """Transport-level request and private-response boundaries."""
 
+from unittest.mock import AsyncMock
 from uuid import UUID
 
 from httpx import ASGITransport, AsyncClient
 from litestar import Controller, Litestar, Request, Router, get, post
 from litestar.exceptions import HTTPException
 from litestar.middleware import DefineMiddleware
+from litestar.testing import RequestFactory
+from litestar.types import Receive, Scope, Send
 
 from squid.api.private_responses import PrivateResponseHeadersMiddleware
 from squid.api.request_body import BoundedRequestBodyMiddleware, streams_own_body
@@ -53,6 +56,18 @@ async def test_chunked_body_is_bounded_without_a_content_length() -> None:
 
     assert response.status_code == 413
     assert calls == 0
+
+
+async def test_disconnect_is_visible_after_replaying_the_buffered_body() -> None:
+    body = {"type": "http.request", "body": b"data", "more_body": False}
+    disconnect = {"type": "http.disconnect"}
+    receive = AsyncMock(side_effect=[body, disconnect])
+
+    async def consumer(scope: Scope, receive: Receive, send: Send) -> None:
+        assert await receive() == body
+        assert await receive() == disconnect
+
+    await BoundedRequestBodyMiddleware(consumer)(RequestFactory().post().scope, receive, AsyncMock())
 
 
 async def test_bounded_media_upload_path_keeps_its_streaming_limit_owner() -> None:
