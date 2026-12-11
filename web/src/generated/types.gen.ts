@@ -8273,6 +8273,82 @@ export type BrowserAuthorizationCallbackErrors = {
 
 export type BrowserAuthorizationCallbackError = BrowserAuthorizationCallbackErrors[keyof BrowserAuthorizationCallbackErrors];
 
+export type BuildsStandingsData = {
+    body?: never;
+    path: {
+        build_id: number;
+    };
+    query?: {
+        release_id?: number | null;
+    };
+    url: '/v1/builds/{build_id}/standings';
+};
+
+export type BuildsStandingsErrors = {
+    /**
+     * Not Found
+     */
+    404: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+};
+
+export type BuildsStandingsError = BuildsStandingsErrors[keyof BuildsStandingsErrors];
+
+export type BuildsStandingsResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: RecordPreview;
+};
+
+export type BuildsStandingsResponse = BuildsStandingsResponses[keyof BuildsStandingsResponses];
+
+export type BuildsCompareData = {
+    body?: never;
+    path: {
+        build_id: number;
+        other_id: number;
+    };
+    query?: never;
+    url: '/v1/builds/{build_id}/compare/{other_id}';
+};
+
+export type BuildsCompareErrors = {
+    /**
+     * Not Found
+     */
+    404: ProblemDetail;
+    /**
+     * Unprocessable Entity
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+};
+
+export type BuildsCompareError = BuildsCompareErrors[keyof BuildsCompareErrors];
+
+export type BuildsCompareResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: [
+        PublicBuildSummary,
+        PublicBuildSummary
+    ];
+};
+
+export type BuildsCompareResponse = BuildsCompareResponses[keyof BuildsCompareResponses];
+
 export type BuildsExportData = {
     body?: never;
     path?: never;

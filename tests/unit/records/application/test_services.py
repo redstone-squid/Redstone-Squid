@@ -83,7 +83,7 @@ from squid.core.records.domain import (
 )
 from squid.core.records.domain.build_records import BuildRecords
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape, ScopedCategory
-from squid.core.records.domain.models import RecomputeTarget, RecordTagRole
+from squid.core.records.domain.models import RecomputeTarget, RecordRelease, RecordTagRole
 from squid.core.records.domain.regions.openings import DoorRegionResult, DoorWinningRegion
 from squid.core.records.domain.regions.widths import RegionAnalysisStatus
 from squid.core.records.errors import NoMatchingRecordCategoryError
@@ -417,6 +417,36 @@ async def test_preview_uses_publication_precedence(volume: int, day: int | None,
     assert row.current_holders[0].build_id == 1
     if day is None:
         assert any(gap.fields == ("completion",) for gap in row.missing)
+
+
+async def test_build_standings_follow_the_holder_for_each_release() -> None:
+    holder = _door(1, volume=10, opening=4, restrictions=())
+    challenger = _door(2, volume=12, opening=6, restrictions=(), version_ids=frozenset({3, 4}))
+    sources = (holder, challenger)
+    service = RecordComputationService(
+        uow_factory=lambda: RecordScope(FakeCandidates(sources), FakeRuns()),
+        compute_limiter=anyio.CapacityLimiter(1),
+        actor=TEST_WORKER.effective,
+    )
+    snapshot = RecordSnapshot(
+        rules_revision_id=1,
+        kind=BuildKind.DOOR,
+        version_ids=(None, 4),
+        sources=sources,
+        requested=(),
+        captured_at=datetime.now(UTC),
+    )
+    release = RecordRelease(4, 1, 21, 4)
+    rows = [
+        r
+        for _, r in await service.standings(snapshot, challenger, {4: release})
+        if r.criterion == RecordCriterion.SMALLEST
+    ]
+    for scope, outcome, holder_id, difference in ((None, "loses", 1, 2), (release, "holds", 2, 0)):
+        row = next(r for r in rows if r.release == scope)
+        assert row.outcome == outcome
+        assert [h.build_id for h in row.current_holders] == [holder_id]
+        assert next(d.difference for d in row.current_holders[0].deltas if d.metric == "volume") == difference
 
 
 async def test_preview_identifies_two_displaced_interior_points() -> None:

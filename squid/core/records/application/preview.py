@@ -285,6 +285,10 @@ class PreviewReader(Protocol):
         cache: CandidateCache,
     ) -> RecordPreview | PreviewInputs: ...
 
+    async def capture_build(
+        self, build_id: int, release_id: int | None, queries: BuildQueries, cache: CandidateCache
+    ) -> RecordPreview | PreviewInputs: ...
+
     async def title_ids(self, keys: Collection[TitleKey]) -> dict[TitleKey, int]: ...
 
 
@@ -327,12 +331,24 @@ class RecordPreviews:
         # Without its facts, an edit previews the reviewed revision as it stands.
         return proposed.compared_with(await self._evaluate(replace(submission, facts={})))
 
+    async def build(self, build_id: int, release_id: int | None) -> RecordPreview:
+        """Evaluate an approved build all-time or on a single Minecraft release."""
+        async with self._uow_factory() as uow:
+            inputs = await uow.record_previews.capture_build(build_id, release_id, uow.build_queries, self._candidates)
+        if isinstance(inputs, RecordPreview):
+            return inputs
+        rows = await self.engine.standings(inputs.snapshot, inputs.candidate, inputs.releases)
+        return await self._describe(inputs, rows)
+
     async def _evaluate(self, subject: StoredDraft | SubmissionDetail) -> RecordPreview:
         async with self._uow_factory() as uow:
             inputs = await uow.record_previews.capture(subject, partial(self.versions.resolve_spec), self._candidates)
         if isinstance(inputs, RecordPreview):
             return inputs
         rows = await self.engine.preview(inputs.snapshot, inputs.candidate, inputs.releases)
+        return await self._describe(inputs, rows)
+
+    async def _describe(self, inputs: PreviewInputs, rows: Sequence[tuple[TitleKey, PreviewRecord]]) -> RecordPreview:
         holder_ids = sorted({holder.build_id for _, record in rows for holder in record.current_holders})
         async with self._uow_factory() as uow:
             titles = await uow.record_previews.title_ids({key for key, _ in rows})

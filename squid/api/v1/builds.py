@@ -88,6 +88,7 @@ from squid.core.permissions.domain.catalogue import (
     BUILD_SUBMISSION_VIEW_PENDING,
     REPORT_SUBMIT,
 )
+from squid.core.records.application.preview import RecordPreview
 from squid.core.versions.domain import Edition
 
 UserWriter = CurrentCaller
@@ -311,6 +312,22 @@ async def get_build(
     build = await build_queries.get_public(build_id)
     detail = await BrowserViews(application, caller).build(build, request)
     return Response(detail, headers={"ETag": build_etag(build)})
+
+
+@get(
+    "/{build_id:int}/standings",
+    operation_id="builds_standings",
+    responses=responses(404, 422),
+    security=[ANONYMOUS, WEB, DEVICE],
+    opt=contract(cli=transport_only()),
+)
+async def build_standings(
+    build_id: FromPath[int],
+    application: Application,
+    release_id: FromQuery[Annotated[int, Meta(ge=1, le=32767)] | None] = None,
+) -> RecordPreview:
+    """Return qualifying categories, current holders and metric differences. Defaults to all-time."""
+    return await application.record_previews.build(build_id, release_id)
 
 
 @get(
@@ -691,6 +708,7 @@ router = Router(
     path="/builds",
     tags=["builds"],
     route_handlers=[
+        build_standings,
         compare_builds,
         export_builds,
         edit_build,

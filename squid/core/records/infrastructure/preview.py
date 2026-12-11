@@ -13,17 +13,19 @@ from whenever import Instant
 
 from squid.core.builds.application.edit_answers import BuildAnswers
 from squid.core.builds.application.edit_values import BuildState
-from squid.core.builds.domain import UnresolvedTags
+from squid.core.builds.application.queries import BuildQueries
+from squid.core.builds.domain import BuildCategory, UnresolvedTags
 from squid.core.builds.domain.compatibility import CompatibilityChoice
 from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.domain.tags import RESTRICTION_FIELD_BY_TYPE
+from squid.core.builds.errors import BuildNotFoundError
 from squid.core.builds.form import COMPATIBILITY_ATTESTATION_REVISION, ChoiceOption
 from squid.core.builds.history_models import BuildHistorySnapshot
 from squid.core.builds.models import Build, Door, Extender
 from squid.core.errors import JSONValue
 from squid.core.records.application.computation.snapshots import RecordSnapshot
 from squid.core.records.application.preview import CandidateCache, PreviewInputs, RecordPreview, TitleKey
-from squid.core.records.domain import RecordCriterion
+from squid.core.records.domain import BuildKind, RecordCriterion
 from squid.core.records.domain.categories import DoorShape, ExtenderShape
 from squid.core.records.domain.models import RecordRelease
 from squid.core.records.infrastructure.candidates import (
@@ -211,6 +213,44 @@ class PostgresPreviewReader:
             for release in await session.scalars(select(Version).where(Version.id.in_(ranked)))
         }
         return PreviewInputs(revision, snapshot, candidate, releases, name)
+
+    async def capture_build(
+        self, build_id: int, release_id: int | None, queries: BuildQueries, cache: CandidateCache
+    ) -> RecordPreview | PreviewInputs:
+        candidates = PostgresRecordCandidateRepository(self._active_session)
+        await candidates.begin_computation()
+        builds = await queries.get_public_summaries((build_id,))
+        if not builds:
+            raise BuildNotFoundError(build_id)
+        build = builds[0]
+        at = datetime.now(UTC)
+        releases: dict[int, RecordRelease] = {}
+        bedrock: frozenset[int] = frozenset()
+        if release_id is not None:
+            version = await self._active_session().get(Version, release_id)
+            if version is None:
+                raise InvalidVersionError
+            releases[release_id] = RecordRelease.from_version(release_id, version.release)
+            if version.edition == "Bedrock":
+                bedrock = frozenset((release_id,))
+        if build.category in (BuildCategory.DOOR, BuildCategory.EXTENDER):
+            kind = BuildKind(build.category.value.lower())
+            generation = await self._publication.input_generation(kind)
+            sources = await cache.get(kind, generation, partial(candidates.list_confirmed, kind))
+            candidate = next((source for source in sources if source.candidate.build_id == build_id), None)
+            if candidate is not None:
+                snapshot = RecordSnapshot(
+                    rules_revision_id=await self._settings.active_rules_revision_id(),
+                    kind=kind,
+                    version_ids=(release_id,),
+                    sources=sources,
+                    requested=tuple(await self._publication.list_requested_categories(kind)),
+                    captured_at=at,
+                    bedrock_version_ids=bedrock,
+                    input_generation=generation,
+                )
+                return PreviewInputs(build.revision, snapshot, candidate, releases, build.catalogue_name)
+        return RecordPreview(build.revision, at, (), (), build.catalogue_name)
 
     async def title_ids(self, keys: Collection[TitleKey]) -> dict[TitleKey, int]:
         """Find the published titles among `keys`."""
