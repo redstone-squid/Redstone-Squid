@@ -66,6 +66,37 @@ Use plain `docker compose` commands to load the file list from `.env`.
 The release deploy script appends its image configuration to that list.
 Rebuild the website separately with `docker compose up -d --build --wait web`.
 
+## Manual HTTP cutover with Caddy
+
+For local builds on the edge setup, leave the serving containers running. Allow
+memory and database connections for two API and web pairs. With the existing
+database, Redis and schema prerequisites running, stage a uniquely named pair:
+
+```sh
+bash scripts/stage-http.sh release-42
+```
+
+Pass the API container port as a second argument if you changed it. Staging
+builds the images, applies migrations and waits up to five minutes for both
+health checks and a web-to-API probe. Migrations must allow the serving release
+to keep reading and writing throughout the rollout.
+
+In the host Caddy config, replace the current API and website upstreams with
+the two addresses printed by the script. Save the previous config, then issue
+one graceful `caddy reload` using the host's config path. Check the public
+`/readyz` route and an API-backed catalogue page. To roll back, restore the
+previous config and reload while the old pair is still running.
+
+After requests to the old pair have drained, stop and remove those two containers
+by their exact names. Use a fresh release name each time. If staging fails, the
+gateway still points at the serving pair. Inspect and remove any failed candidate
+containers before retrying with the same name.
+
+Deploy the singleton bot and worker separately. This cutover covers HTTP traffic;
+the bot still reconnects during its own deployment. Use this workflow instead of
+the release poller for HTTP deployments, and keep the shared Compose project
+running across releases.
+
 ## Health and logs
 
 The API serves `/livez` and `/readyz` on port 8000 by default. The bot and worker
