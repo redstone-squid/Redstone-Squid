@@ -213,25 +213,35 @@ class BuildVersionsScreen(sd.Screen[None, Any, RedstoneSquid]):
             sl.heading(tr(t"build-versions-heading = Versions of {title}")),
             sl.paragraph(Text.join("\n", lines)),
         ]
-        if self.pending:
-            nodes.append(
-                sl.section(
-                    sl.paragraph(Text.join("\n", [_tally(result) for result in self.pending])),
-                    title=sl.heading(tr(t"build-versions-waiting = Waiting for confirmation")),
-                )
-            )
         if self.notice is not None:
             nodes.append(sl.status(self.notice))
         if self.deciding is not None:
+            selected = next((result for result in self.pending if result.version == self.deciding), None)
+            if selected is not None:
+                nodes.append(sl.paragraph(_tally(selected)))
             nodes.append(self._decision(self.deciding))
             return tuple(nodes)
-        if self.may_decide and self.pending:
+        if self.pending:
+            pages: list[_Node] = []
+            for start in range(0, len(self.pending), 25):
+                shown = self.pending[start : start + 25]
+                content: list[_Node] = [sl.paragraph(Text.join("\n", [_tally(result) for result in shown]))]
+                if self.may_decide:
+                    content.append(
+                        sl.choices(
+                            *(sl.choice(result.version, key=result.version) for result in shown),
+                            on_change=self._choose,
+                            key=f"decide-{start}",
+                            placeholder=tr(t"build-versions-choose = Confirm or reject results for a release"),
+                        )
+                    )
+                pages.append(sl.stack(*content).unbreakable())
             nodes.append(
-                sl.choices(
-                    *(sl.choice(result.version, key=result.version) for result in self.pending[:25]),
-                    on_change=self._choose,
-                    key="decide",
-                    placeholder=tr(t"build-versions-choose = Confirm or reject results for a release"),
+                sl.paginated(
+                    *pages,
+                    key="pending",
+                    title=tr(t"build-versions-waiting = Waiting for confirmation"),
+                    page_size=1,
                 )
             )
         result = sl.forms.FormSpec(
