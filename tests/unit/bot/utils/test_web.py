@@ -1,6 +1,7 @@
 """Trusted media preview policy tests."""
 
 from collections.abc import AsyncIterator
+from contextlib import nullcontext
 from typing import cast
 from unittest.mock import Mock
 
@@ -38,6 +39,20 @@ async def test_untrusted_preview_returns_empty_without_network_io() -> None:
 
     assert preview == {"title": None, "description": None, "image": None, "video": None, "site_name": None, "url": None}
     session.get.assert_not_called()
+
+
+@pytest.mark.parametrize("failure", [TimeoutError(), 503])
+async def test_failed_preview_fetch_can_be_retried(failure: TimeoutError | int) -> None:
+    session = Mock()
+    first = nullcontext(Mock(status=failure)) if isinstance(failure, int) else failure
+    session.get.side_effect = [first, nullcontext(Mock(status=200, headers={"Content-Type": "image/png"}))]
+    client = MediaPreviewClient(cast(aiohttp.ClientSession, session))
+    url = "https://i.imgur.com/example.png"
+
+    assert (await client.get(url))["image"] is None
+    assert (await client.get(url))["image"] == url
+    assert (await client.get(url))["image"] == url
+    assert session.get.call_count == 2
 
 
 class ChunkedContent:

@@ -36,8 +36,8 @@ class Preview(TypedDict):
 class MediaPreviewClient:
     """Fetch previews from allowed media HTTPS hosts without following redirects.
 
-    Cache up to `MAX_PREVIEW_CACHE_ENTRIES` URLs in access order, including empty
-    results from failed requests. Entries have no time-based expiry. The client
+    Cache up to `MAX_PREVIEW_CACHE_ENTRIES` successful responses in access order.
+    Failed requests can be retried. Entries have no time-based expiry. The client
     closes only HTTP sessions it creates itself.
     """
 
@@ -73,10 +73,12 @@ class MediaPreviewClient:
                 headers={"User-Agent": PREVIEW_USER_AGENT},
                 allow_redirects=False,
             ) as response:
+                if response.status != 200:
+                    return _empty_preview()
                 preview = await _preview_response(url, response)
         except aiohttp.ClientError, TimeoutError:
             logger.debug("Trusted media preview request failed", exc_info=True)
-            preview = _empty_preview()
+            return _empty_preview()
         self._cache[url] = preview
         self._cache.move_to_end(url)
         if len(self._cache) > MAX_PREVIEW_CACHE_ENTRIES:
@@ -179,8 +181,6 @@ def is_trusted_preview_url(url: str) -> bool:
 
 
 async def _preview_response(url: str, response: aiohttp.ClientResponse) -> Preview:
-    if response.status != 200:
-        return _empty_preview()
     content_type = response.headers.get("Content-Type", "").partition(";")[0].strip().lower()
     if not content_type:
         content_type = mimetypes.guess_type(urlsplit(url).path, strict=False)[0] or "application/octet-stream"
