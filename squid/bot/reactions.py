@@ -390,8 +390,10 @@ class ReactionRouter:
         self._supervisor = supervisor
         self._registrations: dict[int, tuple[_BoundHandler, ...]] = {}
         self._next_registration_id = 0
-        capacity = (max_pending + concurrency - 1) // concurrency
-        self._queues = tuple(asyncio.Queue[_QueuedEvent](maxsize=capacity) for _ in range(concurrency))
+        capacity, remainder = divmod(max_pending, concurrency)
+        self._queues = tuple(
+            asyncio.Queue[_QueuedEvent](maxsize=capacity + (index < remainder)) for index in range(concurrency)
+        )
         self._workers: tuple[JobHandle, ...] = ()
         self._intake_changed = asyncio.Condition()
         self._active_enqueues = 0
@@ -571,6 +573,8 @@ class ReactionRouter:
                     yield handler
 
     async def _dispatch(self, item: _QueuedEvent) -> None:
+        if not item.callbacks:
+            return
         closing = False
         async with self._intake_changed:
             if self._closing:
@@ -585,8 +589,8 @@ class ReactionRouter:
             if recovery_scope.cancelled_caught:
                 self._log_deferred_recovery(item, reason="closing_intake_timeout")
             return
-        self._ensure_workers()
         try:
+            self._ensure_workers()
             shard = item.event.payload.message_id % len(self._queues)
             queue = self._queues[shard]
             try:
@@ -603,9 +607,10 @@ class ReactionRouter:
                     add_counter("squid.reaction.recovery.timeouts")
                     self._log_deferred_recovery(item, reason="unadmitted_shutdown_timeout")
         finally:
-            async with self._intake_changed:
-                self._active_enqueues -= 1
-                self._intake_changed.notify_all()
+            with anyio.CancelScope(shield=True):
+                async with self._intake_changed:
+                    self._active_enqueues -= 1
+                    self._intake_changed.notify_all()
 
     def _mark_accepted(self, item: _QueuedEvent, queue: asyncio.Queue[_QueuedEvent], shard: int) -> None:
         """Account for an accepted item before its worker can observe it."""

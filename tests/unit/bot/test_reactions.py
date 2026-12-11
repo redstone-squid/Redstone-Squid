@@ -383,12 +383,11 @@ async def test_shutdown_aborts_blocked_intake_and_reports_accepted_work(
     assert timeout.__dict__["squid.reaction.accepted_pending"] == 2
 
 
-async def test_an_event_without_lookup_consumers_performs_no_discord_io() -> None:
+async def test_an_unmatched_event_needs_no_workers_or_discord_io() -> None:
     harness = make_reaction_bot(message=cast(discord.Message, object()))
-    async with BackgroundTaskSupervisor().running() as supervisor:
-        router = ReactionRouter(harness.bot, supervisor)
-        await router.dispatch_add(make_reaction_payload())
-        await router.close()
+    router = ReactionRouter(harness.bot, BackgroundTaskSupervisor())
+    await router.dispatch_add(make_reaction_payload())
+    await router.close()
 
     harness.get_or_fetch_message.assert_not_awaited()
 
@@ -435,7 +434,8 @@ async def test_cancelling_a_blocked_enqueue_does_not_admit_it_later() -> None:
         assert cancelled.cancelled_caught
 
         release.set()
-        await router.close()
+        with anyio.fail_after(1):
+            await router.close()
 
     assert calls == [1, 2]
 
