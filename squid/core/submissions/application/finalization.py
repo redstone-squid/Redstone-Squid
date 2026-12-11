@@ -71,6 +71,13 @@ class FinalizationLease:
     claim_token: UUID
     requested_by_account_id: int | None = None
 
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ClaimedFinalizationJob(FinalizationLease):
+    """A leased attempt with verified input ready for the executor."""
+
+    payload: NormalizedSubmission
+
     def __post_init__(self) -> None:
         if self.job_id.int == 0 or self.claim_token.int == 0 or self.attempts < 1:
             msg = tr(
@@ -78,13 +85,6 @@ class FinalizationLease:
                 t"= claimed submission finalization metadata is invalid"
             )
             raise DataIntegrityError(msg)
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class ClaimedFinalizationJob(FinalizationLease):
-    """A leased attempt with verified input ready for the executor."""
-
-    payload: NormalizedSubmission
 
 
 @dataclass(frozen=True, slots=True)

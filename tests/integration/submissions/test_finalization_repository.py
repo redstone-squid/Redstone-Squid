@@ -182,7 +182,7 @@ async def test_enqueue_claim_fence_and_completion_are_atomic(
     assert receipt.build_id == 41
 
 
-@pytest.mark.parametrize("damage", ["job_digest", "input_digest", "missing_input", "schema"])
+@pytest.mark.parametrize("damage", ["job_digest", "input_digest", "missing_input", "schema", "nil_job_id"])
 async def test_worker_dead_letters_damaged_input_and_processes_next_draft(
     damage: str,
     stored_draft: StoredDraft,
@@ -228,10 +228,24 @@ async def test_worker_dead_letters_damaged_input_and_processes_next_draft(
                 .where(SubmissionFinalizationInput.job_id == bad_job.id)
                 .values(payload_sha256="0" * 64)
             )
-        elif damage == "missing_input":
+        elif damage in {"nil_job_id", "missing_input"}:
             await session.execute(
                 delete(SubmissionFinalizationInput).where(SubmissionFinalizationInput.job_id == bad_job.id)
             )
+            if damage == "nil_job_id":
+                bad_job.id = UUID(int=0)
+                await session.flush()
+                assert bad_job.payload is not None
+                assert bad_job.payload_sha256 is not None
+                session.add(
+                    SubmissionFinalizationInput(
+                        job_id=bad_job.id,
+                        payload=bad_job.payload,
+                        payload_sha256=bad_job.payload_sha256,
+                        created_at=NOW,
+                    )
+                )
+                await session.flush()
         else:
             malformed: dict[str, object] = {"payload_schema": -1}
             bad_job.payload = malformed
