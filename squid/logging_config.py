@@ -148,6 +148,7 @@ def build_logging_config(
     if use_queue:
         handlers["queue"] = {
             "class": "logging.handlers.QueueHandler",
+            "level": level,
             "handlers": output_handlers,
         }
         base_handlers = ["queue"]

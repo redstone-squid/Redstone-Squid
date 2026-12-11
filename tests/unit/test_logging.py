@@ -93,6 +93,7 @@ class TestBuildLoggingConfig:
         assert isinstance(loggers, dict)
         assert isinstance(root, dict)
         assert handlers["queue"]["handlers"] == ["console", "file"]
+        assert handlers["queue"]["level"] == logging.INFO
         assert root["handlers"] == ["queue"]
         assert loggers["squid"]["handlers"] == ["queue"]
         assert loggers["discord"]["handlers"] == ["queue"]
