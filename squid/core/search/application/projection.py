@@ -10,6 +10,7 @@ import time
 from typing import Protocol
 
 from squid.core.actors import Actor
+from squid.core.errors import ConfigurationError
 from squid.core.unit_of_work import UnitOfWork, UnitOfWorkFactory
 
 
@@ -34,7 +35,7 @@ async def refresh_search_index(
     actor.require_worker()
     if limit < 1:
         msg = "Search projection batch size must be positive."
-        raise ValueError(msg)
+        raise ConfigurationError(msg)
     deadline = time.monotonic() + budget_seconds
     succeeded = failed = 0
     while True:
