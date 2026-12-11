@@ -151,13 +151,16 @@ class BuildLockService:
         if not blocking:
             return await self._try_acquire(build_id)
         delay = 0.01
-        started_at = time.monotonic()
+        deadline = time.monotonic() + timeout if timeout >= 0 else None
         while True:
             if await self._try_acquire(build_id):
                 return True
-            if timeout >= 0 and time.monotonic() - started_at >= timeout:
-                return False
-            await anyio.sleep(delay)
+            if deadline is None:
+                await anyio.sleep(delay)
+            else:
+                await anyio.sleep(min(delay, max(0, deadline - time.monotonic())))
+                if time.monotonic() >= deadline:
+                    return False
             delay = min(delay * 1.5, 0.5)
 
     async def _try_acquire(self, build_id: int) -> bool:

@@ -1,11 +1,12 @@
 """Process-local build lease ownership tests."""
 
 import contextvars
+from unittest.mock import AsyncMock, Mock
 from uuid import UUID
 
 import pytest
 
-from squid.core.builds.application.locks import BuildLockTracker
+from squid.core.builds.application.locks import BuildLockService, BuildLockTracker
 from squid.core.errors import InvalidStateError
 
 TOKEN = UUID("12345678-1234-5678-1234-567812345678")
@@ -58,3 +59,12 @@ def test_reclaiming_a_persisted_lock_invalidates_inherited_local_authority() -> 
 
     assert not tracker.is_held_locally(42)
     assert not inherited.run(tracker.try_reenter, 42)
+
+
+async def test_acquire_does_not_retry_after_its_deadline(monkeypatch: pytest.MonkeyPatch) -> None:
+    service = BuildLockService(uow_factory=Mock(), tracker=BuildLockTracker())
+    attempt = AsyncMock(side_effect=[False, True])
+    monkeypatch.setattr(service, "_try_acquire", attempt)
+
+    assert not await service.acquire(42, timeout=0.001)
+    attempt.assert_awaited_once_with(42)
