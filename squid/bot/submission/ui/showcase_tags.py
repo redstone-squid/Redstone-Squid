@@ -71,14 +71,13 @@ class ShowcaseTagEditor(sl.Component[ComponentsV2Target, sd.Request]):
         tags = read_answer(self.workspace.answers.get(self.field.id))
         options = self.options
         valued = [tag for tag in tags if (option := options.get(tag.key)) is not None and option.value_type]
-        plain = [tag for tag in tags if tag not in valued]
+        valued_keys = {tag.key for tag in valued}
+        plain = [tag for tag in tags if tag.key not in valued_keys]
         lines = [*((tags_text(plain, options),) if plain else ()), *(tags_text((tag,), options) for tag in valued)]
         nodes: list[sd.ScreenNode] = [sl.paragraph(Text.join("\n", lines)).truncate()]
         if valued:
-            # One menu, rather than a paged list of buttons, keeps the message a fixed size beside the
-            # paged picker. It holds 25 options, so tags that still need a value come first.
-            shown = sorted(valued, key=lambda tag: tag.value is not None)[:_MAX_SELECT_OPTIONS]
-            nodes.append(
+            valued.sort(key=lambda tag: tag.value is not None)
+            menus = [
                 sl.choices(
                     *(
                         sl.choice(
@@ -88,13 +87,15 @@ class ShowcaseTagEditor(sl.Component[ComponentsV2Target, sd.Request]):
                             if tag.value is None
                             else tag.value[:100],
                         )
-                        for tag in shown
+                        for tag in valued[start : start + _MAX_SELECT_OPTIONS]
                     ),
                     on_change=self._open_value_form,
-                    key=f"values_{self.field.id}",
+                    key=f"values_{self.field.id}_{start}",
                     placeholder=tr(t"showcase-tags-set-value = Set a tag's value…"),
-                )
-            )
+                ).unbreakable()
+                for start in range(0, len(valued), _MAX_SELECT_OPTIONS)
+            ]
+            nodes.append(sl.paginated(*menus, key=f"tag-values-{self.field.id}", page_size=1))
         return tuple(nodes)
 
     async def _open_value_form(self, event: sl.ChoiceEvent) -> None:

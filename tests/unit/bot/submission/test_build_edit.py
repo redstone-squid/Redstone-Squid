@@ -584,3 +584,9 @@ async def test_many_valued_showcase_tags_render_within_discord_limits() -> None:
     )
     assert [option.label for option in menu.options] == ["Tag 25", *(f"Tag {index}" for index in range(24))]
     assert menu.options[1].description == "x" * 100
+
+    async with stage(_showcase_editor(screen, options)) as ui:
+        await ui.press(
+            next(key for key in ui.root.snapshot().handler_keys if "__cursor_next." in key and "tag-values" in key)
+        )
+        assert ui.control("values_showcase_tags_25").payload["options"][0]["value"] == "tag_24"
