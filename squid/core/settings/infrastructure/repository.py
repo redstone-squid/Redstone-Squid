@@ -1,8 +1,9 @@
 """SQLAlchemy server settings repository."""
 
 from collections.abc import Callable, Collection, Iterable, Sequence
+from itertools import batched
 
-from sqlalchemy import delete, select, text, update
+from sqlalchemy import ARRAY, BigInteger, any_, delete, literal, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload, selectinload
@@ -37,13 +38,16 @@ async def ensure_server_settings(session: AsyncSession, server_ids: Iterable[int
     ids = sorted({server_id for server_id in server_ids if server_id is not None})
     if not ids:
         return ()
-    inserted = await session.scalars(
-        insert(ServerSetting)
-        .values([{"server_id": server_id} for server_id in ids])
-        .on_conflict_do_nothing(index_elements=[ServerSetting.server_id])
-        .returning(ServerSetting.server_id)
-    )
-    return inserted.all()
+    created: list[int] = []
+    for batch in batched(ids, 1000, strict=False):
+        inserted = await session.scalars(
+            insert(ServerSetting)
+            .values([{"server_id": server_id} for server_id in batch])
+            .on_conflict_do_nothing(index_elements=[ServerSetting.server_id])
+            .returning(ServerSetting.server_id)
+        )
+        created.extend(inserted)
+    return created
 
 
 class PostgresSettingsRepository:
@@ -179,7 +183,7 @@ class PostgresSettingsRepository:
         session = self._active_session()
         ids = list(present_server_ids)
         created = set(await ensure_server_settings(session, ids))
-        present = ServerSetting.server_id.in_(ids)
+        present = ServerSetting.server_id == any_(literal(ids, type_=ARRAY(BigInteger)))
         flipped = (
             await session.execute(
                 update(ServerSetting)

@@ -111,6 +111,17 @@ async def test_sync_presence_creates_missing_guilds_and_marks_absent_ones(
     assert await service(actor=AnonymousActor()).sync_presence([123, 456, 789]) == ([123], [])
 
 
+async def test_large_guild_sync_returns_only_changed_memberships(service: partial[SettingsService]) -> None:
+    settings = service(actor=AnonymousActor())
+    await settings.guild_joined(1)
+    await settings.guild_joined(33_001)
+
+    joined, left = await settings.sync_presence(range(33_000, 0, -1))
+
+    assert joined == list(range(2, 33_001))
+    assert left == [33_001]
+
+
 async def test_ensure_server_settings_creates_only_missing_rows(
     service: partial[SettingsService],
     async_session_factory: async_sessionmaker[AsyncSession],
