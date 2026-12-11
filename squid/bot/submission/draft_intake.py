@@ -186,12 +186,15 @@ async def _download_retained_file(application: BotApplication, draft_id: UUID, s
         with anyio.fail_after(60):
             async with aiohttp.ClientSession() as client, client.get(source.url, allow_redirects=False) as response:
                 response.raise_for_status()
+                if response.status != 200:
+                    message = "Discord did not return the complete attachment."
+                    raise ValidationError(message)
                 size = 0
-                with path.open("wb") as output:
+                async with await anyio.open_file(path, "wb") as output:
                     async for chunk in response.content.iter_chunked(65536):
                         size += len(chunk)
                         if size > max_bytes:
                             message = "Downloaded source exceeds the intake limit."
                             raise ValidationError(message)
-                        output.write(chunk)
+                        await output.write(chunk)
         await application.submission_intake.register_file(draft_id, source.id, path, source.content_type)

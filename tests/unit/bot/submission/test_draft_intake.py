@@ -121,6 +121,7 @@ async def test_download_uses_limit_for_file_type(filename: str) -> None:
 @dataclass(frozen=True)
 class CDNResponse:
     chunks: tuple[bytes, ...]
+    status: int = 200
 
     def raise_for_status(self) -> None:
         pass
@@ -135,8 +136,8 @@ class CDNResponse:
 
 
 @asynccontextmanager
-async def cdn_response(*chunks: bytes) -> AsyncIterator[CDNResponse]:
-    yield CDNResponse(chunks)
+async def cdn_response(*chunks: bytes, status: int = 200) -> AsyncIterator[CDNResponse]:
+    yield CDNResponse(chunks, status)
 
 
 @pytest.mark.parametrize("status", [IntakeStatus.READY, IntakeStatus.DISCARDED])
@@ -165,6 +166,18 @@ async def test_retained_download_enforces_configured_limit(declared_size: int) -
             await receive_retained_file(bot_application(submission_intake=intake), uuid4(), source.id)
         get.events.assert_times(int(declared_size <= 8))
 
+    assert intake.files[source.id].status is IntakeStatus.FAILED
+    assert intake.registered == []
+
+
+@pytest.mark.parametrize("status", [206, 302])
+async def test_retry_rejects_partial_or_redirected_downloads(status: int) -> None:
+    intake = Intake()
+    source = SubmissionSourceFile(uuid4(), "clip.mp4", "video/mp4", "https://cdn.discordapp.com/clip.mp4", 4)
+    intake.files[source.id] = SuppliedAttachment(source.id, source.filename, "video", IntakeStatus.PENDING, source)
+    get = wrapture.binding(aiohttp.ClientSession, "get").on_call.returns(cdn_response(b"data", status=status))
+    with wrapture.timeline(get), pytest.raises(ValidationError, match="complete attachment"):
+        await receive_retained_file(bot_application(submission_intake=intake), uuid4(), source.id)
     assert intake.files[source.id].status is IntakeStatus.FAILED
     assert intake.registered == []
 
