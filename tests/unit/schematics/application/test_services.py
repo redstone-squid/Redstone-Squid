@@ -394,13 +394,19 @@ async def test_attach_records_the_analysis_against_the_build() -> None:
     assert analysis.fingerprints.shape == "shape-hash"
 
 
-async def test_duplicate_detection_reports_a_byte_identical_file_without_comparing() -> None:
-    schematics, analyzer, _ = service()
+async def test_duplicate_detection_reports_a_byte_identical_file_without_comparing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    schematics, analyzer, store = service()
     request = IngestRequest(data=litematic_bytes(), filename="door.litematic")
     await schematics(actor=WorkerActor(worker_name="test-worker")).attach(7, request)
 
     duplicate = await schematics(actor=WorkerActor(worker_name="test-worker")).ingest(request)
+    get_file = AsyncMock(wraps=store.get_file)
+    monkeypatch.setattr(store, "get_file", get_file)
     matches = await schematics(actor=WorkerActor(worker_name="test-worker")).find_duplicates(duplicate)
+
+    get_file.assert_not_awaited()
 
     assert [(match.build_id, match.tier) for match in matches] == [(7, "identical")]
     assert analyzer.compare_calls == []

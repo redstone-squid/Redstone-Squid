@@ -391,6 +391,8 @@ class SchematicService:
             for stored in (*structural_matches, *metric_matches)
             if stored.build_id not in found and stored.file_sha256 != ingested.sha256
         }
+        if not fuzzy_by_schematic:
+            return _rank_duplicates(found.values(), self._duplicate_result_limit)
         fuzzy = sorted(fuzzy_by_schematic.values(), key=lambda stored: _metric_distance(analysis, stored))
 
         left = await self._store.get_file(ingested.sha256)
