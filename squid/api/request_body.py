@@ -29,7 +29,7 @@ class BoundedRequestBodyMiddleware:
     """Buffer mutation request bodies up to a limit, rejecting larger bodies with 413.
 
     Content-Length can reject a request early, but streamed bytes are counted too.
-    Accepted ASGI messages are replayed to downstream consumers. Paths marked by
+    Accepted chunks are replayed as one request body. Paths marked by
     `streams_own_body` bypass buffering and must enforce their own limits.
     """
 
@@ -49,17 +49,14 @@ class BoundedRequestBodyMiddleware:
         if not self._must_bound(scope):
             await self._app(scope, receive, send)
             return
-        if self._declared_length_exceeds(scope) or (messages := await self._read_bounded(receive)) is None:
+        if self._declared_length_exceeds(scope) or (buffered := await self._read_bounded(receive)) is None:
             await self._reject(scope, receive, send)
             return
 
-        next_message = 0
-
         async def replay_receive() -> ReceiveMessage:
-            nonlocal next_message
-            if next_message < len(messages):
-                message = messages[next_message]
-                next_message += 1
+            nonlocal buffered
+            if buffered is not None:
+                message, buffered = buffered, None
                 return message
             return await receive()
 
@@ -83,21 +80,20 @@ class BoundedRequestBodyMiddleware:
                 continue
         return False
 
-    async def _read_bounded(self, receive: Receive) -> list[ReceiveMessage] | None:
-        messages: list[ReceiveMessage] = []
-        received = 0
+    async def _read_bounded(self, receive: Receive) -> ReceiveMessage | None:
+        body = bytearray()
         while True:
             message = await receive()
-            messages.append(message)
             if message["type"] == "http.disconnect":
-                return messages
+                return message
             if message["type"] != "http.request":
                 continue
-            received += len(message.get("body", b""))
-            if received > self._max_bytes:
+            chunk = message.get("body", b"")
+            if len(body) + len(chunk) > self._max_bytes:
                 return None
+            body.extend(chunk)
             if not message.get("more_body", False):
-                return messages
+                return {"type": "http.request", "body": bytes(body), "more_body": False}
 
     async def _reject(self, scope: Scope, receive: Receive, send: Send) -> None:
         error = HTTPException(

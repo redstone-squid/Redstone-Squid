@@ -61,7 +61,14 @@ async def test_chunked_body_is_bounded_without_a_content_length() -> None:
 async def test_disconnect_is_visible_after_replaying_the_buffered_body() -> None:
     body = {"type": "http.request", "body": b"data", "more_body": False}
     disconnect = {"type": "http.disconnect"}
-    receive = AsyncMock(side_effect=[body, disconnect])
+    receive = AsyncMock(
+        side_effect=[
+            {"type": "http.request", "body": b"da", "more_body": True},
+            {"type": "http.request", "body": b"", "more_body": True},
+            {"type": "http.request", "body": b"ta"},
+            disconnect,
+        ]
+    )
 
     async def consumer(scope: Scope, receive: Receive, send: Send) -> None:
         assert await receive() == body
