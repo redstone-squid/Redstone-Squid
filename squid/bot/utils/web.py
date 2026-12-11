@@ -87,7 +87,7 @@ class MediaPreviewClient:
         """Close the reusable HTTP session when this client owns it."""
         if self._owns_session and self._session is not None:
             await self._session.close()
-        self._session = None
+            self._session = None
 
 
 async def extract_video_preview(video_data: bytes, *, timeout_seconds: float = 10) -> io.BytesIO:
@@ -204,12 +204,12 @@ async def _preview_response(url: str, response: aiohttp.ClientResponse) -> Previ
         payload.extend(chunk)
         if len(payload) > MAX_PREVIEW_PAGE_BYTES:
             return _empty_preview()
-    return _parse_page(url, payload.decode(response.charset or "utf-8", errors="replace"))
+    return await anyio.to_thread.run_sync(_parse_page, url, bytes(payload), response.charset)
 
 
-def _parse_page(url: str, page_text: str) -> Preview:
+def _parse_page(url: str, payload: bytes, charset: str | None) -> Preview:
     preview = _empty_preview()
-    soup = bs4.BeautifulSoup(page_text, "html.parser")
+    soup = bs4.BeautifulSoup(payload, "html.parser", from_encoding=charset or "utf-8")
 
     def meta_content(property_name: str, attribute_type: str = "property") -> str | None:
         tag = soup.find("meta", attrs={attribute_type: property_name})

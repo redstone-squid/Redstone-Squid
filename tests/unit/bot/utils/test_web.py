@@ -55,12 +55,13 @@ def test_preview_policy_accepts_imgur_https_origins(host: str) -> None:
     assert is_trusted_preview_url(f"https://{host}/example")
 
 
-async def test_imgur_preview_reads_metadata_after_the_first_network_chunk() -> None:
+@pytest.mark.parametrize("charset", ["utf-8", "unknown-encoding"])
+async def test_imgur_preview_reads_metadata_after_the_first_network_chunk(charset: str) -> None:
     response = Mock(
         status=200,
         headers={"Content-Type": "text/html"},
         content_length=None,
-        charset="utf-8",
+        charset=charset,
         content=ChunkedContent(
             (
                 b"<html><head>",
