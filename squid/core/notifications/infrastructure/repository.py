@@ -461,6 +461,13 @@ class PostgresNotificationRepository:
         )
         return await session.scalar(statement) or 0
 
+    async def dismiss(self, account_id: int, notification_id: int, *, visibility: InboxVisibility) -> None:
+        await self._active_session().execute(
+            update(InboxNotification)
+            .where(InboxNotification.id == notification_id, *inbox_predicates(account_id, visibility))
+            .values(web_visible=False, revision=InboxNotification.revision + 1)
+        )
+
     async def unread_ids(
         self, account_id: int, *, visibility: InboxVisibility, through_id: int | None
     ) -> Sequence[int]:

@@ -304,6 +304,22 @@ async def mark_all_read(
     return Response(content=None, status_code=status.HTTP_204_NO_CONTENT)
 
 
+@delete(
+    "/inbox/{notification_id:int}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses=responses(401, 403, 503),
+    operation_id="notification_inbox_dismiss",
+    security=[WEB_WRITE],
+    opt=contract(cli=browser_only()),
+    guards=[requires(ACCOUNT_SELF_READ)],
+)
+async def dismiss(notification_id: FromPath[int], notifications: Notifications, caller: UserCaller) -> Response[None]:
+    """Dismiss a notification from the caller's inbox. An absent item also returns 204."""
+    _account_id(caller)
+    await notifications.dismiss(notification_id)
+    return Response(content=None, status_code=status.HTTP_204_NO_CONTENT)
+
+
 @post(
     "/inbox/{notification_id:int}/read",
     status_code=status.HTTP_204_NO_CONTENT,
@@ -401,6 +417,7 @@ router = Router(
         create_subscription,
         delete_subscription,
         list_inbox,
+        dismiss,
         mark_all_read,
         mark_read,
         mark_unread,

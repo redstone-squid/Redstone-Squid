@@ -11726,6 +11726,49 @@ export type NotificationInboxListResponses = {
 
 export type NotificationInboxListResponse = NotificationInboxListResponses[keyof NotificationInboxListResponses];
 
+export type NotificationInboxDismissData = {
+    body?: never;
+    path: {
+        notification_id: number;
+    };
+    query?: never;
+    url: '/v1/accounts/me/notifications/inbox/{notification_id}';
+};
+
+export type NotificationInboxDismissErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetail;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetail;
+    /**
+     * Unprocessable Entity
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type NotificationInboxDismissError = NotificationInboxDismissErrors[keyof NotificationInboxDismissErrors];
+
+export type NotificationInboxDismissResponses = {
+    /**
+     * Request fulfilled, nothing follows
+     */
+    204: null;
+};
+
+export type NotificationInboxDismissResponse = NotificationInboxDismissResponses[keyof NotificationInboxDismissResponses];
+
 export type NotificationInboxMarkAllReadData = {
     body?: never;
     headers?: {

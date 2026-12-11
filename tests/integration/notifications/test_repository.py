@@ -842,3 +842,25 @@ async def test_expired_claim_does_not_consume_a_failure_attempt(
         assert row is not None
         assert row.attempts == 1
         assert row.dead_at is not None
+
+
+async def test_dismiss_hides_only_the_recipients_item_and_preserves_delivery(
+    repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork],
+    async_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    delivery_id = await _seed_delivery(async_session_factory)
+    visibility = InboxVisibility(include_staff=False)
+    async with async_session_factory() as session:
+        row = (await session.scalars(select(InboxNotification))).one()
+        owner, item = row.account_id, row.id
+
+    async with repository() as uow:
+        inbox = uow.notifications
+        await inbox.dismiss(owner + 1, item, visibility=visibility)
+        assert await inbox.count_inbox(owner, visibility=visibility, unread_only=True) == 1
+        await inbox.dismiss(owner, item, visibility=visibility)
+        await inbox.dismiss(owner, item, visibility=visibility)
+        assert await inbox.count_inbox(owner, visibility=visibility) == 0
+        assert await inbox.count_inbox(owner, visibility=visibility, unread_only=True) == 0
+        (delivery,) = await inbox.claim_deliveries(limit=1)
+        assert delivery.id == delivery_id

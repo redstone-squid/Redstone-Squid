@@ -148,6 +148,8 @@ class NotificationRepository(Protocol):
 
     async def count_inbox(self, account_id: int, *, visibility: InboxVisibility, unread_only: bool = False) -> int: ...
 
+    async def dismiss(self, account_id: int, notification_id: int, *, visibility: InboxVisibility) -> None: ...
+
     async def unread_ids(
         self, account_id: int, *, visibility: InboxVisibility, through_id: int | None
     ) -> Sequence[int]: ...
@@ -289,6 +291,14 @@ class NotificationService:
             for row in page.items
         )
         return Inbox(Page(entries, page.total, page.next, page.prev), unread)
+
+    async def dismiss(self, notification_id: int) -> None:
+        """Hide one item from the actor's inbox, preserving its DM delivery."""
+        account_id = await self._reader_account()
+        visibility = await self._inbox_visibility()
+        async with self._uow_factory() as uow:
+            await uow.notifications.dismiss(account_id, notification_id, visibility=visibility)
+            await uow.commit()
 
     async def unread_ids(self, *, through_id: int | None = None) -> Sequence[int]:
         """List visible unread items, leaving out those newer than `through_id`."""
