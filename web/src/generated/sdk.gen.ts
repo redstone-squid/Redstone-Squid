@@ -4356,10 +4356,7 @@ export const submissionSuppliedFileDiscard = <ThrowOnError extends boolean = fal
 /**
  * UploadFile
  *
- * Register a supplied file, then discard the requirement it replaces if requested.
- *
- * Use a new source_id when replacing a file. The previous requirement is kept
- * until the new upload has been registered successfully.
+ * Upload a source or atomically replace an existing supplied file.
  */
 export const submissionSuppliedFileUpload = <ThrowOnError extends boolean = false>(options: Options<SubmissionSuppliedFileUploadData, ThrowOnError>): RequestResult<SubmissionSuppliedFileUploadResponses, SubmissionSuppliedFileUploadErrors, ThrowOnError> => (options.client ?? client).put<SubmissionSuppliedFileUploadResponses, SubmissionSuppliedFileUploadErrors, ThrowOnError>({
     bodySerializer: null,
