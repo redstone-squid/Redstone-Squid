@@ -16,7 +16,7 @@ from squid.core.accounts.domain import PRIVACY_NOTICE_VERSION, IdentityProvider
 from squid.core.accounts.models import Account, AccountIdentity, AccountProfile
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import Build
-from squid.core.errors import DataIntegrityError
+from squid.core.errors import DataIntegrityError, JSONValue
 from squid.core.messages.models import Message
 from squid.core.pagination import FIRST_PAGE
 from squid.core.persistence.alembic_entities import current_entities
@@ -1067,12 +1067,13 @@ async def test_review_listing_pages_build_votes_in_creation_order_without_other_
         )
 
     older, closed, newer = await build_vote(), await build_vote(), await build_vote()
+    patch: dict[str, JSONValue] = {"description": "changed"}
     async with async_session_factory.begin() as session:
         await session.execute(update(VoteSession).where(VoteSession.id == newer).values(kind=VoteKind.BUILD_EDIT))
         await session.execute(
             update(BuildVoteSession)
             .where(BuildVoteSession.vote_session_id == newer)
-            .values(proposal_revision=1, proposal_patch={"description": "changed"})
+            .values(proposal_revision=1, proposal_patch=patch)
         )
         await attach_vote_message(session, message_id=10_000 + newer, vote_session_id=newer)
     deny = DEFAULT_VOTE_MENU.option("deny")
