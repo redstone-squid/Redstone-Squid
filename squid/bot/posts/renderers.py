@@ -1,12 +1,11 @@
 """Renderers deciding what each kind of resource shows in Discord."""
 
 from collections.abc import Sequence
-from typing import TYPE_CHECKING, cast, final, override
+from typing import TYPE_CHECKING, final, override
 
 import discord
 
 import squid_ui as sl
-from squid.bot._types import GuildMessageable
 from squid.bot.posts.renderer import DesiredPost, PostRenderer
 from squid.bot.submission.build_card import render_build_card
 from squid.bot.ui import render_payload, tr
@@ -74,17 +73,10 @@ class BuildCardRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
             overflow="menu",
         )
         payload = render_payload([card, actions])
-        configured = await application.settings.get_many((guild.id for guild in self.bot.guilds), "Builds")
-        channels = (self.bot.get_channel(channel_id) for channel_id in configured.values() if channel_id is not None)
+        channels = await application.settings.publication_channels((guild.id for guild in self.bot.guilds), "Builds")
         return [
-            DesiredPost(
-                channel_id=channel.id,
-                guild_id=cast(GuildMessageable, channel).guild.id,
-                surface="build_card",
-                payload=payload,
-            )
-            for channel in channels
-            if channel is not None
+            DesiredPost(channel_id=channel_id, guild_id=guild_id, surface="build_card", payload=payload)
+            for channel_id, guild_id in channels.items()
         ]
 
     @override

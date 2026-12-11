@@ -4,12 +4,10 @@ The post reconciler and vote renderer own subsequent publication and updates.
 """
 
 import logging
-from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
 import discord
 
-from squid.bot._types import GuildMessageable
 from squid.core.actors import ActingContext
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import Build
@@ -21,27 +19,18 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
-async def configured_vote_channels(bot: squid.bot.app.RedstoneSquid) -> list[GuildMessageable]:
-    """Every vote channel the bot can currently see, one per guild that set one."""
-    configured = await bot.current_application().settings.get_many((guild.id for guild in bot.guilds), "Vote")
-    resolved = (bot.get_channel(channel_id) for channel_id in configured.values() if channel_id is not None)
-    return list({channel.id: channel for channel in resolved if isinstance(channel, GuildMessageable)}.values())
-
-
 async def ensure_build_review(
     bot: squid.bot.app.RedstoneSquid,
     build: Build,
-    channels: Sequence[GuildMessageable],
 ) -> int | None:
     """Create or resume a pending build's review session and request card publication.
 
     A persisted build and submitter account are required. Session creation is
     serialized by build; repeating the call reuses its initial review session.
-    The supplied channels determine option presets, while the renderer determines
-    publication destinations from current settings.
+    Configured destination guilds determine the shared option presets.
 
     Returns:
-        The session ID, or None when the supplied channel list is empty.
+        The session ID, or None when no guild has a vote channel configured.
     """
     # ORM identity columns may still be None before flush.
     if build.id is None or build.submitter_account_id is None:  # pyright: ignore[reportUnnecessaryComparison]
@@ -50,8 +39,9 @@ async def ensure_build_review(
     if build.submission_status != BuildStatus.PENDING:
         msg = "The build must be pending to post it."
         raise ValueError(msg)
-    unique_channels = tuple({channel.id: channel for channel in channels}.values())
-    if not unique_channels:
+    application = bot.current_application()
+    channels = await application.settings.publication_channels((guild.id for guild in bot.guilds), "Vote")
+    if not channels:
         # Options come from destination guilds, so no channels means no session.
         # The build is already committed: raising for this setup gap would report a
         # successful submission as failed and keep its event delivery retrying.
@@ -62,10 +52,7 @@ async def ensure_build_review(
         )
         return None
 
-    application = bot.current_application()
-    presets = await application.votes.emoji_presets(
-        tuple(sorted({channel.guild.id for channel in unique_channels})), VoteKind.BUILD
-    )
+    presets = await application.votes.emoji_presets(tuple(sorted(set(channels.values()))), VoteKind.BUILD)
     menu = VoteMenu.shared([preset.menu for preset in presets.values()])
 
     settings = await application.settings.get_runtime()

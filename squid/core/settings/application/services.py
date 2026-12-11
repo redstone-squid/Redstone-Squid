@@ -197,6 +197,11 @@ class SettingsService:
             rows = await uow.settings.get_many(server_ids)
             return {row.server_id: cast(int | None, getattr(row, CHANNEL_FIELDS[setting])) for row in rows}
 
+    async def publication_channels(self, server_ids: Iterable[int], setting: Setting) -> dict[int, int]:
+        """Map configured channel IDs to guild IDs, including channels absent from a gateway cache."""
+        configured = await self.get_many(server_ids, setting)
+        return {channel: guild for guild, channel in configured.items() if channel is not None}
+
     async def get(self, server_id: int, setting: Setting) -> int | None:
         """Return a channel ID, or None if the setting or server is missing."""
         async with self._uow_factory() as uow:

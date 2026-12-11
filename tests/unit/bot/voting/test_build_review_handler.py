@@ -51,13 +51,9 @@ class BuildQueryRecorder(BuildQueryService):
 def review_calls(monkeypatch: pytest.MonkeyPatch) -> list[Build]:
     calls: list[Build] = []
 
-    async def channels(bot: object) -> tuple[()]:
-        return ()
-
-    async def review(bot: object, build: Build, channels: object) -> None:
+    async def review(bot: object, build: Build) -> None:
         calls.append(build)
 
-    monkeypatch.setattr("squid.bot.voting.event_handlers.configured_vote_channels", channels)
     monkeypatch.setattr("squid.bot.voting.event_handlers.ensure_build_review", review)
     return calls
 

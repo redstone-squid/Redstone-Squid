@@ -11,7 +11,6 @@ from squid.bot.catalogue.build_label import build_label
 from squid.bot.posts.renderer import DesiredPost, PostRenderer
 from squid.bot.submission.build_card import render_build_card
 from squid.bot.voting.rendering import render_build_edit, render_build_review, render_delete_log, render_generic_poll
-from squid.bot.voting.sessions import configured_vote_channels
 from squid.core.accounts.domain import IdentityProvider
 from squid.core.concurrency import DISCORD_FANOUT_LIMIT, TaskFailure, settle_all
 from squid.core.i18n import tr
@@ -96,7 +95,11 @@ class VoteSessionRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
         if snapshot.status == "open":
             # Fill guilds that have a vote channel but no card yet, which is what makes
             # a retried or partially delivered submission complete itself.
-            channels.update({channel.id: channel.guild.id for channel in await configured_vote_channels(self.bot)})
+            channels.update(
+                await self.bot.current_application().settings.publication_channels(
+                    (guild.id for guild in self.bot.guilds), "Vote"
+                )
+            )
 
         if isinstance(target, BuildEditVoteTarget):
             card = render_build_edit(build, target)
@@ -173,7 +176,11 @@ class VoteSessionRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
         if snapshot.poll.scope is PollScope.NETWORK and snapshot.status == "open":
             # Same fill as a build review: a guild that gains a vote channel mid-poll
             # still gets a card, and a delivery that failed is retried.
-            channels.update({channel.id: channel.guild.id for channel in await configured_vote_channels(self.bot)})
+            channels.update(
+                await self.bot.current_application().settings.publication_channels(
+                    (guild.id for guild in self.bot.guilds), "Vote"
+                )
+            )
         return [
             DesiredPost(channel_id=channel_id, guild_id=guild_id, surface="vote_card", payload=layout)
             for channel_id, guild_id in channels.items()

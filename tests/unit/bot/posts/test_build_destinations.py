@@ -84,7 +84,7 @@ async def test_review_destinations_follow_the_session(
 
     assert posts is not None
     assert [(post.channel_id, post.guild_id) for post in posts] == (
-        [(200, 10), (201, 10)] if vote_status is VoteStatus.OPEN else [(200, 10)]
+        [(200, 10), (201, 10), (999, 20)] if vote_status is VoteStatus.OPEN else [(200, 10)]
     )
     assert settings.requested == (["Vote"] if vote_status is VoteStatus.OPEN else [])
 
@@ -110,7 +110,7 @@ async def test_only_confirmed_builds_reach_build_channels(status: BuildStatus | 
         assert posts is None
     elif status is BuildStatus.APPROVED:
         assert posts is not None
-        assert [(post.channel_id, post.guild_id) for post in posts] == [(300, 10)]
+        assert [(post.channel_id, post.guild_id) for post in posts] == [(300, 10), (999, 20)]
     else:
         assert posts == ()
     assert settings.requested == (["Builds"] if status is BuildStatus.APPROVED else [])

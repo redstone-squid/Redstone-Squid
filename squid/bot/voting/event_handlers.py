@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 
 import discord
 
-from squid.bot.voting.sessions import configured_vote_channels, ensure_build_review
+from squid.bot.voting.sessions import ensure_build_review
 from squid.core.actors import ActingContext
 from squid.core.builds.domain import BuildStatus
 from squid.core.events import DomainEvent, UnsupportedEventVersionError
@@ -39,7 +39,7 @@ class PostSubmittedBuildHandler:
             return
         if build.submission_status != BuildStatus.PENDING:
             return
-        await ensure_build_review(self.bot, build, await configured_vote_channels(self.bot))
+        await ensure_build_review(self.bot, build)
 
 
 class DeleteVotedMessageHandler:
