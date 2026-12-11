@@ -6,7 +6,7 @@ from datetime import timedelta
 from typing import Any, cast
 from uuid import uuid4
 
-from sqlalchemy import Select, delete, func, select, update
+from sqlalchemy import Select, delete, func, select, tuple_, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -224,31 +224,21 @@ class PostgresSchematicJobRepository:
         return tuple(claims)
 
     async def complete_cleanup(self, jobs: Sequence[SchematicCleanupClaim]) -> int:
-        session = self._active_session()
-        removed = 0
-        for job in jobs:
-            removed += int(
-                await session.scalar(
-                    delete(SchematicJob)
-                    .where(
-                        SchematicJob.id == job.id,
-                        SchematicJob.claim_token == job.claim_token,
-                        SchematicJob.expires_at <= func.now(),
-                    )
-                    .returning(SchematicJob.id)
-                )
-                is not None
-            )
-        return removed
+        claims = [(job.id, job.claim_token) for job in jobs]
+        removed = await self._active_session().scalars(
+            delete(SchematicJob)
+            .where(tuple_(SchematicJob.id, SchematicJob.claim_token).in_(claims), SchematicJob.expires_at <= func.now())
+            .returning(SchematicJob.id)
+        )
+        return len(removed.all())
 
     async def release_cleanup(self, jobs: Sequence[SchematicCleanupClaim]) -> None:
-        session = self._active_session()
-        for job in jobs:
-            await session.execute(
-                update(SchematicJob)
-                .where(SchematicJob.id == job.id, SchematicJob.claim_token == job.claim_token)
-                .values(claim_token=None, claimed_at=None)
-            )
+        claims = [(job.id, job.claim_token) for job in jobs]
+        await self._active_session().execute(
+            update(SchematicJob)
+            .where(tuple_(SchematicJob.id, SchematicJob.claim_token).in_(claims))
+            .values(claim_token=None, claimed_at=None)
+        )
 
 
 def _snapshot(row: SchematicJob) -> SchematicJobSnapshot:

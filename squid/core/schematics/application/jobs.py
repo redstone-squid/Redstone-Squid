@@ -248,6 +248,8 @@ class SchematicJobService:
             raise InvalidStateError(msg)
         async with self._uow_factory() as uow:
             jobs = await uow.schematic_jobs.claim_cleanup(limit=limit)
+            if not jobs:
+                return 0
             await uow.commit()
         try:
             with anyio.fail_after(240):
