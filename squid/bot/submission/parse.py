@@ -1,59 +1,20 @@
 """Functions for parsing user input."""
 
 import re
-from typing import Literal, overload
 
 
-@overload
-def parse_dimensions(dim_str: str) -> tuple[int | None, int | None, int | None]: ...
-
-
-@overload
-def parse_dimensions(
-    dim_str: str, *, min_dim: int, max_dim: Literal[3]
-) -> tuple[int | None, int | None, int | None]: ...
-
-
-def parse_dimensions(dim_str: str, *, min_dim: int = 2, max_dim: int = 3) -> tuple[int | None, ...]:
-    """Parse integer dimensions separated by lowercase x or by *, padding with None.
-
-    Accept between min_dim and max_dim entries, strip surrounding whitespace, and
-    use ? for unknown values. The returned tuple always has max_dim entries.
-    Separators cannot be mixed; positivity is left to domain validation.
-
-    For example, "5 x ?" becomes (5, None, None) with the default bounds.
-
-    Raises:
-        ValueError: Bounds are reversed, the entry count is outside them, or an entry
-            is neither an integer nor ?.
-    """
-    if min_dim > max_dim:
-        msg = f"min_dim must be less than or equal to max_dim. Got {min_dim=} and {max_dim=}."
+def parse_dimensions(dim_str: str) -> tuple[int | None, int | None, int | None]:
+    """Read width x height with optional depth. A question mark means unknown."""
+    parts = re.split(r"[xX\N{MULTIPLICATION SIGN}*]", dim_str)
+    if len(parts) not in (2, 3):
+        msg = "Enter width x height, optionally followed by x depth."
         raise ValueError(msg)
-
-    inputs_cross = dim_str.split("x")
-    inputs_star = dim_str.split("*")
-    if min_dim <= len(inputs_cross) <= max_dim:
-        inputs = inputs_cross
-    elif min_dim <= len(inputs_star) <= max_dim:
-        inputs = inputs_star
-    else:
-        msg = f"Invalid number of dimensions. Expected {min_dim} to {max_dim} dimensions, found {len(inputs_cross)} in {dim_str=} splitting by 'x', and {len(inputs_star)} splitting by '*'."
-        raise ValueError(msg)
-
-    dimensions: list[int | None] = []
-    for dim in inputs:
-        dim = dim.strip()
-        if dim == "?":
-            dimensions.append(None)
-        else:
-            try:
-                dimensions.append(int(dim))
-            except ValueError as err:
-                msg = f"Invalid input. Each dimension must be parsable as an integer, found {inputs}. Parsing failed at '{dim}'"
-                raise ValueError(msg) from err
-
-    return tuple(dimensions + [None] * (max_dim - len(dimensions)))
+    try:
+        dimensions = [None if part.strip() == "?" else int(part) for part in parts]
+    except ValueError as error:
+        msg = "Each dimension must be an integer or ?."
+        raise ValueError(msg) from error
+    return dimensions[0], dimensions[1], dimensions[2] if len(dimensions) == 3 else None
 
 
 def format_dimensions(dims: tuple[int | None, ...]) -> str:
