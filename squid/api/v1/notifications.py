@@ -11,7 +11,7 @@ from litestar.params import FromPath, FromQuery, HeaderParameter, JSONBody, Quer
 from squid.api.contract import WEB, WEB_WRITE, browser_only, contract
 from squid.api.dependencies import Application, Notifications, get_notifications
 from squid.api.errors import responses
-from squid.api.idempotency import edit_operation_id, reserve_edit_request
+from squid.api.idempotency import edit_operation_id, reserve_edit_request, reserve_idempotent_before_request
 from squid.api.pagination import (
     CursorParam,
     OffsetParam,
@@ -309,6 +309,7 @@ async def mark_all_read(
     status_code=status.HTTP_204_NO_CONTENT,
     responses=responses(401, 403, 503),
     operation_id="notification_inbox_dismiss",
+    before_request=reserve_idempotent_before_request,
     security=[WEB_WRITE],
     opt=contract(cli=browser_only()),
     guards=[requires(ACCOUNT_SELF_READ)],

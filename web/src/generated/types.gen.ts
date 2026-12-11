@@ -11728,6 +11728,12 @@ export type NotificationInboxListResponse = NotificationInboxListResponses[keyof
 
 export type NotificationInboxDismissData = {
     body?: never;
+    headers?: {
+        /**
+         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         */
+        'Idempotency-Key'?: string | null;
+    };
     path: {
         notification_id: number;
     };
