@@ -1,6 +1,5 @@
 """Minecraft version catalogue management."""
 
-from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Self, override
 
 import discord
@@ -13,7 +12,7 @@ from squid.bot.ui import render_payload, text_node, tr
 from squid.bot.utils.permissions import Grants, requires_grant
 from squid.core.actors import ActingContext
 from squid.core.permissions.domain.catalogue import VERSION_ENTRY_CREATE
-from squid.core.versions.domain import Edition
+from squid.core.versions.domain import Edition, VersionEntry
 from squid.core.versions.errors import InvalidVersionError
 from squid_i18n import md_tr
 from squid_ui.content.text import localization_scope
@@ -25,14 +24,6 @@ if TYPE_CHECKING:
     import squid.bot.app
 
 
-@dataclass(frozen=True, slots=True)
-class VersionItem:
-    """One edition-qualified version shown in the catalogue."""
-
-    edition: Edition
-    value: str
-
-
 class VersionScreen(sd.Screen):
     """A version catalogue that ends when replaced or timed out."""
 
@@ -41,7 +32,7 @@ class VersionScreen(sd.Screen):
     def __init__(self, client: squid.bot.app.RedstoneSquid, *, grants: Grants) -> None:
         self._client = client
         self.grants = grants
-        self._browser: sp.Browser[VersionItem, ComponentsV2Target, sd.Request] | None = None
+        self._browser: sp.Browser[VersionEntry, ComponentsV2Target, sd.Request] | None = None
 
     @override
     async def on_load(self) -> None:
@@ -49,20 +40,16 @@ class VersionScreen(sd.Screen):
 
     async def _refresh(self) -> None:
         versions = self._client.current_application().versions
-        java = await versions.list_display("Java")
-        bedrock = await versions.list_display("Bedrock")
-        entries = tuple(VersionItem("Java", value) for value in java) + tuple(
-            VersionItem("Bedrock", value) for value in bedrock
-        )
+        entries = await versions.list_all()
         self._browser = sp.Browser(
             sl.sources.list_source(entries),
             key="versions",
-            identity=lambda item: f"{item.edition}:{item.value}",
-            label=lambda item: item.value,
-            summary=lambda item: f"{item.value} · {item.edition}",
+            identity=lambda item: str(item.id),
+            label=str,
+            summary=str,
             detail=lambda item: sl.fields(
-                sl.field(tr(t"bot-version-tracking-version = Version"), item.value),
-                sl.field(tr(t"bot-version-tracking-edition = Edition"), item.edition),
+                sl.field(tr(t"bot-version-tracking-version = Version"), item.version.number),
+                sl.field(tr(t"bot-version-tracking-edition = Edition"), item.version.edition),
             ),
             fetch_size=15,
             title=tr(t"versions-recognized-list-title = Recognized Minecraft versions"),

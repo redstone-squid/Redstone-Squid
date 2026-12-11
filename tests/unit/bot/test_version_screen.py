@@ -21,13 +21,17 @@ pytestmark = pytest.mark.usefixtures("discord_screen_context")
 
 class VersionRecorder(VersionService):
     def __init__(self) -> None:
-        self.list_calls: list[tuple[Edition, int | None]] = []
+        self.list_calls = 0
         self.add_calls: list[tuple[str, Edition | None, bool]] = []
 
     @override
-    async def list_display(self, edition: Edition, *, limit: int | None = None) -> list[str]:
-        self.list_calls.append((edition, limit))
-        return ["1.21", "1.20"] if edition == "Java" else ["1.21.90"]
+    async def list_all(self) -> list[VersionEntry]:
+        self.list_calls += 1
+        return [
+            VersionEntry(1, MinecraftVersion("Java", 1, 20, 0)),
+            VersionEntry(2, MinecraftVersion("Java", 1, 21, 0)),
+            VersionEntry(3, MinecraftVersion("Bedrock", 1, 21, 90)),
+        ]
 
     @override
     async def add(
@@ -79,7 +83,7 @@ async def test_version_catalogue_loads_both_editions_into_a_browser() -> None:
     await screen.on_load()
 
     assert screen._browser is not None
-    assert [item.edition for item in cast(Any, screen._browser.source).items] == ["Java", "Java", "Bedrock"]
+    assert [item.version.edition for item in cast(Any, screen._browser.source).items] == ["Java", "Java", "Bedrock"]
     assert "Add version" in labels(screen.render())
 
 
@@ -94,7 +98,7 @@ async def test_creation_rechecks_permission_and_refreshes() -> None:
     )
 
     assert harness.versions.add_calls == [("1.22", "Java", True)]
-    assert harness.versions.list_calls == [("Java", None), ("Bedrock", None)] * 2
+    assert harness.versions.list_calls == 2
     assert harness.authorizer.calls == 1
     assert len(responder.notices) == 1
 

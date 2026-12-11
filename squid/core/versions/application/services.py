@@ -107,11 +107,6 @@ class VersionService:
         async with self._uow_factory() as uow:
             return await uow.versions.list()
 
-    async def list_display(self, edition: Edition, *, limit: int | None = None) -> list[str]:
-        """Return oldest-first display strings, optionally sliced to `limit`."""
-        versions = await self.list_versions(edition)
-        return [str(version) for version in (versions if limit is None else versions[:limit])]
-
     async def newest(self, edition: Edition) -> str:
         """Return the newest recognized version as a display string.
 
