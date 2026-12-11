@@ -925,6 +925,7 @@ def create_api_applications(
             submission_finalization=submissions.finalization,
             submission_schematics=submissions.draft_schematics,
             submission_recalculations=submissions.recalculations,
+            submission_uploads=submissions.uploads,
             submission_intake=submissions.intake,
             submission_inference=submissions.inference,
             suggestions=services.suggestions,

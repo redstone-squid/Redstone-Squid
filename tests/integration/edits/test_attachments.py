@@ -13,7 +13,7 @@ from squid.core.actors import ActingContext, UserActor
 from squid.core.builds.form import CheckedInFormManifestRegistry
 from squid.core.edits.application import EditExecutor
 from squid.core.edits.domain import EditCommand, LatestRevision, Revision, RevisionConflictError
-from squid.core.errors import ConflictError
+from squid.core.errors import ConflictError, NotFoundError
 from squid.core.media.application.jobs import MediaUploadMetadata
 from squid.core.media.domain import MediaKind, MediaLimits
 from squid.core.media.domain.jobs import MediaJobStatus
@@ -193,7 +193,7 @@ async def test_staged_replacement_commits_once_and_redo_reuses_sources(
         await uow.commit()
     draft = await reload(sessions, draft)
     replacement = FileMembership(source_id=uuid4(), present=True, filename="new.schem", kind="schematic")
-    await uploads.stage(draft.snapshot.id, draft.snapshot.revision, (replacement,))
+    command = await uploads.stage_replacement(draft.snapshot.id, original.id, replacement.source_id, "new.schem", None)
     source = DraftSchematic(replacement.source_id, "new.schem", "b" * 64, 3, DraftSchematicState.UPLOADING)
     async with factory() as uow:
         hidden = await uow.draft_schematics.register(draft, source, owner)
@@ -203,14 +203,7 @@ async def test_staged_replacement_commits_once_and_redo_reuses_sources(
         await uow.attachment_intake.set_status(draft.snapshot.id, source.id, IntakeStatus.READY)
         await uow.commit()
     assert (await reload(sessions, draft)).snapshot.revision == draft.snapshot.revision
-    values = AttachmentValues(files=(FileMembership(source_id=original.id, present=False), replacement))
-    result = await executor.execute(
-        EditCommand(
-            DRAFT_ATTACHMENTS,
-            (Revision(draft_target(draft.snapshot.id), draft.snapshot.revision),),
-            values.edit_values(),
-        )
-    )
+    result = await executor.execute(command)
     assert result.receipt is not None
     assert result.outcome.revisions[0].value == draft.snapshot.revision + 1
     undone = await executor.execute(result.receipt.undo(result.outcome.revisions))
@@ -269,3 +262,44 @@ async def test_media_writers_without_intake_still_advance_the_draft_revision(
         assert await uow.media_jobs.discard(draft.snapshot.id, source)
         await uow.commit()
     assert (await reload(sessions, draft)).snapshot.revision == draft.snapshot.revision + 2
+
+
+async def test_full_draft_can_replace_one_source_without_exposing_an_eleventh(
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    sessions = migrated_session_factory
+    owner = await seed_account_and_version(sessions)
+    actor = UserActor(account_id=owner)
+    draft = await create_draft(sessions, owner)
+    factory = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
+    service = SubmissionDraftService(CheckedInFormManifestRegistry(), uow_factory=factory, actor=actor)
+    uploads = DraftAttachmentUploads(service, factory, actor=actor)
+    executor = EditExecutor(
+        acting_as(factory, ActingContext.direct(actor)), {DRAFT_ATTACHMENTS: DraftAttachmentsEdit(service)}
+    )
+    sources = [SuppliedAttachment(uuid4(), "image.png", "image", IntakeStatus.PENDING) for _ in range(10)]
+    for source in sources:
+        async with factory() as uow:
+            await uow.attachment_intake.reserve(await reload(sessions, draft), source)
+            await uow.commit()
+    draft_id, original, replacement = draft.snapshot.id, sources[0].id, uuid4()
+    with pytest.raises(NotFoundError):
+        await uploads.stage_replacement(draft_id, uuid4(), replacement, "new.png", "image/png")
+    async with factory() as uow:
+        assert len(await uow.attachment_intake.list(draft_id)) == 10
+    command = await uploads.stage_replacement(draft_id, original, replacement, "new.png", "image/png")
+    async with factory() as uow:
+        assert (await uow.attachment_intake.get(draft_id, replacement)).status is IntakeStatus.DISCARDED
+        await uow.attachment_intake.set_status(draft_id, replacement, IntakeStatus.READY)
+        await uow.commit()
+    await executor.execute(command)
+    with pytest.raises(ConflictError):
+        await uploads.stage_replacement(draft_id, original, replacement, "new.png", "image/png")
+    with pytest.raises(ConflictError):
+        await uploads.stage_replacement(draft_id, sources[1].id, replacement, "new.png", "image/png")
+    async with factory() as uow:
+        files = await uow.attachment_intake.list(draft_id)
+        assert {file.id for file in files if file.status is not IntakeStatus.DISCARDED} == {
+            replacement,
+            *(item.id for item in sources[1:]),
+        }

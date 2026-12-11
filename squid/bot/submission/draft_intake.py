@@ -71,16 +71,16 @@ class DraftUploads:
     async def replace(self, original: UUID, file: UploadedFile, revision: int, label: TextLike) -> UUID | None:
         """Swap references in one edit once the replacement bytes are registered."""
         application = await self.edits.application()
-        (replacement,) = await self._stage(application, (file,), revision)
+        source_id = uuid4()
+        command = await application.submission_uploads.stage_replacement(
+            self.draft_id, original, source_id, file.name, file.media_type, revision=revision
+        )
         try:
-            await register_uploaded_file(application, self.draft_id, replacement.source_id, file)
+            await register_uploaded_file(application, self.draft_id, source_id, file)
         except Exception:
             return None
-        files = (FileMembership(source_id=original, present=False), replacement)
-        await self.edits.bind(DRAFT_ATTACHMENTS, draft_target(self.draft_id), revision).save(
-            AttachmentValues(files=files).edit_values(), label
-        )
-        return replacement.source_id
+        await self.edits.execute(command, label)
+        return source_id
 
 
 async def receive_attachments(
@@ -110,32 +110,28 @@ async def receive_attachment(
     if retained.status is IntakeStatus.READY:
         return
     try:
-        await _download_and_register(application, draft_id, source_id, attachment)
+        await _receive_discord_file(
+            application,
+            draft_id,
+            SubmissionSourceFile(
+                source_id, attachment.filename, attachment.content_type, attachment.url, attachment.size
+            ),
+        )
     except Exception:
         await application.submission_intake.fail(draft_id, source_id)
         logger.warning("Submission attachment intake failed for source %s", source_id, exc_info=True)
 
 
-async def _download_and_register(
-    application: BotApplication, draft_id: UUID, source_id: UUID, attachment: discord.Attachment
-) -> None:
-    max_bytes = application.submission_intake.max_file_bytes(attachment.filename, attachment.content_type)
-    if attachment.size > max_bytes:
-        message = f"This attachment exceeds the upload limit of {max_bytes} bytes."
-        raise ValidationError(message)
-    with tempfile.TemporaryDirectory(prefix="squid-submission-") as directory:
-        path = Path(directory) / "source"
-        with anyio.fail_after(60):
-            await attachment.save(path)
-        if path.stat().st_size > max_bytes:
-            message = "Downloaded attachment exceeds the intake limit."
-            raise ValidationError(message)
-        await application.submission_intake.register_file(draft_id, source_id, path, attachment.content_type)
-
-
 async def register_uploaded_file(
     application: BotApplication, draft_id: UUID, source_id: UUID, source: UploadedFile
 ) -> None:
+    if source.url:
+        await _receive_discord_file(
+            application,
+            draft_id,
+            SubmissionSourceFile(source_id, source.name, source.media_type, source.url, source.size),
+        )
+        return
     max_bytes = application.submission_intake.max_file_bytes(source.name, source.media_type)
     if source.size > max_bytes:
         message = f"This file exceeds the upload limit of {max_bytes} bytes."
@@ -166,16 +162,16 @@ async def receive_retained_file(application: BotApplication, draft_id: UUID, sou
         raise ValidationError(message)
     await application.submission_intake.reserve(draft_id, source.id, source.filename, source.content_type)
     try:
-        await _download_retained_file(application, draft_id, source)
+        await _receive_discord_file(application, draft_id, source)
     except Exception:
         await application.submission_intake.fail(draft_id, source.id)
         raise
 
 
-async def _download_retained_file(application: BotApplication, draft_id: UUID, source: SubmissionSourceFile) -> None:
+async def _receive_discord_file(application: BotApplication, draft_id: UUID, source: SubmissionSourceFile) -> None:
     url = urlparse(source.url)
     if url.scheme != "https" or url.hostname not in {"cdn.discordapp.com", "media.discordapp.net"}:
-        message = "This retained download URL is not a Discord attachment source."
+        message = "This download URL is not a Discord attachment source."
         raise ValidationError(message)
     max_bytes = application.submission_intake.max_file_bytes(source.filename, source.content_type)
     if source.size > max_bytes:

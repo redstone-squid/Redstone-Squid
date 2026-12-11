@@ -1,9 +1,8 @@
 """Track files a draft still needs before it can be finalized.
 
 Each supplied-file requirement has a source ID that remains visible while the
-file is missing, registered, or explicitly discarded. Replacing a file registers
-the new source before discarding the old requirement, so a failed upload leaves
-the outstanding work visible to every client editing the draft.
+file is missing, registered, or explicitly discarded. A replacement stays outside the draft until its bytes are registered and a
+revision-checked edit swaps both memberships.
 """
 
 import tempfile
@@ -72,10 +71,7 @@ async def list_files(draft_id: FromPath[UUID], context: SubmissionContext, intak
             "content": {"application/octet-stream": {"schema": {"type": "string", "format": "binary"}}},
         },
     },
-    dependencies={
-        "context": Provide(authenticated_submission_context),
-        "intake": Provide(intake_service, sync_to_thread=False),
-    },
+    dependencies={"context": Provide(authenticated_submission_context)},
 )
 @streams_own_body
 async def upload_file(
@@ -83,30 +79,30 @@ async def upload_file(
     source_id: FromPath[UUID],
     request: Request,
     context: SubmissionContext,
-    intake: Intake,
+    application: Application,
     filename: Annotated[str, QueryParameter(min_length=1, max_length=255)],
     replaces: FromQuery[UUID | None] = None,
 ) -> list[SuppliedAttachment]:
-    """Register a supplied file, then discard the requirement it replaces if requested.
-
-    Use a new source_id when replacing a file. The previous requirement is kept
-    until the new upload has been registered successfully.
-    """
-    if replaces == source_id:
-        message = "A replacement requires a new source identifier."
-        raise ValidationError(message)
+    """Upload a source or atomically replace an existing supplied file."""
+    intake = application.submission_intake
     content_type = request.headers.get("content-type")
-    await intake.reserve(draft_id, source_id, filename, content_type)
+    command = None
+    if replaces is None:
+        await intake.reserve(draft_id, source_id, filename, content_type)
+    else:
+        command = await application.submission_uploads.stage_replacement(
+            draft_id, replaces, source_id, filename, content_type
+        )
     try:
         with tempfile.TemporaryDirectory(prefix="squid-api-intake-") as directory:
             path = Path(directory) / "source"
             await _receive(request, path, max_bytes=intake.max_file_bytes(filename, content_type))
             await intake.register_file(draft_id, source_id, path, content_type)
-        if replaces is not None:
-            await intake.discard(draft_id, replaces)
     except Exception:
         await intake.fail(draft_id, source_id)
         raise
+    if command is not None:
+        await application.edits.execute(command)
     return await list_files.fn(draft_id, context, intake)
 
 

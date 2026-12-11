@@ -167,6 +167,7 @@ class ApiApplication:
     submission_finalization: SubmissionFinalizationService
     submission_schematics: DraftSchematicService
     submission_recalculations: RecalculationProposalService
+    submission_uploads: DraftAttachmentUploads
     submission_intake: SubmissionAttachmentIntake
     submission_inference: SubmissionInferenceRuns
     suggestions: SuggestionService

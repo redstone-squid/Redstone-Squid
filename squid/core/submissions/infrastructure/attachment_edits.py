@@ -34,7 +34,7 @@ class PostgresAttachmentEdits:
     async def lock(self, draft_id: UUID) -> None:
         await _locked_draft(self._active_session(), draft_id)
 
-    async def stage(self, draft: StoredDraft, files: tuple[FileMembership, ...]) -> None:
+    async def stage(self, draft: StoredDraft, files: tuple[FileMembership, ...], *, resume: bool = False) -> None:
         session = self._active_session()
         await _editable(session, draft)
         if not 0 < len(files) <= 10 or len({item.source_id for item in files}) != len(files):
@@ -42,7 +42,15 @@ class PostgresAttachmentEdits:
         for item in files:
             if item.filename is None or item.kind is None:
                 raise ValidationError
-            if await session.get(SubmissionSuppliedAttachment, (draft.snapshot.id, item.source_id)) is not None:
+            existing = await session.get(SubmissionSuppliedAttachment, (draft.snapshot.id, item.source_id))
+            if existing is not None:
+                if (
+                    resume
+                    and existing.history_managed
+                    and existing.discarded
+                    and (existing.filename, existing.kind) == (item.filename, item.kind)
+                ):
+                    continue
                 raise ConflictError
             session.add(
                 SubmissionSuppliedAttachment(

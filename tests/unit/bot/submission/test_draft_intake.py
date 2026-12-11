@@ -68,21 +68,30 @@ class Attachment:
     data: bytes = b"file"
     expected_reservations: int = 1
 
-    async def save(self, path: Path) -> None:
-        # Reserve both requirements before attempting either download.
-        assert len(self.intake.files) == self.expected_reservations
-        if self.fails:
+    @property
+    def url(self) -> str:
+        return f"https://cdn.discordapp.com/{self.id}"
+
+
+def install_download(monkeypatch: pytest.MonkeyPatch, attachments: list[Attachment]) -> None:
+    def get(_client: aiohttp.ClientSession, url: str, **_kwargs: object) -> object:
+        item = next(attachment for attachment in attachments if attachment.url == url)
+        assert len(item.intake.files) == item.expected_reservations
+        if item.fails:
             raise OSError("download interrupted")
-        path.write_bytes(self.data)
+        return cdn_response(item.data)
+
+    monkeypatch.setattr(aiohttp.ClientSession, "get", get)
 
 
-async def test_reserves_all_files_before_download_and_retains_partial_failure() -> None:
+async def test_reserves_all_files_before_download_and_retains_partial_failure(monkeypatch: pytest.MonkeyPatch) -> None:
     intake = Intake()
     application = bot_application(submission_intake=intake)
     attachments = [
         Attachment(1, intake, fails=True, expected_reservations=2),
         Attachment(2, intake, expected_reservations=2),
     ]
+    install_download(monkeypatch, attachments)
     await receive_attachments(application, uuid4(), cast(list[discord.Attachment], attachments))
     assert [item.status for item in intake.files.values()] == [IntakeStatus.FAILED, IntakeStatus.READY]
     assert intake.registered == [b"file"]
@@ -102,16 +111,15 @@ async def test_oversized_source_is_retained_without_downloading(size: int) -> No
 
 
 @pytest.mark.parametrize("filename", ["clip.mp4", "image.png", "build.schem"])
-async def test_download_uses_limit_for_file_type(filename: str) -> None:
+async def test_download_uses_limit_for_file_type(filename: str, monkeypatch: pytest.MonkeyPatch) -> None:
     intake = Intake()
     data = b"x" * (SCHEMATIC_FILE_SCHEMA_MAX_BYTES + 1)
     attachment = Attachment(
         1, intake, filename=filename, content_type="application/octet-stream", size=len(data), data=data
     )
+    install_download(monkeypatch, [attachment])
     await receive_attachments(
-        bot_application(submission_intake=intake),
-        uuid4(),
-        [cast(discord.Attachment, attachment)],
+        bot_application(submission_intake=intake), uuid4(), [cast(discord.Attachment, attachment)]
     )
     expected = IntakeStatus.FAILED if filename.endswith(".schem") else IntakeStatus.READY
     assert [item.status for item in intake.files.values()] == [expected]

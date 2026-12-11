@@ -1,7 +1,9 @@
 """Supplied-file streaming retains failures and resolves replacements in order."""
 
 from pathlib import Path
+from types import SimpleNamespace
 from typing import cast
+from unittest.mock import AsyncMock
 from uuid import UUID, uuid4
 
 import pytest
@@ -9,9 +11,10 @@ from litestar import Request
 
 from squid.api.v1.submission_intake import upload_file
 from squid.core.actors import ActingContext, UserActor
-from squid.core.errors import ValidationError
-from squid.core.submissions.application.intake import SubmissionAttachmentIntake, SuppliedAttachment
+from squid.core.errors import NotFoundError, ValidationError
+from squid.core.submissions.application.intake import SuppliedAttachment
 from squid.core.submissions.domain.intake import IntakeStatus
+from squid.runtime import ApiApplication
 from tests.support.litestar import make_request
 
 
@@ -33,9 +36,6 @@ class Intake:
         self.data = path.read_bytes()
         self.events.append("register")
 
-    async def discard(self, draft: UUID, source: UUID) -> None:
-        self.events.append("discard")
-
     async def fail(self, draft: UUID, source: UUID) -> None:
         self.events.append("fail")
 
@@ -54,16 +54,22 @@ def request(data: bytes) -> Request:
 
 async def test_replacement_registers_bytes_before_discarding_original_requirement() -> None:
     intake = Intake()
+    uploads, edits = AsyncMock(), AsyncMock()
+    application = cast(
+        ApiApplication, SimpleNamespace(submission_intake=intake, submission_uploads=uploads, edits=edits)
+    )
     result = await upload_file.fn(
         uuid4(),
         uuid4(),
         request(b"source bytes"),
         ActingContext.direct(UserActor(account_id=7)),
-        cast(SubmissionAttachmentIntake, intake),
+        application,
         "image.png",
         replaces=uuid4(),
     )
-    assert intake.events == ["reserve", "register", "discard"]
+    uploads.stage_replacement.assert_awaited_once()
+    edits.execute.assert_awaited_once_with(uploads.stage_replacement.return_value)
+    assert intake.events == ["register"]
     assert intake.data == b"source bytes"
     assert result == [intake.source]
 
@@ -77,8 +83,28 @@ async def test_oversized_upload_is_retained_as_failed(monkeypatch: pytest.Monkey
             uuid4(),
             request(b"too large"),
             ActingContext.direct(UserActor(account_id=7)),
-            cast(SubmissionAttachmentIntake, intake),
+            cast(ApiApplication, SimpleNamespace(submission_intake=intake)),
             "image.png",
         )
     assert intake.events == ["reserve", "fail"]
     assert intake.data == b""
+
+
+async def test_missing_original_fails_before_uploading_new_bytes() -> None:
+    intake, uploads, edits = Intake(), AsyncMock(), AsyncMock()
+    uploads.stage_replacement.side_effect = NotFoundError
+    application = cast(
+        ApiApplication, SimpleNamespace(submission_intake=intake, submission_uploads=uploads, edits=edits)
+    )
+    with pytest.raises(NotFoundError):
+        await upload_file.fn(
+            uuid4(),
+            uuid4(),
+            request(b"new"),
+            ActingContext.direct(UserActor(account_id=7)),
+            application,
+            "new.png",
+            replaces=uuid4(),
+        )
+    assert intake.events == []
+    edits.execute.assert_not_awaited()

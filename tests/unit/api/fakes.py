@@ -105,6 +105,7 @@ from squid.core.search.application.results import SearchPage
 from squid.core.search.domain import SearchRequest
 from squid.core.search.domain.query import SearchQuery
 from squid.core.submissions.application import FormOptionSet, SubmissionFormService
+from squid.core.submissions.application.attachment_uploads import DraftAttachmentUploads
 from squid.core.submissions.application.decisions import SubmissionReviews
 from squid.core.submissions.application.drafts import StoredDraft, SubmissionDraftService
 from squid.core.submissions.application.finalization import (
@@ -938,6 +939,7 @@ def build_application(
         submission_finalization=MockSubmissionFinalization(),
         submission_schematics=MockSubmissionSchematics(),
         submission_recalculations=MockSubmissionRevisions(),
+        submission_uploads=unconfigured(DraftAttachmentUploads),
         submission_intake=MockSubmissionIntake(),
         submission_inference=MockSubmissionInference(),
         media_jobs=MockMediaJobs(),

@@ -64,7 +64,7 @@ from squid.core.submissions.application import (
     SubmissionFinalizationService,
     SubmissionFormService,
 )
-from squid.core.submissions.application.attachment_edits import DRAFT_ATTACHMENTS, AttachmentValues
+from squid.core.submissions.application.attachment_edits import DRAFT_ATTACHMENTS, AttachmentValues, FileMembership
 from squid.core.submissions.application.attachment_uploads import DraftAttachmentUploads
 from squid.core.submissions.application.edits import draft_target
 from squid.core.submissions.application.finalization import SubmissionRequestResult
@@ -867,6 +867,19 @@ async def test_file_actions_refresh_staff_authority(operation: str) -> None:
     application, drafts = setup()
     intake, edits = FileActionIntake(), AttachmentEditRecorder(drafts)
     uploads = AsyncMock(spec=DraftAttachmentUploads)
+
+    def stage_swap(
+        draft_id: UUID, original: UUID, source_id: UUID, filename: str, mime: str, *, revision: int
+    ) -> EditCommand:
+        values = AttachmentValues(
+            files=(
+                FileMembership(source_id=original, present=False),
+                FileMembership(source_id=source_id, present=True, filename=filename, kind="image"),
+            )
+        )
+        return EditCommand(DRAFT_ATTACHMENTS, (Revision(draft_target(draft_id), revision),), values.edit_values())
+
+    uploads.stage_replacement.side_effect = stage_swap
     application = replace(application, submission_uploads=uploads, submission_intake=intake, edits=edits)
     owner = UserActor(account_id=7)
     staff = UserActor(account_id=99, discord_user_id=123, guild_id=456, discord_role_ids=frozenset({789}))
@@ -908,9 +921,16 @@ async def test_file_actions_refresh_staff_authority(operation: str) -> None:
     else:
         replacement = await ws.replace_file(file_id, uploaded)
 
-    uploads.stage.assert_awaited_once()
-    staged_draft, staged_revision, (membership,) = uploads.stage.await_args.args
-    assert (staged_draft, staged_revision) == (draft_id, revision)
+    if operation in {"add", "failed-add"}:
+        uploads.stage.assert_awaited_once()
+        staged_draft, staged_revision, (membership,) = uploads.stage.await_args.args
+        assert (staged_draft, staged_revision) == (draft_id, revision)
+        source_id = membership.source_id
+    else:
+        uploads.stage_replacement.assert_awaited_once()
+        staged_draft, original, source_id, filename, mime = uploads.stage_replacement.await_args.args
+        assert (staged_draft, original, filename, mime) == (draft_id, file_id, uploaded.name, uploaded.media_type)
+        assert uploads.stage_replacement.await_args.kwargs == {"revision": revision}
     if operation == "failed-replace":
         assert replacement is None
         assert not edits.commands
@@ -923,15 +943,15 @@ async def test_file_actions_refresh_staff_authority(operation: str) -> None:
     assert command.expected == (Revision(draft_target(draft_id), revision),)
     values = AttachmentValues.model_validate_json(command.values.encoded)
     assert [(file.source_id, file.present) for file in values.files] == (
-        [(file_id, False), (membership.source_id, True)] if operation == "replace" else [(membership.source_id, True)]
+        [(file_id, False), (source_id, True)] if operation == "replace" else [(source_id, True)]
     )
     if operation == "replace":
-        assert replacement == membership.source_id
+        assert replacement == source_id
     if operation == "failed-add":
-        assert intake.failed == [(draft_id, staff, membership.source_id)]
+        assert intake.failed == [(draft_id, staff, source_id)]
         assert not intake.registered
     else:
-        assert intake.registered == [(draft_id, staff, membership.source_id, b"file")]
+        assert intake.registered == [(draft_id, staff, source_id, b"file")]
         assert not intake.failed
 
 

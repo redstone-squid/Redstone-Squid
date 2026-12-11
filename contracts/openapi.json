@@ -42653,7 +42653,7 @@
           "submissions"
         ],
         "summary": "UploadFile",
-        "description": "Register a supplied file, then discard the requirement it replaces if requested.\n\nUse a new source_id when replacing a file. The previous requirement is kept\nuntil the new upload has been registered successfully.",
+        "description": "Upload a source or atomically replace an existing supplied file.",
         "operationId": "submission_supplied_file_upload",
         "parameters": [
           {
