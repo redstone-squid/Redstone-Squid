@@ -1,6 +1,6 @@
 """Export complete catalogue listings using the same readers as interactive browsing."""
 
-from collections.abc import AsyncGenerator, AsyncIterator
+from collections.abc import AsyncGenerator, AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from dataclasses import asdict, replace
 from typing import Protocol
@@ -22,7 +22,7 @@ from squid.core.permissions.application import PermissionService
 from squid.core.persistence.unit_of_work import ExportSnapshots
 from squid.core.records.application import PublicRecordQueryService
 from squid.core.records.application.ports import PublicRecordUnitOfWork, RecordQueryRepository
-from squid.core.records.application.read_models import RecordListFilters, RecordListSort
+from squid.core.records.application.read_models import PublicRecordSummary, RecordListFilters, RecordListSort
 from squid.core.search.application.services import SearchService, SearchUnitOfWork
 from squid.core.search.domain import SearchRequest, SearchScope
 
@@ -37,6 +37,22 @@ BUILD_COLUMNS = {
     "depth": "integer?",
     "compatibility": "json",
     "version_spec": "string?",
+}
+
+
+# Each manifest field carries the projection used by both encoders.
+_RECORD_FIELDS: dict[str, tuple[str, Callable[[PublicRecordSummary], object]]] = {
+    "id": ("id", lambda record: str(record.record_id)),
+    "catalogue_name": ("json", lambda record: asdict(record.catalogue_name)),
+    "criterion": ("string", lambda record: record.criterion),
+    "category_id": ("integer", lambda record: record.category_id),
+    "version_id": ("integer?", lambda record: record.release.version_id if record.release else None),
+    "release": ("string?", lambda record: record.release.name(record.edition) if record.release else None),
+    "holder_build_ids": ("json", lambda record: [str(holder.build_id) for holder in record.holders]),
+    "metrics": (
+        "json",
+        lambda record: {name: {"value": metric.value, "unit": metric.unit} for name, metric in record.metrics.items()},
+    ),
 }
 
 
@@ -126,33 +142,12 @@ class CatalogueExports:
                 while True:
                     page = await records.list_page(filters=filters, sort=sort, selector=selector, page_size=100)
                     for record in page.items:
-                        yield {
-                            "id": str(record.record_id),
-                            "catalogue_name": asdict(record.catalogue_name),
-                            "criterion": record.criterion,
-                            "category_id": record.category_id,
-                            "version_id": record.release.version_id if record.release else None,
-                            "release": record.release.name(record.edition) if record.release else None,
-                            "holder_build_ids": [str(holder.build_id) for holder in record.holders],
-                            "metrics": {
-                                name: {"value": metric.value, "unit": metric.unit}
-                                for name, metric in record.metrics.items()
-                            },
-                        }
+                        yield {key: project(record) for key, (_, project) in _RECORD_FIELDS.items()}
                     if page.next is None:
                         break
                     selector = page.next.selector()
 
-            columns = {
-                "id": "id",
-                "catalogue_name": "json",
-                "criterion": "string",
-                "category": "string",
-                "version_id": "integer?",
-                "release": "string?",
-                "holder_build_ids": "json",
-                "metrics": "json",
-            }
+            columns = {key: kind for key, (kind, _) in _RECORD_FIELDS.items()}
             return await encode_export([ExportTable("records", columns, rows())], file_format)
 
     async def search(self, file_format: ExportFormat, request: SearchRequest) -> Download:
