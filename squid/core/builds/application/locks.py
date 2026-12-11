@@ -15,7 +15,6 @@ from typing import Protocol
 from uuid import UUID, uuid4
 
 import anyio
-from whenever import Instant
 
 from squid.core.builds.errors import BuildBusyError
 from squid.core.errors import InvalidStateError
@@ -191,13 +190,8 @@ class BuildLockService:
             with anyio.CancelScope(shield=True):
                 await self.release(build_id)
 
-    async def clean_stale(self, *, older_than: Instant) -> None:
-        """Reclaim leases whose persisted expiry has passed.
-
-        The repository uses the database clock and lock_expires_at. The older_than
-        argument is retained for the interface but does not affect this operation.
-        """
-        del older_than
+    async def clean_stale(self) -> None:
+        """Reclaim leases whose persisted expiry has passed according to the database clock."""
         async with self._uow_factory() as uow:
             reclaimed = await uow.build_locks.clean_stale()
             await uow.commit()

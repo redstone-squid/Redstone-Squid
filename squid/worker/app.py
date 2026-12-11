@@ -373,7 +373,7 @@ class DatabaseWorker:
 
     async def _clean_stale_build_locks(self, context: ActingContext) -> None:
         with trace_span("squid.worker.stale_build_locks", {"squid.surface": TraceSurface.BACKGROUND_LOOP}):
-            await self._open(context).builds.clean_stale_locks(older_than=Instant.now().subtract(minutes=5))
+            await self._open(context).builds.clean_stale_locks()
 
     async def _cleanup_schematic_jobs(self, context: ActingContext) -> None:
         with trace_span("squid.worker.schematic_job_cleanup", {"squid.surface": TraceSurface.BACKGROUND_LOOP}):

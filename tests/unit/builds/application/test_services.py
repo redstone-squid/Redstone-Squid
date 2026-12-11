@@ -10,7 +10,6 @@ from typing import Literal, override
 from uuid import UUID
 
 import pytest
-from whenever import Instant
 
 from squid.core.actors import ActingContext, Actor, AnonymousActor, UserActor, WorkerActor
 from squid.core.builds.application import RestrictionDefinition
@@ -149,7 +148,7 @@ class FakeBuildLocks:
         self.acquire_result = True
         self.acquisitions: list[tuple[int, bool, float]] = []
         self.releases: list[int] = []
-        self.cleanups: list[Instant] = []
+        self.cleanups = 0
 
     async def acquire(self, build_id: int, *, blocking: bool = True, timeout: float = -1) -> bool:
         self.acquisitions.append((build_id, blocking, timeout))
@@ -158,8 +157,8 @@ class FakeBuildLocks:
     async def release(self, build_id: int) -> None:
         self.releases.append(build_id)
 
-    async def clean_stale(self, *, older_than: Instant) -> None:
-        self.cleanups.append(older_than)
+    async def clean_stale(self) -> None:
+        self.cleanups += 1
 
     @asynccontextmanager
     async def locked(self, build_id: int, *, timeout: float = 30) -> AsyncGenerator[None]:
@@ -348,7 +347,6 @@ async def test_status_changes_and_cleanup_use_lock_manager(existing_build: Door)
     repository = FakeBuildRepository(existing_build)
     locks = FakeBuildLocks()
     service = build_service(repository, locks)
-    cutoff = Instant.from_utc(2026, 7, 29)
 
     await service(actor=WorkerActor(worker_name="events.core.vote_session.closed")).approve(
         42, operation="edit", source="test"
@@ -356,13 +354,13 @@ async def test_status_changes_and_cleanup_use_lock_manager(existing_build: Door)
     await service(actor=WorkerActor(worker_name="events.core.vote_session.closed")).reject(
         42, operation="edit", source="test"
     )
-    await service(actor=WorkerActor(worker_name="test-worker")).clean_stale_locks(older_than=cutoff)
+    await service(actor=WorkerActor(worker_name="test-worker")).clean_stale_locks()
 
     assert [build.id for build in repository.confirmed] == [existing_build.id]
     assert [build.id for build in repository.denied] == [existing_build.id]
     assert len(locks.acquisitions) == 2
     assert locks.releases == [42, 42]
-    assert locks.cleanups == [cutoff]
+    assert locks.cleanups == 1
 
 
 async def test_prepare_for_account_does_not_require_a_discord_identity() -> None:

@@ -5,8 +5,6 @@ from dataclasses import replace
 from functools import cache
 from uuid import UUID
 
-from whenever import Instant
-
 from squid.core.actors import Actor, WorkerActor
 from squid.core.builds.application.edit_answers import BuildAnswers
 from squid.core.builds.application.edit_values import DRAFT_FILE_EDIT, BuildState
@@ -121,10 +119,10 @@ class BuildService:
         await self._persist(build, context=history)
         return build
 
-    async def clean_stale_locks(self, *, older_than: Instant) -> None:
+    async def clean_stale_locks(self) -> None:
         """Ask the lock manager to reclaim expired leases."""
         self._actor.require_worker()
-        await self._locks.clean_stale(older_than=older_than)
+        await self._locks.clean_stale()
 
     async def sort_restrictions(self, restrictions: Sequence[str]) -> dict[RestrictionTypeLiteral, list[str]]:
         """Group restriction names by bucket without writing them onto a build."""

@@ -6,8 +6,6 @@ from dataclasses import dataclass
 from typing import Literal, Protocol
 from uuid import UUID
 
-from whenever import Instant
-
 from squid.core.builds.application.queries import BuildAccess
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.compatibility import PendingVersionResults
@@ -99,7 +97,7 @@ class BuildLockManager(Protocol):
 
     def locked(self, build_id: int, *, timeout: float = 30) -> AbstractAsyncContextManager[None]: ...
 
-    async def clean_stale(self, *, older_than: Instant) -> None: ...
+    async def clean_stale(self) -> None: ...
 
 
 class DefaultVersionResolver(Protocol):
