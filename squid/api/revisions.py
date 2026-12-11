@@ -5,7 +5,7 @@ import re
 from litestar.datastructures import ResponseHeader
 
 from squid.core.edits.domain import EditTarget, LatestRevision, Revision
-from squid.core.errors import ConflictError, DomainError
+from squid.core.errors import ConflictError, DomainError, ErrorCode
 from squid.core.i18n import tr
 
 EDIT_ETAG = ResponseHeader(
@@ -18,6 +18,7 @@ EDIT_ETAG = ResponseHeader(
 
 
 class RevisionRequiredError(DomainError):
+    default_code = ErrorCode.REVISION_REQUIRED
     default_message = tr(t"edits-revision-required = Send the ETag you read in the If-Match header.")
 
 

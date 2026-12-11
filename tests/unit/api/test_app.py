@@ -10,8 +10,9 @@ from pytest_mock import MockerFixture
 
 from squid.api import app as api_app
 from squid.api.errors import PROBLEM_DETAIL_MEDIA_TYPE
+from squid.api.revisions import RevisionRequiredError
 from squid.core.accounts.errors import MinecraftServiceUnavailableError
-from squid.core.builds.errors import BuildRevisionMismatchError, BuildRevisionRequiredError
+from squid.core.builds.errors import BuildRevisionMismatchError
 from squid.core.edits.domain import ConcurrentEditError, EditTarget, Revision, RevisionConflictError
 from squid.core.errors import DatabaseUnavailableError, ErrorCode, InternalError, StaleRevisionError
 from squid.core.submissions.domain import DraftRevisionConflictError
@@ -244,12 +245,12 @@ def test_a_validation_failure_is_not_captured() -> None:
     assert reports.calls == []
 
 
-def test_build_revision_errors_use_http_preconditions(app_factory: tuple[Litestar, MockDatabaseManager]) -> None:
+def test_revision_errors_use_http_preconditions(app_factory: tuple[Litestar, MockDatabaseManager]) -> None:
     app, _database = app_factory
 
     @get("/revision-required")
     async def revision_required() -> None:
-        raise BuildRevisionRequiredError(42)
+        raise RevisionRequiredError
 
     app.register(revision_required)
 
@@ -264,7 +265,7 @@ def test_build_revision_errors_use_http_preconditions(app_factory: tuple[Litesta
         mismatch = internal_client.get("/revision-mismatch")
 
     assert required.status_code == 428
-    assert required.json()["code"] == ErrorCode.BUILD_REVISION_REQUIRED
+    assert required.json()["code"] == ErrorCode.REVISION_REQUIRED
     assert mismatch.status_code == 412
     assert mismatch.json()["code"] == ErrorCode.REVISION_CONFLICT
     assert mismatch.json()["context"] == {"build_id": 42, "expected": 3, "current": 4}

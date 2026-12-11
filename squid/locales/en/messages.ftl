@@ -2379,20 +2379,11 @@ builds-errors-build-not-found = Build not found.
 # squid/core/builds/errors.py:87
 builds-errors-build-revision-mismatch = Build revision mismatch
 
-# squid/core/builds/errors.py:69
-builds-errors-build-revision-required = Build revision required
-
-# squid/core/builds/errors.py:72
-builds-errors-fetch-the-build-again-and-retry-with = Fetch the build again and retry with its ETag.
-
 # squid/core/builds/errors.py:100
 builds-errors-restriction-not-found = Restriction not found.
 
 # squid/core/builds/errors.py:53
 builds-errors-wait-for-the-other-edit-to-finish = Wait for the other edit to finish and try again.
-
-# squid/core/builds/errors.py:68
-builds-if-match-build = An If-Match build revision is required for this operation.
 
 # squid/core/builds/domain/models.py:243
 builds-not-dataclass = { $class_name } is not a dataclass

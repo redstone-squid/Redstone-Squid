@@ -1,6 +1,6 @@
 """Build context errors."""
 
-from squid.core.errors import ConflictError, DomainError, ErrorCode, NotFoundError, StaleRevisionError, ValidationError
+from squid.core.errors import ConflictError, ErrorCode, NotFoundError, StaleRevisionError, ValidationError
 from squid.core.i18n import tr
 from squid.core.validation import RuleIssue, ValidationIssue
 from squid_i18n import md_tr
@@ -60,24 +60,6 @@ class BuildBusyError(ConflictError):
             public_context={"build_id": build_id},
         )
         self.build_id = build_id
-
-
-class BuildRevisionRequiredError(DomainError):
-    """A caller attempted an optimistic write without a revision precondition."""
-
-    default_message = tr(t"builds-if-match-build = An If-Match build revision is required for this operation.")
-    default_title = tr(t"builds-errors-build-revision-required = Build revision required")
-    default_code = ErrorCode.BUILD_REVISION_REQUIRED
-    default_resource = "build"
-    default_end_user_action = tr(
-        t"builds-errors-fetch-the-build-again-and-retry-with = Fetch the build again and retry with its ETag."
-    )
-
-    def __init__(self, build_id: int) -> None:
-        super().__init__(
-            context={"build_id": build_id},
-            public_context={"build_id": build_id},
-        )
 
 
 class BuildRevisionMismatchError(StaleRevisionError):

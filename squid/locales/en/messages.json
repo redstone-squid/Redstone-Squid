@@ -7837,24 +7837,6 @@
       "squid/core/builds/errors.py:87"
     ]
   },
-  "builds-errors-build-revision-required": {
-    "fingerprint": "a4c5cd469ef2d7fd33641be694889cfbbe18c5566a5e805f3d2c0687dec1741e",
-    "attributes": [],
-    "has_value": true,
-    "arguments": [],
-    "locations": [
-      "squid/core/builds/errors.py:69"
-    ]
-  },
-  "builds-errors-fetch-the-build-again-and-retry-with": {
-    "fingerprint": "c7a8f0ed99fb29914c99c4897be308a4ddf233521b7cf86b2d4b395f38c0a53e",
-    "attributes": [],
-    "has_value": true,
-    "arguments": [],
-    "locations": [
-      "squid/core/builds/errors.py:72"
-    ]
-  },
   "builds-errors-restriction-not-found": {
     "fingerprint": "1fb567706f495f91c9fda64bc529a9cedbe8e1584e4a3605f2333465a9f81890",
     "attributes": [],
@@ -7871,15 +7853,6 @@
     "arguments": [],
     "locations": [
       "squid/core/builds/errors.py:53"
-    ]
-  },
-  "builds-if-match-build": {
-    "fingerprint": "6528cab3d396d0bc7c942217c290979740090fac865a0a228a44e4cb6012539b",
-    "attributes": [],
-    "has_value": true,
-    "arguments": [],
-    "locations": [
-      "squid/core/builds/errors.py:68"
     ]
   },
   "builds-not-dataclass": {

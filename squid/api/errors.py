@@ -16,7 +16,6 @@ from squid.api.request_context import resolve_request_id
 from squid.api.revisions import InvalidRevisionError, RevisionRequiredError
 from squid.api.security import ANONYMOUS, Caller
 from squid.api.validation import ValidationContext
-from squid.core.builds.errors import BuildRevisionRequiredError
 from squid.core.diagnostics.log_capture import captured
 from squid.core.errors import (
     AuthenticationError,
@@ -148,7 +147,7 @@ def _problem_response(
 
 
 def _status_for_error(error: SquidError) -> int:
-    if isinstance(error, (BuildRevisionRequiredError, RevisionRequiredError)):
+    if isinstance(error, RevisionRequiredError):
         return HTTPStatus.PRECONDITION_REQUIRED
     if isinstance(error, (StaleRevisionError, InvalidRevisionError)):
         return HTTPStatus.PRECONDITION_FAILED
