@@ -623,7 +623,7 @@ def _form_entry(field: FormField, value: JSONValue, *, editing: bool = False) ->
             )
         )
         if editing and isinstance(value, str) and value and all(option.value != value for option in options):
-            options += (sl.forms.ChoiceOption("__saved__", value[:100], value),)
+            options += (sl.forms.ChoiceOption[JSONValue]("__saved__", value[:100], value),)
         return sl.forms.ChoiceField[JSONValue, Any](
             key=field.id, label=label, description=description, required=required, default=value, options=options
         )
