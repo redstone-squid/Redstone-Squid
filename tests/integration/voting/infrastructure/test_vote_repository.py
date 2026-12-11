@@ -28,6 +28,8 @@ from squid.core.unit_of_work import UnitOfWorkFactory
 from squid.core.voting.domain import (
     DEFAULT_VOTE_MENU,
     BallotChange,
+    BuildEditVoteTarget,
+    BuildVoteTarget,
     DeleteLogVoteTarget,
     GuildMember,
     ReviewFilters,
@@ -55,7 +57,7 @@ from squid.core.voting.models import (
     VoteSessionOption,
     VoteSessionOptionAlias,
 )
-from tests.support.database import TEST_WORKER
+from tests.support.database import TEST_WORKER, record_queries
 from tests.support.schema import model_tables, with_foreign_key_targets
 from tests.support.unit_of_work import transact
 from tests.support.voting import (
@@ -1065,6 +1067,17 @@ async def test_review_listing_pages_build_votes_in_creation_order_without_other_
         )
 
     older, closed, newer = await build_vote(), await build_vote(), await build_vote()
+    async with async_session_factory.begin() as session:
+        await session.execute(update(VoteSession).where(VoteSession.id == newer).values(kind=VoteKind.BUILD_EDIT))
+        await session.execute(
+            update(BuildVoteSession)
+            .where(BuildVoteSession.vote_session_id == newer)
+            .values(proposal_revision=1, proposal_patch={"description": "changed"})
+        )
+        await attach_vote_message(session, message_id=10_000 + newer, vote_session_id=newer)
+    deny = DEFAULT_VOTE_MENU.option("deny")
+    assert deny is not None
+    await transact(repository, lambda uow: uow.votes.cast_vote(newer, Voter.account(7), deny, 1.0), commit=True)
     await transact(repository, lambda uow: uow.votes.close(closed), commit=True)
     await seed_generic_poll(
         async_session_factory,
@@ -1076,27 +1089,34 @@ async def test_review_listing_pages_build_votes_in_creation_order_without_other_
     )
     queue = ReviewFilters(statuses=(VoteStatus.OPEN,))
 
-    first = await transact(
-        repository, lambda uow: uow.votes.list_reviews(queue, sort=ReviewSort.OLDEST, selector=FIRST_PAGE, page_size=1)
-    )
+    with record_queries(async_session_factory) as single_queries:
+        first = await transact(
+            repository,
+            lambda uow: uow.votes.list_reviews(queue, sort=ReviewSort.OLDEST, selector=FIRST_PAGE, page_size=1),
+        )
     assert first.next is not None
     after = await transact(
         repository,
         lambda uow: uow.votes.list_reviews(queue, sort=ReviewSort.OLDEST, selector=first.next.selector(), page_size=2),
     )
-    newest = await transact(
-        repository,
-        lambda uow: uow.votes.list_reviews(
-            ReviewFilters(statuses=(VoteStatus.OPEN, VoteStatus.CLOSED)),
-            sort=ReviewSort.NEWEST,
-            selector=FIRST_PAGE,
-            page_size=5,
-        ),
-    )
+    with record_queries(async_session_factory) as page_queries:
+        newest = await transact(
+            repository,
+            lambda uow: uow.votes.list_reviews(
+                ReviewFilters(statuses=(VoteStatus.OPEN, VoteStatus.CLOSED)),
+                sort=ReviewSort.NEWEST,
+                selector=FIRST_PAGE,
+                page_size=5,
+            ),
+        )
+    assert len(page_queries) == len(single_queries)
     edits = await transact(
         repository,
         lambda uow: uow.votes.list_reviews(
-            ReviewFilters(frozenset({ReviewKind.BUILD_EDIT})), sort=ReviewSort.NEWEST, selector=FIRST_PAGE, page_size=1
+            ReviewFilters(frozenset({ReviewKind.BUILD_EDIT}), statuses=(VoteStatus.CLOSED,)),
+            sort=ReviewSort.NEWEST,
+            selector=FIRST_PAGE,
+            page_size=1,
         ),
     )
 
@@ -1104,7 +1124,16 @@ async def test_review_listing_pages_build_votes_in_creation_order_without_other_
     assert first.total == 2
     assert [item.id for item in after.items] == [newer]
     assert [item.id for item in newest.items] == [newer, closed, older]
+    latest = newest.items[0]
+    assert isinstance(latest.target, BuildEditVoteTarget)
+    assert latest.target.patch == {"description": "changed"}
+    assert latest.votes == {Voter.account(7): -1.0}
+    assert [message.id for message in latest.messages] == [10_000 + newer]
+    assert isinstance(newest.items[-1].target, BuildVoteTarget)
+    assert not newest.items[-1].votes
+    assert not newest.items[-1].messages
     assert edits.total == 0
+    assert not edits.items
 
 
 async def test_review_listing_hides_sessions_the_account_voted_in(

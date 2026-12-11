@@ -1,5 +1,6 @@
 """SQLAlchemy voting repository."""
 
+from collections import defaultdict
 from collections.abc import Callable, Sequence
 from dataclasses import replace
 from itertools import batched
@@ -442,7 +443,7 @@ class PostgresVoteRepository:
         rows = await _VoteSessionModelRepository(session=session, load=list(_LOAD_MENU)).get_many(
             VoteSession.status == VoteStatus.OPEN, VoteSession.kind == kind
         )
-        return [await self._to_snapshot(session, row) for row in rows]
+        return await self._snapshots(session, rows)
 
     async def list_reviews(
         self, filters: ReviewFilters, *, sort: ReviewSort, selector: PageSelector, page_size: int
@@ -457,7 +458,7 @@ class PostgresVoteRepository:
             page_size=page_size,
             total=total or 0,
         )
-        return replace(page, items=tuple([await self._to_snapshot(session, row) for row in page.items]))
+        return replace(page, items=tuple(await self._snapshots(session, page.items)))
 
     async def transition_poll(
         self,
@@ -545,7 +546,7 @@ class PostgresVoteRepository:
                 )
             )
         ).all()
-        return [await self._to_snapshot(session, row) for row in rows]
+        return await self._snapshots(session, rows)
 
     async def cast_vote(
         self,
@@ -929,32 +930,34 @@ class PostgresVoteRepository:
             .with_for_update(of=VoteSession)
         )
 
-    @staticmethod
-    async def _to_snapshot(session: AsyncSession, row: VoteSession) -> VoteSessionSnapshot:
-        """Load messages, ballots, and kind-specific data for the voting session.
+    @classmethod
+    async def _to_snapshot(cls, session: AsyncSession, row: VoteSession) -> VoteSessionSnapshot:
+        (snapshot,) = await cls._snapshots(session, (row,))
+        return snapshot
 
-        Derive signed score weights from the referenced alias choice;
-        stored ballot weights remain positive.
-        """
-        # DiscordPost associates a message with the vote; Message supplies the guild where it was sent.
-        locations = (
-            await session.execute(
-                select(DiscordPost.message_id, DiscordPost.channel_id, Message.guild_id)
+    @staticmethod
+    async def _snapshots(session: AsyncSession, rows: Sequence[VoteSession]) -> list[VoteSessionSnapshot]:
+        """Hydrate related data in bounded batches, preserving session and ballot order."""
+        snapshots: list[VoteSessionSnapshot] = []
+        for batch in batched(rows, 500, strict=False):
+            ids_by_key = {str(row.id): row.id for row in batch}
+            counting_keys = [str(row.id) for row in batch if row.status in (VoteStatus.COUNTING, VoteStatus.REVIEW)]
+            locations = await session.execute(
+                select(DiscordPost.resource_key, DiscordPost.message_id, DiscordPost.channel_id, Message.guild_id)
                 .join(Message, Message.id == DiscordPost.message_id)
                 .where(
                     DiscordPost.resource_kind == "vote_session",
-                    DiscordPost.resource_key == str(row.id),
+                    DiscordPost.resource_key.in_(ids_by_key.keys()),
                     # A deleted card is evidence of an incomplete final count.
-                    (DiscordPost.suppressed_at.is_(None) | (row.status in (VoteStatus.COUNTING, VoteStatus.REVIEW))),
+                    DiscordPost.suppressed_at.is_(None) | DiscordPost.resource_key.in_(counting_keys),
                 )
                 .order_by(DiscordPost.message_id)
             )
-        ).all()
-        vote_messages = tuple(
-            VoteMessage(message_id, channel_id, guild_id or 0) for message_id, channel_id, guild_id in locations
-        )
-        vote_rows = (
-            await session.execute(
+            messages: defaultdict[int, list[VoteMessage]] = defaultdict(list)
+            for key, message_id, channel_id, guild_id in locations:
+                messages[ids_by_key[key]].append(VoteMessage(message_id, channel_id, guild_id or 0))
+
+            ballots = await session.execute(
                 select(Vote, VoteSessionOption.choice, AccountProfile.display_name)
                 .join(
                     VoteSessionOption,
@@ -964,93 +967,88 @@ class PostgresVoteRepository:
                 .outerjoin(
                     AccountProfile, (AccountProfile.account_id == Vote.account_id) & AccountProfile.hidden.is_(False)
                 )
-                .where(Vote.vote_session_id == row.id)
+                .where(Vote.vote_session_id.in_(ids_by_key.values()))
                 .order_by(Vote.id)
             )
-        ).all()
-        selections = tuple(
-            VoteSelection(_voter(vote), vote.guild_id, vote.option_identifier, vote.emoji, vote.weight, name)
-            for vote, _, name in vote_rows
-        )
-        signed_votes = {
-            _voter(vote): vote.weight * (-1 if choice is VoteChoice.DENY else 1) for vote, choice, _ in vote_rows
-        }
-
-        target, poll = await PostgresVoteRepository._load_target(session, row)
-
-        return VoteSessionSnapshot(
-            id=row.id,
-            author_account_id=row.author_account_id,
-            kind=row.kind,
-            status=row.status,
-            result=row.result,
-            pass_threshold=row.pass_threshold,
-            fail_threshold=row.fail_threshold,
-            votes=signed_votes,
-            messages=vote_messages,
-            created_at=row.created_at,
-            menu=VoteMenu(
-                tuple(
-                    VoteOption(option.identifier, option.choice, option.label, option.multiplier, option.position)
-                    for option in row.options
-                ),
-                tuple(
-                    VoteAlias(alias.option_identifier, alias.emoji, alias.guild_id, alias.position)
-                    for alias in row.aliases
-                ),
-            ),
-            target=target,
-            selections=selections,
-            poll=poll,
-            decided_by_staff=row.decided_by_staff,
-        )
+            selections: defaultdict[int, list[VoteSelection]] = defaultdict(list)
+            signed_votes: defaultdict[int, dict[Voter, float]] = defaultdict(dict)
+            for vote, choice, name in ballots:
+                voter = _voter(vote)
+                selections[vote.vote_session_id].append(
+                    VoteSelection(voter, vote.guild_id, vote.option_identifier, vote.emoji, vote.weight, name)
+                )
+                signed_votes[vote.vote_session_id][voter] = -vote.weight if choice is VoteChoice.DENY else vote.weight
+            targets, polls = await PostgresVoteRepository._load_targets(session, batch)
+            snapshots.extend(
+                VoteSessionSnapshot(
+                    id=row.id,
+                    author_account_id=row.author_account_id,
+                    kind=row.kind,
+                    status=row.status,
+                    result=row.result,
+                    pass_threshold=row.pass_threshold,
+                    fail_threshold=row.fail_threshold,
+                    votes=signed_votes[row.id],
+                    messages=tuple(messages[row.id]),
+                    created_at=row.created_at,
+                    menu=VoteMenu(
+                        tuple(
+                            VoteOption(
+                                option.identifier, option.choice, option.label, option.multiplier, option.position
+                            )
+                            for option in row.options
+                        ),
+                        tuple(
+                            VoteAlias(alias.option_identifier, alias.emoji, alias.guild_id, alias.position)
+                            for alias in row.aliases
+                        ),
+                    ),
+                    target=targets.get(row.id),
+                    selections=tuple(selections[row.id]),
+                    poll=polls.get(row.id),
+                    decided_by_staff=row.decided_by_staff,
+                )
+                for row in batch
+            )
+        return snapshots
 
     @staticmethod
-    async def _load_target(session: AsyncSession, row: VoteSession) -> tuple[VoteTarget, GenericPoll | None]:
-        """Load the typed target, or the poll metadata for the kind that has no target."""
-        match row.kind:
-            case VoteKind.BUILD:
-                target = await session.scalar(
-                    select(BuildVoteSession).where(BuildVoteSession.vote_session_id == row.id)
-                )
-                return (
-                    None
-                    if target is None
-                    else BuildVoteTarget(target.build_id, target.reviewed_revision, target.submission_id)
-                ), None
-            case VoteKind.BUILD_EDIT:
-                proposal = await session.scalar(
-                    select(BuildVoteSession).where(BuildVoteSession.vote_session_id == row.id)
-                )
-                if proposal is None or proposal.proposal_revision is None or proposal.proposal_patch is None:
-                    return None, None
-                return BuildEditVoteTarget(
-                    proposal.build_id,
-                    proposal.proposal_revision,
-                    proposal.proposal_patch,
-                    tuple((field, before, after) for field, before, after in proposal.changes),
-                    comment=proposal.comment,
-                    public_suggestion=proposal.public_suggestion,
-                    submission_id=proposal.submission_id,
-                ), None
-            case VoteKind.DELETE_LOG:
-                target_row = (
-                    await session.execute(
-                        select(
-                            DeleteLogVoteSession.target_message_id,
-                            DeleteLogVoteSession.target_channel_id,
-                            DeleteLogVoteSession.target_server_id,
-                        ).where(DeleteLogVoteSession.vote_session_id == row.id)
+    async def _load_targets(
+        session: AsyncSession, rows: Sequence[VoteSession]
+    ) -> tuple[dict[int, VoteTarget], dict[int, GenericPoll]]:
+        kinds = {row.id: row.kind for row in rows}
+        targets: dict[int, VoteTarget] = {}
+        polls: dict[int, GenericPoll] = {}
+        if build_ids := [key for key, kind in kinds.items() if kind in (VoteKind.BUILD, VoteKind.BUILD_EDIT)]:
+            for proposal in await session.scalars(
+                select(BuildVoteSession).where(BuildVoteSession.vote_session_id.in_(build_ids))
+            ):
+                if kinds[proposal.vote_session_id] is VoteKind.BUILD:
+                    targets[proposal.vote_session_id] = BuildVoteTarget(
+                        proposal.build_id, proposal.reviewed_revision, proposal.submission_id
                     )
-                ).one_or_none()
-                return (None if target_row is None else DeleteLogVoteTarget(*target_row)), None
-            case VoteKind.GENERIC:
-                generic = await session.scalar(
-                    select(GenericVoteSession).where(GenericVoteSession.vote_session_id == row.id)
+                elif proposal.proposal_revision is not None and proposal.proposal_patch is not None:
+                    targets[proposal.vote_session_id] = BuildEditVoteTarget(
+                        proposal.build_id,
+                        proposal.proposal_revision,
+                        proposal.proposal_patch,
+                        tuple((field, before, after) for field, before, after in proposal.changes),
+                        comment=proposal.comment,
+                        public_suggestion=proposal.public_suggestion,
+                        submission_id=proposal.submission_id,
+                    )
+        if delete_ids := [key for key, kind in kinds.items() if kind is VoteKind.DELETE_LOG]:
+            for deletion in await session.scalars(
+                select(DeleteLogVoteSession).where(DeleteLogVoteSession.vote_session_id.in_(delete_ids))
+            ):
+                targets[deletion.vote_session_id] = DeleteLogVoteTarget(
+                    deletion.target_message_id, deletion.target_channel_id, deletion.target_server_id
                 )
-                if generic is None:
-                    return None, None
-                return None, GenericPoll(
+        if poll_ids := [key for key, kind in kinds.items() if kind is VoteKind.GENERIC]:
+            for generic in await session.scalars(
+                select(GenericVoteSession).where(GenericVoteSession.vote_session_id.in_(poll_ids))
+            ):
+                polls[generic.vote_session_id] = GenericPoll(
                     generic.question,
                     generic.visibility,
                     generic.deadline,
@@ -1064,6 +1062,7 @@ class PostgresVoteRepository:
                     generic.publication_channel_id,
                     generic.publication_guild_id,
                 )
+        return targets, polls
 
 
 def _reviews[S: Select[Any]](statement: S, filters: ReviewFilters) -> S:
