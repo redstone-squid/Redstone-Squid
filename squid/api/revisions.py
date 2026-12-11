@@ -34,7 +34,7 @@ def expected_revision(target: EditTarget, if_match: str | None) -> Revision | La
     if if_match is None:
         return LatestRevision(target)
     prefix = re.escape(f'"{target.kind}-{target.key}-r')
-    match = re.fullmatch(prefix + r'(\d+)"', if_match.strip())
+    match = re.fullmatch(prefix + r'(0|[1-9][0-9]{0,18})"', if_match.strip())
     if match is None:
         raise InvalidRevisionError
     return Revision(target, int(match[1]))

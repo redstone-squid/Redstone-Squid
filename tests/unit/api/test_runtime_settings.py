@@ -122,7 +122,15 @@ def test_http_read_requires_the_global_view_permission() -> None:
 
 @pytest.mark.parametrize(
     "value",
-    ["*", 'W/"runtime-settings-1-r1"', '"runtime-settings-2-r1"', '"runtime-settings-1-r1", "runtime-settings-1-r2"'],
+    [
+        "*",
+        'W/"runtime-settings-1-r1"',
+        '"runtime-settings-2-r1"',
+        '"runtime-settings-1-r1", "runtime-settings-1-r2"',
+        '"runtime-settings-1-r01"',
+        '"runtime-settings-1-r\N{FULLWIDTH DIGIT ONE}"',
+        '"runtime-settings-1-r' + "9" * 5000 + '"',
+    ],
 )
 def test_revision_preconditions_reject_unread_or_foreign_versions(value: str) -> None:
     with pytest.raises(InvalidRevisionError):
