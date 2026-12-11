@@ -21,12 +21,17 @@ def test_parse_accept_language_orders_by_quality() -> None:
     assert _parse_accept_language("fr;q=0.5, en;q=0.9, de") == ["de", "en", "fr"]
 
 
+def test_declined_exact_locale_does_not_override_an_accepted_language() -> None:
+    assert locale_for_request(_request_with_header("zh-CN;Q=0, en-US;q=0.8")) == "en"
+
+
 def test_parse_accept_language_ignores_wildcard() -> None:
     assert _parse_accept_language("*, en") == ["en"]
 
 
-def test_parse_accept_language_handles_malformed_quality() -> None:
-    assert _parse_accept_language("en;q=not-a-number") == ["en"]
+@pytest.mark.parametrize("weight", ["not-a-number", "NaN", "inf", "1.1", "1e-1"])
+def test_parse_accept_language_handles_malformed_quality(weight: str) -> None:
+    assert _parse_accept_language(f"en;q={weight}, zh-CN;q=0.5") == ["zh-CN"]
 
 
 def test_locale_for_request_defaults_without_header() -> None:

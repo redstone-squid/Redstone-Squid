@@ -13,9 +13,9 @@ from litestar.params import PathParameter, QueryParameter
 from squid.api.contract import ANONYMOUS, contract, transport_only
 from squid.api.dependencies import Application, CurrentCaller, Suggestions, get_suggestions
 from squid.api.errors import responses
+from squid.api.i18n import locale_for_request
 from squid.api.security import Caller
 from squid.api.v1.schemas.suggest import SuggestionPage, SuggestionSourceInfo
-from squid.core.i18n import negotiate_locale
 from squid.core.permissions.application import PermissionService
 from squid.core.permissions.domain.catalogue import CATALOGUE
 from squid.core.suggestions.application import SuggestionService
@@ -68,7 +68,7 @@ async def suggest(
             query=q,
             limit=limit,
             context={} if category is None else {"category": category},
-            locale=negotiate_locale(request.headers.get("accept-language")),
+            locale=locale_for_request(request),
             cursor=cursor,
         ),
         authorizer=_CallerAuthorizer(application.permissions, caller),

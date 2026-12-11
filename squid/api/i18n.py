@@ -1,11 +1,15 @@
 """REST API locale negotiation and ambient request binding."""
 
+import re
+
 from litestar import Request
-from litestar.datastructures import Headers, MutableScopeHeaders
+from litestar.datastructures import MutableScopeHeaders
 from litestar.types import ASGIApp, Message, Receive, Scope, Send
 
-from squid.core.i18n import DEFAULT_LOCALE, localization_for, negotiate_locale_candidates
+from squid.core.i18n import localization_for, negotiate_locale_candidates
 from squid_i18n import localization_scope
+
+_QUALITY = re.compile(r"(?:0(?:\.[0-9]{0,3})?|1(?:\.0{0,3})?)")
 
 
 def _parse_accept_language(header: str) -> list[str]:
@@ -22,12 +26,11 @@ def _parse_accept_language(header: str) -> list[str]:
         quality = 1.0
         for param in params.split(";"):
             param = param.strip()
-            if param.startswith("q="):
-                try:
-                    quality = float(param[2:])
-                except ValueError:
-                    quality = 1.0
-        weighted.append((quality, tag))
+            if param.lower().startswith("q="):
+                weight = param[2:]
+                quality = float(weight) if _QUALITY.fullmatch(weight) else 0.0
+        if quality > 0:
+            weighted.append((quality, tag))
     # Stable sort: equal-quality tags keep the header's original relative order.
     weighted.sort(key=lambda item: item[0], reverse=True)
     return [tag for _quality, tag in weighted]
@@ -35,13 +38,7 @@ def _parse_accept_language(header: str) -> list[str]:
 
 def locale_for_request(request: Request) -> str:
     """Resolve the response locale for a HTTP request from `Accept-Language`."""
-    header = request.headers.get("accept-language")
-    if not header:
-        return DEFAULT_LOCALE
-    preferred = _parse_accept_language(header)
-    if not preferred:
-        return DEFAULT_LOCALE
-    return negotiate_locale_candidates(preferred)
+    return negotiate_locale_candidates(_parse_accept_language(request.headers.get("accept-language", "")))
 
 
 class LocaleContextMiddleware:
@@ -55,9 +52,7 @@ class LocaleContextMiddleware:
             await self._app(scope, receive, send)
             return
 
-        header = Headers.from_scope(scope).get("accept-language")
-        preferred = [] if not header else _parse_accept_language(header)
-        locale = negotiate_locale_candidates(preferred) if preferred else DEFAULT_LOCALE
+        locale = locale_for_request(Request(scope))
 
         async def localized_response(message: Message) -> None:
             if message["type"] == "http.response.start":
