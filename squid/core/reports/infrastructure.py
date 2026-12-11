@@ -104,14 +104,18 @@ class PostgresCatalogueReportRepository:
         page = await KeysetOrder("reports_oldest", key, key, descending=False).page(
             session, select(keys.c.kind, keys.c.subject_id), selector, page_size=page_size, total=total or 0
         )
-        order = page.items
-        reports = await self._open(tuple_(*_GROUP).in_(order))
-        groups = []
-        for kind, subject_id in order:
-            members = tuple(r for r in reports if (r.kind, r.build_id or r.record_id) == (kind, subject_id))
-            if members:
-                groups.append(ReportGroup(members[0].build_id, members[0].record_id, kind, members))
-        return Page(tuple(groups), page.total, page.next, page.prev)
+        grouped: dict[tuple[ReportKind, int], list[CatalogueReport]] = {key: [] for key in page.items}
+        if grouped:
+            for report in await self._open(tuple_(*_GROUP).in_(page.items)):
+                subject_id = report.build_id if report.build_id is not None else report.record_id
+                assert subject_id is not None
+                grouped[report.kind, subject_id].append(report)
+        groups = tuple(
+            ReportGroup(members[0].build_id, members[0].record_id, kind, tuple(members))
+            for (kind, _), members in grouped.items()
+            if members
+        )
+        return Page(groups, page.total, page.next, page.prev)
 
     async def open_for_build(self, build_id: int) -> list[CatalogueReport]:
         return await self._open(CatalogueReport.build_id == build_id)
