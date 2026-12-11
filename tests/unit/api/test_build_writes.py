@@ -9,6 +9,7 @@ import pytest
 from litestar.testing import TestClient
 from pydantic import ValidationError
 
+from squid.api.revisions import InvalidRevisionError
 from squid.api.security import Caller
 from squid.api.v1.builds import edit_build, get_build_form
 from squid.api.v1.schemas.builds import BuildChanges
@@ -112,6 +113,14 @@ async def test_edit_surfaces_the_service_authorization_refusal() -> None:
 
     with pytest.raises(AuthorizationError):
         await edit_build.fn(42, BuildChanges(), builds.application(), ACCOUNT, uuid4(), '"build-42-r1"')
+
+
+@pytest.mark.parametrize("tag", ['"build-42-r0"', '"build-42-r01"', '"build-42-r12345678901234567890"'])
+async def test_edit_rejects_invalid_revision_tags(tag: str) -> None:
+    builds = BuildRecorder()
+    with pytest.raises(InvalidRevisionError):
+        await edit_build.fn(42, BuildChanges(), builds.application(), ACCOUNT, uuid4(), tag)
+    assert not builds.runner.commands
 
 
 @pytest.mark.asyncio

@@ -1,6 +1,5 @@
 """Build read and write routes."""
 
-import re
 from dataclasses import replace
 from pathlib import Path
 from typing import Annotated, Literal
@@ -38,7 +37,7 @@ from squid.api.pagination import (
     PageSizeParam,
     resolve_selector,
 )
-from squid.api.revisions import EDIT_ETAG, InvalidRevisionError
+from squid.api.revisions import EDIT_ETAG, InvalidRevisionError, expected_revision, revision_etag
 from squid.api.security import Caller, requires
 from squid.api.v1.browser_views import BrowserViews
 from squid.api.v1.schemas.builds import (
@@ -75,11 +74,10 @@ from squid.core.builds.domain import (
 from squid.core.builds.domain.expansion_evaluation import NormalizedExpansion
 from squid.core.builds.errors import (
     BuildNotFoundError,
-    BuildRevisionRequiredError,
 )
 from squid.core.builds.history import PublicBuildRevision
 from squid.core.builds.models import Build
-from squid.core.edits.domain import EditCommand, EditValues, LatestRevision, Revision
+from squid.core.edits.domain import EditCommand, EditValues, Revision
 from squid.core.exports import ExportFormat
 from squid.core.filters import MatchMode, SetMatchMode
 from squid.core.pagination import ChronologicalSort
@@ -93,7 +91,6 @@ from squid.core.permissions.domain.catalogue import (
 from squid.core.versions.domain import Edition
 
 UserWriter = CurrentCaller
-_BUILD_ETAG = re.compile(r'^"build-(?P<build_id>[1-9][0-9]*)-r(?P<revision>[1-9][0-9]*)"$')
 
 
 @patch(
@@ -122,14 +119,13 @@ async def edit_build(
 ) -> Response[BuildDetail]:
     """Apply a permitted build edit or submit it for review."""
     caller.require_account_id()
+    expected = expected_revision(build_target(build_id), if_match)
+    if expected.value == 0:
+        raise InvalidRevisionError
     result = await application.edits.execute(
         EditCommand(
             BUILD_EDIT,
-            (
-                LatestRevision(build_target(build_id))
-                if if_match is None
-                else Revision(build_target(build_id), _expected_revision(build_id, if_match)),
-            ),
+            (expected,),
             EditValues.of(data.document()),
             operation_id,
         )
@@ -612,21 +608,7 @@ def build_etag(build: Build) -> str:
     if build.id is None:  # pyright: ignore[reportUnnecessaryComparison]
         msg = "Cannot create an ETag for an unpersisted build."
         raise ValueError(msg)
-    return f'"build-{build.id}-r{build.revision}"'
-
-
-def _expected_revision(build_id: int, if_match: str | None) -> int:
-    """Read the revision from a single strong build ETag.
-
-    Missing If-Match raises BuildRevisionRequiredError. A malformed tag or a tag
-    for another build raises InvalidRevisionError.
-    """
-    if if_match is None:
-        raise BuildRevisionRequiredError(build_id)
-    match = _BUILD_ETAG.fullmatch(if_match.strip())
-    if match is None or int(match.group("build_id")) != build_id:
-        raise InvalidRevisionError
-    return int(match.group("revision"))
+    return revision_etag(Revision(build_target(build.id), build.revision))
 
 
 @post(
