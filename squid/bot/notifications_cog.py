@@ -123,8 +123,8 @@ def render_delivery(
     a site link, even when `site_url` is configured.
     """
     localization = localization_for(locale)
-    message = delivery.message
     with localization_scope(localization):
+        message = delivery.message
         lines = [
             discord_text(
                 resolve_text(notification_details(message), localization), escape=discord.utils.escape_markdown

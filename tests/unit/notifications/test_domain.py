@@ -140,10 +140,24 @@ def test_retired_record_delivery_links_to_its_release() -> None:
         claim_token=UUID(int=2),
         attempts=1,
         kind=NotificationKind.RECORD_RETIRED,
-        payload={"records": [{"title_id": 33, "title": "Fastest", "edition": "Bedrock", "version_id": 7}]},
+        payload={
+            "records": [
+                {
+                    "title_id": 33,
+                    "title": "Fastest",
+                    "edition": "Bedrock",
+                    "version_id": 7,
+                    "title_parts": [
+                        {"section": "type", "value": "Funnel", "tag_id": 1, "translations": {"zh-CN": "漏斗"}}
+                    ],
+                }
+            ]
+        },
     )
 
-    assert "https://example.test/records/bedrock/33?version=7" in render_delivery(delivery, "https://example.test")
+    rendered = render_delivery(delivery, "https://example.test", locale="zh-CN")
+    assert "漏斗" in rendered
+    assert "https://example.test/records/bedrock/33?version=7" in rendered
 
 
 def test_staff_submission_delivery_uses_pending_review_command_not_public_link() -> None:
