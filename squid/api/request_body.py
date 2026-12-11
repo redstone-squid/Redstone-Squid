@@ -66,7 +66,7 @@ class BoundedRequestBodyMiddleware:
         await self._app(scope, replay_receive, send)
 
     def _must_bound(self, scope: Scope) -> bool:
-        if scope["type"] != "http" or scope["method"] not in _UNSAFE_METHODS:
+        if scope["type"] != "http" or scope.get("method") not in _UNSAFE_METHODS:
             return False
         # Litestar resolves the native handler before entering route middleware.
         handler = scope.get("route_handler")
