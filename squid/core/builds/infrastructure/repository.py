@@ -597,22 +597,29 @@ class PostgresBuildRepository:
     async def _store_source_snapshots(build: Build, session: AsyncSession) -> None:
         """Store evidence before inserting credits that reference its message IDs."""
         snapshots = [source for source in build.source_messages if isinstance(source, MessageSnapshot)]
+        if not snapshots:
+            return
+        assert all(snapshot.author_id is not None for snapshot in snapshots), "A source message must record its author."
         await ensure_server_settings(session, (snapshot.guild_id for snapshot in snapshots))
-        for snapshot in snapshots:
-            assert snapshot.author_id is not None, "A source message must record its author."
-            await session.execute(
-                pg_insert(Message)
-                .values(
-                    id=snapshot.id,
-                    guild_id=snapshot.guild_id,
-                    channel_id=snapshot.channel_id,
-                    author_id=snapshot.author_id,
-                    content=snapshot.content,
-                    created_at=snapshot.created_at,
-                    observed_at=Instant.now(),
-                )
-                .on_conflict_do_nothing(index_elements=[Message.id])
+        observed_at = Instant.now()
+        await session.execute(
+            pg_insert(Message)
+            .values(
+                [
+                    {
+                        "id": snapshot.id,
+                        "guild_id": snapshot.guild_id,
+                        "channel_id": snapshot.channel_id,
+                        "author_id": snapshot.author_id,
+                        "content": snapshot.content,
+                        "created_at": snapshot.created_at,
+                        "observed_at": observed_at,
+                    }
+                    for snapshot in snapshots
+                ]
             )
+            .on_conflict_do_nothing(index_elements=[Message.id])
+        )
 
     @staticmethod
     async def _sync_source_messages(build: Build, session: AsyncSession, *, store_snapshots: bool = True) -> None:
