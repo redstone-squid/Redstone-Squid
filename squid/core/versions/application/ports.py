@@ -23,8 +23,8 @@ class VersionRepository(Protocol):
 
     async def delete(self, version_id: int) -> bool: ...
 
-    async def list(self, edition: Edition) -> builtins.list[VersionEntry]:
-        """Return versions ordered by major, minor, then patch number, ascending."""
+    async def list(self, edition: Edition | None = None) -> builtins.list[VersionEntry]:
+        """Return releases in catalogue order, Java first when listing both editions."""
         ...
 
     async def data_version_for(self, version_label: str) -> int | None: ...

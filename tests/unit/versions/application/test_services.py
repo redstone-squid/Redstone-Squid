@@ -37,12 +37,15 @@ class FakeVersionRepository:
     async def delete(self, version_id: int) -> bool:
         return False
 
-    async def list(self, edition: Edition) -> builtins.list[VersionEntry]:
-        return [
-            VersionEntry(index, version)
-            for index, version in enumerate(self.versions, start=1)
-            if version.edition == edition
-        ]
+    async def list(self, edition: Edition | None = None) -> builtins.list[VersionEntry]:
+        return sorted(
+            (
+                VersionEntry(index, version)
+                for index, version in enumerate(self.versions, start=1)
+                if edition is None or version.edition == edition
+            ),
+            key=lambda entry: entry.version.sort_key,
+        )
 
     async def data_version_for(self, version_label: str) -> int | None:
         return None

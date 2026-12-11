@@ -194,8 +194,11 @@ class PostgresVersionRepository:
                     .values(release_declaration=BuildCompatibility(tuple(entries)).to_json())
                 )
 
-    async def list(self, edition: Edition) -> builtins.list[VersionEntry]:
-        statement = select(Version).where(Version.edition == edition).order_by(Version.sort_order)
+    async def list(self, edition: Edition | None = None) -> builtins.list[VersionEntry]:
+        statement = select(Version)
+        if edition is not None:
+            statement = statement.where(Version.edition == edition)
+        statement = statement.order_by(Version.edition.desc(), Version.sort_order)
         return [self._to_entry(row) for row in (await self._active_session().scalars(statement)).all()]
 
     async def _position(self, version: MinecraftVersion, *, exclude: int | None = None) -> int:

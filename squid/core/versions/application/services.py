@@ -105,9 +105,7 @@ class VersionService:
     async def list_all(self) -> list[VersionEntry]:
         """List Java versions followed by Bedrock versions, oldest first within each edition."""
         async with self._uow_factory() as uow:
-            java = await uow.versions.list("Java")
-            bedrock = await uow.versions.list("Bedrock")
-            return [*java, *bedrock]
+            return await uow.versions.list()
 
     async def list_display(self, edition: Edition, *, limit: int | None = None) -> list[str]:
         """Return oldest-first display strings, optionally sliced to `limit`."""
