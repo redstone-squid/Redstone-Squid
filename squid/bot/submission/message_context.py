@@ -147,7 +147,8 @@ async def collect_images(
     total_bytes = 0
     for message in messages:
         for attachment in message.attachments:
-            if len(images) >= max_images:
+            remaining = max_bytes - total_bytes
+            if len(images) >= max_images or remaining <= 0:
                 return tuple(images)
             try:
                 classified = classify_attachment(
@@ -162,9 +163,9 @@ async def collect_images(
                 continue
             try:
                 if classified.kind == "image":
-                    data = await attachment.read()
-                    if len(data) > max_bytes:
+                    if attachment.size > remaining:
                         continue
+                    data = await attachment.read()
                     content_type = classified.content_type
                     origin: Literal["attachment", "video_frame"] = "attachment"
                 else:
@@ -177,7 +178,7 @@ async def collect_images(
             except (discord.HTTPException, OSError, RuntimeError) as exc:
                 logger.warning("Could not read inference image %s: %s", attachment.filename, exc)
                 continue
-            if total_bytes + len(data) > max_bytes:
+            if len(data) > remaining:
                 continue
             images.append(InlineImage(data, content_type, message.id, origin))
             total_bytes += len(data)

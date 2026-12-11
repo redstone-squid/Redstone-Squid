@@ -76,6 +76,16 @@ async def test_collect_images_respects_count_and_byte_caps() -> None:
     assert len(byte_limited) == 1
 
 
+async def test_collect_images_skips_downloads_that_cannot_fit_and_keeps_looking() -> None:
+    first, oversized, last = (FakeImageMessage(i) for i in range(3))
+    skipped = AsyncCallRecorder(result=b"1234")
+    oversized.attachments[0].size = 4
+    oversized.attachments[0].read = skipped  # type: ignore[method-assign]
+    images = await collect_images(cast(list[discord.Message], [first, oversized, last]), max_bytes=6)
+    assert [image.source_message_id for image in images] == [first.id, last.id]
+    skipped.assert_not_awaited()
+
+
 async def test_video_preview_uses_downloaded_bytes_not_a_remote_ffmpeg_url(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
