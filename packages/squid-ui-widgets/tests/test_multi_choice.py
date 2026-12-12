@@ -393,3 +393,9 @@ def test_unrepresentable_modal_is_omitted_from_both_drivers() -> None:
     assert pattern.form_for(pattern.initial_state, "modal") is None
     assert not query(index_tree(wt.mounted(pattern).nodes), "FormTrigger").exists()
     assert all(route.action != "modal" for route in wt.routed(pattern).routes)
+
+
+def test_out_of_window_values_cannot_clear_a_staged_selection() -> None:
+    pattern = sp.MultiChoice("Roles", (sp.MultiChoiceGroup("roles", "Roles", _options("role", 3)),), window_size=2)
+    state = sp.MultiChoiceState(("role-0",))
+    assert pattern.transition(state, "select:roles", values=("role-2",)) == state

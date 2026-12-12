@@ -9,6 +9,7 @@ from squid_ui.chrome import DEFAULT_CHROME, Chrome
 from squid_ui.content.text import Text, TextLike
 from squid_ui.factories import actions as build_actions
 from squid_ui.factories import heading, paragraph, stack, status
+from squid_ui.interactions.choices import SelectionWindow
 from squid_ui.interactions.forms import ChoiceOption, FormSpec, MultiChoiceField
 from squid_ui_widgets._actions import (
     MachineKeySegment,
@@ -225,12 +226,10 @@ class MultiChoice:
                 if isinstance(raw, list | tuple)
                 else (() if raw is None else (str(raw),))
             )
-            if self._modal_bounds(state) is None or any(key not in self._available for key in values):
+            merged = SelectionWindow.capture(self._available, state.staged).replace(values)
+            if merged is None or self._modal_bounds(state) is None:
                 return state
-            retained = set(state.staged) - self._available.keys()
-            return self._commit_valid(
-                MultiChoiceState(self._ordered(retained.union(values)), state.committed, state.pages)
-            )
+            return self._commit_valid(MultiChoiceState(self._ordered(merged), state.committed, state.pages))
         if page_action := PageAction.parse(action):
             group = next((group for group in self.groups if group.key == page_action.key), None)
             if group is None:
@@ -256,13 +255,12 @@ class MultiChoice:
             window = OptionWindow.resolve(group.choices, scope.page, self.window_size)
             if not window.matches(scope):
                 return state
-        visible = window.keys
-        replacement = set(values) & visible
-        staged = set(state.staged) - visible
-        staged.update(replacement)
-        if replacement:
+        staged = SelectionWindow.capture(window.keys, state.staged).replace(values)
+        if staged is None:
+            return state
+        if values:
             rivals = self._rivals(group.key)
-            staged = {key for key in staged if self._group_for.get(key) not in rivals}
+            staged = tuple(key for key in staged if self._group_for.get(key) not in rivals)
         return self._commit_valid(MultiChoiceState(self._ordered(staged), state.committed, state.pages))
 
     def _commit_valid(self, state: MultiChoiceState) -> MultiChoiceState:
@@ -281,9 +279,7 @@ class MultiChoice:
         """Reserve room for picks that the modal cannot change."""
         if not 1 <= len(self._available) <= 25:
             return None
-        retained = len(set(state.staged) - self._available.keys())
-        minimum = max(0, self.minimum - retained)
-        maximum = min(len(self._available), self.maximum - retained)
+        minimum, maximum = SelectionWindow.capture(self._available, state.staged).bounds(self.minimum, self.maximum)
         return (minimum, maximum) if maximum >= max(1, minimum) else None
 
     def form_for(
@@ -326,8 +322,8 @@ class MultiChoice:
             rivals = self._rivals(group.key)
             # A nonempty replacement clears rival groups, so their selections do not
             # consume the capacity offered by this picker.
-            retained = {key for key in staged - visible_keys if self._group_for.get(key) not in rivals}
-            allowance = min(len(window.choices), self.maximum - len(retained))
+            relevant = (key for key in staged if self._group_for.get(key) not in rivals)
+            _, allowance = SelectionWindow.capture(visible_keys, relevant).bounds(0, self.maximum)
             picker = (
                 controls.choices(
                     window.choices,
