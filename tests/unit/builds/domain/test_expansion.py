@@ -4,7 +4,12 @@ from pydantic import ValidationError
 from squid.core.builds.application.edit_schema import BuildChanges
 from squid.core.builds.application.edit_values import BuildState
 from squid.core.builds.domain import BuildCategory, BuildSpec, DoorSpec
-from squid.core.builds.domain.expansion import DoorParameterization, ExpansionParameter
+from squid.core.builds.domain.expansion import (
+    DoorParameterization,
+    ExpansionBranch,
+    ExpansionEvidence,
+    ExpansionParameter,
+)
 from squid.core.builds.models import Build, Door, OtherBuild
 from squid.core.errors import ValidationError as SquidValidationError
 from tests.support.expansion import expansion_document
@@ -58,3 +63,23 @@ def test_expansion_edits_support_omission_replacement_and_clear() -> None:
     assert build.parameterization is None
     with pytest.raises(SquidValidationError):
         BuildState.of(OtherBuild()).edited(changes.document())
+
+
+def test_variation_preserves_formulas_and_legacy_size_without_copying_claims() -> None:
+    document = expansion_document()
+    legacy = ExpansionBranch(
+        volume="3x4x5", completion_time="2021", evidence=(ExpansionEvidence(source_message_id=14, text="Size: 3x4x5"),)
+    )
+    document = document.model_copy(update={"branches": (*document.branches, legacy)})
+    variation = document.for_variation()
+    assert not variation.evidence
+    assert variation.raw_description is None
+    assert variation.parameters == document.parameters
+    assert variation.branches[0].claimed_record_domain is None
+    assert variation.branches[0].volume == document.branches[0].volume
+    assert variation.branches[0].timings == document.branches[0].timings
+    copied = variation.branches[-1]
+    assert not copied.evidence
+    assert copied.completion_time is None
+    assert copied.build_dimensions == legacy.reported_build_dimensions() is not None
+    assert copied.volume is None

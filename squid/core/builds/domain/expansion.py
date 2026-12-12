@@ -142,6 +142,26 @@ class DoorParameterization(ExpansionFact):
     branches: tuple[ExpansionBranch, ...] = Field(default=(), max_length=64)
     evidence: tuple[ExpansionEvidence, ...] = Field(default=(), max_length=64)
 
+    def for_variation(self) -> Self:
+        """Keep construction formulas without inheriting the predecessor's evidence or claims."""
+        branches: list[ExpansionBranch] = []
+        for branch in self.branches:
+            dimensions = branch.reported_build_dimensions()
+            legacy_size = dimensions is not None and branch.build_dimensions is None
+            branches.append(
+                branch.model_copy(
+                    update={
+                        "build_dimensions": dimensions,
+                        "volume": None if legacy_size else branch.volume,
+                        "claimed_record_domain": None,
+                        "completion_time": None,
+                        "completions": (),
+                        "evidence": (),
+                    }
+                )
+            )
+        return self.model_copy(update={"branches": tuple(branches), "raw_description": None, "evidence": ()})
+
     @model_validator(mode="after")
     def unique_parameters(self) -> Self:
         names = [parameter.name for parameter in self.parameters]

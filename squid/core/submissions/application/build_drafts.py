@@ -165,6 +165,8 @@ class BuildDraftEditor:
                 server_coordinates=None,
                 server_command=None,
             )
+            if (door := source.door) is not None and door.parameterization is not None:
+                source = replace(source, details=replace(door, parameterization=door.parameterization.for_variation()))
             prefill = await prefill_submission(source, self.forms, origin=origin)
             return await self.drafts.create(
                 owner_account_id=actor.require_account_id(),

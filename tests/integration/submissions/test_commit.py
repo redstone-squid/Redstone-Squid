@@ -175,6 +175,11 @@ async def test_iteration_receipt_preserves_lineage_and_review_visibility(
         await uow.commit()
     async with factory() as uow:
         assert list(await uow.build_queries.approved_successors(parent.id)) == [result.build_id]
+        approved = await uow.builds.get(result.build_id)
+        assert approved is not None
+        await uow.submission_drafts.confirm_lineage(approved.id, approved.revision, owner)
+        assert await uow.submission_drafts.lineage_confirmed(approved.id, approved.revision)
+        assert not await uow.submission_drafts.lineage_confirmed(approved.id, approved.revision + 1)
 
 
 async def test_receipt_failure_rolls_back_build_and_events(
