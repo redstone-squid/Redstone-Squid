@@ -39,6 +39,13 @@ def test_omitted_fields_stay_and_supplied_nulls_clear() -> None:
     assert build.display_name is None
 
 
+def test_replaying_a_receipt_preserves_resolved_versions() -> None:
+    build = Door(version_spec="Java", versions=["Java 1.21.0"])
+    build.release_declaration = {"editions": [{"edition": "Java", "claims": []}]}
+    state = BuildState.of(build)
+    assert state.edited(state.document()).values() == state.values()
+
+
 def test_bare_edition_edit_replaces_previous_release_claims() -> None:
     build = Door(version_spec="Java", versions=["Java 1.21.0"])
     _edit(build, {"version_spec": "Bedrock"})

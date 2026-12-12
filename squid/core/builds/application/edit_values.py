@@ -98,7 +98,9 @@ class BuildState:
         # identities of stored credits.
         spec = replace(self.spec, **{name: getattr(decoded, name) for name in changes if hasattr(decoded, name)})
         if changes.get("compatibility") is not None:
-            spec = replace(spec, versions=(), version_spec=None)
+            # Full undo documents carry both the declaration and its resolved versions.
+            if "versions" not in changes:
+                spec = replace(spec, versions=(), version_spec=None)
         elif {"versions", "version_spec"} & changes.keys():
             spec = replace(spec, compatibility=None)
             if (
