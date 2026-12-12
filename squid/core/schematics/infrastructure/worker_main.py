@@ -296,7 +296,8 @@ def _trace_headers(header: Mapping[str, Any]) -> Mapping[str, str]:
 
 def main() -> None:
     """Read limits from the command-line JSON argument, configure the child, and serve requests."""
-    log_config = load_worker_log_config()
+    dotenv_path = Path(sys.argv[2]) if len(sys.argv) > 2 else None
+    log_config = load_worker_log_config(dotenv_path=dotenv_path)
     # "INFO" matches WorkerProcessConfig.logging, so the child's floor is the supervisor's.
     configure_worker_logging(level=log_config.level, root_level=log_config.root_level or "INFO")
     stderr_handler = logging.getHandlerByName("stderr")
@@ -306,7 +307,9 @@ def main() -> None:
     apply_guardrails(limits.model_dump())
     # Not "worker": that is the supervising database worker, and sharing a service.name makes
     # a schematic child's spans and metrics indistinguishable from its parent's.
-    observability = configure_observability(load_worker_observability_config(), service_name="schematic-worker")
+    observability = configure_observability(
+        load_worker_observability_config(dotenv_path=dotenv_path), service_name="schematic-worker"
+    )
     try:
         serve(sys.stdin.buffer, sys.stdout.buffer)
     finally:

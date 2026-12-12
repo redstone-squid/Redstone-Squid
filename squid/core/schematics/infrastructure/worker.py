@@ -35,6 +35,7 @@ import anyio
 from anyio.abc import TaskGroup
 from pydantic import ValidationError
 
+import squid.config
 from squid.config import SchematicConfig
 from squid.core.errors import DomainError, InfrastructureError
 from squid.core.observability import add_counter, record_gauge, record_histogram, trace_context_headers
@@ -191,6 +192,7 @@ class _Worker:
             "-m",
             WORKER_MODULE,
             limits,
+            str(squid.config.DEFAULT_DOTENV_PATH),
             stdin=asyncio.subprocess.PIPE,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,

@@ -99,23 +99,25 @@ def test_worker_main_owns_observability_after_guardrails(mocker: MockerFixture) 
     handle = mocker.Mock()
 
     mocker.patch.object(worker_main, "configure_worker_logging", side_effect=lambda **_: events.append("logging"))
-    mocker.patch.object(worker_main, "load_worker_log_config", return_value=LogConfig(level="INFO"))
+    load_log = mocker.patch.object(worker_main, "load_worker_log_config", return_value=LogConfig(level="INFO"))
     mocker.patch.object(worker_main, "apply_guardrails", side_effect=lambda limits: events.append("guardrails"))
     config = ObservabilityConfig()
-    mocker.patch.object(worker_main, "load_worker_observability_config", return_value=config)
+    load_observability = mocker.patch.object(worker_main, "load_worker_observability_config", return_value=config)
     configure = mocker.patch.object(
         worker_main,
         "configure_observability",
         side_effect=lambda *args, **kwargs: events.append("observability") or handle,
     )
     mocker.patch.object(worker_main, "serve", side_effect=lambda stdin, stdout: events.append("serve"))
-    mocker.patch.object(worker_main.sys, "argv", ["worker_main"])
+    mocker.patch.object(worker_main.sys, "argv", ["worker_main", "{}", "worker.env"])
     mocker.patch.object(worker_main.sys, "stdin", mocker.Mock(buffer=io.BytesIO()))
     mocker.patch.object(worker_main.sys, "stdout", mocker.Mock(buffer=io.BytesIO()))
 
     worker_main.main()
 
     assert events == ["logging", "guardrails", "observability", "serve"]
+    load_log.assert_called_once_with(dotenv_path=Path("worker.env"))
+    load_observability.assert_called_once_with(dotenv_path=Path("worker.env"))
     configure.assert_called_once_with(config, service_name="schematic-worker")
     handle.shutdown.assert_called_once_with()
 
