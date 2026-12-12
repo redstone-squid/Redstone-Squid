@@ -20,7 +20,7 @@ from squid_ui.planning.pagination.navigation import (
 )
 
 
-class Navigator(Protocol):
+class CollectionNavigation(Protocol):
     """Observe and move through one collection in a reactive transaction."""
 
     @property
@@ -56,6 +56,6 @@ class Navigator(Protocol):
     def refresh(self) -> None: ...
 
 
-current = ContextKey[Navigator]("navigator")
+current = ContextKey[CollectionNavigation]("navigator")
 
-__all__ = ["Controls", "Navigator", "auto", "current", "jump", "select", "steps"]
+__all__ = ["CollectionNavigation", "Controls", "auto", "current", "jump", "select", "steps"]
