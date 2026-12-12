@@ -44,7 +44,7 @@ from squid.core.vocabulary import RECORD_CRITERIA, VERSION_SCOPES, VOCABULARY
 from squid_i18n import Text, md_tr, strong
 from squid_reactivity import untracked
 from squid_ui.ext.discord.target_types import ComponentsV2Target
-from squid_ui.sources import BatchLoader, Position, batch_fingerprint
+from squid_ui.sources import BatchLoader, Position
 
 
 class BuildLoader(Protocol):
@@ -445,7 +445,7 @@ class SearchScreen(sd.Screen[None, Any, RedstoneSquid]):
             ),
         )
         batch = _SearchBatch.from_page(request, page)
-        self._browser.session.replace(sl.sources.LoadedBatch(batch, batch_fingerprint(batch.items, _hit_identity)))
+        self._browser.session.replace(sl.sources.LoadedBatch.from_batch(batch, _hit_identity))
 
     @property
     def focus(self) -> SearchFocus | None:

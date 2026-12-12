@@ -78,7 +78,6 @@ from squid.core.vocabulary import RECORD_CRITERIA, VERSION_SCOPES
 from squid_i18n import Text, inline_code
 from squid_reactivity.topics import Topic, TopicBus
 from squid_ui.ext.discord.target_types import ComponentsV2Target
-from squid_ui.sources import batch_fingerprint
 
 type RefreshPosts = Callable[[int], Awaitable[None]]
 
@@ -125,7 +124,7 @@ class _NeighbourBuildSource:
             previous=sl.sources.Position(key, direction=sl.sources.Direction.BACKWARD),
             next=sl.sources.Position(key, direction=sl.sources.Direction.FORWARD),
         )
-        return sl.sources.LoadedBatch(batch, batch_fingerprint(batch.items, lambda item: str(item.id)))
+        return sl.sources.LoadedBatch.from_batch(batch, lambda item: str(item.id))
 
     async def fetch(self, position: sl.sources.Position, fetch_size: int) -> sl.sources.Batch[Build]:
         assert position.anchor is not None

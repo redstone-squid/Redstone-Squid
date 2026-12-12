@@ -106,9 +106,7 @@ class StarboardScreen(sd.Screen):
         if focus is not None:
             offset = next((index // 10 * 10 for index, board in enumerate(boards) if str(board.id) == focus), 0)
             batch = await source.fetch(sl.sources.Position(offset=offset), 10)
-            self._browser.session.replace(
-                sl.sources.LoadedBatch(batch, sl.sources.batch_fingerprint(batch.items, lambda item: str(item.id)))
-            )
+            self._browser.session.replace(sl.sources.LoadedBatch.from_batch(batch, self._browser.session.identity))
             self._browser.session.open(focus, revision=self._browser.session.revision)
         self._tabs = sp.Tabs(
             tabs,

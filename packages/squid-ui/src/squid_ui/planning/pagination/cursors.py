@@ -7,7 +7,7 @@ applies them after delivery succeeds. A controlled pager takes its page from the
 application instead, so the coordinator neither reads nor stores a cursor for it.
 """
 
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field
 
 from squid_ui import scene
@@ -57,7 +57,7 @@ class MaterializedCursorRequest:
         return next((key for key in self.source_order if anchors.get(key) == position.page), None)
 
 
-def recover_anchor(anchor: str | None, previous: tuple[str, ...], available: Mapping[str, int]) -> str | None:
+def recover_anchor(anchor: str | None, previous: tuple[str, ...], available: Collection[str]) -> str | None:
     """Follow an anchor or its nearest old neighbor, preferring the successor on ties."""
     if anchor in available:
         return anchor

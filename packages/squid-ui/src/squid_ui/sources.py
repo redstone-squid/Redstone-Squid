@@ -11,7 +11,6 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Protocol, runtime_checkable
 
-from squid_ui._fingerprints import content_fingerprint
 from squid_ui.chrome import Chrome
 from squid_ui.content.text import TextLike
 
@@ -308,19 +307,22 @@ def list_source[ItemT](items: Iterable[ItemT], *, fixed_groups: bool = False) ->
 
 @dataclass(frozen=True, slots=True)
 class LoadedBatch[ItemT]:
-    """A fetched batch and the fingerprint of only its visible identities."""
+    """One fetched batch and the stable keys used to render and navigate its rows."""
 
     batch: Batch[ItemT]
-    fingerprint: str
+    keys: tuple[str, ...]
+
+    @classmethod
+    def from_batch(cls, batch: Batch[ItemT], identity: Callable[[ItemT], str]) -> LoadedBatch[ItemT]:
+        keys = tuple(map(identity, batch.items))
+        if not all(keys) or len(set(keys)) != len(keys):
+            message = "source item identities must be nonempty and unique within a batch"
+            raise ValueError(message)
+        return cls(batch, keys)
 
     @property
     def position(self) -> Position:
         return self.batch.position
-
-
-def batch_fingerprint[ItemT](items: tuple[ItemT, ...], identity: Callable[[ItemT], str]) -> str:
-    """Fingerprint only the identities in one visible batch."""
-    return content_fingerprint(map(identity, items))
 
 
 class BatchLoader[ItemT]:
@@ -328,7 +330,7 @@ class BatchLoader[ItemT]:
 
     Starting another request does not cancel an earlier fetch. A stale successful result
     returns None before validation; fetch exceptions still propagate. Item identities
-    must be stable strings, and their ordered fingerprint excludes item content.
+    must be stable, unique, nonempty strings.
     """
 
     def __init__(
@@ -367,8 +369,7 @@ class BatchLoader[ItemT]:
             return None
         self.source.capabilities.validate(fetched, self.fetch_size)
 
-        fingerprint = batch_fingerprint(fetched.items, self.identity)
-        return LoadedBatch(fetched, fingerprint)
+        return LoadedBatch.from_batch(fetched, self.identity)
 
     async def next(self, current: LoadedBatch[ItemT]) -> LoadedBatch[ItemT] | None:
         """Load the batch after the visible trailing identity."""

@@ -97,7 +97,7 @@ class BrowseSession[ItemT](Reactive):
         current = self.snapshot
         if current is None or current.focus is None:
             return None
-        return next(item for item in current.loaded.batch.items if self.identity(item) == current.focus)
+        return current.loaded.batch.items[current.loaded.keys.index(current.focus)]
 
     @property
     def busy(self) -> bool:
@@ -203,9 +203,9 @@ class BrowseSession[ItemT](Reactive):
             raise ValueError(message)
 
     def _anchor(self) -> str | None:
-        if self.snapshot is None or not (items := self.snapshot.loaded.batch.items):
+        if self.snapshot is None or not (keys := self.snapshot.loaded.keys):
             return None
-        return self.identity(items[min(self.displayed.first, len(items) - 1)])
+        return keys[min(self.displayed.first, len(keys) - 1)]
 
     def resize(self, size: int, *, revision: int | None = None) -> None:
         """Keep the first visible item when the source accepts arbitrary offsets."""
@@ -231,7 +231,7 @@ class BrowseSession[ItemT](Reactive):
     def reveal(self, key: str) -> None:
         """Show the overview part containing this identity, loading its group when necessary."""
         current = self.snapshot
-        if current is not None and any(self.identity(item) == key for item in current.loaded.batch.items):
+        if current is not None and key in current.loaded.keys:
             self._publish(BrowseSnapshot(current.loaded, anchor=key))
         elif isinstance(self.source, Locatable):
             self._start(_Request(self.source, current, "reveal", target=key))
@@ -243,7 +243,7 @@ class BrowseSession[ItemT](Reactive):
         current = self.snapshot
         if revision != self.revision or current is None:
             return
-        if any(self.identity(item) == key for item in current.loaded.batch.items):
+        if key in current.loaded.keys:
             self._publish(replace(current, focus=key, notice=None))
 
     def back(self, *, revision: int) -> None:
@@ -256,9 +256,9 @@ class BrowseSession[ItemT](Reactive):
         current = self.snapshot
         if current is None or current.focus is None:
             return False
-        items = current.loaded.batch.items
-        index = next(index for index, item in enumerate(items) if self.identity(item) == current.focus)
-        if 0 <= index + direction < len(items):
+        keys = current.loaded.keys
+        index = keys.index(current.focus)
+        if 0 <= index + direction < len(keys):
             return True
         batch = current.loaded.batch
         return batch.has_next if direction == 1 else self.source.capabilities.backward and batch.has_previous
@@ -270,12 +270,12 @@ class BrowseSession[ItemT](Reactive):
         current = self.snapshot
         if movement in ("previous-item", "next-item"):
             direction = -1 if movement == "previous-item" else 1
-            if not self.can_step(direction) or current is None:
+            if current is None or current.focus is None or not self.can_step(direction):
                 return
-            items = current.loaded.batch.items
-            index = next(index for index, item in enumerate(items) if self.identity(item) == current.focus)
-            if 0 <= index + direction < len(items):
-                self.open(self.identity(items[index + direction]), revision=revision)
+            keys = current.loaded.keys
+            index = keys.index(current.focus)
+            if 0 <= index + direction < len(keys):
+                self.open(keys[index + direction], revision=revision)
                 return
         elif movement in ("previous", "next"):
             if current is None:
@@ -360,7 +360,7 @@ class BrowseSession[ItemT](Reactive):
                 continue
             if focus is None:
                 return loaded, None
-            keys = tuple(map(self.identity, batch.items))
+            keys = loaded.keys
             index = len(keys) - 1 if backward else 0
             if focus in keys:
                 index = keys.index(focus) + (-1 if backward else 1)
@@ -420,12 +420,12 @@ class BrowseSession[ItemT](Reactive):
                         found = replace(found, batch=replace(found.batch, previous=None))
                     loaded = found
                     break
-        keys = {self.identity(item): i for i, item in enumerate(loaded.batch.items)}
+        keys = loaded.keys
         if target is not None and target not in keys:
             if movement == "reveal":
                 return replace(base, notice="removed") if base else BrowseSnapshot(loaded, notice="removed")
-            previous = tuple(map(self.identity, current.batch.items)) if current else ()
-            target = recover_anchor(target, previous, keys)
+            previous = current.keys if current else ()
+            target = recover_anchor(target, previous, set(keys))
         focus = base.focus if base is not None and movement == "refresh" else None
         removed = focus is not None and focus not in keys
         return BrowseSnapshot(

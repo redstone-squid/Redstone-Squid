@@ -98,8 +98,8 @@ class SourceRankedList[EntryT, RenderTargetT: RenderTarget = RenderTarget, Conte
         if batch.items:
             listing = List(
                 tuple(
-                    ListItem(self.session.identity(batch.items[index]), line)
-                    for index, line in enumerate(self.rows.lines(batch.items, batch.position.offset))
+                    ListItem(key, line)
+                    for key, line in zip(loaded.keys, self.rows.lines(batch.items, batch.position.offset), strict=True)
                 ),
                 key=f"{self.key}.rows",
                 markers=False,

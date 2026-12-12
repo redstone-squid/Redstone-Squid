@@ -107,7 +107,6 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
             if isinstance(source, Sequence):
                 source = list_source(source, fixed_groups=True)
             self.session = BrowseSession(source, identity=identity, pagination=pagination)
-        self.identity = self.session.identity
         self.label = label
         self.detail = detail
         self.summary = summary
@@ -186,10 +185,10 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
                     *(
                         bullet(
                             self.summary(item) if self.summary is not None else label,
-                            key=self.identity(item),
+                            key=key,
                             fallbacks=(label,) if compact else (),
                         )
-                        for item, label in zip(items, labels, strict=True)
+                        for key, item, label in zip(loaded.keys, items, labels, strict=True)
                     ),
                     key=f"{self.key}.items",
                     page=bindings.continuation(self.chronology),
@@ -198,7 +197,7 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
                 chrome=chrome,
             )
             picker = choices(
-                *(choice(label, key=self.identity(item)) for item, label in zip(items, labels, strict=True)),
+                *(choice(label, key=key) for key, label in zip(loaded.keys, labels, strict=True)),
                 key=f"{self.key}.open",
                 on_change=partial(self._selected, self.session.revision),
                 minimum=1,

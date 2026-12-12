@@ -114,7 +114,7 @@ class SearchPicker[ItemT](Component):
         current = self.session.snapshot
         if current is None:
             return
-        visible = {self.identity(item): item for item in current.loaded.batch.items}
+        visible = dict(zip(current.loaded.keys, current.loaded.batch.items, strict=True))
         if any(key not in visible for key in event.selected):
             return
         identities = {self.identity(item) for item in self.picked}
@@ -202,10 +202,10 @@ class SearchPicker[ItemT](Component):
         entries = tuple(
             choice(
                 self.label(item),
-                key=self.identity(item),
+                key=key,
                 description=self.description(item) if self.description is not None else None,
             )
-            for item in batch.items
+            for key, item in zip(current.loaded.keys, batch.items, strict=True)
         )
         picker = (
             choices(
