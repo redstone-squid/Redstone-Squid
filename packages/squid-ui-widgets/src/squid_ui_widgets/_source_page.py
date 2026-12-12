@@ -1,22 +1,26 @@
 """Shared presentation and control bindings for source-backed pages."""
 
+from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from enum import StrEnum
 from functools import partial
+from typing import cast
 
+from squid_ui import nav, pages
 from squid_ui.authoring.adaptations import Truncated
-from squid_ui.authoring.semantic import Actions, DocumentLike, List
+from squid_ui.authoring.semantic import Actions, DocumentLike, FormTrigger, List, ListItem
 from squid_ui.chrome import CHROME_CONTEXT, DEFAULT_CHROME, Chrome
 from squid_ui.content.text import TextLike
 from squid_ui.factories import action, actions, heading, note, stack
-from squid_ui.interactions import ActionEvent
+from squid_ui.interactions import ActionEvent, SubmitEvent
+from squid_ui.layout import element_ref
 from squid_ui.planning.pagination.navigation import (
     NAV_FACTORY_CONTEXT,
+    NavFactory,
     NavigationContext,
     NavigationState,
     NavigationUnit,
     NavNode,
-    default_nav,
     fetch_size_button,
 )
 from squid_ui.runtime.definition import Component
@@ -169,13 +173,27 @@ class SourcePage[ItemT, RenderTargetT: RenderTarget, ContextT](Component[RenderT
             self._retry_row() if retry else None,
         )
 
-    def _navigation(self, loaded: LoadedBatch[ItemT]) -> tuple[NavNode, ...]:
-        """Bind shared source navigation facts to mounted handlers."""
+    async def _configure(self, revision: int, event: SubmitEvent) -> None:
+        session = self.session
+        if session.revision != revision:
+            return
+        size = cast(int, event.values.get("fetch_size", session.fetch_size))
+        page = cast(int, event.values["page"])
+        if page != session.page:
+            session.go_to_page(page, size=size)
+        elif size != session.fetch_size:
+            session.resize(size)
+
+    def _continuation(self, loaded: LoadedBatch[ItemT]) -> pages.Continuation:
+        """Bind source actions before planning decides how many parts fit."""
         chrome = self.inject(CHROME_CONTEXT, DEFAULT_CHROME)
-        nav = self.inject(NAV_FACTORY_CONTEXT, default_nav)
+        session = self.session
+        snapshot = session.snapshot
+        assert snapshot is not None
+        factory = session.pagination.controls or self.inject(NAV_FACTORY_CONTEXT, nav.auto)
         state = source_navigation_state(
             loaded,
-            self.source.capabilities,
+            session.capabilities,
             key=self.key,
             fetch_size=self.fetch_size,
             chrome=chrome,
@@ -185,24 +203,57 @@ class SourcePage[ItemT, RenderTargetT: RenderTarget, ContextT](Component[RenderT
             fetch_size_button(
                 self.key,
                 self.fetch_size,
-                partial(self._resize, self.session.revision),
+                partial(self._resize, session.revision),
                 maximum=self.maximum_fetch_size,
                 chrome=chrome,
             )
             if self.show_fetch_size
             else None
         )
-        if state is None:
-            return (Actions((size,), key=f"{self.key}.size-controls"),) if size is not None else ()
-        return tuple(
-            nav(
-                NavigationContext(
-                    state,
-                    partial(self._move, "previous", self.session.revision),
-                    partial(self._move, "next", self.session.revision),
-                    partial(self._seek, self.session.revision) if state.extent is not None else None,
-                    chrome=chrome,
-                    fetch_size=size,
-                )
+        context = (
+            NavigationContext(
+                state,
+                partial(self._move, "previous", session.revision),
+                partial(self._move, "next", session.revision),
+                partial(self._seek, session.revision) if session.numbered else None,
+                chrome=chrome,
+                fetch_size=size,
+                on_configure=partial(self._configure, session.revision),
             )
+            if state is not None
+            else None
         )
+        return pages.Continuation(
+            initial=snapshot.part,
+            anchor=element_ref(ListItem, snapshot.anchor) if snapshot.anchor else "",
+            revision=session.revision,
+            displayed=session.displayed,
+            controls=SourceControls(factory, context, size, self.key),
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class SourceControls:
+    factory: NavFactory
+    source: NavigationContext | None
+    size: FormTrigger | None
+    key: str
+
+    def __call__(self, part: NavigationContext) -> Sequence[NavNode]:
+        source = self.source
+        if source is None:
+            if part.has_next or part.has_previous:
+                return self.factory(replace(part, fetch_size=self.size))
+            return (Actions((self.size,), key=f"{self.key}.size-controls"),) if self.size else ()
+        state = replace(
+            source.state,
+            has_previous=part.has_previous or source.has_previous,
+            has_next=part.has_next or source.has_next,
+            backward=source.state.backward or part.has_previous or part.has_next,
+        )
+        indicator = (
+            (part.index + 1, part.extent)
+            if part.index is not None and part.extent is not None and part.extent > 1
+            else None
+        )
+        return self.factory(replace(source, state=state, part=indicator))

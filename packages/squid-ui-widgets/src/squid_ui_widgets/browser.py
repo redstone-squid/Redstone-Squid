@@ -7,7 +7,8 @@ from typing import override
 from squid_reactivity import untracked
 from squid_reactivity.operations import Failed
 from squid_reactivity.resources import PendingMode, resource
-from squid_ui.authoring.semantic import Action, ControlOverflow, DocumentLike, Link, ListItem, RoutedAction
+from squid_ui import nav, pages
+from squid_ui.authoring.semantic import Action, ControlOverflow, DocumentLike, Link, RoutedAction
 from squid_ui.chrome import CHROME_CONTEXT, DEFAULT_CHROME
 from squid_ui.content.text import Text, TextLike
 from squid_ui.factories import (
@@ -24,12 +25,12 @@ from squid_ui.factories import (
     actions as build_actions,
 )
 from squid_ui.interactions import ActionEvent, ActionEventView, ChoiceEvent
-from squid_ui.layout import element_ref
 from squid_ui.sources import (
     BatchSource,
     Chronology,
     LoadedBatch,
     batch_footer,
+    list_source,
 )
 from squid_ui.target_types import RenderTarget
 from squid_ui_widgets._content import ContentLike, normalize_content, require_key
@@ -67,8 +68,7 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
     Newer and Older. Each batch is one page; `overflow` says what a page that cannot
     fit does. With `PageOverflow.KEEP`, each picker label doubles as the compact
     form of its row, so shortening summaries preserves every choice.
-    `show_fetch_size` lets the reader resize the source batch, up to `maximum_fetch_size`
-    when supplied. Changing size returns to the beginning.
+    Use pages.numbered for direct jumps, or pages.windows to follow source links.
 
     The session owns navigation and focus. The detail factory runs through an atomic
     resource on focus changes and must be safe to retry. Refreshing the same item
@@ -77,7 +77,7 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
 
     def __init__(
         self,
-        source: BatchSource[ItemT] | BrowseSession[ItemT],
+        source: BatchSource[ItemT] | BrowseSession[ItemT] | Sequence[ItemT],
         *,
         key: str = "browser",
         identity: Callable[[ItemT], str] | None = None,
@@ -86,6 +86,7 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
         summary: Callable[[ItemT], TextLike] | None = None,
         entry_actions: Callable[[ItemT], Sequence[Action | RoutedAction | Link]] | None = None,
         overview: BrowserOverview[ItemT, RenderTargetT, ContextT] | None = None,
+        pagination: pages.Pagination | None = None,
         fetch_size: int = 10,
         maximum_fetch_size: int | None = None,
         title: TextLike | None = None,
@@ -100,12 +101,21 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
         title = None if title is None else Text(title)
         self.key = require_key(key, name="Browser.key")
         if isinstance(source, BrowseSession):
+            if pagination is not None:
+                message = "configure pagination on the supplied session"
+                raise ValueError(message)
             self.session = source
         else:
             if identity is None:
                 message = "Browser requires identity when given a source"
                 raise ValueError(message)
-            self.session = BrowseSession(source, identity=identity, fetch_size=fetch_size)
+            if isinstance(source, Sequence):
+                source = list_source(source, fixed_groups=True)
+            pagination = pagination or pages.auto(
+                size=fetch_size, adjustable=show_fetch_size, maximum=maximum_fetch_size
+            )
+            self.session = BrowseSession(source, identity=identity, pagination=pagination)
+        maximum_fetch_size = self.session.pagination.maximum or maximum_fetch_size
         self.maximum_fetch_size = maximum_fetch_size
         if maximum_fetch_size is not None and self.session.fetch_size > maximum_fetch_size:
             message = f"Browser.fetch_size must be between 1 and {maximum_fetch_size}"
@@ -118,7 +128,7 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
         self.overview = overview
         self.title = title
         self.empty = normalize_content(empty, name="Browser.empty")
-        self.show_fetch_size = show_fetch_size
+        self.show_fetch_size = self.session.pagination.adjustable or show_fetch_size
         self.overflow = overflow
         self.copy = copy
         self.chronology = chronology
@@ -151,15 +161,14 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
     async def _back_at(self, revision: int, event: ActionEventView, *, refresh: bool = False) -> None:
         if revision != self.session.revision:
             return
-        focused = self.session.focus
-        self.session.back(revision=revision)
-        if focused is not None:
-            event.reveal(element_ref(ListItem, focused))
+        if self.session.focus is not None:
+            self.session.back(revision=revision)
             if refresh:
-                self.session.move("refresh", revision=self.session.revision)
+                self.session.refresh()
 
     @override
     def render(self) -> DocumentLike[RenderTargetT, ContextT]:
+        self.provide(nav.current, self.session)
         current = self.session.snapshot
         operation = self.session.operation
         status = None if operation is None else operation.status
@@ -202,6 +211,7 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
                         for item, label in zip(items, labels, strict=True)
                     ),
                     key=f"{self.key}.items",
+                    page=self._continuation(loaded),
                 ),
                 fetch_size=self.fetch_size,
                 chrome=chrome,
@@ -220,10 +230,11 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
             heading(self.title) if self.title is not None else None,
             *extra,
             *content,
-            *self._navigation(loaded),
             note(status_text) if status_text is not None else None,
             self._retry_row() if retry else None,
-            note(footer) if (footer := batch_footer(chrome, self.source, loaded, self.fetch_size)) else None,
+            note(footer)
+            if self.session.pagination.footer and (footer := batch_footer(chrome, self.source, loaded, self.fetch_size))
+            else None,
         )
 
     def _render_detail(

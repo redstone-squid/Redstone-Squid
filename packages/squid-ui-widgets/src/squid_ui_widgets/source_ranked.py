@@ -4,6 +4,7 @@ from collections.abc import Callable
 from typing import override
 
 from squid_reactivity.operations import Failed, Pending
+from squid_ui import nav, pages
 from squid_ui.authoring.semantic import DocumentLike, LayoutNode, List, ListItem
 from squid_ui.chrome import CHROME_CONTEXT, DEFAULT_CHROME
 from squid_ui.content.text import Text, TextLike
@@ -48,7 +49,8 @@ class SourceRankedList[EntryT, RenderTargetT: RenderTarget = RenderTarget, Conte
         source: BatchSource[RankedEntry | EntryT],
         *,
         key: str,
-        fetch_size: int,
+        fetch_size: int = 10,
+        pagination: pages.Pagination | None = None,
         identity: Projector[EntryT],
         label: Projector[EntryT] | None = None,
         value: Projector[EntryT] | None = None,
@@ -72,10 +74,14 @@ class SourceRankedList[EntryT, RenderTargetT: RenderTarget = RenderTarget, Conte
         self.footer = footer
         self.empty = normalize_content(empty, name="SourceRankedList.empty")
         self.session = BrowseSession(
-            source, fetch_size=fetch_size, identity=self.rows.identity_of, initial_position=initial_position
+            source,
+            pagination=pagination or pages.auto(size=fetch_size, adjustable=show_fetch_size),
+            identity=self.rows.identity_of,
+            initial_position=initial_position,
         )
 
-        self.show_fetch_size = show_fetch_size
+        self.show_fetch_size = self.session.pagination.adjustable
+        self.maximum_fetch_size = self.session.pagination.maximum
         self.overflow = overflow
         self.copy = copy
 
@@ -89,6 +95,7 @@ class SourceRankedList[EntryT, RenderTargetT: RenderTarget = RenderTarget, Conte
     @override
     def render(self) -> DocumentLike[RenderTargetT, ContextT]:
         """Render ready, pending, or failed ranking state."""
+        self.provide(nav.current, self.session)
         current = self.session.snapshot
         operation = self.session.operation
         status = None if operation is None else operation.status
@@ -115,11 +122,12 @@ class SourceRankedList[EntryT, RenderTargetT: RenderTarget = RenderTarget, Conte
                 self.overflow.listing(
                     List(
                         tuple(
-                            ListItem(str(index), line)
+                            ListItem(self.session.identity(batch.items[index]), line)
                             for index, line in enumerate(self.rows.lines(batch.items, batch.position.offset))
                         ),
                         key=f"{self.key}.rows",
                         markers=False,
+                        page=self._continuation(loaded),
                     ),
                     fetch_size=self.fetch_size,
                     chrome=chrome,
@@ -133,8 +141,7 @@ class SourceRankedList[EntryT, RenderTargetT: RenderTarget = RenderTarget, Conte
             heading(self.title) if self.title is not None else None,
             *(self._hook(self.header, total, name="header") if self.header is not None else ()),
             *body,
-            note(numeric_footer) if numeric_footer is not None else None,
-            *self._navigation(loaded),
+            note(numeric_footer) if self.session.pagination.footer and numeric_footer is not None else None,
             *(self._hook(self.footer, total, name="footer") if self.footer is not None else ()),
             note(status) if status is not None else None,
             self._retry_row() if retry else None,

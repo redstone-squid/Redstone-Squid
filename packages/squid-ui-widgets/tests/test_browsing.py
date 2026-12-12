@@ -241,7 +241,7 @@ async def test_resize_restarts_and_rejects_stale_controls() -> None:
     await settle(session)
     revision = session.revision
     session.resize(3, revision=revision)
-    assert session.snapshot is None
+    assert session.snapshot is not None
     await settle(session)
     assert session.snapshot is not None
     assert session.snapshot.loaded.batch.items == ("a", "b", "c")

@@ -116,7 +116,9 @@ async def test_source_ranked_list_gates_numeric_chrome_by_capability(
         (("Ada", 30), ("Grace", 20), ("Edsger", 10)),
         capabilities=capabilities,
     )
-    ranked = sp.SourceRankedList(source, key="leaderboard", identity=lambda entry: entry[0], fetch_size=2)
+    ranked = sp.SourceRankedList(
+        source, key="leaderboard", identity=lambda entry: entry[0], pagination=sl.pages.auto(size=2, footer=True)
+    )
     message_root = MessageRoot(ranked, access=Everyone(), timeout=None)
 
     await message_root.send(delivered_to(message_harness()))
@@ -143,7 +145,7 @@ async def test_source_ranked_list_shows_progress_and_follows_source_navigation()
 
     assert message_root._presenter.publication.view is not None
     # A ranking is not ordered by time, so the step is "Next", not "Newer".
-    assert _labels(message_root._presenter.publication.view) == ["Next"]
+    assert _labels(message_root._presenter.publication.view) == ["1 / 3", "Next"]
     interaction = interaction_harness()
     await message_root.dispatch("stream.next", interaction)
 
@@ -153,7 +155,7 @@ async def test_source_ranked_list_shows_progress_and_follows_source_navigation()
     assert "-# Loading…" not in _texts(edited)
     assert source.requests[-1] == Position("Grace", 2, sl.sources.Direction.FORWARD)
     assert "3. **Edsger** — 10\n4. **Barbara** — 5" in _texts(edited)
-    assert "-# Page 2 of 3" in _texts(edited)
+    assert "2 / 3" in _labels(edited)
 
 
 async def test_source_ranked_list_retains_stale_rows_and_retries_the_failed_request() -> None:
@@ -216,7 +218,7 @@ async def test_a_jumpable_source_seeks_by_page() -> None:
     assert "-# Loading…" in _texts(pending)
     edited = interaction.followup.edit_message.await_args.kwargs["view"]
     assert "-# Loading…" not in _texts(edited)
-    assert "-# Page 3 of 3" in _texts(edited)
+    assert "5. **Donald** — 1" in _texts(edited)
 
 
 async def test_a_sequential_source_offers_no_jump_control() -> None:

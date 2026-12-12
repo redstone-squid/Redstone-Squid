@@ -27,16 +27,18 @@ async def test_browser_fetch_size_form_validates_and_reloads(target: Target, val
     await root.send(delivered_to(message_harness(components_v2=target == DISCORD_V2_DPY27)))
     view = root._presenter.publication.view
     assert view is not None
-    assert ["Previous", "Next", "Jump to a page", "Items per page"] in [
+    assert ["Previous", "1 / 3", "Next"] in [
         [item.get("label") for item in row["components"]]
         for row in iter_component_payloads(view.to_components())
         if row["type"] == discord.ComponentType.action_row.value
     ]
     interaction = interaction_harness(components_v2=target == DISCORD_V2_DPY27)
-    await root.dispatch("browser.fetch-size", interaction)
+    await root.dispatch("browser.seek.jump", interaction)
     modal = interaction.response.send_modal.await_args.args[0]
-    assert modal.children[0].component.default == "10"
-    modal.children[0].component._value = value
+    assert modal.children[0].component.default == "1"
+    assert modal.children[1].component.default == "10"
+    modal.children[0].component._value = "1"
+    modal.children[1].component._value = value
     submitted = interaction_harness(components_v2=target == DISCORD_V2_DPY27)
     await modal.on_submit(submitted)
     expected = int(value) if value in ("1", "25") else 10

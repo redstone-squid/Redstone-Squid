@@ -129,13 +129,13 @@ async def test_navigating_keeps_the_previous_window_visible_while_the_next_is_pe
         assert "Loading" not in "\n".join(engine.texts(engine.render_tree(browser)))
         pending = controls(commit_render(ui.root))
         assert pending == before
-        assert sum(map(len, pending)) == 5  # picker, previous, next, jump, fetch size
+        assert sum(map(len, pending)) == 4  # picker, previous, position, next
 
         assert browser.session.operation is not None
         await browser.session.operation
         ready = controls(commit_render(ui.root))
-        assert ready[0] == [("C", False)]
-        assert [disabled for _, disabled in ready[1]] == [False, True, False, False]
+        assert [("C", False)] in ready
+        assert [disabled for _, disabled in next(row for row in ready if len(row) == 3)] == [False, False, True]
 
 
 async def test_the_overview_hook_receives_the_loaded_window() -> None:
@@ -177,10 +177,10 @@ async def test_paging_says_previous_and_next_unless_the_list_is_sorted_by_time()
     newest_first = _paged_browser(source, sl.sources.Chronology.NEWEST_FIRST)
     newest_first.session.replace(loaded)
 
-    assert "Next" in engine.labels(engine.render_tree(plain))
-    assert not {"Older", "Newer"} & set(engine.labels(engine.render_tree(plain)))
-    # The next page of a newest-first list holds older items.
-    assert "Older" in engine.labels(engine.render_tree(newest_first))
+    async with stage(plain) as ui:
+        assert ui.control("browser.next").payload["label"] == "Next"
+    async with stage(newest_first) as ui:
+        assert ui.control("browser.next").payload["label"] == "Older"
 
 
 async def test_stepping_between_items_follows_the_list_order_in_time() -> None:
@@ -218,7 +218,8 @@ async def test_page_numbers_appear_only_when_there_is_more_than_one_page() -> No
     paged.session.replace(two_pages)
 
     assert not [text for text in engine.texts(engine.render_tree(single)) if "of 1" in text]
-    assert [text for text in engine.texts(engine.render_tree(paged)) if "1 of 2" in text]
+    async with stage(paged) as ui:
+        assert ui.control("browser.seek.jump").payload["label"] == "1 / 2"
 
 
 async def test_source_count_is_not_a_layout_page_count() -> None:
@@ -351,3 +352,30 @@ async def test_every_picked_result_can_be_removed_after_a_full_menu_submission(m
         await ui.press("lookup.remove.24")
         assert picker.picked == entries[:24]
         assert ui.control("lookup.results").payload["max_values"] == maximum - 24
+
+
+async def test_navigation_follows_parts_and_reveals_unloaded_rows() -> None:
+    browser = sp.Browser(
+        tuple(map(str, range(90))),
+        identity=str,
+        label=str,
+        detail=str,
+        pagination=sl.pages.numbered(size=30, adjustable=True),
+    )
+    async with stage(browser) as ui:
+
+        def first() -> str:
+            return ui.control("browser.open").payload["options"][0]["value"]
+
+        assert first() == "0"
+        await ui.press("browser.next")
+        assert first() == "25"
+        await ui.press("browser.next")
+        assert first() == "30"
+        await ui.press("browser.previous")
+        assert first() == "25"
+        browser.session.reveal("89")
+        assert browser.session.operation is not None
+        await browser.session.operation
+        commit_render(ui.root)
+        assert first() == "85"

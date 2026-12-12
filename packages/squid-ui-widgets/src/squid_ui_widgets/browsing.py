@@ -11,9 +11,11 @@ from typing import Literal
 
 from squid_reactivity import Reactive, computed, state, transaction
 from squid_reactivity.operations import OperationDefinition, OperationExecution, Pending, PreparedRead, ProgressReporter
-from squid_ui.sources import BatchLoader, BatchSource, LoadedBatch, Position
+from squid_ui import pages
+from squid_ui.planning.pagination.cursors import recover_anchor
+from squid_ui.sources import BatchLoader, BatchSource, LoadedBatch, Locatable, Position, SourceCapabilities
 
-type Movement = Literal["refresh", "previous", "next", "seek", "previous-item", "next-item"]
+type Movement = Literal["refresh", "previous", "next", "seek", "previous-item", "next-item", "reveal"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -22,6 +24,8 @@ class BrowseSnapshot[ItemT]:
 
     loaded: LoadedBatch[ItemT]
     focus: str | None = None
+    anchor: str | None = None
+    part: int = 0
     notice: Literal["removed", "end"] | None = None
 
 
@@ -31,6 +35,8 @@ class _Request[ItemT]:
     base: BrowseSnapshot[ItemT] | None
     movement: Movement
     position: Position | None = None
+    target: str | None = None
+    size: int | None = None
 
 
 class BrowseSession[ItemT](Reactive):
@@ -42,6 +48,7 @@ class BrowseSession[ItemT](Reactive):
     stepping backwards within their currently loaded batch.
     """
 
+    displayed: pages.ReadingPosition = state(opaque=True)
     snapshot: BrowseSnapshot[ItemT] | None = state(None, opaque=True)
     fetch_size: int = state(10)
     revision: int = state(0)
@@ -56,9 +63,14 @@ class BrowseSession[ItemT](Reactive):
         *,
         identity: Callable[[ItemT], str],
         fetch_size: int = 10,
+        pagination: pages.Pagination | None = None,
         initial: LoadedBatch[ItemT] | None = None,
         initial_position: Position | None = None,
     ) -> None:
+        self.pagination = pagination or pages.auto(size=fetch_size)
+        self.displayed = pages.ReadingPosition()
+        self._validate_source(source)
+        fetch_size = self.pagination.size
         if fetch_size < 1:
             msg = "BrowseSession.fetch_size must be positive"
             raise ValueError(msg)
@@ -91,6 +103,7 @@ class BrowseSession[ItemT](Reactive):
 
     def reset(self, source: BatchSource[ItemT]) -> None:
         """Start a different collection without retaining its predecessor's focus."""
+        self._validate_source(source)
         with transaction():
             self.source = source
             self.visit += 1
@@ -98,16 +111,111 @@ class BrowseSession[ItemT](Reactive):
             self.revision += 1
             self._start(_Request(source, None, "refresh"))
 
-    def resize(self, fetch_size: int, *, revision: int) -> None:
-        """Reload from the beginning with a new item count, ignoring stale controls."""
-        if fetch_size < 1:
-            message = "BrowseSession.fetch_size must be positive"
+    def _validate_source(self, source: BatchSource[ItemT]) -> None:
+        if self.pagination.mode == "numbered" and not source.capabilities.jumpable:
+            message = "numbered pagination requires arbitrary offset access"
             raise ValueError(message)
-        if revision != self.revision or fetch_size == self.fetch_size:
+
+    @property
+    def numbered(self) -> bool:
+        return self.pagination.mode == "numbered" or (
+            self.pagination.mode == "auto"
+            and self.source.capabilities.fixed_groups
+            and self.source.capabilities.jumpable
+        )
+
+    @property
+    def capabilities(self) -> SourceCapabilities:
+        return replace(self.source.capabilities, fixed_groups=self.numbered, jumpable=self.numbered)
+
+    @property
+    def page(self) -> int | None:
+        if self.snapshot is None or not self.numbered:
+            return None
+        return self.snapshot.loaded.position.offset // self.fetch_size + 1
+
+    @property
+    def total_pages(self) -> int | None:
+        if self.snapshot is None:
+            return None
+        return self.capabilities.group_count(self.snapshot.loaded.batch, self.fetch_size)
+
+    @property
+    def can_next(self) -> bool:
+        return self.snapshot is not None and (
+            self.displayed.part + 1 < self.displayed.parts or self.snapshot.loaded.batch.has_next
+        )
+
+    @property
+    def can_previous(self) -> bool:
+        return self.snapshot is not None and (self.displayed.part > 0 or self.snapshot.loaded.batch.has_previous)
+
+    def next(self) -> None:
+        self.move("next", revision=self.revision)
+
+    def previous(self) -> None:
+        self.move("previous", revision=self.revision)
+
+    def first(self) -> None:
+        self.go_to_page(1)
+
+    def last(self) -> None:
+        if self.total_pages is None:
+            message = "last requires an exact page count"
+            raise ValueError(message)
+        self.go_to_page(max(1, self.total_pages))
+
+    def refresh(self) -> None:
+        self.move("refresh", revision=self.revision)
+
+    def go_to_page(self, page: int, *, size: int | None = None) -> None:
+        """Request a one-based page, optionally changing the group size in the same fetch."""
+        if page < 1 or not self.numbered:
+            message = "go_to_page requires numbered pagination and a positive page"
+            raise ValueError(message)
+        size = self.fetch_size if size is None else size
+        self._check_size(size)
+        self._start(_Request(self.source, self.snapshot, "seek", Position(offset=(page - 1) * size), size=size))
+
+    def _check_size(self, size: int) -> None:
+        if size < 1 or (self.pagination.maximum is not None and size > self.pagination.maximum):
+            message = "page size must be positive and within the configured maximum"
+            raise ValueError(message)
+
+    def _anchor(self) -> str | None:
+        if self.snapshot is None or not (items := self.snapshot.loaded.batch.items):
+            return None
+        return self.identity(items[min(self.displayed.first, len(items) - 1)])
+
+    def resize(self, size: int, *, revision: int | None = None) -> None:
+        """Keep the first visible item in the resized group when offsets are available."""
+        self._check_size(size)
+        if (revision is not None and revision != self.revision) or size == self.fetch_size:
             return
-        with transaction():
-            self.fetch_size = fetch_size
-            self.reset(self.source)
+        offset = 0
+        if self.numbered and self.snapshot is not None:
+            offset = self.snapshot.loaded.position.offset + self.displayed.first
+        self._start(
+            _Request(
+                self.source,
+                self.snapshot,
+                "seek",
+                Position(offset=offset // size * size),
+                self._anchor() if self.numbered else None,
+                size,
+            )
+        )
+
+    def reveal(self, key: str) -> None:
+        """Show the overview part containing this identity, loading its group when necessary."""
+        current = self.snapshot
+        if current is not None and any(self.identity(item) == key for item in current.loaded.batch.items):
+            self._publish(BrowseSnapshot(current.loaded, anchor=key))
+        elif isinstance(self.source, Locatable):
+            self._start(_Request(self.source, current, "reveal", target=key))
+        else:
+            message = "revealing an unloaded item requires a source locator"
+            raise ValueError(message)
 
     def open(self, key: str, *, revision: int) -> None:
         current = self.snapshot
@@ -120,7 +228,7 @@ class BrowseSession[ItemT](Reactive):
         """Close the focused detail, preserving page navigation already in the overview."""
         if revision != self.revision or self.snapshot is None or self.snapshot.focus is None:
             return
-        self._publish(replace(self.snapshot, focus=None, notice=None))
+        self.reveal(self.snapshot.focus)
 
     def can_step(self, direction: Literal[-1, 1]) -> bool:
         current = self.snapshot
@@ -150,6 +258,10 @@ class BrowseSession[ItemT](Reactive):
         elif movement in ("previous", "next"):
             if current is None:
                 return
+            part = self.displayed.part + (-1 if movement == "previous" else 1)
+            if 0 <= part < self.displayed.parts:
+                self._publish(BrowseSnapshot(current.loaded, part=part))
+                return
             batch = current.loaded.batch
             if movement == "previous" and not (self.source.capabilities.backward and batch.has_previous):
                 return
@@ -157,7 +269,15 @@ class BrowseSession[ItemT](Reactive):
                 return
         elif movement == "seek" and (not self.source.capabilities.jumpable or position is None):
             return
-        self._start(_Request(self.source, current, movement, position))
+        self._start(
+            _Request(
+                self.source,
+                current,
+                movement,
+                position,
+                (current.anchor or self._anchor()) if current is not None and movement == "refresh" else None,
+            )
+        )
 
     def retry(self, *, revision: int) -> None:
         if revision == self.revision and not self.busy and self._request is not None:
@@ -167,6 +287,7 @@ class BrowseSession[ItemT](Reactive):
         with transaction():
             if self.snapshot is None or self.snapshot.focus != snapshot.focus:
                 self.visit += 1
+            self.displayed = pages.ReadingPosition()
             self.snapshot = snapshot
             self.revision += 1
             self.operation = None
@@ -182,6 +303,8 @@ class BrowseSession[ItemT](Reactive):
                 candidate = await read() if read is not None else await self._resolve(request)
                 with execution.start_transaction("browse.accept"):
                     if self.operation is execution:
+                        if request.size is not None:
+                            self.fetch_size = request.size
                         self._publish(candidate)
 
             execution = OperationDefinition(resolve, name="browse.move", initial=None).start(
@@ -191,7 +314,8 @@ class BrowseSession[ItemT](Reactive):
             self.operation = execution
 
     async def _resolve(self, request: _Request[ItemT]) -> BrowseSnapshot[ItemT]:
-        loader = BatchLoader(request.source, self.fetch_size, self.identity)
+        size = request.size or self.fetch_size
+        loader = BatchLoader(request.source, size, self.identity)
         base = request.base
         current = None if base is None else base.loaded
         movement = request.movement
@@ -217,17 +341,35 @@ class BrowseSession[ItemT](Reactive):
                             address = loaded.batch.previous if backward else loaded.batch.next
                             continue
                         focus = keys[target]
-                    return BrowseSnapshot(loaded, focus)
+                    if self.pagination.mode == "numbered" and not request.source.capabilities.fixed_groups:
+                        replace(request.source.capabilities, fixed_groups=True).validate(loaded.batch, size)
+                    return BrowseSnapshot(loaded, focus, part=-1 if backward else 0)
                 address = loaded.batch.previous if backward else loaded.batch.next
             # Data may have disappeared after the displayed source advertised another batch.
             batch = replace(current.batch, previous=None) if backward else replace(current.batch, next=None)
             assert base is not None
             return replace(base, loaded=replace(current, batch=batch), notice="end")
-        loaded = await loader.load(request.position, previous=current)
+        position = request.position
+        target = request.target
+        if target is not None and isinstance(request.source, Locatable):
+            position = await request.source.locate(target, self.identity, size)
+            if position is None and movement == "reveal":
+                if base is None:
+                    raise LookupError(target)
+                return replace(base, notice="removed")
+        loaded = await loader.load(position or request.position, previous=current)
         assert loaded is not None
+        if self.pagination.mode == "numbered" and not request.source.capabilities.fixed_groups:
+            replace(request.source.capabilities, fixed_groups=True).validate(loaded.batch, size)
+        keys = {self.identity(item): i for i, item in enumerate(loaded.batch.items)}
+        if target is not None and target not in keys:
+            if movement == "reveal":
+                return replace(base, notice="removed") if base else BrowseSnapshot(loaded, notice="removed")
+            previous = tuple(map(self.identity, current.batch.items)) if current else ()
+            target = recover_anchor(target, previous, keys)
         focus = base.focus if base is not None and movement == "refresh" else None
         removed = focus is not None and not any(self.identity(item) == focus for item in loaded.batch.items)
-        return BrowseSnapshot(loaded, None if removed else focus, "removed" if removed else None)
+        return BrowseSnapshot(loaded, None if removed else focus, anchor=target, notice="removed" if removed else None)
 
 
 __all__ = ["BrowseSession", "BrowseSnapshot"]
