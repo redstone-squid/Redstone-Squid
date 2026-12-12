@@ -67,9 +67,9 @@ def test_rules_versions_are_pinned() -> None:
 async def test_list_filters_are_applied_to_both_rows_and_count() -> None:
     session = AsyncMock(spec=AsyncSession)
     slugs = Mock()
-    slugs.tuples.return_value.all.return_value = []
+    slugs.all.return_value = []
     tags = Mock()
-    tags.tuples.return_value.all.return_value = [(17, TagSemanticKind.RESTRICTION)]
+    tags.all.return_value = [(17, TagSemanticKind.RESTRICTION)]
     listing = Mock()
     listing.unique.return_value.all.return_value = []
     session.execute.side_effect = [slugs, tags, listing]

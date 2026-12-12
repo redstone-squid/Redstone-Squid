@@ -41,6 +41,11 @@ class BuildQueries(BuildQueryService):
         assert build_id == 12
         return self.build
 
+    @override
+    async def iterations(self, build: Build) -> tuple[tuple[()], tuple[()]]:
+        assert build is self.build
+        return (), ()
+
 
 class SearchFields(SearchService):
     def __init__(self) -> None:

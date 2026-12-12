@@ -1414,7 +1414,7 @@ def _files_text(ws: DraftWorkspace, *, files: Sequence[SuppliedAttachment] | Non
 
 
 def field_names(manifest: FormManifest, category: str, field_ids: Iterable[str]) -> Text:
-    """Join field labels for a sentence, naming a size once (as "Door size") instead of its parts."""
+    """Join field labels for a sentence, naming each size once instead of listing its parts."""
     labels = {field.id: field.label for field in manifest.fields_for(category)}
     names: list[TextLike] = []
     for field_id in field_ids:

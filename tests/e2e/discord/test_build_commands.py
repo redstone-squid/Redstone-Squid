@@ -124,7 +124,7 @@ async def test_submit_names_values_the_form_cannot_use() -> None:
         assert result.response is not None
         assert result.response.ephemeral
         assert any(
-            "Some values from the command could not be used: Door size." in line
+            "Some values from the command could not be used: Opening size." in line
             for line in displayed_text(result.response.message)
         )
         assert drafts.current is not None

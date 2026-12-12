@@ -1088,13 +1088,10 @@ async def test_an_unknown_door_size_stays_unknown_through_save_and_reload(
     _assert_round_trip(build, loaded)
 
 
-async def test_listing_filters_doors_by_opening(
+async def test_listing_filters_doors_and_entrances_by_opening(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    """An opening expression keeps doors whose opening matches; trapdoors also match flipped.
-
-    An unknown opening or another kind never matches.
-    """
+    """Doors and entrances match by opening. Trapdoors also match flipped."""
     account_id = await _seed_catalogue(migrated_session_factory)
     repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     builds: dict[str, Build] = {}
@@ -1127,8 +1124,8 @@ async def test_listing_filters_doors_by_opening(
         return {names[build.id] for build in page.items}
 
     assert await listed("") == set(builds)
-    assert await listed("3x3") == {"square", "deep"}
-    assert await listed("3x3x1") == {"square"}
+    assert await listed("3x3") == {"square", "deep", "entrance"}
+    assert await listed("3x3x1") == {"square", "entrance"}
     assert await listed("any x any x 2+") == {"deep"}
     assert await listed("wide") == {"wide", "trapdoor"}
     assert await listed("tall") == {"trapdoor"}
@@ -1136,7 +1133,7 @@ async def test_listing_filters_doors_by_opening(
     assert await listed("nx(n-1)") == {"trapdoor"}
     assert await listed("2n x n") == {"wide"}
     assert await listed("nxn, n>=4") == set()
-    assert await listed("3+x3+") == {"square", "deep", "trapdoor"}
+    assert await listed("3+x3+") == {"square", "deep", "trapdoor", "entrance"}
 
     async with repository() as uow:
         choices = await uow.build_queries.opening_choices(BuildListFilters())
