@@ -87,12 +87,16 @@ _TABLE_COMMENTS = (
     f"COMMENT ON COLUMN {HISTORY_TABLE}.release_version IS 'SQUID_BUILD_COMMIT_HASH of the image that ran it.'",
     f"COMMENT ON COLUMN {HISTORY_TABLE}.applied_from IS "
     "'Hostname of the process that ran it, which is the container id under Compose.'",
+    f"COMMENT ON COLUMN {HISTORY_TABLE}.compatible_with_parent IS "
+    "'Whether the parent release can still serve after this upgrade.'",
 )
 
 _INSERT_STEP = text(
     f"INSERT INTO {HISTORY_TABLE} "
-    "(revision, down_revisions, direction, duration_ms, script_sha256, release_version, applied_from) "
-    "VALUES (:revision, :down_revisions, :direction, :duration_ms, :script_sha256, :release_version, :applied_from)"
+    "(revision, down_revisions, direction, duration_ms, script_sha256, release_version, applied_from, "
+    "compatible_with_parent) "
+    "VALUES (:revision, :down_revisions, :direction, :duration_ms, :script_sha256, :release_version, :applied_from, "
+    ":compatible_with_parent)"
 ).bindparams(bindparam("down_revisions", type_=ARRAY(String)))
 
 _REPAIR_STEP = text(
@@ -120,6 +124,11 @@ def create_history_table(connection: Connection) -> None:
     be recorded too.
     """
     connection.execute(text(_CREATE_TABLE))
+    connection.execute(
+        text(
+            f"ALTER TABLE {HISTORY_TABLE} ADD COLUMN IF NOT EXISTS compatible_with_parent boolean NOT NULL DEFAULT false"
+        )
+    )
     for comment in _TABLE_COMMENTS:
         connection.execute(text(comment))
 
@@ -244,6 +253,7 @@ def adopt_script_digests(connection: Connection, script_directory: ScriptDirecto
                 "script_sha256": script_digest(script),
                 "release_version": release,
                 "applied_from": applied_from,
+                "compatible_with_parent": False,
             },
         )
         adopted.append(revision)
@@ -300,5 +310,8 @@ class MigrationStepRecorder:
                     "script_sha256": script_digest(script) if isinstance(script, Script) else None,
                     "release_version": self.release_version,
                     "applied_from": self.applied_from,
+                    "compatible_with_parent": direction == "upgrade"
+                    and isinstance(script, Script)
+                    and getattr(script.module, "compatible_with_parent", False) is True,
                 },
             )

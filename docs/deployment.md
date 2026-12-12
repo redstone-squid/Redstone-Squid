@@ -26,6 +26,10 @@ Public `/readyz` and `/` must return 200 from the new pair before the bot and
 worker restart. The bot reconnects. After 30 seconds the old pair stops.
 Keep enough memory and database connections for both pairs during cutover.
 
+Set `compatible_with_parent = True` in a new migration only after checking that
+the previous release can still read and write the upgraded schema. Rollback
+readiness requires every intervening upgrade to declare compatibility.
+
 ## Recovery
 
 - **Bad release** — Run `just rollback`, then `just status`. Migrations stay

@@ -2176,6 +2176,7 @@ CREATE TABLE public.alembic_migration_history (
     script_sha256 character(64),
     release_version text NOT NULL,
     applied_from text NOT NULL,
+    compatible_with_parent boolean DEFAULT false NOT NULL,
     CONSTRAINT alembic_migration_history_direction_check CHECK ((direction = ANY (ARRAY['upgrade'::text, 'downgrade'::text, 'stamp'::text])))
 );
 
@@ -2241,6 +2242,13 @@ COMMENT ON COLUMN public.alembic_migration_history.release_version IS 'SQUID_BUI
 --
 
 COMMENT ON COLUMN public.alembic_migration_history.applied_from IS 'Hostname of the process that ran it, which is the container id under Compose.';
+
+
+--
+-- Name: COLUMN alembic_migration_history.compatible_with_parent; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.alembic_migration_history.compatible_with_parent IS 'Whether the parent release can still serve after this upgrade.';
 
 
 --

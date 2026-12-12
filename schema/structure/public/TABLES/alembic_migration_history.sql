@@ -8,6 +8,7 @@ CREATE TABLE public.alembic_migration_history (
     script_sha256 character(64),
     release_version text NOT NULL,
     applied_from text NOT NULL,
+    compatible_with_parent boolean DEFAULT false NOT NULL,
     CONSTRAINT alembic_migration_history_direction_check CHECK ((direction = ANY (ARRAY['upgrade'::text, 'downgrade'::text, 'stamp'::text])))
 );
 
@@ -28,6 +29,8 @@ COMMENT ON COLUMN public.alembic_migration_history.script_sha256 IS 'Digest of t
 COMMENT ON COLUMN public.alembic_migration_history.release_version IS 'SQUID_BUILD_COMMIT_HASH of the image that ran it.';
 
 COMMENT ON COLUMN public.alembic_migration_history.applied_from IS 'Hostname of the process that ran it, which is the container id under Compose.';
+
+COMMENT ON COLUMN public.alembic_migration_history.compatible_with_parent IS 'Whether the parent release can still serve after this upgrade.';
 
 ALTER TABLE ONLY public.alembic_migration_history
     ADD CONSTRAINT alembic_migration_history_pkey PRIMARY KEY (id);

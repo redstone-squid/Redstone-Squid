@@ -12,6 +12,25 @@ from squid import PROJECT_ROOT
 from squid.config import DatabaseConfig
 from squid.core.errors import DataIntegrityError
 from squid.core.observability import active_telemetry
+from squid.core.persistence.migration_history import HISTORY_TABLE
+
+# Only the latest event for a revision can authorize rollback. A stamp, downgrade
+# or merge ends the chain because it cannot attest to a single compatible parent.
+_COMPATIBLE_ANCESTOR = text(f"""
+    WITH RECURSIVE latest AS (
+        SELECT DISTINCT ON (revision) revision, down_revisions, direction, compatible_with_parent
+        FROM {HISTORY_TABLE}
+        ORDER BY revision, id DESC
+    ), compatible(revision) AS (
+        SELECT version_num::text FROM alembic_version WHERE (SELECT count(*) FROM alembic_version) = 1
+        UNION
+        SELECT step.down_revisions[1]::text
+        FROM compatible JOIN latest AS step USING (revision)
+        WHERE step.direction = 'upgrade' AND step.compatible_with_parent
+          AND cardinality(step.down_revisions) = 1
+    )
+    SELECT EXISTS (SELECT FROM compatible WHERE revision = :expected)
+""")
 
 
 class DatabaseEngine:
@@ -53,17 +72,22 @@ class DatabaseEngine:
             await session.execute(select(1))
 
     async def check_readiness(self) -> None:
-        """Verify connectivity and that the deployed schema is at this release's head."""
+        """Accept the exact schema or a chain of explicitly compatible upgrades."""
+        expected = expected_migration_heads()
         async with self.async_session() as session:
             versions = frozenset((await session.scalars(text("SELECT version_num FROM alembic_version"))).all())
-        expected = expected_migration_heads()
-        if versions != expected:
-            msg = "The database migration revision does not match this application release."
-            raise DataIntegrityError(
-                msg,
-                context={"database_heads": sorted(versions), "application_heads": sorted(expected)},
-                developer_action="Run the release migration job before making the service ready.",
-            )
+            if versions == expected:
+                return
+            if len(versions) == len(expected) == 1 and await session.scalar(
+                _COMPATIBLE_ANCESTOR, {"expected": next(iter(expected))}
+            ):
+                return
+        msg = "The database migration revision does not match this application release."
+        raise DataIntegrityError(
+            msg,
+            context={"database_heads": sorted(versions), "application_heads": sorted(expected)},
+            developer_action="Run the release migration job before making the service ready.",
+        )
 
 
 def migration_heads(root: Path = PROJECT_ROOT) -> frozenset[str]:
