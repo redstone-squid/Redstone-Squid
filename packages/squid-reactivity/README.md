@@ -315,8 +315,7 @@ and can change in any release.
 - `squid_reactivity.internals` exposes storage and execution types to packages that integrate
   closely, such as a UI runtime. It is public to import but carries no stability promise.
 
-Inside the package, `_core` declares models, `_cells` stores versioned values, `_tracking`
-captures and checks dependencies, `_addresses` delivers notifications, and `_access` holds the
-active transaction and scoped read/write rules. The `transactions` package separates the
-`with transaction(...)` block (`_scope`), execution (`_engine`), reversible changes
-(`_patches`), identity (`_context`), and outcomes (`_results`).
+Inside the package, `_model` declares fields, `_cells` stores values, and `_derived` caches
+computations. `_evaluation` scopes each run and `_tracking` records and validates its inputs.
+Within `transactions`, `_scope` opens the transaction, `_engine` orders publication, and
+`_participants` manages changes outside model cells.
