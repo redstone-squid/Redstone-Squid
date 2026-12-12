@@ -185,6 +185,7 @@ class _BuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
     _review: BoundEdit | None = sl.state(None, opaque=True)
     _pending_review: Literal["approve", "reject"] | None = sl.state(None)
     _show_schematics: bool = sl.state(False)
+    _more_actions: bool = sl.state(False)
 
     def __init__(
         self,
@@ -271,6 +272,9 @@ class _BuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
             nodes.append(self.schematics)
         return nodes
 
+    async def _toggle_actions(self, _event: sl.PressEvent) -> None:
+        self._more_actions = not self._more_actions
+
     async def _toggle_schematics(self, event: sd.PressEvent[RedstoneSquid]) -> None:
         if not self._personal:
             request = event.context
@@ -305,10 +309,30 @@ class _BuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
                     ),
                 )
             )
+        if has_schematic:
+            actions.append(
+                sl.action(
+                    tr(t"build-schematic-tools-hide = Hide schematic tools")
+                    if self._show_schematics
+                    else tr(t"build-schematic-tools-show = Schematic tools"),
+                    self._toggle_schematics,
+                    key="schematic-tools",
+                )
+            )
+        if build.submission_status is BuildStatus.APPROVED:
+            actions.append(
+                sl.action(
+                    tr(t"build-actions-less = Less") if self._more_actions else tr(t"build-actions-more = More"),
+                    self._toggle_actions,
+                    key="more-actions",
+                )
+            )
+            if not self._more_actions:
+                return sl.actions(*actions, key="build-actions", overflow=sl.semantic.ControlOverflow.WRAP)
             if has_lineage:
                 actions.append(
                     sl.routed_action(
-                        tr(t"build-lineage-action = Lineage"),
+                        tr(t"build-lineage-action = Design lineage"),
                         LineageScreen.open_detail.custom_id(build_id=build.id),
                         key="lineage",
                     )
@@ -353,16 +377,6 @@ class _BuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
                     tr(t"build-browse-view-web = View build on web"),
                     f"{self._client.notification_site_url}/builds/{build.id}",
                     key="view-web",
-                )
-            )
-        if has_schematic:
-            actions.append(
-                sl.action(
-                    tr(t"build-schematic-tools-hide = Hide schematic tools")
-                    if self._show_schematics
-                    else tr(t"build-schematic-tools-show = Schematic tools"),
-                    self._toggle_schematics,
-                    key="schematic-tools",
                 )
             )
         if build.submission_status is BuildStatus.PENDING and BUILD_SUBMISSION_APPROVE in self.grants:
@@ -1191,15 +1205,20 @@ def credit_choices(
     return sl.choices(
         *(
             sl.choice(
-                credit.name if credit.role is CreditRole.CREATOR else f"{credit.name} ({credit.role.value})",
+                truncate_display_text(
+                    credit.name if credit.role is CreditRole.CREATOR else f"{credit.name} ({credit.role.value})", 95
+                ),
                 key=str(position),
                 description=tr(t"build-credit-open-page = Open creator page")
-                if position in owners or credit.name_id is not None
+                if position in owners
+                else tr(t"build-credit-portfolio = Explore this credited name")
+                if credit.name_id is not None
                 else tr(t"build-credit-search-name = Builds credited to this name"),
             )
             for position, credit in enumerate(credits[:MAX_CREDITS_LISTED])
         ),
         key="creators",
+        placeholder=tr(t"build-credit-choice = Explore creators"),
         on_change=partial(_open_credit, credits, owners),
     )
 

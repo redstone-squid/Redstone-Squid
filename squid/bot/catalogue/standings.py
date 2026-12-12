@@ -1,6 +1,8 @@
 """Build comparisons and the holders of a title over time."""
 
+from dataclasses import replace
 from functools import partial
+from itertools import batched
 from typing import Any, Self, override
 
 import squid_ui as sl
@@ -11,6 +13,7 @@ from squid.bot.routes import AppRequest, AppRoutes, ScreenUnavailable
 from squid.bot.ui import tr, truncate_display_text
 from squid.core.builds.application.durations import TimeUnit
 from squid.core.builds.application.queries import PublicBuildSummary
+from squid.core.builds.domain.timing import TimingConvention
 from squid.core.builds.errors import BuildNotFoundError
 from squid.core.records.application.metrics import MetricUnit, RecordHolderSummary, RecordMetric
 from squid.core.records.application.preview import MetricDelta, PreviewRecord, RecordPreview
@@ -66,7 +69,9 @@ class HistoryScreen(sd.Screen[None, Any, Any]):
     def render(self) -> tuple[Node, ...]:
         record = self.record
         scope = (
-            record.release.name(record.edition) if record.release else VERSION_SCOPES[RecordVersionShortcut.ALL_TIME]
+            record.release.name(record.edition)
+            if record.release
+            else Text.join(" · ", (record.edition, VERSION_SCOPES[RecordVersionShortcut.ALL_TIME]))
         )
         nodes: list[Node] = [sl.heading(record.catalogue_name.inline), sl.note(scope)]
         if record.refresh_pending:
@@ -228,6 +233,14 @@ class Standings(sl.Component[ComponentsV2Target, AppRequest]):
         except BuildNotFoundError:
             await event.notice(tr(t"navigation-build-unavailable = That build is unavailable."))
 
+    async def _choose_holder(self, event: sl.ChoiceEvent[AppRequest]) -> None:
+        action, identifier = event.selected[0].split("-")
+        if action == "compare":
+            await self._compare(int(identifier), event)
+        else:
+            routes = event.context.client.ui_router
+            await routes.dispatch(event.context, routes.resolve(f"/builds/{identifier}"))
+
     async def _submit(self, event: sl.SubmitEvent[AppRequest]) -> None:
         await self._compare(_CompareForm.from_submission(event).id, event)
 
@@ -270,7 +283,9 @@ class Standings(sl.Component[ComponentsV2Target, AppRequest]):
             return tuple(nodes)
         record = self.records[self.index]
         scope = (
-            record.release.name(record.edition) if record.release else VERSION_SCOPES[RecordVersionShortcut.ALL_TIME]
+            record.release.name(record.edition)
+            if record.release
+            else Text.join(" · ", (record.edition, VERSION_SCOPES[RecordVersionShortcut.ALL_TIME]))
         )
         nodes.append(sl.heading(record.catalogue_name.inline))
         nodes.append(sl.paragraph(Text.join(" · ", (self._outcome(self.index), scope))))
@@ -282,43 +297,73 @@ class Standings(sl.Component[ComponentsV2Target, AppRequest]):
             fields = ", ".join(missing)
             nodes.append(sl.note(tr(t"standing-missing = Missing {fields}")).truncate())
         pages: list[Node] = []
-        for holder in record.current_holders:
-            build_id = holder.build_id
-            same = build_id == self.build_id
-            label = holder.given_name or (holder.catalogue_name.inline if holder.catalogue_name else "")
-            name = truncate_display_text(f"#{build_id} {label}", 200)
-            lines: list[sl.TextLike] = [tr(t"standing-holder = Holder {name}")]
-            if holder.deltas:
-                if not same:
-                    candidate = f"#{self.build_id}" if self.build_id else tr(t"standing-proposed = Proposed")
-                    lines.append(Text(t"{candidate} / #{build_id!s}"))
-                lines.append(_measurements(record, holder.deltas, same=same))
-            pages.append(
-                sl.stack(
-                    sl.paragraph(Text.join("\n", lines)),
-                    sl.action_row(
-                        sl.action(
-                            tr(t"standing-compare = Compare builds"),
-                            partial(self._compare, build_id),
-                            key=f"compare-{build_id}",
-                        )
-                        if self.build_id
-                        else None,
-                        sl.action(
-                            tr(t"record-browse-open-holder = Open build #{build_id!s}"),
-                            partial(open_build, build_id),
-                            key=f"holder-{build_id}",
-                        ),
-                    )
-                    if not same
-                    else None,
-                ).unbreakable()
+        for page, holders in enumerate(batched(record.current_holders, HOLDER_LIMIT, strict=False)):
+            rows: list[Node] = []
+            options = []
+            shared = (
+                len(holders) > 1
+                and bool(holders[0].deltas)
+                and all(holder.deltas == holders[0].deltas for holder in holders)
             )
+            candidate = f"#{self.build_id}" if self.build_id else tr(t"standing-proposed = Proposed")
+            if shared:
+                same = any(holder.build_id == self.build_id for holder in holders)
+                if not same:
+                    rows.append(sl.note(tr(t"standing-coholders = {candidate} / Current holders")))
+                rows.append(sl.paragraph(_measurements(record, holders[0].deltas, same=same)))
+            for holder in holders:
+                build_id = holder.build_id
+                same = build_id == self.build_id
+                label = holder.given_name or (holder.catalogue_name.inline if holder.catalogue_name else "")
+                name = truncate_display_text(f"#{build_id} {label}", 200)
+                lines: list[sl.TextLike] = [tr(t"standing-holder = Holder {name}")]
+                if holder.deltas and not shared:
+                    if not same:
+                        lines.append(Text(t"{candidate} / #{build_id!s}"))
+                    lines.append(_measurements(record, holder.deltas, same=same))
+                rows.append(sl.paragraph(Text.join("\n", lines)))
+                if same:
+                    continue
+                open_label = tr(t"record-browse-open-holder = Open build #{build_id!s}")
+                if len(holders) == 1:
+                    rows.append(
+                        sl.action_row(
+                            sl.action(
+                                tr(t"standing-compare = Compare builds"),
+                                partial(self._compare, build_id),
+                                key=f"compare-{build_id}",
+                            )
+                            if self.build_id
+                            else None,
+                            sl.action(open_label, partial(open_build, build_id), key=f"holder-{build_id}"),
+                        )
+                    )
+                else:
+                    description = truncate_display_text(label, 95) or None
+                    if self.build_id:
+                        options.append(
+                            sl.choice(
+                                tr(t"standing-compare-holder = Compare with #{build_id!s}"),
+                                key=f"compare-{build_id}",
+                                description=description,
+                            )
+                        )
+                    options.append(sl.choice(open_label, key=f"open-{build_id}", description=description))
+            if options:
+                rows.append(
+                    sl.choices(
+                        *options,
+                        key=f"holder-actions-{page}",
+                        on_change=self._choose_holder,
+                        placeholder=tr(t"standing-holder-choice = Choose a holder"),
+                    )
+                )
+            pages.append(sl.stack(*rows).unbreakable())
         if pages:
             nodes.append(
                 pages[0]
                 if len(pages) == 1
-                else sl.paginated(*pages, key=f"holders-{self.index}", title="", page_size=HOLDER_LIMIT)
+                else sl.paginated(*pages, key=f"holders-{self.index}", title="", page_size=1)
             )
         start = self.index // 25 * 25
         if len(self.records) > 1:
@@ -328,7 +373,9 @@ class Standings(sl.Component[ComponentsV2Target, AppRequest]):
                         sl.choice(
                             truncate_display_text(row.catalogue_name.inline, 100),
                             key=str(i),
-                            description=self._outcome(i),
+                            description=Text.join(
+                                " · ", (row.release.name(row.edition) if row.release else row.edition, self._outcome(i))
+                            ),
                         )
                         for i, row in enumerate(self.records[start : start + 25], start)
                     ),
@@ -388,13 +435,25 @@ class StandingsScreen(sd.Screen[None, Any, Any]):
 
 
 def _comparison(left: PublicBuildSummary, right: PublicBuildSummary) -> tuple[Node, ...]:
+    # Compare like with like when the submitters used different timing conventions.
+    left, right = (
+        replace(
+            b,
+            opening_time=TimingConvention.convert_ticks(b.opening_time, b.timing_convention),
+            closing_time=TimingConvention.convert_ticks(b.closing_time, b.timing_convention),
+            timing_convention=TimingConvention.NEWEST,
+        )
+        for b in (left, right)
+    )
     unit = TimeUnit.for_timings((left.opening_time, right.opening_time, left.closing_time, right.closing_time))
     nodes: list[Node] = []
     rows: dict[str, list[str]] = {}
     for build in (left, right):
         nodes.append(sl.heading(Text(t"#{build.id!s} {build_label(build, formal=True)}")))
         if subtitle := build_subtitle(build):
-            nodes.append(sl.note(subtitle))
+            nodes.append(sl.note(truncate_display_text(subtitle.resolve(), 240)))
+        if build.creators:
+            nodes.append(sl.note(truncate_display_text(", ".join(c.name for c in build.creators), 180)))
         size = build.dimensions
         dimensions = " x ".join(
             str(value) if value is not None else "?" for value in (size.width, size.height, size.depth)
@@ -417,11 +476,12 @@ def _comparison(left: PublicBuildSummary, right: PublicBuildSummary) -> tuple[No
                 if approximate:
                     display = "≈" + display
             rows.setdefault(SEARCH_FIELDS[key].resolve(), []).append(display)
-    lines = [Text(f"#{left.id} / #{right.id}")]
+    lines: list[Text] = []
     for label, (first, second) in rows.items():
         if first != "—" or second != "—":
             lines.append(Text(t"{label}  {first} / {second}"))
-    nodes.append(sl.paragraph(Text.join("\n", lines)))
+    if lines:
+        nodes.append(sl.paragraph(Text.join("\n", [Text(f"#{left.id} / #{right.id}"), *lines])))
     for build in (left, right):
         releases = ", ".join(map(str, build.version_ranges)) or build.version_spec
         tags = ", ".join(tag.name for tag in build.tags)

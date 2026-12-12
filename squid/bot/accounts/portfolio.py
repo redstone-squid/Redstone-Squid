@@ -72,24 +72,33 @@ class Specialists(sd.Screen[None, Any, RedstoneSquid]):
         )
         if not self.people:
             return heading, choose, sl.note(tr(t"specialists-empty = No creators credited yet."))
+        pages: list[Node] = []
+        for n, batch in enumerate(batched(enumerate(self.people), 5, strict=False)):
+            pages.append(
+                sl.stack(
+                    sl.paragraph(
+                        "\n".join(
+                            f"{truncate_display_text(p.name, 80)} · {build_count(p.build_count).resolve()}"
+                            for _, p in batch
+                        )
+                    ),
+                    sl.choices(
+                        *(
+                            sl.choice(
+                                truncate_display_text(p.name, 90), key=str(i), description=build_count(p.build_count)
+                            )
+                            for i, p in batch
+                        ),
+                        key=f"specialists-{n}",
+                        placeholder=tr(t"specialists-open = Open a creator or credited name"),
+                        on_change=self._open,
+                    ),
+                ).unbreakable()
+            )
         return (
             heading,
             choose,
-            sl.paragraph(
-                "\n".join(
-                    f"{truncate_display_text(p.name, 80)} · {build_count(p.build_count).resolve()}"
-                    for p in self.people[:5]
-                )
-            ),
-            sl.choices(
-                *(
-                    sl.choice(truncate_display_text(p.name, 90), key=str(i), description=build_count(p.build_count))
-                    for i, p in enumerate(self.people)
-                ),
-                key="specialists",
-                placeholder=tr(t"specialists-open = Open a creator or credited name"),
-                on_change=self._open,
-            ),
+            pages[0] if len(pages) == 1 else sl.paginated(*pages, key=f"people-{self.category}", title="", page_size=1),
         )
 
 

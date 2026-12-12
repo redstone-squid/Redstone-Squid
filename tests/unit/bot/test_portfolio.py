@@ -49,3 +49,5 @@ async def test_credit_owners_and_specialists_fit_a_full_discord_menu() -> None:
     screen.people = tuple(Specialist(p.name, p.account_id, None, p.build_count) for p in people)
     async with sd.testing.stage(screen, user_id=42) as ui:
         assert "Alex 1 · 1 build" in "\n".join(ui.texts())
+        await ui.press(selector='Button[label="Next"]')
+        assert "Alex 6 · 1 build" in "\n".join(ui.texts())

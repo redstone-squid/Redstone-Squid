@@ -10,6 +10,7 @@ from squid.bot.catalogue.standings import HistoryScreen, Standings, StandingsScr
 from squid.core.builds.application import BuildQueryService
 from squid.core.builds.application.queries import PublicBuildSummary
 from squid.core.builds.domain import BuildStatus
+from squid.core.builds.domain.timing import TimingConvention
 from squid.core.builds.errors import BuildNotFoundError
 from squid.core.builds.models import Door
 from squid.core.records.application.metrics import MetricUnit, RecordHolderSummary, RecordMetric
@@ -40,7 +41,7 @@ def _build(build_id: int, name: str) -> PublicBuildSummary:
 async def test_compare_holder_and_another_build_without_losing_category() -> None:
     queries = AsyncMock(spec=BuildQueryService)
     queries.compare.side_effect = [
-        (_build(2, "Compact"), _build(7, "Swift")),
+        (replace(_build(2, "Compact"), opening_time=5, timing_convention=TimingConvention.OLDEST), _build(7, "Swift")),
         BuildNotFoundError(42),
         (_build(2, "Compact"), _build(9, "Big")),
     ]
@@ -84,6 +85,7 @@ async def test_edit_moves_between_categories_and_lists_coholders() -> None:
         assert "Holds → Behind" in text
         assert "Holder \\#1" in text
         assert "Holder \\#6" in text
+        assert text.count("51 blocks / 49 blocks") == 1
         await ui.press("next")
         assert "Leaves category" in "\n".join(ui.texts())
         assert ui.query('Button[custom_id="ui:/records/10/history?release_id=4"]').exists()
@@ -111,9 +113,22 @@ async def test_history_navigates_all_holder_periods_newest_first() -> None:
         text = "\n".join(ui.texts())
         assert "\\#7 Swift\n\\#8 Compact" in text
         assert "49 blocks" in text
+        assert "Java · All time" in text
         assert ui.control("newer").payload["disabled"]
         await ui.press("older")
         assert "\\#1 Old" in "\n".join(ui.texts())
         assert ui.control("older").payload["disabled"]
         await ui.press("newer")
         ui.control("history-holder-8")
+
+
+async def test_coholder_picker_opens_a_comparison_and_returns_to_the_same_title() -> None:
+    queries = AsyncMock(spec=BuildQueryService)
+    queries.compare.return_value = (_build(2, "Compact"), _build(8, "Compact II"))
+    row = replace(ROW, current_holders=(HOLDER, replace(HOLDER, build_id=8, given_name="Compact II")))
+    async with stage(StandingsScreen(RecordPreview(1, NOW, (), (row,)), 2)) as ui:
+        serve(ui._client, bot_application(build_queries=queries))
+        await ui.select("holder-actions-0", ["compare-8"])
+        queries.compare.assert_awaited_once_with(2, 8)
+        await ui.press("back")
+        assert "Smallest 2x2 door" in "\n".join(ui.texts())

@@ -313,6 +313,7 @@ async def test_search_opens_full_build_and_preserves_results(records: bool) -> N
 
         assert "Build #7" in ui.texts()
         ui.control("schematic-tools")
+        await ui.press("more-actions")
         report = ui.query('Button[label="Report"]').all()[0].node
         assert isinstance(report, discord.ui.Button)
         assert report.custom_id is not None
@@ -412,6 +413,7 @@ async def test_sort_keeps_the_focused_record_and_its_open_holder(monkeypatch: py
 @pytest.mark.parametrize(("submitter_account_id", "editable"), [(1, True), (2, False)])
 async def test_only_the_submitter_or_an_editor_gets_edit(submitter_account_id: int, editable: bool) -> None:
     async with stage(_screen(submitter_account_id=submitter_account_id)) as ui:
+        await ui.press("more-actions")
         assert ui.query('Button[custom_id="ui:/builds/7/edit"]').exists() is editable
 
 
@@ -932,7 +934,11 @@ async def test_approved_build_actions_work_without_a_website() -> None:
     queries = cast(AsyncMock, screen._client.current_application().build_queries)
     queries.iterations.return_value = ((8,), ())
     async with stage(screen) as ui:
-        for path in ("standings", "save", "similar", "variation", "lineage"):
+        for path in ("standings", "save", "similar"):
+            assert ui.query(f'Button[custom_id="ui:/builds/7/{path}"]').exists()
+        assert not ui.query('Button[label="Report"]').exists()
+        await ui.press("more-actions")
+        for path in ("variation", "lineage"):
             assert ui.query(f'Button[custom_id="ui:/builds/7/{path}"]').exists()
 
 
