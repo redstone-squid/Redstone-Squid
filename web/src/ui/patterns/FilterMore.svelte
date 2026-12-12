@@ -26,7 +26,7 @@
 
 {#snippet summary()}
   <summary
-    class="flex min-h-control-sm cursor-pointer list-none items-center gap-1 rounded-full px-2 text-sm font-medium text-fg-muted hover:text-fg focus-visible:outline-3 focus-visible:outline-focus pointer-coarse:hit-area"
+    class="relative flex min-h-control-sm cursor-pointer list-none items-center gap-1 rounded-full px-2 text-sm font-medium text-fg-muted hover:text-fg focus-visible:outline-3 focus-visible:outline-focus pointer-coarse:hit-area"
   >
     <span class="group-open:hidden">{labels.more}</span>
     <span class="hidden group-open:inline">{labels.fewer}</span>
