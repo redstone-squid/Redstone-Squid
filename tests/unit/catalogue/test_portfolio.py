@@ -1,10 +1,10 @@
 from dataclasses import replace
 from datetime import UTC, datetime
 
-from squid.core.builds.application.queries import CreatorBuilds, PublicBuildSummary
+from squid.core.builds.application.queries import CreatorBuilds, PublicBuildSummary, PublicBuildTag
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.timing import TimingConvention
-from squid.core.builds.models import Door
+from squid.core.builds.models import Door, Utility
 from squid.core.catalogue.application.portfolio import Portfolio
 from squid.core.records.domain import RecordCriterion, RecordFact
 from squid.core.records.domain.build_records import BuildRecords, BuildTitle
@@ -50,3 +50,10 @@ def test_portfolio_tracks_strict_improvements_within_each_edition_and_reconciles
     ]
     assert portfolio.current == (title,)
     assert portfolio.former == (former,)
+
+
+def test_only_utilities_with_a_known_function_set_personal_bests() -> None:
+    base = PublicBuildSummary.from_build(Utility(id=3, submission_status=BuildStatus.APPROVED, reported_volume=8))
+    typed = replace(base, id=4, tags=(PublicBuildTag("crafting_bench", "Crafting Bench", None, None),))
+    portfolio = Portfolio.of(CreatorBuilds((3, 4), (), ()), (base, typed), {})
+    assert [best.improvements[0].build_id for best in portfolio.bests] == [4]

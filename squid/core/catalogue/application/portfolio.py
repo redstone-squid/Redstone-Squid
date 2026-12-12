@@ -11,6 +11,8 @@ from squid.core.builds.domain import BuildCategory
 from squid.core.builds.domain.timing import TimingConvention
 from squid.core.records.domain import RecordFact
 from squid.core.records.domain.build_records import BuildRecords, BuildTitle
+from squid.core.tags.domain import TagSemanticKind
+from squid.core.tags.official import OFFICIAL_TAGS
 from squid.core.versions.domain import Edition
 
 
@@ -47,6 +49,14 @@ class Portfolio:
                 BuildCategory.DOOR,
                 BuildCategory.ENTRANCE,
                 BuildCategory.EXTENDER,
+                BuildCategory.UTILITY,
+            ):
+                continue
+            if build.category is BuildCategory.UTILITY and not any(
+                (definition := OFFICIAL_TAGS.get(tag.key))
+                and definition.kind == TagSemanticKind.PATTERN
+                and build.category.value in definition.applies_to
+                for tag in build.tags
             ):
                 continue
             editions: set[Edition | None] = {span.first.edition for span in build.version_ranges} or {None}
