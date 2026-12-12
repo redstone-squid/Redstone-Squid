@@ -184,7 +184,9 @@ class _MessageSpreadSearch[BodyT: scene.Body, RenderTargetT, AdapterT]:
             while stop < end and self.pieces[stop][depth] == index:
                 stop += 1
             child = children[index]
-            if len(self.pieces[start]) > depth + 1:
+            # Rebuild only containers crossed by a cut. In particular, keep
+            # an intact choice window's menu and results in the same pager.
+            if self.depths.get(start, 0) > depth or self.depths.get(stop, 0) > depth:
                 parts = _parts(child, self.select_capacity)
                 assert parts is not None
                 child = _with_parts(child, self._slice(parts, start, stop, depth + 1))
