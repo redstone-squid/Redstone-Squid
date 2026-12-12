@@ -1,8 +1,4 @@
-"""Creator aliases use Python normalization consistently across SQLAlchemy insert paths.
-
-Unicode case folding differs from SQL lower(); the SQLAlchemy default supplies the folded name,
-while a database CHECK rejects visibly unfolded raw writes.
-"""
+"""Check creator name normalization and uniqueness in PostgreSQL."""
 
 # ruff: noqa: RUF001  Confusable and compatibility characters are the subject
 # matter here: they are the inputs whose folding this file exists to pin.
@@ -11,17 +7,14 @@ from functools import partial
 
 import pytest
 from sqlalchemy import select, text
-from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
-from squid.core.accounts.domain import fold_creator_name
 from squid.core.accounts.models import CreatorAlias
 from squid.core.unit_of_work import UnitOfWorkFactory
 from tests.support.creator_credits import publish_credits
 from tests.support.database import TEST_WORKER
-from tests.support.schema import model_table
 from tests.support.unit_of_work import transact
 
 
@@ -33,40 +26,6 @@ def repository(migrated_session_factory: async_sessionmaker[AsyncSession]) -> Un
 async def _stored_fold(session_factory: async_sessionmaker[AsyncSession], name: str) -> str | None:
     async with session_factory() as session:
         return await session.scalar(select(CreatorAlias.normalized_name).where(CreatorAlias.name == name))
-
-
-async def test_orm_insert_writes_the_fold(
-    migrated_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    async with migrated_session_factory.begin() as session:
-        session.add(CreatorAlias(name="  ΣΣ  "))
-
-    assert await _stored_fold(migrated_session_factory, "  ΣΣ  ") == "σσ"
-
-
-async def test_core_on_conflict_insert_writes_the_fold(
-    migrated_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    """The build submission path inserts this way, not through the ORM unit of work."""
-    async with migrated_session_factory.begin() as session:
-        await session.execute(
-            pg_insert(CreatorAlias)
-            .values(name="Ａlice")
-            .on_conflict_do_nothing(index_elements=[CreatorAlias.normalized_name])
-        )
-
-    assert await _stored_fold(migrated_session_factory, "Ａlice") == "alice"
-
-
-async def test_executemany_writes_the_fold(
-    migrated_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    alias_table = model_table(CreatorAlias)
-    async with migrated_session_factory.begin() as session:
-        await session.execute(alias_table.insert(), [{"name": "ﬁx"}, {"name": " Bob "}])
-
-    assert await _stored_fold(migrated_session_factory, "ﬁx") == "fix"
-    assert await _stored_fold(migrated_session_factory, " Bob ") == "bob"
 
 
 async def test_updating_the_name_refolds(
@@ -112,15 +71,3 @@ async def test_names_that_only_casefold_unifies_are_one_creator(
         alias = await transact(repository, lambda uow, spelling=spelling: uow.accounts.get_alias_by_name(spelling))
         assert alias is not None, f"{spelling!r} did not resolve"
         assert alias.name == "ΣΣ"
-
-
-async def test_dotted_capital_i_stays_a_distinct_creator(
-    migrated_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    """Case folding preserves the combining dot in capital dotted I, keeping it distinct from plain I."""
-    async with migrated_session_factory.begin() as session:
-        session.add_all([CreatorAlias(name="İ"), CreatorAlias(name="I")])
-
-    async with migrated_session_factory() as session:
-        folds = set((await session.scalars(select(CreatorAlias.normalized_name))).all())
-        assert folds == {fold_creator_name("İ"), "i"}

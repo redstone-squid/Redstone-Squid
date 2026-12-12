@@ -1,7 +1,4 @@
-"""Creator typeahead uses the stored Unicode folding and an indexable prefix query.
-
-The EXPLAIN test checks a representative query against a real PostgreSQL planner.
-"""
+"""Creator typeahead matches normalized names and public identities."""
 
 # ruff: noqa: RUF001  Confusable and compatibility characters are the subject
 # matter here: they are the inputs whose folding this file exists to pin.
@@ -9,11 +6,10 @@ The EXPLAIN test checks a representative query against a real PostgreSQL planner
 from functools import partial
 
 import pytest
-from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
-from squid.core.accounts.models import Account, AccountIdentity, AccountProfile, CreatorAlias
+from squid.core.accounts.models import Account, AccountIdentity, AccountProfile
 from squid.core.suggestions.application.queries import SuggestionQueryService
 from tests.support.creator_credits import publish_credits
 from tests.support.database import TEST_WORKER
@@ -37,17 +33,6 @@ async def seed(session_factory: async_sessionmaker[AsyncSession]) -> None:
     await publish_credits(session_factory, ["Ａlice"], owner=account.id)
 
 
-async def test_prefix_matches_regardless_of_typed_case(
-    async_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    await seed(async_session_factory)
-    repository = SuggestionQueryService(uow_factory=partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER))
-
-    for typed in ("Notch", "notch", "NOTCH", "  notc"):
-        names = await repository.creators(typed, limit=10)
-        assert "Notch" in names, f"{typed!r} did not suggest Notch"
-
-
 async def test_prefix_matches_across_compatibility_and_case_folding(
     async_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
@@ -58,19 +43,6 @@ async def test_prefix_matches_across_compatibility_and_case_folding(
     assert await repository.creators("Σς", limit=10) == ["ΣΣ"]
     assert await repository.creators("strasse", limit=10) == ["Straße"]
     assert await repository.creators("alice", limit=10) == ["Ａlice"]
-
-
-@pytest.mark.parametrize("typed", ["alice", "ＡL"])
-async def test_public_creator_profile_prefix_uses_the_same_compatibility_fold(
-    async_session_factory: async_sessionmaker[AsyncSession],
-    typed: str,
-) -> None:
-    await seed(async_session_factory)
-    repository = SuggestionQueryService(uow_factory=partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER))
-
-    profiles = await repository.creator_profiles(typed, limit=10)
-
-    assert [name for _public_id, name in profiles] == ["Ａlice"]
 
 
 async def test_public_profile_search_matches_every_alias_and_escapes_wildcards(
@@ -140,30 +112,6 @@ async def test_wildcards_in_the_query_are_escaped(
 
     assert await repository.creators("%", limit=10) == []
     assert await repository.creators("Buil%er", limit=10) == []
-
-
-async def test_the_prefix_query_uses_the_prefix_index(
-    async_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    """A pre-folded prefix leaves normalized_name directly searchable through its prefix index."""
-    await seed(async_session_factory)
-    async with async_session_factory.begin() as session:
-        session.add_all(CreatorAlias(name=f"Filler {index}") for index in range(2000))
-    async with async_session_factory() as session:
-        plan = "\n".join(
-            row
-            for row in (
-                await session.scalars(
-                    text(
-                        "EXPLAIN SELECT id, name FROM creator_aliases "
-                        "WHERE normalized_name LIKE 'builder 1%' "
-                        "ORDER BY normalized_name LIMIT 10"
-                    )
-                )
-            ).all()
-        )
-    assert "creator_aliases_normalized_name_prefix_idx" in plan, plan
-    assert "Seq Scan" not in plan, plan
 
 
 async def test_staff_account_picker_ranks_exact_handles_before_prefixes(

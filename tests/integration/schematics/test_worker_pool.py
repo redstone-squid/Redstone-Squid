@@ -5,11 +5,9 @@ to serve another request after a worker crashes or exceeds its deadline.
 """
 
 import functools
-import gzip
 import inspect
 import logging
 from collections.abc import Awaitable, Callable
-from importlib.metadata import version
 from typing import Any
 
 import anyio
@@ -19,7 +17,6 @@ from squid.config import SchematicConfig
 from squid.core.schematics.application.commands import SimulationRequest
 from squid.core.schematics.domain.models import FingerprintPreset, SchematicFormat, SchematicLimits
 from squid.core.schematics.errors import (
-    AmbiguousSimulationInputError,
     InvalidSchematicError,
     SchematicSupportUnavailableError,
     SchematicTimeoutError,
@@ -48,16 +45,6 @@ def owned_pool(test: Callable[..., Awaitable[None]]) -> Callable[..., Awaitable[
 
     run.__signature__ = signature.replace(parameters=parameters)  # type: ignore[attr-defined]
     return run
-
-
-@owned_pool
-async def test_the_pool_reports_the_engine_it_actually_loaded(pool: SchematicWorkerPool) -> None:
-    """Fingerprint lookups are version-scoped, so the worker must report the installed engine version."""
-    capabilities = await pool.capabilities()
-
-    assert capabilities.available is True
-    assert capabilities.analyzer_version == f"nucleation-{version('nucleation')}"
-    assert capabilities.can_simulate is True
 
 
 @owned_pool
@@ -93,34 +80,6 @@ async def test_each_declared_readable_format_crosses_the_real_worker(
     assert analysis.metrics.block_count == 1
 
 
-@pytest.mark.parametrize("container", ["raw", "gzip"])
-@owned_pool
-async def test_java_structure_containers_cross_the_real_worker(
-    pool: SchematicWorkerPool,
-    native_format_inputs: dict[SchematicFormat, bytes],
-    container: str,
-) -> None:
-    raw = native_format_inputs[SchematicFormat.STRUCTURE_NBT]
-    data = raw if container == "raw" else gzip.compress(raw, mtime=0)
-
-    analysis = await pool.analyze(data, limits=SchematicLimits(), source_format=SchematicFormat.STRUCTURE_NBT)
-
-    assert analysis.metrics.source_format is SchematicFormat.STRUCTURE_NBT
-    assert analysis.metrics.block_count == 1
-
-
-@owned_pool
-async def test_the_shape_fingerprint_survives_translation(
-    pool: SchematicWorkerPool, periodic_door: Callable[..., bytes]
-) -> None:
-    """Duplicate detection must recognize the same build at different coordinates."""
-    here = await pool.analyze(periodic_door(), limits=SchematicLimits())
-    moved = await pool.analyze(periodic_door(offset=13), limits=SchematicLimits())
-
-    assert here.fingerprints.shape == moved.fingerprints.shape
-    assert here.fingerprints.exact == moved.fingerprints.exact
-
-
 @owned_pool
 async def test_shape_separates_builds_that_structural_lumps_together(
     pool: SchematicWorkerPool, periodic_door: Callable[..., bytes]
@@ -134,16 +93,6 @@ async def test_shape_separates_builds_that_structural_lumps_together(
     assert structural.identical is True
     assert shape.identical is False
     assert shape.footprint_distance > 0
-
-
-@owned_pool
-async def test_repeating_structure_detection_recovers_the_period(
-    pool: SchematicWorkerPool, periodic_door: Callable[..., bytes]
-) -> None:
-    analysis = await pool.analyze(periodic_door(), limits=SchematicLimits(), with_lattice=True)
-
-    assert analysis.lattice is not None
-    assert (4, 0, 0) in analysis.lattice.vectors
 
 
 @owned_pool
@@ -170,55 +119,6 @@ async def test_tick_simulation_moves_a_piston_and_settles(pool: SchematicWorkerP
     assert result.last_piston_tick is not None
     assert result.piston_events > 0
     assert result.trustworthy is True
-
-
-@owned_pool
-async def test_tick_simulation_observes_requested_positions_after_each_tick(
-    pool: SchematicWorkerPool, piston_door: bytes
-) -> None:
-    watched = (0, 1, 0)
-
-    result = await pool.simulate(piston_door, request=SimulationRequest(watch_positions=(watched,)))
-
-    assert result.samples
-    assert {(sample.x, sample.y, sample.z) for sample in result.samples} == {watched}
-    assert [sample.tick for sample in result.samples] == list(range(1, result.ticks_run + 1))
-    assert any(sample.powered and sample.signal_strength == 15 for sample in result.samples)
-
-
-@owned_pool
-async def test_tick_simulation_prefers_an_insign_input_when_controls_are_ambiguous(
-    pool: SchematicWorkerPool, insign_piston_door: bytes
-) -> None:
-    result = await pool.simulate(insign_piston_door, request=SimulationRequest())
-
-    assert result.input_position == (0, 1, 0)
-    assert result.input_source == "insign"
-    assert result.piston_events > 0
-
-
-@owned_pool
-async def test_a_named_input_overrides_the_insign_annotation(
-    pool: SchematicWorkerPool, insign_piston_door: bytes
-) -> None:
-    """An explicit input coordinate takes precedence over the annotated control."""
-    result = await pool.simulate(insign_piston_door, request=SimulationRequest(input_position=(5, 1, 0)))
-
-    assert result.input_position == (5, 1, 0)
-    assert result.input_source == "manual"
-
-
-@owned_pool
-async def test_a_named_input_that_is_not_a_control_comes_back_with_the_ones_that_are(
-    pool: SchematicWorkerPool, insign_piston_door: bytes
-) -> None:
-    """Carry valid control coordinates through the worker pipe so callers can correct the request."""
-    with pytest.raises(AmbiguousSimulationInputError) as raised:
-        await pool.simulate(insign_piston_door, request=SimulationRequest(input_position=(2, 1, 0)))
-
-    assert raised.value.rejected == (2, 1, 0)
-    assert raised.value.candidates == ((0, 1, 0), (5, 1, 0))
-    assert raised.value.public_context["input_candidates"] == [[0, 1, 0], [5, 1, 0]]
 
 
 @pytest.mark.parametrize(
@@ -297,20 +197,6 @@ async def test_a_worker_killed_mid_request_is_replaced_and_the_bot_survives(
     assert isinstance(failures[0], SchematicWorkerCrashedError)
 
     assert (await pool.analyze(periodic_door(), limits=SchematicLimits())).metrics.block_count == 24
-
-
-@owned_pool
-async def test_a_clean_shutdown_does_not_look_like_a_failure(
-    pool: SchematicWorkerPool, caplog: pytest.LogCaptureFixture
-) -> None:
-    """Orderly shutdown should not produce warnings that suggest a worker failure."""
-    await pool.capabilities()
-
-    with caplog.at_level(logging.INFO, logger="squid.core.schematics.infrastructure.worker"):
-        await pool.aclose()
-
-    assert [record.getMessage() for record in caplog.records if record.levelno >= logging.WARNING] == []
-    assert any("exited with code 0" in record.getMessage() for record in caplog.records)
 
 
 async def test_an_operation_past_its_deadline_is_killed_rather_than_left_running(

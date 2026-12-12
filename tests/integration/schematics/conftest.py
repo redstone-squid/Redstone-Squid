@@ -5,7 +5,6 @@ Constructing bytes here keeps each test shape reviewable and avoids opaque binar
 
 import base64
 import gzip
-import json
 import struct
 from collections.abc import Callable
 
@@ -111,21 +110,6 @@ def piston_door() -> bytes:
     schematic.set_block(2, 1, 0, "minecraft:redstone_wire{simulate=true}")
     schematic.set_block(3, 1, 0, "minecraft:sticky_piston[facing=east,extended=false]")
     schematic.set_block(4, 1, 0, "minecraft:stone")
-    return base64.b64decode(schematic.to_litematic_b64())
-
-
-@pytest.fixture
-def insign_piston_door(piston_door: bytes) -> bytes:
-    """A two-input scene whose Insign annotation identifies the door button."""
-    schematic = nucleation.Schematic.from_data(piston_door)
-    schematic.set_block(5, 1, 0, "minecraft:stone_button[face=floor,facing=east,powered=false]")
-    sign_nbt = {
-        "Text1": '{"text":"@io.door=rc([0,-1,-1],[0,-1,-1])"}',
-        "Text2": '{"text":"#io.door:type=\\"input\\""}',
-        "Text3": '{"text":"#io.door:data_type=\\"bool\\""}',
-        "Text4": '{"text":""}',
-    }
-    schematic.set_block_with_nbt(0, 2, 1, "minecraft:oak_sign[rotation=0]", json.dumps(sign_nbt))
     return base64.b64decode(schematic.to_litematic_b64())
 
 

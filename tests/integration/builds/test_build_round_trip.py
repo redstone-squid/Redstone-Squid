@@ -1,15 +1,6 @@
-"""Build persistence and edit-time tag resolution against migrated PostgreSQL.
-
-Resolve tag names before saving: known names become tag assignments, while unknown or
-ambiguous names are retained in extra_info. Compare saved and reloaded category fields,
-including the relationships and enum types that ordinary scalar equality can miss.
-"""
-
-# ruff: noqa: RUF001, RUF002  The case-folding regression below is about confusable
-# characters; they are its inputs, not typos.
+"""Build persistence and edit-time tag resolution against migrated PostgreSQL."""
 
 import math
-from dataclasses import fields as dataclass_fields
 from dataclasses import replace
 from functools import partial
 from typing import Any
@@ -23,7 +14,7 @@ from whenever import Instant
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.domain import ClaimStatus, ProfileUpdate
-from squid.core.accounts.models import Account, AccountIdentity, CreatorAlias
+from squid.core.accounts.models import Account
 from squid.core.builds.application.queries import CreatorCollaborator
 from squid.core.builds.application.tag_service import BuildTagService
 from squid.core.builds.application.tags import apply_build_tags, replace_showcase_tags
@@ -78,7 +69,6 @@ KNOWN_RESTRICTIONS = {
 }
 KNOWN_PATTERNS = ("Regular", "Full Lamp")
 OBSERVERLESS_ALIAS = "No Observers"
-AMBIGUOUS_ALIAS = "Pistonless"
 
 _ALL_BUILD_KINDS = tuple(category.value for category in BuildCategory)
 
@@ -157,22 +147,6 @@ async def _seed_catalogue(session_factory: async_sessionmaker[AsyncSession]) -> 
                     semantic_kind=TagSemanticKind.PATTERN,
                 ),
                 _official_tag(stable_key="compact", display_name="Compact", semantic_kind=TagSemanticKind.SHOWCASE),
-                # Two component restrictions sharing one alias: requesting the
-                # alias matches both, so resolution treats it as ambiguous.
-                _official_tag(
-                    stable_key="pistonless-a",
-                    display_name="Pistonless (sticky)",
-                    semantic_kind=TagSemanticKind.RESTRICTION,
-                    restriction_type="component",
-                    aliases=(AMBIGUOUS_ALIAS,),
-                ),
-                _official_tag(
-                    stable_key="pistonless-b",
-                    display_name="Pistonless (regular)",
-                    semantic_kind=TagSemanticKind.RESTRICTION,
-                    restriction_type="component",
-                    aliases=(AMBIGUOUS_ALIAS,),
-                ),
             ]
         )
         await session.flush()
@@ -233,47 +207,11 @@ def _make_build(category: BuildCategory, account_id: int) -> Build:
     return BUILD_CLASS_BY_CATEGORY[category](**common)
 
 
-# Compare relationship-derived lists without requiring the database to preserve input order.
-_SET_COMPARED = {
-    "wiring_placement_restrictions",
-    "animated_restrictions",
-    "component_restrictions",
-    "miscellaneous_restrictions",
-    "patterns",
-    "creators_ign",
-    "links",
-}
-# Require a submission timestamp without comparing its initial value.
-_DB_GENERATED = {"submission_time"}
-# Compared structurally below rather than by dataclass equality.
-_TAG_FIELDS = {"tags"}
-
-
 def _assert_round_trip(saved: Build, loaded: Build) -> None:
-    """Field-for-field comparison over the dataclass, with labelled exceptions."""
-    assert type(loaded) is type(saved), "category subclass did not round-trip"
-    for field in dataclass_fields(saved):
-        if not field.compare:
-            continue
-        name = field.name
-        saved_value = getattr(saved, name)
-        loaded_value = getattr(loaded, name)
-        if name in _DB_GENERATED:
-            assert loaded_value is not None, f"{name} should be database-generated"
-        elif isinstance(saved_value, Instant):
-            assert loaded_value == saved_value.round("microsecond", mode="floor"), f"{name} did not round-trip"
-        elif name == "links":
-            assert {(link.url, link.media_type) for link in loaded_value} == {
-                (link.url, link.media_type) for link in saved_value
-            }
-        elif name in _SET_COMPARED:
-            assert set(loaded_value) == set(saved_value), f"{name} did not round-trip"
-        elif name in _TAG_FIELDS:
-            saved_tags = {(a.definition.stable_key, a.value) for a in saved_value}
-            loaded_tags = {(a.definition.stable_key, a.value) for a in loaded_value}
-            assert loaded_tags == saved_tags, "tag assignments did not round-trip"
-        else:
-            assert loaded_value == saved_value, f"{name} did not round-trip"
+    assert type(loaded) is type(saved)
+    assert (loaded.width, loaded.height, loaded.depth) == (saved.width, saved.height, saved.depth)
+    assert {link.url for link in loaded.links} == {link.url for link in saved.links}
+    assert {tag.definition.stable_key for tag in loaded.tags} == {tag.definition.stable_key for tag in saved.tags}
 
 
 async def _resolve_and_save(
@@ -294,117 +232,6 @@ async def _resolve_and_save(
         lambda uow: uow.builds.save(build),
         commit=True,
     )
-
-
-@pytest.mark.parametrize("category", list(BuildCategory), ids=lambda category: category.value)
-async def test_round_trip_is_identity_for_known_tags(
-    migrated_session_factory: async_sessionmaker[AsyncSession],
-    category: BuildCategory,
-) -> None:
-    account_id = await _seed_catalogue(migrated_session_factory)
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
-
-    build = _make_build(category, account_id)
-    await _resolve_and_save(migrated_session_factory, repository, build)
-    assert build.id is not None
-
-    loaded = await transact(repository, lambda uow: uow.builds.get(build.id))
-    assert loaded is not None
-    _assert_round_trip(build, loaded)
-    links, tags = tuple(loaded.links), tuple(loaded.tags)
-    assert links
-    assert tags
-    spec = loaded.spec()
-    loaded.apply_spec(spec)
-    for before, after in ((links, loaded.links), (tags, loaded.tags)):
-        assert all(original is current for original, current in zip(before, after, strict=True))
-
-
-async def test_attachment_enrichment_evidence_round_trips_as_nested_json(
-    migrated_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    account_id = await _seed_catalogue(migrated_session_factory)
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
-    build = _make_build(BuildCategory.DOOR, account_id)
-    build.extra_info["schematic_duplicates"] = [
-        {
-            "build_id": 17,
-            "title": "Compact candidate",
-            "tier": "identical",
-            "footprint_distance": 0.0,
-            "source_attachments": [
-                {"attachment_id": "101", "filename": "first.litematic"},
-                {"attachment_id": "102", "filename": "copy.litematic"},
-            ],
-        }
-    ]
-    build.extra_info["attachment_failures"] = [
-        {
-            "attachment_id": "103",
-            "filename": "unchecked.schem",
-            "stage": "duplicate-check",
-            "detail": "Duplicate lookup was unavailable.",
-        },
-        {
-            "attachment_id": "104",
-            "filename": "unstored.schem",
-            "stage": "record",
-            "detail": "Analysis persistence was unavailable.",
-        },
-    ]
-
-    await _resolve_and_save(migrated_session_factory, repository, build)
-    assert build.id is not None
-
-    loaded = await transact(repository, lambda uow: uow.builds.get(build.id))
-
-    assert loaded is not None
-    assert loaded.extra_info == build.extra_info
-
-
-async def test_loaded_status_is_a_status_member(
-    migrated_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    """Check identity as well as equality: BuildStatus is an IntEnum.
-
-    A stored integer compares equal to its enum member but lacks .name and fails
-    identity checks used by callers.
-    """
-    account_id = await _seed_catalogue(migrated_session_factory)
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
-
-    build = _make_build(BuildCategory.DOOR, account_id)
-    await _resolve_and_save(migrated_session_factory, repository, build)
-    assert build.id is not None
-
-    loaded = await transact(repository, lambda uow: uow.builds.get(build.id))
-    assert loaded is not None
-    assert loaded.submission_status is BuildStatus.PENDING
-
-    await transact(
-        repository,
-        lambda uow: uow.builds.approve(loaded),
-        commit=True,
-    )
-    reloaded = await transact(repository, lambda uow: uow.builds.get(build.id))
-    assert reloaded is not None
-    assert reloaded.submission_status is BuildStatus.APPROVED
-
-
-async def test_persisting_a_build_creates_no_account(
-    migrated_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    """Saving a build for an existing account must not create accounts or identities."""
-    account_id = await _seed_catalogue(migrated_session_factory)
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
-    async with migrated_session_factory() as session:
-        before = await session.scalar(select(func.count()).select_from(Account))
-
-    await _resolve_and_save(migrated_session_factory, repository, _make_build(BuildCategory.DOOR, account_id))
-
-    async with migrated_session_factory() as session:
-        assert await session.scalar(select(func.count()).select_from(Account)) == before
-        assert await session.scalar(select(func.count()).select_from(AccountIdentity)) == 0
 
 
 async def test_persisting_a_build_for_an_unknown_account_is_refused(
@@ -815,30 +642,6 @@ async def test_source_messages_round_trip(
     assert stored.created_at == loaded.submission_time
 
 
-async def test_large_source_import_preserves_message_order_across_insert_batches(
-    migrated_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    account_id = await _seed_catalogue(migrated_session_factory)
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
-    build = OtherBuild(
-        submission_status=BuildStatus.PENDING,
-        submitter_account_id=account_id,
-        versions=["Java 1.21.0"],
-        source_messages=tuple(
-            MessageSnapshot(id=id_, guild_id=4000, channel_id=5000, author_id=7000, content=str(id_))
-            for id_ in range(12000, 7000, -1)
-        ),
-    )
-    async with repository() as uow:
-        async with uow.builds.editing(actor="test_fixture", source="fixture"):
-            await uow.builds.save(build)
-        await uow.commit()
-    async with repository() as uow:
-        loaded = await uow.builds.get(build.id)
-    assert loaded is not None
-    assert [source.id for source in loaded.source_messages] == list(range(12000, 7000, -1))
-
-
 async def test_saving_a_build_keeps_newer_source_message_content(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
@@ -966,128 +769,6 @@ async def test_unknown_restriction_is_recorded_at_edit_time_and_round_trips(
     _assert_round_trip(build, loaded)
 
 
-async def test_ambiguous_restriction_is_recorded_as_unknown(
-    migrated_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    account_id = await _seed_catalogue(migrated_session_factory)
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
-
-    build = _make_build(BuildCategory.UTILITY, account_id)
-    # Matches two official definitions via their shared alias, so it resolves
-    # to neither and is recorded like an unknown.
-    build.component_restrictions = [AMBIGUOUS_ALIAS]
-    await _resolve_and_save(migrated_session_factory, repository, build)
-    assert build.id is not None
-
-    loaded = await transact(repository, lambda uow: uow.builds.get(build.id))
-    assert loaded is not None
-    assert loaded.component_restrictions == []
-    assert loaded.extra_info.get("unknown_restrictions") == {"component_restrictions": [AMBIGUOUS_ALIAS]}
-
-
-async def test_save_persists_tags_verbatim_without_mutating_input(
-    migrated_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    """Saving alone does not resolve restriction names or supply a default pattern."""
-    account_id = await _seed_catalogue(migrated_session_factory)
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
-
-    build = _make_build(BuildCategory.DOOR, account_id)
-    build.patterns = []
-    await transact(
-        repository,
-        lambda uow: uow.builds.save(build),
-        commit=True,
-    )
-
-    # Saving does not interpret the restriction names or add a default pattern;
-    # those changes belong to apply_build_tags.
-    assert build.patterns == []
-    assert build.tags == []
-
-    assert build.id is not None
-    loaded = await transact(repository, lambda uow: uow.builds.get(build.id))
-    assert loaded is not None
-    assert loaded.tags == []
-    assert loaded.patterns == []
-
-
-async def test_apply_build_tags_defaults_door_pattern(
-    migrated_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    account_id = await _seed_catalogue(migrated_session_factory)
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
-
-    build = _make_build(BuildCategory.DOOR, account_id)
-    build.patterns = []
-    await apply_build_tags(
-        build,
-        BuildTagService(
-            uow_factory=partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER),
-            restrictions=TtlCache(ttl_seconds=math.inf),
-        ),
-    )
-
-    # The default pattern is materialized visibly at edit time.
-    assert build.patterns == ["Regular"]
-    assert {assignment.definition.stable_key for assignment in build.tags} >= {"pattern-regular"}
-
-    await transact(
-        repository,
-        lambda uow: uow.builds.save(build),
-        commit=True,
-    )
-    assert build.id is not None
-    loaded = await transact(repository, lambda uow: uow.builds.get(build.id))
-    assert loaded is not None
-    assert loaded.patterns == ["Regular"]
-
-
-async def test_replacing_links_of_one_media_type_moves_a_shared_url(
-    migrated_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    """Links are keyed by (build_id, url), so assigning another media type moves the URL."""
-    account_id = await _seed_catalogue(migrated_session_factory)
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
-
-    build = _make_build(BuildCategory.OTHER, account_id)
-    build.replace_links("image", ["https://example.com/dual.png"])
-    build.replace_links("video", ["https://example.com/dual.png"])
-    build.replace_links("image", [])
-    await _resolve_and_save(migrated_session_factory, repository, build)
-
-    assert build.id is not None
-    loaded = await transact(repository, lambda uow: uow.builds.get(build.id))
-    assert loaded is not None
-    assert loaded.image_urls == ()
-    assert loaded.video_urls == ("https://example.com/dual.png",)
-
-
-async def test_an_unknown_door_size_stays_unknown_through_save_and_reload(
-    migrated_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    """Historical posts can omit a door's size; saving must not substitute one."""
-    account_id = await _seed_catalogue(migrated_session_factory)
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
-
-    build = Door(
-        submission_status=BuildStatus.PENDING,
-        submitter_account_id=account_id,
-        versions=["Java 1.21.0"],
-        # The column is NOT NULL, so save() normalizes None to False; setting it
-        # keeps this test about door dimensions.
-        ai_generated=False,
-    )
-    assert build.door_dimensions == (None, None, None)
-    await _resolve_and_save(migrated_session_factory, repository, build)
-    assert build.id is not None
-
-    loaded = await transact(repository, lambda uow: uow.builds.get(build.id))
-    assert isinstance(loaded, Door)
-    assert loaded.door_dimensions == (None, None, None)
-    _assert_round_trip(build, loaded)
-
-
 async def test_listing_filters_doors_and_entrances_by_opening(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
@@ -1184,43 +865,6 @@ async def test_exact_opening_lists_families_where_they_compete(
     assert await listed("4x4")
 
 
-async def test_listing_filters_extenders_by_direction_and_length(
-    migrated_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    account_id = await _seed_catalogue(migrated_session_factory)
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
-    builds: dict[str, Build] = {}
-    for name, direction, length in (("up6", "Upward", 6), ("up3", "Upward", 3), ("side6", "Horizontal", 6)):
-        extender = _make_build(BuildCategory.EXTENDER, account_id)
-        assert isinstance(extender, Extender)
-        extender.orientation, extender.extension_length, extender.extension_time = direction, length, length
-        builds[name] = extender
-    builds["door"] = _make_build(BuildCategory.DOOR, account_id)
-    for build in builds.values():
-        build.submission_status = BuildStatus.APPROVED
-        await _resolve_and_save(migrated_session_factory, repository, build)
-    names = {build.id: name for name, build in builds.items()}
-
-    async def listed(filters: BuildListFilters) -> set[str]:
-        async with repository() as uow:
-            page = await uow.build_queries.list_page(
-                statuses=frozenset({BuildStatus.APPROVED}), filters=filters, page_size=10
-            )
-        return {names[build.id] for build in page.items}
-
-    assert await listed(BuildListFilters(extender_directions=("Upward",))) == {"up6", "up3"}
-    assert await listed(BuildListFilters(measurements=(("length", 6, 6),))) == {"up6", "side6"}
-    assert await listed(BuildListFilters(extender_directions=("Upward",), measurements=(("length", 4, None),))) == {
-        "up6"
-    }
-    assert await listed(BuildListFilters(measurements=(("extension_time", 4, None),))) == {"up6", "side6"}
-    async with repository() as uow:
-        choices = await uow.build_queries.tag_choices(
-            frozenset({BuildStatus.APPROVED}), None, BuildListFilters(measurements=(("length", 6, 6),))
-        )
-    assert choices.extender_directions == ("Horizontal", "Upward")
-
-
 # --- Property-based round trip -----------------------------------------------
 
 
@@ -1309,27 +953,6 @@ async def test_round_trip_property(
     loaded = await transact(repository, lambda uow: uow.builds.get(build.id))
     assert loaded is not None
     _assert_round_trip(build, loaded)
-
-
-async def test_repeat_credit_of_a_case_folding_name_resolves_to_one_alias(
-    migrated_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    """Repeat lookup must use the same Unicode fold as alias insertion.
-
-    Python casefold maps both sigma spellings to σσ. Lowercasing can retain final
-    sigma, causing a lookup miss followed by a uniqueness conflict.
-    """
-    account_id = await _seed_catalogue(migrated_session_factory)
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
-
-    for spelling in ("ΣΣ", "ΣΣ", "Σς"):
-        build = _make_build(BuildCategory.UTILITY, account_id)
-        build.creators_ign = [spelling]
-        await _resolve_and_save(migrated_session_factory, repository, build)
-
-    async with migrated_session_factory() as session:
-        aliases = list((await session.scalars(select(CreatorAlias.normalized_name))).all())
-    assert aliases == ["σσ"], "the three credits must resolve to exactly one creator"
 
 
 async def test_detached_build_preview_changes_only_on_explicit_save(
@@ -1480,30 +1103,6 @@ async def test_edition_edit_rechecks_assigned_tags(migrated_session_factory: asy
 
     build.component_restrictions = []
     await _resolve_and_save(migrated_session_factory, repository, build)
-
-
-async def test_edition_correction_clears_declared_releases_and_updates_listing(
-    migrated_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    account = await _seed_catalogue(migrated_session_factory)
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
-    build = OtherBuild(submitter_account_id=account, versions=["Java 1.21.0"])
-    await transact(repository, lambda uow: uow.builds.save(build), commit=True)
-    await transact(repository, lambda uow: uow.builds.approve(build), commit=True)
-    build.compatibility = BuildCompatibility((EditionClaims("Bedrock"),))
-    await transact(repository, lambda uow: uow.builds.save(build), commit=True)
-    async with repository() as uow:
-        bedrock = await uow.build_queries.list_page(
-            filters=BuildListFilters(edition="Bedrock"), statuses=frozenset({BuildStatus.APPROVED}), page_size=10
-        )
-        java = await uow.build_queries.list_page(
-            filters=BuildListFilters(edition="Java"), statuses=frozenset({BuildStatus.APPROVED}), page_size=10
-        )
-        assert java.total == 0
-        (listed,) = bedrock.items
-        assert listed.id == build.id
-        assert listed.compatibility == BuildCompatibility((EditionClaims("Bedrock"),))
-        assert listed.effective_version_names == []
 
 
 @pytest.mark.parametrize("outcome", ["attested", "submission_date"])

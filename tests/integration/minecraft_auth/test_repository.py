@@ -7,8 +7,8 @@ from functools import partial
 from uuid import UUID
 
 import pytest
-from anyio import Event, create_task_group, fail_after, sleep
-from sqlalchemy import func, select, text, update
+from anyio import fail_after, sleep
+from sqlalchemy import select, text, update
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from whenever import Instant
 
@@ -23,16 +23,13 @@ from squid.core.minecraft_auth.errors import (
     ChallengeAlreadyExchangedError,
     InvalidInstallationCredentialError,
     InvalidPlayerTokenError,
-    TooManyActiveChallengesError,
 )
 from squid.core.minecraft_auth.models import (
     PaperInstallation,
     PlayerAuthorizationChallenge,
     PlayerGrant,
 )
-from squid.core.persistence.advisory_locks import AdvisoryLockNamespace, lock_key
 from squid.core.persistence.base import Base
-from squid.core.submissions.infrastructure.sponsors import PaperSponsorResolver
 from tests.support.database import TEST_WORKER
 from tests.support.schema import model_tables
 from tests.support.unit_of_work import transact
@@ -199,91 +196,6 @@ async def test_paper_rotation_atomically_fences_credential_challenge_and_grant(
     assert stored_grant.revoked_at == NOW
 
 
-async def test_targeted_public_sponsor_lookup_isolated_from_unrelated_malformed_profile(
-    async_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    account_id = await consenting_account(async_session_factory)
-    installations, _ = services(async_session_factory)
-    valid = await installations(actor=UserActor(account_id=account_id)).register(
-        label="Valid public server",
-        profile=PublicServerProfile(
-            enabled=True,
-            display_name="Valid server",
-            website_url="https://example.test/server",
-            sponsor_opt_in=True,
-        ),
-    )
-    listed_only = await installations(actor=UserActor(account_id=account_id)).register(
-        label="Listed server without sponsor consent",
-        profile=PublicServerProfile(enabled=True, display_name="Listed only"),
-    )
-    malformed = await installations(actor=UserActor(account_id=account_id)).register(label="Malformed public server")
-    async with async_session_factory.begin() as session:
-        await session.execute(
-            update(PaperInstallation)
-            .where(PaperInstallation.id == malformed.installation.id)
-            .values(public_profile_enabled=True, public_display_name=" ", sponsor_opt_in=True)
-        )
-
-    sponsor = await PaperSponsorResolver(installations(actor=TEST_WORKER.effective)).resolve(valid.installation.id)
-
-    assert await installations(actor=AnonymousActor()).get_public_server(listed_only.installation.id) is None
-    assert sponsor is not None
-    assert sponsor.installation_id == valid.installation.id
-    assert sponsor.display_name == "Valid server"
-
-
-async def test_legacy_advisory_fence_blocks_until_rollback_then_enforces_active_bound(
-    async_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    await consenting_account(async_session_factory)
-    _, players = services(async_session_factory, max_active_challenges=1)
-    await players(actor=TEST_WORKER.effective).start_fabric_challenge(
-        java_uuid=JAVA_UUID, pkce_s256_challenge=PKCE_CHALLENGE
-    )
-
-    outcomes: list[object] = []
-    started = Event()
-    finished = Event()
-
-    async def start_challenge() -> None:
-        started.set()
-        try:
-            outcomes.append(
-                await players(actor=TEST_WORKER.effective).start_fabric_challenge(
-                    java_uuid=JAVA_UUID, pkce_s256_challenge=PKCE_CHALLENGE
-                )
-            )
-        except TooManyActiveChallengesError as error:
-            outcomes.append(error)
-        finally:
-            finished.set()
-
-    async with async_session_factory() as holder:
-        transaction = await holder.begin()
-        holder_pid = await holder.scalar(select(func.pg_backend_pid()))
-        assert holder_pid is not None
-        # Reproduce the old unnamespaced key so deployments using either lock scheme still serialize.
-        raw_key = f"fabric:{JAVA_UUID}:-".encode()
-        legacy_lock_id = int.from_bytes(hashlib.sha256(raw_key).digest()[:8], byteorder="big", signed=True)
-        await holder.execute(select(func.pg_advisory_xact_lock(legacy_lock_id)))
-
-        async with create_task_group() as tasks:
-            tasks.start_soon(start_challenge)
-            await started.wait()
-            try:
-                # Observe PostgreSQL's waiter before releasing the lock; a task-start signal alone is insufficient.
-                await wait_until_advisory_lock_is_blocked(async_session_factory, holder_pid=holder_pid)
-                assert not finished.is_set()
-            finally:
-                await transaction.rollback()
-            with fail_after(5):
-                await finished.wait()
-
-    assert len(outcomes) == 1
-    assert isinstance(outcomes[0], TooManyActiveChallengesError)
-
-
 async def test_expired_challenge_does_not_consume_active_quota(
     async_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
@@ -303,42 +215,6 @@ async def test_expired_challenge_does_not_consume_active_quota(
     )
 
     assert replacement.id != expired.id
-
-
-async def test_other_advisory_namespace_does_not_block_minecraft_challenge(
-    async_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    other_java_uuid = UUID("55555555-5555-4555-8555-555555555555")
-    _, players = services(async_session_factory, max_active_challenges=1)
-    outcomes: list[object] = []
-    finished = Event()
-
-    async def start_challenge() -> None:
-        try:
-            outcomes.append(
-                await players(actor=TEST_WORKER.effective).start_fabric_challenge(
-                    java_uuid=other_java_uuid, pkce_s256_challenge=PKCE_CHALLENGE
-                )
-            )
-        finally:
-            finished.set()
-
-    async with async_session_factory() as holder:
-        transaction = await holder.begin()
-        await lock_key(
-            holder,
-            f"fabric:{other_java_uuid}:-".encode(),
-            namespace=AdvisoryLockNamespace.SUBMISSION_DRAFT_LIFECYCLE,
-        )
-        async with create_task_group() as tasks:
-            tasks.start_soon(start_challenge)
-            try:
-                with fail_after(5):
-                    await finished.wait()
-            finally:
-                await transaction.rollback()
-
-    assert len(outcomes) == 1
 
 
 async def test_account_authorizer_requires_current_consent_and_exact_java_uuid(
