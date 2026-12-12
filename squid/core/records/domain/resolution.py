@@ -77,15 +77,20 @@ def _resolve_volume(
             _fastest(contest, methods)
         return contest.finish()
 
-    result = rank(RecordContest(confirmed))
+    contest = RecordContest(confirmed)
+    result = rank(contest)
     if not result or not bounded:
         return result
+    # Every holder matches the best value at each comparison, including
+    # skipped metrics. One represents the entire field in independent trials
+    # because those trials ignore gaps shared by all remaining candidates.
+    holder = contest.active[0]
     gaps = list(result.gaps)
     for candidate in bounded:
         # Each unknown depth can independently be one block, while the other
         # unmeasured builds can be deeper. Use the title's normal tiebreaks.
         trial = replace(candidate, fixed_volume=candidate.minimum_volume, minimum_volume=None)
-        possible = rank(RecordContest([*confirmed, trial], report_shared_gaps=False))
+        possible = rank(RecordContest([holder, trial], report_shared_gaps=False))
         missing = [gap for gap in possible.gaps if gap.build_id == trial.entrant_id]
         if trial.entrant_id in possible.holder_ids or missing:
             gaps.append(CandidateGap(trial.entrant_id, RecordFact.FIXED_VOLUME))

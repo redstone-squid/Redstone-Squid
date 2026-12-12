@@ -304,3 +304,28 @@ def test_depth_contender_with_unknown_completion_can_still_win_a_volume_tie() ->
     result = resolve_smallest([Candidate(1, EARLY, 7), contender])
     assert result.gaps == (CandidateGap(2, RecordFact.COMPLETION_AT), CandidateGap(2, RecordFact.FIXED_VOLUME))
     assert not resolve_smallest([contender])
+
+
+def test_depth_trials_preserve_coholders_ties_and_individual_gaps() -> None:
+    timing = (TimingVariant((4, None, 2)),)
+    result = resolve_smallest_fastest(
+        [
+            Candidate(1, LATE, 7, timing),
+            Candidate(2, EARLY, 7, timing),
+            Candidate(3, EARLY, 7, timing),
+            Candidate(4, EARLY, 8, (TimingVariant((5, 1, 1)),)),
+            Candidate(5, LATE, timing_variants=timing, minimum_volume=7),
+            Candidate(6, LATE, timing_variants=(TimingVariant((4, None, None)),), minimum_volume=7),
+        ],
+        ("opening", "opening_visible", "closing"),
+    )
+
+    assert result.holder_ids == (2, 3)
+    assert result.tied_ids == (1,)
+    assert result.gaps == (
+        CandidateGap(1, RecordFact.OPENING_VISIBLE),
+        CandidateGap(2, RecordFact.OPENING_VISIBLE),
+        CandidateGap(3, RecordFact.OPENING_VISIBLE),
+        CandidateGap(6, RecordFact.CLOSING),
+        CandidateGap(6, RecordFact.FIXED_VOLUME),
+    )

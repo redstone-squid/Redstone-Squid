@@ -30,6 +30,9 @@ def reduce_timing_variants(variants: Sequence[TimingVariant]) -> TimingReduction
     if not active:
         return TimingReduction(timing=None, missing_index=0)
 
+    if len(active) == 1:
+        return TimingReduction(timing=active[0])
+
     reduced: list[int | None] = []
     width = max(len(variant.values) for variant in active)
     for index in range(width):
