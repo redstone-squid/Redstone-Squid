@@ -16208,6 +16208,10 @@ export type SearchExportData = {
          */
         opening_time_max?: number | null;
         format?: ExportFormat;
+        /**
+         * Read a query the grammar rejects as plain words instead of failing.
+         */
+        lenient?: boolean;
     };
     url: '/v1/search/export';
 };
@@ -16380,6 +16384,10 @@ export type SearchExecuteData = {
          * Also count the matches in every scope, for scope tabs.
          */
         counts?: boolean;
+        /**
+         * Read a query the grammar rejects as plain words instead of failing.
+         */
+        lenient?: boolean;
     };
     url: '/v1/search';
 };

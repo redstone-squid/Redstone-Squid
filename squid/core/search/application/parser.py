@@ -3,7 +3,7 @@
 import re
 from dataclasses import dataclass
 from enum import StrEnum
-from itertools import pairwise
+from itertools import islice, pairwise
 from typing import NoReturn
 
 from squid.core.errors import ErrorCode, ValidationError
@@ -108,6 +108,9 @@ class SearchQueryParser:
     shorthand for a criterion filter. Queries with an explicit criterion field
     retain their literal text. Quoting the leading word also keeps it literal.
 
+    A lenient parser reads a query the grammar rejects as plain words instead of raising,
+    for surfaces that don't teach the syntax.
+
     Parsing stores tokens on this instance; do not share it across threads.
     """
 
@@ -119,8 +122,10 @@ class SearchQueryParser:
         max_length: int = 1_000,
         max_tokens: int = 100,
         max_nesting: int = 10,
+        lenient: bool = False,
     ) -> None:
         self.scope = scope
+        self.lenient = lenient
         self.registry = registry.for_scope(scope)
         self._registry = registry
         self._max_length = max_length
@@ -133,9 +138,25 @@ class SearchQueryParser:
         """Return the syntax tree and a normalized spelling of the query.
 
         Blank input returns an empty query. Invalid syntax, unknown fields, and
-        unsupported operators raise QuerySyntaxError. Field values are converted
-        using the registry before they enter the tree.
+        unsupported operators raise QuerySyntaxError, unless the parser is lenient.
+        Field values are converted using the registry before they enter the tree.
         """
+        try:
+            return self._parse(source)
+        except QuerySyntaxError:
+            if not self.lenient:
+                raise
+            return self.query(self._words(source))
+
+    def _words(self, source: str) -> QueryExpression | None:
+        """Match every word of `source` as text, ignoring the grammar's punctuation."""
+        for character in _WORD_BREAKS | _UNSUPPORTED_MODIFIERS | {","}:
+            source = source.replace(character, " ")
+        # A quoted keyword stays a word when the query is rendered and parsed again.
+        words = (TextExpression(word, phrase=word.upper() in _KEYWORDS) for word in source.split())
+        return combine_clauses(BooleanOperator.AND, *islice(words, self._max_tokens))
+
+    def _parse(self, source: str) -> SearchQuery:
         if len(source) > self._max_length:
             _fail(f"query exceeds {self._max_length} characters", self._max_length)
         self._tokens = self._expand_record_prefix(self._tokenize(source))

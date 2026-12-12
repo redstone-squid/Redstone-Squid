@@ -158,7 +158,7 @@ class PostgresSearchBackend(SearchBackend):
     async def matching_keys(self, request: SearchRequest) -> Select[str]:
         """Select every matching document for a catalogue-ordered listing."""
         registry = await PostgresFieldRegistryProvider(self._active_session).registry()
-        query = SearchQueryParser(registry, scope=request.scope).parse(request.query)
+        query = SearchQueryParser(registry, scope=request.scope, lenient=request.lenient).parse(request.query)
         expansion = await self._expansion(self._active_session(), query)
         predicate = self.compile_predicate(request, query, expansion)
         keys = select(SearchDocument.source_key).where(predicate)

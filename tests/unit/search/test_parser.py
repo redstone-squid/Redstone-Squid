@@ -76,6 +76,13 @@ def test_parser_rejects_unsupported_lucene_modifiers(query: str) -> None:
         SearchQueryParser().parse(query)
 
 
+def test_lenient_parser_reads_rejected_queries_as_words() -> None:
+    parser = SearchQueryParser(lenient=True)
+
+    assert parser.parse("width:3 door").normalized == "width:3 AND door"
+    assert parser.parse("nope:3 (door OR").normalized == 'nope AND 3 AND door AND "OR"'
+
+
 def test_parser_normalizes_alias_and_timestamp() -> None:
     parsed = SearchQueryParser().parse("completion_date>=2026-07-30")
 

@@ -46,6 +46,10 @@ logger = logging.getLogger(__name__)
 PUBLIC_SEARCH_STATUSES = frozenset({"approved"})
 
 
+LenientParam = Annotated[
+    bool, QueryParameter(description="Read a query the grammar rejects as plain words instead of failing.")
+]
+
 SearchSortParam = Annotated[
     str | None,
     QueryParameter(
@@ -68,6 +72,7 @@ def search_request(
     page_size: int = 50,
     offset: int = 0,
     *,
+    lenient: bool = False,
     counts: bool = False,
     distributions: tuple[HistogramField, ...] = (),
 ) -> SearchRequest:
@@ -90,6 +95,7 @@ def search_request(
         sort=SearchSort.parse(sort),
         visible_statuses=PUBLIC_SEARCH_STATUSES,
         group_by_build=group_by_build,
+        lenient=lenient,
     )
 
 
@@ -116,13 +122,14 @@ async def export_search(
     opening_time_min: TickBound = None,
     opening_time_max: TickBound = None,
     file_format: FormatParam = ExportFormat.JSON,
+    lenient: LenientParam = False,
 ) -> Stream:
     """Download the complete browsable search result in display order, including grouped matches.
 
     Relevance searches use the same ranked candidate pool as the search screen.
     """
     query = search_request(
-        q, search_scope, sort, group_by_build, width_min, width_max, opening_time_min, opening_time_max
+        q, search_scope, sort, group_by_build, width_min, width_max, opening_time_min, opening_time_max, lenient=lenient
     )
     download = await application.catalogue_exports.search(file_format, query)
     return export_response(request, "search", download)
@@ -194,6 +201,7 @@ async def search(
     counts: Annotated[
         bool, QueryParameter(description="Also count the matches in every scope, for scope tabs.")
     ] = False,
+    lenient: LenientParam = False,
 ) -> SearchResultPage:
     """Match builds, computed records, and tag entries in one ranked page. Follow pages with the returned offset. Search rejects cursors."""
     fields: list[HistogramField] = []
@@ -215,6 +223,7 @@ async def search(
         opening_time_max,
         page_size,
         offset or 0,
+        lenient=lenient,
         counts=counts,
         distributions=tuple(fields),
     )

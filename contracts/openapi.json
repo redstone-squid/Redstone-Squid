@@ -43188,6 +43188,20 @@
             "deprecated": false,
             "allowEmptyValue": false,
             "allowReserved": false
+          },
+          {
+            "name": "lenient",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "description": "Read a query the grammar rejects as plain words instead of failing.",
+              "default": false
+            },
+            "description": "Read a query the grammar rejects as plain words instead of failing.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
           }
         ],
         "responses": {
@@ -43831,6 +43845,20 @@
               "default": false
             },
             "description": "Also count the matches in every scope, for scope tabs.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "lenient",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "description": "Read a query the grammar rejects as plain words instead of failing.",
+              "default": false
+            },
+            "description": "Read a query the grammar rejects as plain words instead of failing.",
             "required": false,
             "deprecated": false,
             "allowEmptyValue": false,

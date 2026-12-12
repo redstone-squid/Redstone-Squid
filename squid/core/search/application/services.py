@@ -101,7 +101,7 @@ class SearchService:
         clauses: tuple[QueryClause, ...] = ()
         if query is None:
             assert registry is not None
-            parser = SearchQueryParser(registry, scope=request.scope)
+            parser = SearchQueryParser(registry, scope=request.scope, lenient=request.lenient)
             query = parser.parse(request.query)
             clauses = parser.clauses(query)
         input_query = query
@@ -224,7 +224,7 @@ class SearchService:
                     counts[scope] = await backend.count(request, current)
                 continue
             try:
-                parser = SearchQueryParser(registry, scope=scope)
+                parser = SearchQueryParser(registry, scope=scope, lenient=request.lenient)
                 query = _apply_ranges(parser, parser.parse(request.query), request.ranges)
             except ValidationError:
                 counts[scope] = None

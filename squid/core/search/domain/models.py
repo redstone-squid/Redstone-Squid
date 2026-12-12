@@ -95,6 +95,8 @@ class SearchRequest:
     sort: SearchSort | None = None
     visible_statuses: frozenset[str] | None = None
     group_by_build: bool = False
+    lenient: bool = False
+    """Read a query the grammar rejects as plain words instead of failing."""
     parsed_query: BuildQuery | RecordQuery | None = None
     anchor: SearchResultAnchor | None = None
     ranges: tuple[SearchRange, ...] = ()
