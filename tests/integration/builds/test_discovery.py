@@ -9,7 +9,7 @@ from squid.core.builds.models import Door
 from squid.core.events.models import DomainEvent
 from squid.core.notifications.domain import NotificationKind, SubscriptionKind
 from squid.core.notifications.infrastructure.repository import PostgresNotificationRepository
-from squid.core.notifications.models import NotificationSubscription
+from squid.core.notifications.models import NotificationProfile, NotificationSubscription
 from tests.support.build_edits import build_edit_session
 
 
@@ -38,6 +38,7 @@ async def test_saved_search_matches_the_new_projection_once_per_reader(
             NotificationSubscription(account_id=owner.id, kind=SubscriptionKind.BUILD_SEARCH, search_query=q)
             for q in ("width:5", "height:4", "width:6")
         ]
+        session.add(NotificationProfile(account_id=owner.id, dm_enabled=True))
         session.add_all(searches)
         await session.flush()
         build, _, other = builds

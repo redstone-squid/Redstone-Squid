@@ -20,7 +20,6 @@ from squid.core.builds.domain import BuildStatus, CreditRole
 from squid.core.builds.infrastructure.repository import PostgresBuildRepository
 from squid.core.builds.models import Build
 from squid.core.catalogue.domain.titles import CatalogueName, FormattedTitle, StoredTitleTerm
-from squid.core.errors import ValidationError
 from squid.core.events.models import DomainEvent
 from squid.core.notifications.domain import (
     ALL_INBOX_ITEMS,
@@ -53,7 +52,6 @@ from squid.core.records.infrastructure.reads import RecordCategory, RecordDefini
 from squid.core.search.domain import SearchRequest, SearchScope
 from squid.core.search.infrastructure.projection import SearchProjectionLoader, SearchProjectionRepository
 from squid.core.search.infrastructure.repository import PostgresSearchBackend
-from squid.core.search.models import SearchDocument
 from squid.core.submissions.application.reviews import SubmissionStatus
 from squid.core.submissions.domain import DraftStatus
 from squid.core.submissions.models.entities import SubmissionDraft, SubmissionDraftEditor
@@ -758,7 +756,10 @@ class PostgresNotificationRepository:
         subscriptions = await session.execute(
             select(
                 NotificationSubscription.search_query, NotificationSubscription.account_id, NotificationSubscription.id
-            ).where(
+            )
+            .join(NotificationProfile, NotificationProfile.account_id == NotificationSubscription.account_id)
+            .where(
+                or_(NotificationProfile.dm_enabled, NotificationProfile.web_enabled),
                 NotificationSubscription.enabled,
                 NotificationSubscription.search_query.is_not(None),
                 NotificationSubscription.created_at <= event.occurred_at,
@@ -777,15 +778,9 @@ class PostgresNotificationRepository:
         await SearchProjectionRepository(session).replace(projection)
         backend = PostgresSearchBackend(self._active_session)
         by_account: dict[int, list[int]] = defaultdict(list)
-        for query, followers in searches.items():
-            try:
-                keys = await backend.matching_keys(SearchRequest(query, scope=SearchScope.BUILDS))
-            except ValidationError:
-                # A retired field must not block other readers' deliveries.
-                continue
-            if await session.scalar(keys.where(SearchDocument.source_key == str(build_id))):
-                for account, subscription in followers:
-                    by_account[account].append(subscription)
+        for query in await backend.matching_searches(build_id, tuple(searches)):
+            for account, subscription in searches[query]:
+                by_account[account].append(subscription)
         kind = NotificationKind.SEARCH_MATCH
         return [
             NotificationCandidate(

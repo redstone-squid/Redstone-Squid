@@ -3,6 +3,7 @@
 import logging
 from collections.abc import Callable, Sequence
 from dataclasses import replace
+from itertools import batched
 from typing import override
 
 from sqlalchemy import BigInteger, Integer, Select, Text, cast, func, literal, or_, select, true
@@ -12,6 +13,7 @@ from sqlalchemy.orm import aliased
 from sqlalchemy.sql.elements import ColumnElement
 
 from squid.core.catalogue.domain.titles import FormattedTitle
+from squid.core.errors import ValidationError
 from squid.core.records.infrastructure.reads import RecordCategory
 from squid.core.search.application import (
     RankedCandidate,
@@ -120,6 +122,31 @@ class PostgresSearchBackend(SearchBackend):
         pager = ResultPager(session, replace(request, related_record_limit=None), query, expansion)
         records, _ = await pager.related_records({build_key: title}, {})
         return records.get(build_key, ())
+
+    async def matching_searches(self, build_id: int, searches: Sequence[str]) -> list[str]:
+        """Match one newly approved document against distinct saved build queries."""
+        session = self._active_session()
+        registry = await PostgresFieldRegistryProvider(self._active_session).registry()
+        matched: list[str] = []
+        # Bound the statement size while sharing one document lookup across filters.
+        for batch in batched(searches, 24, strict=False):
+            predicates: dict[str, ColumnElement[bool]] = {}
+            for text in batch:
+                try:
+                    query = SearchQueryParser(registry, scope=SearchScope.BUILDS).parse(text)
+                    request = SearchRequest(text, scope=SearchScope.BUILDS)
+                    predicates[text] = self.compile_predicate(request, query, await self._expansion(session, query))
+                except ValidationError:
+                    # A retired field must not block other readers' deliveries.
+                    continue
+            if predicates:
+                statement = select(*predicates.values()).where(
+                    SearchDocument.resource_kind == "build", SearchDocument.source_key == str(build_id)
+                )
+                row = (await session.execute(statement)).one_or_none()
+                if row is not None:
+                    matched.extend(text for text, found in zip(predicates, row, strict=True) if found)
+        return matched
 
     async def matching_keys(self, request: SearchRequest) -> Select[str]:
         """Select every matching document for a catalogue-ordered listing."""
