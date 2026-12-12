@@ -54,11 +54,6 @@ which is cached until a reactive value it depends on changes. A `@computed` can 
 another `@computed`. Reactivity is fine-grained: changing a field affects only what read
 that field. Otherwise, a `Reactive` model is a plain object.
 
-An `async def` decorated with `@computed` exposes its resolved value. A render or another
-computed can read it directly. Discord keeps the current message visible until the new
-values are ready. Async derivations run read-only and can be retried. Use `@resource`
-when the caller needs loading status, refresh, or replacement.
-
 Synchronous computed values cache the first evaluation in each transaction and read policy.
 Subsequent reads in that view use the cached result while its dependencies are current.
 Closing a transaction discards its caches. Reads outside transactions use the committed cache.
@@ -263,6 +258,17 @@ pending again.
 A loader can run several times and an outdated result is thrown away, so keep side effects
 out of it. An outdated load still runs to the end unless you load inside
 `abandon_superseded_loads(anyio.CancelScope)`, which cancels it.
+
+Readers see a loading value in one of three ways:
+
+- `@resource` reports `Pending`, and the reader decides what to show.
+- `@resource(pending=PendingMode.ATOMIC)` reports `Pending` only before its first load, by
+  raising `AtomicResourcePending`. While it reloads, readers get the previous value, so a
+  message can keep showing old content until the new content is ready.
+- `@computed` on an `async def` reads as the value itself and raises the loader's error if
+  it failed. While it or anything it reads is reloading, reading it raises
+  `AtomicResourcePending`, so a renderer waits for the whole chain and never shows a new
+  input beside an old result. Its loader runs read-only.
 
 For work with side effects, declare an `@operation` from `squid_reactivity.operations`. Each
 `start()` creates a separate execution with its own progress, outcome, and causal ID.

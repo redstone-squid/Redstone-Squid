@@ -199,9 +199,9 @@ def computed[T](function: Callable[[Any], T]) -> T: ...
 def computed(function: Callable[[Any], Any]) -> Any:
     """Cache a read-only derivation and track the reactive inputs it reads.
 
-    An async def exposes its resolved value. Rendering waits for pending inputs
-    and retries the derivation. A failed read raises the loader's exception.
-    Async bodies may run again when a dependency needs loading.
+    An async def reads as its resolved value. Unlike an atomic resource, it raises
+    AtomicResourcePending while anything it depends on reloads, so readers never pair
+    a new input with an old result. A failed read raises the loader's exception.
 
     Synchronous results are cached per transaction and read policy.
     """
