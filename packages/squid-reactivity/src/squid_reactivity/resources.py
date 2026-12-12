@@ -23,9 +23,6 @@ from typing import Any, Literal, Protocol, cast, overload, override
 from squid_reactivity._access import ReactiveStateOwner
 from squid_reactivity._addresses import CellAddress, SubscriberRegistry, SubscriptionSource
 from squid_reactivity._cells import _MISSING, _Missing
-from squid_reactivity._core import (
-    declared_cells,
-)
 from squid_reactivity._errors import ReactiveCycleError, _AtomicResourcePending
 from squid_reactivity._errors import ResourceNotReadyError as ResourceNotReadyError
 from squid_reactivity._evaluation import (
@@ -41,6 +38,7 @@ from squid_reactivity._evaluation import (
 from squid_reactivity._evaluation import (
     observe_async_bindings as observe_async_bindings,
 )
+from squid_reactivity._model import declared_cells
 from squid_reactivity._runtime import _bump_epoch
 from squid_reactivity._tracking import Dependencies, _ReactiveSource
 from squid_reactivity.completion import Completion

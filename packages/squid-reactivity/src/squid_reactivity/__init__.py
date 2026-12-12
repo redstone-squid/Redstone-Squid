@@ -13,7 +13,6 @@ separate reactive objects when started with separate execution contexts.
 from squid_reactivity._access import relaxed_read, strong_read
 from squid_reactivity._cells import Signal
 from squid_reactivity._computed import computed
-from squid_reactivity._core import Reactive, export_state, restore_state, state
 from squid_reactivity._errors import (
     FrameworkIntegrityError,
     FreshTransactionError,
@@ -26,6 +25,7 @@ from squid_reactivity._errors import (
     UndeclaredStateError,
 )
 from squid_reactivity._evaluation import untracked
+from squid_reactivity._model import Reactive, export_state, restore_state, state
 from squid_reactivity._subscriptions import ChangeListener, Effect, Subscriptions, effect, on_change
 from squid_reactivity._tracking import Dependencies, addresses, capture_reads, observe_reads
 from squid_reactivity.diagnostics import EventLedger, observe_events
