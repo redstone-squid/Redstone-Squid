@@ -21,7 +21,7 @@ from whenever import Instant
 
 from squid.core.search.application.fields import DEFAULT_FIELD_REGISTRY, FieldRegistry
 from squid.core.search.domain import FieldValue, FreeTextWeight
-from squid.core.search.domain.text import normalize_text, terms
+from squid.core.search.domain.text import terms
 
 PROJECTION_FORMAT = 1
 """Bump when the stored form of a document changes, so every document is rewritten."""
@@ -81,7 +81,7 @@ def index_document(projection: SearchProjection, registry: FieldRegistry = DEFAU
     """Derive the stored rows and vectors of a projection."""
     values: list[IndexedValue] = []
     ordinals: dict[str, int] = defaultdict(int)
-    weighted: list[tuple[str, FreeTextWeight]] = []
+    weighted: list[tuple[tuple[str, ...], FreeTextWeight]] = []
     embedded: dict[str, None] = {}
     vocabulary: set[str] = set()
     for item in projection.values:
@@ -109,17 +109,17 @@ def index_document(projection: SearchProjection, registry: FieldRegistry = DEFAU
             )
             definition = registry.stored(item.field)
             if definition is not None and definition.free_text is not None and value_terms:
-                weighted.append((value, definition.free_text))
+                weighted.append((value_terms, definition.free_text))
                 if item.holder_build_id is None:
                     embedded[value] = None
-    heading = " ".join(part for part in (projection.title, projection.subtitle) if part)
+    heading = terms(" ".join(part for part in (projection.title, projection.subtitle) if part))
     embedding_text = "\n".join(embedded) if projection.embedded else ""
     return IndexedDocument(
         projection=projection,
         values=tuple(values),
-        search_vector=tsvector_literal((terms(text), weight) for text, weight in weighted),
-        heading_terms=tuple(sorted(set(terms(heading)))),
-        normalized_title=normalize_text(heading),
+        search_vector=tsvector_literal(weighted),
+        heading_terms=tuple(sorted(set(heading))),
+        normalized_title=" ".join(heading),
         terms=frozenset(vocabulary),
         source_hash=_digest(_hashed(projection)),
         embedding_text=embedding_text,

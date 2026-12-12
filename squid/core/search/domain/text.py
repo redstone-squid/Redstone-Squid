@@ -26,6 +26,8 @@ class Token:
 
 def tokenize(value: str) -> tuple[Token, ...]:
     """Split text into normalized terms with their offsets in `value`."""
+    if value.isascii():
+        return tuple(Token(match.group(), match.start(), match.end()) for match in _TERM.finditer(value.lower()))
     normalized, offsets = _fold(value)
     return tuple(
         Token(match.group(), offsets[match.start()], offsets[match.end() - 1] + 1)
@@ -35,7 +37,8 @@ def tokenize(value: str) -> tuple[Token, ...]:
 
 def terms(value: str) -> tuple[str, ...]:
     """Return the normalized terms of `value` in order."""
-    return tuple(token.term for token in tokenize(value))
+    normalized = value.lower() if value.isascii() else _fold(value)[0]
+    return tuple(_TERM.findall(normalized))
 
 
 def normalize_text(value: str) -> str:
