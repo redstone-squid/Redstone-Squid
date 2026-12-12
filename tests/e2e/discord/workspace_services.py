@@ -2,17 +2,11 @@
 
 from collections.abc import Sequence
 from typing import override
+from uuid import UUID
 
-import discord
-import simcord
 from whenever import Instant
 
-from squid.core.accounts.domain import PrivacyNoticeReceipt
 from squid.core.actors import UserActor
-from squid.core.catalogue.domain.baseline import BaselinePreferences
-from squid.core.diagnostics.application import ErrorReportService
-from squid.core.diagnostics.domain import EVERY_REPORT, ErrorReportFilters
-from squid.core.diagnostics.models import ErrorReport
 from squid.core.notifications import (
     NotificationPreferences,
     NotificationService,
@@ -26,24 +20,14 @@ from squid.core.notifications.domain import (
     NotificationMessage,
     NotifiedBuild,
 )
-from squid.core.pagination import FIRST_PAGE, Page, PageSelector, offset_page
+from squid.core.pagination import FIRST_PAGE, Page, PageSelector
 from squid.core.permissions.application import PermissionService
-from squid.core.permissions.application.administration import PermissionAdministrationService
 from squid.core.permissions.application.ports import PermissionSubject, SubjectRecords
 from squid.core.permissions.domain import Effect, PermissionNode
 from squid.core.permissions.models import PermissionGrant
-from squid.core.settings.domain.guild import GuildSettings
-from tests.support.accounts import FakeAccountRepository
+from squid.core.submissions.application.inference_runs import SubmissionInferenceRuns
 from tests.support.acting import ActorBound
 from tests.support.permissions import permission_uow_factory
-from tests.support.settings import RuntimeSettingsStub
-
-
-def staff_member(env: simcord.Env, accounts: FakeAccountRepository) -> simcord.MemberActor:
-    role = env.guild.create_role("Staff", permissions=discord.Permissions(manage_guild=True))
-    staff = env.guild.add_member(env.create_user("staff"), roles=[role])
-    accounts.seed_account(staff.id, account_id=27, consent=PrivacyNoticeReceipt.grant_current())
-    return staff
 
 
 class WorkspaceRules:
@@ -64,47 +48,6 @@ class WorkspaceRules:
 
 def staff_permissions(*nodes: PermissionNode) -> PermissionService:
     return PermissionService(uow_factory=permission_uow_factory(WorkspaceRules(nodes)))
-
-
-class AccessRevision(PermissionAdministrationService):
-    def __init__(self) -> None:
-        pass
-
-    @override
-    async def revision(self) -> int:
-        return 1
-
-
-class GuildConfiguration(RuntimeSettingsStub):
-    def __init__(self) -> None:
-        super().__init__()
-        self.snapshots: dict[int, GuildSettings] = {}
-        self.language: str | None = None
-        self.titles: tuple[int, ...] | None = None
-
-    @override
-    async def personal_locale(self) -> str | None:
-        return self.language
-
-    @override
-    async def save_personal_locale(self, locale: str | None) -> None:
-        self.language = locale
-
-    @override
-    async def baseline_preferences(self, *, shared: bool = False) -> BaselinePreferences:
-        return BaselinePreferences((), None if shared else self.titles, ())
-
-    @override
-    async def save_title_preference(self, selection: tuple[int, ...] | None) -> None:
-        self.titles = selection
-
-    @override
-    async def get_locale(self, server_id: int) -> str | None:
-        return None
-
-    @override
-    async def guild_snapshot(self, guild_id: int) -> tuple[GuildSettings, int]:
-        return self.snapshots[guild_id], 1
 
 
 class WorkspaceInbox(ActorBound, NotificationService):
@@ -135,30 +78,12 @@ class WorkspaceInbox(ActorBound, NotificationService):
         return ()
 
 
-class StoredReports(ErrorReportService):
+class EmptyInference(SubmissionInferenceRuns):
     def __init__(self) -> None:
-        self.recent_calls: list[tuple[int, bool]] = []
-        self.report = ErrorReport(
-            reference="37a81f",
-            correlation_id="37a81f-command",
-            surface="app_command",
-            origin="build submit",
-            occurred_at=Instant.from_utc(2026, 11, 19, 13),
-            expires_at=Instant.from_utc(2026, 11, 26, 13),
-            exception_type="ValueError",
-            message="Unknown block",
-            traceback="ValueError: Unknown block",
-        )
+        pass
 
     @override
-    async def lookup(self, reference: str, *, prefix: bool = False) -> tuple[ErrorReport, int]:
-        assert reference == self.report.reference
-        assert prefix
-        return self.report, 1
-
-    @override
-    async def recent(
-        self, *, selector: PageSelector = FIRST_PAGE, page_size: int = 20, filters: ErrorReportFilters = EVERY_REPORT
-    ) -> Page[ErrorReport]:
-        self.recent_calls.append((page_size, filters.work_lost_only))
-        return offset_page((self.report,), offset=selector.offset, page_size=page_size)
+    async def list_active(
+        self, *, inbox: bool = False, selector: PageSelector = FIRST_PAGE, page_size: int = 10
+    ) -> Page[UUID]:
+        return Page((), 0, None, None)

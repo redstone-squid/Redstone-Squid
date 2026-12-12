@@ -75,8 +75,6 @@ class CommandTestBot(RedstoneSquid):
 async def command_environment(
     *extensions: Extension,
     application: BotApplication | None = None,
-    development_mode: bool = False,
-    guild_install: bool = True,
 ) -> AsyncGenerator[tuple[RedstoneSquid, simcord.Env]]:
     application = application or bot_application()
     if not is_configured(application.accounts):
@@ -88,7 +86,7 @@ async def command_environment(
             actor=TEST_WORKER.effective,
         )
         application = replace(application, settings=settings)
-    bot = CommandTestBot(ServingRuntime(application).open, development_mode=development_mode)
+    bot = CommandTestBot(ServingRuntime(application).open)
     bot.extension_manager = ExtensionManager(extensions)
     simulated = simcord.run(bot, settle_timeout=SETTLE_TIMEOUT)
 
@@ -102,7 +100,7 @@ async def command_environment(
 
     def guild_payload(*args: Any, **kwargs: Any) -> tuple[Any, dict[str, Any]]:
         record, payload = base_payload(*args, **kwargs)
-        if guild_install and "guild_id" in payload:
+        if "guild_id" in payload:
             payload["authorizing_integration_owners"] = {"0": payload["guild_id"]}
         return record, payload
 

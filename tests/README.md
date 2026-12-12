@@ -39,8 +39,6 @@ Each test loads the selected extensions on a fresh Redstone Squid bot with in-pr
 Drive commands and components as guild members and assert on the resulting messages.
 SimCord records outgoing REST requests for details such as allowed mentions.
 
-See the [Discord coverage inventory](../docs/plans/completed/simcord-migration.md) for the journeys covered.
-
 ## What to test
 
 Domain tests are synchronous and cover invariants, state transitions, value objects, and domain events. They do not
