@@ -4,45 +4,59 @@ Start with the [Compose setup guide](public/docker.md) for a new instance.
 Keep the production `.env` on the host and use the same database credentials
 across the services.
 
-## Release deployments
+## Production releases
 
-CI publishes amd64 app and worker images to GHCR. After smoke tests pass on
-master, CI publishes their digests together in a small `release:production`
-image. The VPS polls that image and runs migrations before replacing services.
-A failed readiness check restores the last successful image pair. Migrations
-must remain compatible with the previous release.
+After CI passes on master, GHCR's `release:production` points to the tested
+amd64 app, worker and website images. The VPS checks every five minutes.
+Keep the checkout current when scripts, Compose files or host mounts change.
+Use `docker login ghcr.io` with `read:packages` for private packages.
 
-On the VPS, update the checkout and remove `compose.override.yml` from the
-`COMPOSE_FILE` list in your host .env. Migrations now live in the base file.
-Keep the project name, edge configuration and resource-pack override paths.
-Keep this checkout current when deployment scripts or Compose files change.
+### Blue-green deployment on the primary VPS
 
-As the deployment user, log in with `docker login ghcr.io` if the packages
-are private (use a token with read:packages). From the project directory,
-run the first deployment and inspect the result:
+Start with the running Compose stack and gateway configuration below.
+Keep the database, Redis, pgweb and shared networks running. Allow enough
+memory and database connections for two HTTP pairs. Use migrations that
+both releases can read and write. Rollback never undoes migrations.
+
+Once CI has published the website digest, run these once in `~/vps-infra`:
+
+```sh
+scripts/deploy-gateway.sh
+scripts/deploy-redstone.sh
+```
+
+The first command recreates Caddy with a read-only mount of
+`.deploy/gateway`. The second deploys and enables the primary VPS user
+timer. Check it with `systemctl --user list-timers redstone-release.timer`
+and `journalctl --user -u redstone-release.service`. Do not add a cron job.
+
+The poller migrates, stages a named API and website, and checks container
+health and their connection. Caddy reloads both routes together. Public
+`/readyz` and `/` must return 200 from the new slot before the singleton
+bot and worker restart. The bot reconnects. After 30 seconds the previous
+pair stops and stays available for one rollback.
+
+Run **`just rollback`** in the Squid checkout to switch back without GHCR.
+A failed cutover also restores the serving release. The poller skips the
+reverted images until a different release arrives. Failures before cutover
+retry on the next poll. Inspect `.deploy/edge.json` for container names
+and use `docker logs NAME`. Preserve the state directory and stopped pair.
+Avoid Compose up/down for managed services or pruning stopped containers.
+
+### Standalone API and bot
+
+For a host without the shared gateway, schedule this command from the
+checkout with cron every five minutes. It replaces the API in place.
 
 ```sh
 bash scripts/pull-release.sh ghcr.io/redstone-squid/redstone-squid/release:production
-docker compose ps
 ```
-
-Add the following line to that user's crontab, substituting the absolute
-checkout path. The host needs Bash, Docker Compose and flock. Overlapping
-polls exit and an already deployed image pair is skipped.
-
-```cron
-*/5 * * * * cd /path/to/Redstone-Squid && bash scripts/pull-release.sh ghcr.io/redstone-squid/redstone-squid/release:production
-```
-
-Use `docker compose restart bot` to restart the existing bot. To reapply
-host mount or environment changes using the deployed images, run
-`bash scripts/deploy.sh $(cat .deploy/current-release)` from the checkout.
 
 ## Shared gateway
 
 The host provides Caddy, TLS, DNS, and the external Docker network `edge`.
-Caddy sends API requests to `redstone-api:8000` and website requests to
-`redstone-web:4321`. Set these values in `.env`.
+Before the first rollout Caddy uses `redstone-api:8000` and `redstone-web:4321`.
+Each rollout switches both upstreams to named containers. Set these values in `.env`.
 
 ```dotenv
 COMPOSE_PROJECT_NAME=redstone-squid
@@ -63,39 +77,7 @@ API trusts the header from Docker's default address pools
 every visitor shares one rate-limit quota.
 
 Use plain `docker compose` commands to load the file list from `.env`.
-The release deploy script appends its image configuration to that list.
-Rebuild the website separately with `docker compose up -d --build --wait web`.
-
-## Manual HTTP cutover with Caddy
-
-For local builds on the edge setup, leave the serving containers running. Allow
-memory and database connections for two API and web pairs. With the existing
-database, Redis and schema prerequisites running, stage a uniquely named pair:
-
-```sh
-bash scripts/stage-http.sh release-42
-```
-
-Pass the API container port as a second argument if you changed it. Staging
-builds the images, applies migrations and waits up to five minutes for both
-health checks and a web-to-API probe. Migrations must allow the serving release
-to keep reading and writing throughout the rollout.
-
-In the host Caddy config, replace the current API and website upstreams with
-the two addresses printed by the script. Save the previous config, then issue
-one graceful `caddy reload` using the host's config path. Check the public
-`/readyz` route and an API-backed catalogue page. To roll back, restore the
-previous config and reload while the old pair is still running.
-
-After requests to the old pair have drained, stop and remove those two containers
-by their exact names. Use a fresh release name each time. If staging fails, the
-gateway still points at the serving pair. Inspect and remove any failed candidate
-containers before retrying with the same name.
-
-Deploy the singleton bot and worker separately. This cutover covers HTTP traffic;
-the bot still reconnects during its own deployment. Use this workflow instead of
-the release poller for HTTP deployments, and keep the shared Compose project
-running across releases.
+The poller appends the image override to the host's file list.
 
 ## Health and logs
 
