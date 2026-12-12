@@ -1281,6 +1281,7 @@ referencing==0.37.0 \
     # via
     #   jsonschema
     #   jsonschema-specifications
+    #   types-jsonschema
 requests==2.34.2 \
     --hash=sha256:2a0d60c172f83ac6ab31e4554906c0f3b3588d37b5cb939b1c061f4907e278e0 \
     --hash=sha256:f288924cae4e29463698d6d60bc6a4da69c89185ad1e0bcc4104f584e960b9ed
@@ -1448,6 +1449,9 @@ typed-ffmpeg-v9==4.6.2 \
     --hash=sha256:167e7aa44daad2eb3ee3ad47ccc04a9933aad59fd0ea3b698bb3b82422924cdd \
     --hash=sha256:d32a1e539b2cd436cde74481f3a57652af54b282714154043169efa5a9353b5e
     # via typed-ffmpeg
+types-jsonschema==4.26.0.20261006 \
+    --hash=sha256:29301f4e65e3928540cdf5e23ad716e38bb0c0b416a48dada213edd3d70206ec \
+    --hash=sha256:3eb7db61b6819d40addfdaac7173e749071a7d4a9a4394f0c844598ec84b2500
 types-psycopg2==2.9.21.20261122 \
     --hash=sha256:2f8288d554d59c3091c4a5b781a087e52663866e4aadf3ab5aa7e4a7eb8bc5e8 \
     --hash=sha256:4c045b8b0add828c75f00d7d602a5375ccd433521582af1a78bb153795e7d80c
