@@ -83,8 +83,9 @@ async def test_feedback_falls_back_to_dm_and_reports_delivery_failure(source: st
             assert owner_dm.last_message is None
             assert result.response is not None
             assert result.response.ephemeral
-            assert "Your feedback was posted, but I couldn't DM the bot owner." in "\n".join(
-                displayed_text(result.response.message)
+            assert (
+                "Your feedback was posted, but I couldn't DM the bot owner."
+                in displayed_text(result.response.message)[0]
             )
         else:
             assert result.response is None
@@ -118,9 +119,7 @@ async def test_missing_owner_explains_feedback_is_unavailable() -> None:
 
         assert result.response is not None
         assert result.response.ephemeral
-        assert "Feedback is unavailable: no bot owner is configured." in "\n".join(
-            displayed_text(result.response.message)
-        )
+        assert displayed_text(result.response.message) == ["Feedback is unavailable: no bot owner is configured."]
         assert not any(
             call.method == "POST" and call.path == f"/channels/{channel.id}/messages" for call in env.http_requests
         )

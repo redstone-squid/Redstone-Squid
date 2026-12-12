@@ -21,8 +21,7 @@ async def test_layout_prefix_group_lists_its_three_showcase_commands() -> None:
             if isinstance(item, discord.ui.Select)
             for option in item.options
         }
-        for name in ("catalogue", "workbench", "review"):
-            assert f"/layout {name}" in labels
+        assert labels == {"/layout catalogue", "/layout workbench", "/layout review"}
 
 
 async def test_layout_catalogue_opens_a_private_record_standing() -> None:
