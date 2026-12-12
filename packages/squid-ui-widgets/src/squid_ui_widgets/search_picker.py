@@ -164,13 +164,13 @@ class SearchPicker[ItemT](Component):
                 stack(
                     paragraph(self.label(item)),
                     note(self.description(item)) if self.description is not None else None,
-                    build_actions(
+                    len(self.picked) > self.minimum
+                    and build_actions(
                         action(
                             chrome.remove,
                             remove,
                             key=f"{self.key}.remove.{identity}",
                             tone=Tone.DANGER,
-                            available=len(self.picked) > self.minimum,
                         ),
                         key=f"{self.key}.remove-row.{identity}",
                         overflow=ControlOverflow.WRAP,

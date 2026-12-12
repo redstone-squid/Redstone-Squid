@@ -103,3 +103,21 @@ async def test_search_picker_keeps_picks_across_large_source_pages(
 
     assert changes == [(59,), (59, 119)]
     assert {"lookup.remove.59", "lookup.remove.119"} <= render().bindings.keys()
+
+
+def test_minimum_selection_is_readable_on_slack() -> None:
+    async def picked(_event: sl.ActionEvent, _entries: tuple[str, ...]) -> None: ...
+
+    picker = sp.SearchPicker(
+        lambda _query: sl.sources.list_source(("one", "two")),
+        identity=str,
+        label=str,
+        minimum=1,
+        maximum=2,
+        picked=("one",),
+        on_pick=picked,
+    )
+    result = sl.planning.plan(testing.render_tree(picker), target=squid_ui.ext.slack.message())
+    assert "one" in result.scene.body.text
+    assert "lookup.search" in result.bindings
+    assert "lookup.remove.one" not in result.bindings
