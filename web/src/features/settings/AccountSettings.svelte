@@ -1,7 +1,7 @@
 <script lang="ts">
   import Download from "@lucide/svelte/icons/download";
   import { settingRoute } from "@/navigation/accounts";
-  import { mySubmissionsRoute } from "@/navigation/builds";
+  import { myBuildsRoute } from "@/navigation/builds";
   import type { MergeCodeDetail, MergePreviewDetail } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
   import Button from "@/ui/actions/Button.svelte";
@@ -201,7 +201,7 @@
             {failedOn("delete")}
             {#snippet actions()}
               {#if failure?.code === "ACCOUNT_DELETION_BLOCKED"}
-                <Button href={mySubmissionsRoute.href()} size="sm">{m.accountSubmissions()}</Button>
+                <Button href={myBuildsRoute.href()} size="sm">{m.accountBuilds()}</Button>
               {/if}
             {/snippet}
           </Notice>

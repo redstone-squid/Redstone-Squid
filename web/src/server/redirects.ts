@@ -15,6 +15,10 @@ export const REDIRECTS: Readonly<Record<string, string>> = {
   "/drafts/:id/status": "/drafts/:id",
   // The bell's panel loads from the API instead of this partial page.
   "/notifications/recent": "/notifications",
+  // Drafts, submissions and credited builds share one page.
+  "/drafts": "/me/builds",
+  "/me/submissions": "/me/builds",
+  "/settings/credits": "/settings/profile",
 };
 
 export type CompiledRedirect = { pattern: RegExp; target: string };

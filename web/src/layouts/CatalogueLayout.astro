@@ -1,7 +1,7 @@
 ---
 import { searchRoute } from "@/features/catalogue/search-route";
 import { buildsRoute } from "@/features/catalogue/builds-route";
-import { draftsRoute } from "@/navigation/builds";
+import { myBuildsRoute } from "@/navigation/builds";
 import { aboutRoute, homeRoute } from "@/navigation/site";
 import { patternsRoute, restrictionsRoute, tagsRoute } from "@/navigation/tags";
 import HeaderSearch from "./HeaderSearch.astro";
@@ -47,7 +47,7 @@ const palette = {
     [
       ...nav,
       [m.navSearch, searchRoute],
-      [m.navSubmit, draftsRoute],
+      [m.navSubmit, myBuildsRoute],
       [m.siteName, homeRoute],
     ] as const
   )
@@ -90,7 +90,7 @@ const palette = {
           <Fragment slot="actions">
             <HeaderSearch />
             <LanguageSelector />
-            <Button variant="quiet" size="sm" href={draftsRoute.href()} iconEnd={ArrowUpRight}>
+            <Button variant="quiet" size="sm" href={myBuildsRoute.href()} iconEnd={ArrowUpRight}>
               {m.navSubmit()}
             </Button>
             <AccountMenu />

@@ -1,9 +1,11 @@
 ---
 import ArrowUpRight from "@lucide/svelte/icons/arrow-up-right";
 import { creatorRoute } from "@/navigation/accounts";
+import { searchRoute } from "@/features/catalogue/search-route";
+import CreditClaims from "@/features/settings/CreditClaims.svelte";
 import ProfileForm, { type ProfileValues } from "@/features/settings/ProfileForm.svelte";
 import SettingSwitch from "@/features/settings/SettingSwitch.svelte";
-import { accountGet, accountProfileUpdate } from "@/generated/sdk.gen";
+import { accountCreditClaims, accountGet, accountProfileUpdate } from "@/generated/sdk.gen";
 import SettingsLayout from "@/layouts/SettingsLayout.astro";
 import * as m from "@/locales/messages.gen";
 import { unwrap } from "@/api-client/api-error";
@@ -51,7 +53,11 @@ const result = await handleSettingsPost(Astro, "profile", {
 });
 if (result instanceof Response) return result;
 
-const response = await accountGet({ client, headers: { Cookie: cookie } });
+const [response, claims] = await Promise.all([
+  accountGet({ client, headers: { Cookie: cookie } }),
+  // Few people claim more than a handful of names, so claims are not paged.
+  load(accountCreditClaims({ client, headers: { Cookie: cookie }, query: { page_size: 50 } })),
+]);
 const account = unwrap(response);
 const etag = response.response?.headers.get("ETag") ?? "";
 const { profile } = account;
@@ -117,4 +123,5 @@ const name = Astro.locals.session?.user?.display_name ?? profile.display_name ??
       checked={profile.hidden}
     />
   </Section>
+  <CreditClaims claims={claims.items} searchHref={searchRoute.href()} />
 </SettingsLayout>

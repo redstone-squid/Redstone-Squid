@@ -3,7 +3,6 @@ import type { LucideIcon } from "@lucide/svelte";
 import AppWindow from "@lucide/svelte/icons/app-window";
 import Bell from "@lucide/svelte/icons/bell";
 import Link2 from "@lucide/svelte/icons/link-2";
-import Medal from "@lucide/svelte/icons/medal";
 import Server from "@lucide/svelte/icons/server";
 import ShieldCheck from "@lucide/svelte/icons/shield-check";
 import SlidersHorizontal from "@lucide/svelte/icons/sliders-horizontal";
@@ -35,11 +34,6 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
         id: "profile",
         icon: UserRound,
         label: m.settingsProfile,
-      },
-      {
-        id: "credits",
-        icon: Medal,
-        label: m.settingsCredits,
       },
     ],
   },

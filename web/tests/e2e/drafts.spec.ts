@@ -21,8 +21,8 @@ test.beforeEach(async ({ context, page }) => {
 });
 
 test("starts a door draft and saves answers as they are typed", async ({ page }) => {
-  await page.goto("/drafts");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(m.submissionPageTitle("en"));
+  await page.goto("/me/builds");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(m.accountBuilds("en"));
   await page.getByRole("button", { name: "Door", exact: true }).click();
   await expect(page).toHaveURL(/\/drafts\/[\w-]+$/);
   // A new draft is named after its category until its answers say more.
@@ -36,7 +36,7 @@ test("starts a door draft and saves answers as they are typed", async ({ page })
 
   await page.reload();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Copper Bolt");
-  await page.goto("/drafts");
+  await page.goto("/me/builds");
   await expect(
     page
       .getByRole("list", { name: m.draftsContinue("en") })
@@ -45,7 +45,7 @@ test("starts a door draft and saves answers as they are typed", async ({ page })
 });
 
 test("names the draft from its saved answers until it is given a name", async ({ page }) => {
-  await page.goto("/drafts");
+  await page.goto("/me/builds");
   await page.getByRole("button", { name: "Door", exact: true }).click();
   await hydrated(page);
   const heading = page.getByRole("heading", { level: 1 });
@@ -61,7 +61,7 @@ test("names the draft from its saved answers until it is given a name", async ({
 });
 
 test("lists what is missing instead of submitting an unfinished draft", async ({ page }) => {
-  await page.goto("/drafts");
+  await page.goto("/me/builds");
   await page.getByRole("button", { name: "Door", exact: true }).click();
   await hydrated(page);
   await page.getByRole("button", { name: m.draftSubmit("en") }).click();
@@ -87,7 +87,24 @@ test("resumes the same edit draft from the build page", async ({ page }) => {
   await expect(page).toHaveURL(draft);
 });
 
-test("shows the drafts page in Chinese", async ({ page }) => {
-  await page.goto("/zh-cn/drafts");
+test("shows my builds in Chinese", async ({ page }) => {
+  await page.goto("/zh-cn/me/builds");
   await expect(page.getByRole("heading", { name: m.draftsStart("zh-CN") })).toBeVisible();
+});
+
+test("lists submissions by review state and published builds by credit", async ({ page }) => {
+  await page.goto("/drafts");
+  await expect(page).toHaveURL("/me/builds");
+  const main = page.getByRole("main");
+  await expect(
+    main.getByRole("list", { name: m.accountBuildsInReview("en") }).getByRole("link"),
+  ).toHaveText(["Slime clock"]);
+  await expect(
+    main.getByRole("list", { name: m.accountBuildsNotAccepted("en") }).getByRole("link"),
+  ).toHaveText(["Piston relay"]);
+  const published = main.getByRole("list", { name: m.accountBuildsPublished("en") });
+  await expect(published.getByRole("listitem").filter({ hasText: "Iris trapdoor" })).toContainText(
+    m.accountBuildsSubmitted("en"),
+  );
+  await expect(page).toPassAxe();
 });

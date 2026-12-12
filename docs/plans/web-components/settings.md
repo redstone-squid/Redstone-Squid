@@ -32,17 +32,16 @@ reorganizing what already exists.
 
 ## Map
 
-| Group    | Page             | Route                     | Holds                                                                                                     |
-| -------- | ---------------- | ------------------------- | --------------------------------------------------------------------------------------------------------- |
-| Profile  | Profile          | `/settings/profile`       | Display name, pronouns, bio, links, avatar, "Hide my profile", and a link to the public page.             |
-|          | Credits          | `/settings/credits`       | Credited builds, and credit claims with their status. Later, contested names.                            |
-| Site     | Preferences      | `/settings/preferences`   | Title convention; language, theme, and contrast "On this device". Later, the default record scope.       |
-|          | Notifications    | `/settings/notifications` | Delivery channels (inbox and Discord DMs, later email and push), and what the user follows.               |
-| Access   | Connections      | `/settings/connections`   | Discord, Java, and Bedrock identities, including visibility, linking, unlinking, and merges. Discord indexing. |
-|          | Sign-ins         | `/settings/security`      | Browser sessions. Later: sign-in providers, passkeys, and a security activity log.                        |
-|          | Apps and devices | `/settings/apps`          | CLI devices and Minecraft grants (the Fabric mod and Paper servers acting for the user). Later: API tokens. |
-|          | Servers          | `/settings/servers`       | Paper server installations: add, profile, rotate, and revoke. Shown to everyone; the empty state explains the plugin. |
-| Account  | Account          | `/settings/account`       | Account ID and creation date, merging with a code, data export, and deletion.                             |
+| Group   | Page             | Route                     | Holds                                                                                                                 |
+| ------- | ---------------- | ------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Profile | Profile          | `/settings/profile`       | Display name, pronouns, bio, links, avatar, "Hide my profile", a link to the public page, and credit claims.          |
+| Site    | Preferences      | `/settings/preferences`   | Title convention; language, theme, and contrast "On this device". Later, the default record scope.                    |
+|         | Notifications    | `/settings/notifications` | Delivery channels (inbox and Discord DMs, later email and push), and what the user follows.                           |
+| Access  | Connections      | `/settings/connections`   | Discord, Java, and Bedrock identities, including visibility, linking, unlinking, and merges. Discord indexing.        |
+|         | Sign-ins         | `/settings/security`      | Browser sessions. Later: sign-in providers, passkeys, and a security activity log.                                    |
+|         | Apps and devices | `/settings/apps`          | CLI devices and Minecraft grants (the Fabric mod and Paper servers acting for the user). Later: API tokens.           |
+|         | Servers          | `/settings/servers`       | Paper server installations: add, profile, rotate, and revoke. Shown to everyone; the empty state explains the plugin. |
+| Account | Account          | `/settings/account`       | Account ID and creation date, merging with a code, data export, and deletion.                                         |
 
 The groups follow what the user is doing: deciding what others see (Profile), changing how
 the site behaves for them (Site), controlling who and what can act as them (Access), and
@@ -50,16 +49,16 @@ managing the account itself (Account).
 
 ### Where future features go
 
-| Feature                                   | Home                                                          |
-| ----------------------------------------- | ------------------------------------------------------------- |
-| Email address, web push                   | Notifications channels. A verified email is also listed in Connections. |
-| Google or another sign-in provider        | Connections lists the identity; Sign-ins lists the provider.  |
-| Passkeys, two-factor                      | Sign-ins                                                      |
-| API tokens, webhooks, OAuth apps          | Apps and devices, until it holds more than three lists; then a Developer page in Access. |
-| Per-event notification choices            | Notifications, as an event-by-channel table                   |
-| Blocked users, who may share drafts       | A new Privacy page in Profile                                 |
-| Discord guild configuration               | The admin area, not here                                      |
-| Units, time zone, date format             | Preferences                                                   |
+| Feature                             | Home                                                                                     |
+| ----------------------------------- | ---------------------------------------------------------------------------------------- |
+| Email address, web push             | Notifications channels. A verified email is also listed in Connections.                  |
+| Google or another sign-in provider  | Connections lists the identity; Sign-ins lists the provider.                             |
+| Passkeys, two-factor                | Sign-ins                                                                                 |
+| API tokens, webhooks, OAuth apps    | Apps and devices, until it holds more than three lists; then a Developer page in Access. |
+| Per-event notification choices      | Notifications, as an event-by-channel table                                              |
+| Blocked users, who may share drafts | A new Privacy page in Profile                                                            |
+| Discord guild configuration         | The admin area, not here                                                                 |
+| Units, time zone, date format       | Preferences                                                                              |
 
 ## Shell
 
@@ -91,12 +90,12 @@ predicate to its entry. Do not add one before then.
 A page is a stack of `Section`s. Each section saves on its own using one of four patterns.
 Choose the pattern by what the change does:
 
-| Pattern         | Use for                                                    | Without JS                   | With JS                                            |
-| --------------- | ---------------------------------------------------------- | ---------------------------- | -------------------------------------------------- |
-| Instant         | Independent switches: DMs, identity visibility, indexing   | Form with a Save button      | `SettingSwitch` saves in place and shows `SaveStatus` |
-| Form            | Related fields that make sense together, such as a profile | Form with a Save button      | Same form, plus a dirty-state guard                |
-| Confirm         | Revoking, unlinking, rotating, signing out others           | A `?confirm=<key>` page state | `ConfirmAction` opens a `ConfirmDialog`           |
-| One-time secret | Server keys and merge codes                                | The POST response renders it | `OneTimeSecret`                                    |
+| Pattern         | Use for                                                    | Without JS                    | With JS                                               |
+| --------------- | ---------------------------------------------------------- | ----------------------------- | ----------------------------------------------------- |
+| Instant         | Independent switches: DMs, identity visibility, indexing   | Form with a Save button       | `SettingSwitch` saves in place and shows `SaveStatus` |
+| Form            | Related fields that make sense together, such as a profile | Form with a Save button       | Same form, plus a dirty-state guard                   |
+| Confirm         | Revoking, unlinking, rotating, signing out others          | A `?confirm=<key>` page state | `ConfirmAction` opens a `ConfirmDialog`               |
+| One-time secret | Server keys and merge codes                                | The POST response renders it  | `OneTimeSecret`                                       |
 
 Deleting and merging can't be undone, so they ask for a typed word on the page instead of a
 dialog, and need a sign-in within ten minutes (`SessionSnapshot.signed_in_at`). Otherwise the

@@ -196,6 +196,12 @@ test.describe("asking to be credited with JavaScript disabled", () => {
     await expect(page.getByText(m.creditedNamePending("en"))).toBeVisible();
     // Every unowned credit is now asked for, so there is nothing left to claim.
     await expect(page.getByRole("link", { name: m.creditedNameClaim("en") })).toHaveCount(0);
+
+    await page.getByRole("link", { name: m.creatorClaims("en") }).click();
+    await expect(page).toHaveURL("/settings/profile#claims");
+    await expect(
+      page.getByRole("list", { name: m.creatorClaims("en") }).getByRole("link"),
+    ).toHaveText(["CircuitSage"]);
   });
 });
 

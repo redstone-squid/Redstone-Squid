@@ -1063,8 +1063,19 @@ async function routeRequest(request: Request): Promise<Response> {
     response.headers.set("ETag", '"pending"');
     return response;
   }
-  if (url.pathname === "/v1/submissions")
-    return json({ items: [submitted], total: 1, prev: null, next: null });
+  if (url.pathname === "/v1/submissions") {
+    const statuses = url.searchParams.getAll("status");
+    const items = [
+      submitted,
+      {
+        ...submitted,
+        id: "00000000-0000-4000-8000-000000000041",
+        title: "Slime clock",
+        status: "pending",
+      },
+    ].filter((item) => statuses.length === 0 || statuses.includes(item.status));
+    return json({ items, total: items.length, prev: null, next: null });
+  }
   if (url.pathname === `/v1/submissions/${submissionId}/record-preview`)
     return json({
       revision: 1,
@@ -1128,8 +1139,14 @@ async function routeRequest(request: Request): Promise<Response> {
           given_name: null,
           roles: ["designer", "layout"],
         },
+        {
+          build_id: 3,
+          catalogue_name: fixtureName("Iris trapdoor"),
+          given_name: null,
+          roles: [],
+        },
       ],
-      total: 2,
+      total: 3,
       prev: null,
       next: null,
     });

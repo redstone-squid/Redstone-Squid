@@ -1,0 +1,29 @@
+<script lang="ts">
+  import { submissionRoute } from "@/navigation/builds";
+  import type { SubmissionSummary } from "@/generated/types.gen";
+  import * as m from "@/locales/messages.gen";
+  import List from "@/ui/data/List.svelte";
+  import ListItem from "@/ui/data/ListItem.svelte";
+  import Badge from "@/ui/feedback/Badge.svelte";
+
+  /** The visitor's submissions, one row each: its title, whether it edits a build, and when it was sent. */
+  type Props = { submissions: SubmissionSummary[]; label: string };
+  let { submissions, label }: Props = $props();
+</script>
+
+<List {label}>
+  {#each submissions as submission (submission.id)}
+    <ListItem
+      title={submission.title ?? m.submissionBuildNumber({ id: submission.build_id })}
+      href={submissionRoute({ id: submission.id }).href()}
+      density="compact"
+    >
+      {#snippet meta()}{m.submissionSubmittedOn({
+          date: new Date(submission.submitted_at),
+        })}{/snippet}
+      {#snippet trailing()}
+        {#if submission.kind === "edit"}<Badge tone="info">{m.submissionEdit()}</Badge>{/if}
+      {/snippet}
+    </ListItem>
+  {/each}
+</List>

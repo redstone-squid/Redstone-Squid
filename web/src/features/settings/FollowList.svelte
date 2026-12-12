@@ -16,7 +16,7 @@
   import { postInPlace } from "@/api-client/post-in-place";
 
   /**
-   * What the visitor follows, grouped by kind. Each row's
+   * What the visitor follows, grouped as creators, records, record filters and saved searches. Each row's
    * Unfollow is a form; hydrated, it applies in place and the row offers Undo, which follows
    * the same subject again.
    */
@@ -26,8 +26,8 @@
   const kinds = {
     creator: { heading: m.settingsFollowCreators, icon: UserRound },
     record: { heading: m.settingsFollowRecords, icon: Trophy },
-    build_search: { heading: m.settingsFollowSearches, icon: Search },
     record_filter: { heading: m.settingsFollowFilters, icon: Filter },
+    build_search: { heading: m.settingsFollowSearches, icon: Search },
   } satisfies Record<SubscriptionKind, { heading: () => string; icon: LucideIcon }>;
   const groups = $derived(
     (Object.keys(kinds) as SubscriptionKind[])
@@ -53,7 +53,7 @@
   }
 
   const title = (item: NotificationSubscriptionDetail) =>
-    item.subject_label ?? item.filter_summary ?? m.settingsFollowUnnamed();
+    item.subject_label ?? item.filter_summary ?? item.search_query ?? m.settingsFollowUnnamed();
   // The follow's own fields, so Undo can create it again.
   const followFields = (item: NotificationSubscriptionDetail): [string, string][] =>
     [
@@ -61,8 +61,8 @@
       ["creator_id", item.creator_id],
       ["record_id", item.record_id === null ? null : String(item.record_id)],
       ["record_scope", item.record_scope],
-      ["search_query", item.search_query ?? null],
       ["filter", item.filter === null ? null : JSON.stringify(item.filter)],
+      ["search_query", item.search_query ?? null],
     ].filter((entry): entry is [string, string] => entry[1] !== null);
 </script>
 
@@ -77,7 +77,7 @@
           <ListItem
             title={title(item)}
             href={row.removed ? undefined : (item.href ?? undefined)}
-            description={item.subject_label === null
+            description={item.kind === "record_filter"
               ? undefined
               : (item.filter_summary ?? undefined)}
           >

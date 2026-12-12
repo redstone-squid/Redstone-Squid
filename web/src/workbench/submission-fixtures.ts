@@ -1,5 +1,6 @@
 import { getLocale, type Locale } from "@/locales/locale";
 import * as m from "@/locales/messages.gen";
+import { storyCredits } from "@/locales/messages-patterns.gen";
 import { buildDetailScenarios } from "./fixtures";
 import type {
   DraftMediaListResponse,
@@ -379,7 +380,7 @@ export function doorManifest(locale: Locale): FormManifestResponse {
           field("description", m.collectionDescription(locale), "text", {
             constraints: constraints({ max_length: 4000 }),
           }),
-          field("credits", m.settingsCredits(locale), "credits", {
+          field("credits", storyCredits(locale), "credits", {
             required: true,
             constraints: constraints({ min_items: 1, max_items: 20 }),
           }),

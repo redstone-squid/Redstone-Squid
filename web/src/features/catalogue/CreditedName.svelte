@@ -79,7 +79,9 @@
 {#snippet notice()}
   <Notice tone="info" role="status" title={m.creditedNamePending()}>
     {m.creditedNamePendingDetail()}
-    <Link href={settingRoute({ section: "credits" }).href()}>{m.creatorClaims()}</Link>
+    <Link href={settingRoute({ section: "profile" }).href({ fragment: "claims" })}
+      >{m.creatorClaims()}</Link
+    >
   </Notice>
 {/snippet}
 

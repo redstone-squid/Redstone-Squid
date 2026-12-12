@@ -43,8 +43,8 @@ function follow(form: SettingsForm): NotificationSubscriptionCreate {
     creator_id: form.optional("creator_id"),
     record_id: recordId === "" ? null : form.id("record_id"),
     record_scope: form.optional("record_scope"),
-    search_query: form.optional("search_query"),
     filter,
+    search_query: form.optional("search_query"),
   };
 }
 

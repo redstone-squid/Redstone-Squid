@@ -1,13 +1,11 @@
 ---
 import { reviewRoute } from "@/navigation/review";
 import { myCollectionsRoute, settingRoute } from "@/navigation/accounts";
-import { draftsRoute, myBuildsRoute, mySubmissionsRoute } from "@/navigation/builds";
+import { myBuildsRoute } from "@/navigation/builds";
 import { signInRoute, signOutRoute } from "@/navigation/site";
 import Blocks from "@lucide/svelte/icons/blocks";
 import ClipboardCheck from "@lucide/svelte/icons/clipboard-check";
-import FilePenLine from "@lucide/svelte/icons/file-pen-line";
 import Library from "@lucide/svelte/icons/library";
-import Send from "@lucide/svelte/icons/send";
 import CircleUser from "@lucide/svelte/icons/circle-user";
 import LogOut from "@lucide/svelte/icons/log-out";
 import Settings from "@lucide/svelte/icons/settings";
@@ -23,10 +21,8 @@ const { session, requestedPath } = Astro.locals;
 const user = session?.user ?? null;
 const name = user?.display_name ?? m.navAccount();
 const links = [
-  { label: m.accountDrafts(), route: draftsRoute, icon: FilePenLine },
   { label: m.accountBuilds(), route: myBuildsRoute, icon: Blocks },
   { label: m.collectionsTitle(), route: myCollectionsRoute, icon: Library },
-  { label: m.accountSubmissions(), route: mySubmissionsRoute, icon: Send },
 ];
 // Queues `review_queue` doesn't count; the page shows each one its viewer can read.
 const REVIEW_PERMISSIONS = ["build.submission.edit", "catalogue.report.list", "account.claim.list"];

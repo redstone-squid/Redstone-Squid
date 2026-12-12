@@ -6107,18 +6107,6 @@ export function settingsProfile(locale: Locale = getLocale()): string {
   }
 }
 
-/** Credits */
-export function settingsCredits(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Credits";
-    case "zh-CN":
-      return "署名";
-    case "en-XA":
-      return "[" + "Çŕéđîţš" + "···]";
-  }
-}
-
 /** Preferences */
 export function settingsPreferences(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -6934,30 +6922,6 @@ export function settingsProfileVisible(locale: Locale = getLocale()): string {
   }
 }
 
-/** Builds credited to you */
-export function settingsCreditedBuilds(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Builds credited to you";
-    case "zh-CN":
-      return "署名你的作品";
-    case "en-XA":
-      return "[" + "Ɓûîļđš çŕéđîţéđ ţö ýöû" + "·········]";
-  }
-}
-
-/** No published builds credit you yet. */
-export function settingsCreditedBuildsEmpty(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "No published builds credit you yet.";
-    case "zh-CN":
-      return "还没有已发布的作品署你的名字。";
-    case "en-XA":
-      return "[" + "Ñö þûƀļîšĥéđ ƀûîļđš çŕéđîţ ýöû ýéţ." + "··············]";
-  }
-}
-
 /** Moderators check each claim before the builds move to your profile. */
 export function settingsClaimsDescription(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -7404,18 +7368,6 @@ export function settingsFollowRecords(locale: Locale = getLocale()): string {
   }
 }
 
-/** Saved build searches */
-export function settingsFollowSearches(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Saved build searches";
-    case "zh-CN":
-      return "已保存的作品搜索";
-    case "en-XA":
-      return "[" + "Šåṽéđ ƀûîļđ šéåŕçĥéš" + "········]";
-  }
-}
-
 /** Record filters */
 export function settingsFollowFilters(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -7425,6 +7377,18 @@ export function settingsFollowFilters(locale: Locale = getLocale()): string {
       return "纪录筛选";
     case "en-XA":
       return "[" + "Ŕéçöŕđ ƒîļţéŕš" + "······]";
+  }
+}
+
+/** Saved searches */
+export function settingsFollowSearches(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Saved searches";
+    case "zh-CN":
+      return "保存的搜索";
+    case "en-XA":
+      return "[" + "Šåṽéđ šéåŕçĥéš" + "······]";
   }
 }
 
@@ -9501,15 +9465,51 @@ export function accountBuilds(locale: Locale = getLocale()): string {
   }
 }
 
-/** My Submissions */
-export function accountSubmissions(locale: Locale = getLocale()): string {
+/** In review */
+export function accountBuildsInReview(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "My Submissions";
+      return "In review";
     case "zh-CN":
-      return "我的提交";
+      return "审核中";
     case "en-XA":
-      return "[" + "Ṁý Šûƀɱîššîöñš" + "······]";
+      return "[" + "Îñ ŕéṽîéŵ" + "····]";
+  }
+}
+
+/** Not accepted */
+export function accountBuildsNotAccepted(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Not accepted";
+    case "zh-CN":
+      return "未通过";
+    case "en-XA":
+      return "[" + "Ñöţ åççéþţéđ" + "·····]";
+  }
+}
+
+/** Published */
+export function accountBuildsPublished(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Published";
+    case "zh-CN":
+      return "已发布";
+    case "en-XA":
+      return "[" + "Þûƀļîšĥéđ" + "····]";
+  }
+}
+
+/** Submitted by you */
+export function accountBuildsSubmitted(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Submitted by you";
+    case "zh-CN":
+      return "由你提交";
+    case "en-XA":
+      return "[" + "Šûƀɱîţţéđ ƀý ýöû" + "·······]";
   }
 }
 
@@ -9672,18 +9672,6 @@ export function submissionFeedback(locale: Locale = getLocale()): string {
       return "拒绝原因（提交者可见）";
     case "en-XA":
       return "[" + "Ŕéåšöñ ƒöŕ ŕéĵéçţîöñ (ṽîšîƀļé ţö ţĥé šûƀɱîţţéŕ)" + "···················]";
-  }
-}
-
-/** My Drafts */
-export function accountDrafts(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "My Drafts";
-    case "zh-CN":
-      return "我的草稿";
-    case "en-XA":
-      return "[" + "Ṁý Đŕåƒţš" + "····]";
   }
 }
 
@@ -19013,18 +19001,6 @@ export function notificationsBuildDenied(locale: Locale = getLocale()): string {
   }
 }
 
-/** A new build matches your saved search */
-export function notificationsSearchMatch(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "A new build matches your saved search";
-    case "zh-CN":
-      return "有新作品符合你保存的搜索条件";
-    case "en-XA":
-      return "[" + "Å ñéŵ ƀûîļđ ɱåţçĥéš ýöûŕ šåṽéđ šéåŕçĥ" + "···············]";
-  }
-}
-
 /** A creator you follow posted a new build */
 export function notificationsCreatorBuildUnnamed(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -19034,6 +19010,18 @@ export function notificationsCreatorBuildUnnamed(locale: Locale = getLocale()): 
       return "你关注的创作者发布了新作品";
     case "en-XA":
       return "[" + "Å çŕéåţöŕ ýöû ƒöļļöŵ þöšţéđ å ñéŵ ƀûîļđ" + "················]";
+  }
+}
+
+/** A new build matches your saved search */
+export function notificationsSearchMatch(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "A new build matches your saved search";
+    case "zh-CN":
+      return "有新作品符合你保存的搜索";
+    case "en-XA":
+      return "[" + "Å ñéŵ ƀûîļđ ɱåţçĥéš ýöûŕ šåṽéđ šéåŕçĥ" + "···············]";
   }
 }
 

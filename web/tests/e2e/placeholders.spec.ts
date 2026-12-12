@@ -3,8 +3,6 @@ import { expect, test } from "@tests/support/test";
 
 const routes = [
   "/about",
-  "/me/builds",
-  "/me/submissions",
   "/admin/settings",
   "/cli/link?user_code=example",
   "/minecraft/link?user_code=example",

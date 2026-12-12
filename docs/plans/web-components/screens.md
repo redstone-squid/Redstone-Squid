@@ -254,7 +254,7 @@ Settings is a set of short pages under `/settings`; [settings.md](settings.md) o
   - Up to 10 label/URL links. With JS, rows are added and removed in place; without it, the form always ends in one blank row.
   - An avatar picked from the linked identities.
   - "Hide my profile", explaining that credits keep the printed name but stop linking to the account.
-  - A "View public page" link. Name claims and their status are on Credits (`/settings/credits`); claims are made on P17.
+  - A "View public page" link, then name claims and their status; claims are made on P17.
 - *States:* a 412 (the profile changed in Discord meanwhile) reloads the current values with a notice.
 - *Data:* `GET /v1/accounts/me`, `PATCH /v1/accounts/me/profile` with the account ETag, `GET /v1/accounts/me/claims` (items 26, 51).
 
@@ -360,13 +360,13 @@ L1 and L2 share one approval component: enter a code (prefilled from `?code=`), 
 
 A submission has two addresses: `/drafts/[draftId]` while it can be edited, and `/submissions/[id]` from submission onwards. A submitted draft's URL redirects to the submission, or to the build for an edit that published directly. Finalization progress is a state of the draft page, not a route.
 
-**S1. Submit `/drafts`**
-- *Goal:* start a submission or resume one.
-- *Layout:* "Needs your attention", then "Continue", then "Start a new submission" (category cards from the manifest, two columns on wide screens). A footer says that drafts from the CLI, the plugins and Discord build-log posts appear here too, and links to A5 and the plugin section of `/about`. With no drafts, only the cards show.
+**S1. My builds `/me/builds?page=`**
+- *Goal:* start a submission, resume one, and see every build of yours at any stage. The header's Submit button and the account menu both open it.
+- *Layout:* "Needs your attention", then "Continue", then "Start a new submission" (category cards from the manifest, two columns on wide screens), then "In review", "Not accepted" (the newest rejections), and "Published" (builds you submitted or are credited on, with your roles or "Submitted by you", paged). A footer says that drafts from the CLI, the plugins and Discord build-log posts appear here too, and links to A5 and the plugin section of `/about`. With no drafts, only the cards show.
 - *Needs:* each draft row shows title or "Untitled door", category, origin, "Edit of *Build*" or "Shared with you", required fields filled (`3 of 9`), issue count, last edited, and expiry within 24 h. Attention rows say what blocks them ("Opening time missing"); most are Discord posts that could not be submitted automatically.
 - *States:* at the draft limit the cards are disabled and a notice says why (item 97). Anonymous visitors get cards that link to sign-in.
 - *Actions:* start (each card is a POST form that creates the draft and redirects), resume, discard (owner only, with a confirm).
-- *Data:* `GET`/`POST /v1/submissions/drafts` (items 32, 37), `form/current`.
+- *Data:* `GET`/`POST /v1/submissions/drafts` (items 32, 37), `form/current`, `GET /v1/submissions?status=`, `GET /v1/accounts/me/builds`.
 
 **S2. Draft editor `/drafts/[draftId]`**
 - *Goal:* finish a submission without losing work, and see exactly what blocks it.

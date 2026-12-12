@@ -12,7 +12,7 @@
 </script>
 
 <script lang="ts">
-  import { draftRecoveryRoute, draftsRoute } from "@/navigation/builds";
+  import { draftRecoveryRoute, myBuildsRoute } from "@/navigation/builds";
   import { isEqual, uniqBy } from "es-toolkit";
   import { onMount, untrack, type Snippet } from "svelte";
   import { SvelteMap } from "svelte/reactivity";
@@ -627,7 +627,7 @@
       discardError = errorMessage(ApiError.from(caught));
       throw caught;
     }
-    location.assign(draftsRoute.href({ query: { done: "deleted" } }));
+    location.assign(myBuildsRoute.href({ query: { done: "deleted" } }));
   }
 
   // The record preview, and with it the generated title, follows each saved revision.

@@ -4,7 +4,7 @@ import { errorMessage } from "@/api-client/mutation";
 import { submissionDraftDelete, submissionDraftsList } from "@/generated/sdk.gen";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import * as m from "@/locales/messages.gen";
-import { draftRecoveryRoute, draftRoute, draftsRoute } from "@/navigation/builds";
+import { draftRecoveryRoute, draftRoute, myBuildsRoute } from "@/navigation/builds";
 import { load } from "@/server/api";
 import { requireSession, writeHeaders } from "@/server/session";
 import CopyButton from "@/ui/actions/CopyButton.svelte";
@@ -30,7 +30,7 @@ if (Astro.request.method === "POST") {
   if (!writes || action !== "delete" || !canDelete) throw new ApiError(403);
   try {
     await load(submissionDraftDelete({ client, headers: writes, path: { draft_id: id } }));
-    return Astro.redirect(draftsRoute.href({ query: { done: "deleted" } }), 303);
+    return Astro.redirect(myBuildsRoute.href({ query: { done: "deleted" } }), 303);
   } catch (caught) {
     error = errorMessage(ApiError.from(caught));
   }
@@ -47,7 +47,7 @@ const message = m.draftHelpMessage({ name, id });
 
 <CatalogueLayout {title} noindex>
   <Layout pattern="stack">
-    <a href={draftsRoute.href()}>{m.submissionPageTitle()}</a>
+    <a href={myBuildsRoute.href()}>{m.accountBuilds()}</a>
     <h1>{title}</h1>
     {error && (
       <Notice tone="danger" role="alert">
@@ -74,7 +74,7 @@ const message = m.draftHelpMessage({ name, id });
         {draft.source_build_id != null && <p>{m.draftPublishedSafe()}</p>}
         <form method="post">
           <Layout pattern="cluster">
-            <Button href={draftsRoute.href()}>{m.draftKeep()}</Button>
+            <Button href={myBuildsRoute.href()}>{m.draftKeep()}</Button>
             <Button type="submit" variant="danger">
               {m.draftDelete()}
             </Button>
