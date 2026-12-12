@@ -761,14 +761,15 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
                 query = urlencode({"scope": self._mode, "q": query_text})
                 path = f"/search?{query}"
             browse_url = self._client.notification_site_url + path
+        builds: sl.semantic.Action[sd.Request] = sl.action(
+            tr(t"build-browse-all-builds = Builds"),
+            partial(self._switch, "builds"),
+            key="all-builds",
+            emphasis=sl.semantic.Emphasis.STRONG if self._mode == "builds" else sl.semantic.Emphasis.NORMAL,
+            available=self._mode != "builds",
+        )
         return sl.actions(
-            sl.action(
-                tr(t"build-browse-all-builds = Builds"),
-                partial(self._switch, "builds"),
-                key="all-builds",
-                emphasis=sl.semantic.Emphasis.STRONG if self._mode == "builds" else sl.semantic.Emphasis.NORMAL,
-                available=self._mode != "builds",
-            ),
+            builds,
             bool(self._records)
             and sl.action(
                 tr(t"build-browse-records = Records"),
@@ -805,7 +806,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
             overflow=sl.semantic.ControlOverflow.WRAP,
         )
 
-    async def _switch(self, mode: Literal["builds", "records", "tools"], event: sd.ActionEvent) -> None:
+    async def _switch(self, mode: Literal["builds", "records", "tools"], event: sl.ActionEventView) -> None:
         if mode == self._mode:
             return
         if self._mode != "tools":
@@ -1000,7 +1001,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
         await detail.projection.resolve()
         self._selected = browser
 
-    async def _open_id(self, event: sd.SubmitEvent) -> None:
+    async def _open_id[ContextT](self, event: sl.SubmitEvent[ContextT]) -> None:
         form = _OpenBuildForm.from_submission(event)
         build_id = form.id
         if not await self._select(build_id):
