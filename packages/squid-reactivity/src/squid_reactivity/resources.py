@@ -25,22 +25,19 @@ from squid_reactivity._addresses import CellAddress, SubscriberRegistry, Subscri
 from squid_reactivity._cells import _MISSING, _Missing
 from squid_reactivity._errors import ReactiveCycleError, _AtomicResourcePending
 from squid_reactivity._errors import ResourceNotReadyError as ResourceNotReadyError
-from squid_reactivity._evaluation import (
-    FRAME,
-    _observe,
-    collecting,
-    cycle_path,
-    settling,
-)
-from squid_reactivity._evaluation import (
-    AsyncBinding as AsyncBinding,
-)
-from squid_reactivity._evaluation import (
-    observe_async_bindings as observe_async_bindings,
-)
 from squid_reactivity._model import declared_cells
 from squid_reactivity._runtime import _runtime
-from squid_reactivity._tracking import Dependencies, _ReactiveSource
+from squid_reactivity._tracking import (
+    FRAME,
+    Dependencies,
+    _ReactiveSource,
+)
+from squid_reactivity._tracking import (
+    AsyncBinding as AsyncBinding,
+)
+from squid_reactivity._tracking import (
+    observe_async_bindings as observe_async_bindings,
+)
 from squid_reactivity.completion import Completion
 from squid_reactivity.diagnostics import ResourceEventSnapshot
 from squid_reactivity.diagnostics._observers import emit_async_event
@@ -238,7 +235,7 @@ class Resource[ValueT](AsyncBinding[ResourceStatus[ValueT]], _ReactiveSource, Su
         # Reading the value of a resource whose loader you are inside is a cycle, not bad
         # luck: it cannot become ready while it is waiting on you. Say that, rather than
         # reporting a pending resource and leaving the ring to be worked out.
-        path = cycle_path(self)
+        path = FRAME.get().cycle_path(self)
         if path is not None:
             raise ReactiveCycleError(path)
         message = f"resource {self._label!r} is {type(status).__name__.lower()}, not ready"
@@ -270,7 +267,7 @@ class Resource[ValueT](AsyncBinding[ResourceStatus[ValueT]], _ReactiveSource, Su
         if not isinstance(self._status, Pending):
             return self._status
         # Check for a cycle before joining a load, or the loader could wait on itself.
-        with settling(self):
+        with FRAME.get().settling(self):
             return await self._loaded()
 
     async def reload(self) -> ResourceStatus[ValueT]:
@@ -397,7 +394,7 @@ class Resource[ValueT](AsyncBinding[ResourceStatus[ValueT]], _ReactiveSource, Su
         # so they do not remain subscribed after this generation installs its result.
         self._inputs = Dependencies()
         try:
-            with collecting(load.inputs, loading=self):
+            with FRAME.get().collecting(load.inputs, loading=self):
                 try:
                     value = await load.run(self._loader)
                 except asyncio.CancelledError as error:
@@ -530,7 +527,7 @@ class _ResourceDescriptor[OwnerT: ReactiveStateOwner, ValueT]:
                 address=CellAddress(instance, self.public_name),
             )
             instance.__dict__[self._name] = bound
-        _observe(bound)
+        FRAME.get().observe(bound)
         return bound
 
 

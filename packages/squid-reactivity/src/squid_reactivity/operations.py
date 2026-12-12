@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from typing import Any, overload, override
 
 from squid_reactivity._cells import Signal
-from squid_reactivity._evaluation import AsyncBinding, _observe, settling, untracked
+from squid_reactivity._tracking import FRAME, AsyncBinding, untracked
 from squid_reactivity.completion import Completion
 from squid_reactivity.diagnostics import OperationEventSnapshot
 from squid_reactivity.diagnostics._observers import emit_async_event
@@ -185,7 +185,7 @@ class OperationExecution[ValueT, ProgressT](AsyncBinding[OperationStatus[ValueT,
     @property
     def status(self) -> OperationStatus[ValueT, ProgressT]:
         """Return current progress or the terminal outcome and register observation."""
-        _observe(self)
+        FRAME.get().observe(self)
         self._signal.track()
         return self._status
 
@@ -217,7 +217,7 @@ class OperationExecution[ValueT, ProgressT](AsyncBinding[OperationStatus[ValueT,
     @override
     async def resolve(self) -> OperationStatus[ValueT, ProgressT]:
         """Run or join this execution and return its status instead of unwrapping its value."""
-        with settling(self):
+        with FRAME.get().settling(self):
             return await self._completion.run(self._execute, lambda: self._status)
 
     def _set_progress(self, value: ProgressT) -> None:

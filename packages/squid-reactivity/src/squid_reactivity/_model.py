@@ -13,8 +13,7 @@ from squid_reactivity._access import (
 )
 from squid_reactivity._addresses import CellAddress, SubscriberRegistry
 from squid_reactivity._cells import _MISSING, _Cell, _Missing
-from squid_reactivity._evaluation import FRAME, untracked
-from squid_reactivity._tracking import Dependencies, _equal
+from squid_reactivity._tracking import FRAME, Dependencies, _equal, untracked
 from squid_reactivity.transactions import transaction
 from squid_reactivity.transactions._engine import _write, report_undeclared_write
 

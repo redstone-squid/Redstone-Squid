@@ -8,7 +8,7 @@ from contextlib import contextmanager
 from threading import local
 
 from squid_reactivity._access import _CURRENT_TRANSACTION, _READ_CONSISTENCY, _ReadConsistency
-from squid_reactivity._evaluation import delivering
+from squid_reactivity._tracking import FRAME
 
 _log = logging.getLogger(__name__)
 
@@ -75,7 +75,7 @@ class _ThreadState(local):
             with (
                 _CURRENT_TRANSACTION.set(None),
                 _READ_CONSISTENCY.set(_ReadConsistency.DEFAULT),
-                delivering(),
+                FRAME.get().delivering(),
             ):
                 self._run_queue()
         finally:

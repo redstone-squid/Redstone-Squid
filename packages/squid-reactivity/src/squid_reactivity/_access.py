@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, Protocol
 
 from squid_reactivity._addresses import CellAddress, SubscriptionSource
 from squid_reactivity._errors import ReactiveWriteError, StaleReactiveContextError
-from squid_reactivity._evaluation import FRAME
+from squid_reactivity._tracking import FRAME
 
 if TYPE_CHECKING:
     from squid_reactivity.transactions._engine import _TransactionEngine

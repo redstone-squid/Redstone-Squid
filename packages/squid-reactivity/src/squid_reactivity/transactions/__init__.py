@@ -4,7 +4,7 @@ Application code can import these names here or from squid_reactivity.
 """
 
 from squid_reactivity._access import block_writes, relaxed_read, strong_read
-from squid_reactivity._evaluation import read_only
+from squid_reactivity._tracking import read_only
 from squid_reactivity.transactions._context import (
     ActorRef,
     Causality,

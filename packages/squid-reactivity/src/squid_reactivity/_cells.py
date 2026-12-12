@@ -10,9 +10,8 @@ from typing import TYPE_CHECKING, Final, override
 
 from squid_reactivity._access import _READ_CONSISTENCY, _active, _ReadConsistency
 from squid_reactivity._addresses import CellAddress, SubscriberRegistry, SubscriptionSource
-from squid_reactivity._evaluation import FRAME
 from squid_reactivity._runtime import _runtime
-from squid_reactivity._tracking import _ReactiveSource
+from squid_reactivity._tracking import FRAME, _ReactiveSource
 
 if TYPE_CHECKING:
     from squid_reactivity.topics import DependencyAddress
