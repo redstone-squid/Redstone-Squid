@@ -39,7 +39,7 @@ from squid.core.builds.application import (
 )
 from squid.core.builds.application.moderation import BuildModeration
 from squid.core.builds.application.ports import BuildSchematicSummaryProvider
-from squid.core.builds.application.unofficial_tags import UnofficialTagMapping
+from squid.core.builds.application.tag_review import TagReview
 from squid.core.catalogue.application import CatalogueStatsService
 from squid.core.catalogue_exports import CatalogueExports
 from squid.core.cli_auth import CliAuthorizationService
@@ -163,6 +163,7 @@ class ApiApplication:
     schematics: SchematicService
     search: SearchService
     tags: TagService
+    tag_review: TagReview
     submission_forms: SubmissionFormService
     submission_drafts: SubmissionDraftService
     submission_finalization: SubmissionFinalizationService
@@ -220,7 +221,7 @@ class BotApplication:
     schematics: SchematicService
     search: SearchService
     tags: TagService
-    unofficial_tags: UnofficialTagMapping
+    tag_review: TagReview
     settings: SettingsService
     edits: EditRunner
     starboards: StarboardService

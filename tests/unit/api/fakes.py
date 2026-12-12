@@ -28,6 +28,7 @@ from squid.core.auth.application.web import WebSessionService
 from squid.core.auth.impersonation import ImpersonationService
 from squid.core.builds.application import BuildCompatibilityService, BuildService
 from squid.core.builds.application.queries import BuildListSort, PublicBuildLinks, PublicBuildSummary
+from squid.core.builds.application.tag_review import TagReview
 from squid.core.builds.domain import EMPTY_BUILD_FILTERS, BuildListFilters, BuildSpec, Info
 from squid.core.builds.domain.models import BuildStatus
 from squid.core.builds.errors import BuildNotFoundError
@@ -928,6 +929,7 @@ def build_application(
         # An empty registry preserves the service's unknown-source error.
         suggestions=SuggestionService(SuggestionRegistry.of(()), actor=TEST_WORKER.effective),
         tags=MockTags(),
+        tag_review=unconfigured(TagReview),
         versions=versions or MockVersions(),
         schematics=MockSchematics(),
         votes=MockVotes(),

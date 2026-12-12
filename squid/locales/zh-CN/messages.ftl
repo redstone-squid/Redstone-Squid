@@ -785,9 +785,12 @@ bot-tags-view-display-name = 显示名称
 bot-tags-view-id = ID
 bot-tags-view-kind = 温柔
 bot-tags-view-loading-tags = 正在装入标记。
-bot-tags-view-map-unofficial = 地图到正式标记...
-bot-tags-view-mapped = 马普**{ $name }****{ $tag_name }**在{ $mapped }建筑上。
-bot-tags-view-mapped-partly = **{ $name }****{ $tag_name }**在{ $mapped }building.{ $failed }无法使用标记，例如版本冲突:{ $builds }
+bot-tags-view-map-unofficial = 映射到正式标签…
+bot-tags-view-drop-unofficial = 从作品中移除
+bot-tags-view-mapped = 已在 { $mapped } 个作品上将 **{ $name }** 映射到 **{ $tag_name }**。
+bot-tags-view-mapped-partly = 已在 { $mapped } 个作品上将 **{ $name }** 映射到 **{ $tag_name }**。{ $failed } 个作品无法使用该标签，例如版本冲突：{ $builds }
+bot-tags-view-dropped = 已从 { $removed } 个作品中移除 **{ $name }**。
+bot-tags-view-dropped-partly = 已从 { $removed } 个作品中移除 **{ $name }**。{ $failed } 个作品无法更改：{ $builds }
 bot-tags-view-moderated =
     { $action ->
         [approve] 核定数**{ $tag_name }**.

@@ -17,7 +17,7 @@ from squid.bot.lookup import pick
 from squid.bot.ui import tr
 from squid.bot.utils.permissions import Grants, requires_grant
 from squid.core.actors import Actor
-from squid.core.builds.application.unofficial_tags import UnofficialKind, UnofficialName
+from squid.core.builds.application.tag_review import UnofficialKind, UnofficialName
 from squid.core.builds.errors import AliasAlreadyAddedError
 from squid.core.edits.domain import Revision
 from squid.core.permissions.domain.catalogue import (
@@ -159,7 +159,7 @@ class TagsScreen(sd.Screen[None, Any, RedstoneSquid]):
                 empty=tr(t"tags-no-proposals-awaiting-review = No tag proposals are awaiting review."),
             )
         if TAG_PROPOSAL_APPROVE in self.grants:
-            names = tuple(await application.unofficial_tags.names())
+            names = tuple(await application.tag_review.names())
             self._unofficial = sp.Browser(
                 sl.sources.list_source(names),
                 key="unofficial-tags",
@@ -308,6 +308,18 @@ class TagsScreen(sd.Screen[None, Any, RedstoneSquid]):
                     partial(self._choose_mapping, item),
                     key="map-unofficial",
                 ),
+                *(
+                    (
+                        sl.action(
+                            tr(t"bot-tags-view-drop-unofficial = Remove from builds"),
+                            partial(self._drop_unofficial, item),
+                            key="drop-unofficial",
+                            tone=sl.Tone.DANGER,
+                        ),
+                    )
+                    if TAG_PROPOSAL_REJECT in self.grants
+                    else ()
+                ),
                 key="unofficial-actions",
                 overflow="menu",
             ),
@@ -326,7 +338,7 @@ class TagsScreen(sd.Screen[None, Any, RedstoneSquid]):
     async def _map_unofficial(self, item: UnofficialName, event: sl.ActionEventView, tag: Suggestion) -> None:
         if not await self.grants.confirm(event, TAG_PROPOSAL_APPROVE):
             return
-        result = await (await self.edits.application()).unofficial_tags.map(item.kind, item.name, tag.value)
+        result = await (await self.edits.application()).tag_review.map(item.kind, item.name, tag.value)
         name, tag_name, mapped, failed = item.name, tag.label, len(result.mapped), len(result.failed)
         await self._refresh()
         if failed:
@@ -339,6 +351,23 @@ class TagsScreen(sd.Screen[None, Any, RedstoneSquid]):
             )
         else:
             await event.notice(md_tr(t"bot-tags-view-mapped = Mapped **{name}** to **{tag_name}** on {mapped} builds."))
+
+    async def _drop_unofficial(self, item: UnofficialName, event: sd.PressEvent[RedstoneSquid]) -> None:
+        if not await self.grants.confirm(event, TAG_PROPOSAL_REJECT):
+            return
+        result = await (await self.edits.application()).tag_review.drop(item.kind, item.name)
+        await self._refresh()
+        name, removed, failed = item.name, len(result.mapped), len(result.failed)
+        if failed:
+            builds = ", ".join(f"#{build_id}" for build_id in result.failed[:10])
+            await event.notice(
+                md_tr(
+                    t"bot-tags-view-dropped-partly = Removed **{name}** from {removed} builds. "
+                    t"{failed} could not change: {builds}"
+                )
+            )
+        else:
+            await event.notice(md_tr(t"bot-tags-view-dropped = Removed **{name}** from {removed} builds."))
 
     async def _choose_restriction(self, event: sd.PressEvent[RedstoneSquid]) -> None:
         await pick(
@@ -426,10 +455,15 @@ class TagsScreen(sd.Screen[None, Any, RedstoneSquid]):
             "reject": TagModerationStatus.REJECTED,
             "archive": TagModerationStatus.ARCHIVED,
         }[action]
-        await self.edits.bind(MODERATION_EDIT, tag_target(tag.id), tag.revision).save(
-            ModerationValues(status=status).edit_values(),
-            _action_label(action),
-        )
+        if status is TagModerationStatus.APPROVED:
+            # Final, so it skips the undo history; approving also tags the builds naming it.
+            await (await self.edits.application()).tag_review.approve_proposal(tag.id, tag.revision)
+            await self._refresh()
+        else:
+            await self.edits.bind(MODERATION_EDIT, tag_target(tag.id), tag.revision).save(
+                ModerationValues(status=status).edit_values(),
+                _action_label(action),
+            )
         tag_name = tag.display_name
         self._pending_action = None
         self._decision = None

@@ -1,4 +1,4 @@
-"""Showcase tag proposals and restriction alias edits."""
+"""Showcase tag proposals, the review of tag names builds hold, and restriction alias edits."""
 
 from datetime import datetime
 from typing import Annotated
@@ -17,6 +17,8 @@ from squid.api.idempotency import edit_operation_id, reserve_edit_request, reser
 from squid.api.pagination import CursorParam, OffsetParam, Page, PageSizeParam, resolve_selector
 from squid.api.private_responses import private_response
 from squid.api.security import requires
+from squid.core.builds.application.queries import PublicBuildSummary
+from squid.core.builds.application.tag_review import MappingResult, ReviewedName, UnofficialKind
 from squid.core.builds.history import HistoryActor
 from squid.core.edits.domain import EditCommand, Revision
 from squid.core.pagination import ChronologicalSort
@@ -87,6 +89,137 @@ class TagProposalDetail(TagEditResponse):
             created_at=tag.created_at.to_stdlib(),
             proposer=proposal.proposer,
         )
+
+
+class ReviewedNameView(BaseModel):
+    kind: UnofficialKind
+    name: str
+    builds: int
+    """How many builds hold the name; 0 for a proposal no build names yet."""
+    examples: list[PublicBuildSummary]
+    """Up to three builds holding the name, newest first."""
+    proposal: TagProposalDetail | None
+    """The pending showcase proposal of this name, if a member proposed it."""
+
+    @classmethod
+    def from_domain(cls, row: ReviewedName, summaries: dict[int, PublicBuildSummary]) -> ReviewedNameView:
+        return cls(
+            kind=row.kind,
+            name=row.name,
+            builds=row.builds,
+            examples=[summaries[build_id] for build_id in row.examples if build_id in summaries],
+            proposal=None if row.proposal is None else TagProposalDetail.from_domain(row.proposal),
+        )
+
+
+class ApproveNameRequest(BaseModel):
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
+    proposal: TagEditResponse | None = None
+    """The pending proposal of this name as shown, so one changed since is refused."""
+
+
+class MapNameRequest(BaseModel):
+    kind: UnofficialKind
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
+    tag_key: str
+    """The approved tag's `key`."""
+
+
+class DropNameRequest(BaseModel):
+    kind: UnofficialKind
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
+
+
+class MappingResponse(BaseModel):
+    changed: list[int]
+    """Builds that now hold the decision."""
+    failed: list[int]
+    """Builds that could not change, such as for an edition conflict."""
+
+    @classmethod
+    def from_domain(cls, result: MappingResult) -> MappingResponse:
+        return cls(changed=list(result.mapped), failed=list(result.failed))
+
+
+@get(
+    "/review",
+    responses=responses(400, 401, 403, 422),
+    operation_id="tag_review_list",
+    security=[WEB, DEVICE],
+    guards=[requires(TAG_PROPOSAL_LIST)],
+    opt=contract(cli=transport_only(), scopes=(TAG_PROPOSAL_LIST.name,)),
+)
+@private_response
+async def list_review(
+    application: Application,
+    caller: CurrentCaller,
+    page_size: PageSizeParam = 20,
+    offset: OffsetParam = None,
+) -> Page[ReviewedNameView]:
+    """Page the tag names waiting on staff, most builds first.
+
+    Each is a name builds hold that matches no tag, a pending showcase proposal, or both.
+    """
+    caller.require_account_id()
+    page = await application.tag_review.page(resolve_selector(offset=offset), page_size)
+    ids = [build_id for row in page.items for build_id in row.examples]
+    summaries = {summary.id: summary for summary in await application.build_queries.get_summaries(ids)}
+    return Page[ReviewedNameView].from_domain(page, lambda row: ReviewedNameView.from_domain(row, summaries))
+
+
+def _review_route(action: str, permission: PermissionNode) -> HTTPRouteHandler:
+    return post(
+        f"/review/{action}",
+        operation_id=f"tag_review_{action}",
+        status_code=200,
+        responses=responses(400, 401, 403, 409, 412, 422),
+        security=[WEB_WRITE, DEVICE],
+        opt=contract(cli=transport_only(), scopes=(permission.name,)),
+        guards=[requires(permission)],
+        dependencies={"_reservation": Provide(reserve_idempotent_request)},
+    )
+
+
+@_review_route("approve", TAG_PROPOSAL_APPROVE)
+async def approve_name(
+    data: JSONBody[ApproveNameRequest],
+    application: Application,
+    caller: CurrentCaller,
+    _reservation: NamedDependency[SkipValidation[None]],
+) -> MappingResponse:
+    """Publish a showcase tag of this name and give it to every build holding the name.
+
+    Approves the pending proposal when one is sent, maps the builds when a tag of that name is
+    already approved, and otherwise creates the tag."""
+    caller.require_account_id()
+    proposal = None if data.proposal is None else Revision(tag_target(data.proposal.id), data.proposal.revision)
+    return MappingResponse.from_domain(await application.tag_review.approve(data.name, proposal))
+
+
+@_review_route("map", TAG_PROPOSAL_APPROVE)
+async def map_name(
+    data: JSONBody[MapNameRequest],
+    application: Application,
+    caller: CurrentCaller,
+    _reservation: NamedDependency[SkipValidation[None]],
+) -> MappingResponse:
+    """Give every build holding the name an approved tag of the same kind instead.
+
+    A restriction name also becomes an alias, and a pending proposal of the name is rejected."""
+    caller.require_account_id()
+    return MappingResponse.from_domain(await application.tag_review.map(data.kind, data.name, data.tag_key))
+
+
+@_review_route("drop", TAG_PROPOSAL_REJECT)
+async def drop_name(
+    data: JSONBody[DropNameRequest],
+    application: Application,
+    caller: CurrentCaller,
+    _reservation: NamedDependency[SkipValidation[None]],
+) -> MappingResponse:
+    """Take the name off every build holding it, and reject a pending proposal of the name."""
+    caller.require_account_id()
+    return MappingResponse.from_domain(await application.tag_review.drop(data.kind, data.name))
 
 
 @get(
@@ -178,7 +311,31 @@ def moderation_route(action: str, status: TagModerationStatus, permission: Permi
     return moderate
 
 
-approve = moderation_route("approve", TagModerationStatus.APPROVED, TAG_PROPOSAL_APPROVE)
+@post(
+    "/proposals/{tag_id:int}/approve",
+    operation_id="tag_proposal_approve",
+    status_code=200,
+    responses=responses(400, 401, 403, 404, 409, 412, 422),
+    security=[WEB_WRITE, DEVICE],
+    opt=contract(cli=transport_only(), scopes=(TAG_PROPOSAL_APPROVE.name,)),
+    guards=[requires(TAG_PROPOSAL_APPROVE)],
+    dependencies=_EDIT_DEPS,
+)
+async def approve(
+    tag_id: FromPath[int],
+    data: JSONBody[TagRevisionRequest],
+    application: Application,
+    caller: CurrentCaller,
+    operation_id: NamedDependency[SkipValidation[UUID]],
+) -> TagEditResponse:
+    """Publish a proposal, and give it to every build holding its name."""
+    caller.require_account_id()
+    await application.tag_review.approve_proposal(tag_id, data.revision, operation_id)
+    tag = await application.tags.public_definition(tag_id)
+    assert tag is not None
+    return TagEditResponse(id=tag_id, revision=tag.revision)
+
+
 reject = moderation_route("reject", TagModerationStatus.REJECTED, TAG_PROPOSAL_REJECT)
 archive = moderation_route("archive", TagModerationStatus.ARCHIVED, TAG_PROPOSAL_ARCHIVE)
 

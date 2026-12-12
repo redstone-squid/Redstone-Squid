@@ -10,7 +10,8 @@ from squid.core.accounts.application import AccountService
 from squid.core.actors import Actor
 from squid.core.builds.application import BuildCompatibilityService, BuildQueryService
 from squid.core.builds.application.queries import PublicBuildSummary
-from squid.core.pagination import FIRST_PAGE, ChronologicalSort, Page, PageSelector
+from squid.core.builds.application.tag_review import TagReview
+from squid.core.pagination import FIRST_PAGE, Page, PageSelector
 from squid.core.permissions.application import PermissionService
 from squid.core.permissions.domain.catalogue import (
     ACCOUNT_CLAIM_LIST,
@@ -29,8 +30,6 @@ from squid.core.submissions.application.recalculation_values import (
     RecalculationProposalSort,
     RecalculationProposalStatus,
 )
-from squid.core.tags.application import TagService
-from squid.core.tags.domain import TagModerationStatus
 from squid.core.voting.application import VoteService
 from squid.core.voting.domain import BuildEditVoteTarget, BuildVoteTarget, ReviewFilters, ReviewSort, VoteStatus
 
@@ -76,7 +75,7 @@ class QueueSources(Protocol):
     @property
     def submission_recalculations(self) -> RecalculationProposalService: ...
     @property
-    def tags(self) -> TagService: ...
+    def tag_review(self) -> TagReview: ...
     @property
     def catalogue_reports(self) -> CatalogueReports: ...
     @property
@@ -130,20 +129,12 @@ class DraftAttentionQueue(ReviewQueue):
         return Page(tuple(items), drafts.total, drafts.next, drafts.prev)
 
 
-class TagProposalQueue(ReviewQueue):
+class TagNameQueue(ReviewQueue):
     @override
     async def _pending(self, sources: QueueSources, selector: PageSelector, page_size: int) -> Page[ReviewItem]:
-        tags = await sources.tags.proposal_page(
-            TagModerationStatus.PENDING,
-            sort=ChronologicalSort.OLDEST,
-            selector=selector,
-            page_size=page_size,
-        )
-        items = (
-            ReviewItem(str(tag.definition.id), "tag", str(tag.definition.id), tag.definition.display_name)
-            for tag in tags.items
-        )
-        return Page(tuple(items), tags.total, tags.next, tags.prev)
+        names = await sources.tag_review.page(selector, page_size)
+        items = (ReviewItem(f"{row.kind}:{row.name}", row.kind, row.name, str(row.builds)) for row in names.items)
+        return Page(tuple(items), names.total, names.next, names.prev)
 
 
 class CatalogueReportQueue(ReviewQueue):
@@ -196,7 +187,7 @@ REVIEW_QUEUES = (
     BuildReviewQueue("builds", "/v1/vote-sessions?status=open&sort=oldest", BUILD_SUBMISSION_VIEW_PENDING),
     DraftAttentionQueue("attention", "/v1/submissions/inbox?sort=oldest", BUILD_SUBMISSION_EDIT),
     RecalculationQueue("corrections", "/v1/submissions/revisions?status=pending&sort=oldest", BUILD_SUBMISSION_EDIT),
-    TagProposalQueue("tags", "/v1/tags/proposals?status=pending", TAG_PROPOSAL_LIST),
+    TagNameQueue("tags", "/v1/tags/review", TAG_PROPOSAL_LIST),
     VersionResultQueue("versions", "/v1/review-queues/versions/items", BUILD_SUBMISSION_EDIT),
     CatalogueReportQueue(
         "reports", "/v1/review-queues/reports", REPORT_LIST, REPORT_SUBMIT, "/v1/review-queues/reports"

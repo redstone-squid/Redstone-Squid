@@ -63,8 +63,8 @@ from squid.core.builds.application.edits import BUILD_EDIT, BUILD_STATUS_EDIT, B
 from squid.core.builds.application.locks import BuildLockService, BuildLockTracker
 from squid.core.builds.application.moderation import BuildModeration
 from squid.core.builds.application.restrictions import RestrictionDefinition
+from squid.core.builds.application.tag_review import TagReview
 from squid.core.builds.application.tag_service import BuildTagService
-from squid.core.builds.application.unofficial_tags import UnofficialTagMapping
 from squid.core.builds.infrastructure.embeddings import OpenAIEmbeddingModel
 from squid.core.builds.infrastructure.schematic_summary import SchematicServiceSummaryProvider
 from squid.core.builds.infrastructure.text_generation import OpenAITextGenerator
@@ -521,8 +521,8 @@ class Services:
         )
 
     @cached_property
-    def unofficial_tags(self) -> UnofficialTagMapping:
-        return UnofficialTagMapping(self.uow_factory, self.edits, self.permissions, actor=self.context.effective)
+    def tag_review(self) -> TagReview:
+        return TagReview(self.uow_factory, self.tags, self.edits, self.permissions, actor=self.context.effective)
 
     @cached_property
     def settings(self) -> SettingsService:
@@ -920,6 +920,7 @@ def create_api_applications(
             schematics=services.schematics,
             search=services.search,
             tags=services.tags,
+            tag_review=services.tag_review,
             submission_forms=submissions.forms,
             submission_drafts=submissions.drafts,
             submission_finalization=submissions.finalization,
@@ -988,7 +989,7 @@ def create_bot_applications(
             schematic_summaries=SchematicServiceSummaryProvider(services.schematics, public_base_url=summary_base_url),
             search=services.search,
             tags=services.tags,
-            unofficial_tags=services.unofficial_tags,
+            tag_review=services.tag_review,
             settings=services.settings,
             edits=services.edits,
             starboards=services.starboards,

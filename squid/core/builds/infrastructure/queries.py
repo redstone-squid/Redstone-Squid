@@ -41,7 +41,7 @@ from squid.core.builds.application.queries import (
     iteration_measurements,
     measurement_fields,
 )
-from squid.core.builds.application.unofficial_tags import UnofficialKind, UnofficialName
+from squid.core.builds.application.tag_review import UnofficialKind, UnofficialName
 from squid.core.builds.domain import (
     ANY_DOOR_OPENING,
     EMPTY_BUILD_FILTERS,
@@ -826,18 +826,18 @@ class PostgresBuildQueries:
         )
         return await self._active_session().scalar(statement) or 0
 
-    async def unofficial_names(self, *, limit: int) -> Sequence[UnofficialName]:
+    async def unofficial_names(self) -> Sequence[UnofficialName]:
         rows = await self._active_session().execute(
             sql_text(
                 f"""
                 WITH names AS ({_UNOFFICIAL_NAMES})
-                SELECT kind, mode() WITHIN GROUP (ORDER BY name) AS name, count(DISTINCT build_id) AS builds
-                FROM names GROUP BY kind, normalized ORDER BY builds DESC, name LIMIT :limit
+                SELECT kind, mode() WITHIN GROUP (ORDER BY name) AS name, count(DISTINCT build_id) AS builds,
+                       (array_agg(DISTINCT build_id ORDER BY build_id DESC))[1:3] AS examples
+                FROM names GROUP BY kind, normalized ORDER BY builds DESC, name
                 """
-            ),
-            {"limit": limit},
+            )
         )
-        return tuple(UnofficialName(row.kind, row.name, row.builds) for row in rows)
+        return tuple(UnofficialName(row.kind, row.name, row.builds, tuple(row.examples)) for row in rows)
 
     async def unofficial_holders(self, kind: UnofficialKind, name: str) -> Sequence[int]:
         rows = await self._active_session().scalars(

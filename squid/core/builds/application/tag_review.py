@@ -1,0 +1,313 @@
+"""Review the tag names builds hold that match no tag, and the showcase tags members propose.
+
+Builds keep restriction, pattern and showcase names that match no tag (see `UnresolvedTags`).
+Members propose showcase tags either by typing a new name on a build or as a standalone proposal,
+so one showcase name can be both, and the review lists it once. Staff decide each name:
+
+- Approve, for a showcase name: publish the proposed tag, creating it if only builds name it.
+- Map: give every build holding the name an approved tag of the same kind in its place.
+- Drop: take the name off every build holding it.
+
+Each build changes through an ordinary build edit, so it gets a history entry and its own
+revision; one build that cannot change, such as an edition conflict, does not stop the rest.
+Mapping or dropping a showcase name rejects a pending proposal of that name.
+"""
+
+from collections.abc import Callable, Sequence
+from contextlib import suppress
+from dataclasses import dataclass, replace
+from typing import Literal, Protocol
+from uuid import UUID, uuid4
+
+from squid.core.actors import Actor
+from squid.core.builds.application.edit_values import BuildState
+from squid.core.builds.application.edits import BUILD_EDIT, build_target
+from squid.core.builds.application.queries import BuildReader
+from squid.core.builds.domain import ShowcaseTag
+from squid.core.builds.domain.tags import normalize_tag_name
+from squid.core.builds.errors import AliasAlreadyAddedError
+from squid.core.edits.application import EditRunner
+from squid.core.edits.domain import EditCommand, EditValues, LatestRevision, Revision
+from squid.core.errors import ConflictError, ValidationError
+from squid.core.i18n import tr
+from squid.core.pagination import Page, PageSelector, offset_page
+from squid.core.permissions.application import PermissionService
+from squid.core.permissions.domain.catalogue import TAG_PROPOSAL_APPROVE, TAG_PROPOSAL_LIST, TAG_PROPOSAL_REJECT
+from squid.core.tags.application.edits import (
+    ALIAS_EDIT,
+    MODERATION_EDIT,
+    PROPOSAL_EDIT,
+    AliasValues,
+    ModerationValues,
+    ProposalValues,
+    tag_target,
+)
+from squid.core.tags.application.services import TagProposal, TagService
+from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
+from squid.core.tags.models import TagDefinition
+from squid.core.unit_of_work import ReadUnitOfWork, UnitOfWorkFactory
+
+type UnofficialKind = Literal["restriction", "pattern", "showcase"]
+
+_KINDS: dict[UnofficialKind, TagSemanticKind] = {
+    "restriction": TagSemanticKind.RESTRICTION,
+    "pattern": TagSemanticKind.PATTERN,
+    "showcase": TagSemanticKind.SHOWCASE,
+}
+
+
+@dataclass(frozen=True, slots=True)
+class UnofficialName:
+    """One unofficial name, in its most common spelling, how many builds hold it, and a few of them."""
+
+    kind: UnofficialKind
+    name: str
+    builds: int
+    examples: tuple[int, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class ReviewedName:
+    """A name waiting on staff: held by `builds` builds, proposed as `proposal`, or both."""
+
+    kind: UnofficialKind
+    name: str
+    builds: int
+    examples: tuple[int, ...]
+    """Up to three build IDs holding the name, newest first."""
+    proposal: TagProposal | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class MappingResult:
+    """The builds that changed, and the ones that could not."""
+
+    mapped: tuple[int, ...]
+    failed: tuple[int, ...]
+
+
+class UnofficialTagQueries(Protocol):
+    async def unofficial_names(self) -> Sequence[UnofficialName]:
+        """Every unofficial name, most builds first."""
+        ...
+
+    async def unofficial_holders(self, kind: UnofficialKind, name: str) -> Sequence[int]:
+        """IDs of builds holding `name` as an unofficial name of `kind`, matched normalized."""
+        ...
+
+    async def approved_tag(self, stable_key: str) -> TagDefinition | None: ...
+
+
+class TagReviewUnitOfWork(ReadUnitOfWork, Protocol):
+    @property
+    def build_queries(self) -> UnofficialTagQueries: ...
+
+    @property
+    def builds(self) -> BuildReader: ...
+
+
+class TagReview:
+    """List names waiting on staff and decide them. Staff only."""
+
+    def __init__(
+        self,
+        factory: UnitOfWorkFactory[TagReviewUnitOfWork],
+        tags: TagService,
+        edits: EditRunner,
+        permissions: PermissionService,
+        *,
+        actor: Actor,
+    ) -> None:
+        self._factory = factory
+        self._tags = tags
+        self._edits = edits
+        self._permissions = permissions
+        self._actor = actor
+
+    async def page(self, selector: PageSelector, page_size: int) -> Page[ReviewedName]:
+        """Page the names waiting on staff, most builds first, then proposals no build names yet."""
+        await self._permissions.require(self._actor, TAG_PROPOSAL_LIST)
+        async with self._factory() as uow:
+            names = await uow.build_queries.unofficial_names()
+        proposals = await self._tags.list_proposals(TagModerationStatus.PENDING)
+        by_name = {normalize_tag_name(p.definition.display_name): p for p in proposals}
+        rows = [
+            ReviewedName(
+                name.kind,
+                name.name,
+                name.builds,
+                name.examples,
+                by_name.pop(normalize_tag_name(name.name), None) if name.kind == "showcase" else None,
+            )
+            for name in names
+        ]
+        rows.extend(ReviewedName("showcase", p.definition.display_name, 0, (), p) for p in by_name.values())
+        return offset_page(rows, offset=selector.offset, page_size=page_size)
+
+    async def names(self) -> Sequence[UnofficialName]:
+        await self._permissions.require(self._actor, TAG_PROPOSAL_LIST)
+        async with self._factory() as uow:
+            return await uow.build_queries.unofficial_names()
+
+    async def approve(self, name: str, proposal: Revision | None = None) -> MappingResult:
+        """Publish the showcase tag `name` and give it to every build holding the name.
+
+        `proposal` is the pending proposal of that name as the reviewer saw it. Without one, a
+        tag of that name is created, unless one is already approved.
+
+        Raises:
+            ConflictError: `proposal` changed since the reviewer saw it.
+        """
+        await self._permissions.require(self._actor, TAG_PROPOSAL_APPROVE)
+        if proposal is not None:
+            return await self.approve_proposal(int(proposal.target.key), proposal.value)
+        key = normalize_tag_name(name)
+        approved = await self._tags.public_definitions(kind=TagSemanticKind.SHOWCASE)
+        existing = next((tag for tag in approved if normalize_tag_name(tag.display_name) == key), None)
+        if existing is not None:
+            return await self.map("showcase", name, existing.stable_key)
+        identity = await self._tags.reserve_identity()
+        values = ProposalValues(display_name=name, value_type=TagValueType.NONE)
+        result = await self._edits.execute(
+            EditCommand(PROPOSAL_EDIT, (Revision(tag_target(identity), 0),), values.edit_values())
+        )
+        return await self.approve_proposal(identity, result.outcome.revisions[0].value)
+
+    async def approve_proposal(self, tag_id: int, revision: int, operation_id: UUID | None = None) -> MappingResult:
+        """Approve a pending proposal and give it to every build holding its name."""
+        command = EditCommand(
+            MODERATION_EDIT,
+            (Revision(tag_target(tag_id), revision),),
+            ModerationValues(status=TagModerationStatus.APPROVED).edit_values(),
+            operation_id or uuid4(),
+        )
+        await self._edits.execute(command)
+        tag = await self._tags.public_definition(tag_id)
+        assert tag is not None
+        return await self._edit_holders(
+            "showcase",
+            tag.display_name,
+            lambda state, name: mapped_state(state, "showcase", name, tag),
+            tag.display_name,
+        )
+
+    async def map(self, kind: UnofficialKind, name: str, tag_key: str) -> MappingResult:
+        """Give every build holding `name` the approved tag `tag_key` in its place.
+
+        Mapping a restriction also adds the name as an alias, so later submissions resolve it.
+
+        Raises:
+            ValidationError: `tag_key` names no approved tag of `kind`, or a user tag for a
+                restriction or pattern.
+        """
+        await self._permissions.require(self._actor, TAG_PROPOSAL_APPROVE)
+        async with self._factory() as uow:
+            tag = await uow.build_queries.approved_tag(tag_key)
+        if (
+            tag is None
+            or tag.semantic_kind is not _KINDS[kind]
+            or (kind != "showcase" and tag.authority is not TagAuthority.OFFICIAL)
+        ):
+            raise ValidationError(tr(t"builds-unofficial-tag-invalid = Choose an approved tag of the same kind."))
+        if kind == "restriction":
+            alias = AliasValues(alias=name).edit_values()
+            # The alias may already exist, or belong to another restriction; the builds still map.
+            with suppress(AliasAlreadyAddedError, ValidationError):
+                await self._edits.execute(EditCommand(ALIAS_EDIT, (Revision(tag_target(tag.id), tag.revision),), alias))
+        await self._reject_proposal(kind, name)
+        return await self._edit_holders(
+            kind, name, lambda state, held: mapped_state(state, kind, held, tag), tag.display_name
+        )
+
+    async def drop(self, kind: UnofficialKind, name: str) -> MappingResult:
+        """Take `name` off every build holding it, and reject a pending proposal of that name."""
+        await self._permissions.require(self._actor, TAG_PROPOSAL_REJECT)
+        await self._reject_proposal(kind, name)
+        return await self._edit_holders(kind, name, lambda state, held: without_name(state, kind, held), None)
+
+    async def _reject_proposal(self, kind: UnofficialKind, name: str) -> None:
+        if kind != "showcase":
+            return
+        key = normalize_tag_name(name)
+        for proposal in await self._tags.list_proposals(TagModerationStatus.PENDING):
+            tag = proposal.definition
+            if normalize_tag_name(tag.display_name) == key:
+                values = ModerationValues(status=TagModerationStatus.REJECTED).edit_values()
+                await self._edits.execute(
+                    EditCommand(MODERATION_EDIT, (Revision(tag_target(tag.id), tag.revision),), values)
+                )
+
+    async def _edit_holders(
+        self,
+        kind: UnofficialKind,
+        name: str,
+        change: Callable[[BuildState, str], BuildState],
+        tag_name: str | None,
+    ) -> MappingResult:
+        async with self._factory() as uow:
+            holders = await uow.build_queries.unofficial_holders(kind, name)
+        # Edit comments are stored text, like the ones people write, so they are not localized.
+        comment = (
+            f"Removed the unofficial name {name!r}."
+            if tag_name is None
+            else f"Mapped the unofficial name {name!r} to {tag_name}."
+        )
+        mapped: list[int] = []
+        failed: list[int] = []
+        for build_id in holders:
+            try:
+                async with self._factory() as uow:
+                    build = await uow.builds.get(build_id)
+                if build is None:
+                    continue
+                state = BuildState.of(build)
+                changes = state.diff(change(state, name))
+                if not changes:
+                    continue
+                changes["comment"] = comment
+                command = EditCommand(BUILD_EDIT, (LatestRevision(build_target(build_id)),), EditValues.of(changes))
+                await self._edits.execute(command)
+            except ConflictError, ValidationError:
+                failed.append(build_id)
+            else:
+                mapped.append(build_id)
+        return MappingResult(tuple(mapped), tuple(failed))
+
+
+def without_name(state: BuildState, kind: UnofficialKind, name: str) -> BuildState:
+    """`state` without the unofficial `name` of `kind`."""
+    key = normalize_tag_name(name)
+    spec = state.spec
+    unresolved = spec.unresolved
+    match kind:
+        case "restriction":
+            restrictions = tuple(item for item in unresolved.restrictions if normalize_tag_name(item[1]) != key)
+            unresolved = replace(unresolved, restrictions=restrictions)
+        case "pattern":
+            unresolved = replace(
+                unresolved, patterns=tuple(item for item in unresolved.patterns if normalize_tag_name(item) != key)
+            )
+        case "showcase":
+            unresolved = replace(
+                unresolved, showcase=tuple(item for item in unresolved.showcase if normalize_tag_name(item) != key)
+            )
+    return replace(state, spec=replace(spec, unresolved=unresolved))
+
+
+def mapped_state(state: BuildState, kind: UnofficialKind, name: str, tag: TagDefinition) -> BuildState:
+    """`state` with the unofficial `name` replaced by the official `tag`."""
+    state = without_name(state, kind, name)
+    spec = state.spec
+    match kind:
+        case "restriction":
+            # Saving files a resolved restriction under its tag's own restriction list.
+            spec = replace(spec, miscellaneous_restrictions=(*spec.miscellaneous_restrictions, tag.display_name))
+        case "pattern":
+            spec = replace(spec, patterns=(*spec.patterns, tag.display_name))
+        case "showcase":
+            if all(existing.key != tag.stable_key for existing in state.showcase_tags):
+                state = replace(state, showcase_tags=(*state.showcase_tags, ShowcaseTag(tag.stable_key)))
+    return replace(state, spec=spec)
+
+
+__all__ = ["MappingResult", "ReviewedName", "TagReview", "UnofficialName", "mapped_state", "without_name"]

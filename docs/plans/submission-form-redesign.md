@@ -71,8 +71,6 @@ form.
 
 - **Schematic viewer** in the editor. Draft schematics have no download URL, so this needs an
   API change first.
-- **Tag proposal queue.** Proposed showcase names stay unresolved on the build; nothing files
-  them as pending tags or resolves them once staff approve one.
 - **In-game links.** The Minecraft clients reject `link_list` values; they need a parser.
 - **Schematic measurements** are offered as a notice to apply. Filling empty fields directly,
   with an undo, would save a step.
