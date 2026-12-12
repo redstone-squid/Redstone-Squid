@@ -36,7 +36,8 @@ use squid_cli_core::form::{
 };
 use squid_cli_core::locale::{Locale, LocalizedMessage, MessageKey, format_message};
 use squid_cli_core::media::{
-    DraftMedia, DraftMediaList, MediaContractError, MediaKind, SubmissionMediaApi,
+    DraftMedia, DraftMediaList, MediaContractError, MediaKind, MediaUploadRequest,
+    SubmissionMediaApi,
 };
 use squid_cli_core::origin::{ApiOrigin, OriginError};
 use squid_cli_core::output::{FailureEnvelope, SuccessEnvelope, write_json};
@@ -768,30 +769,27 @@ fn run_media(
                 .data
                 .validate(draft_id)
                 .map_err(media_contract_failure)?;
-            let maximum_bytes = current.data.limits.max_upload_bytes;
-            let upload_id = Uuid::new_v4();
-            let response = session.request(|client, token| {
-                SubmissionMediaApi::new(client).upload(
-                    draft_id,
-                    kind,
-                    &path,
-                    &content_type,
-                    upload_id,
-                    maximum_bytes,
-                    token,
-                )
-            })?;
+            let upload = MediaUploadRequest {
+                draft_id,
+                upload_id: Uuid::new_v4(),
+                kind,
+                path: &path,
+                content_type: &content_type,
+                maximum_bytes: current.data.limits.max_upload_bytes,
+            };
+            let response = session
+                .request(|client, token| SubmissionMediaApi::new(client).upload(&upload, token))?;
             response
                 .data
                 .validate(draft_id)
                 .map_err(media_contract_failure)?;
-            if response.data.id != upload_id {
+            if response.data.id != upload.upload_id {
                 return Err(
                     media_contract_failure(MediaContractError::MismatchedIdentifier).into(),
                 );
             }
             let media = if wait && !response.data.is_terminal() {
-                wait_for_media(session, draft_id, upload_id, timeout_seconds)?
+                wait_for_media(session, draft_id, upload.upload_id, timeout_seconds)?
             } else {
                 response.data
             };

@@ -123,6 +123,16 @@ impl DraftMediaList {
     }
 }
 
+/// A file selected for upload to one draft, with the retry ID and advertised size limit.
+pub struct MediaUploadRequest<'a> {
+    pub draft_id: Uuid,
+    pub upload_id: Uuid,
+    pub kind: MediaKind,
+    pub path: &'a Path,
+    pub content_type: &'a str,
+    pub maximum_bytes: u64,
+}
+
 /// Media operations bound to one trusted API origin.
 ///
 /// These methods deserialize responses but do not call their validation methods. Callers
@@ -171,23 +181,21 @@ impl<'a> SubmissionMediaApi<'a> {
     ///
     /// Keep the file unchanged until this call returns. The response describes a processing
     /// job; it does not mean processing has finished.
-    #[allow(clippy::too_many_arguments)]
     pub fn upload(
         &self,
-        draft_id: Uuid,
-        kind: MediaKind,
-        path: &Path,
-        content_type: &str,
-        upload_id: Uuid,
-        maximum_bytes: u64,
+        upload: &MediaUploadRequest<'_>,
         token: &SecretBytes,
     ) -> Result<ApiResponse<DraftMedia>, TransportError> {
         let request = ApiRequest::new(
             ApiMethod::Post,
-            format!("/v1/submissions/drafts/{draft_id}/media/{}", kind.as_str()),
+            format!(
+                "/v1/submissions/drafts/{}/media/{}",
+                upload.draft_id,
+                upload.kind.as_str()
+            ),
         )
-        .with_query_param("upload_id", upload_id.hyphenated().to_string())?
-        .with_file(path, content_type, maximum_bytes)?;
+        .with_query_param("upload_id", upload.upload_id.hyphenated().to_string())?
+        .with_file(upload.path, upload.content_type, upload.maximum_bytes)?;
         self.client.send_json(request, Some(token))
     }
 
