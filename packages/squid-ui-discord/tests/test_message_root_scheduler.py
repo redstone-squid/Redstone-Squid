@@ -314,7 +314,7 @@ def test_follow_requires_the_mounts_scheduler() -> None:
 
 async def test_follow_cell_refreshes_on_commit_without_a_bus() -> None:
     class Selection(Reactive):
-        selected = state(0)
+        selected: int = state(0)
 
     selection = Selection()
     scheduler = MessageRootScheduler()

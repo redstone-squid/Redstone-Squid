@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 import anyio
 
-from squid_reactivity.topics import BusAddress, CellAddress, Topic, TopicBus, TopicBusStats, TopicName
+from squid_reactivity.topics import DependencyAddress, Topic, TopicBus, TopicBusStats
 from squid_ui.errors import SquidUiError
 from squid_ui.ext.discord.live import find, message_roots
 from squid_ui.ext.discord.messages.contracts import MessageRootSnapshot
@@ -422,13 +422,11 @@ class DevToolsRuntime:
             self.audit(operation)
 
 
-def _address_text(address: BusAddress) -> str:
-    if isinstance(address, (TopicName, Topic)):
+def _address_text(address: DependencyAddress) -> str:
+    if isinstance(address, Topic):
         return str(address)
-    if isinstance(address, CellAddress):
-        owner = type(address.owner)
-        return f"{owner.__module__}.{owner.__qualname__}.{address.name}"
-    return repr(address)
+    owner = type(address.owner)
+    return f"{owner.__module__}.{owner.__qualname__}.{address.name}"
 
 
 __all__ = [

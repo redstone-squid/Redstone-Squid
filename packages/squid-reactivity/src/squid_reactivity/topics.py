@@ -3,7 +3,7 @@
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any, Protocol, override, runtime_checkable
+from typing import Protocol, override, runtime_checkable
 from weakref import WeakValueDictionary
 
 from squid_reactivity._addresses import CellAddress
@@ -57,11 +57,8 @@ class Topic:
 type DependencyAddress = Topic | CellAddress
 """A resolved dependency that carries its notification source."""
 
-type BusAddress = TopicName | DependencyAddress
-"""An address a bus accepts, including portable names resolved by that bus."""
-
-type Subscriber = Callable[[BusAddress], None]
-type SubscriberErrorHandler = Callable[[BusAddress, Subscriber, Exception], None]
+type Subscriber = Callable[[TopicName], None]
+type SubscriberErrorHandler = Callable[[TopicName, Subscriber, Exception], None]
 
 
 def watch(*topics: Topic) -> None:
@@ -86,18 +83,16 @@ class TopicBus(Protocol):
 
     def topic(self, kind: str, key: str) -> Topic: ...
 
-    def subscribe[AddressT: BusAddress](
-        self, address: AddressT, callback: Callable[[AddressT], None]
-    ) -> Callable[[], None]: ...
+    def subscribe(self, address: TopicName, callback: Subscriber) -> Callable[[], None]: ...
 
-    def publish(self, *addresses: BusAddress) -> None: ...
+    def publish(self, *addresses: TopicName) -> None: ...
 
 
 @dataclass(frozen=True, slots=True)
 class SubscriptionStats:
     """Delivery counts for one address. Queue counts are zero on a synchronous bus."""
 
-    topic: BusAddress
+    topic: TopicName
     subscribers: int
     queued: bool = False
     in_flight: bool = False
@@ -118,12 +113,12 @@ class TopicBusStats:
 
 @dataclass(slots=True)
 class _AddressState:
-    subscriptions: dict[object, Callable[[Any], None]]
+    subscriptions: dict[object, Subscriber]
     delivered: int = 0
     failed: int = 0
 
 
-def _log_subscriber_error(address: BusAddress, callback: Subscriber, error: Exception) -> None:
+def _log_subscriber_error(address: TopicName, callback: Subscriber, error: Exception) -> None:
     logger.error(
         "topic subscriber failed for %r (%s)",
         address,
@@ -143,7 +138,7 @@ class LocalTopicBus(TopicBus):
 
     def __init__(self, *, on_subscriber_error: SubscriberErrorHandler = _log_subscriber_error) -> None:
         self._on_subscriber_error = on_subscriber_error
-        self._addresses: dict[BusAddress, _AddressState] = {}
+        self._addresses: dict[TopicName, _AddressState] = {}
         self._topics: WeakValueDictionary[TopicName, Topic] = WeakValueDictionary()
 
     @override
@@ -161,11 +156,10 @@ class LocalTopicBus(TopicBus):
         return handle
 
     @override
-    def subscribe[AddressT: BusAddress](
-        self, address: AddressT, callback: Callable[[AddressT], None]
-    ) -> Callable[[], None]:
-        if isinstance(address, Topic):
-            return address.subscribe(lambda _: callback(address))
+    def subscribe(self, address: TopicName, callback: Subscriber) -> Callable[[], None]:
+        if not isinstance(address, TopicName):
+            msg = "bus subscriptions require a TopicName"
+            raise TypeError(msg)
         state = self._addresses.setdefault(address, _AddressState({}))
         token = object()
         state.subscriptions[token] = callback
@@ -179,19 +173,18 @@ class LocalTopicBus(TopicBus):
         return unsubscribe
 
     @override
-    def publish(self, *addresses: BusAddress) -> None:
+    def publish(self, *addresses: TopicName) -> None:
         with hold():
             self._publish(addresses)
 
-    def _publish(self, addresses: tuple[BusAddress, ...]) -> None:
+    def _publish(self, addresses: tuple[TopicName, ...]) -> None:
         for address in addresses:
-            if isinstance(address, Topic):
-                address.publish()
-                continue
-            if isinstance(address, TopicName):
-                handle = self._topics.get(address)
-                if handle is not None:
-                    handle._version.advance()
+            if not isinstance(address, TopicName):
+                msg = "bus publication requires a TopicName"
+                raise TypeError(msg)
+            handle = self._topics.get(address)
+            if handle is not None:
+                handle._version.advance()
             state = self._addresses.get(address)
             if state is None:
                 continue
@@ -222,7 +215,7 @@ class LocalTopicBus(TopicBus):
             failed=sum(topic.failed for topic in topics),
         )
 
-    def _report(self, address: BusAddress, callback: Callable[[Any], None], error: Exception) -> None:
+    def _report(self, address: TopicName, callback: Subscriber, error: Exception) -> None:
         try:
             self._on_subscriber_error(address, callback, error)
         except Exception:
@@ -272,7 +265,6 @@ class DelimitedTopicCodec(TopicCodec):
 
 
 __all__ = [
-    "BusAddress",
     "CellAddress",
     "DelimitedTopicCodec",
     "DependencyAddress",

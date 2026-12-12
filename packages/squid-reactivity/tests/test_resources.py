@@ -67,7 +67,7 @@ async def test_publish_during_load_repends_the_result() -> None:
     async with anyio.create_task_group() as tasks:
         tasks.start_soon(load)
         await started.wait()
-        bus.publish(topic)
+        topic.publish()
         resume.set()
 
     assert loaded == [Ready("loaded")]

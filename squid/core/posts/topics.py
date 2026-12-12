@@ -4,7 +4,6 @@ from typing import Protocol
 
 from squid.core.posts.domain import ResourceKind
 from squid_reactivity import TopicName
-from squid_reactivity.topics import BusAddress
 
 
 def resource_topic(resource_kind: ResourceKind, resource_key: str) -> TopicName:
@@ -19,4 +18,4 @@ def resource_topic(resource_kind: ResourceKind, resource_key: str) -> TopicName:
 class TopicPublisher(Protocol):
     """Publish resource changes through either a local bus or a PostgreSQL bridge."""
 
-    def publish(self, *topics: BusAddress) -> None: ...
+    def publish(self, *topics: TopicName) -> None: ...

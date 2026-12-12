@@ -10,7 +10,7 @@ from typing import Protocol
 
 import anyio
 
-from squid_reactivity.topics import BusAddress, DelimitedTopicCodec, TopicBus, TopicCodec, TopicName
+from squid_reactivity.topics import DelimitedTopicCodec, TopicBus, TopicCodec, TopicName
 from squid_storage.backends._asyncpg import Pool
 
 logger = logging.getLogger(__name__)
@@ -114,7 +114,7 @@ class PostgresTopicBridge:
         self._ignored = 0
         self._undecodable = 0
 
-    def publish(self, *addresses: BusAddress) -> None:
+    def publish(self, *addresses: TopicName) -> None:
         """Publish locally now and queue encodable topics for best-effort remote delivery.
 
         Identical payloads coalesce while queued; a full queue drops the remote notification.
@@ -125,8 +125,7 @@ class PostgresTopicBridge:
         self.bus.publish(*addresses)
         for address in addresses:
             self._published += 1
-            # A `CellAddress` names a live object, so it has no wire form to look for.
-            payload = self._wire_payload(address, _NORMAL_DELIVERY) if isinstance(address, TopicName) else None
+            payload = self._wire_payload(address, _NORMAL_DELIVERY)
             if payload is None:
                 self._local_only += 1
                 continue

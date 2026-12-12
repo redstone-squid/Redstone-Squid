@@ -311,7 +311,7 @@ def test_watching_a_topic_installs_no_commit_precondition() -> None:
     topic = bus.topic(BUILD.kind, BUILD.key)
     with transaction() as tx, strong_read():
         topic.watch()
-        bus.publish(topic)
+        topic.publish()
         model.value = 1
     assert isinstance(tx.result, TransactionCommit)
     assert model.value == 1

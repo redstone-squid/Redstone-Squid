@@ -7,7 +7,7 @@ from typing import Any, cast, override
 import anyio
 import pytest
 
-from squid_reactivity.topics import BusAddress, CellAddress, DelimitedTopicCodec, LocalTopicBus, TopicBus, TopicName
+from squid_reactivity.topics import CellAddress, DelimitedTopicCodec, LocalTopicBus, TopicBus, TopicName
 from squid_ui import Reactive, state
 from squid_ui.ext.discord.durability import PostgresTopicBridge
 
@@ -197,27 +197,6 @@ async def test_publish_in_requires_a_running_bridge() -> None:
 
     with pytest.raises(RuntimeError, match="must be running"):
         await bridge.publish_in(cast(Any, FakeConnection(FakePostgres())), TopicName("build", "42"))
-
-
-async def test_a_cell_address_is_published_locally_only() -> None:
-    """The default codec cannot encode the live object identified by a shared-cell address."""
-    server = FakePostgres()
-    bus = LocalTopicBus()
-    seen: list[BusAddress] = []
-
-    def record(address: BusAddress) -> None:
-        seen.append(address)
-
-    workspace = Workspace()
-    address = CellAddress(workspace, "selected")
-    bus.subscribe(address, record)
-    bridge = _bridge(server, bus)
-
-    bridge.publish(address)
-
-    assert seen == [address]
-    assert server.sent == []
-    assert bridge.snapshot().local_only == 1
 
 
 async def test_an_oversized_payload_stays_local() -> None:

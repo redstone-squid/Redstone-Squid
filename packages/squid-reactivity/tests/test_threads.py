@@ -84,7 +84,7 @@ def test_independent_event_loops_keep_state_and_outcomes_isolated() -> None:
                 sequences.append(tx.result.sequence)
                 assert model.doubled == value * 2
                 assert await model.loaded.resolve() == Ready(value)
-                bus.publish(topic)
+                topic.publish()
         subscriptions.close()
         assert len(seen) == 200
         assert len(ledger.results) == 100

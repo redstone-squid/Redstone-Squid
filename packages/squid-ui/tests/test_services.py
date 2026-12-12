@@ -388,7 +388,6 @@ async def test_nearest_provider_changes_without_transferring_service_ownership()
 
 async def test_injected_service_renders_before_readiness_and_publishes_ready_state() -> None:
     async with running_host() as host:
-        bus = LocalTopicBus()
         release = asyncio.Event()
 
         class Status(Reactive):
@@ -432,7 +431,7 @@ async def test_injected_service_renders_before_readiness_and_publishes_ready_sta
         assert not panel.service.events
         with ExitStack() as subscriptions:
             for address in tree.observations:
-                subscriptions.callback(bus.subscribe(address, runtime.invalidate_address))
+                subscriptions.callback(address.subscribe(runtime.invalidate_address))
             runtime.commit(tree_render)
             release.set()
             await runtime.wait_services_ready()

@@ -115,7 +115,7 @@ async def test_a_replacement_rebaselines_its_sources_only_when_it_commits() -> N
         message = "handler failed"
         raise RuntimeError(message)
 
-    bus.publish(topic)
+    topic.publish()
     assert panel.value.pending, "the rolled-back action left the watch intact"
 
 
