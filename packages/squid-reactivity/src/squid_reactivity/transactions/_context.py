@@ -141,11 +141,8 @@ def current_causality() -> Causality | None:
 @contextmanager
 def causal_scope(cause: CausalRef, root_transaction_id: TransactionId | None) -> Generator[None]:
     """Set cause and root identifiers without opening a transaction."""
-    token = _CURRENT_CAUSALITY.set(Causality(cause, root_transaction_id))
-    try:
+    with _CURRENT_CAUSALITY.set(Causality(cause, root_transaction_id)):
         yield
-    finally:
-        _CURRENT_CAUSALITY.reset(token)
 
 
 _CONTINUATION: ContextVar[bool] = ContextVar("squid_reactivity_continuation", default=False)
@@ -159,11 +156,8 @@ tasks, so scheduling work does not accidentally permit direct writes from a call
 @contextmanager
 def continuation_callback() -> Generator[None]:
     """Mark this with block as continuation work after a transaction result."""
-    token = _CONTINUATION.set(True)
-    try:
+    with _CONTINUATION.set(True):
         yield
-    finally:
-        _CONTINUATION.reset(token)
 
 
 def in_continuation() -> bool:

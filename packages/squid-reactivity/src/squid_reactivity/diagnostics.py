@@ -302,12 +302,11 @@ def observe_events(
     to receive effective cell preconditions sampled at commit-time validation.
     """
     registration = _Observer(sink, redaction, include_validation)
-    token = _EVENT_OBSERVERS.set((*_EVENT_OBSERVERS.get(), registration))
-    try:
-        yield sink
-    finally:
-        registration.sink = None
-        _EVENT_OBSERVERS.reset(token)
+    with _EVENT_OBSERVERS.set((*_EVENT_OBSERVERS.get(), registration)):
+        try:
+            yield sink
+        finally:
+            registration.sink = None
 
 
 def copy_event_observers(base: Context) -> Context:

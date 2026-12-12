@@ -150,11 +150,8 @@ def abandon_superseded_loads(scope: Callable[[], LoadScope]) -> Generator[None]:
     Without a factory, obsolete loaders run to completion and their results are
     discarded. Loaders must be safe to repeat or abandon in either mode.
     """
-    token = _LOAD_SCOPE_FACTORY.set(scope)
-    try:
+    with _LOAD_SCOPE_FACTORY.set(scope):
         yield
-    finally:
-        _LOAD_SCOPE_FACTORY.reset(token)
 
 
 def _load_scope() -> LoadScope:

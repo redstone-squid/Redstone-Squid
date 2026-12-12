@@ -21,11 +21,8 @@ class InterleavingHarness:
     @contextmanager
     def installed(self) -> Generator[InterleavingHarness]:
         """Use this harness until the context exits, then restore the previous one."""
-        token = access._INTERLEAVER.set(self.checkpoint)
-        try:
+        with access._INTERLEAVER.set(self.checkpoint):
             yield self
-        finally:
-            access._INTERLEAVER.reset(token)
 
     def checkpoint(self, name: str) -> None:
         """Record a checkpoint and run its next queued callback, if any."""

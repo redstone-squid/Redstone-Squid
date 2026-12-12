@@ -233,16 +233,14 @@ def _run_transaction(context: TransactionContext, *, readonly: bool = False) -> 
     """Install the transaction scope and hand its success or failure to the engine."""
     current = _TransactionEngine(Transaction(context, readonly=readonly), owner_task=_current_task())
     with causal_scope(context.causal_ref(), context.root_transaction_id):
-        token = _CURRENT_TRANSACTION.set(current)
         try:
-            _checkpoint("transaction.enter_body")
-            yield current.handle
+            with _CURRENT_TRANSACTION.set(current):
+                _checkpoint("transaction.enter_body")
+                yield current.handle
         except BaseException as error:
-            _CURRENT_TRANSACTION.reset(token)
             with _runtime.hold():
                 current.rollback(error)
             raise
-        _CURRENT_TRANSACTION.reset(token)
         # Change listeners wait until subscribers and result callbacks have all run.
         with _runtime.hold():
             current.finish()
