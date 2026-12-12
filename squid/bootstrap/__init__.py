@@ -61,6 +61,7 @@ from squid.core.builds.application import (
 from squid.core.builds.application.category_edits import BUILD_CATEGORY_EDIT, BuildCategoryEdit
 from squid.core.builds.application.edits import BUILD_EDIT, BUILD_STATUS_EDIT, BuildFieldsEdit, BuildStatusEdit
 from squid.core.builds.application.locks import BuildLockService, BuildLockTracker
+from squid.core.builds.application.moderation import BuildModeration
 from squid.core.builds.application.restrictions import RestrictionDefinition
 from squid.core.builds.application.tag_service import BuildTagService
 from squid.core.builds.application.unofficial_tags import UnofficialTagMapping
@@ -960,6 +961,7 @@ def create_bot_applications(
             builds=services.builds,
             build_compatibility=services.build_compatibility,
             catalogue_stats=CatalogueStatsService(uow_factory=services.read_uow_factory),
+            build_moderation=BuildModeration(services.uow_factory, services.permissions, actor=context.effective),
             catalogue_reports=services.catalogue_reports,
             error_reports=services.error_reports,
             build_inference=services.build_inference,

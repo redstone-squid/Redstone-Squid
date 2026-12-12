@@ -1,0 +1,122 @@
+"""Private build queues and revision-checked duplicate resolution."""
+
+from dataclasses import dataclass
+from enum import StrEnum
+from typing import Protocol
+
+from squid.core.actors import Actor
+from squid.core.builds.application.ports import BuildUnitOfWork
+from squid.core.builds.domain import BuildStatus
+from squid.core.builds.errors import BuildRevisionMismatchError
+from squid.core.builds.models import Build
+from squid.core.errors import ValidationError
+from squid.core.i18n import tr
+from squid.core.permissions.application import PermissionService
+from squid.core.permissions.domain.catalogue import (
+    BUILD_SUBMISSION_EDIT,
+    BUILD_SUBMISSION_REJECT,
+    BUILD_SUBMISSION_VIEW_PENDING,
+)
+from squid.core.unit_of_work import UnitOfWorkFactory
+
+PAGE_SIZE = 4
+
+
+class Queue(StrEnum):
+    PENDING = "pending"
+    INCOMPLETE = "incomplete"
+    MEDIA = "media"
+    CONFLICT = "conflict"
+    DUPLICATE = "duplicate"
+
+
+@dataclass(frozen=True, slots=True)
+class ReviewItem:
+    build: Build
+    no_evidence: bool
+    mirror_failed: bool
+    matches: tuple[int, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class Inbox:
+    category: Queue
+    items: tuple[ReviewItem, ...]
+    total: int
+    offset: int
+
+
+class ModerationRepository(Protocol):
+    async def inbox(self, category: Queue, offset: int) -> Inbox: ...
+    async def copy_credits(self, keep: Build, duplicate: Build) -> None: ...
+
+
+class ModerationUnitOfWork(BuildUnitOfWork, Protocol):
+    @property
+    def moderation(self) -> ModerationRepository: ...
+
+
+@dataclass(frozen=True, slots=True)
+class DuplicatePair:
+    keep: Build
+    duplicate: Build
+
+    def __post_init__(self) -> None:
+        if (
+            self.keep.id == self.duplicate.id
+            or self.keep.category != self.duplicate.category
+            or self.keep.submission_status != BuildStatus.APPROVED
+            or self.duplicate.submission_status != BuildStatus.APPROVED
+        ):
+            raise ValidationError(
+                tr(t"moderation-approved-pair = Choose two different published builds in the same category.")
+            )
+
+
+class BuildModeration:
+    def __init__(
+        self, factory: UnitOfWorkFactory[ModerationUnitOfWork], permissions: PermissionService, *, actor: Actor
+    ):
+        self._factory = factory
+        self._permissions = permissions
+        self._actor = actor
+
+    async def inbox(self, category: Queue, offset: int = 0) -> Inbox:
+        async with self._factory() as uow:
+            node = BUILD_SUBMISSION_VIEW_PENDING if category == Queue.PENDING else BUILD_SUBMISSION_EDIT
+            await self._permissions.require(self._actor, node, uow=uow)
+            return await uow.moderation.inbox(category, offset)
+
+    async def preview(self, keep: int, duplicate: int) -> DuplicatePair:
+        async with self._factory() as uow:
+            await self._permissions.require(self._actor, BUILD_SUBMISSION_EDIT, BUILD_SUBMISSION_REJECT, uow=uow)
+            builds = await uow.builds.get_many((keep, duplicate))
+            if len(builds) != 2:
+                raise ValidationError(tr(t"moderation-missing = One of these builds no longer exists."))
+            return DuplicatePair(builds[0], builds[1])
+
+    async def merge(self, preview: DuplicatePair) -> None:
+        """Withdraw only the duplicate. Leave evidence, claims and historical rows on their original builds."""
+        actor = self._actor.require_account_id()
+        async with self._factory() as uow:
+            await self._permissions.require(self._actor, BUILD_SUBMISSION_EDIT, BUILD_SUBMISSION_REJECT, uow=uow)
+            locked: dict[int, Build] = {}
+            for previous in sorted((preview.keep, preview.duplicate), key=lambda b: b.id):
+                build = await uow.builds.get_for_update(previous.id)
+                if build is None or build.revision != previous.revision:
+                    raise BuildRevisionMismatchError(
+                        previous.id, expected=previous.revision, current=build.revision if build else None
+                    )
+                locked[previous.id] = build
+            pair = DuplicatePair(locked[preview.keep.id], locked[preview.duplicate.id])
+            async with uow.builds.editing(
+                actor=actor,
+                source="duplicate_resolution",
+                operation="moderation",
+                correlation_kind="duplicate",
+                correlation_id=f"{pair.duplicate.id}:{pair.keep.id}",
+                comment=f"Merged duplicate #{pair.duplicate.id} into #{pair.keep.id}",
+            ):
+                await uow.moderation.copy_credits(pair.keep, pair.duplicate)
+                await uow.builds.reject(pair.duplicate)
+            await uow.commit()

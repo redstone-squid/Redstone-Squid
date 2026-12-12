@@ -1,0 +1,154 @@
+"""Read the build review queues and copy credits without reassigning ownership."""
+
+from collections.abc import Callable
+
+from sqlalchemy import BigInteger, func, insert, or_, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+from whenever import Instant
+
+from squid.core.builds.application.moderation import PAGE_SIZE, Inbox, Queue, ReviewItem
+from squid.core.builds.domain import BuildStatus
+from squid.core.builds.domain.events import BuildEdited
+from squid.core.builds.infrastructure.repository import PostgresBuildRepository
+from squid.core.builds.models import Build, BuildCredit, BuildLink, BuildSourceMessage
+from squid.core.events.infrastructure.repository import publish_domain_event
+from squid.core.media.models import BuildImageMirror
+from squid.core.schematics.models import BuildSchematic
+
+
+class PostgresModeration:
+    def __init__(self, session: Callable[[], AsyncSession], builds: PostgresBuildRepository):
+        self._session = session
+        self._builds = builds
+
+    async def inbox(self, category: Queue, offset: int) -> Inbox:
+        session = self._session()
+        no_evidence = (
+            ~select(BuildLink.build_id).where(BuildLink.build_id == Build.id).exists()
+            & ~select(BuildSourceMessage.build_id).where(BuildSourceMessage.build_id == Build.id).exists()
+            & ~select(BuildSchematic.build_id).where(BuildSchematic.build_id == Build.id).exists()
+        )
+        failed = (
+            select(BuildImageMirror.id)
+            .where(
+                BuildImageMirror.build_id == Build.id,
+                BuildImageMirror.attempts >= 2,
+                BuildImageMirror.content.is_(None),
+                BuildImageMirror.public_url.is_(None),
+            )
+            .exists()
+        )
+        published = Build.submission_status == BuildStatus.APPROVED
+        candidates = func.jsonb_array_elements(Build.extra_info["schematic_duplicates"]).table_valued("value")
+        other = Build.__table__.alias("candidate")
+        matches = (
+            select(other.c.id)
+            .select_from(candidates)
+            .join(other, other.c.id == candidates.c.value.op("->>")("build_id").cast(BigInteger))
+            .where(
+                other.c.submission_status == BuildStatus.APPROVED,
+                other.c.id != Build.id,
+                other.c.category == Build.category,
+            )
+            .correlate(Build)
+        )
+        condition = {
+            Queue.PENDING: Build.submission_status == BuildStatus.PENDING,
+            Queue.INCOMPLETE: published
+            & or_(
+                no_evidence,
+                Build.catalogue_volume_order().is_(None),
+                Build.ai_generated.is_(True),
+                ~select(BuildCredit.id).where(BuildCredit.build_id == Build.id).exists(),
+            ),
+            Queue.CONFLICT: published
+            & ~Build.dimensions_approximate
+            & ~Build.reported_volume_approximate
+            & (Build.reported_volume != Build.width.cast(BigInteger) * Build.height * Build.depth),
+            Queue.MEDIA: published & (failed | (func.jsonb_array_length(Build.extra_info["attachment_failures"]) > 0)),
+            Queue.DUPLICATE: published & matches.exists(),
+        }[category]
+        total = await session.scalar(select(func.count()).select_from(Build).where(condition)) or 0
+        size = PAGE_SIZE
+        offset = max(0, min(offset, ((total - 1) // size) * size))
+        rows = (
+            await session.execute(
+                select(Build.id, no_evidence, failed)
+                .where(condition)
+                .order_by(Build.submission_time, Build.id)
+                .limit(size)
+                .offset(offset)
+            )
+        ).all()
+        builds = await self._builds.get_many([row[0] for row in rows])
+        facts = {key: (missing, broken) for key, missing, broken in rows}
+        status = BuildStatus.PENDING if category == Queue.PENDING else BuildStatus.APPROVED
+        related = {entry["build_id"] for build in builds for entry in build.extra_info.get("schematic_duplicates", [])}
+        live = (
+            dict(
+                (await session.execute(select(Build.id, Build.category).where(published, Build.id.in_(related)))).all()
+            )
+            if related
+            else {}
+        )
+        items = []
+        for build in builds:
+            if build.submission_status != status:
+                continue
+            matched = tuple(
+                entry["build_id"]
+                for entry in build.extra_info.get("schematic_duplicates", [])
+                if entry["build_id"] != build.id and live.get(entry["build_id"]) == build.category
+            )
+            items.append(ReviewItem(build, *facts[build.id], matched))
+        return Inbox(category, tuple(items), total, offset)
+
+    async def copy_credits(self, keep: Build, duplicate: Build) -> None:
+        """Copy the underlying ownership, including hidden and conflict states that public DTOs omit."""
+        session = self._session()
+        credits = (
+            await session.scalars(
+                select(BuildCredit)
+                .where(BuildCredit.build_id.in_((keep.id, duplicate.id)))
+                .order_by(BuildCredit.build_id, BuildCredit.position)
+                .with_for_update()
+            )
+        ).all()
+        retained = [c for c in credits if c.build_id == keep.id]
+        position = max((c.position for c in retained), default=-1) + 1
+        seen = {(c.to_credit(), c.account_source, c.account_id) for c in retained}
+        additions = []
+        for row in credits:
+            key = (row.to_credit(), row.account_source, row.account_id)
+            if row.build_id == keep.id or key in seen:
+                continue
+            seen.add(key)
+            additions.append(
+                dict(
+                    build_id=keep.id,
+                    position=position,
+                    name=row.name,
+                    kind=row.kind,
+                    username=row.username,
+                    subject=row.subject,
+                    role=row.role,
+                    display_role=row.display_role,
+                    attribution=row.attribution,
+                    source_message_id=row.source_message_id,
+                    alias_id=row.alias_id,
+                    account_id=row.account_id,
+                    account_source=row.account_source,
+                )
+            )
+            position += 1
+        if additions:
+            await session.execute(insert(BuildCredit), additions)
+            revision = (
+                await session.execute(
+                    update(Build)
+                    .where(Build.id == keep.id)
+                    .values(revision=Build.revision + 1, edited_time=Instant.now(), embedding=None)
+                    .returning(Build.revision)
+                )
+            ).scalar_one()
+            await publish_domain_event(session, BuildEdited(keep.id, revision))

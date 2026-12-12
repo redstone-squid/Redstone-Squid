@@ -20,6 +20,7 @@ from squid.core.builds.infrastructure.compatibility import PostgresVersionReport
 from squid.core.builds.infrastructure.embeddings import PostgresBuildIndex
 from squid.core.builds.infrastructure.history import BuildHistoryQueries
 from squid.core.builds.infrastructure.locks import PostgresBuildLockRepository
+from squid.core.builds.infrastructure.moderation import PostgresModeration
 from squid.core.builds.infrastructure.queries import PostgresBuildQueries
 from squid.core.builds.infrastructure.repository import PostgresBuildRepository
 from squid.core.builds.infrastructure.restrictions import PostgresRestrictionRepository
@@ -275,6 +276,10 @@ class SqlAlchemyUnitOfWork(SessionUnitOfWork):
     @cached_property
     def builds(self) -> PostgresBuildRepository:
         return PostgresBuildRepository(self._active_session, media_base_url=self._media_base_url)
+
+    @cached_property
+    def moderation(self) -> PostgresModeration:
+        return PostgresModeration(self._active_session, self.builds)
 
     @cached_property
     def version_reports(self) -> PostgresVersionReportRepository:

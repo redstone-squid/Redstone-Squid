@@ -37,6 +37,7 @@ from squid.core.builds.application import (
     BuildService,
     RestrictionService,
 )
+from squid.core.builds.application.moderation import BuildModeration
 from squid.core.builds.application.ports import BuildSchematicSummaryProvider
 from squid.core.builds.application.unofficial_tags import UnofficialTagMapping
 from squid.core.catalogue.application import CatalogueStatsService
@@ -194,6 +195,7 @@ class BotApplication:
     record_previews: RecordPreviews
     builds: BuildService
     catalogue_stats: CatalogueStatsService
+    build_moderation: BuildModeration
     catalogue_reports: CatalogueReports
     error_reports: ErrorReportService
     build_inference: BuildInferenceService
