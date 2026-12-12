@@ -11,6 +11,7 @@ from discord.ext.commands import Cog, Command, Group
 import squid_ui as sl
 import squid_ui.ext.discord as sd
 import squid_ui_widgets as sp
+from squid.bot.actors import user_install_only
 from squid.bot.ui import tr
 from squid.bot.utils.autocomplete import AUTOCOMPLETE_CHOICE_LIMIT
 from squid.core.suggestions.application import Candidate, rank
@@ -186,7 +187,7 @@ class HelpScreen(sd.Screen):
                 0,
                 sl.link(
                     tr(t"help-invite = Invite"),
-                    f"https://discordapp.com/oauth2/authorize?client_id={self._bot.user.id}&scope=bot&permissions=8",
+                    f"https://discord.com/oauth2/authorize?client_id={self._bot.user.id}",
                     key="invite",
                 ),
             )
@@ -220,6 +221,8 @@ class HelpCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
         self.bot.help_command = help_command
 
     # /help [command]
+    @discord.app_commands.allowed_installs(guilds=True, users=True)
+    @discord.app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
     @sd.command(
         description=tr(t"command-help-help = Show a grouped command directory or focused command details."),
         name=tr(t"command-help-name = help"),
@@ -232,16 +235,23 @@ class HelpCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
     )
     async def help(self, request: sd.Request[Self, BotT], command: str | None) -> HelpScreen:
         """Show a grouped command directory or focused command details."""
-        return HelpScreen(self.bot, self._all_commands(), command)
+        if user_install_only(request.interaction):
+            await request.defer("private")
+        return HelpScreen(self.bot, self._all_commands(request.interaction), command)
 
-    def _all_commands(self) -> list[AnyCommand]:
+    def _all_commands(self, interaction: discord.Interaction[BotT] | None = None) -> list[AnyCommand]:
         """Combine loaded prefix and app commands, preferring prefix entries for duplicate names.
 
         This collection does not filter hidden commands or evaluate caller permissions.
         """
-        commands_: list[AnyCommand] = list(self.bot.walk_commands())
+        personal = user_install_only(interaction)
+        commands_: list[AnyCommand] = [] if personal else list(self.bot.walk_commands())
         known = {item.qualified_name for item in commands_}
         for root in self.bot.tree.get_commands(type=discord.AppCommandType.chat_input):
+            if personal and not (root.allowed_installs and root.allowed_installs.user):
+                continue
+            if interaction is not None and interaction.guild_id is None and root.guild_only:
+                continue
             app_commands_ = (root, *root.walk_commands()) if isinstance(root, app_commands.Group) else (root,)
             for item in app_commands_:
                 if item.qualified_name not in known:
@@ -251,7 +261,7 @@ class HelpCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
 
     @help.autocomplete("command")
     async def command_autocomplete(
-        self, _interaction: discord.Interaction[BotT], needle: str
+        self, interaction: discord.Interaction[BotT], needle: str
     ) -> list[app_commands.Choice[str]]:
         """Complete public command names without evaluating caller permissions.
 
@@ -259,7 +269,7 @@ class HelpCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
         other surface can see. It still ranks through the shared matcher so `/help` orders results
         the same way every other autocomplete does.
         """
-        public = _public_commands(self._all_commands())
+        public = _public_commands(self._all_commands(interaction))
         if not needle:
             return [
                 app_commands.Choice(name=command.qualified_name, value=command.qualified_name)

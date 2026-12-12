@@ -438,7 +438,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
     # Expanded filters, a populated build with tools, and search help can each
     # need their own message. Keep all three available while browsing.
     policy = sd.ResponseSpec(
-        audience="public",
+        audience="personal",
         timeout=300,
         live_updates=True,
         session=sd.SessionSpec("build-browse"),
@@ -532,7 +532,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
         """
         subject = await request.client.actors.resolve(request)
         application = request.client.application_for(subject)
-        personal = request.audience == "personal"
+        personal = request.interaction is not None and request.audience != "public"
         baseline = await application.settings.effective_baseline(shared=not personal)
         display_baseline.set(baseline)
         grants = await Grants.load(

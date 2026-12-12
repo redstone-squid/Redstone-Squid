@@ -164,6 +164,7 @@ class RedstoneSquid(Bot):
             intents=intents,
             description=description or None,
             tree_cls=SquidCommandTree,
+            allowed_installs=discord.app_commands.AppInstallationType(guild=True, user=False),
             allowed_mentions=discord.AllowedMentions.none(),
         )
 

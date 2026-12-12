@@ -70,6 +70,29 @@ async def loaded_bot() -> AsyncIterator[commands.Bot]:
         yield bot
 
 
+async def test_only_personal_and_catalogue_commands_support_user_installation(loaded_bot: commands.Bot) -> None:
+    personal = {
+        "search",
+        "records",
+        "fastest",
+        "smallest",
+        "creator",
+        "Creator Page",
+        "account",
+        "notifications",
+        "title-baseline",
+        "help",
+    }
+    payloads = {command.name: command.to_dict(loaded_bot.tree) for command in loaded_bot.tree.get_commands()}
+    assert personal <= payloads.keys()
+    for name, payload in payloads.items():
+        if name in personal:
+            assert payload["integration_types"] == [0, 1], name
+            assert payload["contexts"] == [0, 1, 2], name
+        else:
+            assert payload["integration_types"] == [0], name
+
+
 async def test_every_extension_loads_onto_one_bot(loaded_bot: commands.Bot) -> None:
     assert set(loaded_bot.extensions) == {
         extension if isinstance(extension, str) else extension.module for extension in LOADABLE

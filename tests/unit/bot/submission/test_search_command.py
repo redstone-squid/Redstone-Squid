@@ -6,6 +6,7 @@ from types import SimpleNamespace
 from typing import Any, cast, override
 from unittest.mock import AsyncMock, patch
 
+import discord
 import pytest
 
 import squid_ui as sl
@@ -39,7 +40,7 @@ from squid.runtime import BotApplication
 from squid_i18n import source_text
 from squid_ui.ext.discord.testing import stage
 from tests.support.catalogue import catalogue_name
-from tests.support.discord import FakeClient, serve
+from tests.support.discord import FakeClient, make_command_interaction, serve
 from tests.support.services import bot_application
 from tests.support.settings import RuntimeSettingsStub
 from tests.unit.bot.catalogue.test_build_browse_state import _screen, submit_search
@@ -146,9 +147,51 @@ async def test_an_ascending_sort_needs_no_punctuation() -> None:
     assert (sort.field, sort.direction) == ("width", SortDirection.ASCENDING)
 
 
+@pytest.mark.parametrize(
+    ("guild_id", "channel", "guild_install", "private", "external_apps", "expected"),
+    [
+        (None, None, False, None, False, "private"),
+        (None, discord.ChannelType.private, False, None, False, "private"),
+        (None, discord.ChannelType.group, False, None, False, "private"),
+        (100, None, False, None, True, "private"),
+        (100, None, False, False, False, "private"),
+        (100, None, False, False, True, "public"),
+        (100, None, True, None, False, "public"),
+        (100, None, True, True, True, "private"),
+    ],
+)
+async def test_search_chooses_audience_before_loading(
+    guild_id: int | None,
+    channel: discord.ChannelType | None,
+    guild_install: bool,
+    private: bool | None,
+    external_apps: bool,
+    expected: str,
+) -> None:
+    interaction = make_command_interaction(
+        discord.Client(intents=discord.Intents.none()),
+        name="search",
+        guild_id=guild_id,
+        private_channel=channel,
+        guild_install=guild_install,
+        user_install=True,
+        permissions=discord.Permissions(send_messages=True, use_external_apps=external_apps).value,
+    )
+    request = SimpleNamespace(
+        interaction=interaction,
+        defer=AsyncMock(),
+        client=SimpleNamespace(contextual_searches=SimpleNamespace(handle_command=AsyncMock(return_value=False))),
+    )
+    with patch("squid.bot.submission.cog.open_search", new_callable=AsyncMock):
+        await unwrap(cast(Any, BuildCommands).search_records.callback)(
+            _cog(RecordingSearch()), request, query="doors", private=private
+        )
+    request.defer.assert_awaited_once_with(expected)
+
+
 @pytest.mark.parametrize("query", [None, "5x5"])
 async def test_records_defers_before_loading_a_query(query: str | None) -> None:
-    request = SimpleNamespace(defer=AsyncMock())
+    request = SimpleNamespace(defer=AsyncMock(), interaction=None)
 
     async def search(*args: object, **kwargs: object) -> object:
         request.defer.assert_awaited_once_with("public")
@@ -160,7 +203,7 @@ async def test_records_defers_before_loading_a_query(query: str | None) -> None:
     ):
         await unwrap(cast(Any, BuildCommands).records_workspace.callback)(_cog(RecordingSearch()), request, query)
     if query is None:
-        request.defer.assert_not_awaited()
+        request.defer.assert_awaited_once_with("public")
         browse.assert_awaited_once_with(request, initial_records=True)
     else:
         queried.assert_awaited_once_with(request, query=query, records=True)

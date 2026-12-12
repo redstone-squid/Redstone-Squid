@@ -10,6 +10,7 @@ from discord.ext.commands import Context, when_mentioned
 
 import squid_ui as sl
 import squid_ui.ext.discord as sd
+from squid.bot.actors import user_install_only
 from squid.bot.catalogue.browse import BuildBrowseScreen, BuildCreatorsScreen
 from squid.bot.catalogue.build_feedback import BuildReportScreen, BuildVersionsScreen
 from squid.bot.catalogue.report_inbox import ReportInboxScreen
@@ -76,6 +77,8 @@ class BuildCommands[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
         """Review corrections inferred from the selected build-log message."""
         return await self.intake.recalculate(request, message)
 
+    @discord.app_commands.allowed_installs(guilds=True, users=True)
+    @discord.app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
     @sd.command(
         name=SEARCH_COMMAND_NAME,
         description=tr(t"command-search-help = Search builds, records, and tags"),
@@ -127,7 +130,7 @@ class BuildCommands[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
         scope: SearchTarget | None = None,
         sort: str | None = None,
         mode: SearchModeChoice = SearchModeChoice.keyword,
-        private: bool = False,
+        private: bool | None = None,
         *,
         query: str,
     ) -> BuildBrowseScreen | SearchScreen | None:
@@ -138,6 +141,18 @@ class BuildCommands[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
             and await request.client.contextual_searches.handle_command(request, query, scoped=scope is not None)
         ):
             return None
+        interaction = request.interaction
+        if interaction is not None and user_install_only(interaction):
+            # External apps can only share when both the user and channel allow it.
+            private = private is not False
+            if interaction.guild_id is not None:
+                permissions = interaction.permissions
+                can_send = (
+                    permissions.send_messages_in_threads
+                    if isinstance(interaction.channel, discord.Thread)
+                    else permissions.send_messages
+                )
+                private = private or not (permissions.use_external_apps and can_send)
         await request.defer("private" if private else "public")
         return await open_search(
             request,
@@ -181,6 +196,8 @@ class BuildCommands[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
             return await BuildBrowseScreen.open_index(request)
         return await BuildBrowseScreen.open_detail(request, build_id=build_id)
 
+    @discord.app_commands.allowed_installs(guilds=True, users=True)
+    @discord.app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
     @sd.command(
         name=tr(t"command-records-name = records"),
         description=tr(t"command-records-browse-help = Browse records and the builds that hold them"),
@@ -196,15 +213,16 @@ class BuildCommands[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
     )
     async def records_workspace(self, request: sd.Request[Self, BotT], query: str | None = None) -> BuildBrowseScreen:
         """Open the shared catalogue on the records tab."""
+        await request.defer("private" if user_install_only(request.interaction) else "public")
         if query is not None:
-            await request.defer("public")
             return await BuildBrowseScreen.create_search(request, query=query, records=True)
         return await BuildBrowseScreen.create(request, initial_records=True)
 
+    @discord.app_commands.allowed_installs(guilds=True, users=True)
+    @discord.app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
     @sd.command(
         name=tr(t"command-fastest-name = fastest"),
         description=tr(t"command-fastest-help = Browse fastest records and the builds that hold them"),
-        defer="public",
         options={
             "query": sd.Option(
                 name=tr(t"command-records-query-name = query"),
@@ -214,12 +232,14 @@ class BuildCommands[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
         },
     )
     async def fastest_records(self, request: sd.Request[Self, BotT], query: str = "") -> BuildBrowseScreen:
+        await request.defer("private" if user_install_only(request.interaction) else "public")
         return await BuildBrowseScreen.create_search(request, query=f"fastest {query}".rstrip(), records=True)
 
+    @discord.app_commands.allowed_installs(guilds=True, users=True)
+    @discord.app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
     @sd.command(
         name=tr(t"command-smallest-name = smallest"),
         description=tr(t"command-smallest-help = Browse smallest records and the builds that hold them"),
-        defer="public",
         options={
             "query": sd.Option(
                 name=tr(t"command-records-query-name = query"),
@@ -229,6 +249,7 @@ class BuildCommands[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
         },
     )
     async def smallest_records(self, request: sd.Request[Self, BotT], query: str = "") -> BuildBrowseScreen:
+        await request.defer("private" if user_install_only(request.interaction) else "public")
         return await BuildBrowseScreen.create_search(request, query=f"smallest {query}".rstrip(), records=True)
 
     @sd.Cog.listener("on_command_error")
@@ -246,7 +267,7 @@ class BuildCommands[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
         assert trimmed_content != "", "Trimmed content should not be empty."
         request = await self.ui.request(ctx)
         await request.defer("public")
-        await request.respond(await open_search(request, query=trimmed_content))
+        await request.respond(await open_search(request, query=trimmed_content), audience="public")
 
     @build_group.command(
         name=tr(t"command-build-submit-name = submit"),

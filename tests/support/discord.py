@@ -145,6 +145,8 @@ def make_command_interaction(
     guild_id: int | None = None,
     user_install: bool = False,
     guild_install: bool = True,
+    private_channel: discord.ChannelType | None = None,
+    permissions: int = 0,
     channel_id: int = 20,
     user_id: int = 987654321098765432,
 ) -> discord.Interaction[discord.Client]:
@@ -173,9 +175,19 @@ def make_command_interaction(
     }
     if guild_id is None:
         payload["user"] = user
+        payload["context"] = 1 if private_channel is None else 2
+        if private_channel is not None:
+            payload["channel"]["type"] = private_channel.value
     else:
         payload["guild_id"] = str(guild_id)
-        payload["member"] = {"user": user, "roles": [], "joined_at": "2026-01-01T00:00:00Z", "flags": 0}
+        payload["context"] = 0
+        payload["member"] = {
+            "permissions": str(permissions),
+            "user": user,
+            "roles": [],
+            "joined_at": "2026-01-01T00:00:00Z",
+            "flags": 0,
+        }
     return discord.Interaction(data=cast(Any, payload), state=state)
 
 

@@ -50,6 +50,8 @@ class NotificationCog(sd.Cog["squid.bot.app.RedstoneSquid"]):
         if self._delivery_task is not None:
             await self.bot.background_tasks.cancel(self._delivery_task)
 
+    @discord.app_commands.allowed_installs(guilds=True, users=True)
+    @discord.app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
     @sd.command(
         name=to_locale_str(tr(t"command-notifications-name = notifications")),
         description=to_locale_str(

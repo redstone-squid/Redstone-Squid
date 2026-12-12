@@ -8,7 +8,11 @@ in your Discord server if you want to contribute to that server's catalogue.
 Create a bot in the [Discord Developer Portal](https://discord.com/developers/applications).
 Enable the **Server Members Intent** and **Message Content Intent** on its **Bot**
 page. Install it in your Discord server with the `bot` and `applications.commands`
-scopes.
+scopes. Under **Installation**, keep **Guild Install** enabled and enable
+**User Install** with only the `applications.commands` scope. Choose the Discord
+Provided Link and configure the guild scopes above as the default guild install.
+After startup, [sync global commands](../operator-commands.md) with the owner
+command `s`. A guild sync alone cannot publish user commands.
 
 You need Git and Docker with the Compose plugin. Clone the repository and copy
 its configuration template.

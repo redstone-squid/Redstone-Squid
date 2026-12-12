@@ -20,6 +20,7 @@ from squid_ui.ext.discord.testing import ContextHarness, InteractionHarness
 from squid_ui.planning.composition import CertificateScope
 from squid_ui.planning.pagination.navigation import default_nav
 from squid_ui.testing import labels, texts, walk
+from tests.support.discord import make_command_interaction
 
 
 @app_commands.command()
@@ -57,7 +58,7 @@ def test_help_screen_uses_a_browser_for_the_command_directory() -> None:
     assert screen._browser is not None
     assert "Close" not in labels(nodes)
     links = {node.key: node.url for node in walk(nodes) if isinstance(node, sl.semantic.Link)}
-    assert links["invite"].startswith("https://discordapp.com/oauth2/authorize?client_id=42")
+    assert links["invite"] == "https://discord.com/oauth2/authorize?client_id=42"
     assert links["form"] == SUBMISSION_FORM_URL
     assert links["regulations"] == REGULATIONS_URL
 
@@ -235,6 +236,17 @@ async def test_slash_help_uses_discoverability_instead_of_execution_permissions(
             assert "/settings" in texts(screen.render())
         else:
             assert any("No command named" in text for text in texts(screen.render()))
+
+
+async def test_personal_help_and_completion_only_list_user_commands() -> None:
+    async with discovery_runtime() as runtime:
+        cog = cast(HelpCog, runtime.client.get_cog("HelpCog"))
+        interaction = make_command_interaction(
+            runtime.client, name="help", user_install=True, guild_install=False, guild_id=100
+        )
+        assert [item.name for item in cog._all_commands(interaction)] == ["help"]
+        choices = await cast(Any, cog.command_autocomplete)(interaction, "")
+        assert [choice.value for choice in choices] == ["help"]
 
 
 @pytest.mark.parametrize("needle", ["", "s", "dev", "ui", "internal", "repair", "build"])

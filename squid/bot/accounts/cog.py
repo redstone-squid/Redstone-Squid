@@ -10,6 +10,7 @@ import squid_ui as sl
 import squid_ui.ext.discord as sd
 from squid.bot.accounts.creator_page import CreatorPage
 from squid.bot.accounts.workspace import AccountWorkspace
+from squid.bot.actors import user_install_only
 from squid.bot.catalogue.browse import BuildBrowseScreen
 from squid.bot.routes import ScreenUnavailable
 from squid.bot.ui import text_node
@@ -32,6 +33,8 @@ class VerifyCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT], name="verify"):
     def __init__(self, bot: BotT):
         super().__init__(bot)
 
+    @discord.app_commands.allowed_installs(guilds=True, users=True)
+    @discord.app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
     @sd.command(
         name=tr(t"command-title-baseline = title-baseline"),
         description=tr(t"command-title-baseline-help = Choose the restriction implied by catalogue titles"),
@@ -67,6 +70,8 @@ class VerifyCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT], name="verify"):
             audience="personal",
         )
 
+    @discord.app_commands.allowed_installs(guilds=True, users=True)
+    @discord.app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
     @sd.command(
         name=tr(t"command-account-name = account"),
         description=tr(t"command-account-help = Manage your account, credits, and notifications"),
@@ -75,6 +80,8 @@ class VerifyCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT], name="verify"):
         """Open your account workspace."""
         return await AccountWorkspace.open_account(request)
 
+    @discord.app_commands.allowed_installs(guilds=True, users=True)
+    @discord.app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
     @sd.command(
         name=tr(t"command-creator-name = creator"),
         description=tr(t"command-creator-help = Show a creator's public page"),
@@ -91,6 +98,7 @@ class VerifyCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT], name="verify"):
 
         Accepts a suggestion's public ID, a credited name, or a pasted Discord mention or user ID.
         """
+        audience: sd.Audience = "personal" if user_install_only(request.interaction) else "public"
         name = name.strip()
         try:
             public_id = UUID(name)
@@ -98,20 +106,21 @@ class VerifyCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT], name="verify"):
             pass
         else:
             fallback = tr(t"creator-page-fallback-name = Creator")
-            return await self._public_page(request, public_id, fallback, audience="public")
+            return await self._public_page(request, public_id, fallback, audience=audience)
         if (match := DISCORD_USER.fullmatch(name)) is not None:
             user_id = int(match["id"])
             member = request.guild.get_member(user_id) if request.guild is not None else None
             label = member.display_name if member is not None else name
-            return await self._discord_page(request, user_id, label, audience="public")
+            return await self._discord_page(request, user_id, label, audience=audience)
         alias = await self.bot.current_application().accounts.get_creator_alias(name)
         if alias is None:
             return _personal(_missing_creator_page(name))
         query = f"creator:{render_value(alias.name, quoted=True)}"
-        return await request.respond(
-            await BuildBrowseScreen.create_search(request, query=query, typed=False), audience="public"
-        )
+        await request.defer("private" if audience == "personal" else "public")
+        return await BuildBrowseScreen.create_search(request, query=query, typed=False)
 
+    @discord.app_commands.allowed_installs(guilds=True, users=True)
+    @discord.app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
     @sd.context_menu(
         name=to_locale_str(tr(t"command-creator-page-context = Creator Page")),
         type=discord.AppCommandType.user,
