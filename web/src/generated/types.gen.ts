@@ -16209,7 +16209,7 @@ export type SearchExportData = {
         opening_time_max?: number | null;
         format?: ExportFormat;
         /**
-         * Read a query the grammar rejects as plain words instead of failing.
+         * Read a q the grammar rejects as plain words instead of failing.
          */
         lenient?: boolean;
     };
@@ -16385,7 +16385,7 @@ export type SearchExecuteData = {
          */
         counts?: boolean;
         /**
-         * Read a query the grammar rejects as plain words instead of failing.
+         * Read a q the grammar rejects as plain words instead of failing.
          */
         lenient?: boolean;
     };

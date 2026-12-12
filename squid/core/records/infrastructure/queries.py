@@ -405,7 +405,7 @@ class PostgresRecordQueries:
 
     async def _search_match(self, query: str) -> ColumnElement[bool]:
         keys = await PostgresSearchBackend(self._active_session).matching_keys(
-            SearchRequest(query, scope=SearchScope.RECORDS)
+            SearchRequest(query, scope=SearchScope.RECORDS, lenient=True)
         )
         key = func.concat(
             "record:", TimelineCurrent.title_id, func.coalesce(literal("@") + sql_cast(Version.id, String), "")

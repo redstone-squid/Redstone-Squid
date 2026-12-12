@@ -199,6 +199,7 @@ class PostgresBuildQueries:
                 filters.query,
                 scope=SearchScope.BUILDS,
                 visible_statuses=frozenset(status.name.lower() for status in statuses),
+                lenient=filters.lenient_query,
             )
             keys = await PostgresSearchBackend(self._active_session).matching_keys(request)
             statement = statement.where(Build.id.cast(String).in_(keys))
@@ -607,7 +608,7 @@ class PostgresBuildQueries:
             select(Build.id),
             statuses=statuses,
             submitter_account_id=submitter_account_id,
-            filters=BuildListFilters(query=filters.query),
+            filters=BuildListFilters(query=filters.query, lenient_query=filters.lenient_query),
         )
         filters = replace(await self._with_door_families(filters), query="")
 

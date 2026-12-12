@@ -285,6 +285,7 @@ def build_filters(
         account_match=account_match,
         creator_match=creator_match,
         query=q.strip(),
+        lenient_query=True,
         edition=edition,
         door_orientations=tuple(dict.fromkeys(door_orientation or ())),
         extender_directions=tuple(dict.fromkeys(extender_direction or ())),
@@ -693,7 +694,7 @@ async def list_builds(
     keeps only doors. account_id and creator_name_id select builds with a
     matching credit in any role; together, both must match the same credit. unattributed keeps only
     credits under creator_name_id that no public profile owns. With submitted_by=me the caller sees their own builds in every status;
-    other unpublished listings require build.submission.view_pending permission. The q parameter accepts the build search query language.
+    other unpublished listings require build.submission.view_pending permission. The q parameter accepts the build search query language and reads text it rejects as plain words.
     """
     statuses, submitter_id, filters = await build_listing(
         permissions,

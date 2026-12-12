@@ -190,6 +190,8 @@ class BuildListFilters:
     """ANY and ALL accept stronger tiers of a chosen restriction. EXACT with no slugs keeps unrestricted builds."""
     measurements: MeasurementBounds = ()
     query: str = ""
+    lenient_query: bool = False
+    """Read a `query` the search grammar rejects as plain words instead of failing."""
 
 
 EMPTY_BUILD_FILTERS = BuildListFilters()

@@ -14,7 +14,7 @@ from squid.api.dependencies import Application, BuildQueries, CurrentCaller, Sea
 from squid.api.errors import responses
 from squid.api.exports import FormatParam, export_contract, export_response
 from squid.api.pagination import ListResponse, OffsetParam, PageAnchor, PageSizeParam
-from squid.api.v1.catalogue_parameters import BlockBound, TickBound
+from squid.api.v1.catalogue_parameters import BlockBound, LenientParam, TickBound
 from squid.api.v1.schemas.search import (
     BuildSearchResult,
     MetadataSearchEntry,
@@ -45,10 +45,6 @@ logger = logging.getLogger(__name__)
 # also applies when the query itself asks for another status.
 PUBLIC_SEARCH_STATUSES = frozenset({"approved"})
 
-
-LenientParam = Annotated[
-    bool, QueryParameter(description="Read a query the grammar rejects as plain words instead of failing.")
-]
 
 SearchSortParam = Annotated[
     str | None,
