@@ -289,15 +289,11 @@ class BrowseSession[ItemT](Reactive):
                 return
         elif movement == "seek" and (not self.source.capabilities.jumpable or position is None):
             return
-        self._start(
-            _Request(
-                self.source,
-                current,
-                movement,
-                position,
-                (current.anchor or self._anchor()) if current is not None and movement == "refresh" else None,
-            )
-        )
+        target = None
+        if current is not None and movement == "refresh":
+            target = current.anchor if self.displayed.sequence <= current.sequence else None
+            target = target or self._anchor()
+        self._start(_Request(self.source, current, movement, position, target))
 
     def retry(self, *, revision: int) -> None:
         if revision == self.revision and not self.busy and self._request is not None:
@@ -314,7 +310,7 @@ class BrowseSession[ItemT](Reactive):
             self._request = None
 
     def _start(self, request: _Request[ItemT]) -> None:
-        if self.busy and self._request == request:
+        if self.busy and self._request == request and request.movement != "reveal":
             return
         with transaction() as tx:
             read = PreparedRead(lambda: self._resolve(request)) if request.source.capabilities.prefetch else None
@@ -322,10 +318,16 @@ class BrowseSession[ItemT](Reactive):
             async def resolve(_progress: ProgressReporter[None]) -> None:
                 candidate = await read() if read is not None else await self._resolve(request)
                 with execution.start_transaction("browse.accept"):
-                    if self.operation is execution:
-                        if request.size is not None:
-                            self._page_size = request.size
-                        self._publish(candidate)
+                    if self.operation is not execution:
+                        return
+                    # An event may have revealed a local row while the locator was running.
+                    if self.displayed.sequence > request.sequence:
+                        self.operation = None
+                        self._request = None
+                        return
+                    if request.size is not None:
+                        self._page_size = request.size
+                    self._publish(candidate)
 
             execution = OperationDefinition(resolve, name="browse.move", initial=None).start(
                 caused_by=tx.context, preparation=read

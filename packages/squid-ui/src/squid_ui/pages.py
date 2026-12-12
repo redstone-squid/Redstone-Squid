@@ -203,10 +203,13 @@ class ReadingPosition(Reactive):
     parts: int = state(1)
     first: int = state(0)
 
-    def deliver(self, part: int, parts: int, first: int) -> None:
-        if (self.part, self.parts, self.first) != (part, parts, first):
+    sequence: int = state(0)
+
+    def deliver(self, part: int, parts: int, first: int, sequence: int) -> None:
+        sequence = max(sequence, self.sequence)
+        if (self.part, self.parts, self.first, self.sequence) != (part, parts, first, sequence):
             with transaction():
-                self.part, self.parts, self.first = part, parts, first
+                self.part, self.parts, self.first, self.sequence = part, parts, first, sequence
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

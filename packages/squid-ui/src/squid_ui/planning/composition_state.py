@@ -229,7 +229,11 @@ class RetainedComposition[BodyT: scene.Body = Any, RenderTargetT = Any, AdapterT
             if isinstance(cursor.owner, Continuation):
                 cuts = allocation.regions[identity].cuts
                 first = cuts[position.page - 1] if position.page else 0
-                updates.append(PartDelivered(cursor.owner.displayed, position.page, len(cuts), first))
+                sequence = max(
+                    (result.request.sequence for result in reveals.resolutions if identity in result.coordinates),
+                    default=0,
+                )
+                updates.append(PartDelivered(cursor.owner.displayed, position.page, len(cuts), first, sequence))
         active = coordinator.updates[-1]
         assert isinstance(active, ActivePagers)
         retained.update(self._hidden_cursors(request.presentation))

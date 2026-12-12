@@ -504,3 +504,23 @@ async def test_custom_seek_accepts_the_same_page_number_as_the_navigator() -> No
         assert browser.session.operation is not None
         await browser.session.operation
         assert browser.session.page == 2
+
+
+async def test_delivered_event_supersedes_a_pending_remote_reveal() -> None:
+    browser = sp.Browser(
+        tuple(map(str, range(60))), identity=str, label=str, detail=str, pagination=sl.pages.numbered(size=30)
+    )
+    async with stage(browser) as ui:
+        session = browser.session
+        session.reveal("59")
+        pending = session.operation
+        assert pending is not None
+        scope = ui.root.runtime.placements.for_key("browser.open")
+        assert scope is not None
+        ui.root.presentation.request_reveal(scope, sl.element_ref(sl.semantic.ListItem, "29"))
+        commit_render(ui.root)
+        assert session.displayed.part == 1
+        await pending
+        assert session.operation is None
+        assert session.page == 1
+        assert session.displayed.part == 1
