@@ -76,12 +76,6 @@ async def mounted(
     return message_root, message
 
 
-# --- The bridge -----------------------------------------------------------------------
-
-
-# --- Refreshing -----------------------------------------------------------------------
-
-
 async def test_one_publish_refreshes_a_watching_message_root_exactly_once() -> None:
     bus = LocalTopicBus()
     scheduler = MessageRootScheduler(bus)
@@ -127,12 +121,6 @@ async def test_an_unrelated_publish_does_not_reload() -> None:
     assert loads() == 1
 
 
-# --- Publication before the first subscription -----------------------------------------
-
-
-# --- Reconciliation, mirroring the shared-cell cases ----------------------------------
-
-
 async def test_a_dropped_conditional_watch_stops_refreshing_once_delivered() -> None:
     bus = LocalTopicBus()
     scheduler = MessageRootScheduler(bus)
@@ -150,9 +138,3 @@ async def test_a_dropped_conditional_watch_stops_refreshing_once_delivered() -> 
         bus.topic(OTHER.kind, OTHER.key),
     )
     assert {snapshot.topic for snapshot in bus.snapshot().topics} == {OTHER}
-
-
-# --- The cell itself ------------------------------------------------------------------
-
-
-# --- Against the resource's own machinery ---------------------------------------------

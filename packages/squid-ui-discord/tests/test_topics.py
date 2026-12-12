@@ -168,6 +168,3 @@ async def test_a_malformed_payload_is_counted_rather_than_published() -> None:
 
     assert bridge.snapshot().undecodable == 1
     assert bus.snapshot().queued == 0
-
-
-# --- Addresses ----------------------------------------------------------------------------
