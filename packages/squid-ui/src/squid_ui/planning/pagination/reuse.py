@@ -6,7 +6,7 @@ ignored along with Action.on_trigger. Current action handlers must be rebound
 when presenting a reused allocation. Unknown extensions prevent reuse until they supply an explicit contract.
 """
 
-from dataclasses import replace
+from dataclasses import fields, replace
 from typing import Any
 
 from squid_ui.authoring import adaptations
@@ -81,9 +81,12 @@ class _AllocationComparison:
                     and self.same_children(left.footer, right.footer)
                 )
             case sem.Container(), sem.Container():
-                return replace(left, children=()) == replace(right, children=()) and self.same_children(
-                    left.children, right.children
-                )
+                # Some containers require children. Compare their metadata without constructing an empty one.
+                return all(
+                    getattr(left, item.name) == getattr(right, item.name)
+                    for item in fields(left)
+                    if item.compare and item.name != "children"
+                ) and self.same_children(left.children, right.children)
             case adaptations.Wrapper(), adaptations.Wrapper():
                 return replace(left, node=sem.Group(())) == replace(right, node=sem.Group(())) and self.same_node(
                     left.node, right.node

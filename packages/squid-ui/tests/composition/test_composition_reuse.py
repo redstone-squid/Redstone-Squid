@@ -1,6 +1,6 @@
 """Structural hints never retain handlers or stand in for current certification."""
 
-from dataclasses import replace
+from dataclasses import dataclass, replace
 
 import pytest
 
@@ -17,6 +17,7 @@ from squid_ui.planning.composition import CertificateScope
 from squid_ui.planning.identity import stable_fingerprint
 from squid_ui.planning.pagination.materialized import TurnPage
 from squid_ui.planning.pagination.navigation import default_nav
+from squid_ui.planning.pagination.reuse import same_allocation_document
 from squid_ui.planning.result import PlanReuse
 from squid_ui.planning.target import AdapterProfile
 from squid_ui.presentation_state import PresentationState
@@ -30,6 +31,20 @@ OPTIONS = CompositionOptions(automatic=True, partitions={REGION: (2, 4)})
 
 def content() -> sl.semantic.Paginated:
     return sl.paginated(*(sl.paragraph(key, key=key) for key in "abcd"), key="r", title="R")
+
+
+def test_allocation_comparison_preserves_container_invariants() -> None:
+    @dataclass(frozen=True)
+    class Nonempty(sl.semantic.Group):
+        def __post_init__(self) -> None:
+            if not self.children:
+                raise ValueError("expected children")
+
+    first = Nonempty((sl.paragraph("first"),), key="items")
+    original = sl.Document((first,))
+    assert same_allocation_document(original, sl.Document((replace(first),)))
+    assert not same_allocation_document(original, sl.Document((replace(first, key="other"),)))
+    assert not same_allocation_document(original, sl.Document((replace(first, children=(sl.paragraph("second"),)),)))
 
 
 def test_partition_store_is_bounded_and_immutable() -> None:
