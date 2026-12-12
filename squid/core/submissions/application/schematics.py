@@ -7,6 +7,7 @@ persisted analysis and the original content-addressed file.
 
 import hashlib
 import logging
+from dataclasses import dataclass
 from typing import Protocol
 from uuid import UUID, uuid4
 
@@ -16,7 +17,7 @@ from squid.core.actors import Actor, WorkerActor
 from squid.core.artifacts import ArtifactStore
 from squid.core.errors import DataIntegrityError, InvalidStateError, NotFoundError, ValidationError
 from squid.core.schematics.application import IngestedSchematic, IngestRequest
-from squid.core.schematics.domain.models import SCHEMATIC_FILE_SCHEMA_MAX_BYTES, SchematicAnalysis
+from squid.core.schematics.domain.models import SCHEMATIC_FILE_SCHEMA_MAX_BYTES, SchematicAnalysis, SchematicMetrics
 from squid.core.schematics.errors import InvalidSchematicError, SchematicTooLargeError, SchematicWorkerCrashedError
 from squid.core.submissions.application.artifact_readiness import DraftSchematicSnapshot
 from squid.core.submissions.application.drafts import (
@@ -30,9 +31,46 @@ from squid.core.submissions.application.schematic_inference import (
     SchematicSubmissionSuggestions,
 )
 from squid.core.submissions.domain.schematics import DraftSchematic, DraftSchematicState
+from squid.core.tags.official import OFFICIAL_TAGS
 from squid.core.unit_of_work import UnitOfWorkFactory
 
 logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True, slots=True)
+class DraftEvidence:
+    measurements: SchematicMetrics | None
+    matching_builds: tuple[int, ...]
+    conflicts: tuple[tuple[str, str], ...]
+
+    @classmethod
+    def assess(
+        cls, draft: StoredDraft, measurements: SchematicMetrics | None, matches: tuple[int, ...]
+    ) -> DraftEvidence:
+        """Flag contradictory claims without treating the whole capture as the mechanism."""
+        answers = draft.snapshot.answers
+        restrictions = answers.get("restrictions")
+        keys = {key for key in restrictions if isinstance(key, str)} if isinstance(restrictions, list) else set()
+        conflicts: list[tuple[str, str]] = []
+        for property_name in ("directional", "locational"):
+            negative = OFFICIAL_TAGS.get(f"not_{property_name}")
+            if negative and negative.key in keys:
+                conflicts.extend(
+                    (negative.name, tag.name)
+                    for key in (property_name, f"{property_name}_with_fixes")
+                    if key in keys and (tag := OFFICIAL_TAGS.get(key))
+                )
+        if measurements:
+            blocks = dict(measurements.blocks_by_name() or ())
+            for restriction, block in (
+                ("no_observers", "observer"),
+                ("no_honey_blocks", "honey_block"),
+                ("no_slime_blocks", "slime_block"),
+                ("no_note_blocks", "note_block"),
+            ):
+                if restriction in keys and blocks.get(f"minecraft:{block}") and (tag := OFFICIAL_TAGS.get(restriction)):
+                    conflicts.append((tag.name, f"minecraft:{block}"))
+        return cls(measurements, matches, tuple(conflicts))
 
 
 class DraftSchematicIngestor(Protocol):
@@ -45,6 +83,8 @@ class DraftSchematicRepository(Protocol):
     async def read_for_draft(self, draft_id: UUID) -> DraftSchematicSnapshot: ...
 
     async def analysis_for_draft(self, draft_id: UUID, upload_id: UUID) -> SchematicAnalysis | None: ...
+
+    async def public_matches(self, analysis: SchematicAnalysis, *, exclude: int | None) -> tuple[int, ...]: ...
 
     async def pending(self, *, limit: int) -> tuple[DraftSchematic, ...]: ...
 
@@ -165,6 +205,18 @@ class DraftSchematicService:
         async with self._uow_factory() as uow:
             await self._drafts.get_accessible_in(uow, draft_id, actor)
             return await uow.draft_schematics.list(draft_id)
+
+    async def evidence(self, draft_id: UUID) -> DraftEvidence:
+        """Check the selected schematic against the draft and public catalogue."""
+        async with self._uow_factory() as uow:
+            draft = await self._drafts.get_accessible_in(uow, draft_id, self._actor)
+            files = [source for source in await uow.draft_schematics.list(draft_id) if not source.discarded]
+            primary = next((source for source in files if source.primary or len(files) == 1), None)
+            if primary and (analysis := await uow.draft_schematics.analysis_for_draft(draft_id, primary.id)):
+                exclude = draft.edit_source.build_id if draft.edit_source else None
+                matches = await uow.draft_schematics.public_matches(analysis, exclude=exclude)
+                return DraftEvidence.assess(draft, analysis.metrics, matches)
+            return DraftEvidence.assess(draft, None, ())
 
     async def suggestions(
         self, draft_id: UUID, upload_id: UUID, *, empty_only: bool = False

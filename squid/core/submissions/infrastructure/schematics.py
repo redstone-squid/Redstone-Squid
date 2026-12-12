@@ -3,17 +3,20 @@
 from collections.abc import Callable
 from uuid import UUID
 
-from sqlalchemy import exists, func, select, update
+from sqlalchemy import and_, exists, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql.elements import ColumnElement
 from whenever import Instant
 
+from squid.core.builds.domain import BuildStatus
+from squid.core.builds.models import Build
 from squid.core.errors import ConflictError, DataIntegrityError, NotFoundError, ValidationError
 from squid.core.media.infrastructure.references import draft_keeps_file
 from squid.core.persistence.advisory_locks import AdvisoryLockNamespace, lock_uuid
 from squid.core.schematics.application import IngestedSchematic
 from squid.core.schematics.domain.models import SchematicAnalysis
 from squid.core.schematics.infrastructure.wire import decode_analysis, encode_analysis
+from squid.core.schematics.models import BuildSchematic
 from squid.core.submissions.application.artifact_readiness import DraftSchematicSnapshot
 from squid.core.submissions.application.drafts import StoredDraft
 from squid.core.submissions.domain import DraftStatus
@@ -128,6 +131,30 @@ class PostgresDraftSchematics:
             )
         )
         return decode_analysis(payload) if payload is not None else None
+
+    async def public_matches(self, analysis: SchematicAnalysis, *, exclude: int | None) -> tuple[int, ...]:
+        """Only expose matches a submitter could verify by downloading the public file."""
+        query = (
+            select(BuildSchematic.build_id)
+            .join(Build, Build.id == BuildSchematic.build_id)
+            .where(
+                Build.submission_status == BuildStatus.APPROVED,
+                BuildSchematic.visibility == "public_download",
+                BuildSchematic.withdrawn_at.is_(None),
+                BuildSchematic.build_id != exclude,
+                or_(
+                    BuildSchematic.file_sha256 == analysis.metrics.sha256,
+                    and_(
+                        BuildSchematic.analyzer_version == analysis.analyzer_version,
+                        BuildSchematic.fingerprint_structural == analysis.fingerprints.structural,
+                    ),
+                ),
+            )
+            .distinct()
+            .order_by(BuildSchematic.build_id)
+            .limit(5)
+        )
+        return tuple(await self._active_session().scalars(query))
 
     async def select_primary(self, draft: StoredDraft, upload_id: UUID) -> None:
         session = self._active_session()

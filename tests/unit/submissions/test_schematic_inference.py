@@ -14,7 +14,7 @@ from squid.core.schematics.domain.doors.detection import detect_cycle
 from squid.core.schematics.infrastructure import wire
 from squid.core.submissions.application.forms import FormOptionSet, SubmissionFormService
 from squid.core.submissions.application.schematic_inference import SchematicSubmissionInference
-from squid.core.submissions.application.schematics import DraftSchematicService
+from squid.core.submissions.application.schematics import DraftEvidence, DraftSchematicService
 from squid.core.submissions.domain.schematics import DraftSchematic, DraftSchematicState
 from squid.core.submissions.errors import DraftAccessDeniedError
 from tests.unit.schematics.fakes import make_analysis
@@ -173,3 +173,19 @@ async def test_inference_reports_shared_dimensions_with_ambiguous_block_placemen
     detected = {d.field_id: d.value for d in result.detections if d.status == "detected"}
     assert detected == {"door_orientation": "door", "opening_width": 1, "opening_height": 1}
     assert any(d.field_id == "opening_depth" and d.status == "ambiguous" for d in result.detections)
+
+
+def test_draft_evidence_checks_the_capture_and_independence_claims() -> None:
+    draft = stored_draft()
+    snapshot = replace(
+        draft.snapshot, answers={"restrictions": ["not_directional", "directional_with_fixes", "no_observers"]}
+    )
+    draft = replace(draft, snapshot=snapshot)
+    metrics = replace(make_analysis().metrics, block_counts={"minecraft:observer[facing=up]": 1})
+    evidence = DraftEvidence.assess(draft, metrics, (42,))
+    assert evidence.matching_builds == (42,)
+    assert evidence.conflicts == (
+        ("Not Directional", "Directional With Fixes"),
+        ("No Observers", "minecraft:observer"),
+    )
+    assert DraftEvidence.assess(draft, None, ()).conflicts == evidence.conflicts[:1]

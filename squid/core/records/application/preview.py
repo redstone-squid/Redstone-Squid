@@ -323,7 +323,11 @@ class RecordPreviews:
 
     async def draft(self, identifier: UUID) -> RecordPreview:
         draft = await self.drafts.get_accessible(identifier)
-        return await self._evaluate(draft)
+        proposed = await self._evaluate(draft)
+        if draft.edit_source is None:
+            return proposed
+        original = replace(draft.snapshot, answers=draft.edit_source.answers)
+        return proposed.compared_with(await self._evaluate(replace(draft, snapshot=original)))
 
     async def submission(self, identifier: UUID, review_session_id: int | None) -> RecordPreview:
         """Preview a submission's records. An edit is also compared with the build before it."""
