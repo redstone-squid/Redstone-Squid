@@ -19,6 +19,7 @@ from squid_ui.content.text import resolve_text, timestamp_text
 from squid_ui.errors import LayoutInvariantError
 from squid_ui.interactions import ActionBinding, ActionMode
 from squid_ui.native import NativeTraits, NativeValue
+from squid_ui.pages import Continuation
 from squid_ui.planning import controls
 from squid_ui.planning.composition import (
     FragmentContract,
@@ -303,7 +304,11 @@ def _fixed_group_offers[RenderTargetT](
                 region=replace(
                     complete.region,
                     chrome=pagination_chrome(
-                        occurrence, context, scope.policy.disabled_controls, page_footer=value.split_footer
+                        occurrence,
+                        context,
+                        scope.policy.disabled_controls,
+                        page_footer=value.split_footer,
+                        continuation=value.page.controls if isinstance(value.page, Continuation) else None,
                     ),
                     required_ends=(),
                 ),
@@ -332,9 +337,16 @@ def _list_offers[RenderTargetT](
     payload, fragments, required = _list_sequence(scope, value, items, fixed=fixed)
     contract = RegionContract(
         value.key,
-        pagination_chrome(occurrence, scope.context, scope.policy.disabled_controls),
+        pagination_chrome(
+            occurrence,
+            scope.context,
+            scope.policy.disabled_controls,
+            continuation=value.page.controls if isinstance(value.page, Continuation) else None,
+        ),
         owner=value.page,
-        cursor_key=cursor_key(occurrence),
+        cursor_key=f"{value.key}.{value.page.revision}"
+        if isinstance(value.page, Continuation)
+        else cursor_key(occurrence),
         required_ends=required,
     )
     complete = RealizationOffer[RenderTargetT, Realization](

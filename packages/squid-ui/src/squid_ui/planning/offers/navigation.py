@@ -53,10 +53,13 @@ class _PaginationContent:
     factory: NavFactory | None
     footer: Callable[[LayoutContext], TextLike] | None
     page_footer: Callable[[int, int], TextLike] | None = None
+    continuation: NavFactory | None = None
 
     def __call__(self, ctx: LayoutContext) -> DocumentLike[Any, Any]:
         region = ctx.region()
         navigation = region.navigation
+        if self.continuation is not None and navigation is not None:
+            return cast(tuple[sem.LayoutNode[Any, Any], ...], tuple(self.continuation(navigation)))
         if navigation is None or not (navigation.has_previous or navigation.has_next):
             return ()
         selection = region.selection.require()
@@ -116,11 +119,12 @@ def pagination_chrome[R](
     default_controls: bool = False,
     page_footer: Callable[[int, int], TextLike] | None = None,
     controls: NavFactory | None = None,
+    continuation: NavFactory | None = None,
 ) -> ContextualChrome[R, Realization]:
     """Navigation chrome for a paged region. `page_footer` replaces the chrome's "Page n of m"."""
     factory = controls or context.navigation or (default_nav if default_controls or not context.mounted else None)
     return ContextualChrome(
-        contextual(_PaginationContent(factory, footer, page_footer), key="@pagination"),
+        contextual(_PaginationContent(factory, footer, page_footer, continuation), key="@pagination"),
         _PaginationRealization(occurrence, disabled_controls),
     )
 
@@ -143,7 +147,7 @@ def navigation_candidate[R](
             navigation_candidate(
                 child, replace(occurrence, identity=OccurrenceId((*occurrence.identity.path, str(index)))), context
             )
-            for index, child in enumerate(node.items)
+            for index, child in enumerate(node.controls if isinstance(node, sem.ActionRow) else node.items)
             if NavigationActions.can_show(child, disabled_controls=disabled_controls)
             and (not isinstance(child, sem.FormTrigger) or _FORM_CAPABILITIES.intersection(context.capabilities))
         )

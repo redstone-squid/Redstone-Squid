@@ -11,7 +11,7 @@ from squid_ui.authoring.semantic import Choices, Details, Document, Group, Items
 from squid_ui.errors import LayoutInvariantError
 from squid_ui.interactions.ownership import Controlled
 from squid_ui.layout import Known, RegionRef
-from squid_ui.pages import PagePosition, RoutedPage
+from squid_ui.pages import Continuation, PagePosition, RoutedPage
 from squid_ui.planning.action_projection import BoundAllocation, ControlTable
 from squid_ui.planning.allocation import RegionPages
 from squid_ui.planning.composition import CertificateScope, OccurrenceId, SemanticOccurrence
@@ -26,6 +26,7 @@ from squid_ui.planning.semantic_index import ItemBranch, SemanticGraph, semantic
 from squid_ui.planning.structure import disclosure_state, opened_item
 from squid_ui.presentation_state import (
     ActivePagers,
+    PartDelivered,
     PresentationState,
     RegionAllocation,
     RegionLayoutState,
@@ -223,6 +224,12 @@ class RetainedComposition[BodyT: scene.Body = Any, RenderTargetT = Any, AdapterT
         if output.pagers != pagers:
             output = replace(output, pagers=pagers)
         updates = [*coordinator.updates[:-1], reveals.consumed(visible)]
+        for identity in visible:
+            cursor, position = cursors[identity]
+            if isinstance(cursor.owner, Continuation):
+                cuts = allocation.regions[identity].cuts
+                first = cuts[position.page - 1] if position.page else 0
+                updates.append(PartDelivered(cursor.owner.displayed, position.page, len(cuts), first))
         active = coordinator.updates[-1]
         assert isinstance(active, ActivePagers)
         retained.update(self._hidden_cursors(request.presentation))

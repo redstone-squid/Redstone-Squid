@@ -19,7 +19,7 @@ from squid_ui.authoring.semantic import Choices, List, Paginated
 from squid_ui.errors import LayoutInvariantError
 from squid_ui.interactions.ownership import Controlled
 from squid_ui.layout import ElementRef
-from squid_ui.pages import FIRST_PAGE, InitialPage, PageOwnership, RoutedPage
+from squid_ui.pages import FIRST_PAGE, Continuation, InitialPage, PageOwnership, RoutedPage
 from squid_ui.planning.composition import (
     CandidateComposition,
     OccurrenceId,
@@ -276,7 +276,9 @@ class RegionPages:
                 covered = {anchor(ref.keys) for ref in self.anchors[stored.position.page]}
                 if stored.position.anchor is not None and stored.position.anchor in covered:
                     anchors[stored.position.anchor] = stored.position.page
-        if isinstance(owner, InitialPage) and isinstance(owner.anchor, ElementRef):
+        if isinstance(owner, Continuation):
+            owner = replace(owner, anchor="")
+        elif isinstance(owner, InitialPage) and isinstance(owner.anchor, ElementRef):
             reference = owner.anchor
             matches = [
                 ref

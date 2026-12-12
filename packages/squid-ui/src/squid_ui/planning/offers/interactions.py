@@ -15,6 +15,7 @@ from squid_ui.content.text import resolve_text
 from squid_ui.interactions import ActionBinding, ActionMode
 from squid_ui.interactions.forms import FormBinding
 from squid_ui.interactions.ownership import Controlled
+from squid_ui.pages import Continuation
 from squid_ui.palette import ActionStyle
 from squid_ui.planning import controls
 from squid_ui.planning.composition import (
@@ -406,6 +407,14 @@ def _choice_window_offers[R](scope: OfferScope[R], window: sem.ChoiceWindow[Any]
         (listing_ref,) = graph.children[listing_ref]
     listing = graph.units[listing_ref].value
     assert isinstance(listing, sem.List)
+    if isinstance(listing.page, Continuation):
+        region = replace(
+            region,
+            cursor_key=f"{pager}.{listing.page.revision}",
+            chrome=pagination_chrome(
+                occurrence, context, scope.policy.disabled_controls, continuation=listing.page.controls
+            ),
+        )
     # The existing list offers already describe the allowed fallbacks, long-row continuations,
     # and required group boundaries. Give each fitted slice precisely its rows' options.
     row_scope = replace(scope, occurrence=replace(occurrence, reference=listing_ref))

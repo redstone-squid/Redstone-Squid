@@ -16,7 +16,7 @@ from squid_ui.layout import ElementRef
 if TYPE_CHECKING:
     from squid_ui.planning.composition_state import RetainedComposition
 
-from squid_ui.pages import FIRST_POSITION, PagePosition, resolve_page_position
+from squid_ui.pages import FIRST_POSITION, PagePosition, ReadingPosition, resolve_page_position
 
 
 @dataclass(frozen=True, slots=True)
@@ -174,6 +174,8 @@ class PresentationState:
                     if self.cursors.get(key) != cursor:
                         self.cursors[key] = cursor
                         changed = True
+                case PartDelivered(position=position, part=part, parts=parts, first=first):
+                    position.part, position.parts, position.first = part, parts, first
                 case ActivePagers(keys=keys):
                     for stale in tuple(self.pending_positions):
                         if stale not in keys:
@@ -220,7 +222,17 @@ class RetainedCompositionUpdate:
     state: RetainedComposition | None
 
 
-type SessionUpdate = RevealsConsumed | RetainedCompositionUpdate | CursorUpdate | ActivePagers | RegionLayoutUpdate
+@dataclass(frozen=True, slots=True)
+class PartDelivered:
+    position: ReadingPosition
+    part: int
+    parts: int
+    first: int
+
+
+type SessionUpdate = (
+    PartDelivered | RevealsConsumed | RetainedCompositionUpdate | CursorUpdate | ActivePagers | RegionLayoutUpdate
+)
 """One presentation write that planning decided on but did not perform.
 
 Planning only reads the session, and returns what it would have written. A frontend

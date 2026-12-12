@@ -1,7 +1,7 @@
 """Who keeps a pager's page, and positions in already materialized layout pages."""
 
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Literal, Protocol
 
 from squid_ui.interactions import ActionEvent
@@ -193,3 +193,21 @@ def windows(
 ) -> Pagination:
     """Follow source links without exposing page numbers."""
     return Pagination("windows", size, adjustable, maximum, controls, footer)
+
+
+@dataclass(slots=True)
+class ReadingPosition:
+    """The rendered part and item offset accepted by the delivery target."""
+
+    part: int = 0
+    parts: int = 1
+    first: int = 0
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Continuation(InitialPage):
+    """Let one logical page own the controls for all its rendered parts."""
+
+    revision: int
+    controls: NavFactory
+    displayed: ReadingPosition = field(compare=False, repr=False)

@@ -9,7 +9,7 @@ requests into fetches and discards results overtaken by a newer request.
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import Protocol
+from typing import Protocol, runtime_checkable
 
 from squid_ui._fingerprints import content_fingerprint
 from squid_ui.chrome import Chrome
@@ -196,6 +196,44 @@ class BatchSource[ItemT](Protocol):
         ...
 
 
+@runtime_checkable
+class Locatable[ItemT](Protocol):
+    """Resolve a key without reading every page of a remote collection."""
+
+    async def locate(self, key: str, identity: Callable[[ItemT], str], size: int) -> Position | None: ...
+
+
+@dataclass(frozen=True, slots=True)
+class Slice[ItemT]:
+    items: tuple[ItemT, ...]
+    total: int
+
+
+class OffsetSource[ItemT]:
+    """Implement read() to return complete slices with an exact count."""
+
+    capabilities = SourceCapabilities(
+        backward=True, offsets=True, fixed_groups=True, jumpable=True, count=CountPrecision.EXACT, prefetch=True
+    )
+
+    async def read(self, offset: int, limit: int) -> Slice[ItemT]:
+        raise NotImplementedError
+
+    async def fetch(self, position: Position, fetch_size: int) -> Batch[ItemT]:
+        offset = position.offset
+        result = await self.read(offset, fetch_size)
+        if offset and offset >= result.total:
+            offset = max(0, (result.total - 1) // fetch_size * fetch_size)
+            result = await self.read(offset, fetch_size)
+        return Batch(
+            Position(offset=offset),
+            result.items,
+            previous=Position(offset=offset - fetch_size) if offset else None,
+            next=Position(offset=offset + fetch_size) if offset + fetch_size < result.total else None,
+            item_count=result.total,
+        )
+
+
 class _ListSource[ItemT]:
     capabilities: SourceCapabilities
 
@@ -204,6 +242,12 @@ class _ListSource[ItemT]:
         self.capabilities = SourceCapabilities(
             backward=True, offsets=True, jumpable=True, count=CountPrecision.EXACT, fixed_groups=fixed_groups
         )
+
+    async def locate(self, key: str, identity: Callable[[ItemT], str], size: int) -> Position | None:
+        for index, item in enumerate(self.items):
+            if identity(item) == key:
+                return Position(offset=index // size * size)
+        return None
 
     async def fetch(self, position: Position, fetch_size: int) -> Batch[ItemT]:
         if fetch_size < 1:
@@ -340,7 +384,10 @@ __all__ = [
     "CountPrecision",
     "Direction",
     "LoadedBatch",
+    "Locatable",
+    "OffsetSource",
     "Position",
+    "Slice",
     "SourceCapabilities",
     "list_source",
 ]
