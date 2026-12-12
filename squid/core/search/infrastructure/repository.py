@@ -8,7 +8,7 @@ from typing import override
 
 from sqlalchemy import BigInteger, Integer, Select, Text, cast, func, literal, or_, select, true
 from sqlalchemy.dialects.postgresql import ARRAY
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, AsyncSessionTransaction
 from sqlalchemy.orm import aliased
 from sqlalchemy.sql.elements import ColumnElement
 
@@ -68,6 +68,7 @@ class PostgresSearchBackend(SearchBackend):
 
     def __init__(self, active_session: Callable[[], AsyncSession]) -> None:
         self._active_session = active_session
+        self._last_summary_expansion: tuple[AsyncSessionTransaction, frozenset[str], TermExpansion] | None = None
 
     @override
     async def search(
@@ -168,7 +169,7 @@ class PostgresSearchBackend(SearchBackend):
     @override
     async def histogram(self, request: SearchRequest, query: SearchQuery, field: str) -> list[tuple[int, int, int]]:
         session = self._active_session()
-        expansion = await self._expansion(session, query)
+        expansion = await self._summary_expansion(session, query)
         measurement = aliased(SearchValue)
         value = measurement.numeric_value
         values = (
@@ -199,7 +200,7 @@ class PostgresSearchBackend(SearchBackend):
     @override
     async def count(self, request: SearchRequest, query: SearchQuery) -> int:
         session = self._active_session()
-        predicate = self.compile_predicate(request, query, await self._expansion(session, query))
+        predicate = self.compile_predicate(request, query, await self._summary_expansion(session, query))
         return await session.scalar(select(func.count(SearchDocument.id)).where(predicate)) or 0
 
     def compile_predicate(
@@ -235,6 +236,20 @@ class PostgresSearchBackend(SearchBackend):
     async def _expansion(self, session: AsyncSession, query: SearchQuery) -> TermExpansion:
         """Find indexed close spellings of the query's unquoted words in one lookup."""
         return await self._expand_words(session, close_match_terms(query))
+
+    async def _summary_expansion(self, session: AsyncSession, query: SearchQuery) -> TermExpansion:
+        """Share one vocabulary scan across scope counts or histograms in the same transaction."""
+        words = close_match_terms(query)
+        if not words:
+            return TermExpansion()
+        transaction = session.get_transaction()
+        cached = self._last_summary_expansion
+        if cached is not None and cached[0] is transaction and cached[1] == words:
+            return cached[2]
+        expansion = await self._expand_words(session, words)
+        if transaction is not None:
+            self._last_summary_expansion = (transaction, words, expansion)
+        return expansion
 
     @staticmethod
     async def _expand_words(session: AsyncSession, requested_words: set[str] | frozenset[str]) -> TermExpansion:
