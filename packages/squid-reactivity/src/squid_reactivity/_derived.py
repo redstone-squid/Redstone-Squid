@@ -7,11 +7,10 @@ from typing import Any, override
 
 from squid_reactivity._access import _READ_CONSISTENCY, ReactiveStateOwner, _active
 from squid_reactivity._errors import _AtomicResourcePending
-from squid_reactivity._evaluation import _equal, entering
-from squid_reactivity._frame import FRAME
+from squid_reactivity._evaluation import FRAME, computing
 from squid_reactivity._runtime import _runtime
 from squid_reactivity._trace import Computation, _recording
-from squid_reactivity._tracking import Dependencies, _ReactiveSource
+from squid_reactivity._tracking import Dependencies, _equal, _ReactiveSource
 
 
 class _ComputedProperty:
@@ -56,9 +55,7 @@ class _Derived(_ReactiveSource):
 
     def read(self) -> Any:
         cache = self._validated_cache()
-        consumer = FRAME.get().collector
-        if consumer is not None:
-            consumer.record(self, cache.version)
+        FRAME.get().record(self, cache.version)
         return cache.value
 
     @override
@@ -99,9 +96,7 @@ class _Derived(_ReactiveSource):
         cache.inputs = Dependencies()
         start = perf_counter_ns() if recording else 0
         try:
-            with FRAME.set(
-                FRAME.get()._replace(collector=cache.inputs, loading=None, stack=entering(self), read_only=object())
-            ):
+            with computing(self, cache.inputs):
                 value = self._function(self.owner)
         except Exception as error:
             if recording:

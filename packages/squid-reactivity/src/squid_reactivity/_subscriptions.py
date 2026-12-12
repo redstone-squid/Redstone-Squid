@@ -14,9 +14,8 @@ from typing import Self, override
 from squid_reactivity._access import _CURRENT_TRANSACTION
 from squid_reactivity._addresses import CellAddress
 from squid_reactivity._delivery import schedule
-from squid_reactivity._evaluation import _equal
 from squid_reactivity._trace import ListenerDecision, _recording
-from squid_reactivity._tracking import Dependencies, capture_reads, observe_reads
+from squid_reactivity._tracking import Dependencies, _equal, capture_reads, observe_reads
 from squid_reactivity.topics import DependencyAddress, Topic
 from squid_reactivity.transactions._context import continuation_callback
 

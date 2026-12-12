@@ -22,23 +22,25 @@ from typing import Any, Literal, Protocol, cast, overload, override
 
 from squid_reactivity._access import ReactiveStateOwner
 from squid_reactivity._addresses import CellAddress, SubscriberRegistry, SubscriptionSource
-from squid_reactivity._async_values import (
-    AsyncBinding as AsyncBinding,
-)
-from squid_reactivity._async_values import (
-    _observe,
-)
-from squid_reactivity._async_values import (
-    observe_async_bindings as observe_async_bindings,
-)
 from squid_reactivity._cells import _MISSING, _Missing
 from squid_reactivity._core import (
     declared_cells,
 )
 from squid_reactivity._errors import ReactiveCycleError, _AtomicResourcePending
 from squid_reactivity._errors import ResourceNotReadyError as ResourceNotReadyError
-from squid_reactivity._evaluation import cycle_path, settling
-from squid_reactivity._frame import FRAME
+from squid_reactivity._evaluation import (
+    FRAME,
+    _observe,
+    collecting,
+    cycle_path,
+    settling,
+)
+from squid_reactivity._evaluation import (
+    AsyncBinding as AsyncBinding,
+)
+from squid_reactivity._evaluation import (
+    observe_async_bindings as observe_async_bindings,
+)
 from squid_reactivity._runtime import _bump_epoch
 from squid_reactivity._tracking import Dependencies, _ReactiveSource
 from squid_reactivity.completion import Completion
@@ -297,10 +299,7 @@ class Resource[ValueT](AsyncBinding[ResourceStatus[ValueT]], _ReactiveSource, Su
 
     def track(self) -> None:
         """Record this resource and its version as a dependency of the current reader."""
-        frame = FRAME.get()
-        # A load reading its own status would invalidate itself on installation.
-        if frame.collector is not None and frame.loading is not self:
-            frame.collector.record(self, self.version)
+        FRAME.get().record(self, self.version)
 
     @override
     def dependencies(self) -> Iterable[_ReactiveSource]:
@@ -399,49 +398,35 @@ class Resource[ValueT](AsyncBinding[ResourceStatus[ValueT]], _ReactiveSource, Su
         # The active load tracks its own dependencies. Retire the old value's dependencies
         # so they do not remain subscribed after this generation installs its result.
         self._inputs = Dependencies()
-        consumer = FRAME.set(FRAME.get()._replace(collector=load.inputs, loading=self))
         try:
-            try:
-                # A sentinel rather than a flag, so the abandoned branch below is the one place
-                # `value` is known not to exist: `load.scope` swallows the cancellation it
-                # delivered, and the loader never got to return anything.
-                value: ValueT | _Missing = _MISSING
-                with load.scope:
-                    while True:
-                        try:
-                            value = await self._loader()
-                            break
-                        except _AtomicResourcePending as pending:
-                            # Re-read even on failure so the derivation can handle the
-                            # dependency's error. Only the final run defines its inputs.
-                            await pending.resource.resolve()
-                            load.inputs.sources.clear()
-            except asyncio.CancelledError as error:
-                # Preserve external cancellation so the caller's task or deadline can handle it.
-                self._emit_generation("cancelled", generation, error)
-                raise
-            except Exception as error:
-                result: Ready[ValueT] | Failed[ValueT] = Failed(error, _previous(self._status))
-            else:
-                if isinstance(value, _Missing):
-                    self._emit_generation("abandoned", generation)
-                    return self._status
-                result = Ready(value)
-
-            # A replacement or invalidation wins over either outcome of an older load.
-            if token != self._request_token:
-                self._emit_generation("superseded", generation)
-            else:
-                self._inputs = load.inputs
-                self._status = result
-                self._moved()
-                self._notify()
-                if isinstance(result, Failed):
-                    self._emit_generation("failed", generation, result.error)
+            with collecting(load.inputs, loading=self):
+                try:
+                    value = await load.run(self._loader)
+                except asyncio.CancelledError as error:
+                    # Preserve external cancellation so the caller's task or deadline can handle it.
+                    self._emit_generation("cancelled", generation, error)
+                    raise
+                except Exception as error:
+                    result: Ready[ValueT] | Failed[ValueT] = Failed(error, _previous(self._status))
                 else:
-                    self._emit_generation("ready", generation)
+                    if isinstance(value, _Missing):
+                        self._emit_generation("abandoned", generation)
+                        return self._status
+                    result = Ready(value)
+
+                # A replacement or invalidation wins over either outcome of an older load.
+                if token != self._request_token:
+                    self._emit_generation("superseded", generation)
+                else:
+                    self._inputs = load.inputs
+                    self._status = result
+                    self._moved()
+                    self._notify()
+                    if isinstance(result, Failed):
+                        self._emit_generation("failed", generation, result.error)
+                    else:
+                        self._emit_generation("ready", generation)
         finally:
-            FRAME.reset(consumer)
             if self._loading is load:
                 self._loading = None
         return self._status
@@ -693,6 +678,19 @@ class _Load[ValueT]:
         self.completion = completion
         self.scope = scope
         self.inputs = Dependencies()
+
+    async def run(self, loader: Callable[[], Awaitable[ValueT]]) -> ValueT | _Missing:
+        with self.scope:
+            while True:
+                try:
+                    return await loader()
+                except _AtomicResourcePending as pending:
+                    # Retry even on failure so the loader can handle the error.
+                    # Only the final run defines its inputs.
+                    await pending.resource.resolve()
+                    self.inputs.sources.clear()
+        # The scope suppressed its own cancellation.
+        return _MISSING
 
 
 def _previous[ValueT](status: ResourceStatus[ValueT]) -> Ready[ValueT] | None:

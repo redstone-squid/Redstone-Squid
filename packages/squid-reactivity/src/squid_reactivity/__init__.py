@@ -25,8 +25,9 @@ from squid_reactivity._errors import (
     TransactionValidationError,
     UndeclaredStateError,
 )
+from squid_reactivity._evaluation import untracked
 from squid_reactivity._subscriptions import ChangeListener, Effect, Subscriptions, effect, on_change
-from squid_reactivity._tracking import Dependencies, addresses, capture_reads, observe_reads, untracked
+from squid_reactivity._tracking import Dependencies, addresses, capture_reads, observe_reads
 from squid_reactivity.diagnostics import EventLedger, observe_events
 from squid_reactivity.topics import CellAddress, DependencyAddress, LocalTopicBus, Topic, TopicBus, TopicName, watch
 from squid_reactivity.transactions import Transaction, current_transaction, readonly_transaction, transaction

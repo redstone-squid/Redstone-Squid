@@ -13,10 +13,8 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Any, overload, override
 
-from squid_reactivity._async_values import AsyncBinding, _observe
 from squid_reactivity._cells import Signal
-from squid_reactivity._evaluation import settling
-from squid_reactivity._frame import FRAME
+from squid_reactivity._evaluation import AsyncBinding, _observe, settling, untracked
 from squid_reactivity.completion import Completion
 from squid_reactivity.diagnostics import OperationEventSnapshot
 from squid_reactivity.diagnostics._observers import emit_async_event
@@ -252,30 +250,28 @@ class OperationExecution[ValueT, ProgressT](AsyncBinding[OperationStatus[ValueT,
         progress = ProgressReporter(self)
         # An execution is a fixed request. Its inputs must not become dependencies
         # of a resource that happens to be the first caller awaiting it.
-        consumer = FRAME.set(FRAME.get()._replace(collector=None))
-        try:
-            with causal_scope(self.context.causal_ref(), self.context.root_transaction_id):
-                value = await self._loader(progress)
-        except asyncio.CancelledError:
-            current = self._status
-            assert isinstance(current, Pending)
-            self._status = Cancelled(current.progress)
-            self._signal.notify()
-            self._completion.cancel()
-            self.context.report("cancelled")
-            raise
-        except Exception as error:
-            current = self._status
-            assert isinstance(current, Pending)
-            self._status = Failed(error, current.progress)
-            self._signal.notify()
-            self.context.report("failed", error)
-        else:
-            self._status = Succeeded(value)
-            self._signal.notify()
-            self.context.report("succeeded")
-        finally:
-            FRAME.reset(consumer)
+        with untracked():
+            try:
+                with causal_scope(self.context.causal_ref(), self.context.root_transaction_id):
+                    value = await self._loader(progress)
+            except asyncio.CancelledError:
+                current = self._status
+                assert isinstance(current, Pending)
+                self._status = Cancelled(current.progress)
+                self._signal.notify()
+                self._completion.cancel()
+                self.context.report("cancelled")
+                raise
+            except Exception as error:
+                current = self._status
+                assert isinstance(current, Pending)
+                self._status = Failed(error, current.progress)
+                self._signal.notify()
+                self.context.report("failed", error)
+            else:
+                self._status = Succeeded(value)
+                self._signal.notify()
+                self.context.report("succeeded")
         return self._status
 
 

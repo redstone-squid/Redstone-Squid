@@ -4,9 +4,10 @@ from collections.abc import Callable, Coroutine
 from inspect import iscoroutinefunction
 from typing import Any, Protocol, overload
 
-from squid_reactivity._access import ReactiveStateOwner, read_only
+from squid_reactivity._access import ReactiveStateOwner
 from squid_reactivity._derived import _Computed, _ComputedProperty
 from squid_reactivity._errors import _AtomicResourcePending
+from squid_reactivity._evaluation import read_only
 from squid_reactivity.resources import Failed, _AtomicResourceDescriptor
 
 

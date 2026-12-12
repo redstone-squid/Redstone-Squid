@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, Protocol
 
 from squid_reactivity._addresses import CellAddress, SubscriptionSource
 from squid_reactivity._errors import ReactiveWriteError, StaleReactiveContextError
-from squid_reactivity._frame import FRAME
+from squid_reactivity._evaluation import FRAME
 
 if TYPE_CHECKING:
     from squid_reactivity.transactions._engine import _TransactionEngine
@@ -71,17 +71,6 @@ def _active() -> _TransactionEngine | None:
     """
     current = _current_transaction()
     return None if current is None or current.closed else current
-
-
-@contextmanager
-def read_only() -> Generator[None]:
-    """Reject reactive writes, except initialization of objects created in this scope.
-
-    Nested scopes cannot initialize objects belonging to an outer scope. Dependency
-    capture is independent: use capture_reads() to collect reads as well.
-    """
-    with FRAME.set(FRAME.get()._replace(read_only=object())):
-        yield
 
 
 @contextmanager

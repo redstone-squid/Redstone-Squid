@@ -9,7 +9,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Protocol
 
-from squid_reactivity._frame import FRAME
+from squid_reactivity._evaluation import collecting, read_only
 from squid_reactivity._trace import _recording
 
 if TYPE_CHECKING:
@@ -115,7 +115,7 @@ def capture_reads() -> Generator[Dependencies]:
     direct dependencies; their upstream notification addresses are resolved on demand.
     """
     dependencies = Dependencies()
-    with FRAME.set(FRAME.get()._replace(collector=dependencies, loading=None)):
+    with collecting(dependencies):
         yield dependencies
 
 
@@ -123,19 +123,8 @@ def capture_reads() -> Generator[Dependencies]:
 def observe_reads() -> Generator[Dependencies]:
     """Collect dependencies of a read-only computation."""
     dependencies = Dependencies()
-    with FRAME.set(FRAME.get()._replace(read_only=object(), collector=dependencies, loading=None)):
+    with read_only(), collecting(dependencies):
         yield dependencies
-
-
-@contextmanager
-def untracked() -> Generator[None]:
-    """Read reactive values without adding them to the surrounding dependency capture.
-
-    Use this when a computation needs to sample a value without depending on its changes.
-    Transaction conflict tracking is independent and remains active.
-    """
-    with FRAME.set(FRAME.get()._replace(collector=None)):
-        yield
 
 
 def addresses(read: Callable[[], object]) -> tuple[DependencyAddress, ...]:
@@ -155,3 +144,14 @@ def addresses(read: Callable[[], object]) -> tuple[DependencyAddress, ...]:
         )
         raise ValueError(message)
     return found
+
+
+def _equal(left: object, right: object) -> bool:
+    """Compare values, treating an equality-check failure as a difference."""
+    if left is right:
+        return True
+    try:
+        # Equality on third-party objects can return a non-boolean result.
+        return bool(left == right)  # pyrefly: ignore[unnecessary-type-conversion]
+    except Exception:
+        return False

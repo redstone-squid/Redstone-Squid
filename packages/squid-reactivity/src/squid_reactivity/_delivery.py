@@ -12,7 +12,7 @@ from collections.abc import Callable, Generator
 from contextlib import contextmanager
 
 from squid_reactivity._access import _CURRENT_TRANSACTION, _READ_CONSISTENCY, _ReadConsistency
-from squid_reactivity._frame import FRAME
+from squid_reactivity._evaluation import delivering
 from squid_reactivity._runtime import _runtime
 
 _log = logging.getLogger(__name__)
@@ -66,7 +66,7 @@ def deliver() -> None:
         with (
             _CURRENT_TRANSACTION.set(None),
             _READ_CONSISTENCY.set(_ReadConsistency.DEFAULT),
-            FRAME.set(FRAME.get()._replace(read_only=None, collector=None)),
+            delivering(),
         ):
             _run_queue()
     finally:
