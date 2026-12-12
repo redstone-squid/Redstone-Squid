@@ -80,3 +80,17 @@ async def test_long_record_names_and_holder_return_on_page_two(size: int, locale
         assert "\n".join(ui.texts()) == text
         await ui.select("records.open", [options[0]["value"]])
         assert records.list_page.await_count == calls
+
+        browser = screen._record_browser
+        assert browser is not None
+        records.catalogue_offset.return_value = 3
+        browser.session.reveal(str(items[3].record_id))
+        assert browser.session.operation is not None
+        await browser.session.operation
+        await ui.root.refresh()
+        records.catalogue_offset.assert_awaited_once_with(
+            items[3].record_id, filters=records.list_page.await_args.kwargs["filters"]
+        )
+        assert records.list_page.await_count == calls + 1
+        assert ui.control("records.seek.jump").label == "1 / 2"
+        assert ui.control("records.open").payload["options"][3]["value"] == str(items[3].record_id)

@@ -395,3 +395,24 @@ async def test_custom_controls_override_the_host_for_this_browser() -> None:
         assert ui.control("browser.next").label == "More"
         await ui.press("browser.next")
         assert ui.control("browser.seek.jump").label == "2 / 3"
+
+
+async def test_descendant_reveals_a_different_page_through_the_nearest_navigator() -> None:
+    class Detail(sl.Component[ComponentsV2Target]):
+        @override
+        def render(self) -> sl.LayoutNode:
+            navigator = self.inject(sl.nav.current)
+
+            async def show(_event: sl.PressEvent) -> None:
+                navigator.reveal("c")
+
+            return sl.action_row(sl.action("Show C", show, key="show-c"))
+
+    browser = sp.Browser(
+        ("a", "b", "c"), identity=str, label=str, detail=lambda _: Detail(), pagination=sl.pages.numbered(size=2)
+    )
+    async with stage(browser) as ui:
+        await ui.select("browser.open", ["a"])
+        await ui.press("show-c")
+        assert ui.control("browser.open").payload["options"][0]["value"] == "c"
+        assert browser.session.page == 2
