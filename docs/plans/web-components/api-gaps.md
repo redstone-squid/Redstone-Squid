@@ -184,7 +184,7 @@ Records, search and ranges share one **record holder summary**, `{build_id, titl
     - `GET /v1/permissions/nodes` lists the catalogue by domain. `GET /explain` returns each node's decision with its rule trace (origin, source and the role it came through). An account explained with `guild_id` counts its member roles there, which needs Discord; callers without global authority see only guild-scoped nodes, as `/access` shows them.
     - `GET /v1/permissions/audit` pages by cursor (item 55).
     - The website acts without a guild, so only global administrators can change permissions there; server admins keep using `/access`. Acting for a guild would need the caller's own membership resolved per request.
-46. **Record operations.** `POST /v1/records/{id}/recompute`, `GET /v1/records/{id}/inspection`, `POST /v1/records/recomputes`, `GET /v1/records/recompute-queue` and `GET /v1/records/drift`; see [Admin operations](../../record-computation.md#admin-operations). Needed by X7.
+46. **Record operations.** `POST /v1/records/{id}/recomputations`, `GET /v1/records/{id}/inspection`, `POST /v1/records/recomputations`, `GET /v1/records/recomputations` and `GET /v1/records/drift`; see [Admin operations](../../record-computation.md#admin-operations). Needed by X7.
 47. **Version corrections.** `POST /v1/versions` adds a release the announcement channel missed. `PATCH /v1/versions/{id}` corrects edition, release numbers or `data_version` in place, so builds and records that use the entry follow it; the change is recorded as a build edit of every build that uses it. `DELETE` only removes an entry nothing refers to and answers 409 `VERSION_IN_USE` otherwise. Needed by X8.
 
 ### Home and servers

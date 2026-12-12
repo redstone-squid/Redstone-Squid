@@ -172,13 +172,13 @@ because their differences are expected.
 
 ## Admin operations
 
-- `POST /v1/records/{id}/recompute` queues every criterion of the title's
+- `POST /v1/records/{id}/recomputations` queues every criterion of the title's
   category and returns 202.
 - `GET /v1/records/{id}/inspection` computes the title in one scope without
   publishing it, and compares holders, gaps and members with what is stored.
-- `POST /v1/records/recomputes {kinds}` queues the backstop. The worker also
+- `POST /v1/records/recomputations {kinds}` queues the backstop. The worker also
   queues it daily.
-- `GET /v1/records/recompute-queue` lists pending and failed items with their
+- `GET /v1/records/recomputations` lists pending and failed items with their
   last error.
 - `GET /v1/records/drift` lists differences the backstop found.
 

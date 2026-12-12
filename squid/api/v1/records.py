@@ -610,7 +610,7 @@ async def get_door_range_point(
 
 
 @post(
-    "/{record_id:int}/recompute",
+    "/{record_id:int}/recomputations",
     status_code=202,
     responses=responses(401, 403, 404, 409, 422, 503),
     operation_id="records_recompute",
@@ -656,7 +656,7 @@ class RecomputeRequest:
 
 
 @post(
-    "/recomputes",
+    "/recomputations",
     status_code=202,
     responses=responses(400, 401, 403, 409, 422, 503),
     operation_id="records_request_backstop",
@@ -674,7 +674,7 @@ async def request_backstop(
 
 
 @get(
-    "/recompute-queue",
+    "/recomputations",
     responses=responses(401, 403, 422, 503),
     operation_id="records_recompute_queue",
     response_headers={"Cache-Control": "private, no-store"},
