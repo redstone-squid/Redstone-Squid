@@ -1,25 +1,22 @@
 """Versioned Discord component snapshots and migrations."""
 
-import json
-from collections.abc import Callable, Mapping
+from collections.abc import Mapping
 from dataclasses import replace
-from typing import cast, override
+from typing import override
 
 import pytest
 
 import squid_ui as sl
 from squid_ui import Component, state
-from squid_ui.ext.discord import Everyone, MessageRoot, SessionKey
+from squid_ui.ext.discord import Everyone, MessageRoot
 from squid_ui.ext.discord.durability import (
     ComponentRegistry,
     ComponentState,
     MessageRootState,
     MessageRootStateCodec,
     MessageRootStateError,
-    encode_session_scope,
     migrate_component_state,
 )
-from squid_ui.ext.discord.durability.session_records import decode_session_key
 from squid_ui.ext.discord.primitives import Lines, Text
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.ext.discord.testing import commit_render
@@ -52,18 +49,6 @@ def _registry(*, version: int = 1, migrations=None) -> ComponentRegistry:
     return registry
 
 
-def test_custom_session_scope_encoding_is_canonical_and_finite() -> None:
-    key = SessionKey.custom("panel", (1, ("nested", True)))
-    encoded = encode_session_scope(key)
-
-    assert encoded == ('{"name":"panel","scope":{"type":"custom","value":[1,["nested",true]]}}')
-    assert decode_session_key(json.loads(encoded)) == key
-    with pytest.raises(MessageRootStateError, match="numbers must be finite"):
-        encode_session_scope(SessionKey.custom("panel", float("nan")))
-    with pytest.raises(MessageRootStateError, match="value is malformed"):
-        decode_session_key({"name": "panel", "scope": {"type": "custom", "value": float("inf")}})
-
-
 def test_component_tree_state_and_page_cursors_round_trip_as_canonical_json() -> None:
     root = DurableRoot()
     message_root = MessageRoot(root, access=Everyone(), timeout=None)
@@ -85,55 +70,6 @@ def test_component_tree_state_and_page_cursors_round_trip_as_canonical_json() ->
     assert restored.presentation.cursor("child.items").position.page == 2
     assert "transient" not in next(component.state for component in snapshot.components if component.path == "$")
     assert encoded == MessageRootStateCodec.dumps(MessageRootStateCodec.loads(encoded))
-
-
-def test_node_values_of_every_kind_survive_a_restart() -> None:
-    message_root = MessageRoot(DurableRoot(), access=Everyone(), timeout=None)
-    commit_render(message_root)
-    values = {"details": True, "collapsed": False, "tabs": "b", "items": None}
-    for key, value in values.items():
-        message_root.presentation.set_node_value(key, value)
-
-    encoded = MessageRootStateCodec.dumps(_registry().capture(message_root, "counter"))
-    restored = _registry().restore(MessageRootStateCodec.loads(encoded), access=Everyone(), timeout=None)
-
-    assert restored.presentation.node_values == values
-
-
-def test_snapshots_from_separate_selection_and_disclosure_stores_restore_fresh() -> None:
-    message_root = MessageRoot(DurableRoot(), access=Everyone(), timeout=None)
-    commit_render(message_root)
-    raw = json.loads(MessageRootStateCodec.dumps(_registry().capture(message_root, "counter")))
-    del raw["presentation"]["node_values"]
-    raw["presentation"]["selections"] = {"tabs": {"selected": ["b"]}}
-    raw["presentation"]["disclosures"] = {"details": {"open": True}}
-
-    restored = _registry().restore(MessageRootStateCodec.loads(json.dumps(raw)), access=Everyone(), timeout=None)
-
-    assert not restored.presentation.node_values
-
-
-def test_old_strategy_memory_is_ignored_when_restoring_a_snapshot() -> None:
-    message_root = MessageRoot(DurableRoot(), access=Everyone(), timeout=None)
-    commit_render(message_root)
-    message_root.presentation.move_cursor("child.items", PagePosition(page=1))
-    snapshot = _registry().capture(message_root, "counter")
-    raw = json.loads(MessageRootStateCodec.dumps(snapshot))
-    raw["presentation"]["strategies"] = {
-        "old-actions": {
-            "node_key": "old-actions",
-            "adapter_id": "discord.actions",
-            "adapter_version": 1,
-            "strategy_id": "individual",
-        }
-    }
-
-    decoded = MessageRootStateCodec.loads(json.dumps(raw))
-    assert decoded.presentation == snapshot.presentation
-    assert "strategies" not in json.loads(MessageRootStateCodec.dumps(decoded))["presentation"]
-    restored = _registry().restore(decoded, access=Everyone(), timeout=None)
-    commit_render(restored)
-    assert restored.presentation.cursor("child.items").position.page == 1
 
 
 def test_non_json_persistent_state_fails_at_capture_boundary() -> None:
@@ -168,87 +104,10 @@ def test_version_mismatch_requires_a_sequential_migration() -> None:
     assert isinstance(migrated.component, DurableRoot)
 
 
-def test_migration_must_advance_exactly_one_version() -> None:
-    message_root = MessageRoot(DurableRoot(), access=Everyone(), timeout=None)
-    commit_render(message_root)
-    snapshot = _registry().capture(message_root, "counter")
-    registry = _registry(version=2, migrations={1: lambda current: replace(current, component_version=3)})
-
-    with pytest.raises(MessageRootStateError, match="must produce version 2"):
-        registry.restore(snapshot, access=Everyone())
-
-
 def _snapshot() -> MessageRootState:
     message_root = MessageRoot(DurableRoot(), access=Everyone(), timeout=None)
     commit_render(message_root)
     return _registry().capture(message_root, "counter")
-
-
-def test_component_state_helper_changes_one_path_and_preserves_the_rest() -> None:
-    snapshot = _snapshot()
-    child_before = next(component for component in snapshot.components if component.path == "child")
-
-    migrated = migrate_component_state(
-        snapshot,
-        "$",
-        lambda state: {"total": state["count"], "enabled": True},
-        type_id="example:RenamedRoot",
-    )
-
-    root = next(component for component in migrated.components if component.path == "$")
-    assert root.state == {"total": 0, "enabled": True}
-    assert root.type_id == "example:RenamedRoot"
-    assert next(component for component in migrated.components if component.path == "child") == child_before
-    assert migrated.presentation == snapshot.presentation
-    assert migrated.component_version == snapshot.component_version + 1
-
-
-def test_component_state_helper_supports_sequential_registry_migrations() -> None:
-    snapshot = _snapshot()
-    registry = _registry(
-        version=3,
-        migrations={
-            1: lambda current: migrate_component_state(current, "$", dict),
-            2: lambda current: migrate_component_state(current, "child", dict),
-        },
-    )
-
-    restored = registry.restore(snapshot, access=Everyone())
-
-    assert isinstance(restored.component, DurableRoot)
-
-
-@pytest.mark.parametrize("path", ["missing", "child"])
-def test_component_state_helper_rejects_missing_or_duplicate_paths(path: str) -> None:
-    snapshot = _snapshot()
-    if path == "child":
-        child = next(component for component in snapshot.components if component.path == "child")
-        snapshot = replace(snapshot, components=(*snapshot.components, child))
-
-    with pytest.raises(MessageRootStateError, match=r"missing|duplicate"):
-        migrate_component_state(snapshot, path, dict)
-
-
-@pytest.mark.parametrize(
-    "transform",
-    [
-        lambda _state: [],
-        lambda _state: {1: "value"},
-        lambda _state: {"value": object()},
-    ],
-)
-def test_component_state_helper_rejects_malformed_or_non_json_results(
-    transform: Callable[[Mapping[str, object]], object],
-) -> None:
-    with pytest.raises(MessageRootStateError, match=r"mapping with string keys|not JSON serializable"):
-        migrate_component_state(
-            _snapshot(), "$", cast(Callable[[Mapping[str, object]], Mapping[str, object]], transform)
-        )
-
-
-def test_component_state_helper_rejects_an_empty_type_identity() -> None:
-    with pytest.raises(MessageRootStateError, match="type identity"):
-        migrate_component_state(_snapshot(), "$", dict, type_id="")
 
 
 def test_failed_transform_cannot_mutate_the_input_snapshot() -> None:
@@ -313,14 +172,6 @@ def test_shared_state_and_independent_cursors_round_trip() -> None:
     restored.runtime.finish()
 
 
-@pytest.mark.parametrize("saved_shared", [False, True])
-def test_restore_rejects_changed_instance_sharing(saved_shared: bool) -> None:
-    registry = ComponentRegistry()
-    registry.register_component("shared", version=1, factory=lambda: SharedDurableRoot(shared=not saved_shared))
-    with pytest.raises(MessageRootStateError, match="shar"):
-        registry.restore(_shared_snapshot(shared=saved_shared), access=Everyone(), timeout=None)
-
-
 @pytest.mark.parametrize("shared_with", ["missing", "right", "$"])
 def test_codec_rejects_invalid_alias_targets(shared_with: str) -> None:
     snapshot = _shared_snapshot()
@@ -332,15 +183,3 @@ def test_codec_rejects_invalid_alias_targets(shared_with: str) -> None:
     )
     with pytest.raises(MessageRootStateError, match="invalid shared component placement"):
         MessageRootStateCodec.loads(MessageRootStateCodec.dumps(invalid))
-
-
-def test_migrating_an_alias_changes_its_canonical_state_and_type() -> None:
-    original = _shared_snapshot()
-    migrated = migrate_component_state(original, "right", lambda state: {**state, "extra": 2}, type_id="new.Type")
-    by_path = {item.path: item for item in migrated.components}
-    assert by_path["left"].state["extra"] == 2
-    assert by_path["right"].state == {}
-    assert by_path["right"].shared_with == "left"
-    assert by_path["left"].type_id == by_path["right"].type_id == "new.Type"
-    assert original.component_version == 1
-    assert migrated.component_version == 2

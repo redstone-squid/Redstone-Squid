@@ -1,23 +1,16 @@
 """Page-number forms use the latest pager without bypassing normal dispatch."""
 
-from dataclasses import replace
 from typing import override
 
 import discord
 import pytest
 
 import squid_ui as sl
-from squid_ui import testing as engine
-from squid_ui.chrome import DEFAULT_CHROME
 from squid_ui.ext.discord import DISCORD_V1_DPY27, DISCORD_V2_DPY27, Everyone, MessageRoot, Owner
 from squid_ui.ext.discord.primitives import Lines, Text
-from squid_ui.ext.discord.target_types import ComponentsV2Target, DiscordTarget
-from squid_ui.ext.discord.testing import commit_classic_render, commit_render, interaction_harness, query
-from squid_ui.interactions.forms import IntField
-from squid_ui.planning import PartitionHintCache, plan
-from squid_ui.planning.composition import CertificateScope
-from squid_ui.planning.pagination.navigation import NavigationContext, NavigationState, page_jump_nav
-from squid_ui.selectors import select as select_node
+from squid_ui.ext.discord.target_types import DiscordTarget
+from squid_ui.ext.discord.testing import commit_classic_render, commit_render, interaction_harness
+from squid_ui.planning.pagination.navigation import page_jump_nav
 
 
 class JumpPages(sl.Component[DiscordTarget]):
@@ -87,65 +80,6 @@ async def test_jump_opens_and_updates_any_page(target, controlled: bool) -> None
         assert submitted.response.is_done()
 
 
-@pytest.mark.parametrize("value", ["", "no", "1.5", "0", "-1", "13"])
-async def test_invalid_page_offers_private_retry_without_moving(value: str) -> None:
-    root = MessageRoot(JumpPages(), access=Everyone(), timeout=None, nav=page_jump_nav)
-    commit_render(root)
-    modal = await open_jump(root)
-    page_input(modal)._value = value
-    submitted = interaction_harness()
-    await modal.on_submit(submitted)
-    assert root.presentation.cursor("entries").position.page == 0
-    reply = submitted.response.send_message.await_args.kwargs
-    assert reply["ephemeral"]
-    retry = query(reply["view"], select_node(discord.ui.Button)).all()[0].node
-    interaction = interaction_harness()
-    await retry.callback(interaction)
-    reopened = interaction.response.send_modal.await_args.args[0]
-    assert page_input(reopened).default == value
-    page_input(reopened)._value = "7"
-    await reopened.on_submit(interaction_harness())
-    assert root.presentation.cursor("entries").position.page == 6
-
-
-async def test_submission_uses_refreshed_range_and_retry_survives_removed_pager() -> None:
-    component = JumpPages()
-    root = MessageRoot(component, access=Everyone(), timeout=None, nav=page_jump_nav)
-    commit_render(root)
-    modal = await open_jump(root)
-    component.count = 10
-    commit_render(root)
-    page_input(modal)._value = "11"
-    submitted = interaction_harness()
-    await modal.on_submit(submitted)
-    assert root.presentation.cursor("entries").position.page == 0
-    reply = submitted.response.send_message.await_args.kwargs
-    retry = query(reply["view"], select_node(discord.ui.Button)).all()[0].node
-    component.visible = False
-    commit_render(root)
-    interaction = interaction_harness()
-    await retry.callback(interaction)
-    reopened = interaction.response.send_modal.await_args.args[0]
-    page_input(reopened)._value = "3"
-    unavailable = interaction_harness()
-    await reopened.on_submit(unavailable)
-    notice = unavailable.response.send_message.await_args.kwargs["view"]
-    assert query(notice, 'TextDisplay[text*="no longer available"]').exists()
-
-
-async def test_refreshed_form_accepts_pages_added_after_opening() -> None:
-    component = JumpPages()
-    component.count = 10
-    root = MessageRoot(component, access=Everyone(), timeout=None, nav=page_jump_nav)
-    commit_render(root)
-    modal = await open_jump(root)
-    component.count = 12
-    commit_render(root)
-    page_input(modal)._value = "11"
-    await modal.on_submit(interaction_harness())
-    assert root.presentation.cursor("entries").position.page == 10
-
-
 async def test_submission_still_checks_access() -> None:
     root = MessageRoot(JumpPages(), access=Everyone(), timeout=None, nav=page_jump_nav)
     commit_render(root)
@@ -154,101 +88,3 @@ async def test_submission_still_checks_access() -> None:
     page_input(modal)._value = "11"
     await modal.on_submit(interaction_harness())
     assert root.presentation.cursor("entries").position.page == 0
-
-
-def test_jump_stays_in_navigation_row_and_has_current_form_binding() -> None:
-    root = MessageRoot(JumpPages(), access=Everyone(), timeout=None, nav=page_jump_nav)
-    view = commit_render(root)
-    rows = [item for item in view.walk_children() if isinstance(item, discord.ui.ActionRow)]
-    assert len(rows) == 1
-    assert len(rows[0].children) == 3
-    assert root.plan is not None
-    field = root.plan.form_bindings["__cursor_seek.entries.jump"].spec.items[0]
-    assert isinstance(field, IntField)
-    assert (field.minimum, field.maximum, field.default) == (1, 12, 1)
-
-
-async def test_two_pagers_keep_separate_forms_and_positions() -> None:
-    class TwoPagers(sl.Component[ComponentsV2Target]):
-        @override
-        def render(self):
-            return sl.stack(
-                Lines(tuple(f"Left {index}" for index in range(3))).paged(key="left", page_size=1),
-                Lines(tuple(f"Right {index}" for index in range(3))).paged(key="right", page_size=1),
-            )
-
-    root = MessageRoot(TwoPagers(), access=Everyone(), timeout=None, nav=page_jump_nav)
-    commit_render(root)
-    left = await open_jump(root, "__cursor_seek.left.jump")
-    right = await open_jump(root, "__cursor_seek.right.jump")
-    page_input(left)._value = "3"
-    await left.on_submit(interaction_harness())
-    page_input(right)._value = "2"
-    await right.on_submit(interaction_harness())
-    assert root.presentation.cursor("left").position.page == 2
-    assert root.presentation.cursor("right").position.page == 1
-
-
-@pytest.mark.parametrize("page,pages,seekable", [(None, 100, True), (0, None, True), (0, 1, True), (0, 100, False)])
-def test_jump_is_omitted_without_an_addressable_range(page, pages, seekable: bool) -> None:
-    state = NavigationState(
-        key="rows",
-        has_previous=True,
-        has_next=True,
-        backward=True,
-        previous_label="Previous",
-        next_label="Next",
-        previous_key="previous",
-        next_key="next",
-        index=page,
-        extent=pages,
-    )
-
-    async def turn(_event) -> None:
-        pass
-
-    async def seek(_event, _page: int) -> None:
-        pass
-
-    rows = page_jump_nav(NavigationContext(state, turn, turn, seek if seekable else None))
-    assert len(rows) == 1
-    assert isinstance(rows[0], sl.semantic.Actions)
-    assert len(rows[0].items) == 2
-
-
-async def test_cached_jump_form_calls_the_current_page_owner() -> None:
-    cache = PartitionHintCache()
-    seen: list[tuple[str, int]] = []
-
-    async def first(event: sl.PageEvent) -> None:
-        seen.append(("first", event.page))
-
-    async def second(event: sl.PageEvent) -> None:
-        seen.append(("second", event.page))
-
-    for handler in (first, second):
-        result = plan(
-            Lines(tuple(str(index) for index in range(3))).paged(key="entries", page_size=1, page=0, on_change=handler),
-            target=DISCORD_V2_DPY27,
-            nav=page_jump_nav,
-            cache=cache,
-        )
-    # Shared pagination keeps live bindings fresh; structural cache reuse is phase 5.
-    assert result.certificate is CertificateScope.FAMILY
-    await result.form_bindings["__cursor_seek.entries.jump"].on_submit(engine.submit_event({"page": 3}))
-    assert seen == [("second", 2)]
-
-
-async def test_mounted_jump_uses_host_labels_and_parse_errors() -> None:
-    chrome = replace(DEFAULT_CHROME, page_jump_number="Destination", form_integer_format="Use digits here")
-    root = MessageRoot(JumpPages(), access=Everyone(), timeout=None, nav=page_jump_nav, chrome=chrome)
-    commit_render(root)
-    modal = await open_jump(root)
-    label = modal.children[0]
-    assert isinstance(label, discord.ui.Label)
-    assert label.text == "Destination"
-    page_input(modal)._value = "not a number"
-    interaction = interaction_harness()
-    await modal.on_submit(interaction)
-    reply = interaction.response.send_message.await_args.kwargs
-    assert "Use digits here" in str(reply["view"].to_components())

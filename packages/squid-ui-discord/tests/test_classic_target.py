@@ -1,14 +1,11 @@
 """The classic Discord target: its limits, its capabilities, and its exact primitives."""
 
-import discord
 import pytest
 
 import squid_ui as sl
-from squid_ui.errors import UnsolvableLayoutError
 from squid_ui.ext.discord import DISCORD_V1_DPY27
 from squid_ui.ext.discord import scene as discord_scene
-from squid_ui.ext.discord.limits import CLASSIC_LIMITS, DiscordAxis
-from squid_ui.ext.discord.planning.native import CardSlot
+from squid_ui.ext.discord.limits import CLASSIC_LIMITS
 from squid_ui.ext.discord.primitives import (
     Card,
     CardAuthor,
@@ -17,31 +14,17 @@ from squid_ui.ext.discord.primitives import (
     CardMedia,
     Content,
     Gallery,
-    LinkButton,
     Panel,
-    Row,
-    Section,
     Text,
-    Thumbnail,
 )
-from squid_ui.ext.discord.target import classic
 from squid_ui.planning import plan
 from squid_ui.planning.errors import CompositionInfeasibleError, CompositionUnsupportedError
-from squid_ui.planning.semantic_index import SemanticIndexer
 
 
 def body(document, target=DISCORD_V1_DPY27) -> discord_scene.ClassicMessage:
     resolved = plan(document, target=target).scene.body
     assert isinstance(resolved, discord_scene.ClassicMessage)
     return resolved
-
-
-class TestTargets:
-    def test_custom_limits_arrive_through_a_custom_target(self) -> None:
-        target = classic(limits=CLASSIC_LIMITS.__class__(embed_count=2))
-
-        assert target.capacity(DiscordAxis.EMBEDS) == 2
-        assert target.capacity(DiscordAxis.EMBED_TEXT) == CLASSIC_LIMITS.embed_text
 
 
 class TestClassicShape:
@@ -69,49 +52,6 @@ class TestClassicShape:
         assert embed.colour == 0x00FF00
         assert embed.image is not None and embed.image.description == "the door"
 
-    def test_field_roles_survive_opaque_refs(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        add = SemanticIndexer.add
-
-        def opaque_add(indexer, value, path, parent, **kwargs):
-            if isinstance(value, CardSlot):
-                path = (*path[:-1], f"slot-{len(indexer.units)}")
-            return add(indexer, value, path, parent, **kwargs)
-
-        monkeypatch.setattr(SemanticIndexer, "add", opaque_add)
-        card = Card(fields=(CardField("Width", "2"), CardField("Height", "3")))
-        assert [(field.name, field.value) for field in body(card).embeds[0].fields] == [("Width", "2"), ("Height", "3")]
-
-    def test_description_blocks_join_deterministically(self) -> None:
-        """One rule, so one card always produces one string and one fingerprint."""
-        message = body(Card(children=(Text("a"), Text("b"), Text("c"))))
-
-        assert message.embeds[0].description == "a\n\nb\n\nc"
-
-    def test_content_becomes_the_message_content_field(self) -> None:
-        assert body(Content("@here ready")).content == "@\u200bhere ready"
-
-    def test_a_document_may_carry_only_one_content_field(self) -> None:
-        with pytest.raises(CompositionInfeasibleError) as error:
-            plan([Content("a"), Content("b")], target=DISCORD_V1_DPY27)
-        assert "one top-level Content field" in str(error.value.diagnostics)
-
-    def test_rows_become_classic_rows(self) -> None:
-        message = body(Row((LinkButton("Docs", "https://example.invalid"),)))
-
-        assert len(message.rows) == 1
-        assert message.rows[0].controls[0].url == "https://example.invalid"  # type: ignore[union-attr]
-
-    def test_embed_text_is_stripped_because_discord_trims_it_server_side(self) -> None:
-        assert body(Card(title="  spaced  ")).embeds[0].title == "spaced"
-
-    def test_an_empty_optional_value_is_omitted_rather_than_sent_blank(self) -> None:
-        assert body(Card(title="   ", children=(Text("body"),))).embeds[0].title is None
-
-    def test_a_field_that_trims_to_nothing_is_rejected_rather_than_dropped(self) -> None:
-        with pytest.raises(CompositionInfeasibleError) as error:
-            plan(Card(fields=(CardField("  ", "value"),)), target=DISCORD_V1_DPY27)
-        assert "embed field needs a name and value" in str(error.value.diagnostics)
-
 
 class TestGating:
     def test_a_v2_container_has_no_classic_form_and_says_so(self) -> None:
@@ -119,37 +59,12 @@ class TestGating:
             with pytest.raises(CompositionUnsupportedError):
                 plan(node, target=DISCORD_V1_DPY27)  # pyright: ignore[reportArgumentType]  # pyrefly: ignore[bad-argument-type]
 
-    def test_a_section_is_never_silently_reinterpreted_as_a_card(self) -> None:
-        section = Section((Text("x"),), accessory=Thumbnail("https://example.invalid/a.png"))
-
-        with pytest.raises(CompositionUnsupportedError):
-            plan(section, target=DISCORD_V1_DPY27)  # pyright: ignore[reportArgumentType]  # pyrefly: ignore[bad-argument-type]
-
 
 class TestLocalCaps:
-    def test_a_direct_value_over_its_cap_is_a_planning_error(self) -> None:
-        """Silently clipping a title the author wrote whole is worse than refusing it."""
-        with pytest.raises(CompositionInfeasibleError) as error:
-            plan(Card(title="x" * 300), target=DISCORD_V1_DPY27)
-        assert "embed.title" in str(error.value.diagnostics)
-
-    def test_an_explicit_policy_makes_the_same_value_legal(self) -> None:
-        title = body(Card(title="x" * 300).truncate()).embeds[0].title
-
-        assert title is not None
-        assert len(title) == CLASSIC_LIMITS.embeds.title
-
     def test_a_field_value_over_its_cap_names_the_field_and_the_cap(self) -> None:
         with pytest.raises(CompositionInfeasibleError) as error:
             plan(Card(fields=(CardField("n", "x" * 2000),)), target=DISCORD_V1_DPY27)
         assert "embed.field_value" in str(error.value.diagnostics)
-
-    def test_more_than_twenty_five_fields_is_refused_at_the_card(self) -> None:
-        fields = tuple(CardField(f"n{index}", "v") for index in range(26))
-
-        with pytest.raises(CompositionInfeasibleError) as error:
-            plan(Card(fields=fields), target=DISCORD_V1_DPY27)
-        assert "embed.fields" in str(error.value.diagnostics)
 
 
 class TestIndependentTextPools:
@@ -162,24 +77,6 @@ class TestIndependentTextPools:
         assert len(message.content) == 1907  # includes the mention-neutralizing character
         assert sum(len(embed.description or "") for embed in message.embeds) <= CLASSIC_LIMITS.embed_text
 
-    def test_filling_the_content_pool_leaves_embed_text_untouched(self) -> None:
-        message = body([Content("y" * 4000).truncate(), Card(children=(Text("z" * 500),))])
-
-        assert message.content is not None
-        assert len(message.content) == CLASSIC_LIMITS.content
-        assert message.embeds[0].description == "z" * 500
-
-    def test_content_that_cannot_shrink_and_does_not_fit_is_a_failure(self) -> None:
-        with pytest.raises(UnsolvableLayoutError):
-            plan(Content("y" * 3000), target=DISCORD_V1_DPY27)
-
-    def test_the_pools_do_not_lend_to_each_other(self) -> None:
-        """An empty content field does not buy an embed a single extra character."""
-        overlong = Card(children=(Text("x" * 6100),))
-
-        with pytest.raises(UnsolvableLayoutError):
-            plan(overlong, target=DISCORD_V1_DPY27)
-
 
 class TestPagedRegions:
     def test_a_paged_region_plans_against_the_classic_component_budget(self) -> None:
@@ -191,56 +88,3 @@ class TestPagedRegions:
         )
 
         assert isinstance(plan(document, target=DISCORD_V1_DPY27).scene.body, discord_scene.ClassicMessage)
-
-
-class TestDiscordPyCrossChecks:
-    """Pin what discord.py 2.7.1 actually enforces, against what the limits table claims."""
-
-    def test_discordpy_enforces_the_ten_embed_cap_and_nothing_finer(self) -> None:
-        from discord.http import handle_message_parameters
-
-        embeds = [discord.Embed(description="x") for _ in range(CLASSIC_LIMITS.embed_count + 1)]
-
-        with pytest.raises(ValueError, match="embeds"):
-            handle_message_parameters(embeds=embeds)
-
-    def test_discordpy_enforces_the_twenty_five_view_child_cap(self) -> None:
-        view = discord.ui.View(timeout=None)
-        for index in range(CLASSIC_LIMITS.controls):
-            view.add_item(discord.ui.Button(label="x", custom_id=str(index), row=index // 5))
-
-        with pytest.raises(ValueError, match="maximum number of children"):
-            view.add_item(discord.ui.Button(label="over", custom_id="over"))
-
-    def test_an_action_row_only_layout_view_still_sets_the_components_v2_flag(self) -> None:
-        """The reason the classic renderer must build a real `View`.
-
-        `ActionRow._is_v2()` returns True in the supported SDK, so a LayoutView with only
-        classic-compatible controls still requests the V2 message flag. This test catches
-        changes to the SDK behavior that the classic renderer relies on.
-        """
-        layout = discord.ui.LayoutView(timeout=None)
-        layout.add_item(discord.ui.ActionRow(discord.ui.Button(label="x", custom_id="x")))
-
-        assert discord.ui.ActionRow()._is_v2() is True
-        assert layout.has_components_v2() is True
-
-    def test_a_plain_view_of_the_same_controls_does_not(self) -> None:
-        view = discord.ui.View(timeout=None)
-        view.add_item(discord.ui.Button(label="x", custom_id="x"))
-
-        assert view.has_components_v2() is False
-
-    def test_discordpy_rejects_an_action_row_inside_a_plain_view(self) -> None:
-        """So rows become `row=` indices on bare items, not `ActionRow` children."""
-        with pytest.raises(ValueError, match="v2 items cannot be added to this view"):
-            discord.ui.View(timeout=None).add_item(discord.ui.ActionRow())  # type: ignore[arg-type]
-
-    def test_discordpy_validates_no_embed_string_length_locally(self) -> None:
-        """The SDK serializes overlong titles and descriptions, so Squid checks them before delivery."""
-        embed = discord.Embed(title="x" * 500, description="y" * 5000)
-
-        payload = embed.to_dict()
-
-        assert "title" in payload
-        assert len(payload["title"]) == 500

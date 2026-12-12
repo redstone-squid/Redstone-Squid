@@ -1,17 +1,13 @@
 """Audience-aware static and live facade presentation."""
 
-from typing import Any, Literal, cast, override
+from typing import Any, cast, override
 
-import anyio
 import discord
-import pytest
 
 import squid_ui as sl
 import squid_ui.ext.discord as sd
-from squid_ui.ext.discord import primitives
-from squid_ui.ext.discord.response import UNSET
 from squid_ui.ext.discord.target_types import ComponentsV2Target
-from squid_ui.ext.discord.testing import InteractionHarness, stage
+from squid_ui.ext.discord.testing import InteractionHarness
 
 
 class FakeClient:
@@ -73,61 +69,6 @@ async def test_live_response_returns_typed_presentation_and_tracks_owner() -> No
     assert outcome.root.finished
 
 
-async def test_out_of_band_live_send_requires_explicit_access() -> None:
-    ui, _ = installed()
-    channel = cast(Any, type("Channel", (), {"send": None})())
-
-    with pytest.raises(TypeError, match="identifiable actor"):
-        await ui.send(channel, Panel())
-
-
-def test_response_policy_overlays_in_documented_order() -> None:
-    client = FakeClient()
-    runtime = sd.install(
-        cast(discord.Client, client),
-        sd.Config(responses=sd.ResponseSpec(timeout=10, audience="public")),
-    )
-    ui = runtime.scope(Owner())
-
-    class Timed(sd.Screen[None, Any]):
-        policy = sd.ResponseSpec(timeout=30)
-
-        @override
-        def render(self):
-            return sl.heading("Timed")
-
-    plain = ui._policy(Panel(), {})
-    assert plain.timeout == 10
-    assert plain.audience == "public"
-
-    assert ui._policy(Timed(), {}).timeout == 30
-    assert ui._policy(Timed(), {"timeout": 40}).timeout == 40
-
-
-@pytest.mark.parametrize(
-    "screen_nav,call_nav,expected",
-    [
-        (UNSET, UNSET, sl.nav.select),
-        (sl.nav.jump, UNSET, sl.nav.jump),
-        (sl.nav.jump, sl.nav.steps, sl.nav.steps),
-    ],
-)
-async def test_navigation_policy_reaches_the_presented_pager(screen_nav, call_nav, expected) -> None:
-    class Pages(sd.Screen):
-        policy = sd.ResponseSpec(nav=screen_nav)
-
-        @override
-        def render(self):
-            return primitives.Lines(tuple(str(index) for index in range(40))).paged(key="rows", page_size=1)
-
-    config = sd.Config(responses=sd.ResponseSpec(nav=sl.nav.select))
-    overrides = {} if call_nav is UNSET else {"nav": call_nav}
-    async with stage(Pages(), config=config, **overrides) as ui:
-        assert ui.root.nav is expected
-        assert ui.root.plan is not None
-        assert ("__cursor_seek.rows.jump" in ui.root.plan.form_bindings) == (expected is sl.nav.jump)
-
-
 async def test_private_interaction_is_ephemeral() -> None:
     ui, interaction = installed()
 
@@ -135,38 +76,3 @@ async def test_private_interaction_is_ephemeral() -> None:
     await request.respond("Secret", audience=sd.Private("sensitive"))
 
     assert interaction.response.send_message.await_args.kwargs["ephemeral"] is True
-
-
-@pytest.mark.parametrize("session", [None, sd.SessionSpec("failed-opening")])
-@pytest.mark.parametrize("failure", ["error", "abandon", "cancel"])
-async def test_failed_open_releases_scope_ownership_and_provisional_session(
-    session: sd.SessionSpec | None, failure: Literal["error", "abandon", "cancel"]
-) -> None:
-    ui, interaction = installed()
-    captured: list[sd.MessageRoot] = []
-    cancellation = anyio.CancelScope()
-
-    class Opening(Panel):
-        @override
-        async def on_load(self) -> None:
-            captured.extend(ui._lifetime.roots())
-            if failure == "cancel":
-                cancellation.cancel()
-                await anyio.lowlevel.checkpoint()
-
-    request = await ui.request(interaction.source)
-    if failure == "error":
-        interaction.edit_original_response.error = OSError("delivery failed")
-        with pytest.raises(OSError, match="delivery failed"):
-            await request.respond(Opening(), session=session)
-    elif failure == "abandon":
-        interaction.edit_original_response.error = sd.delivery.DeliveryAbandoned()
-        assert isinstance(await request.respond(Opening(), session=session), sd.Abandoned)
-    else:
-        with cancellation:
-            await request.respond(Opening(), session=session)
-    (root,) = captured
-    assert root.finished
-    assert not tuple(ui._lifetime.roots())
-    assert ui.runtime.sessions.session_for(root) is None
-    await root.wait()

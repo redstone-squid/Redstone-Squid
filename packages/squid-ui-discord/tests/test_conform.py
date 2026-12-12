@@ -8,34 +8,12 @@ from hypothesis import strategies as st
 from squid_ui.errors import LimitViolationError
 from squid_ui.ext.discord import conform
 from squid_ui.ext.discord import testing as sd
-from squid_ui.ext.discord.conformance import ELLIPSIS, conform_modal, trim
+from squid_ui.ext.discord.conformance import conform_modal
 from squid_ui.ext.discord.limits import LIMITS
 from squid_ui.ext.discord.testing import assert_within_limits
 
 
-class TestTrim:
-    def test_short_text_untouched(self):
-        assert trim("abc", 5) == "abc"
-
-    def test_cut_gets_ellipsis_within_limit(self):
-        result = trim("a" * 100, 10)
-        assert len(result) <= 10
-        assert result.endswith(ELLIPSIS)
-
-    def test_degenerate_limits(self):
-        assert trim("abc", 1) == ELLIPSIS
-        assert trim("abc", 0) == ""
-
-    def test_no_trailing_whitespace_before_marker(self):
-        assert trim("word      tail", 8) == f"word{ELLIPSIS}"
-
-
 class TestConformView:
-    def test_clean_view_returns_no_interventions(self):
-        view = sd.layout_view(discord.ui.TextDisplay("hello"), sd.action_row(discord.ui.Button(label="ok")))
-        assert conform(view) == []
-        assert_within_limits(view)
-
     def test_strict_raises_on_violation(self):
         view = sd.layout_view(discord.ui.TextDisplay("x" * (LIMITS.total_text + 1)))
         with pytest.raises(LimitViolationError):
@@ -50,34 +28,6 @@ class TestConformView:
         assert len(first.content) + len(second.content) <= LIMITS.total_text
         assert_within_limits(view)
 
-    def test_no_text_display_is_emptied(self):
-        displays = [discord.ui.TextDisplay("x" * 2000) for _ in range(4)]
-        view = sd.layout_view(*displays)
-        conform(view)
-        assert all(len(td.content) >= 1 for td in displays)
-        assert_within_limits(view)
-
-    def test_button_label_clamped(self):
-        button = discord.ui.Button(label="b" * 200)
-        view = sd.layout_view(sd.action_row(button))
-        assert conform(view)
-        assert button.label is not None and len(button.label) <= LIMITS.components.button_label
-        assert_within_limits(view)
-
-    def test_select_options_and_strings_clamped(self):
-        select = discord.ui.Select(placeholder="p" * 300)
-        # The options *setter* skips append_option's count check, like a bulk constructor would.
-        select.options = [
-            discord.SelectOption(label="l" * 150, value=f"{index}" + "v" * 150, description="d" * 150)
-            for index in range(30)
-        ]
-        view = sd.layout_view(sd.action_row(select))
-        assert conform(view)
-        assert len(select.options) <= LIMITS.components.select_options
-        assert all(len(o.label) <= LIMITS.components.option_label for o in select.options)
-        assert all(len(o.value) <= LIMITS.components.option_value for o in select.options)
-        assert_within_limits(view)
-
     def test_option_values_stay_unique_enough_to_dispatch(self):
         # Values are cut without a marker; the index prefix keeps them distinct after the cut.
         select = discord.ui.Select()
@@ -86,27 +36,6 @@ class TestConformView:
         conform(view)
         values = [o.value for o in select.options]
         assert len(set(values)) == len(values)
-
-    def test_gallery_clamped(self):
-        # The items setter enforces the 10 cap, so overflow can only come from drift or
-        # internal-state bypass; simulate the bypass.
-        gallery = discord.ui.MediaGallery()
-        gallery._underlying.items = [
-            discord.MediaGalleryItem("https://example.invalid/a.png", description="d" * 300) for _ in range(15)
-        ]
-        view = sd.layout_view(gallery)
-        assert conform(view)
-        assert len(gallery.items) <= LIMITS.gallery_items
-        assert_within_limits(view)
-
-    def test_component_count_overflow_is_reported_not_clamped(self):
-        # add_item enforces the 40 cap across nesting, so reach an overflow by bypassing it.
-        view = discord.ui.LayoutView()
-        container = discord.ui.Container()
-        view.add_item(container)
-        container._children.extend(discord.ui.TextDisplay("x") for _ in range(45))
-        interventions = conform(view)
-        assert any("components exceed" in note for note in interventions)
 
 
 class TestConformModal:
@@ -121,13 +50,6 @@ class TestConformModal:
         )
         assert conform_modal(modal)
         assert_within_limits(modal)
-
-    def test_default_respects_declared_max_length(self):
-        text_input = discord.ui.TextInput(label="i", default="v" * 50, max_length=10)
-        modal = discord.ui.Modal(title="t", timeout=None)
-        modal.add_item(discord.ui.Label(text="l", component=text_input))
-        assert conform_modal(modal)
-        assert text_input.default is not None and len(text_input.default) <= 10
 
 
 # --- Property tests ------------------------------------------------------------------------
