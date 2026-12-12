@@ -3354,6 +3354,8 @@ export type PatternMatch = {
         number,
         number
     ]>;
+    hallway_patterns?: Array<string>;
+    modifiers?: Array<string>;
 };
 
 /**

@@ -71899,6 +71899,20 @@
               "type": "array"
             },
             "type": "array"
+          },
+          "hallway_patterns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "default": []
+          },
+          "modifiers": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "default": []
           }
         },
         "type": "object",
