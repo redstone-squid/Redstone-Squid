@@ -121,9 +121,22 @@ OFFICIAL_TAGS = OfficialTags(
             group=PatternGroup.DOOR_BLOCK_COMPOSITION,
             rank=4,
             applies_to=("Door",),
-            description="The door has a glass center with blocks extending from its four edges.",
+            description=(
+                "At the door plane, glass lines the open frame inside a quartz-like ring. When closed, glass "
+                "fills the door and quartz-like blocks line the frame."
+            ),
             rules_anchor="/rules#2.1.2-type",
             translations=(("zh-CN", "星际之门"),),
+        ),
+        OfficialTag(
+            key="full_stargate",
+            name="Full Stargate",
+            kind=TagSemanticKind.PATTERN,
+            group=PatternGroup.DOOR_BLOCK_COMPOSITION,
+            rank=5,
+            applies_to=("Door",),
+            description="The Stargate frame extends along the entire hallway.",
+            rules_anchor="/rules#2.1.2-type",
         ),
         OfficialTag(
             key="full_lamp",
@@ -154,7 +167,10 @@ OFFICIAL_TAGS = OfficialTags(
             group=PatternGroup.DOOR_BLOCK_COMPOSITION,
             rank=8,
             applies_to=("Door",),
-            description="A horizontal bar crosses the opening, with gaps above and below it.",
+            description=(
+                "Rows alternate between air and blocks from both edges toward the middle, starting with air at "
+                "the top and bottom."
+            ),
             rules_anchor="/rules#2.1.2-type",
             aliases=("sissy-bar", "sissybar"),
             translations=(("zh-CN", "横杆"),),
@@ -166,9 +182,19 @@ OFFICIAL_TAGS = OfficialTags(
             group=PatternGroup.DOOR_BLOCK_COMPOSITION,
             rank=9,
             applies_to=("Door",),
-            description="The door face alternates blocks in a checkerboard.",
+            description="Door blocks alternate with air in both directions. Odd squares have all four corners filled.",
             rules_anchor="/rules#2.1.2-type",
             translations=(("zh-CN", "棋盘格"),),
+        ),
+        OfficialTag(
+            key="full_checkerboard",
+            name="Full Checkerboard",
+            kind=TagSemanticKind.PATTERN,
+            group=PatternGroup.DOOR_BLOCK_COMPOSITION,
+            rank=10,
+            applies_to=("Door",),
+            description="The gaps in a Checkerboard are filled with quartz-like blocks one layer behind the face.",
+            rules_anchor="/rules#2.1.2-type",
         ),
         OfficialTag(
             key="windows",
@@ -177,7 +203,10 @@ OFFICIAL_TAGS = OfficialTags(
             group=PatternGroup.DOOR_BLOCK_COMPOSITION,
             rank=11,
             applies_to=("Door",),
-            description="The door face contains windows.",
+            description=(
+                "In a 2x2 opening, the bottom right block is foremost, its neighbors sit one block back and the"
+                " top left sits two blocks back."
+            ),
             rules_anchor="/rules#2.1.2-type",
             translations=(("zh-CN", "窗格"),),
         ),
@@ -267,7 +296,7 @@ OFFICIAL_TAGS = OfficialTags(
             group=PatternGroup.DOOR_BLOCK_ARRANGEMENT,
             rank=19,
             applies_to=("Door",),
-            description="The closed door uses the stepped Asdjke arrangement.",
+            description="Square rings from the bottom right alternate between the front layer and one block back.",
             rules_anchor="/rules#2.1.2-type",
             translations=(("zh-CN", "ASDJKE"),),
         ),
@@ -278,7 +307,7 @@ OFFICIAL_TAGS = OfficialTags(
             group=PatternGroup.DOOR_BLOCK_ARRANGEMENT,
             rank=20,
             applies_to=("Door",),
-            description="The door has a recessed center with the corners projecting toward the viewer.",
+            description="Each step away from the nearest corner recesses the door by one block along the grid.",
             rules_anchor="/rules#2.1.2-type",
             translations=(("zh-CN", "洞穴"),),
         ),
@@ -289,7 +318,7 @@ OFFICIAL_TAGS = OfficialTags(
             group=PatternGroup.DOOR_BLOCK_ARRANGEMENT,
             rank=21,
             applies_to=("Door",),
-            description="The door turns a corner between two walls.",
+            description="The bottom right block sits deepest. Each square ring around it steps one block forward.",
             rules_anchor="/rules#2.1.2-type",
             translations=(("zh-CN", "转角"),),
         ),
@@ -300,7 +329,10 @@ OFFICIAL_TAGS = OfficialTags(
             group=PatternGroup.DOOR_BLOCK_ARRANGEMENT,
             rank=22,
             applies_to=("Door",),
-            description="Two mirrored cave corners meet in the closed door.",
+            description=(
+                "The bottom left and top right corners project forward. Each grid step from the nearer corner "
+                "goes one block deeper."
+            ),
             rules_anchor="/rules#2.1.2-type",
             aliases=("double corner", "dual corner"),
             translations=(("zh-CN", "双洞穴转角"),),
@@ -323,7 +355,7 @@ OFFICIAL_TAGS = OfficialTags(
             group=PatternGroup.DOOR_BLOCK_ARRANGEMENT,
             rank=24,
             applies_to=("Door",),
-            description="The door blocks form the triangular play symbol of a Gold Play Button.",
+            description="A 5x5 face has a play symbol recessed one block, with columns five, three and one block tall.",
             rules_anchor="/rules#2.1.2-type",
             translations=(("zh-CN", "金色播放按钮"),),
         ),
@@ -345,7 +377,7 @@ OFFICIAL_TAGS = OfficialTags(
             group=PatternGroup.DOOR_BLOCK_ARRANGEMENT,
             rank=26,
             applies_to=("Door",),
-            description="The rows of door blocks slope across the depth of the doorway.",
+            description="Each row sits one block deeper than the row below.",
             rules_anchor="/rules#2.1.2-type",
             translations=(("zh-CN", "斜面"),),
         ),
@@ -356,7 +388,9 @@ OFFICIAL_TAGS = OfficialTags(
             group=PatternGroup.DOOR_BLOCK_ARRANGEMENT,
             rank=27,
             applies_to=("Door",),
-            description="The door blocks form a bar across the opening.",
+            description=(
+                "The top and bottom rows are flush with each other. Each row toward the middle sits one block deeper."
+            ),
             rules_anchor="/rules#2.1.2-type",
             translations=(("zh-CN", "条形"),),
         ),
@@ -412,7 +446,7 @@ OFFICIAL_TAGS = OfficialTags(
             group=PatternGroup.HALLWAY_ARRANGEMENT,
             rank=38,
             applies_to=("Door",),
-            description="The hallway has a curved, banana-shaped opening.",
+            description="A 5x5 opening curves from the bottom left to the top right, widening to three blocks.",
             rules_anchor="/rules#2.1.2-type",
             translations=(("zh-CN", "香蕉形"),),
         ),
@@ -434,7 +468,7 @@ OFFICIAL_TAGS = OfficialTags(
             group=PatternGroup.HALLWAY_COMPOSITION,
             rank=40,
             applies_to=("Door",),
-            description="A rail line runs through the hallway.",
+            description="A single track runs down a central column of the hallway.",
             rules_anchor="/rules#2.1.2-type",
             translations=(("zh-CN", "铁轨"),),
         ),
@@ -445,7 +479,7 @@ OFFICIAL_TAGS = OfficialTags(
             group=PatternGroup.HALLWAY_COMPOSITION,
             rank=41,
             applies_to=("Door",),
-            description="Two rail lines run through the hallway.",
+            description="Two tracks occupy the middle columns on even widths or flank the middle column on odd widths.",
             rules_anchor="/rules#2.1.2-type",
             aliases=("double rail",),
             translations=(("zh-CN", "双铁轨"),),
@@ -496,13 +530,23 @@ OFFICIAL_TAGS = OfficialTags(
             translations=(("zh-CN", "隐藏灯"),),
         ),
         OfficialTag(
+            key="hidden_sand",
+            name="Hidden Sand",
+            kind=TagSemanticKind.PATTERN,
+            group=PatternGroup.HALLWAY_COMPOSITION,
+            rank=46,
+            applies_to=("Door",),
+            description="Sand door blocks retract behind a quartz-like hallway lining.",
+            rules_anchor="/rules#2.1.2-type",
+        ),
+        OfficialTag(
             key="dual",
             name="Dual",
             kind=TagSemanticKind.PATTERN,
             group=PatternGroup.MODIFIER,
             applies_to=("Door",),
             description=(
-                "Mirror the pattern so both sides look the same and share at least one door block. The "
+                "Mirror the pattern so both sides look the same and share only the deepest layer. The "
                 "frame must be at least two blocks wide."
             ),
             rules_anchor="/rules#2.1.2-type",
