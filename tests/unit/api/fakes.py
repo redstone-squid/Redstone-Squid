@@ -107,7 +107,7 @@ from squid.core.search.domain.query import SearchQuery
 from squid.core.submissions.application import FormOptionSet, SubmissionFormService
 from squid.core.submissions.application.attachment_uploads import DraftAttachmentUploads
 from squid.core.submissions.application.decisions import SubmissionReviews
-from squid.core.submissions.application.drafts import StoredDraft, SubmissionDraftService
+from squid.core.submissions.application.drafts import DraftAccess, StoredDraft, SubmissionDraftService
 from squid.core.submissions.application.finalization import (
     FinalizationJobSnapshot,
     SubmissionFinalizationService,
@@ -739,7 +739,9 @@ class MockSubmissionDrafts(SubmissionDraftService):
         return await self.get_accessible(draft_id)
 
     @override
-    async def get_accessible(self, draft_id: UUID, *, owner_only: bool = False) -> StoredDraft:
+    async def get_accessible(
+        self, draft_id: UUID, *, access: DraftAccess = DraftAccess.COLLABORATORS_OR_STAFF
+    ) -> StoredDraft:
         raise DraftNotFoundError(draft_id)
 
     @override

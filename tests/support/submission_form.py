@@ -26,6 +26,7 @@ from squid.core.submissions.application import (
     SubmissionFinalizationService,
     SubmissionFormService,
 )
+from squid.core.submissions.application.drafts import DraftAccess
 from squid.core.submissions.application.finalization import SubmissionRequestResult
 from squid.core.submissions.application.intake import SubmissionAttachmentIntake, SuppliedAttachment
 from squid.core.submissions.domain import DraftChange, DraftSnapshot
@@ -121,7 +122,9 @@ class Drafts(ActorBound, SubmissionDraftService):
         return await self.get_accessible(draft_id)
 
     @override
-    async def get_accessible(self, draft_id: UUID, *, owner_only: bool = False) -> StoredDraft:
+    async def get_accessible(
+        self, draft_id: UUID, *, access: DraftAccess = DraftAccess.COLLABORATORS_OR_STAFF
+    ) -> StoredDraft:
         assert self.current is not None
         return self.current
 

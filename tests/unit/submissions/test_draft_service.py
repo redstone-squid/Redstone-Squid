@@ -21,7 +21,7 @@ from squid.core.submissions.application import (
     StoredDraft,
     SubmissionDraftService,
 )
-from squid.core.submissions.application.drafts import MAX_DRAFT_EDITORS, DraftRole, DraftViewer
+from squid.core.submissions.application.drafts import MAX_DRAFT_EDITORS, DraftAccess, DraftRole, DraftViewer
 from squid.core.submissions.domain import (
     DraftChange,
     DraftChangeKey,
@@ -1023,7 +1023,7 @@ async def test_editors_change_answers_but_only_the_owner_submits_and_discards() 
     assert changed.draft.snapshot.owner_account_id == 7
     assert repository.actors == [8]
     with pytest.raises(DraftAccessDeniedError) as denied:
-        await service(actor=_as(8).effective).get_accessible(DRAFT_ID, owner_only=True)
+        await service(actor=_as(8).effective).get_accessible(DRAFT_ID, access=DraftAccess.OWNER_OR_STAFF)
     assert denied.value.public_context == {"reason": "owner_required"}
     with pytest.raises(DraftAccessDeniedError):
         await service(actor=_as(8).effective).delete(DRAFT_ID)

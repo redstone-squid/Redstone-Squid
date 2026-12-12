@@ -109,7 +109,7 @@ class SubmissionAttachmentIntake:
         if content_type in {None, "application/octet-stream"}:
             content_type = mimetypes.guess_type(attachment.filename)[0]
         try:
-            await self._register(draft, actor, attachment, path, content_type)
+            await self._register(draft, attachment, path, content_type)
         except Exception:
             await self._set_status(draft_id, source_id, IntakeStatus.FAILED)
             raise
@@ -118,7 +118,6 @@ class SubmissionAttachmentIntake:
     async def _register(
         self,
         draft: StoredDraft,
-        actor: Actor,
         attachment: SuppliedAttachment,
         path: Path,
         content_type: str | None,

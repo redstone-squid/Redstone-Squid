@@ -18,6 +18,7 @@ from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_VIEW_PENDIN
 from squid.core.search.application import SearchService
 from squid.core.search.application.fields import FieldRegistry
 from squid.core.submissions.application import StoredDraft, SubmissionDraftService
+from squid.core.submissions.application.drafts import DraftAccess
 from squid.core.submissions.errors import DraftAccessDeniedError, DraftNotFoundError
 from tests.e2e.discord.environment import command_environment, displayed_text
 from tests.e2e.discord.workspace_services import staff_member, staff_permissions
@@ -119,7 +120,9 @@ class UnavailableDrafts(ActorBound, SubmissionDraftService):
         return await self.get_accessible(draft_id)
 
     @override
-    async def get_accessible(self, draft_id: UUID, *, owner_only: bool = False) -> StoredDraft:
+    async def get_accessible(
+        self, draft_id: UUID, *, access: DraftAccess = DraftAccess.COLLABORATORS_OR_STAFF
+    ) -> StoredDraft:
         actor = self.acting_actor()
         self.lookups.append((draft_id, actor.linked_account_id))
         raise self.error

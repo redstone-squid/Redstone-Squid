@@ -83,11 +83,15 @@ class DraftPermissions(Protocol):
     ) -> None: ...
 
 
+class DraftAccess(StrEnum):
+    COLLABORATORS_OR_STAFF = "collaborators_or_staff"
+    OWNER_OR_STAFF = "owner_or_staff"
+
+
 class DraftRole(StrEnum):
     """How an account reaches a draft.
 
-    Owners and editors change answers. Only the owner submits, discards, upgrades the form,
-    and manages editors. Staff reach every draft through `build.submission.edit`.
+    Invited editors can change answers. Staff reach drafts through `build.submission.edit`.
     """
 
     OWNER = "owner"
@@ -518,11 +522,13 @@ class SubmissionDraftService:
         self._require_owner(draft, account_id)
         return draft
 
-    async def get_accessible(self, draft_id: UUID, *, owner_only: bool = False) -> StoredDraft:
+    async def get_accessible(
+        self, draft_id: UUID, *, access: DraftAccess = DraftAccess.COLLABORATORS_OR_STAFF
+    ) -> StoredDraft:
         """Return one unexpired draft after checking the actor's role on it."""
         actor = self._actor
         async with self._uow_factory() as uow:
-            return await self.get_accessible_in(uow, draft_id, actor, owner_only=owner_only)
+            return await self.get_accessible_in(uow, draft_id, actor, access=access)
 
     async def open_editor(self, draft_id: UUID) -> StoredDraft:
         """Bring an editable draft up to the current form in one transaction."""
@@ -556,18 +562,20 @@ class SubmissionDraftService:
             return draft
 
     async def get_accessible_in(
-        self, uow: DraftUnitOfWork, draft_id: UUID, actor: Actor, *, owner_only: bool = False
+        self,
+        uow: DraftUnitOfWork,
+        draft_id: UUID,
+        actor: Actor,
+        *,
+        access: DraftAccess = DraftAccess.COLLABORATORS_OR_STAFF,
     ) -> StoredDraft:
-        """Check draft access within the caller's read or write operation.
-
-        `owner_only` excludes editors, for actions such as submitting; staff still qualify.
-        """
+        """Check the supplied actor's access within the caller's transaction."""
         draft = await uow.submission_drafts.get(draft_id)
         if draft is None:
             raise DraftNotFoundError(draft_id)
         account_id = draft_actor_id(actor)
         role = draft.role_of(account_id)
-        if role is DraftRole.STAFF or (owner_only and role is DraftRole.EDITOR):
+        if role is DraftRole.STAFF or (access is DraftAccess.OWNER_OR_STAFF and role is DraftRole.EDITOR):
             try:
                 await self._require_staff(uow, actor)
             except PermissionDeniedError:
@@ -609,7 +617,7 @@ class SubmissionDraftService:
         decide who maintains it.
         """
         async with self._uow_factory() as uow:
-            draft = await self.get_accessible_in(uow, draft_id, self._actor, owner_only=True)
+            draft = await self.get_accessible_in(uow, draft_id, self._actor, access=DraftAccess.OWNER_OR_STAFF)
             if draft.edit_source is not None:
                 raise DraftNotShareableError
             if draft.snapshot.status not in {DraftStatus.EDITING, DraftStatus.NEEDS_ATTENTION}:
@@ -626,7 +634,12 @@ class SubmissionDraftService:
         """Remove an editor. The owner can remove anyone; an editor can remove only themselves."""
         actor = self._actor
         async with self._uow_factory() as uow:
-            await self.get_accessible_in(uow, draft_id, actor, owner_only=draft_actor_id(actor) != account_id)
+            access = (
+                DraftAccess.COLLABORATORS_OR_STAFF
+                if draft_actor_id(actor) == account_id
+                else DraftAccess.OWNER_OR_STAFF
+            )
+            await self.get_accessible_in(uow, draft_id, actor, access=access)
             result = await uow.submission_drafts.remove_editor(draft_id, account_id)
             await uow.commit()
             return result

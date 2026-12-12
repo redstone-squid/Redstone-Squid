@@ -10,7 +10,7 @@ from squid.core.builds.application.ports import BuildUnitOfWork
 from squid.core.builds.models import Build
 from squid.core.errors import InvalidStateError
 from squid.core.permissions.errors import PermissionDeniedError
-from squid.core.submissions.application.drafts import DraftUnitOfWork, StoredDraft, SubmissionDraftService
+from squid.core.submissions.application.drafts import DraftAccess, DraftUnitOfWork, StoredDraft, SubmissionDraftService
 from squid.core.submissions.application.finalization import ClaimedFinalizationJob
 from squid.core.submissions.domain import (
     BuildSubmissionRejected,
@@ -134,15 +134,17 @@ class BuildSubmissionExecutor:
     async def _authorized(self, job: ClaimedFinalizationJob, uow: DraftUnitOfWork | None = None) -> bool:
         if job.requested_by_account_id is None:
             return False
-        actor = UserActor(account_id=job.requested_by_account_id)
+        requester = UserActor(account_id=job.requested_by_account_id)
         if self._drafts is None:
             return job.requested_by_account_id == job.payload.owner_account_id
         try:
             if uow is None:
                 async with self._uow_factory() as check:
-                    await self._drafts.get_accessible_in(check, job.draft_id, actor, owner_only=True)
+                    await self._drafts.get_accessible_in(
+                        check, job.draft_id, requester, access=DraftAccess.OWNER_OR_STAFF
+                    )
             else:
-                await self._drafts.get_accessible_in(uow, job.draft_id, actor, owner_only=True)
+                await self._drafts.get_accessible_in(uow, job.draft_id, requester, access=DraftAccess.OWNER_OR_STAFF)
         except DraftAccessDeniedError, PermissionDeniedError:
             return False
         return True

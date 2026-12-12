@@ -21,6 +21,7 @@ from squid.core.pagination import FIRST_PAGE, Page, PageSelector
 from squid.core.permissions.errors import PermissionDeniedError
 from squid.core.submissions.application.drafts import (
     DEFAULT_DRAFT_RETENTION_DAYS,
+    DraftAccess,
     DraftUnitOfWork,
     StoredDraft,
     SubmissionDraftService,
@@ -278,7 +279,7 @@ class SubmissionFinalizationService:
         Other preparation issues are retained for correction before resubmission.
         """
         actor = self._actor
-        current = await self._drafts.get_accessible(draft_id, owner_only=True)
+        current = await self._drafts.get_accessible(draft_id, access=DraftAccess.OWNER_OR_STAFF)
         if current.edit_source is not None:
             if self.editor is None:
                 raise InvalidStateError
@@ -316,7 +317,7 @@ class SubmissionFinalizationService:
         expires_at = current.expiry_after(touched_at, self._retention_days) if refresh_retention else current.expires_at
         try:
             async with self._uow_factory() as uow:
-                latest = await self._drafts.get_accessible_in(uow, draft_id, actor, owner_only=True)
+                latest = await self._drafts.get_accessible_in(uow, draft_id, actor, access=DraftAccess.OWNER_OR_STAFF)
             validated = await self._drafts.validate_snapshot(latest, locale=locale)
             if validated.draft.snapshot.revision != current.snapshot.revision:
                 raise DraftRevisionConflictError(
@@ -325,7 +326,7 @@ class SubmissionFinalizationService:
         except DraftValidationError as error:
             issues = _manifest_issues(error)
             async with self._uow_factory() as uow:
-                await self._drafts.get_accessible_in(uow, draft_id, actor, owner_only=True)
+                await self._drafts.get_accessible_in(uow, draft_id, actor, access=DraftAccess.OWNER_OR_STAFF)
                 result = await uow.finalization_jobs.record_preparation_attention(
                     current,
                     issues,
@@ -337,7 +338,7 @@ class SubmissionFinalizationService:
                 return result
         except DraftSchemaUnsupportedError:
             async with self._uow_factory() as uow:
-                await self._drafts.get_accessible_in(uow, draft_id, actor, owner_only=True)
+                await self._drafts.get_accessible_in(uow, draft_id, actor, access=DraftAccess.OWNER_OR_STAFF)
                 result = await uow.finalization_jobs.record_preparation_attention(
                     current,
                     (SubmissionAttentionIssue("submission", SubmissionAttentionReason.SCHEMA_UNSUPPORTED),),
@@ -351,7 +352,7 @@ class SubmissionFinalizationService:
         preparation = await self._preparation.prepare(validated)
         if isinstance(preparation, PreparationRejected | PreparationWaiting):
             async with self._uow_factory() as uow:
-                await self._drafts.get_accessible_in(uow, draft_id, actor, owner_only=True)
+                await self._drafts.get_accessible_in(uow, draft_id, actor, access=DraftAccess.OWNER_OR_STAFF)
                 result = await uow.finalization_jobs.record_preparation_attention(
                     validated.draft,
                     preparation.issues,
@@ -363,7 +364,7 @@ class SubmissionFinalizationService:
                 await uow.commit()
                 return result
         async with self._uow_factory() as uow:
-            await self._drafts.get_accessible_in(uow, draft_id, actor, owner_only=True)
+            await self._drafts.get_accessible_in(uow, draft_id, actor, access=DraftAccess.OWNER_OR_STAFF)
             result = await uow.finalization_jobs.enqueue(
                 validated.draft,
                 preparation.value,
