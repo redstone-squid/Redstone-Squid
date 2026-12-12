@@ -567,6 +567,15 @@ async def test_creator_stats_rank_collaborators_by_shared_builds(
     assert by_account.collaborators == expected
     assert by_name.collaborators == expected
 
+    async with factory() as uow:
+        specialists = await uow.build_queries.specialists(BuildListFilters(categories=(BuildCategory.UTILITY,)))
+        assert await uow.build_queries.specialists(BuildListFilters(categories=(BuildCategory.DOOR,))) == ()
+    assert [(person.name, person.account_id, person.build_count) for person in specialists] == [
+        ("Lead", public_id, 3),
+        ("Partner", None, 3),
+        ("Third", None, 1),
+    ]
+
 
 async def test_credit_ownership_moves_unlinked_credits_to_the_owner_once_claimed(
     migrated_session_factory: async_sessionmaker[AsyncSession],

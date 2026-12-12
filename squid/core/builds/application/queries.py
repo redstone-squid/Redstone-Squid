@@ -67,6 +67,14 @@ class CreatorCollaborator:
 
 
 @dataclass(frozen=True, slots=True)
+class Specialist:
+    name: str
+    account_id: UUID | None
+    alias_id: int | None
+    build_count: int
+
+
+@dataclass(frozen=True, slots=True)
 class CreatorBuilds:
     """The approved builds in a creator's catalogue listing, by year and collaborator."""
 

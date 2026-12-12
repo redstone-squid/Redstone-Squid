@@ -9,6 +9,7 @@ from typing import Any, cast
 from sqlalchemy import (
     Select,
     String,
+    case,
     false,
     func,
     literal,
@@ -34,6 +35,7 @@ from squid.core.builds.application.queries import (
     PublicBuildMention,
     PublicBuildPreview,
     PublicBuildSummary,
+    Specialist,
     iteration_measurements,
     measurement_fields,
 )
@@ -655,6 +657,36 @@ class PostgresBuildQueries:
             filters=replace(filters, door_opening=ANY_DOOR_OPENING),
         )
         return await count_opening_choices(self._active_session(), rows.subquery())
+
+    async def specialists(self, filters: BuildListFilters) -> tuple[Specialist, ...]:
+        """Find creators and designers in a specialty, grouping publicly linked aliases together."""
+        candidates = await self._listing(
+            select(Build.id),
+            statuses=frozenset({BuildStatus.APPROVED}),
+            submitter_account_id=None,
+            filters=filters,
+        )
+        public = attributed_credits()
+        alias = case((Account.id.is_(None), BuildCredit.alias_id))
+        count = func.count(func.distinct(BuildCredit.build_id))
+        name = func.min(BuildCredit.name)
+        query = (
+            select(name, Account.public_account_id, alias, count)
+            .select_from(BuildCredit)
+            .outerjoin(
+                public, (public.c.build_id == BuildCredit.build_id) & (public.c.position == BuildCredit.position)
+            )
+            .outerjoin(Account, Account.id == public.c.account_id)
+            .where(
+                BuildCredit.build_id.in_(candidates),
+                BuildCredit.role.in_((CreditRole.CREATOR, CreditRole.DESIGNER)),
+                Account.id.is_not(None) | BuildCredit.alias_id.is_not(None),
+            )
+            .group_by(Account.public_account_id, alias)
+            .order_by(count.desc(), name, Account.public_account_id, alias)
+            .limit(25)
+        )
+        return tuple(Specialist(*row) for row in await self._active_session().execute(query))
 
     async def creator_builds(self, filters: BuildListFilters) -> CreatorBuilds:
         session = self._active_session()

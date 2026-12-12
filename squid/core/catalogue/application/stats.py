@@ -1,11 +1,18 @@
 """Headline counts for the public catalogue and for one creator."""
 
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
-from squid.core.builds.application.queries import CreatorBuilds, CreatorCollaborator, CreatorYear
+from squid.core.builds.application.queries import (
+    CreatorBuilds,
+    CreatorCollaborator,
+    CreatorYear,
+    PublicBuildSummary,
+    Specialist,
+)
 from squid.core.builds.domain import BuildListFilters, BuildStatus
+from squid.core.catalogue.application.portfolio import Portfolio
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.records.application.read_models import ALL_RECORDS, RecordListFilters
 from squid.core.records.domain.build_records import BuildRecords
@@ -57,6 +64,10 @@ class CreatorStats:
 
 
 class _BuildReads(Protocol):
+    async def specialists(self, filters: BuildListFilters) -> tuple[Specialist, ...]: ...
+
+    async def get_public_summaries(self, build_ids: Sequence[int]) -> Sequence[PublicBuildSummary]: ...
+
     async def count(self, *, statuses: frozenset[BuildStatus]) -> int: ...
 
     async def count_creators(self) -> int: ...
@@ -98,3 +109,14 @@ class CatalogueStatsService:
             builds = await uow.build_queries.creator_builds(filters)
             titles = await uow.record_queries.build_titles(builds.build_ids)
         return CreatorStats.of(builds, titles.values())
+
+    async def specialists(self, filters: BuildListFilters) -> tuple[Specialist, ...]:
+        async with self._uow_factory() as uow:
+            return await uow.build_queries.specialists(filters)
+
+    async def portfolio(self, filters: BuildListFilters) -> Portfolio:
+        async with self._uow_factory() as uow:
+            builds = await uow.build_queries.creator_builds(filters)
+            summaries = await uow.build_queries.get_public_summaries(builds.build_ids)
+            titles = await uow.record_queries.build_titles(builds.build_ids)
+        return Portfolio.of(builds, summaries, titles)
