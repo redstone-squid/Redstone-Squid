@@ -271,7 +271,7 @@ class _BuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
             nodes.append(self.schematics)
         return nodes
 
-    async def _toggle_actions(self, _event: sd.PressEvent[RedstoneSquid]) -> None:
+    async def _toggle_actions(self, _event: sl.PressEvent[AppRequest]) -> None:
         self._more_actions = not self._more_actions
 
     async def _toggle_schematics(self, event: sd.PressEvent[RedstoneSquid]) -> None:
@@ -760,31 +760,21 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
                 query = urlencode({"scope": self._mode, "q": query_text})
                 path = f"/search?{query}"
             browse_url = self._client.notification_site_url + path
-        builds: sl.semantic.Action[sd.Request] = sl.action(
-            tr(t"build-browse-all-builds = Builds"),
-            partial(self._switch, "builds"),
-            key="all-builds",
-            emphasis=sl.semantic.Emphasis.STRONG if self._mode == "builds" else sl.semantic.Emphasis.NORMAL,
-            available=self._mode != "builds",
-        )
+
+        def tab(mode: Literal["builds", "records", "tools"], label: Text, key: str) -> sl.semantic.Action[sd.Request]:
+            return sl.action(
+                label,
+                partial(self._switch, mode),
+                key=key,
+                emphasis=sl.semantic.Emphasis.STRONG if self._mode == mode else sl.semantic.Emphasis.NORMAL,
+                available=self._mode != mode,
+            )
+
         return sl.actions(
-            builds,
-            bool(self._records)
-            and sl.action(
-                tr(t"build-browse-records = Records"),
-                partial(self._switch, "records"),
-                key="all-records",
-                emphasis=sl.semantic.Emphasis.STRONG if self._mode == "records" else sl.semantic.Emphasis.NORMAL,
-                available=self._mode != "records",
-            ),
+            tab("builds", tr(t"build-browse-all-builds = Builds"), "all-builds"),
+            bool(self._records) and tab("records", tr(t"build-browse-records = Records"), "all-records"),
             self._record_tools is not None
-            and sl.action(
-                tr(t"build-browse-record-tools = Record tools"),
-                partial(self._switch, "tools"),
-                key="record-tools",
-                emphasis=sl.semantic.Emphasis.STRONG if self._mode == "tools" else sl.semantic.Emphasis.NORMAL,
-                available=self._mode != "tools",
-            ),
+            and tab("tools", tr(t"build-browse-record-tools = Record tools"), "record-tools"),
             sl.form_trigger(
                 tr(t"bot-submission-build-browse-open-by-id = Open by ID"),
                 _OpenBuildForm().spec(),

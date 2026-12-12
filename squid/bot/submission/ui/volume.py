@@ -101,7 +101,7 @@ class VolumeScreen(sd.Screen[None]):
             )
         return ()
 
-    async def _measure(self, event: sd.SubmitEvent) -> None:
+    async def _measure(self, event: sl.SubmitEvent[sd.Request]) -> None:
         self.readings = {key: str(value) for key, value in event.values.items() if value}
 
     async def _apply(self, event: sd.PressEvent) -> None:
