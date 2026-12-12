@@ -3561,7 +3561,7 @@ discord-indexing-off = Automatic indexing is off.
 # squid/bot/submission/indexing.py:29
 discord-indexing-on = Automatic indexing is on.
 
-# squid/bot/submission/ui/drafts.py:1362, squid/bot/submission/ui/drafts.py:767, squid/bot/submission/ui/drafts.py:975
+# squid/bot/submission/ui/drafts.py:1356, squid/bot/submission/ui/drafts.py:764, squid/bot/submission/ui/drafts.py:994
 draft-editor-add-files = Add files
 
 # squid/bot/submission/ui/sections.py:82
@@ -3573,112 +3573,115 @@ draft-editor-choose = Choose…
 # squid/bot/submission/ui/drafts.py:961
 draft-editor-choose-file = Choose a file to manage…
 
-# squid/bot/submission/ui/build_edit.py:630, squid/bot/submission/ui/expandable_size.py:146, squid/bot/submission/ui/sections.py:438
+# squid/bot/submission/ui/drafts.py:1275
+draft-editor-collaborator = You can edit this draft. The owner submits it.
+
+# squid/bot/submission/ui/build_edit.py:630, squid/bot/submission/ui/expandable_size.py:146, squid/bot/submission/ui/sections.py:436
 draft-editor-done = Done
 
 # squid/bot/submission/ui/sections.py:87
 draft-editor-door-size = Door size
 
-# squid/bot/submission/ui/drafts.py:765, squid/bot/submission/ui/editor.py:40, squid/bot/submission/ui/sections.py:252
+# squid/bot/submission/ui/drafts.py:762, squid/bot/submission/ui/editor.py:40, squid/bot/submission/ui/sections.py:252
 draft-editor-edit = Edit
 
-# squid/bot/submission/ui/drafts.py:881
+# squid/bot/submission/ui/drafts.py:885
 draft-editor-edit-build = Edit build
 
-# squid/bot/submission/ui/drafts.py:841
+# squid/bot/submission/ui/drafts.py:853
 draft-editor-editors = Editors
 
-# squid/bot/submission/ui/drafts.py:726
+# squid/bot/submission/ui/drafts.py:727
 draft-editor-expired = This panel has closed. Your answers are saved.
 
-# squid/bot/submission/ui/drafts.py:413
+# squid/bot/submission/ui/drafts.py:414
 draft-editor-file-download-failed = The file could not be downloaded. Replace or remove it.
 
-# squid/bot/submission/ui/drafts.py:1316
+# squid/bot/submission/ui/drafts.py:1310
 draft-editor-file-failed = ⚠️ Upload failed. Replace or remove it.
 
-# squid/bot/submission/ui/drafts.py:1318
+# squid/bot/submission/ui/drafts.py:1312
 draft-editor-file-failed-final = ⚠️ Upload failed
 
-# squid/bot/submission/ui/drafts.py:1308
+# squid/bot/submission/ui/drafts.py:1302
 draft-editor-file-kind-image = Image
 
-# squid/bot/submission/ui/drafts.py:1307
+# squid/bot/submission/ui/drafts.py:1301
 draft-editor-file-kind-schematic = Schematic
 
-# squid/bot/submission/ui/drafts.py:1310
+# squid/bot/submission/ui/drafts.py:1304
 draft-editor-file-kind-unknown = Unsupported file type
 
-# squid/bot/submission/ui/drafts.py:1309
+# squid/bot/submission/ui/drafts.py:1303
 draft-editor-file-kind-video = Video
 
-# squid/bot/submission/ui/drafts.py:1320
+# squid/bot/submission/ui/drafts.py:1314
 draft-editor-file-not-added = Not added yet. Choose it under Edit to use it.
 
-# squid/bot/submission/ui/drafts.py:1322
+# squid/bot/submission/ui/drafts.py:1316
 draft-editor-file-not-used = Not used
 
-# squid/bot/submission/ui/drafts.py:1324
+# squid/bot/submission/ui/drafts.py:1318
 draft-editor-file-uploading = Uploading…
 
-# squid/bot/submission/ui/drafts.py:1299
+# squid/bot/submission/ui/drafts.py:1293
 draft-editor-files-empty = *No files yet. Add your schematic and any images or videos.*
 
-# squid/bot/submission/ui/drafts.py:393
+# squid/bot/submission/ui/drafts.py:394
 draft-editor-files-failed = { $failed } of the files could not be added. They are listed under Files so you can replace or remove them.
 
-# squid/bot/submission/ui/drafts.py:937
+# squid/bot/submission/ui/drafts.py:941
 draft-editor-files-heading = Files
 
-# squid/bot/submission/ui/drafts.py:1366
+# squid/bot/submission/ui/drafts.py:1360
 draft-editor-files-label = Schematic, images, or videos
 
-# squid/bot/submission/ui/drafts.py:1303
+# squid/bot/submission/ui/drafts.py:1297
 draft-editor-files-none = *No files.*
 
-# squid/bot/submission/ui/drafts.py:1293
+# squid/bot/submission/ui/drafts.py:1289
 draft-editor-files-title = **Files**
 
-# squid/bot/submission/ui/drafts.py:1424
+# squid/bot/submission/ui/drafts.py:1418
 draft-editor-issue-media-processing = Your images or videos are still being processed.
 
-# squid/bot/submission/ui/drafts.py:1426
+# squid/bot/submission/ui/drafts.py:1420
 draft-editor-issue-media-rejected = A file could not be used. Replace or remove it under **Files**.
 
-# squid/bot/submission/ui/drafts.py:1440
+# squid/bot/submission/ui/drafts.py:1434
 draft-editor-issue-permission = You no longer have permission to submit this draft.
 
-# squid/bot/submission/ui/drafts.py:1435
-draft-editor-issue-retry-exhausted = Creating the build failed several times. Press **Submit** to try again, or ask staff for help if it keeps failing.
+# squid/bot/submission/ui/drafts.py:1429
+draft-editor-issue-retry-exhausted = Creating the build failed several times. Try submitting again or ask staff for help if it keeps failing.
 
-# squid/bot/submission/ui/drafts.py:1406
+# squid/bot/submission/ui/drafts.py:1400
 draft-editor-issue-schema-unsupported = This draft uses an old version of the form. Choose Get help in `/build drafts`.
 
-# squid/bot/submission/ui/drafts.py:1419
+# squid/bot/submission/ui/drafts.py:1413
 draft-editor-issue-schematic-primary = You added several schematics. Choose the main one under **Files**.
 
-# squid/bot/submission/ui/drafts.py:1413
+# squid/bot/submission/ui/drafts.py:1407
 draft-editor-issue-schematic-processing = Your schematic is still being processed.
 
-# squid/bot/submission/ui/drafts.py:1415
+# squid/bot/submission/ui/drafts.py:1409
 draft-editor-issue-schematic-rejected = Your schematic could not be read. Replace it under **Files**.
 
-# squid/bot/submission/ui/drafts.py:1411
+# squid/bot/submission/ui/drafts.py:1405
 draft-editor-issue-schematic-required = Add a schematic under **Files**.
 
-# squid/bot/submission/ui/drafts.py:1430
+# squid/bot/submission/ui/drafts.py:1424
 draft-editor-issue-sponsor = The Minecraft server credited for this build is no longer available for credit. Turn off server credit to continue.
 
-# squid/bot/submission/ui/drafts.py:1442
-draft-editor-issue-target-rejected = The build could not be created from these answers. Check them and press **Submit draft** again.
+# squid/bot/submission/ui/drafts.py:1436
+draft-editor-issue-target-rejected = The build could not be created from these answers. Review the answers before resubmitting.
 
-# squid/bot/submission/ui/drafts.py:738
+# squid/bot/submission/ui/drafts.py:739
 draft-editor-loading = Loading your draft…
 
-# squid/bot/submission/ui/drafts.py:997
+# squid/bot/submission/ui/drafts.py:981
 draft-editor-main-schematic = Use as main schematic
 
-# squid/bot/submission/ui/drafts.py:944
+# squid/bot/submission/ui/drafts.py:949
 draft-editor-main-schematic-help = Choose which schematic to use for this build's preview and schematic tools. Select that file below, then choose Use as main schematic.
 
 # squid/bot/submission/ui/sections.py:531, squid/bot/submission/ui/sections.py:622, squid/bot/submission/ui/showcase_tags.py:131
@@ -3693,7 +3696,7 @@ draft-editor-nothing-chosen = *Nothing chosen yet.*
 # squid/bot/submission/ui/sections.py:639, squid/bot/submission/ui/sections.py:679
 draft-editor-one-per-line = One per line
 
-# squid/bot/submission/ui/drafts.py:831
+# squid/bot/submission/ui/drafts.py:836
 draft-editor-owner-submits = Ready. Only the draft's owner can submit it.
 
 # squid/bot/submission/ui/sections.py:353
@@ -3702,16 +3705,16 @@ draft-editor-picker-other-pages = Choices on other pages are kept.
 # squid/bot/submission/ui/sections.py:274
 draft-editor-picker-required = **{ $label }** · Required
 
-# squid/bot/submission/ui/build_edit.py:455, squid/bot/submission/ui/drafts.py:797
+# squid/bot/submission/ui/build_edit.py:455, squid/bot/submission/ui/drafts.py:794
 draft-editor-preview = Preview
 
-# squid/bot/submission/ui/drafts.py:1207, squid/bot/submission/ui/drafts.py:1209
+# squid/bot/submission/ui/drafts.py:1202, squid/bot/submission/ui/drafts.py:1204
 draft-editor-preview-failed = The preview could not be drawn.
 
-# squid/bot/submission/ui/drafts.py:1198
+# squid/bot/submission/ui/drafts.py:1193
 draft-editor-preview-intro = **Preview** · This is the card others will see once you submit. It updates as you edit; images and schematics appear after submission.
 
-# squid/bot/submission/ui/drafts.py:1211
+# squid/bot/submission/ui/drafts.py:1206
 draft-editor-preview-loading = Drawing the preview…
 
 # squid/bot/submission/ui/sections.py:773
@@ -3747,41 +3750,47 @@ draft-editor-problem-unknown-option = No longer available, choose again
 # squid/bot/submission/ui/sections.py:791
 draft-editor-problem-wrong-type = Not a valid value, enter it again
 
-# squid/bot/submission/ui/drafts.py:833
+# squid/bot/submission/ui/drafts.py:838
 draft-editor-ready = Ready to submit.
 
-# squid/bot/submission/ui/drafts.py:811, squid/bot/submission/ui/drafts.py:869
+# squid/bot/submission/ui/drafts.py:808, squid/bot/submission/ui/drafts.py:873
 draft-editor-refresh = Refresh
 
-# squid/bot/submission/ui/drafts.py:988
+# squid/bot/submission/ui/drafts.py:972
 draft-editor-remove-file = Remove
 
-# squid/bot/submission/ui/drafts.py:729
+# squid/bot/submission/ui/drafts.py:730
 draft-editor-reopen = Reopen draft
 
-# squid/bot/submission/ui/drafts.py:986
+# squid/bot/submission/ui/drafts.py:970
 draft-editor-replace-file = Replace
 
-# squid/bot/submission/ui/drafts.py:1047
+# squid/bot/submission/ui/drafts.py:1042
 draft-editor-replace-title = Replace file
 
-# squid/bot/submission/ui/drafts.py:498
+# squid/bot/submission/ui/drafts.py:499
 draft-editor-replacement-failed = The replacement could not be added. Try again or remove it.
 
-# squid/bot/submission/ui/drafts.py:1048
+# squid/bot/submission/ui/drafts.py:1043
 draft-editor-replacement-label = New file
 
 # squid/bot/submission/ui/sections.py:490, squid/bot/submission/ui/sections.py:515
 draft-editor-required = ⚠️ *Required*
 
-# squid/bot/submission/ui/drafts.py:822
-draft-editor-required-left =
-    { NUMBER($missing) ->
-        [one] ⚠️ **{ NUMBER($missing) } required field is empty.** Fill it in to submit.
-       *[other] ⚠️ **{ NUMBER($missing) } required fields are empty.** Fill them in to submit.
+# squid/bot/submission/ui/drafts.py:821
+draft-editor-required-next =
+    { NUMBER($count) ->
+        [one] One required field is empty. Choose **Edit** under **{ $section }**.
+       *[other] { NUMBER($count) } required fields are empty. Choose **Edit** under **{ $section }**.
     }
 
-# squid/bot/submission/ui/sections.py:469
+# squid/bot/submission/ui/drafts.py:833
+draft-editor-retry = Submit again after resolving the problems above.
+
+# squid/bot/submission/ui/drafts.py:831
+draft-editor-retry-owner = Ask the owner to resubmit after the problems above are resolved.
+
+# squid/bot/submission/ui/sections.py:467
 draft-editor-section-empty = *Optional. Nothing added yet.*
 
 # squid/bot/submission/ui/sections.py:208
@@ -3793,129 +3802,129 @@ draft-editor-size-format = Enter the size as width x height x depth, such as 5x7
 # squid/bot/submission/ui/sections.py:730
 draft-editor-size-help = Width x height x depth in blocks. Use ? for a value you don't know.
 
-# squid/bot/submission/ui/drafts.py:1260
+# squid/bot/submission/ui/drafts.py:1254
 draft-editor-status-creating = ⏳ Creating your build. This usually takes under a minute; this message updates when it is done.
 
-# squid/bot/submission/ui/drafts.py:1267
+# squid/bot/submission/ui/drafts.py:1261
 draft-editor-status-done = ✅ Your build was saved as **#{ $build_id }** and is now pending review. You can still edit it while it waits.
 
-# squid/bot/submission/ui/drafts.py:1272
+# squid/bot/submission/ui/drafts.py:1266
 draft-editor-status-done-unknown = ✅ Your build was saved and is now pending review.
 
-# squid/bot/submission/ui/drafts.py:1236
+# squid/bot/submission/ui/drafts.py:1231
 draft-editor-status-editing =
-    Fill in each section, then press **Submit draft**. Your answers are saved as you go.
+    Your answers are saved as you go.
     -# Reopen this draft with `/build drafts` until { $expires }.
 
-# squid/bot/submission/ui/drafts.py:1244
-draft-editor-status-editing-kept = Fill in each section, then press **Submit draft**. Your answers are saved as you go.
+# squid/bot/submission/ui/drafts.py:1239
+draft-editor-status-editing-kept = Your answers are saved as you go.
 
-# squid/bot/submission/ui/drafts.py:1275
+# squid/bot/submission/ui/drafts.py:1269
 draft-editor-status-expired = This draft expired before it was submitted. Start a new one with `/build submit`; your answers are listed below for reference.
 
-# squid/bot/submission/ui/drafts.py:1255
-draft-editor-status-needs-changes = ⚠️ **Your draft needs changes.** Fix the problems below, then press **Submit draft** again.
-
 # squid/bot/submission/ui/drafts.py:1249
-draft-editor-status-waiting = ⏳ **Submitted. Waiting for your files to finish processing.** The submission continues on its own once they are ready. If you edit anything now, press **Submit draft** again afterwards.
+draft-editor-status-needs-changes = ⚠️ **Your draft needs changes.** Review the problems below before resubmitting.
 
-# squid/bot/submission/ui/drafts.py:844
+# squid/bot/submission/ui/drafts.py:1243
+draft-editor-status-waiting = ⏳ **Submitted. Waiting for your files to finish processing.** The submission continues on its own once they are ready. Editing answers or files will require resubmission.
+
+# squid/bot/submission/ui/drafts.py:845
 draft-editor-submit = Submit draft
 
 # squid/bot/submission/ui/sections.py:783
 draft-editor-tag-edition-conflict = Remove the incompatible tag or change the Minecraft edition.
 
-# squid/bot/submission/ui/drafts.py:1226
+# squid/bot/submission/ui/drafts.py:1221
 draft-editor-title-creating = ## Submitting your build · { $category }
 
-# squid/bot/submission/ui/drafts.py:1228
+# squid/bot/submission/ui/drafts.py:1223
 draft-editor-title-done = ## Build submitted · { $category }
 
-# squid/bot/submission/ui/drafts.py:1232
+# squid/bot/submission/ui/drafts.py:1227
 draft-editor-title-editing = ## Build draft · { $category }
 
-# squid/bot/submission/ui/drafts.py:1230
+# squid/bot/submission/ui/drafts.py:1225
 draft-editor-title-expired = ## Draft expired · { $category }
 
 # squid/bot/submission/form.py:185
 draft-editor-unused-options = Some values from the command could not be used: { $fields }. Fill them in below.
 
-# squid/bot/submission/ui/drafts.py:985
+# squid/bot/submission/ui/drafts.py:969
 draft-editor-use-file = Use this file
 
-# squid/bot/submission/ui/drafts.py:808
+# squid/bot/submission/ui/drafts.py:805
 draft-editor-waiting-hint = This message updates when your files are ready.
 
-# squid/bot/submission/ui/drafts.py:801
+# squid/bot/submission/ui/drafts.py:798
 draft-editor-web = Continue draft on web
 
 # squid/bot/submission/ui/sections.py:531, squid/bot/submission/ui/sections.py:621, squid/bot/submission/ui/showcase_tags.py:130
 draft-editor-yes = Yes
 
-# squid/bot/submission/ui/drafts.py:1092
+# squid/bot/submission/ui/drafts.py:1087
 draft-editors-heading = Editors
 
-# squid/bot/submission/ui/drafts.py:1094
+# squid/bot/submission/ui/drafts.py:1089
 draft-editors-help = Editors can change answers and files. Only the owner, { $owner }, can submit or discard the draft. Editors lose access once it is submitted.
 
-# squid/bot/submission/ui/drafts.py:1127
+# squid/bot/submission/ui/drafts.py:1122
 draft-editors-invite = Invite a Discord user to edit…
 
-# squid/bot/submission/ui/drafts.py:1140
+# squid/bot/submission/ui/drafts.py:1135
 draft-editors-leave = Leave draft
 
-# squid/bot/submission/ui/drafts.py:1085
+# squid/bot/submission/ui/drafts.py:1080
 draft-editors-left = You left this draft. You can dismiss this message.
 
-# squid/bot/submission/ui/drafts.py:1104
+# squid/bot/submission/ui/drafts.py:1099
 draft-editors-none = Nobody else can edit this draft yet.
 
-# squid/bot/submission/ui/drafts.py:1112
+# squid/bot/submission/ui/drafts.py:1107
 draft-editors-remove = Remove
 
-# squid/bot/submission/ui/drafts.py:471
+# squid/bot/submission/ui/drafts.py:472
 draft-hallway-candidate = { $axis } axis, { $sizes }. { $seal }. { $count } unresolved blocks. { $arrangements }
 
-# squid/bot/submission/ui/drafts.py:788
+# squid/bot/submission/ui/drafts.py:785
 draft-hallway-download = Hallway candidates and block coordinates
 
-# squid/bot/submission/ui/drafts.py:466
+# squid/bot/submission/ui/drafts.py:467
 draft-hallway-passage = An air path remains
 
-# squid/bot/submission/ui/drafts.py:467
+# squid/bot/submission/ui/drafts.py:468
 draft-hallway-seal-unknown = Seal uncertain
 
-# squid/bot/submission/ui/drafts.py:465
+# squid/bot/submission/ui/drafts.py:466
 draft-hallway-sealed = Sealed
 
-# squid/bot/submission/ui/drafts.py:391
+# squid/bot/submission/ui/drafts.py:392
 draft-history-add-files = Add submission files
 
-# squid/bot/submission/ui/drafts.py:343
+# squid/bot/submission/ui/drafts.py:344
 draft-history-answers = Edit submission answers
 
-# squid/bot/submission/ui/drafts.py:485
+# squid/bot/submission/ui/drafts.py:486
 draft-history-primary = Choose primary schematic
 
-# squid/bot/submission/ui/drafts.py:405
+# squid/bot/submission/ui/drafts.py:406
 draft-history-remove-file = Remove submission file
 
-# squid/bot/submission/ui/drafts.py:495
+# squid/bot/submission/ui/drafts.py:496
 draft-history-replace-file = Replace submission file
 
-# squid/bot/submission/ui/drafts.py:776
+# squid/bot/submission/ui/drafts.py:773
 draft-inference-action = Infer from schematic
 
-# squid/bot/submission/ui/drafts.py:427
+# squid/bot/submission/ui/drafts.py:428
 draft-inference-choose-source = Add a schematic under Files and choose the main schematic first.
 
-# squid/bot/submission/ui/drafts.py:449
+# squid/bot/submission/ui/drafts.py:450
 draft-inference-no-values = No new answers could be inferred from this schematic.
 
-# squid/bot/submission/ui/drafts.py:433
+# squid/bot/submission/ui/drafts.py:434
 draft-inference-not-ready = The schematic is not ready for inference. Check its status under Files, then try again after processing finishes.
 
-# squid/bot/submission/ui/drafts.py:444
+# squid/bot/submission/ui/drafts.py:445
 draft-inference-review = Schematic suggestions filled empty answers. Review the dimensions, orientation, name, credits, and restrictions below.
 
 # squid/bot/submission/ui/sections.py:321
@@ -3930,43 +3939,43 @@ draft-options-remove-server = Remove server
 # squid/bot/submission/ui/sections.py:302
 draft-options-search = Search choices
 
-# squid/bot/submission/ui/drafts.py:565
+# squid/bot/submission/ui/drafts.py:566
 draft-recovery-community = Open community Discord
 
-# squid/bot/submission/ui/drafts.py:575
+# squid/bot/submission/ui/drafts.py:576
 draft-recovery-confirm = Permanently delete the answers and files in { $name }?
 
-# squid/bot/submission/ui/drafts.py:572, squid/bot/submission/ui/saved_drafts.py:66
+# squid/bot/submission/ui/drafts.py:573, squid/bot/submission/ui/saved_drafts.py:66
 draft-recovery-delete = Delete draft
 
-# squid/bot/submission/ui/drafts.py:618
+# squid/bot/submission/ui/drafts.py:619
 draft-recovery-delete-failed = Could not delete this draft. Try again or get help.
 
-# squid/bot/submission/ui/drafts.py:551
+# squid/bot/submission/ui/drafts.py:552
 draft-recovery-deleted = Draft deleted.
 
-# squid/bot/submission/ui/drafts.py:591
+# squid/bot/submission/ui/drafts.py:592
 draft-recovery-failed = Could not open { $name }.
 
-# squid/bot/submission/ui/drafts.py:583
+# squid/bot/submission/ui/drafts.py:584
 draft-recovery-final = This cannot be undone.
 
-# squid/bot/submission/ui/drafts.py:557, squid/bot/submission/ui/saved_drafts.py:59
+# squid/bot/submission/ui/drafts.py:558, squid/bot/submission/ui/saved_drafts.py:59
 draft-recovery-help = Get help
 
-# squid/bot/submission/ui/drafts.py:585
+# squid/bot/submission/ui/drafts.py:586
 draft-recovery-keep = Keep draft
 
-# squid/bot/submission/ui/drafts.py:548
+# squid/bot/submission/ui/drafts.py:549
 draft-recovery-list = My drafts
 
-# squid/bot/submission/ui/drafts.py:577
+# squid/bot/submission/ui/drafts.py:578
 draft-recovery-published = Your published build will stay in the catalogue.
 
-# squid/bot/submission/ui/drafts.py:561
+# squid/bot/submission/ui/drafts.py:562
 draft-recovery-request = I need help with { $name } on Discord. Draft ID: { $identifier }
 
-# squid/bot/submission/ui/drafts.py:553
+# squid/bot/submission/ui/drafts.py:554
 draft-recovery-retry = Try again
 
 # squid/bot/edit_controller.py:270, squid/bot/edit_history.py:56
@@ -5085,7 +5094,7 @@ minecraft-auth-too-many-authorization = Too many authorization challenges are ac
 # squid/bot/catalogue/browse.py:1132, squid/bot/catalogue/browse.py:624, squid/bot/catalogue/build_feedback.py:44
 navigation-build-unavailable = That build is unavailable.
 
-# squid/bot/submission/ui/drafts.py:533, squid/bot/submission/ui/drafts.py:707
+# squid/bot/submission/ui/drafts.py:534, squid/bot/submission/ui/drafts.py:708
 navigation-draft-unavailable = That draft is unavailable.
 
 # squid/bot/navigation/cog.py:36

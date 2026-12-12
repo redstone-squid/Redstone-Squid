@@ -384,7 +384,7 @@ async def test_required_fields_are_counted_until_the_draft_is_ready() -> None:
     application, drafts = setup("door")
     editor = await open_editor(application, drafts)
     text = rendered_text(editor)
-    assert "4 required fields are empty" in text
+    assert "4 required fields are empty. Choose **Edit** under **Door type and size**" in text
     assert "Door size: ⚠️ *Required*" in text
     assert "Build dimensions" not in text
     assert not find(editor.render(), sl.semantic.Action, key="submit").available
@@ -403,6 +403,15 @@ async def test_required_fields_are_counted_until_the_draft_is_ready() -> None:
         )
     assert "Ready to submit." in rendered_text(editor)
     assert find(editor.render(), sl.semantic.Action, key="submit").available
+
+    drafts.current = replace(
+        drafts.current,
+        snapshot=replace(drafts.current.snapshot, status=DraftStatus.NEEDS_ATTENTION),
+        preparation_issues=(SubmissionAttentionIssue("schematic", SubmissionAttentionReason.SCHEMATIC_REQUIRED),),
+    )
+    await editor.workspace.reload()
+    assert "Ready to submit" not in rendered_text(editor)
+    assert "Submit again after resolving" in rendered_text(editor)
 
 
 async def test_modal_sections_open_in_place_and_keep_the_overview() -> None:
@@ -1122,6 +1131,8 @@ async def test_editors_change_answers_but_cannot_submit() -> None:
     owner = await open_editor(application, drafts)
     editor = await open_editor(application, drafts, actor=8)
 
+    assert "The owner submits it." in rendered_text(editor)
+    assert "Submit draft" not in rendered_text(editor)
     assert find(owner.render(), sl.semantic.Action, key="submit")
     assert not find_all(editor.render(), sl.semantic.Action, key="submit")
     assert find(editor.render(), sl.semantic.Action, key="editors")

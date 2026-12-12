@@ -284,17 +284,19 @@ class DraftWorkspace(sl.Reactive):
             issues.extend(result.issues)
         return tuple(dict.fromkeys(issues))
 
-    def missing_required(self) -> tuple[str, ...]:
-        """IDs of empty required fields, with a size reported once under its group key.
-
-        The count matches what the summary flags: one "Door size" line rather than its parts.
-        """
+    def missing_required(self) -> dict[str, int]:
+        """Count empty required answers by section, counting each size as one answer."""
         answers = self.answers
-        missing = [field.id for field in self.fields if field.required and is_empty(answers.get(field.id))]
-        for group in dimension_groups(self.fields):
-            if any(field_id in missing for field_id in group.field_ids):
-                missing = [field_id for field_id in missing if field_id not in group.field_ids] + [group.key]
-        return tuple(missing)
+        counts = {}
+        for section in self.sections:
+            missing = {field.id for field in section.fields if field.required and is_empty(answers.get(field.id))}
+            for group in dimension_groups(section.fields):
+                if missing.intersection(group.field_ids):
+                    missing.difference_update(group.field_ids)
+                    missing.add(group.key)
+            if missing:
+                counts[section.id] = len(missing)
+        return counts
 
     async def application(self) -> BotApplication:
         """Open the application acting for the draft's viewer as they are now."""
@@ -816,37 +818,44 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
                 )
             )
             return children
-        missing = len(ws.missing_required())
+        missing = ws.missing_required()
         owner_submits = ws.role is DraftRole.EDITOR
-        footer = (
-            md_tr(
+        if missing:
+            count = sum(missing.values())
+            section = next(section.title for section in ws.sections if section.id in missing)
+            footer = md_tr(
                 t"""
-                draft-editor-required-left = {{ {NUMBER(missing)} ->
-                    [one] ⚠️ **{NUMBER(missing)} required field is empty.** Fill it in to submit.
-                   *[other] ⚠️ **{NUMBER(missing)} required fields are empty.** Fill them in to submit.
+                draft-editor-required-next = {{ {NUMBER(count)} ->
+                    [one] One required field is empty. Choose **Edit** under **{section}**.
+                   *[other] {NUMBER(count)} required fields are empty. Choose **Edit** under **{section}**.
                 }}
                 """,
             )
-            if missing
-            else tr(t"draft-editor-owner-submits = Ready. Only the draft's owner can submit it.")
-            if owner_submits
-            else tr(t"draft-editor-ready = Ready to submit.")
-        )
+        elif phase is Phase.NEEDS_CHANGES:
+            footer = (
+                tr(t"draft-editor-retry-owner = Ask the owner to resubmit after the problems above are resolved.")
+                if owner_submits
+                else tr(t"draft-editor-retry = Submit again after resolving the problems above.")
+            )
+        elif owner_submits:
+            footer = tr(t"draft-editor-owner-submits = Ready. Only the draft's owner can submit it.")
+        else:
+            footer = tr(t"draft-editor-ready = Ready to submit.")
         children.extend(
             (
                 sl.paragraph(footer),
                 sl.actions(
-                    preview,
-                    ws.draft.edit_source is None
-                    and sl.action(tr(t"draft-editor-editors = Editors"), self._open_editors, key="editors"),
                     not owner_submits
                     and sl.action(
                         tr(t"draft-editor-submit = Submit draft"),
                         self._submit,
                         key="submit",
                         tone=sl.Tone.SUCCESS,
-                        available=missing == 0,
+                        available=not missing,
                     ),
+                    preview,
+                    ws.draft.edit_source is None
+                    and sl.action(tr(t"draft-editor-editors = Editors"), self._open_editors, key="editors"),
                     web_link,
                     key="draft-submit-actions",
                     overflow="menu",
@@ -1236,25 +1245,24 @@ def _header(ws: DraftWorkspace, phase: Phase) -> Any:
             status = md_tr(
                 t"""
                 draft-editor-status-editing =
-                    Fill in each section, then press **Submit draft**. Your answers are saved as you go.
+                    Your answers are saved as you go.
                     -# Reopen this draft with `/build drafts` until {expires}.
                 """,
             )
         case Phase.EDITING:
             status = md_tr(
-                t"draft-editor-status-editing-kept = Fill in each section, then press **Submit draft**. "
-                t"Your answers are saved as you go.",
+                t"draft-editor-status-editing-kept = Your answers are saved as you go.",
             )
         case Phase.WAITING_FOR_FILES:
             status = md_tr(
                 t"draft-editor-status-waiting = ⏳ **Submitted. Waiting for your files to finish processing.** "
                 t"The submission continues on its own once they are ready. "
-                t"If you edit anything now, press **Submit draft** again afterwards.",
+                t"Editing answers or files will require resubmission.",
             )
         case Phase.NEEDS_CHANGES:
             status = md_tr(
                 t"draft-editor-status-needs-changes = ⚠️ **Your draft needs changes.** "
-                t"Fix the problems below, then press **Submit draft** again.",
+                t"Review the problems below before resubmitting.",
             )
         case Phase.CREATING:
             status = tr(
@@ -1277,6 +1285,8 @@ def _header(ws: DraftWorkspace, phase: Phase) -> Any:
                 t"Start a new one with `/build submit`; your answers are listed below for reference.",
             )
     lines: list[TextLike] = [title, status]
+    if ws.role is DraftRole.EDITOR and phase in EDITABLE_PHASES:
+        lines.append(tr(t"draft-editor-collaborator = You can edit this draft. The owner submits it."))
     issues = [
         issue for issue in ws.issues if phase is not Phase.WAITING_FOR_FILES or issue.reason not in _PROCESSING_REASONS
     ]
@@ -1434,12 +1444,12 @@ def _issue_text(issue: SubmissionAttentionIssue, labels: Mapping[str, str]) -> T
         case SubmissionAttentionReason.RETRY_EXHAUSTED:
             return md_tr(
                 t"draft-editor-issue-retry-exhausted = Creating the build failed several times. "
-                t"Press **Submit** to try again, or ask staff for help if it keeps failing.",
+                t"Try submitting again or ask staff for help if it keeps failing.",
             )
         case SubmissionAttentionReason.PERMISSION_REVOKED:
             return tr(t"draft-editor-issue-permission = You no longer have permission to submit this draft.")
         case _:
             return md_tr(
                 t"draft-editor-issue-target-rejected = The build could not be created from these answers. "
-                t"Check them and press **Submit draft** again.",
+                t"Review the answers before resubmitting.",
             )
