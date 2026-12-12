@@ -37,7 +37,12 @@ def tokenize(value: str) -> tuple[Token, ...]:
 
 def terms(value: str) -> tuple[str, ...]:
     """Return the normalized terms of `value` in order."""
-    normalized = value.lower() if value.isascii() else _fold(value)[0]
+    if value.isascii():
+        normalized = value.lower()
+    else:
+        # Only highlighting needs per-character normalization to preserve offsets.
+        decomposed = unicodedata.normalize("NFKD", value.casefold().replace("\N{MULTIPLICATION SIGN}", "x"))
+        normalized = "".join(char for char in decomposed if not unicodedata.combining(char))
     return tuple(_TERM.findall(normalized))
 
 
