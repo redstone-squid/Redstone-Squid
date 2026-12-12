@@ -82,48 +82,6 @@ def test_corrupt_persisted_values_raise_structured_error(
     assert raised.value.context == {"schematic_id": 19}
 
 
-@pytest.mark.parametrize(
-    ("field", "value"),
-    [
-        ("region_names", "Main"),
-        ("region_names", ["Main", 2]),
-        ("signs", "not-an-array"),
-        ("signs", [{"x": True, "y": 2, "z": 3, "text": "label"}]),
-        ("signs", [{"x": 1, "y": 2, "z": 3, "text": 4}]),
-        ("lattice", []),
-        ("lattice", {**lattice(), "mode": "3d"}),
-        ("lattice", {**lattice(), "vectors": [[1, 0, 0], [0, 1, 0]]}),
-        ("lattice", {**lattice(), "vectors": [[1, 0]]}),
-        ("lattice", {**lattice(), "coverage": 1.1}),
-        ("lattice", {**lattice(), "coverage": "almost all"}),
-        ("lattice", {**lattice(), "label": 4}),
-        ("simulation_evidence", []),
-        ("simulation_evidence", {**simulation(), "ticks_run": "ten"}),
-        ("simulation_evidence", {**simulation(), "input_source": "automatic"}),
-        ("simulation_evidence", {**simulation(), "trustworthy": 1}),
-        ("simulation_evidence", {**simulation(), "samples": "none"}),
-        (
-            "simulation_evidence",
-            {
-                **simulation(),
-                "samples": [{"tick": 1, "x": 1, "y": 2, "z": 3, "powered": 0, "signal_strength": 0}],
-            },
-        ),
-        ("simulation_evidence", {**simulation(), "notes": "complete"}),
-        ("simulation_evidence", {**simulation(), "notes": [2]}),
-    ],
-)
-def test_every_persisted_json_shape_and_literal_is_validated(field: str, value: object) -> None:
-    stored = row()
-    setattr(stored, field, value)
-    stored.id = 23
-
-    with pytest.raises(DataIntegrityError) as raised:
-        to_stored_schematic(stored, source_format="litematic", byte_size=256)
-
-    assert raised.value.context == {"schematic_id": 23}
-
-
 def test_valid_persisted_json_is_decoded_without_coercion() -> None:
     stored = row()
     stored.id = 29

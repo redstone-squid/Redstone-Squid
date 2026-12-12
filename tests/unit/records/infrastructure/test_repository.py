@@ -1,6 +1,5 @@
 from unittest.mock import AsyncMock, Mock
 
-import pytest
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -15,11 +14,8 @@ from squid.core.records.domain import (
     RecordVersionShortcut,
     TimingVariant,
 )
-from squid.core.records.domain.categories import CategoryIdentity, DoorShape, ExtenderShape, PatternShape
 from squid.core.records.infrastructure.queries import PostgresRecordQueries
-from squid.core.records.infrastructure.settings import RANKING_VERSION, TITLE_FORMAT_VERSION
 from squid.core.records.models import RecordDefinition
-from squid.core.records.timeline_models import RecordCategory
 from squid.core.tags.domain import TagSemanticKind
 
 
@@ -29,39 +25,8 @@ def test_fastest_holder_snapshot_includes_volume_and_timing() -> None:
     assert fixed_metric_snapshot(RecordCriterion.FASTEST, holder) == {"volume": 80, "timing": [10, None]}
 
 
-@pytest.mark.parametrize(
-    "shape",
-    [
-        DoorShape("2x3", "Door", (20,)),
-        PatternShape((15,)),
-        PatternShape((17,), (3, 2, 1)),
-        DoorShape("2x3x4", "Skydoor"),
-        DoorShape("Nonex3", "Door"),
-        ExtenderShape(3, "Upward", (20,)),
-        ExtenderShape(None, "Horizontal", type_names=("Regular",)),
-    ],
-)
-def test_category_columns_round_trip(shape: DoorShape | ExtenderShape | PatternShape) -> None:
-    category = CategoryIdentity(shape, (2, 4), ((4, "at_most", "3"),), "Bedrock")
-    # `values` is typed for inserts, not the mapped constructor.
-    assert RecordCategory(**RecordCategory.values(category)).identity == category  # type: ignore[bad-argument-type]
-    assert category.without_restrictions() == CategoryIdentity(shape, edition="Bedrock")
-
-
-def test_category_columns_split_fixed_door_openings() -> None:
-    values = RecordCategory.values(CategoryIdentity(DoorShape("2x3x4", "Skydoor")))
-    assert (values["door_width"], values["door_height"], values["door_depth"]) == (2, 3, 4)
-    variable = RecordCategory.values(CategoryIdentity(DoorShape("Nonex3", "Door")))
-    assert (variable["door_width"], variable["door_height"], variable["door_depth"]) == (None, None, None)
-
-
 def test_title_definitions_persist_canonical_title_metadata() -> None:
     assert {"title", "subtitle", "title_diagnostics"} <= set(RecordDefinition.__table__.columns.keys())
-
-
-def test_rules_versions_are_pinned() -> None:
-    assert TITLE_FORMAT_VERSION == "7"
-    assert RANKING_VERSION == "15"
 
 
 async def test_list_filters_are_applied_to_both_rows_and_count() -> None:

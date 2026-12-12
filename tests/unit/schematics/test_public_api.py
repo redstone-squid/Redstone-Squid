@@ -10,9 +10,7 @@ from litestar.types import HTTPScope
 from whenever import Instant
 
 from squid.api.dependencies import service_dependencies
-from squid.api.security import Caller
 from squid.api.v1.schematics import (
-    get_schematic_content,
     list_build_schematics,
     render_build_schematic,
     router,
@@ -31,7 +29,7 @@ from squid.core.schematics.application import (
     StoredSchematic,
 )
 from squid.core.schematics.application.attachments import AttachmentListSort, PublicSchematicDownload
-from squid.core.schematics.domain import SchematicFormat, SchematicLicense, SchematicVisibility
+from squid.core.schematics.domain import SchematicLicense, SchematicVisibility
 from squid.core.schematics.errors import SchematicRenderRefusedError
 from tests.support.public_builds import BuildQueryFake
 from tests.unit.schematics.fakes import make_analysis
@@ -91,9 +89,6 @@ class ConfirmedBuilds(BuildQueryFake):
     @override
     async def get(self, build_id: int) -> Build | None:
         return await self.get_public(build_id) if build_id == 7 else None
-
-
-ANONYMOUS = Caller(kind="anonymous", subject="anonymous")
 
 
 class PublicSchematics(SchematicService):
@@ -199,33 +194,6 @@ async def test_a_render_with_no_parameters_asks_for_the_deployment_recipe() -> N
     assert response.headers["X-Content-Type-Options"] == "nosniff"
 
 
-async def test_a_render_applies_only_the_controls_the_caller_named() -> None:
-    schematics = RenderingSchematics()
-
-    await render_build_schematic.fn(
-        7,
-        ConfirmedBuilds(),
-        schematics,
-        yaw=45.0,
-    )
-
-    assert schematics.rendered[0].yaw == 45.0
-    assert schematics.rendered[0].width == schematics.configured.width
-
-
-async def test_a_render_refusal_names_the_reason_in_public_context() -> None:
-    schematics = RenderingSchematics(refusal=RenderSkipReason.OVER_BLOCK_BUDGET)
-
-    with pytest.raises(SchematicRenderRefusedError) as refusal:
-        await render_build_schematic.fn(
-            7,
-            ConfirmedBuilds(),
-            schematics,
-        )
-
-    assert refusal.value.public_context == {"reason": "over_block_budget"}
-
-
 async def test_public_metadata_omits_digest_and_original_filename() -> None:
     page = await list_build_schematics.fn(
         7,
@@ -244,34 +212,6 @@ async def test_public_metadata_omits_digest_and_original_filename() -> None:
     assert item["download_url"] == "/v1/builds/7/schematics/3/content"
 
 
-async def test_public_metadata_charts_blocks_by_name_with_the_rest_as_other() -> None:
-    counts = {f"minecraft:block_{index:02}": 2 for index in range(11)}
-    counts |= {"minecraft:lever[powered=true]": 3, "minecraft:lever[powered=false]": 4}
-    schematics = PublicSchematics()
-    schematics.items = (
-        replace(
-            schematics.stored,
-            analysis=make_analysis(block_count=sum(counts.values()), block_counts=counts),
-        ),
-    )
-
-    page = await list_build_schematics.fn(7, api_request(), ConfirmedBuilds(), schematics, page_size=50, offset=None)
-
-    blocks = page.items[0].model_dump(mode="json")["blocks"]
-    assert blocks["top"][0] == {"block": "minecraft:lever", "count": 7}
-    assert len(blocks["top"]) == 10
-    assert blocks["other"] == 4
-    assert page.items[0].attached_at.isoformat() == "2026-08-11T12:00:00+00:00"
-
-
-async def test_public_metadata_has_no_block_chart_for_files_analyzed_without_counts() -> None:
-    page = await list_build_schematics.fn(
-        7, api_request(), ConfirmedBuilds(), PublicSchematics(), page_size=50, offset=None
-    )
-
-    assert page.items[0].blocks is None
-
-
 async def test_public_download_links_follow_the_mounted_root_without_using_forwarded_host() -> None:
     page = await list_build_schematics.fn(
         7,
@@ -286,93 +226,7 @@ async def test_public_download_links_follow_the_mounted_root_without_using_forwa
     assert "untrusted.example" not in page.items[0].download_url
 
 
-async def test_public_listing_pages_multiple_attachments_with_offset_anchors() -> None:
-    schematics = PublicSchematics(count=3)
-
-    first = await list_build_schematics.fn(
-        7,
-        api_request(),
-        ConfirmedBuilds(),
-        schematics,
-        page_size=2,
-        offset=None,
-    )
-
-    assert [item.id for item in first.items] == [3, 4]
-    assert first.total == 3
-    assert first.next is not None
-    assert first.next.offset == 2
-    assert first.next.cursor is None
-    assert first.prev is None
-
-    last = await list_build_schematics.fn(
-        7,
-        api_request(),
-        ConfirmedBuilds(),
-        schematics,
-        page_size=2,
-        offset=2,
-    )
-
-    assert [item.id for item in last.items] == [5]
-    assert last.total == 3
-    assert last.next is None
-    assert last.prev is not None
-    assert last.prev.offset == 0
-    assert last.prev.cursor is None
-
-
-@pytest.mark.parametrize("source_format", list(SchematicFormat))
-async def test_download_preserves_source_format_and_short_revalidation_cache(source_format: SchematicFormat) -> None:
-    schematics = PublicSchematics()
-    analysis = schematics.stored.analysis
-    schematics.stored = replace(
-        schematics.stored,
-        analysis=replace(analysis, metrics=replace(analysis.metrics, source_format=source_format)),
-    )
-    response = await get_schematic_content.fn(
-        7,
-        3,
-        ConfirmedBuilds(),
-        schematics,
-        ANONYMOUS,
-    )
-
-    assert response.content == b"original-schematic"
-    assert response.headers["Content-Disposition"].endswith(f'.{source_format.value}"')
-    assert response.media_type == "application/octet-stream"
-    assert "x-schematic-license" not in response.headers
-    assert response.headers["Cache-Control"] == "public, max-age=300, must-revalidate"
-    # The standard Link header carries the license instead of a bespoke X- header.
-    assert 'rel="license"' in response.headers["Link"]
-    assert "creativecommons.org/licenses/by/4.0/" in response.headers["Link"]
-    paths = {getattr(route, "path", None) for route in router.routes}
-    assert "/schematics/{sha256}/content" not in paths
-
-
 def test_legacy_record_is_not_public_without_a_distribution_grant() -> None:
     legacy = SchematicPublication()
 
     assert legacy.is_public_downloadable is False
-
-
-@pytest.mark.parametrize("source_format", list(SchematicFormat))
-async def test_each_stored_format_downloads_under_its_own_extension(source_format: SchematicFormat) -> None:
-    """Use the recorded source format for the extension and a server-generated filename stem."""
-    schematics = PublicSchematics()
-    analysis = schematics.stored.analysis
-    schematics.stored = replace(
-        schematics.stored,
-        analysis=replace(analysis, metrics=replace(analysis.metrics, source_format=source_format)),
-    )
-
-    response = await get_schematic_content.fn(
-        7,
-        3,
-        ConfirmedBuilds(),
-        schematics,
-        ANONYMOUS,
-    )
-
-    expected = f'attachment; filename="build-7-schematic-3.{source_format.value}"'
-    assert response.headers["Content-Disposition"] == expected

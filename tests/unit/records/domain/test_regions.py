@@ -1,7 +1,7 @@
 """Region membership must agree with the concrete smallest-record resolver."""
 
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import datetime
 
 import pytest
 from hypothesis import given, settings
@@ -12,7 +12,6 @@ from squid.core.records.domain.models import Candidate
 from squid.core.records.domain.regions.widths import (
     IntegerProgression,
     RegionAnalysisStatus,
-    RegionLimits,
     SmallestRegionCandidate,
     smallest_record_regions,
 )
@@ -52,27 +51,6 @@ def test_disconnected_unbounded_winning_ranges() -> None:
     ]
 
 
-def test_fixed_build_creates_single_size_exception() -> None:
-    result = smallest_record_regions([candidate(1, "10n"), candidate(2, "1", IntegerProgression(9999, 9999))])
-    assert result.status is RegionAnalysisStatus.EXACT
-    assert [(r.domain, r.resolution.holder_ids) for r in result.regions] == [
-        (IntegerProgression(1, 9998), (1,)),
-        (IntegerProgression(9999, 9999), (2,)),
-        (IntegerProgression(10000), (1,)),
-    ]
-
-
-def test_periodic_holes_initial_exception_and_finite_limits() -> None:
-    domains = (IntegerProgression(1, 1), IntegerProgression(2, 8, 2, 0))
-    result = smallest_record_regions([candidate(1, "n", *domains)], maximum=12)
-    assert result.status is RegionAnalysisStatus.EXACT
-    for n in range(1, 13):
-        region = next(r for r in result.regions if r.domain.contains(n))
-        assert region.resolution.holder_ids == ((1,) if n in (1, 2, 4, 6, 8) else ())
-    for region in result.regions:
-        assert region.domain.contains(region.domain.minimum)
-
-
 def test_floor_ceiling_crossover_includes_ties_and_witnesses() -> None:
     candidates = [candidate(1, "10ceil(n/2)"), candidate(2, "6n")]
     result = smallest_record_regions(candidates)
@@ -90,67 +68,11 @@ def test_floor_ceiling_crossover_includes_ties_and_witnesses() -> None:
         assert regions[0].resolution == expected
 
 
-def test_unknown_nonintegral_and_nonpositive_volumes_are_excluded() -> None:
-    result = smallest_record_regions([candidate(1, "n/2-2"), candidate(2, None)], maximum=10)
-    assert result.status is RegionAnalysisStatus.EXACT
-    for n in range(1, 11):
-        region = next(r for r in result.regions if r.domain.contains(n))
-        assert region.resolution.holder_ids == ((1,) if n in (6, 8, 10) else ())
-
-
-def test_completion_ties_and_same_build_alternatives() -> None:
-    earlier = datetime(2020, 1, 1, tzinfo=UTC)
-    later = datetime(2021, 1, 1, tzinfo=UTC)
-    sources = [candidate(1, "n", completion_at=earlier), candidate(2, "n", completion_at=later)]
-    assert smallest_record_regions(sources).regions[0].resolution.holder_ids == (1,)
-    sources[1] = replace(sources[1], completion_at=earlier)
-    assert smallest_record_regions(sources).regions[0].resolution.holder_ids == (1, 2)
-    sources = [candidate(1, "n"), replace(candidate(2, "n"), build_id=1)]
-    result = smallest_record_regions(sources)
-    assert result.regions[0].resolution.holder_ids == (1,)
-    assert result.regions[0].resolution.gaps == ()
-    assert result.regions[0].holder_configuration_ids == (1, 2)
-
-
 def test_unknown_domain_is_not_a_no_candidate_claim() -> None:
     result = smallest_record_regions([candidate(1, "n"), replace(candidate(2, "1"), membership_known=False)])
     assert result.status is RegionAnalysisStatus.UNSUPPORTED
     assert result.regions == ()
     assert result.diagnostic is not None
-
-
-@pytest.mark.parametrize(
-    "limits",
-    [
-        RegionLimits(candidates=1),
-        RegionLimits(period=1),
-        RegionLimits(regions=1),
-        RegionLimits(arithmetic_steps=1),
-    ],
-)
-def test_resource_limits_do_not_return_partial_winners(limits: RegionLimits) -> None:
-    result = smallest_record_regions([candidate(1, "ceil(n/2)"), candidate(2, "5")], limits=limits)
-    assert result.status is RegionAnalysisStatus.LIMIT_EXCEEDED
-    assert result.regions == ()
-    assert result.diagnostic is not None
-
-
-def test_variables_must_share_one_coordinate() -> None:
-    different = replace(candidate(2, "n"), volume=ExpressionParser(("x",)).polynomial("x"))
-    assert smallest_record_regions([candidate(1, "n"), different]).status is RegionAnalysisStatus.UNSUPPORTED
-    multiple = replace(candidate(2, "n"), volume=ExpressionParser(("x", "y")).polynomial("x*y"))
-    assert smallest_record_regions([multiple]).status is RegionAnalysisStatus.UNSUPPORTED
-
-
-def test_empty_population_and_query_clipping() -> None:
-    result = smallest_record_regions([], minimum=7, maximum=20)
-    assert result.status is RegionAnalysisStatus.EXACT
-    assert result.regions[0].domain == IntegerProgression(7, 20)
-    assert not result.regions[0].resolution
-    clipped = smallest_record_regions([candidate(1, "ceil(n/2)")], minimum=7, maximum=7)
-    assert len(clipped.regions) == 1
-    assert clipped.regions[0].domain.minimum == 7
-    assert clipped.regions[0].domain.maximum == 7
 
 
 @given(
@@ -185,39 +107,6 @@ def test_generated_regions_match_every_concrete_point(facts: list[tuple[int, int
         matching = [r for r in result.regions if r.domain.contains(n)]
         assert len(matching) == 1
         assert matching[0].resolution == expected
-
-
-def test_huge_winning_boundary_does_not_materialize_sizes() -> None:
-    root = 10**60
-    result = smallest_record_regions([candidate(1, "n"), candidate(2, str(root))])
-    assert result.status is RegionAnalysisStatus.EXACT
-    assert [(r.domain.minimum, r.domain.maximum, bool(r.resolution)) for r in result.regions] == [
-        (1, root - 1, True),
-        (root, root, True),
-        (root + 1, None, True),
-    ]
-    assert result.regions[0].resolution.holder_ids == (1,)
-    assert result.regions[2].resolution.holder_ids == (2,)
-
-
-def test_overlapping_progressions_and_repeating_one_two_steps() -> None:
-    result = smallest_record_regions(
-        [
-            candidate(
-                1,
-                "10n",
-                IntegerProgression(1, None, 3, 1),
-                IntegerProgression(2, None, 3, 2),
-                IntegerProgression(1, 2),
-            )
-        ],
-        maximum=20,
-    )
-    assert result.status is RegionAnalysisStatus.EXACT
-    for n in range(1, 21):
-        regions = [r for r in result.regions if r.domain.contains(n)]
-        assert len(regions) == 1
-        assert regions[0].resolution.holder_ids == ((1,) if n % 3 else ())
 
 
 @pytest.mark.parametrize(

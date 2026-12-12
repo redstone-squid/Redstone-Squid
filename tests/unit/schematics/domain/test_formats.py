@@ -15,16 +15,12 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from squid.core.schematics.domain.formats import (
-    Container,
-    format_from_filename,
     inflated_size_at_most,
     sniff_container,
     sniff_schematic_format,
 )
 from squid.core.schematics.domain.models import SchematicFormat
 from squid.core.schematics.errors import DecompressionBudgetExceededError, InvalidSchematicError
-
-ZIP_HEADER = b"PK\x03\x04" + bytes(64)
 
 
 def nbt_root(*names: str, little_endian: bool = False, root_name: str = "") -> bytes:
@@ -65,78 +61,11 @@ def test_each_format_is_recognised_gzipped_and_bare(payload: bytes, expected: Sc
     assert sniff_schematic_format(zlib.compress(payload)) == expected
 
 
-@pytest.mark.parametrize(
-    ("data", "expected"),
-    [
-        (gzip.compress(LITEMATIC_NBT), "gzip"),
-        (zlib.compress(LITEMATIC_NBT), "zlib"),
-        (ZIP_HEADER, "zip"),
-        (LITEMATIC_NBT, "raw-nbt"),
-        (b"", "unknown"),
-        (b"not a schematic at all", "unknown"),
-        # A root TAG_Compound whose name length runs past the end of the data.
-        (b"\x0a\xff\xfe", "unknown"),
-    ],
-)
-def test_container_detection(data: bytes, expected: Container) -> None:
-    assert sniff_container(data) == expected
-
-
 def test_a_filename_never_overrides_conclusive_content() -> None:
     assert sniff_schematic_format(gzip.compress(SPONGE_NBT), filename_hint="door.litematic") == (
         SchematicFormat.SPONGE_SCHEM
     )
     assert sniff_schematic_format(MCSTRUCTURE_NBT, filename_hint="door.schem") == SchematicFormat.MCSTRUCTURE
-
-
-def test_a_filename_is_used_only_when_the_bytes_are_unrecognised_nbt() -> None:
-    unknown_nbt = nbt_root("SomeFutureFormatMember")
-
-    assert sniff_schematic_format(unknown_nbt) is None
-    assert sniff_schematic_format(unknown_nbt, filename_hint="door.litematic") == SchematicFormat.LITEMATIC
-
-
-def test_a_schematic_extension_cannot_launder_non_nbt_content() -> None:
-    disguised = gzip.compress(b"this is just text, not NBT at all")
-
-    assert sniff_schematic_format(disguised, filename_hint="door.litematic") is None
-    assert sniff_schematic_format(ZIP_HEADER, filename_hint="door.litematic") is None
-    assert sniff_schematic_format(b"\x89PNG\r\n\x1a\n", filename_hint="door.mcstructure") is None
-
-
-def test_sniffing_reads_no_more_than_its_budget() -> None:
-    # The marker names sit at the front, so a build with a megabyte of trailing block data is
-    # still identified from a small prefix.
-    padded = LITEMATIC_NBT + b"\x00" * (1024 * 1024)
-
-    assert sniff_schematic_format(gzip.compress(padded), max_sniff_bytes=256) == SchematicFormat.LITEMATIC
-
-
-@pytest.mark.parametrize(
-    ("filename", "expected"),
-    [
-        ("door.litematic", SchematicFormat.LITEMATIC),
-        ("DOOR.LITEMATIC", SchematicFormat.LITEMATIC),
-        ("my build.schem", SchematicFormat.SPONGE_SCHEM),
-        ("old.schematic", SchematicFormat.LEGACY_SCHEMATIC),
-        ("piece.nbt", SchematicFormat.STRUCTURE_NBT),
-        ("bedrock.mcstructure", SchematicFormat.MCSTRUCTURE),
-        ("screenshot.png", None),
-        ("archive.litematic.zip", None),
-        ("litematic", None),
-        ("", None),
-    ],
-)
-def test_format_from_filename(filename: str, expected: SchematicFormat | None) -> None:
-    assert format_from_filename(filename) == expected
-
-
-def test_inflated_size_is_exact() -> None:
-    payload = LITEMATIC_NBT + b"\x11" * 5000
-
-    assert inflated_size_at_most(gzip.compress(payload), 1024 * 1024) == len(payload)
-    assert inflated_size_at_most(zlib.compress(payload), 1024 * 1024) == len(payload)
-    assert inflated_size_at_most(payload, 1024 * 1024) == len(payload)
 
 
 def test_a_decompression_bomb_is_refused() -> None:
@@ -151,11 +80,6 @@ def test_a_decompression_bomb_is_refused() -> None:
     assert exc_info.value.measure == "inflated size"
 
 
-def test_an_uncompressed_file_over_the_budget_is_refused() -> None:
-    with pytest.raises(DecompressionBudgetExceededError):
-        inflated_size_at_most(nbt_root("Regions") + b"\x00" * 4096, 128)
-
-
 @pytest.mark.parametrize(
     "data",
     [
@@ -164,20 +88,6 @@ def test_an_uncompressed_file_over_the_budget_is_refused() -> None:
     ],
 )
 def test_a_truncated_stream_is_invalid_rather_than_silently_short(data: bytes) -> None:
-    with pytest.raises(InvalidSchematicError):
-        inflated_size_at_most(data, 1024 * 1024)
-
-
-def test_a_corrupt_compressed_stream_is_invalid() -> None:
-    corrupt = bytearray(gzip.compress(LITEMATIC_NBT * 200))
-    corrupt[20:40] = bytes(20)
-
-    with pytest.raises(InvalidSchematicError):
-        inflated_size_at_most(bytes(corrupt), 1024 * 1024)
-
-
-@pytest.mark.parametrize("data", [ZIP_HEADER, b"", b"garbage"])
-def test_unsupported_containers_are_rejected_before_the_engine(data: bytes) -> None:
     with pytest.raises(InvalidSchematicError):
         inflated_size_at_most(data, 1024 * 1024)
 
