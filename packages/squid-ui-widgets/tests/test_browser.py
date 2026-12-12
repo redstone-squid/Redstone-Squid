@@ -17,31 +17,20 @@ class Entry:
     label: str
 
 
-async def _loaded(
-    items: tuple[Entry, ...], *, extent: int = 2, fixed_groups: bool = False
-) -> tuple[sl.sources.BatchSource[Entry], sl.sources.LoadedBatch[Entry]]:
-    source = sl.sources.list_source(items, fixed_groups=fixed_groups)
-    loaded = await sl.sources.BatchLoader(source, extent, lambda item: item.key).load()
-    assert loaded is not None
-    return source, loaded
-
-
 async def test_on_back_replaces_returning_to_the_list() -> None:
-    source, loaded = await _loaded((Entry("a", "A"), Entry("b", "B")))
     exits: list[str] = []
 
     async def leave(_event: sl.ActionEvent) -> None:
         exits.append("left")
 
     browser = sp.Browser(
-        source,
+        (Entry("a", "A"), Entry("b", "B")),
         identity=lambda item: item.key,
         label=lambda item: item.label,
         detail=lambda item: item.label,
         pagination=sl.pages.auto(size=2),
         on_back=leave,
     )
-    browser.session.replace(loaded)
     await engine.choose(browser, "browser.open", "a")
     await browser.detail_content.resolve()
 
@@ -51,24 +40,14 @@ async def test_on_back_replaces_returning_to_the_list() -> None:
     assert browser.opened == Entry("a", "A")
 
 
-def _paged_browser(
-    source: sl.sources.BatchSource[Entry], chronology: sl.sources.Chronology | None = None
-) -> sp.Browser[Entry]:
-    return sp.Browser(
-        source,
+async def test_stepping_between_items_follows_the_list_order_in_time() -> None:
+    browser = sp.Browser(
+        (Entry("a", "A"), Entry("b", "B")),
         identity=lambda item: item.key,
         label=lambda item: item.label,
         detail=lambda item: item.label,
-        pagination=sl.pages.auto(size=2),
-        chronology=chronology,
+        chronology=sl.sources.Chronology.OLDEST_FIRST,
     )
-
-
-async def test_stepping_between_items_follows_the_list_order_in_time() -> None:
-    source, loaded = await _loaded((Entry("a", "A"), Entry("b", "B")))
-    browser = _paged_browser(source, sl.sources.Chronology.OLDEST_FIRST)
-    browser.session.replace(loaded)
-
     await engine.choose(browser, "browser.open", "a")
     await browser.detail_content.resolve()
     tree = engine.render_tree(browser)

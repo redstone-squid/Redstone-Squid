@@ -263,10 +263,12 @@ class OffsetSource[ItemT]:
         )
 
 
-class _ListSource[ItemT]:
+class ListSource[ItemT]:
+    """A local snapshot that can supply a page before the first render."""
+
     capabilities: SourceCapabilities
 
-    def __init__(self, items: Iterable[ItemT], *, fixed_groups: bool) -> None:
+    def __init__(self, items: Iterable[ItemT], *, fixed_groups: bool = False) -> None:
         self.items = tuple(items)
         self.capabilities = SourceCapabilities(
             backward=True, offsets=True, jumpable=True, count=CountPrecision.EXACT, fixed_groups=fixed_groups
@@ -279,11 +281,15 @@ class _ListSource[ItemT]:
         return None
 
     async def fetch(self, position: Position, fetch_size: int) -> Batch[ItemT]:
+        return self.window(position, fetch_size)
+
+    def window(self, position: Position, fetch_size: int, *, numbered: bool = False) -> Batch[ItemT]:
+        """Clamp to an existing item, aligning numbered pages to the group containing it."""
         if fetch_size < 1:
             msg = "fetch_size must be positive"
             raise ValueError(msg)
         offset = min(max(0, position.offset), max(0, len(self.items) - 1))
-        if self.capabilities.fixed_groups:
+        if numbered or self.capabilities.fixed_groups:
             offset = offset // fetch_size * fetch_size
         visible = self.items[offset : offset + fetch_size]
         return Batch(
@@ -295,14 +301,14 @@ class _ListSource[ItemT]:
         )
 
 
-def list_source[ItemT](items: Iterable[ItemT], *, fixed_groups: bool = False) -> BatchSource[ItemT]:
+def list_source[ItemT](items: Iterable[ItemT], *, fixed_groups: bool = False) -> ListSource[ItemT]:
     """Snapshot the iterable into an exact offset-addressed source.
 
     fixed_groups aligns fetches to complete groups of the requested fetch_size.
     Items themselves are not copied. Fetches ignore anchors and direction and clamp
     an out-of-range offset to the last item, or zero for an empty source.
     """
-    return _ListSource(items, fixed_groups=fixed_groups)
+    return ListSource(items, fixed_groups=fixed_groups)
 
 
 @dataclass(frozen=True, slots=True)
@@ -414,6 +420,7 @@ __all__ = [
     "CountPrecision",
     "CursorSource",
     "Direction",
+    "ListSource",
     "LoadedBatch",
     "Locatable",
     "OffsetSource",

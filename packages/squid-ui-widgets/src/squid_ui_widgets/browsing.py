@@ -15,9 +15,11 @@ from squid_ui import nav, pages
 from squid_ui.layout import navigation_sequence
 from squid_ui.planning.pagination.cursors import recover_anchor
 from squid_ui.sources import (
+    ORIGIN,
     BatchLoader,
     BatchSource,
     CountPrecision,
+    ListSource,
     LoadedBatch,
     Locatable,
     Position,
@@ -312,6 +314,12 @@ class BrowseSession[ItemT](Reactive):
             self._request = None
 
     def _start(self, request: _Request[ItemT]) -> None:
+        # A local collection already has all its rows. Scheduling an operation
+        # would deliver a loading screen and immediately replace it with the list.
+        if request.base is None and request.movement == "refresh" and isinstance(request.source, ListSource):
+            batch = request.source.window(request.position or ORIGIN, self.page_size, numbered=self.numbered)
+            self.replace(LoadedBatch.from_batch(batch, self.identity))
+            return
         if self.busy and self._request == request and request.movement != "reveal":
             return
         with transaction() as tx:

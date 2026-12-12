@@ -78,8 +78,7 @@ async def test_search_picker_keeps_picks_across_large_source_pages(
 
     await testing.submit(picker, "lookup.search", {"query": ""})
     session = picker.session
-    assert session is not None and session.operation is not None
-    await session.operation
+    assert session is not None
     for start in (0, 60):
         page = render()
         if start:
