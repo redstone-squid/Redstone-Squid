@@ -41,9 +41,11 @@ def test_server_only_results_form_their_own_runs() -> None:
     assert [(str(run.releases), run.only_on) for run in runs] == [("Java 1.21.0", None), ("Java 1.21.1", "paper")]
 
 
-def test_reports_from_one_day_share_evidence_with_the_latest_time() -> None:
+def test_evidence_groups_by_what_it_says() -> None:
     morning, evening = datetime(2026, 1, 14, 9, tzinfo=UTC), datetime(2026, 1, 14, 21, tzinfo=UTC)
     evidence = [
+        VersionCompatibility("Java 1.21.3", "declared", "Java 1.21.3"),
+        VersionCompatibility("Java 1.21.4", "declared", "Java 1.21.4"),
         VersionCompatibility("Java 1.21.0", "attested", reported_at=morning, reported_by="SB"),
         VersionCompatibility("Java 1.21.1", "attested", reported_at=evening, reported_by="SB"),
         VersionCompatibility(
@@ -56,4 +58,5 @@ def test_reports_from_one_day_share_evidence_with_the_latest_time() -> None:
     assert [(str(part.releases), part.reported_at) for part in parts] == [
         ("Java 1.21.0 \u2013 1.21.1", evening),
         ("Java 1.21.2", datetime(2026, 1, 15, tzinfo=UTC)),
+        ("Java 1.21.3 \u2013 1.21.4", None),
     ]

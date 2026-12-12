@@ -59,15 +59,18 @@ class CompatibilityEvidence:
     def group(
         cls, evidence: Iterable[VersionCompatibility], catalogue: ReleaseCatalogue
     ) -> tuple[CompatibilityEvidence, ...]:
-        """Group evidence that differs only by release, in release order.
+        """Group evidence that reads the same, in release order.
 
         Reports are filed one release at a time, so reports from the same day group
-        together and the group keeps the latest report time.
+        together and the group keeps the latest report time. Only assumed releases show
+        their basis; every other release is its own basis, which would split each into
+        its own group.
         """
         groups: defaultdict[tuple[VersionCompatibility, date | None], list[VersionCompatibility]] = defaultdict(list)
         for item in evidence:
             day = None if item.reported_at is None else item.reported_at.date()
-            groups[replace(item, version="", reported_at=None), day].append(item)
+            basis = item.basis_version if item.origin == "assumed" else None
+            groups[replace(item, version="", basis_version=basis, reported_at=None), day].append(item)
         grouped = [
             cls(
                 releases,
