@@ -36,8 +36,7 @@ cleanup() {
 wait_for_command() {
     local description="$1"
     shift
-    local attempt
-    for attempt in {1..60}; do
+    for _ in {1..60}; do
         if "$@" >/dev/null 2>&1; then
             return 0
         fi

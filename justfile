@@ -13,6 +13,10 @@ python := python_dir + if os_family() == "windows" { "/python.exe" } else { "/py
 default:
   just --list
 
+[unix]
+rollback:
+    bash scripts/pull-release.sh --rollback
+
 run: stop
     #!{{shebang}}
     {{python}} app.py
