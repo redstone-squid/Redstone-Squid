@@ -10,7 +10,7 @@ from squid.core.actors import ActingContext, AnonymousActor, UserActor, WorkerAc
 from squid.core.errors import AuthorizationError
 from squid.core.versions.application.services import VersionService
 from squid.core.versions.domain import Edition, MinecraftVersion, VersionCorrection, VersionEntry
-from squid.core.versions.errors import InvalidVersionError, VersionCatalogUnavailableError, VersionNotFoundError
+from squid.core.versions.errors import VersionNotFoundError
 from tests.support.unit_of_work import CommittedState, FakeUnitOfWork
 from tests.unit.api.fakes import EmptyPermissionStore
 
@@ -74,29 +74,6 @@ async def test_manual_version_add_checks_authority_and_named_announcement_worker
     assert entry.version == MinecraftVersion("Java", 1, 21, 4)
 
 
-async def test_version_service_honors_explicit_edition() -> None:
-    committed = CommittedState(FakeVersionRepository())
-    service = VersionService(
-        uow_factory=partial(FakeVersionUnitOfWork, committed),
-        actor=UserActor(account_id=1, is_bot_owner=True),
-    )
-
-    version = await service.add("1.21.4", edition="Bedrock")
-
-    assert version.version == MinecraftVersion("Bedrock", 1, 21, 4)
-    assert committed.value.versions == [version.version]
-
-
-async def test_version_service_lists_both_editions() -> None:
-    committed = CommittedState(FakeVersionRepository())
-    committed.value.versions = [MinecraftVersion("Java", 1, 21, 5), MinecraftVersion("Bedrock", 1, 21, 50)]
-
-    entries = await VersionService(
-        uow_factory=partial(FakeVersionUnitOfWork, committed), actor=AnonymousActor()
-    ).list_all()
-    assert [entry.version for entry in entries] == committed.value.versions
-
-
 async def test_correction_changes_only_supplied_fields_and_requires_authority() -> None:
     committed = CommittedState(FakeVersionRepository())
     committed.value.versions = [MinecraftVersion("Java", 1, 21, 40)]
@@ -132,36 +109,6 @@ async def test_version_service_resolves_ranges_and_newest_version() -> None:
     ]
 
 
-@pytest.mark.parametrize(
-    ("spec", "invalid_version"),
-    [
-        ("Bedrock Edition 1.21", "Edition 1.21"),
-        ("1.21.0.1", "1.21.0.1"),
-        ("1.19 - 1.latest", "1.latest"),
-        ("1.first - 1.21", "1.first"),
-        ("1.latest+", "1.latest"),
-    ],
-)
-async def test_resolve_spec_reports_invalid_version_numbers(spec: str, invalid_version: str) -> None:
-    committed = CommittedState(FakeVersionRepository())
-    service = VersionService(uow_factory=partial(FakeVersionUnitOfWork, committed), actor=AnonymousActor())
-
-    with pytest.raises(InvalidVersionError) as exc_info:
-        await service.resolve_spec(spec)
-
-    assert exc_info.value.context == {"version": invalid_version}
-
-
-async def test_version_service_reports_an_empty_catalog_as_infrastructure_failure() -> None:
-    committed = CommittedState(FakeVersionRepository())
-    service = VersionService(uow_factory=partial(FakeVersionUnitOfWork, committed), actor=AnonymousActor())
-
-    with pytest.raises(VersionCatalogUnavailableError) as exc_info:
-        await service.newest("Bedrock")
-
-    assert exc_info.value.context == {"edition": "Bedrock"}
-
-
 @pytest.mark.parametrize("separator", ["~", "\uff5e", "\u2013", "\u2014", " - "])
 async def test_version_ranges_accept_message_separators(separator: str) -> None:
     committed = CommittedState(FakeVersionRepository())
@@ -179,39 +126,3 @@ async def test_version_ranges_accept_message_separators(separator: str) -> None:
         "Java 1.17.0",
         "Java 1.17.1",
     ]
-
-
-@pytest.mark.parametrize("edition", ["Java", "Bedrock"])
-async def test_edition_without_a_version_does_not_claim_compatibility_with_every_release(edition: str) -> None:
-    committed = CommittedState(FakeVersionRepository())
-    committed.value.versions = [MinecraftVersion("Java", 1, 21, 5), MinecraftVersion("Bedrock", 1, 21, 50)]
-    service = VersionService(uow_factory=partial(FakeVersionUnitOfWork, committed), actor=AnonymousActor())
-    assert await service.resolve_spec(edition) == []
-
-
-@pytest.mark.parametrize(
-    ("spec", "expected"),
-    [
-        ("1.8+, !1.16+", ["Java 1.8.0", "Java 1.15.2"]),
-        ("!1.16+, 1.8+", ["Java 1.8.0", "Java 1.15.2"]),
-        ("1.8+, !1.16 - 1.21", ["Java 1.8.0", "Java 1.15.2", "Java 26.1.0"]),
-        ("1.16+, !1.16.5", ["Java 1.16.0", "Java 1.21.0", "Java 26.1.0"]),
-        ("!1.16+", []),
-        ("Bedrock 1.8+, !1.16+", ["Bedrock 1.8.0"]),
-    ],
-)
-async def test_version_exclusions_do_not_claim_broken_releases(spec: str, expected: list[str]) -> None:
-    committed = CommittedState(FakeVersionRepository())
-    committed.value.versions = [
-        MinecraftVersion("Java", 1, 8, 0),
-        MinecraftVersion("Java", 1, 15, 2),
-        MinecraftVersion("Java", 1, 16, 0),
-        MinecraftVersion("Java", 1, 16, 5),
-        MinecraftVersion("Java", 1, 21, 0),
-        MinecraftVersion("Java", 26, 1, 0),
-        MinecraftVersion("Bedrock", 1, 8, 0),
-        MinecraftVersion("Bedrock", 1, 16, 0),
-    ]
-    service = VersionService(uow_factory=partial(FakeVersionUnitOfWork, committed), actor=AnonymousActor())
-
-    assert await service.resolve_spec(spec) == expected

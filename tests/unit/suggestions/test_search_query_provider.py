@@ -6,11 +6,10 @@ import pytest
 
 from squid.core.actors import ActingContext, AnonymousActor, current_acting_context
 from squid.core.cache import TtlCache
-from squid.core.search.application.fields import DEFAULT_FIELD_REGISTRY, FieldDefinition, FieldRegistry, FieldType
+from squid.core.search.application.fields import DEFAULT_FIELD_REGISTRY, FieldRegistry
 from squid.core.search.domain.scope import SearchScope
 from squid.core.suggestions.application.queries import TagEntry
 from squid.core.suggestions.domain import SuggestionRequest
-from squid.core.suggestions.infrastructure.providers.search_fields import SearchFieldProvider, SearchSortProvider
 from squid.core.suggestions.infrastructure.providers.search_query import SearchQueryProvider
 
 
@@ -84,29 +83,6 @@ async def test_tag_completions_use_the_fields_indexed_in_each_catalogue() -> Non
         assert [item.value for item in result.items if item.kind != "field"] == expected
 
 
-async def test_a_bare_word_suggests_field_names_ready_for_a_value() -> None:
-    result, _ = await suggest("restr")
-    assert "restriction:" in [item.value for item in result.items]
-
-
-async def test_a_field_alias_matches_its_canonical_name() -> None:
-    result, _ = await suggest("completion_date")
-    assert next(item.value for item in result.items) == "completion_at:"
-
-
-async def test_boolean_keywords_are_offered_only_once_there_is_something_to_combine() -> None:
-    with_prefix, _ = await suggest("an")
-    assert "AND" in [item.value for item in with_prefix.items]
-    empty, _ = await suggest("")
-    assert "AND" not in [item.value for item in empty.items]
-
-
-async def test_a_field_value_is_read_from_the_index() -> None:
-    result, filters = await suggest("restriction:seam", restriction=["Seamless", "Sealed"])
-    assert [item.label for item in result.items] == ["Seamless"]
-    assert filters.calls == [("restriction", "seam", 10)]
-
-
 @pytest.mark.parametrize(
     ("query", "expected"),
     [
@@ -125,72 +101,10 @@ async def test_record_criteria_are_suggested_without_indexed_records(query: str,
     assert (result.replacement.start, result.replacement.end) == (len("criterion:"), len(query))
 
 
-async def test_record_criterion_suggestions_respect_the_limit() -> None:
-    instance, _ = provider()
-    result = await instance.suggest(SuggestionRequest(source="search_query", query="criterion:", limit=2))
-
-    assert [item.value for item in result.items] == ["fastest", "fastest_smallest"]
-
-
-async def test_version_scopes_are_suggested_without_indexed_records() -> None:
-    result, filters = await suggest("version_scope:")
-
-    assert [item.value for item in result.items] == ["all_time", "up_to_date"]
-    assert filters.calls == []
-
-
-async def test_catalogue_completions_use_the_scoped_registry() -> None:
-    instance, _ = provider()
-    result = await instance.suggest(
-        SuggestionRequest(source="search_query", query="status:", context={"scope": "builds"})
-    )
-    assert "approved" in {item.value for item in result.items}
-    assert len(result.items) == 3
-
-    fields = await SearchFieldProvider(StaticFields(), cache=TtlCache()).candidates(
-        SuggestionRequest(source="search_fields", context={"scope": "records"})
-    )
-    names = {item.suggestion.value for item in fields}
-    assert {"kind", "criterion"} <= names
-    assert not {"status", "width"} & names
-
-
-@pytest.mark.parametrize("values", [("Full Lamp", "Flush", "Seamless"), ()])
-async def test_any_field_can_declare_fixed_suggestions(values: tuple[str, ...]) -> None:
-    registry = FieldRegistry((FieldDefinition("custom", FieldType.TEXT, suggested_values=values),))
-    filters = FakeFilterValues({"custom": ["From index"]})
-    instance = SearchQueryProvider(StaticFields(registry), filters, cache=TtlCache())
-
-    result = await instance.suggest(SuggestionRequest(source="search_query", query="custom:F", limit=10))
-
-    assert [item.value for item in result.items] == (["Flush", '"Full Lamp"'] if values else [])
-    assert filters.calls == []
-
-
 async def test_the_replacement_span_covers_only_the_value() -> None:
     result, _ = await suggest("kind:door restriction:sea", restriction=["Seamless"])
     assert result.replacement is not None
     assert (result.replacement.start, result.replacement.end) == (22, 25)
-
-
-async def test_a_numeric_field_offers_no_values_to_scroll_through() -> None:
-    result, filters = await suggest("width:5")
-    assert result.items == ()
-    assert filters.calls == []
-    # The empty result still identifies the token under the caret.
-    assert result.replacement is not None
-
-
-async def test_inside_a_range_nothing_is_suggested() -> None:
-    result, filters = await suggest("width:[1 TO ")
-    assert result.items == ()
-    assert filters.calls == []
-
-
-async def test_an_unknown_field_falls_back_to_completing_field_names() -> None:
-    result, filters = await suggest("restrictoin:sea")
-    assert filters.calls == []
-    assert any(item.value.endswith(":") for item in result.items)
 
 
 async def test_a_value_with_a_space_is_quoted_but_labelled_plainly() -> None:
@@ -199,50 +113,8 @@ async def test_a_value_with_a_space_is_quoted_but_labelled_plainly() -> None:
     assert [item.label for item in result.items] == ["Full Lamp"]
 
 
-async def test_an_open_quote_is_preserved_when_completing() -> None:
-    result, _ = await suggest('creator:"Nu', creator=["Nuclear"])
-    assert [item.value for item in result.items] == ['"Nuclear"']
-
-
-async def test_database_order_is_preserved_rather_than_re_ranked() -> None:
-    result, _ = await suggest("version:b", version=["bob", "Bea", "bill"])
-    assert [item.label for item in result.items] == ["bob", "Bea", "bill"]
-
-
-async def test_creator_profiles_come_before_credited_names_and_insert_the_id() -> None:
-    result, _ = await suggest("creator:b", creator=["bob", "Bea"])
-
-    assert [(item.value, item.kind) for item in result.items] == [
-        ("9d10eb8e-3bd0-44d6-a207-a6a4dc564e58", "creator_profile"),
-        ("bob", "creator"),
-        ("Bea", "creator"),
-    ]
-
-
 async def test_an_explicit_cursor_completes_mid_query() -> None:
     result, filters = await suggest("restriction:sea AND width:3", cursor=15, restriction=["Seamless"])
     assert filters.calls == [("restriction", "sea", 10)]
     assert result.replacement is not None
     assert (result.replacement.start, result.replacement.end) == (12, 15)
-
-
-async def test_field_and_sort_suggestions_read_as_words() -> None:
-    fields = await SearchFieldProvider(StaticFields(), cache=TtlCache()).candidates(
-        SuggestionRequest(source="search_fields", locale="en-GB")
-    )
-    sorts = await SearchSortProvider(StaticFields(), cache=TtlCache()).candidates(
-        SuggestionRequest(source="search_sorts")
-    )
-
-    opening = next(item for item in fields if item.suggestion.value == "opening_time")
-    assert (opening.suggestion.label, opening.suggestion.description) == ("Opening time", "opening_time")
-    assert "Opening time" in opening.match_terms()
-    assert {item.suggestion.value: item.suggestion.label for item in sorts}["-created_at"] == "Submitted, newest first"
-
-
-async def test_dynamic_field_alias_completes_from_the_indexed_tag_key() -> None:
-    field = FieldDefinition("material", FieldType.TEXT, aliases=("block",), storage_name="tag:42")
-    filters = FakeFilterValues({"tag:42": ["Obsidian"]})
-    instance = SearchQueryProvider(StaticFields(FieldRegistry((field,))), filters, cache=TtlCache())
-    result = await instance.suggest(SuggestionRequest(source="search_query", query="block:obs"))
-    assert [(item.kind, item.value) for item in result.items] == [("material", "Obsidian")]

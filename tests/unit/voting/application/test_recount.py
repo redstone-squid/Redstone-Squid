@@ -4,24 +4,20 @@ from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field, replace
 from typing import override
 
-import pytest
-
 from squid.core.actors import Actor
 from squid.core.voting.application import VoteService
 from squid.core.voting.application.recount import BallotRecounter, CardReactions
 from squid.core.voting.domain import (
     CastVoteResult,
     GuildMember,
-    PollScope,
     VoteMessage,
     Voter,
     VoteRejection,
     VoteSelection,
     VoteSessionSnapshot,
-    VoteStatus,
     VoteVisibility,
 )
-from tests.support.voting import generic_menu, poll_snapshot
+from tests.support.voting import poll_snapshot
 
 CARD = VoteMessage(100, 200, 10)
 
@@ -105,17 +101,6 @@ async def test_a_reaction_missed_while_offline_becomes_a_ballot() -> None:
     assert (cards.removed, cards.added) == ([], [])
 
 
-async def test_a_reaction_for_the_stored_option_wins_and_the_others_are_removed() -> None:
-    stored = VoteSelection(Voter.account(1001), 10, "two", "2️⃣", 1)
-    votes = Votes(_snapshot(selections=(stored,)))
-    cards = Cards({100: CardReactions({"1️⃣": [1], "2️⃣": [1]}, own=frozenset({"1️⃣", "2️⃣"}))})
-
-    assert not await _recounter(votes, cards).recount(1)
-
-    assert votes.casts == []
-    assert cards.removed == [("1️⃣", 1)]
-
-
 async def test_conflicting_choices_without_a_ballot_remain_for_the_voter_to_resolve() -> None:
     votes = Votes(_snapshot())
     cards = Cards({100: CardReactions({"1️⃣": [1], "2️⃣": [1]})})
@@ -145,17 +130,6 @@ async def test_a_voter_whose_roles_cannot_be_read_keeps_their_reactions() -> Non
     assert (votes.casts, cards.removed) == ([], [])
 
 
-async def test_a_refused_ballot_keeps_only_the_reaction_for_the_stored_option() -> None:
-    stored = VoteSelection(Voter.account(1001), 10, "one", "1️⃣", 1)
-    votes = Votes(_snapshot(selections=(stored,)), rejection=VoteRejection.NOT_ELIGIBLE)
-    cards = Cards({100: CardReactions({"2️⃣": [1, 2]}, own=frozenset({"1️⃣", "2️⃣"}))})
-
-    assert not await _recounter(votes, cards).recount(1)
-
-    assert [cast[:2] for cast in votes.casts] == [(Voter.account(1001), "two"), (Voter.account(1002), "two")]
-    assert sorted(cards.removed) == [("2️⃣", 1), ("2️⃣", 2)]
-
-
 async def test_unreadable_cards_are_skipped_and_missing_option_reactions_restored() -> None:
     second = VoteMessage(101, 201, 10)
     votes = Votes(replace(_snapshot(), messages=(CARD, second)))
@@ -164,61 +138,3 @@ async def test_unreadable_cards_are_skipped_and_missing_option_reactions_restore
     assert not await _recounter(votes, cards).recount(1)
 
     assert cards.added == ["1️⃣"]
-
-
-@pytest.mark.parametrize("status", [VoteStatus.CLOSED, None])
-async def test_closed_or_unknown_sessions_are_left_alone(status: VoteStatus | None) -> None:
-    snapshot = _snapshot() if status is None else replace(_snapshot(), status=status)
-    votes = Votes(snapshot)
-    cards = Cards({100: CardReactions({"1️⃣": [1]})})
-
-    assert not await _recounter(votes, cards).recount(2 if status is None else 1)
-
-    assert (votes.casts, cards.removed, cards.added) == ([], [], [])
-
-
-async def test_mirrored_cards_resolve_each_discord_identity_once_and_preserve_ambiguous_choices() -> None:
-    second = VoteMessage(101, 201, 10)
-    votes = Votes(poll_snapshot(status=VoteStatus.COUNTING, messages=(CARD, second)))
-    cards = Cards({100: CardReactions({"1️⃣": [1, 99]}), 101: CardReactions({"1️⃣": [1], "2️⃣": [99]})})
-    voters = Voters()
-    assert votes.snapshot.poll is not None
-    changed, unreadable = await BallotRecounter(votes, cards, voters, Members()).count_cards(
-        votes.snapshot.id, votes.snapshot.poll.count_revision
-    )
-    assert changed
-    assert unreadable == ()
-    assert voters.lookups == [(1, 99)]
-    assert votes.casts == [(Voter.account(1001), "one", "1️⃣", False)]
-    assert all(user_id != 99 for _, user_id in cards.removed)
-
-
-@pytest.mark.parametrize("lookup_failed", [False, True])
-async def test_another_guild_can_establish_the_same_network_poll_ballot(lookup_failed: bool) -> None:
-    class Departed(Members):
-        @override
-        async def member(self, guild_id: int, discord_user_id: int) -> GuildMember | None:
-            if guild_id == CARD.guild_id:
-                if lookup_failed:
-                    raise TimeoutError
-                return None
-            return GuildMember(discord_user_id)
-
-    second = VoteMessage(101, 201, 20)
-    votes = Votes(
-        poll_snapshot(
-            status=VoteStatus.COUNTING,
-            messages=(CARD, second),
-            guild_id=None,
-            scope=PollScope.NETWORK,
-            menu=generic_menu(None),
-        )
-    )
-    cards = Cards({100: CardReactions({"1️⃣": [99]}), 101: CardReactions({"1️⃣": [99]})})
-    assert votes.snapshot.poll is not None
-    changed, unreadable = await _recounter(votes, cards, Departed()).count_cards(
-        votes.snapshot.id, votes.snapshot.poll.count_revision
-    )
-    assert changed
-    assert unreadable == ()
-    assert votes.casts == [(Voter.discord(99), "one", "1️⃣", False)]

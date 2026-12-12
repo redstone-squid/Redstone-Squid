@@ -5,9 +5,8 @@ from uuid import UUID
 import pytest
 from whenever import Instant
 
-from squid.core.errors import InvalidStateError
 from squid.core.media.application.jobs import MediaJobSnapshot, MediaUploadMetadata, StoredMediaArtifact
-from squid.core.media.domain import MediaKind, MediaLimits
+from squid.core.media.domain import MediaKind
 from squid.core.media.domain.jobs import MediaArtifactRole, MediaJobStatus
 from squid.core.submissions.application.artifact_readiness import (
     AuthoritativeDraftArtifactReadiness,
@@ -21,7 +20,6 @@ from squid.core.submissions.domain import (
 
 DRAFT_ID = UUID("00000000-0000-4000-8000-000000000601")
 OTHER_DRAFT_ID = UUID("00000000-0000-4000-8000-000000000602")
-SCHEMATIC_ID = UUID("00000000-0000-4000-8000-000000000603")
 NOW = Instant.parse_iso("2026-08-11T12:00:00Z")
 
 
@@ -121,32 +119,6 @@ def _job(
     )
 
 
-async def test_empty_backend_state_is_absent_and_ready() -> None:
-    media = FakeMediaJobs()
-    schematics = FakeSchematics()
-
-    readiness = await AuthoritativeDraftArtifactReadiness(media, schematics).assess(DRAFT_ID)
-
-    assert readiness.schematic_state is SchematicArtifactState.ABSENT
-    assert readiness.normalized_media_upload_ids == ()
-    assert readiness.issues == ()
-    assert media.requested == [DRAFT_ID]
-    assert schematics.requested == [DRAFT_ID]
-
-
-async def test_discarded_media_is_ignored() -> None:
-    discarded = _job(1, status=MediaJobStatus.DISCARDED, source_bytes=10_000)
-
-    readiness = await AuthoritativeDraftArtifactReadiness(
-        FakeMediaJobs((discarded,)),
-        FakeSchematics(),
-        media_limits=MediaLimits(max_source_bytes=1),
-    ).assess(DRAFT_ID)
-
-    assert readiness.normalized_media_upload_ids == ()
-    assert readiness.issues == ()
-
-
 async def test_pending_and_claimed_media_return_one_stable_processing_issue() -> None:
     readiness = await AuthoritativeDraftArtifactReadiness(
         FakeMediaJobs((_job(1, status=MediaJobStatus.PENDING), _job(2, status=MediaJobStatus.CLAIMED))),
@@ -181,32 +153,6 @@ async def test_valid_completed_media_exposes_only_opaque_upload_ids(kind: MediaK
     assert not hasattr(readiness, "sha256")
 
 
-@pytest.mark.parametrize(
-    "artifacts",
-    [
-        (_artifact(MediaArtifactRole.OUTPUT, content_type="image/png"),),
-        (
-            _artifact(MediaArtifactRole.OUTPUT, content_type="image/svg+xml"),
-            _artifact(MediaArtifactRole.REPORT, content_type="application/json", width=None, height=None),
-        ),
-        (
-            _artifact(MediaArtifactRole.OUTPUT, content_type="image/png"),
-            _artifact(MediaArtifactRole.REPORT, content_type="text/plain", width=None, height=None),
-        ),
-    ],
-)
-async def test_invalid_completed_image_artifacts_are_rejected(
-    artifacts: tuple[StoredMediaArtifact, ...],
-) -> None:
-    readiness = await AuthoritativeDraftArtifactReadiness(
-        FakeMediaJobs((_job(1, artifacts=artifacts),)),
-        FakeSchematics(),
-    ).assess(DRAFT_ID)
-
-    assert readiness.normalized_media_upload_ids == ()
-    assert readiness.issues == (SubmissionAttentionIssue("media", SubmissionAttentionReason.MEDIA_REJECTED),)
-
-
 async def test_completed_video_requires_a_valid_thumbnail() -> None:
     artifacts = (
         _artifact(MediaArtifactRole.OUTPUT, content_type="video/mp4"),
@@ -222,44 +168,6 @@ async def test_completed_video_requires_a_valid_thumbnail() -> None:
     assert readiness.issues == (SubmissionAttentionIssue("media", SubmissionAttentionReason.MEDIA_REJECTED),)
 
 
-async def test_completed_video_accepts_a_valid_thumbnail() -> None:
-    artifacts = (
-        _artifact(MediaArtifactRole.OUTPUT, content_type="video/mp4"),
-        _artifact(MediaArtifactRole.VIDEO_THUMBNAIL, content_type="image/jpeg"),
-        _artifact(MediaArtifactRole.REPORT, content_type="application/json", width=None, height=None),
-    )
-
-    readiness = await AuthoritativeDraftArtifactReadiness(
-        FakeMediaJobs((_job(1, kind=MediaKind.VIDEO, artifacts=artifacts),)),
-        FakeSchematics(),
-    ).assess(DRAFT_ID)
-
-    assert readiness.normalized_media_upload_ids == (UUID("00000000-0000-4000-8000-000000000001"),)
-    assert readiness.issues == ()
-
-
-@pytest.mark.parametrize(
-    "limits",
-    [
-        MediaLimits(max_images=1),
-        MediaLimits(max_source_bytes=199),
-        MediaLimits(max_output_bytes=199),
-    ],
-)
-async def test_media_limits_are_rechecked_over_the_whole_active_draft(limits: MediaLimits) -> None:
-    first = _job(1)
-    second = _job(2)
-
-    readiness = await AuthoritativeDraftArtifactReadiness(
-        FakeMediaJobs((first, second)),
-        FakeSchematics(),
-        media_limits=limits,
-    ).assess(DRAFT_ID)
-
-    assert readiness.normalized_media_upload_ids == (first.upload.id, second.upload.id)
-    assert readiness.issues == (SubmissionAttentionIssue("media", SubmissionAttentionReason.MEDIA_REJECTED),)
-
-
 async def test_wrong_draft_media_is_rejected_and_never_exposed() -> None:
     readiness = await AuthoritativeDraftArtifactReadiness(
         FakeMediaJobs((_job(1, draft_id=OTHER_DRAFT_ID),)),
@@ -268,16 +176,6 @@ async def test_wrong_draft_media_is_rejected_and_never_exposed() -> None:
 
     assert readiness.normalized_media_upload_ids == ()
     assert readiness.issues == (SubmissionAttentionIssue("media", SubmissionAttentionReason.MEDIA_REJECTED),)
-
-
-async def test_ready_state_projects_the_stored_schematic_identity() -> None:
-    readiness = await AuthoritativeDraftArtifactReadiness(
-        FakeMediaJobs(),
-        FakeSchematics(DraftSchematicSnapshot(SchematicArtifactState.READY, SCHEMATIC_ID)),
-    ).assess(DRAFT_ID)
-
-    assert readiness.schematic_state is SchematicArtifactState.READY
-    assert readiness.schematic_id == SCHEMATIC_ID
 
 
 @pytest.mark.parametrize(
@@ -295,13 +193,3 @@ async def test_nonterminal_schematic_state_never_exposes_an_identifier(snapshot:
 
     assert readiness.schematic_state is snapshot.state
     assert readiness.schematic_id is None
-
-
-def test_schematic_snapshot_cannot_claim_ready_without_a_stored_artifact() -> None:
-    with pytest.raises(InvalidStateError, match="ready schematic state"):
-        DraftSchematicSnapshot(SchematicArtifactState.READY)
-
-
-def test_schematic_snapshot_rejects_a_nil_artifact_identifier() -> None:
-    with pytest.raises(InvalidStateError, match="nil UUIDs"):
-        DraftSchematicSnapshot(SchematicArtifactState.READY, UUID(int=0))

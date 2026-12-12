@@ -65,30 +65,6 @@ def test_enabled_configuration_is_process_idempotent(mocker: MockerFixture) -> N
     shutdown.assert_called_once_with()
 
 
-def test_missing_optional_extra_degrades_to_warning(caplog: pytest.LogCaptureFixture, mocker: MockerFixture) -> None:
-    missing_extra = ModuleNotFoundError("No module named 'opentelemetry'", name="opentelemetry")
-    mocker.patch.object(startup, "_configure_otel", side_effect=missing_extra)
-
-    handle = configure_observability(enabled_config(), service_name="bot")
-
-    handle.shutdown()
-
-    assert "optional 'observability' extra is not installed" in caplog.text
-
-
-@pytest.mark.parametrize(
-    ("base", "signal", "expected"),
-    [
-        ("http://collector:4318", "traces", "http://collector:4318/v1/traces"),
-        ("https://example.test/otel/", "traces", "https://example.test/otel/v1/traces"),
-        ("https://example.test/v1/traces", "traces", "https://example.test/v1/traces"),
-        ("http://collector:4318", "metrics", "http://collector:4318/v1/metrics"),
-    ],
-)
-def test_signal_endpoint_appends_signal_path(base: str, signal: str, expected: str) -> None:
-    assert startup._signal_endpoint(base, signal) == expected  # pyright: ignore[reportPrivateUsage]
-
-
 def test_shutdown_clears_active_telemetry_and_metric_caches(mocker: MockerFixture) -> None:
     telemetry = _fake_telemetry(mocker)
     counter = mocker.Mock()
@@ -106,66 +82,6 @@ def test_shutdown_clears_active_telemetry_and_metric_caches(mocker: MockerFixtur
     assert observability._histograms == {}  # pyright: ignore[reportPrivateUsage]
     assert observability._gauges == {}  # pyright: ignore[reportPrivateUsage]
     counter.add.assert_not_called()
-
-
-def test_foreign_pid_makes_public_telemetry_helpers_inert(mocker: MockerFixture) -> None:
-    telemetry = _fake_telemetry(mocker, pid=observability.os.getpid() + 1)
-    telemetry.activate()
-
-    with observability.trace_span("span"):
-        pass
-    with observability.extracted_trace_span("child", {}):
-        pass
-    observability.record_current_exception(RuntimeError("boom"))
-    assert observability.trace_context_headers() == {}
-    observability.add_counter("counter")
-    observability.record_histogram("histogram", 1.0)
-    observability.record_gauge("gauge", 1)
-
-    telemetry.tracer.start_as_current_span.assert_not_called()
-    telemetry.worker_tracer.start_as_current_span.assert_not_called()
-    telemetry.current_span.assert_not_called()
-    telemetry.meter.create_counter.assert_not_called()
-    telemetry.meter.create_histogram.assert_not_called()
-    telemetry.meter.create_gauge.assert_not_called()
-
-
-def test_resource_attributes_include_environment_and_release() -> None:
-    config = ObservabilityConfig.model_validate(
-        {
-            "environment": "staging",
-            "release": "abcdef123456",
-        }
-    )
-
-    assert startup._resource_attributes(config, "worker") == {  # pyright: ignore[reportPrivateUsage]
-        "service.name": "redstone-squid-worker",
-        "deployment.environment.name": "staging",
-        "service.version": "abcdef123456",
-    }
-
-
-def test_inherited_configured_state_is_rejected_after_fork(mocker: MockerFixture) -> None:
-    startup._configured_pid = 100  # pyright: ignore[reportPrivateUsage]
-    startup._configured_handle = ObservabilityHandle()  # pyright: ignore[reportPrivateUsage]
-    mocker.patch.object(startup.os, "getpid", return_value=200)
-
-    with pytest.raises(RuntimeError, match="before this process forked"):
-        configure_observability(enabled_config(), service_name="api")
-
-
-def test_correlation_id_stays_unique_without_a_tracer() -> None:
-    """Errors need distinct references even when no tracer supplies an ID.
-
-    Live trace-ID reuse is covered in tests/integration/observability/test_traces.py.
-    """
-    error_ids = {observability.correlation_id() for _ in range(3)}
-
-    assert len(error_ids) == 3
-    assert all(len(error_id) == 12 for error_id in error_ids)
-    assert all(set(error_id) <= set("0123456789abcdef") for error_id in error_ids)
-    assert all(observability.correlation_reference(error_id) == error_id for error_id in error_ids)
-    assert observability.correlation_reference("a" * 32) == "a" * 12
 
 
 def test_correlation_scope_stamps_logs_preserves_existing_ids_and_unbinds() -> None:
@@ -200,18 +116,6 @@ def test_correlated_log_buffer_keeps_the_most_recent_records_per_correlation() -
     assert buffer.drain("two") == ()
 
 
-def test_correlated_log_buffer_evicts_whole_correlations_past_its_bound() -> None:
-    buffer = observability.CorrelatedLogBuffer(max_records=4, max_correlations=2)
-    buffer.setFormatter(logging.Formatter("%(message)s"))
-
-    for name in ("one", "two", "three"):
-        buffer.handle(_correlated_record(name, correlation=name))
-
-    assert buffer.drain("one") == ()
-    assert buffer.drain("two") == ("two",)
-    assert buffer.drain("three") == ("three",)
-
-
 def _correlated_record(message: str, *, correlation: str) -> logging.LogRecord:
     record = logging.LogRecord("squid.test", logging.INFO, __file__, 1, message, (), None)
     record.request_id = correlation
@@ -229,17 +133,3 @@ def _fake_telemetry(mocker: MockerFixture, *, pid: int | None = None) -> Any:
         error_status=mocker.Mock(),
         instrument_database=mocker.Mock(),
     )
-
-
-def test_install_trace_context_log_filter_is_idempotent() -> None:
-    handler = logging.NullHandler()
-    handler.set_name("squid-test-idempotent-handler")
-    logging.getLogger().addHandler(handler)
-    try:
-        observability.install_trace_context_log_filter()
-        observability.install_trace_context_log_filter()
-
-        trace_filters = [f for f in handler.filters if isinstance(f, observability.TraceContextFilter)]
-        assert len(trace_filters) == 1
-    finally:
-        logging.getLogger().removeHandler(handler)

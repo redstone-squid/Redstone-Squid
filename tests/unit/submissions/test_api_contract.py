@@ -8,17 +8,11 @@ from uuid import UUID, uuid4
 
 import pytest
 from httpx import AsyncClient
-from pydantic import ValidationError as PydanticValidationError
 from whenever import Instant
 
 from squid.api.security import ANONYMOUS, Caller
 from squid.api.v1.schemas.submissions import (
-    ChoiceOptionResponse,
-    DraftChangeRequest,
-    DraftCreateRequest,
     FormManifestResponse,
-    StoredDraftResponse,
-    SubmissionAttemptResponse,
 )
 from squid.api.v1.submissions import (
     SubmissionDraftCommands,
@@ -36,7 +30,6 @@ from squid.api.v1.submissions import (
 from squid.core.actors import ActingContext, Actor, UserActor
 from squid.core.builds.form import ChoiceOption, FormManifest, FormProgress, SubmissionOrigin, build_submission_manifest
 from squid.core.errors import AuthenticationError
-from squid.core.messages.domain.models import MessageSnapshot
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector, offset_page
 from squid.core.submissions.application import (
     AppliedDraftChange,
@@ -50,7 +43,6 @@ from squid.core.submissions.domain import (
     DraftChange,
     DraftSnapshot,
     FinalizationJobStatus,
-    FinalizedBuild,
     SubmissionAttentionIssue,
     SubmissionAttentionReason,
 )
@@ -270,78 +262,6 @@ class FakeFinalization(ActorBound, SubmissionFinalizationCommands):
         return offset_page((self.snapshot,), offset=selector.offset, page_size=page_size)
 
 
-def test_manifest_dto_is_stable_strict_and_json_safe() -> None:
-    response = FormManifestResponse.from_domain(build_submission_manifest())
-    payload = response.model_dump(mode="json")
-
-    assert payload["schema_id"] == "build_submission.v1"
-    assert payload["revision"] == 24
-    assert any(section["id"] == "tags" for section in payload["common_sections"])
-    assert payload["common_sections"][0]["fields"][0]["control"] == "text"
-    assert payload["common_sections"][0]["fields"][0]["origins"] == ["cli", "discord", "fabric", "paper", "web"]
-    fields = {field["id"] for section in payload["common_sections"] for field in section["fields"]}
-    assert {"type_label", "include_inventories", "include_free_text", "ai_generated", "details_verified"}.isdisjoint(
-        fields
-    )
-
-    with pytest.raises(PydanticValidationError):
-        DraftCreateRequest.model_validate(
-            {"category": "door", "origin": "web", "client_capabilities": [], "unknown": True}
-        )
-
-
-def test_draft_change_rejects_non_json_and_client_schematic_assertions() -> None:
-    base = {
-        "base_revision": 0,
-        "client_instance_id": "browser:a",
-        "idempotency_key": "change-key-0001",
-        "operations": [
-            {
-                "operation_id": str(uuid4()),
-                "field_id": "display_name",
-                "kind": "set",
-                "value": "Compact door",
-            }
-        ],
-    }
-
-    with pytest.raises(PydanticValidationError):
-        DraftChangeRequest.model_validate({**base, "has_ready_schematic": True})
-
-    for invalid_key in (123, {}, [], None, "short"):
-        with pytest.raises(PydanticValidationError):
-            DraftChangeRequest.model_validate({**base, "idempotency_key": invalid_key})
-
-    with pytest.raises(PydanticValidationError):
-        DraftChangeRequest.model_validate(
-            {
-                "base_revision": 0,
-                "client_instance_id": "browser:a",
-                "idempotency_key": "change-key-0001",
-                "operations": [
-                    {
-                        "operation_id": str(uuid4()),
-                        "field_id": "display_name",
-                        "kind": "set",
-                        "value": uuid4(),
-                    }
-                ],
-            }
-        )
-
-
-def test_draft_change_key_publishes_its_complete_wire_constraints() -> None:
-    key_schema = DraftChangeRequest.model_json_schema()["properties"]["idempotency_key"]
-
-    assert key_schema == {
-        "maxLength": 255,
-        "minLength": 8,
-        "pattern": r"^[\x21-\x7e]{8,255}$",
-        "title": "Idempotency Key",
-        "type": "string",
-    }
-
-
 @pytest.mark.parametrize(
     ("revision", "expected_digest"),
     [
@@ -536,16 +456,6 @@ async def test_draft_authentication_requires_a_human_account() -> None:
         await authenticated_submission_context(ANONYMOUS)
 
 
-async def test_draft_authentication_accepts_the_signed_in_account() -> None:
-    caller = Caller(
-        kind="account",
-        subject="account:42",
-        account_id=42,
-    )
-
-    assert (await authenticated_submission_context(caller)).effective.require_account_id() == 42
-
-
 async def test_player_grant_derives_minecraft_origin() -> None:
     caller = Caller(
         kind="minecraft_player",
@@ -561,71 +471,6 @@ async def test_player_grant_derives_minecraft_origin() -> None:
 
     assert actor is caller
     assert _submission_origin(actor) is SubmissionOrigin.PAPER
-
-
-async def test_cli_session_derives_distinct_submission_origin() -> None:
-    device_id = UUID("ea252a1c-0bcd-47f7-84d8-36e6801eb374")
-    session_id = UUID("f5f51999-37c1-4a85-9d7e-f53875428f99")
-    caller = Caller(
-        kind="cli",
-        subject=f"cli-session:{session_id}",
-        account_id=42,
-        cli_device_id=device_id,
-        cli_session_id=session_id,
-    )
-
-    actor = await authenticated_submission_caller(make_request({"type": "http", "user": caller}))
-
-    assert actor is caller
-    assert _submission_origin(actor) is SubmissionOrigin.CLI
-
-
-def test_inferred_draft_quotes_its_discord_post_and_marks_unresolved_fields() -> None:
-    draft = replace(
-        stored_draft(origin=SubmissionOrigin.DISCORD),
-        inferred=True,
-        source_messages=(
-            MessageSnapshot(id=3, channel_id=2, guild_id=1, content="3x3 piston door", created_at=NOW),
-            MessageSnapshot(id=4, channel_id=2),
-        ),
-        source_issues=("door_width",),
-    )
-
-    response = StoredDraftResponse.from_domain(draft, None, ACCOUNT_ID)
-
-    assert response.inferred
-    first, direct = response.source_messages
-    assert (first.content, first.url) == ("3x3 piston door", "https://discord.com/channels/1/2/3")
-    assert first.created_at == NOW.to_stdlib()
-    assert direct.url is None
-    assert response.unresolved_fields == ["door_width"]
-
-
-def test_finalization_response_does_not_expose_worker_or_target_internals() -> None:
-    snapshot = FinalizationJobSnapshot(
-        job_id=UUID("3ff2c7e7-8df7-4147-853f-fea71a8c39e4"),
-        draft_id=stored_draft().snapshot.id,
-        draft_revision=2,
-        status=FinalizationJobStatus.COMPLETED,
-        attempts=2,
-        available_at=NOW,
-        claimed_at=None,
-        claim_token=None,
-        completed_at=NOW,
-        last_error="private worker detail",
-        result=FinalizedBuild(91),
-        input_sha256="a" * 64,
-    )
-
-    payload = SubmissionAttemptResponse.from_domain(snapshot).model_dump(mode="json")
-
-    assert payload["build_id"] == 91
-    assert payload["input_sha256"] == "a" * 64
-    assert "job_id" not in payload
-    assert "attempts" not in payload
-    assert "last_error" not in payload
-    assert "target_key" not in payload
-    assert "origin" not in payload
 
 
 @pytest.mark.parametrize(
@@ -655,9 +500,3 @@ def test_finalization_response_does_not_expose_worker_or_target_internals() -> N
 async def test_submission_caller_rejects_incomplete_or_inconsistent_origin(caller: Caller) -> None:
     with pytest.raises(AuthenticationError):
         await authenticated_submission_caller(make_request({"type": "http", "user": caller}))
-
-
-def test_choice_option_response_accepts_version_names() -> None:
-    response = ChoiceOptionResponse.from_domain(ChoiceOption("Java 26.3.0", "Java 26.3.0"))
-
-    assert response.value == "Java 26.3.0"

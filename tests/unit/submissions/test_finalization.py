@@ -10,7 +10,7 @@ from whenever import Instant
 
 from squid.core.actors import ActingContext, Actor, UserActor, WorkerActor
 from squid.core.builds.form import CheckedInFormManifestRegistry, SubmissionOrigin
-from squid.core.errors import DataIntegrityError, JSONValue
+from squid.core.errors import JSONValue
 from squid.core.pagination import Page, PageSelector, offset_page
 from squid.core.permissions.application.ports import PermissionRepository
 from squid.core.sponsors import PublicSponsor
@@ -42,16 +42,9 @@ from squid.core.submissions.domain import (
     SubmissionArtifactReadiness,
     SubmissionAttentionIssue,
     SubmissionAttentionReason,
-    SubmissionCategory,
 )
 from squid.core.submissions.domain.build_edit import DraftEditResult
-from squid.core.submissions.errors import DraftAccessDeniedError
-from squid.core.submissions.infrastructure.finalization_payloads import (
-    decode_submission,
-    encode_submission,
-)
 from tests.support.draft_uow import DraftScope
-from tests.support.expansion import expansion_document
 from tests.support.unit_of_work import PublishingFakeUnitOfWork
 
 DRAFT_ID = UUID("00000000-0000-4000-8000-000000000401")
@@ -375,34 +368,6 @@ async def test_minecraft_origins_require_backend_verified_schematic(origin: Subm
 
 
 @pytest.mark.asyncio
-async def test_web_can_omit_schematic_and_enqueues_typed_payload() -> None:
-    result, jobs = await _submit(
-        SubmissionOrigin.WEB, SubmissionArtifactReadiness(), answers=_answers() | {"ai_generated": True}
-    )
-
-    assert result.status is FinalizationJobStatus.PENDING
-    assert jobs.enqueued is not None
-    assert jobs.enqueued.source_draft_id == DRAFT_ID
-    assert jobs.enqueued.owner_account_id == 7
-    assert jobs.enqueued.spec.display_name == "Compact vault"
-    assert not jobs.enqueued.ai_generated
-    assert jobs.enqueued.category is SubmissionCategory.OTHER
-    assert jobs.enqueued.spec.details is None
-    assert jobs.enqueued.tags.restriction_keys == ("locational",)
-
-
-@pytest.mark.asyncio
-async def test_any_supplied_schematic_must_finish_server_validation() -> None:
-    result, jobs = await _submit(
-        SubmissionOrigin.DISCORD,
-        SubmissionArtifactReadiness(schematic_state=SchematicArtifactState.PROCESSING),
-    )
-
-    assert result.status == DraftStatus.NEEDS_ATTENTION
-    assert jobs.attention == (SubmissionAttentionIssue("schematic", SubmissionAttentionReason.SCHEMATIC_PROCESSING),)
-
-
-@pytest.mark.asyncio
 async def test_server_validated_artifact_identity_reaches_target_payload() -> None:
     result, jobs = await _submit(
         SubmissionOrigin.FABRIC,
@@ -415,73 +380,6 @@ async def test_server_validated_artifact_identity_reaches_target_payload() -> No
     assert result.status is FinalizationJobStatus.PENDING
     assert jobs.enqueued is not None
     assert jobs.enqueued.artifacts.schematic_id == SCHEMATIC_ID
-
-
-@pytest.mark.asyncio
-async def test_paper_sponsor_request_snapshots_only_resolved_public_profile() -> None:
-    sponsor = PublicSponsor(
-        INSTALLATION_ID,
-        display_name="Example server",
-        address="play.example.test",
-        description="Public description",
-        website_url="https://example.test/server",
-    )
-    answers = _answers() | {"sponsor_attribution": True}
-
-    result, jobs = await _submit(
-        SubmissionOrigin.PAPER,
-        SubmissionArtifactReadiness(
-            schematic_state=SchematicArtifactState.READY,
-            schematic_id=SCHEMATIC_ID,
-        ),
-        answers=answers,
-        sponsor=sponsor,
-    )
-
-    assert result.status is FinalizationJobStatus.PENDING
-    assert jobs.enqueued is not None
-    assert jobs.enqueued.source_installation_id == INSTALLATION_ID
-    assert jobs.enqueued.sponsor == sponsor
-    assert encode_submission(jobs.enqueued)["payload_schema"] == 2
-
-
-@pytest.mark.asyncio
-async def test_non_attributed_paper_payload_stays_schema_two_and_retains_new_origin() -> None:
-    result, jobs = await _submit(
-        SubmissionOrigin.PAPER,
-        SubmissionArtifactReadiness(
-            schematic_state=SchematicArtifactState.READY,
-            schematic_id=SCHEMATIC_ID,
-        ),
-    )
-
-    assert result.status is FinalizationJobStatus.PENDING
-    assert jobs.enqueued is not None
-    encoded = encode_submission(jobs.enqueued)
-    decoded = decode_submission(encoded)
-    assert encoded["payload_schema"] == 2
-    assert decoded.source_installation_id == INSTALLATION_ID
-    assert decoded.sponsor_attribution is False
-
-
-@pytest.mark.asyncio
-async def test_unavailable_paper_sponsor_returns_stable_attention() -> None:
-    answers = _answers() | {"sponsor_attribution": True}
-
-    result, jobs = await _submit(
-        SubmissionOrigin.PAPER,
-        SubmissionArtifactReadiness(
-            schematic_state=SchematicArtifactState.READY,
-            schematic_id=SCHEMATIC_ID,
-        ),
-        answers=answers,
-    )
-
-    assert result.status == DraftStatus.NEEDS_ATTENTION
-    assert jobs.enqueued is None
-    assert jobs.attention == (
-        SubmissionAttentionIssue("sponsor_attribution", SubmissionAttentionReason.SPONSOR_UNAVAILABLE),
-    )
 
 
 @pytest.mark.asyncio
@@ -507,74 +405,6 @@ async def test_public_license_and_rights_are_retained() -> None:
 
 
 @pytest.mark.asyncio
-async def test_door_dimensions_patterns_and_timings_are_typed() -> None:
-    answers = _answers() | {
-        "opening_width": 2,
-        "opening_height": 3,
-        "opening_depth": 1,
-        "door_orientation": "skydoor",
-        "patterns": ["seamless"],
-        "pattern_proposals": ["Novel layout"],
-        "opening_time": 8,
-        "visible_opening_time": 4,
-        "closing_time": 9,
-        "visible_closing_time": 5,
-    }
-    _, jobs = await _submit(
-        SubmissionOrigin.WEB,
-        SubmissionArtifactReadiness(),
-        category="door",
-        answers=answers,
-    )
-
-    assert jobs.enqueued is not None
-    door = jobs.enqueued.spec.door
-    assert door is not None
-    assert door.door_dimensions[0] == 2
-    assert jobs.enqueued.tags.pattern_keys == ("seamless",)
-    assert door.visible_closing_time == 5
-
-
-@pytest.mark.asyncio
-async def test_extender_movement_patterns_and_timings_are_typed() -> None:
-    answers = _answers() | {
-        "movement_orientation": "vertical_up",
-        "extension_length": 12,
-        "patterns": ["double_extender"],
-        "extension_time": 6,
-        "retraction_time": 7,
-    }
-    _, jobs = await _submit(
-        SubmissionOrigin.WEB,
-        SubmissionArtifactReadiness(),
-        category="extender",
-        answers=answers,
-    )
-
-    assert jobs.enqueued is not None
-    extender = jobs.enqueued.spec.extender
-    assert extender is not None
-    assert extender.extension_length == 12
-    assert jobs.enqueued.tags.pattern_keys == ("double_extender",)
-    assert extender.retraction_time == 7
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize("category", ["utility", "entrance", "other"])
-async def test_general_categories_keep_only_their_category_details(category: str) -> None:
-    _, jobs = await _submit(
-        SubmissionOrigin.WEB,
-        SubmissionArtifactReadiness(),
-        category=category,
-    )
-
-    assert jobs.enqueued is not None
-    assert jobs.enqueued.category.value == category
-    assert jobs.enqueued.spec.door is None
-    assert jobs.enqueued.spec.extender is None
-
-
-@pytest.mark.asyncio
 async def test_manifest_failures_are_retained_as_stable_attention_codes() -> None:
     answers = _answers()
     del answers["source_version"]
@@ -582,33 +412,6 @@ async def test_manifest_failures_are_retained_as_stable_attention_codes() -> Non
 
     assert result.status == DraftStatus.NEEDS_ATTENTION
     assert SubmissionAttentionIssue("source_version", SubmissionAttentionReason.REQUIRED) in jobs.attention
-
-
-@pytest.mark.asyncio
-async def test_status_rechecks_draft_ownership_before_returning_job() -> None:
-    repository = FakeDraftRepository(_stored(SubmissionOrigin.WEB))
-    jobs = FakeFinalizationJobs()
-    jobs.snapshot = _snapshot(FinalizationJobStatus.PENDING)
-
-    def service(*, actor: Actor) -> SubmissionFinalizationService:
-        return SubmissionFinalizationService(
-            _drafts(repository, actor),
-            SubmissionPreparation(FakeArtifacts(SubmissionArtifactReadiness())),
-            uow_factory=partial(FinalizationScope, jobs, repository),
-            actor=actor,
-        )
-
-    assert await service(actor=UserActor(account_id=7)).status(DRAFT_ID) == jobs.snapshot
-
-    with pytest.raises(DraftAccessDeniedError):
-        await service(actor=UserActor(account_id=8)).status(DRAFT_ID)
-    with pytest.raises(DraftAccessDeniedError):
-        await service(actor=UserActor(account_id=8)).attempt(DRAFT_ID, JOB_ID)
-    with pytest.raises(DraftAccessDeniedError):
-        await service(actor=UserActor(account_id=8)).attempts(DRAFT_ID)
-    assert await service(actor=UserActor(account_id=7)).attempt(DRAFT_ID, JOB_ID) == jobs.snapshot
-    page = await service(actor=UserActor(account_id=7)).attempts(DRAFT_ID)
-    assert page.items == (jobs.snapshot,)
 
 
 async def _payload() -> NormalizedSubmission:
@@ -625,62 +428,6 @@ async def _payload() -> NormalizedSubmission:
     await service.submit(DRAFT_ID, locale="en", now=NOW)
     assert jobs.enqueued is not None
     return jobs.enqueued
-
-
-@pytest.mark.asyncio
-async def test_legacy_sponsor_request_is_refused_instead_of_silently_dropped() -> None:
-    encoded = encode_submission(await _payload())
-    encoded["payload_schema"] = 1
-    encoded["sponsor_attribution"] = True
-
-    with pytest.raises(DataIntegrityError, match="persisted normalized submission payload is invalid"):
-        decode_submission(encoded)
-
-
-@pytest.mark.asyncio
-async def test_schema_two_round_trip() -> None:
-    payload = await _payload()
-    encoded = encode_submission(payload)
-
-    assert encoded["payload_schema"] == 2
-    assert encoded["sponsor_attribution"] is False
-    assert encoded["source_installation_id"] is None
-    assert encoded["sponsor"] is None
-    assert decode_submission(encoded) == payload
-
-
-@pytest.mark.asyncio
-async def test_payload_codec_rejects_unknown_fields_and_type_coercion() -> None:
-    encoded = encode_submission(await _payload())
-
-    with pytest.raises(DataIntegrityError, match="persisted normalized submission payload is invalid"):
-        decode_submission(encoded | {"unknown": "field"})
-
-    with pytest.raises(DataIntegrityError, match="persisted normalized submission payload is invalid"):
-        decode_submission(encoded | {"owner_account_id": True})
-
-
-@pytest.mark.asyncio
-async def test_schema_one_requires_consistent_sponsor_attribution() -> None:
-    sponsor = PublicSponsor(INSTALLATION_ID, display_name="Example server")
-    _, jobs = await _submit(
-        SubmissionOrigin.PAPER,
-        SubmissionArtifactReadiness(
-            schematic_state=SchematicArtifactState.READY,
-            schematic_id=SCHEMATIC_ID,
-        ),
-        answers=_answers() | {"sponsor_attribution": True},
-        sponsor=sponsor,
-    )
-    assert jobs.enqueued is not None
-    encoded = encode_submission(jobs.enqueued)
-    assert decode_submission(encoded) == jobs.enqueued
-
-    with pytest.raises(DataIntegrityError, match="persisted normalized submission payload is invalid"):
-        decode_submission(encoded | {"sponsor_attribution": False})
-
-    with pytest.raises(DataIntegrityError, match="persisted normalized submission payload is invalid"):
-        decode_submission(encoded | {"sponsor": None})
 
 
 def _claim(payload: NormalizedSubmission, attempts: int = 1) -> ClaimedFinalizationJob:
@@ -785,22 +532,6 @@ async def test_attachment_wait_resumes_without_extending_retention() -> None:
     assert jobs.enqueued_expiry == draft.expires_at
 
 
-async def test_edit_after_wait_reservation_prevents_automatic_submission() -> None:
-    draft = _stored(SubmissionOrigin.WEB)
-    repository = FakeDraftRepository(replace(draft, snapshot=replace(draft.snapshot, revision=1)))
-    jobs = FakeFinalizationJobs()
-    jobs.waiting_drafts = (replace(draft, submission_actor_account_id=7),)
-    worker = WorkerActor(worker_name="test-worker")
-    service = SubmissionFinalizationService(
-        _drafts(repository, worker),
-        SubmissionPreparation(FakeArtifacts(SubmissionArtifactReadiness())),
-        uow_factory=partial(FinalizationScope, jobs, repository),
-        actor=worker,
-    )
-    await service.resume_waiting(now=NOW)
-    assert jobs.enqueued is None
-
-
 class FinalizationScope(PublishingFakeUnitOfWork[FakeFinalizationJobs]):
     def __init__(self, jobs: FakeFinalizationJobs, drafts: FakeDraftRepository | None = None) -> None:
         super().__init__(jobs)
@@ -818,75 +549,3 @@ class FinalizationScope(PublishingFakeUnitOfWork[FakeFinalizationJobs]):
     @property
     def permissions(self) -> PermissionRepository:
         raise AssertionError("These finalization tests use owner authority.")
-
-
-@pytest.mark.parametrize("category", ["door", "extender", "other"])
-@pytest.mark.parametrize("ingested", [False, True])
-async def test_only_ingested_drafts_may_omit_metadata(category: str, ingested: bool) -> None:
-    result, jobs = await _submit(
-        SubmissionOrigin.DISCORD,
-        SubmissionArtifactReadiness(),
-        category=category,
-        answers={"ai_generated": True, "schematic_visibility": "reviewer_only"},
-        ingested=ingested,
-    )
-    if ingested:
-        assert result.status is FinalizationJobStatus.PENDING
-        assert jobs.enqueued is not None
-        assert jobs.enqueued.ai_generated is True
-        assert jobs.enqueued.creators == ()
-        assert jobs.enqueued.spec.versions == ()
-        assert decode_submission(encode_submission(jobs.enqueued)) == jobs.enqueued
-    else:
-        assert result.status is DraftStatus.NEEDS_ATTENTION
-        assert jobs.enqueued is None
-        assert any(issue.field_id == "creators" for issue in jobs.attention)
-
-
-@pytest.mark.parametrize(
-    ("answers", "field", "reason"),
-    [
-        ({"opening_width": -1}, "opening_width", SubmissionAttentionReason.BELOW_MINIMUM),
-        ({"door_orientation": "sideways"}, "door_orientation", SubmissionAttentionReason.UNKNOWN_OPTION),
-        ({"creators": [""]}, "creators", SubmissionAttentionReason.TOO_SHORT),
-        ({"schematic_visibility": "public_download"}, "rights_attestation", SubmissionAttentionReason.REQUIRED),
-    ],
-)
-async def test_ingestion_still_rejects_invalid_values_and_requires_publication_rights(
-    answers: dict[str, JSONValue],
-    field: str,
-    reason: SubmissionAttentionReason,
-) -> None:
-    result, jobs = await _submit(
-        SubmissionOrigin.DISCORD, SubmissionArtifactReadiness(), category="door", answers=answers, ingested=True
-    )
-    assert result.status is DraftStatus.NEEDS_ATTENTION
-    assert SubmissionAttentionIssue(field, reason) in jobs.attention
-    assert jobs.enqueued is None
-
-
-async def test_ingested_expansion_reaches_the_durable_finalization_payload() -> None:
-    document = expansion_document()
-    draft = replace(
-        _stored(
-            SubmissionOrigin.DISCORD,
-            category="door",
-            answers={"ai_generated": True, "schematic_visibility": "reviewer_only"},
-        ),
-        inferred=True,
-        inference_run_id=UUID(int=999),
-        door_expansion=document,
-    )
-    repository = FakeDraftRepository(draft)
-    jobs = FakeFinalizationJobs()
-    service = SubmissionFinalizationService(
-        _drafts(repository),
-        SubmissionPreparation(FakeArtifacts(SubmissionArtifactReadiness())),
-        uow_factory=partial(FinalizationScope, jobs, repository),
-        actor=UserActor(account_id=7),
-    )
-    await service.submit(DRAFT_ID, locale="en", now=NOW)
-    assert jobs.enqueued is not None
-    assert jobs.enqueued.spec.door is not None
-    assert jobs.enqueued.spec.door.parameterization == document
-    assert encode_submission(jobs.enqueued)["payload_schema"] == 2

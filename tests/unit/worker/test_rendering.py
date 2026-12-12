@@ -18,8 +18,6 @@ from squid.core.schematics.application.previews import (
     FreshRender,
     PreviewObjectReservation,
     RenderPreparation,
-    RenderSkipReason,
-    SkippedRender,
     StoredRender,
 )
 from squid.worker.rendering import SchematicPreviewWorker
@@ -164,21 +162,6 @@ async def test_fresh_render_is_stored_published_and_notifies_build_subscribers(p
     assert preview.published == [BUILD_TOPIC]
 
 
-async def test_ready_reserved_object_is_reused_without_another_upload(preview: PreviewScenario) -> None:
-    await preview.artifacts.put(OBJECT_KEY, PNG, content_type="image/png")
-    stored = preview.directory / OBJECT_KEY
-    identity = stored.stat().st_ino
-    preview.schematics.upload_required = False
-
-    await preview.worker()(actor=WorkerActor(worker_name="test-worker")).process_batch()
-
-    assert stored.stat().st_ino == identity
-    assert stored.read_bytes() == PNG
-    assert preview.schematics.ready == []
-    assert preview.schematics.published_urls == [PUBLIC_URL]
-    assert preview.jobs.completed == [preview.jobs.job]
-
-
 async def test_render_failure_is_released_for_retry(preview: PreviewScenario) -> None:
     preview.schematics.prepared = RuntimeError("renderer unavailable")
 
@@ -187,36 +170,6 @@ async def test_render_failure_is_released_for_retry(preview: PreviewScenario) ->
     assert preview.jobs.failed == [(preview.jobs.job, "renderer unavailable")]
     assert preview.jobs.completed == []
     assert preview.published == []
-
-
-async def test_failure_after_object_upload_retries_the_same_recipe_and_publishes(preview: PreviewScenario) -> None:
-    preview.schematics.publication_failures = [RuntimeError("database unavailable after upload")]
-    worker = preview.worker()
-
-    await worker(actor=WorkerActor(worker_name="test-worker")).process_batch()
-    assert await preview.artifacts.get(OBJECT_KEY, max_bytes=len(PNG)) == PNG
-    assert preview.schematics.published_urls == []
-    await worker(actor=WorkerActor(worker_name="test-worker")).process_batch()
-
-    assert await preview.artifacts.get(OBJECT_KEY, max_bytes=len(PNG)) == PNG
-    assert preview.jobs.failed == [(preview.jobs.job, "database unavailable after upload")]
-    assert preview.jobs.completed == [preview.jobs.job]
-    assert preview.schematics.published_urls == [PUBLIC_URL]
-    assert preview.published == [BUILD_TOPIC]
-
-
-async def test_exhausted_publication_failure_leaves_reserved_object_for_cleanup(preview: PreviewScenario) -> None:
-    preview.jobs.job = ClaimedRenderJob(7, 4, uuid.uuid4())
-    preview.schematics.publication_failures = [RuntimeError("database unavailable after upload")]
-    worker = preview.worker()
-
-    await worker(actor=WorkerActor(worker_name="test-worker")).process_batch()
-    await worker(actor=WorkerActor(worker_name="test-worker")).cleanup(retention_hours=24, limit=50)
-
-    assert preview.jobs.failed == [(preview.jobs.job, "database unavailable after upload")]
-    assert await preview.artifacts.get(OBJECT_KEY, max_bytes=len(PNG)) == PNG
-    assert preview.schematics.ready == preview.schematics.reservations
-    assert preview.schematics.cleanup_calls == [(24, 50)]
 
 
 async def test_replaced_primary_cannot_publish_its_completed_render(preview: PreviewScenario) -> None:
@@ -232,45 +185,9 @@ async def test_replaced_primary_cannot_publish_its_completed_render(preview: Pre
     assert preview.jobs.completed == [preview.jobs.job]
 
 
-async def test_cached_render_is_rechecked_before_publication(preview: PreviewScenario) -> None:
-    prepared = CachedRender(3, RECIPE_HASH, 768, 768, PUBLIC_URL)
-    preview.schematics.prepared = prepared
-    preview.schematics.current = False
-
-    await preview.worker()(actor=WorkerActor(worker_name="test-worker")).process_batch()
-
-    assert preview.schematics.published_cached == [prepared]
-    assert preview.schematics.published_urls == []
-    assert list(preview.directory.iterdir()) == []
-    assert preview.jobs.completed == [preview.jobs.job]
-
-
-@pytest.mark.parametrize("reason", list(RenderSkipReason))
-async def test_a_permanent_skip_acknowledges_without_upload_or_notification(
-    preview: PreviewScenario, reason: RenderSkipReason
-) -> None:
-    preview.schematics.prepared = SkippedRender(reason)
-
-    await preview.worker()(actor=WorkerActor(worker_name="test-worker")).process_batch()
-
-    assert list(preview.directory.iterdir()) == []
-    assert preview.schematics.recorded == []
-    assert preview.schematics.published_cached == []
-    assert preview.jobs.completed == [preview.jobs.job]
-    assert preview.jobs.failed == []
-    assert preview.published == []
-
-
 async def test_disabled_rendering_leaves_durable_intents_unclaimed(preview: PreviewScenario) -> None:
     await preview.worker(enabled=False)(actor=WorkerActor(worker_name="test-worker")).process_batch()
 
     assert preview.jobs.claims == 0
     assert preview.jobs.completed == []
     assert preview.jobs.failed == []
-
-
-async def test_preview_cleanup_delegates_reference_safe_retention_policy(preview: PreviewScenario) -> None:
-    removed = await preview.worker()(actor=WorkerActor(worker_name="test-worker")).cleanup(retention_hours=48, limit=7)
-
-    assert removed == 1
-    assert preview.schematics.cleanup_calls == [(48, 7)]

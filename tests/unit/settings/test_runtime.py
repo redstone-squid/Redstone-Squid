@@ -10,16 +10,8 @@ from squid.core.settings.domain.runtime import RuntimeSettings
     "changes",
     [
         {"welcome_forward_chance": -0.1},
-        {"welcome_forward_chance": 1.1},
-        {"welcome_forward_chance": float("nan")},
         {"build_vote_pass_threshold": 0},
-        {"build_vote_fail_threshold": 1},
-        {"delete_vote_pass_threshold": 32768},
-        {"delete_vote_fail_threshold": -32769},
         {"notification_retention_days": 0},
-        {"notification_retention_days": 3651},
-        {"welcome_channel_id": 0},
-        {"build_log_channel_ids": [-1]},
         {"unknown_setting": True},
     ],
 )

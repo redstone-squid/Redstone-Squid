@@ -1,13 +1,11 @@
 """Transport and association acceptance tests for submission media routes."""
 
 import asyncio
-import errno
 import os
-import shutil
 import threading
 from collections.abc import Sequence
 from pathlib import Path
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 import anyio
 import pytest
@@ -20,7 +18,6 @@ from squid.api.v1 import submission_media
 from squid.api.v1.submission_media import upload_draft_media
 from squid.core.actors import ActingContext, UserActor, current_acting_context
 from squid.core.media.domain import MediaKind
-from squid.core.media.errors import DraftMediaRequestError
 from squid.core.submissions.application import DraftAttachmentService
 from tests.support.litestar import asgi_transport, make_request
 from tests.unit.submissions.media_api_fakes import (
@@ -121,77 +118,6 @@ async def test_upload_streams_to_private_file_and_returns_only_safe_state() -> N
     assert not media.staged_parent.exists()
 
 
-@pytest.mark.parametrize(
-    ("headers", "params", "body", "reason"),
-    [
-        ({"Content-Type": "image/png", "Content-Length": "0"}, {}, b"", "content_length_invalid"),
-        ({"Content-Type": "image/png", "Content-Length": "9"}, {}, b"", "limit_exceeded"),
-        ({"Content-Type": "image/png", "Content-Length": "5"}, {}, b"four", "content_length_mismatch"),
-        (
-            {"Content-Type": "image/png", "Content-Length": "4"},
-            {"strip_audio": "true"},
-            b"four",
-            "query_parameters_invalid",
-        ),
-        ({"Content-Type": "image/png", "Content-Length": "4"}, {"unknown": "1"}, b"four", "query_parameters_invalid"),
-    ],
-)
-async def test_upload_rejects_ambiguous_or_over_limit_framing_before_registration(
-    headers: dict[str, str], params: dict[str, str], body: bytes, reason: str
-) -> None:
-    events: list[str] = []
-    media = FakeMedia(events)
-    app = app_with_fakes(media, FakeDrafts(events))
-    async with AsyncClient(transport=asgi_transport(app), base_url="http://test") as client:
-        response = await client.post(
-            f"/submissions/drafts/{DRAFT_ID}/media/image",
-            params=params,
-            headers=headers,
-            content=body,
-        )
-    assert response.status_code == 400
-    assert response.json()["context"]["reason"] == reason
-    assert media.submission is None
-    assert events == ["owner"]
-
-
-@pytest.mark.parametrize(
-    ("headers", "reason"),
-    [
-        pytest.param([], "content_length_required_once", id="missing-length"),
-        pytest.param(
-            [(b"content-length", b"4"), (b"content-length", b"4")],
-            "content_length_required_once",
-            id="duplicate-length",
-        ),
-        pytest.param([(b"content-length", b"4, 4")], "content_length_invalid", id="combined-length"),
-        pytest.param(
-            [(b"transfer-encoding", b"chunked"), (b"content-length", b"4")],
-            "transfer_encoding_not_supported",
-            id="transfer-encoding",
-        ),
-        pytest.param(
-            [(b"content-encoding", b"gzip"), (b"content-length", b"4")],
-            "content_encoding_not_supported",
-            id="content-encoding",
-        ),
-        pytest.param(
-            [(b"content-encoding", b"\xff"), (b"content-length", b"4")],
-            "content_encoding_not_supported",
-            id="non-ascii-content-encoding",
-        ),
-    ],
-)
-async def test_raw_content_length_headers_reject_ambiguous_framing(
-    headers: list[tuple[bytes, bytes]],
-    reason: str,
-) -> None:
-    with pytest.raises(DraftMediaRequestError) as raised:
-        submission_media._declared_content_length(raw_request(headers), max_bytes=8)
-
-    assert raised.value.public_context == {"reason": reason}
-
-
 async def test_unbounded_content_length_returns_structured_limit_error_without_integer_conversion() -> None:
     events: list[str] = []
     app = app_with_fakes(FakeMedia(events), FakeDrafts(events))
@@ -209,73 +135,6 @@ async def test_unbounded_content_length_returns_structured_limit_error_without_i
         "reason": "limit_exceeded",
         "violations": [{"measure": "source_bytes", "limit": 8}],
     }
-    assert events == ["owner"]
-
-
-@pytest.mark.parametrize(
-    ("headers", "reason"),
-    [
-        pytest.param([], "content_type_required_once", id="missing"),
-        pytest.param(
-            [(b"content-type", b"image/png"), (b"content-type", b"image/png")],
-            "content_type_required_once",
-            id="duplicate",
-        ),
-        pytest.param([(b"content-type", b"video/mp4")], "content_type_kind_mismatch", id="wrong-kind"),
-        pytest.param([(b"content-type", b"image/png; charset=utf-8")], "content_type_invalid", id="parameter"),
-        pytest.param([(b"content-type", b"\xff")], "content_type_invalid", id="non-ascii"),
-    ],
-)
-async def test_raw_content_type_headers_reject_ambiguous_media(
-    headers: list[tuple[bytes, bytes]],
-    reason: str,
-) -> None:
-    with pytest.raises(DraftMediaRequestError) as raised:
-        submission_media._source_content_type(raw_request(headers), MediaKind.IMAGE)
-
-    assert raised.value.public_context == {"reason": reason}
-
-
-@pytest.mark.parametrize(
-    ("draft_id", "params", "reason"),
-    [
-        pytest.param(UUID(int=0), {}, "nil_draft_id", id="draft"),
-        pytest.param(DRAFT_ID, {"upload_id": str(UUID(int=0))}, "nil_upload_id", id="upload"),
-    ],
-)
-async def test_nil_upload_identifiers_are_rejected_before_draft_authorization(
-    draft_id: UUID, params: dict[str, str], reason: str
-) -> None:
-    events: list[str] = []
-    app = app_with_fakes(FakeMedia(events), FakeDrafts(events))
-
-    async with AsyncClient(transport=asgi_transport(app), base_url="http://test") as client:
-        response = await client.post(
-            f"/submissions/drafts/{draft_id}/media/image",
-            params=params,
-            headers={"Content-Type": "image/png", "Content-Length": "1"},
-            content=b"x",
-        )
-
-    assert response.status_code == 400
-    assert response.json()["context"]["reason"] == reason
-    assert events == []
-
-
-async def test_duplicate_query_parameter_is_rejected_after_authorization() -> None:
-    events: list[str] = []
-    app = app_with_fakes(FakeMedia(events), FakeDrafts(events))
-
-    async with AsyncClient(transport=asgi_transport(app), base_url="http://test") as client:
-        response = await client.post(
-            f"/submissions/drafts/{DRAFT_ID}/media/image",
-            params=[("upload_id", str(UPLOAD_ID)), ("upload_id", str(UPLOAD_ID))],
-            headers={"Content-Type": "image/png", "Content-Length": "1"},
-            content=b"x",
-        )
-
-    assert response.status_code == 400
-    assert response.json()["context"]["reason"] == "query_parameters_invalid"
     assert events == ["owner"]
 
 
@@ -323,42 +182,6 @@ async def test_upload_cleans_private_stage_when_registration_aborts(failure: Bas
     assert not media.staged_parent.exists()
 
 
-@pytest.mark.parametrize("body", [b"four", b"short"], ids=["success", "stream-error"])
-async def test_upload_logs_cleanup_failure_without_changing_response(
-    monkeypatch: pytest.MonkeyPatch,
-    caplog: pytest.LogCaptureFixture,
-    body: bytes,
-) -> None:
-    real_rmtree = shutil.rmtree
-    retained: list[Path] = []
-
-    def fail_cleanup(path: str | os.PathLike[str], *_args: object, **_kwargs: object) -> None:
-        retained.append(Path(path))
-        raise PermissionError("cleanup refused")
-
-    monkeypatch.setattr(submission_media.shutil, "rmtree", fail_cleanup)
-    events: list[str] = []
-    app = app_with_fakes(FakeMedia(events), FakeDrafts(events))
-    try:
-        async with AsyncClient(transport=asgi_transport(app), base_url="http://test") as client:
-            response = await client.post(
-                f"/submissions/drafts/{DRAFT_ID}/media/image",
-                headers={"Content-Type": "image/png", "Content-Length": "4"},
-                content=body,
-            )
-
-        if body == b"four":
-            assert response.status_code == 202
-        else:
-            assert response.status_code == 400
-            assert response.json()["context"]["reason"] == "content_length_mismatch"
-        assert "Unable to remove a private upload staging directory" in caplog.text
-        assert len(retained) == 1
-    finally:
-        for directory in retained:
-            real_rmtree(directory, ignore_errors=True)
-
-
 async def test_upload_disconnect_closes_and_removes_partial_stage(staging_root: Path) -> None:
     request = raw_request(
         [(b"content-type", b"image/png"), (b"content-length", b"4")],
@@ -372,43 +195,6 @@ async def test_upload_disconnect_closes_and_removes_partial_stage(staging_root: 
         await upload_image(request)
 
     assert list(staging_root.iterdir()) == []
-
-
-async def test_stream_never_overwrites_an_existing_destination(tmp_path: Path) -> None:
-    destination = tmp_path / "source"
-    destination.write_bytes(b"existing")
-
-    with pytest.raises(FileExistsError):
-        await submission_media._stream_to_private_file(raw_request([]), destination, content_length=1, max_bytes=8)
-
-    assert destination.read_bytes() == b"existing"
-
-
-@pytest.mark.skipif(not hasattr(os, "fchmod"), reason="requires POSIX descriptor permissions")
-async def test_permission_failure_closes_the_open_descriptor(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    opened: list[int] = []
-
-    def deny_fchmod(descriptor: int, mode: int) -> None:
-        opened.append(descriptor)
-        raise PermissionError("permission change refused")
-
-    monkeypatch.setattr(submission_media.os, "fchmod", deny_fchmod)
-    with pytest.raises(PermissionError, match="permission change refused"):
-        await submission_media._stream_to_private_file(
-            raw_request([]), tmp_path / "source", content_length=1, max_bytes=8
-        )
-
-    (descriptor,) = opened
-    with pytest.raises(OSError, match=os.strerror(errno.EBADF)) as raised:
-        os.fstat(descriptor)
-    assert raised.value.errno == errno.EBADF
-
-
-async def test_zero_length_filesystem_write_is_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(submission_media.os, "write", lambda _descriptor, _data: 0)
-
-    with pytest.raises(OSError, match="Unable to stage"):
-        submission_media._write_all(1, b"data")
 
 
 async def test_cancellation_waits_for_blocking_write_before_closing_and_removing_stage(

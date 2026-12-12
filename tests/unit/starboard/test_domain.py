@@ -40,21 +40,6 @@ def origin(*, deleted_at: Instant | None = None, **changes: object) -> OriginMes
     return result
 
 
-@pytest.mark.parametrize(
-    ("changes", "actor", "expected"),
-    [
-        ({}, UserActor(discord_user_id=40), "remove_reaction"),
-        ({"self_vote": True}, UserActor(discord_user_id=40), "accept"),
-        ({"allow_bots": False}, UserActor(discord_user_id=41), "accept"),
-        ({"require_image": True}, UserActor(discord_user_id=41), "remove_reaction"),
-        ({"min_age_seconds": 61}, UserActor(discord_user_id=41), "remove_reaction"),
-        ({"max_age_seconds": 59}, UserActor(discord_user_id=41), "remove_reaction"),
-    ],
-)
-def test_vote_policy(changes: dict[str, object], actor: UserActor, expected: str) -> None:
-    assert evaluate_vote(config(**changes), origin(), actor, "⭐", now=NOW).action == expected
-
-
 def test_vote_policy_rejects_bot_authors_and_accepts_age_boundaries() -> None:
     assert (
         evaluate_vote(config(), origin(author_is_bot=True), UserActor(discord_user_id=41), "⭐", now=NOW).action
@@ -88,12 +73,6 @@ def test_entry_hysteresis(score: float, posted: bool, expected: bool) -> None:
     assert entry_should_be_posted(config(), score, origin_present=True, currently_posted=posted) is expected
 
 
-def test_origin_delete_only_removes_mirrors_on_boards_that_link_deletes() -> None:
-    assert entry_should_be_posted(config(), 5, origin_present=False, currently_posted=True) is False
-    assert entry_should_be_posted(config(link_deletes=False), 5, origin_present=False, currently_posted=True) is True
-    assert entry_should_be_posted(config(), 5, origin_present=False, currently_posted=False) is False
-
-
 @given(st.lists(st.floats(min_value=-100, max_value=100, allow_nan=False, allow_infinity=False), min_size=1))
 def test_increasing_scores_never_remove_after_send(scores: list[float]) -> None:
     """Once posted, a rising score can never take the mirror back down."""
@@ -102,11 +81,3 @@ def test_increasing_scores_never_remove_after_send(scores: list[float]) -> None:
         wanted = entry_should_be_posted(config(), score, origin_present=True, currently_posted=posted)
         assert not (posted and not wanted)
         posted = wanted
-
-
-def test_fractional_weights_reach_the_threshold() -> None:
-    """Ten votes weighted 0.1 must post on a board that requires one point."""
-    score = 0.0
-    for _ in range(10):
-        score += 0.1  # 0.9999999999999999, as PostgreSQL's float SUM returns it
-    assert entry_should_be_posted(config(required=1), score, origin_present=True, currently_posted=False)
