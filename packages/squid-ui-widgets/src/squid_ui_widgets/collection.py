@@ -10,7 +10,7 @@ from squid_ui.authoring.semantic import ControlOverflow, DocumentLike, Tone
 from squid_ui.chrome import DEFAULT_CHROME, Chrome
 from squid_ui.content.text import Text, TextLike
 from squid_ui.factories import actions as build_actions
-from squid_ui.factories import choice, heading, stack, status
+from squid_ui.factories import choice, heading, paragraph, stack, status
 from squid_ui.interactions.forms import Form, FormLike, FormSpec
 from squid_ui_widgets._actions import MachineKeySegment, WindowSelection
 from squid_ui_widgets._option_window import OptionWindow
@@ -195,7 +195,7 @@ class CollectionEditor:
             if not key or key in {entry.key for entry in state.entries}:
                 return state
             entry = CollectionEntry(key, tuple(copied.items()))
-            return CollectionState((*state.entries, entry), key, state.page)
+            return CollectionState((*state.entries, entry), key, len(state.entries) // self.window_size)
         selected_index = self._selected_index(state)
         if action == _Action.EDIT and submitted is not None and selected_index is not None:
             entries = list(state.entries)
@@ -240,12 +240,18 @@ class CollectionEditor:
         """Render the visible window and record actions."""
         window = self._window(state)
         selected_index = self._selected_index(state)
+        visible = (state.selected,) if state.selected is not None and state.selected in window.keys else ()
+        off_page = (
+            paragraph(self.label(self._mapping(state.entries[selected_index])))
+            if selected_index is not None and not visible
+            else None
+        )
         picker = (
             controls.choices(
                 window.choices,
                 window.selection_action(MachineKeySegment("entries")),
                 key=f"{self.key}.select",
-                selected=(state.selected,) if state.selected is not None else (),
+                selected=visible,
                 minimum=0,
                 maximum=1,
                 placeholder=self.title,
@@ -260,30 +266,36 @@ class CollectionEditor:
             if add_form is not None
             else controls.action(controls.chrome.add, _Action.ADD.value, key=f"{self.key}.add", available=False)
         )
-        edit = (
+        edit = bool(state.entries) and (
             controls.form(edit_form, _Action.EDIT.value, key=f"{self.key}.edit", label=controls.chrome.edit)
             if edit_form is not None
             else controls.action(controls.chrome.edit, _Action.EDIT.value, key=f"{self.key}.edit", available=False)
         )
-        entry_actions = build_actions(
-            controls.action(
+        reorder = self.reorder and len(state.entries) > 1
+        actions = build_actions(
+            add,
+            edit,
+            bool(state.entries)
+            and controls.action(
                 controls.chrome.remove,
                 _Action.REMOVE.value,
                 key=f"{self.key}.remove",
                 tone=Tone.DANGER,
                 available=selected_index is not None and len(state.entries) > self.minimum,
             ),
-            controls.action(
+            reorder
+            and controls.action(
                 controls.chrome.move_up,
                 _Action.UP.value,
                 key=f"{self.key}.up",
-                available=self.reorder and selected_index is not None and selected_index > 0,
+                available=selected_index is not None and selected_index > 0,
             ),
-            controls.action(
+            reorder
+            and controls.action(
                 controls.chrome.move_down,
                 _Action.DOWN.value,
                 key=f"{self.key}.down",
-                available=(self.reorder and selected_index is not None and selected_index < len(state.entries) - 1),
+                available=selected_index is not None and selected_index < len(state.entries) - 1,
             ),
             key=f"{self.key}.entry-actions",
             overflow=ControlOverflow.WRAP,
@@ -292,8 +304,7 @@ class CollectionEditor:
             heading(self.title),
             *(status(message, tone=Tone.DANGER) for message in self.errors(state, chrome=controls.chrome)),
             picker,
-            build_actions(edit, key=f"{self.key}.edit-action", overflow=ControlOverflow.WRAP),
-            entry_actions,
-            build_actions(add, key=f"{self.key}.add-action", overflow=ControlOverflow.WRAP),
             *window.navigation(controls, self.key, previous=_Action.PREVIOUS.value, next=_Action.NEXT.value),
+            off_page,
+            actions,
         )

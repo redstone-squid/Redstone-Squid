@@ -137,8 +137,9 @@ class EditorSection(Generic[StateT, ValueT, RenderTargetT, ContextT]):
             for field in spec.items:
                 if not isinstance(field, FormField):
                     continue
-                formatted = field.format(value.get(field.key))
-                parts.append(f"{display_text(field.label)}: {_formatted(formatted)}")
+                answer = value.get(field.key)
+                formatted = _formatted(field.format(answer)) if answer is not None else "—"
+                parts.append(f"{display_text(field.label)}: {formatted}")
             return " · ".join(parts)
 
         return EditorSection[tuple[tuple[str, object], ...], FormValues, RenderTarget](
