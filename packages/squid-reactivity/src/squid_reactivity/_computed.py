@@ -9,7 +9,7 @@ from typing import Any, overload, override
 from squid_reactivity._access import _CURRENT_TRANSACTION, _READ_CONSISTENCY, ReactiveStateOwner, _active
 from squid_reactivity._errors import AtomicResourcePending
 from squid_reactivity._runtime import _runtime
-from squid_reactivity._tracking import FRAME, Dependencies, _equal, _ReactiveSource, _recording, read_only
+from squid_reactivity._tracking import FRAME, Dependencies, _equal, _LoadInputs, _ReactiveSource, _recording, read_only
 from squid_reactivity.resources import Failed, _AtomicResourceDescriptor
 
 
@@ -53,7 +53,9 @@ class _ComputedNode(_ReactiveSource):
     def read(self) -> Any:
         cache = self._validated_cache()
         collector = FRAME.get().collector
-        if collector is not None:
+        if isinstance(collector, _LoadInputs):
+            collector.record(_ComputedInput(self, cache.value, cache.version), cache.version)
+        elif collector is not None:
             collector.record(self, cache.version)
         return cache.value
 
@@ -132,6 +134,36 @@ class _ComputedNode(_ReactiveSource):
             self._version += 1
             cache.version = self._version
         return cache
+
+
+@dataclass(frozen=True, slots=True)
+class _ComputedInput(_ReactiveSource):
+    """A load can outlive a computed cache. Compare values across read views."""
+
+    node: _ComputedNode
+    value: Any = field(compare=False)
+    version: int = field(compare=False)
+
+    @property
+    @override
+    def address(self) -> None:
+        return None
+
+    @override
+    def dependencies(self) -> Iterable[_ReactiveSource]:
+        return self.node.dependencies()
+
+    @override
+    def validated_version(self) -> int:
+        version = self.node.validated_version()
+        if version > 0 and version != self.version and _equal(self.value, self.node.current_cache().value):
+            return self.version
+        return version
+
+    @override
+    def baseline(self) -> tuple[_ReactiveSource, int]:
+        version = self.node.validated_version()
+        return _ComputedInput(self.node, self.node.current_cache().value, version), version
 
 
 class _Computed:

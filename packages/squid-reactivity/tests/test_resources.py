@@ -3,7 +3,7 @@ import asyncio
 import anyio
 import pytest
 
-from squid_reactivity import Reactive, observe_reads, state, transaction
+from squid_reactivity import Reactive, computed, observe_reads, state, transaction
 from squid_reactivity.diagnostics import EventLedger, ResourceEventSnapshot, observe_events
 from squid_reactivity.resources import (
     AtomicResourcePending,
@@ -443,3 +443,25 @@ async def test_loader_self_read_is_only_tracked_by_nested_observers() -> None:
     model = Model()
     assert await model.value.resolve() == Ready(42)
     assert model.value.status == Ready(42)
+
+
+async def test_resource_reuses_equal_computed_values_across_read_views() -> None:
+    class Parity(Reactive):
+        count = state(1)
+
+        @computed
+        def odd(self) -> bool:
+            return self.count % 2 == 1
+
+        @resource
+        async def label(self) -> str:
+            return "odd" if self.odd else "even"
+
+    model = Parity()
+    assert await model.label == "odd"
+    with transaction():
+        assert model.label.status == Ready("odd")
+    model.count = 3
+    assert model.label.status == Ready("odd")
+    model.count = 4
+    assert model.label.pending

@@ -148,6 +148,10 @@ class _ReactiveSource(Protocol):
 
     def dependencies(self) -> Iterable[_ReactiveSource]: ...
 
+    def baseline(self) -> tuple[_ReactiveSource, int]:
+        """Capture a dependency for an authoritative replacement."""
+        return self, self.validated_version()
+
     def validated_version(self) -> int:
         """Validate dependencies synchronously and return the resulting version.
 
@@ -193,7 +197,7 @@ class Dependencies:
 
     def rebased(self) -> Dependencies:
         """Take a fresh baseline for the same inputs without changing this capture."""
-        return Dependencies({source: source.validated_version() for source in tuple(self.sources)})
+        return Dependencies(dict(source.baseline() for source in tuple(self.sources)))
 
     def addresses(self) -> tuple[DependencyAddress, ...]:
         """Every addressed cell this run reached, deduplicated, in read order.
