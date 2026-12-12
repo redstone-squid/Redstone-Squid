@@ -24,6 +24,7 @@ from pydantic import ValidationError as SchemaValidationError
 from whenever import Instant
 
 from squid.core.builds.domain.models import PublicBuildStatus
+from squid.core.builds.domain.opening_filter import ANY_DOOR_OPENING, DoorOpeningFilter
 from squid.core.builds.domain.titles import format_build_category
 from squid.core.builds.models import Build
 from squid.core.catalogue.domain.titles import CatalogueName, FormattedTitle, StoredTitleTerm
@@ -379,9 +380,12 @@ class RecordSubscriptionFilter:
     door_sizes: frozenset[str] = frozenset()
     tags: tuple[TagPredicate, ...] = ()
     tag_match: MatchMode = MatchMode.ALL
+    opening: DoorOpeningFilter = ANY_DOOR_OPENING
 
     def __post_init__(self) -> None:
-        if not any((self.build_kinds, self.criteria, self.version_scopes, self.door_sizes, self.tags)):
+        if self.opening.is_any and not any(
+            (self.build_kinds, self.criteria, self.version_scopes, self.door_sizes, self.tags)
+        ):
             raise ValidationError(
                 tr(t"notifications-record-filter-predicate-limit = a record filter must contain at least one predicate")
             )
@@ -402,7 +406,7 @@ class RecordSubscriptionFilter:
         object.__setattr__(
             self, "version_scopes", frozenset(str(int(key)) if key.isdecimal() else key for key in self.version_scopes)
         )
-        if self.door_sizes and self.build_kinds - {"door"}:
+        if (self.door_sizes or not self.opening.is_any) and self.build_kinds - {"door"}:
             raise ValidationError(
                 tr(t"notifications-record-filter-door-sizes = door sizes can only be combined with doors")
             )
@@ -430,6 +434,8 @@ class RecordSubscriptionFilter:
         ]
         if self.door_sizes:
             groups.append(Text.join(", ", sorted(self.door_sizes)))
+        if not self.opening.is_any:
+            groups.append(Text(self.opening.expression))
         groups.extend(
             Text.join(" / ", [predicate.summary(tag_names.get(predicate.tag_id)) for predicate in group])
             for group in self.tag_match.groups(self.tags)
@@ -449,6 +455,8 @@ class RecordSubscriptionFilter:
             value["tag_match"] = self.tag_match.value
         if self.door_sizes:
             value["door_sizes"] = [*sorted(self.door_sizes)]
+        if not self.opening.is_any:
+            value["opening"] = self.opening.expression
         return value
 
     @classmethod
@@ -484,6 +492,7 @@ class RecordSubscriptionFilter:
                 build_kinds=_string_set(value.get("build_kinds", []), "build_kinds"),
                 criteria=_string_set(value.get("base_titles", []), "criteria"),
                 version_scopes=_string_set(value.get("version_scopes", []), "version_scopes"),
+                opening=DoorOpeningFilter.parse(str(value.get("opening", ""))),
                 door_sizes=_string_set(value.get("door_sizes", []), "door_sizes"),
                 tags=tuple(tags),
                 tag_match=MatchMode(value.get("tag_match", "all")),

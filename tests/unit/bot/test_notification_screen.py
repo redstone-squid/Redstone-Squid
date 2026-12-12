@@ -208,7 +208,8 @@ async def test_following_a_record_filter_uses_typed_tag_input() -> None:
             "follow-filter",
             {
                 "build_kind": "door",
-                "criterion": None,
+                "criterion": "fastest",
+                "opening": "wide",
                 "version_scope": "up_to_date",
                 "tag_value": "compact",
             },
@@ -220,6 +221,8 @@ async def test_following_a_record_filter_uses_typed_tag_input() -> None:
     assert call.record_filter is not None
     record_filter = call.record_filter
     assert record_filter.build_kinds == frozenset({"door"})
+    assert record_filter.criteria == {"fastest"}
+    assert record_filter.opening.expression == "wide"
     assert record_filter.version_scopes == frozenset({"up_to_date"})
     assert record_filter.tags[0].tag_id == 4
     assert record_filter.tags[0].value == "compact"

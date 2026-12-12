@@ -16,6 +16,7 @@ from squid.bot.notification_text import notification_details, notification_summa
 from squid.bot.submission.ui.drafts import DraftEditorScreen
 from squid.bot.ui import CHROME, tr
 from squid.core.actors import Actor
+from squid.core.builds.domain.opening_filter import DoorOpeningFilter
 from squid.core.edits.domain import EditValues, Revision
 from squid.core.notifications.application import FollowedSubject, InboxEntry
 from squid.core.notifications.domain import (
@@ -359,16 +360,18 @@ class NotificationSubscriptions(sl.Component[ComponentsV2Target, sd.Request[Any,
 
     async def _follow_filter(self, event: sd.SubmitEvent[RedstoneSquid], *, tag: Suggestion | None = None) -> None:
         build_kind = self._optional_text(event.values.get("build_kind"))
-        criterion = self._optional_text(event.values.get("base_title"))
+        criterion = self._optional_text(event.values.get("criterion"))
         version_scope = self._optional_text(event.values.get("version_scope"))
         tag_id = None if tag is None else int(tag.value)
         tag_value = cast(str | float | bool | None, event.values.get("tag_value"))
         if isinstance(tag_value, str):
             tag_value = tag_value.strip() or None
-        if not any((build_kind, criterion, version_scope, tag_id is not None)):
+        opening = DoorOpeningFilter.parse(self._optional_text(event.values.get("opening")) or "")
+        if opening.is_any and not any((build_kind, criterion, version_scope, tag_id is not None)):
             await event.notice(tr(t"notifications-record-filter-required = Choose at least one record filter."))
             return
         record_filter = RecordSubscriptionFilter(
+            opening=opening,
             build_kinds=frozenset({build_kind}) if build_kind else frozenset(),
             criteria=frozenset({criterion}) if criterion else frozenset(),
             version_scopes=frozenset({version_scope}) if version_scope else frozenset(),
@@ -439,6 +442,13 @@ class NotificationSubscriptions(sl.Component[ComponentsV2Target, sd.Request[Any,
                         sl.forms.ChoiceOption(item.value, item.value.replace("_", " ").title(), item.value)
                         for item in RecordVersionShortcut
                     ),
+                ),
+                sl.forms.TextField(
+                    key="opening",
+                    label=tr(t"notifications-opening = Door opening"),
+                    description=tr(t"notifications-opening-examples = Try 3x3, 3-5x3 or square."),
+                    required=False,
+                    maximum=128,
                 ),
                 *value_fields,
             ),

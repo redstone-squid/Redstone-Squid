@@ -1300,6 +1300,12 @@ def _filter_matches(
         return False
     if record_filter.door_sizes and gain.door_size not in record_filter.door_sizes:
         return False
+    if not record_filter.opening.is_any:
+        if gain.door_size is None or gain.build_kind != "door":
+            return False
+        width, height, *depth = map(int, gain.door_size.split("x"))
+        if not record_filter.opening.contains((width, height, depth[0] if depth else 1)):
+            return False
     return all(
         any(
             predicate.tag_id in tags

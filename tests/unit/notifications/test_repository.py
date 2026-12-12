@@ -7,6 +7,7 @@ from typing import cast
 from sqlalchemy import CheckConstraint
 from sqlalchemy.dialects.postgresql import dialect
 
+from squid.core.builds.domain.opening_filter import DoorOpeningFilter
 from squid.core.filters import MatchMode
 from squid.core.notifications.domain import NotificationKind, RecordSubscriptionFilter, SubscriptionKind, TagPredicate
 from squid.core.notifications.infrastructure.repository import _exact_value, _filter_matches, _RecordGain
@@ -34,6 +35,14 @@ def test_door_size_filters_match_only_records_of_that_opening() -> None:
     assert _filter_matches(three, gain("3x3"), {})
     assert not _filter_matches(three, gain("3x3x2"), {})
     assert not _filter_matches(three, gain(None, "extender"), {})
+
+    squares = RecordSubscriptionFilter(opening=DoorOpeningFilter.parse("3-5x3+, square"))
+    assert RecordSubscriptionFilter.from_dict(squares.as_dict()) == squares
+    assert squares.summary({}).resolve() == "3-5x3+, square"
+    assert _filter_matches(squares, gain("4x4x2"), {})
+    assert not _filter_matches(squares, gain("4x3"), {})
+    assert not _filter_matches(squares, gain("6x6"), {})
+    assert not _filter_matches(squares, gain(None, "extender"), {})
 
 
 def test_any_tag_filter_round_trips_and_accepts_one_matching_predicate() -> None:
