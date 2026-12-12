@@ -39,8 +39,8 @@ export type DraftSnapshot = {
 
 /** The two calls the queue makes. Both throw `ApiError`. */
 export type DraftTransport = {
-  change(body: DraftChangeRequest): Promise<StoredDraftResponse>;
-  load(): Promise<StoredDraftResponse>;
+  change(draftId: string, body: DraftChangeRequest): Promise<StoredDraftResponse>;
+  load(draftId: string): Promise<StoredDraftResponse>;
 };
 
 export type DraftSyncOptions = {
@@ -195,7 +195,7 @@ export class DraftSync {
       this.#sending = true;
       this.#changed();
       try {
-        this.#accept(await this.#options.transport.change(this.#inFlight));
+        this.#accept(await this.#options.transport.change(this.#id, this.#inFlight));
       } catch (caught) {
         await this.#recover(ApiError.from(caught));
       } finally {
@@ -238,7 +238,7 @@ export class DraftSync {
     let error = failure;
     if (error.conflict) {
       try {
-        this.#rebase(await this.#options.transport.load());
+        this.#rebase(await this.#options.transport.load(this.#id));
         return;
       } catch (caught) {
         error = ApiError.from(caught);
@@ -327,16 +327,22 @@ export class DraftSync {
 }
 
 /** The real calls for one draft, sent with the write headers `BrowserApi` adds. */
-export function draftTransport(api: BrowserApi, draftId: string): DraftTransport {
-  const path = { draft_id: draftId };
+export function draftTransport(api: BrowserApi): DraftTransport {
   return {
-    change: async (body) =>
+    change: async (draftId, body) =>
       (
         await api.mutate(
-          (headers) => submissionDraftChange({ client: api.client, path, body, headers }),
+          (headers) =>
+            submissionDraftChange({
+              client: api.client,
+              path: { draft_id: draftId },
+              body,
+              headers,
+            }),
           { idempotencyKey: body.idempotency_key },
         )
       ).data.draft,
-    load: async () => unwrap(await submissionDraftGet({ client: api.client, path })),
+    load: async (draftId) =>
+      unwrap(await submissionDraftGet({ client: api.client, path: { draft_id: draftId } })),
   };
 }

@@ -62,8 +62,14 @@ function fakeServer(initial: StoredDraftResponse) {
   }
 
   const transport: DraftTransport = {
-    change: (body) => Promise.resolve(body).then(apply),
-    load: () => Promise.resolve(stored),
+    change: (draftId, body) => {
+      expect(draftId).toBe(stored.id);
+      return Promise.resolve(body).then(apply);
+    },
+    load: (draftId) => {
+      expect(draftId).toBe(stored.id);
+      return Promise.resolve(stored);
+    },
   };
   return {
     transport,
@@ -304,7 +310,7 @@ describe("draft transport", () => {
       }),
     );
     try {
-      const saved = await draftTransport(new BrowserApi(API), "d1").change({
+      const saved = await draftTransport(new BrowserApi(API)).change("d1", {
         base_revision: 1,
         client_instance_id: "tab",
         idempotency_key: "batch-1",

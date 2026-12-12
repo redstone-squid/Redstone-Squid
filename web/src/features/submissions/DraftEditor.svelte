@@ -131,7 +131,7 @@
   const form = new DraftForm(manifest, draft, options);
   const api = new BrowserApi(baseUrl);
   const sync = new DraftSync(draft, {
-    transport: draftTransport(api, draft.id),
+    transport: draftTransport(api),
     onChange: (next) => (snapshot = next),
     storage: typeof sessionStorage === "undefined" ? null : sessionStorage,
   });
