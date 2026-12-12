@@ -43,7 +43,14 @@ from squid_ui.planning.caches import ExactPlanCache, PartitionHintCache
 from squid_ui.planning.planner import plan_request
 from squid_ui.planning.request import PlanRequest
 from squid_ui.planning.result import PlanResult
-from squid_ui.presentation_state import ActivePagers, RegionLayoutState, RegionLayoutUpdate, RetainedCompositionUpdate
+from squid_ui.presentation_state import (
+    ActivePagers,
+    RegionAllocation,
+    RegionLayoutState,
+    RegionLayoutUpdate,
+    RetainedCompositionUpdate,
+    SessionUpdate,
+)
 from squid_ui.target_types import RenderTarget, Structure
 
 # Planning failures that a smaller document could avoid. An overflow can also come from
@@ -70,7 +77,7 @@ class MessageSpread[BodyT: scene.Body = Any]:
 
     messages: tuple[PlanResult[BodyT], ...]
     anchors: tuple[str | None, ...] = ()
-    session_updates: tuple[Any, ...] = ()
+    session_updates: tuple[SessionUpdate, ...] = ()
 
 
 def _anchor(node: object) -> str | None:
@@ -328,22 +335,21 @@ class _MessageSpreadSearch[BodyT: scene.Body, RenderTargetT, AdapterT]:
 
     def spread(self, cuts: Sequence[int]) -> MessageSpread[BodyT]:
         bounds = (0, *cuts, self.count)
-        results = [self.segment(start, end) for start, end in pairwise(bounds)]
-        messages = tuple(result for result in results if result is not None)
-        assert len(messages) == len(results)
+        messages: list[PlanResult[BodyT]] = []
         # These three writes describe the whole display. Applied per message, each would
         # undo the previous message's: the active pagers of one message would forget the
         # cursors of the others.
-        pagers: frozenset[str] = frozenset()
+        pagers: set[str] = set()
         fingerprints: list[str] = []
-        allocations: list[Any] = []
-        own: list[tuple[Any, ...]] = []
-        for message in messages:
-            kept: list[Any] = []
+        allocations: list[RegionAllocation] = []
+        for start, end in pairwise(bounds):
+            message = self.segment(start, end)
+            assert message is not None
+            kept: list[SessionUpdate] = []
             for update in message.session_updates:
                 match update:
                     case ActivePagers(keys=keys):
-                        pagers |= keys
+                        pagers.update(keys)
                     case RegionLayoutUpdate(state=state):
                         fingerprints.append(state.fingerprint)
                         allocations.extend(state.allocations)
@@ -351,15 +357,15 @@ class _MessageSpreadSearch[BodyT: scene.Body, RenderTargetT, AdapterT]:
                         pass
                     case _:
                         kept.append(update)
-            own.append(tuple(kept))
-        shared: list[Any] = [ActivePagers(pagers)]
+            messages.append(replace(message, session_updates=tuple(kept)))
+        shared: list[SessionUpdate] = [ActivePagers(frozenset(pagers))]
         if fingerprints:
             shared.append(RegionLayoutUpdate(RegionLayoutState("+".join(fingerprints), tuple(allocations))))
         # One session retains one allocation for page turns, and it would match only one
         # of these messages. Retain none, so each message is searched again on a turn.
         shared.append(RetainedCompositionUpdate(None))
         return MessageSpread(
-            tuple(replace(message, session_updates=updates) for message, updates in zip(messages, own, strict=True)),
+            tuple(messages),
             tuple(self.anchor(cut) for cut in cuts),
             tuple(shared),
         )
