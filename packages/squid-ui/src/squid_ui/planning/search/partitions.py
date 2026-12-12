@@ -196,12 +196,17 @@ class PartitionExplorer[RenderTargetT, PayloadT]:
         remaining suffix. Packing backwards instead gives the earliest cuts.
         Certification must still check the other costs and goals.
         """
-        if not task.probe or len(task.regions) != 1 or len(task.cuts[0]) != 1 or self.fixed_cuts:
+        if not task.probe or len(task.regions) != 1 or self.fixed_cuts:
             return None
         (node,) = task.regions
         contract = node.candidate.offer.region
         assert contract is not None
         self.context.work.consume(len(node.legal_ends))
+        # A hint or a refinement can carry discretionary cuts. Only pack
+        # from the original mandatory boundaries, one group at a time.
+        required = set(task.cuts[0][:-1])
+        if required and not required.issubset(contract.required_ends):
+            return None
         weights = contract.weights
         prefix = weights.prefix if weights is not None else range(len(node.units) + 1)
         capacity = oversized.capacity - (weights.overhead if weights is not None else 0)
@@ -215,7 +220,7 @@ class PartitionExplorer[RenderTargetT, PayloadT]:
         for start, end in pairwise(boundaries):
             if abs(prefix[end] - prefix[start]) > capacity:
                 return None
-            if abs(prefix[end] - prefix[cuts[-1]]) > capacity:
+            if start in required or abs(prefix[end] - prefix[cuts[-1]]) > capacity:
                 cuts.append(start)
         cuts.append(boundaries[-1])
         if not contract.fill_first:
