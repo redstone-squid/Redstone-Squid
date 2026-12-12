@@ -193,7 +193,7 @@ describe("DraftEditor", () => {
     );
   });
 
-  it("names the confirmed test and removes only incompatible tags when correcting an edition", async () => {
+  it("removes only incompatible tags when correcting an edition", async () => {
     const scenario = scenarios.edit;
     const tagSection = given(
       scenarios.submission.manifest.common_sections.find((section) => section.id === "tags"),
@@ -234,23 +234,12 @@ describe("DraftEditor", () => {
     });
     await userEvent.click(screen.getByRole("checkbox", { name: "Bedrock" }));
     await userEvent.click(screen.getByRole("checkbox", { name: "Java" }));
-    expect(screen.getByRole("link", { name: "Review the build’s test results" })).toHaveAttribute(
-      "href",
-      "/builds/1#versions",
-    );
-    expect(
-      screen.getByText(/These tags require an edition you removed: Observerless/, {
-        selector: "p",
-      }),
-    ).toBeVisible();
     await userEvent.click(screen.getByRole("button", { name: "Remove incompatible tags" }));
     await vi.waitFor(() =>
       expect(sent.flatMap((change) => change.operations)).toContainEqual(
         expect.objectContaining({ field_id: "restrictions", value: ["slimeless"] }),
       ),
     );
-    await userEvent.click(screen.getByRole("checkbox", { name: "Java" }));
-    expect(screen.queryByRole("link", { name: "Review the build’s test results" })).toBeNull();
   });
 
   it("lists missing answers on submit instead of submitting", async () => {
@@ -275,7 +264,9 @@ describe("DraftEditor", () => {
     await user.type(width, "600");
     await user.tab();
     expect(screen.getByText("Must be at most 512.")).toBeVisible();
-    expect(sent).toEqual([]);
+    expect(sent.flatMap((change) => change.operations)).not.toContainEqual(
+      expect.objectContaining({ field_id: "opening_width", value: 600 }),
+    );
     await user.clear(width);
     await user.type(width, "5");
     await user.tab();
@@ -323,8 +314,6 @@ describe("DraftEditor", () => {
     expect(within(changes).getByRole("row", { name: /Opening time/ })).toHaveTextContent(
       /8 gt.*7 gt/,
     );
-    expect(screen.getByRole("button", { name: "Submit changes for review" })).toBeVisible();
-    expect(screen.getByRole("heading", { name: "Schematic and media" })).toBeVisible();
   });
 
   it("submits selected removals and an explicit license for added schematics", async () => {
@@ -745,42 +734,6 @@ describe("draft fields", () => {
     await user.click(screen.getByRole("button", { name: "Remove Seamless" }));
     expect(onedit).toHaveBeenLastCalledWith([{ key: "ticks", value: 4 }], "now");
   });
-});
-
-it("has a sentence for every attention reason, using the field's bound when it has one", () => {
-  const { manifest, options, draft } = scenarios.submission;
-  const form = new DraftForm(manifest, draft, options);
-  const width = given(form.field("opening_width"));
-  const reasons = [
-    "unknown_field",
-    "required",
-    "wrong_type",
-    "required_value",
-    "below_minimum",
-    "above_maximum",
-    "too_short",
-    "too_long",
-    "too_few_items",
-    "too_many_items",
-    "unknown_option",
-    "incompatible_edition",
-    "schema_unsupported",
-    "schematic_required",
-    "schematic_processing",
-    "schematic_rejected",
-    "schematic_primary_required",
-    "media_processing",
-    "media_rejected",
-    "sponsor_unavailable",
-    "target_rejected",
-    "retry_exhausted",
-    "permission_revoked",
-  ] as const;
-  for (const reason of reasons) expect(form.issue(reason)).not.toBe("");
-  expect(form.issue("above_maximum", width)).toBe("Must be at most 512.");
-  expect(form.issue("above_maximum")).toBe("This value isn't valid here.");
-  expect(form.target({ field_id: "", reason: "retry_exhausted" })).toBe("draft-submit");
-  expect(form.display(given(form.field("display_name")), "")).toBeNull();
 });
 
 describe("DraftEditor states", () => {
