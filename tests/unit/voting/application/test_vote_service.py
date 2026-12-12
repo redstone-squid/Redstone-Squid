@@ -1116,27 +1116,30 @@ async def test_failed_final_counts_pause_for_review_and_finalize_uses_collected_
     assert review.poll.unreadable_cards == (100,)
     manager = UserActor(account_id=7, discord_user_id=70, guild_id=10, capabilities=frozenset({"vote.poll.close_any"}))
     recount_staff = replace(manager, account_id=8, capabilities=frozenset({"vote.poll.recount"}))
-    refused = await service(actor=recount_staff).review_poll(review, "finalize", reason="Accept collected ballots")
+    refused = await service(actor=recount_staff).finalize_poll(review, reason="Accept collected ballots")
     assert refused.rejection is VoteRejection.NOT_AUTHORIZED
-    result = await service(actor=manager).review_poll(review, "finalize", reason="Card deleted", recount=recount)
+    result = await service(actor=manager).finalize_poll(review, reason="Card deleted")
     assert result.just_closed
     assert result.session
     assert result.session.status is VoteStatus.CLOSED
     assert len(set(attempts)) == 3
-    stale = await service(actor=manager).review_poll(review, "void", reason="Old preview")
+    stale = await service(actor=manager).void_poll(review, reason="Old preview")
     assert stale.rejection is VoteRejection.CLOSED
 
 
-@pytest.mark.parametrize(("action", "status"), [("reopen", VoteStatus.OPEN), ("void", VoteStatus.VOID)])
-async def test_manager_can_resolve_a_paused_poll_without_recounting(action: str, status: VoteStatus) -> None:
+@pytest.mark.parametrize("status", [VoteStatus.OPEN, VoteStatus.VOID])
+async def test_manager_can_resolve_a_paused_poll_without_recounting(status: VoteStatus) -> None:
     snapshot = poll_snapshot(status=VoteStatus.REVIEW)
     repository = FakeVoteRepository(snapshot)
     service = partial(
         VoteService, uow_factory=lambda: VoteUnitOfWork(repository, grants=vote_grants("vote.poll.close_any"))
     )
     manager = UserActor(account_id=7, guild_id=10, capabilities=frozenset({"vote.poll.close_any"}))
-    deadline = Instant.now().add(hours=1) if action == "reopen" else None
-    result = await service(actor=manager).review_poll(snapshot, action, reason="Missing vote card", deadline=deadline)
+    votes = service(actor=manager)
+    if status is VoteStatus.OPEN:
+        result = await votes.reopen_poll(snapshot, reason="Missing vote card", deadline=Instant.now().add(hours=1))
+    else:
+        result = await votes.void_poll(snapshot, reason="Missing vote card")
     assert result.session is not None
     assert result.session.status is status
 
@@ -1154,7 +1157,7 @@ async def test_retry_permission_can_read_current_cards_and_seal_a_complete_recou
         reads.append(session_id)
         return False, ()
 
-    result = await service(actor=staff).review_poll(snapshot, "retry", reason="", recount=recount)
+    result = await service(actor=staff).retry_poll_count(snapshot, recount=recount)
     assert reads == [snapshot.id]
     assert result.just_closed
 

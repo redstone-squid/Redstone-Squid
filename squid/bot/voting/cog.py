@@ -310,14 +310,17 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
                 "Supply a reason for finalize, reopen or void."
             )
         try:
-            deadline = Instant.now().add(seconds=parse_poll_duration(duration)) if action == "reopen" else None
-            result = await self.bot.application_for(actor).votes.review_poll(
-                snapshot,
-                action,
-                reason=reason,
-                deadline=deadline,
-                recount=self.reactions.count_cards,
-            )
+            votes = self.bot.application_for(actor).votes
+            match action:
+                case "retry":
+                    result = await votes.retry_poll_count(snapshot, recount=self.reactions.count_cards)
+                case "reopen":
+                    deadline = Instant.now().add(seconds=parse_poll_duration(duration))
+                    result = await votes.reopen_poll(snapshot, reason=reason, deadline=deadline)
+                case "finalize":
+                    result = await votes.finalize_poll(snapshot, reason=reason)
+                case "void":
+                    result = await votes.void_poll(snapshot, reason=reason)
         except InvalidVoteConfigurationError as error:
             return text_node(error.message)
         if result.rejection or result.session is None:

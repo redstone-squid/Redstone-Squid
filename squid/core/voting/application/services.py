@@ -4,11 +4,12 @@ import logging
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import replace
 from math import isfinite
+from typing import Literal
 
 import anyio
 from whenever import Instant
 
-from squid.core.actors import Actor, UserActor
+from squid.core.actors import Actor, UserActor, WorkerActor
 from squid.core.errors import AuthorizationError
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector
 from squid.core.permissions.application import PermissionService
@@ -502,16 +503,16 @@ class VoteService:
             return CastVoteResult(None, VoteRejection.NOT_FOUND)
         if not snapshot.is_open:
             return CastVoteResult(snapshot, VoteRejection.CLOSED)
-        return await self._count_and_close(snapshot, recount, actor_id=actor.account_id)
+        return await self._count_and_close(snapshot, recount)
 
     async def _poll_authority(
         self,
         uow: VoteUnitOfWork,
         snapshot: VoteSessionSnapshot,
-        actor: Actor,
         *,
-        review_action: str | None = None,
+        operation: Literal["close", "recount", "resolve"],
     ) -> VoteRejection | None:
+        actor = self._actor
         current = await uow.votes.get(snapshot.id)
         if (
             current is None
@@ -524,7 +525,7 @@ class VoteService:
         if not isinstance(actor, UserActor):
             return VoteRejection.NOT_AUTHORIZED
         actor = replace(actor, capabilities=permissions.allowed_nodes)
-        if review_action is None:
+        if operation == "close":
             if (
                 actor.account_id == current.author_account_id
                 and actor.credential_scopes is not None
@@ -535,13 +536,12 @@ class VoteService:
             return current.can_close(actor)
         return (
             None
-            if current.can_review_poll(actor, recount_only=review_action == "retry")
+            if current.can_review_poll(actor, recount_only=operation == "recount")
             else VoteRejection.NOT_AUTHORIZED
         )
 
-    async def _count_and_close(
-        self, snapshot: VoteSessionSnapshot, recount: FinalRecount | None, *, actor_id: int | None = None
-    ) -> CastVoteResult:
+    async def _count_and_close(self, snapshot: VoteSessionSnapshot, recount: FinalRecount | None) -> CastVoteResult:
+        actor_id = None if isinstance(self._actor, WorkerActor) else self._actor.require_account_id()
         # A worker can reclaim an interrupted count after the lease. The revision fences
         # every ballot write and the final transition against a superseded attempt.
         async with self._uow_factory() as uow:
@@ -549,8 +549,7 @@ class VoteService:
                 rejection = await self._poll_authority(
                     uow,
                     snapshot,
-                    self._actor,
-                    review_action="retry" if snapshot.status is VoteStatus.REVIEW else None,
+                    operation="recount" if snapshot.status is VoteStatus.REVIEW else "close",
                 )
                 if rejection is not None:
                     return CastVoteResult(snapshot, rejection)
@@ -607,31 +606,45 @@ class VoteService:
             await self._permissions.require(self._actor, *_POLL_STAFF_NODES, mode="any", uow=uow)
             return await uow.votes.pending_reviews(guild_id)
 
-    async def review_poll(
+    async def retry_poll_count(self, snapshot: VoteSessionSnapshot, *, recount: FinalRecount) -> CastVoteResult:
+        """Read the cards again for the exact revision the reviewer inspected."""
+        self._actor.require_user()
+        if snapshot.poll is None or snapshot.status is not VoteStatus.REVIEW:
+            return CastVoteResult(snapshot, VoteRejection.CLOSED)
+        return await self._count_and_close(snapshot, recount)
+
+    async def finalize_poll(self, snapshot: VoteSessionSnapshot, *, reason: str) -> CastVoteResult:
+        """Seal the reviewed poll using the ballots already collected."""
+        return await self._resolve_poll_review(snapshot, VoteStatus.CLOSED, reason=reason)
+
+    async def void_poll(self, snapshot: VoteSessionSnapshot, *, reason: str) -> CastVoteResult:
+        """Discard the reviewed poll's result."""
+        return await self._resolve_poll_review(snapshot, VoteStatus.VOID, reason=reason)
+
+    async def reopen_poll(self, snapshot: VoteSessionSnapshot, *, reason: str, deadline: Instant) -> CastVoteResult:
+        """Resume voting on the reviewed poll until the new deadline."""
+        return await self._resolve_poll_review(snapshot, VoteStatus.OPEN, reason=reason, deadline=deadline)
+
+    async def _resolve_poll_review(
         self,
         snapshot: VoteSessionSnapshot,
-        action: str,
+        status: VoteStatus,
         *,
         reason: str,
         deadline: Instant | None = None,
-        recount: FinalRecount | None = None,
     ) -> CastVoteResult:
-        """Apply a staff decision to the exact review revision the actor inspected."""
         actor = self._actor.require_user()
         if snapshot.poll is None or snapshot.status is not VoteStatus.REVIEW:
             return CastVoteResult(snapshot, VoteRejection.CLOSED)
         account = actor.require_account_id()
-        if action == "retry":
-            return await self._count_and_close(snapshot, recount, actor_id=account)
         if not reason.strip():
             msg = "Give a reason for this review decision."
             raise InvalidVoteConfigurationError(msg)
-        status = {"finalize": VoteStatus.CLOSED, "reopen": VoteStatus.OPEN, "void": VoteStatus.VOID}[action]
         if status is VoteStatus.OPEN and (deadline is None or deadline <= Instant.now()):
             msg = "Choose a future voting deadline."
             raise InvalidVoteConfigurationError(msg)
         async with self._uow_factory() as uow:
-            rejection = await self._poll_authority(uow, snapshot, actor, review_action=action)
+            rejection = await self._poll_authority(uow, snapshot, operation="resolve")
             if rejection is not None:
                 return CastVoteResult(snapshot, rejection)
             updated = await uow.votes.transition_poll(
