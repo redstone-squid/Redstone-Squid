@@ -221,6 +221,15 @@ class Resource[ValueT](AsyncBinding[ResourceStatus[ValueT]], _ReactiveSource, Su
         return self._status
 
     @property
+    def latest_ready(self) -> Ready[ValueT] | None:
+        """Return the last successful result, including during a refresh or after failure.
+
+        A successful empty result is still Ready(None). Like status, this read
+        raises on a pending atomic resource with no previous result.
+        """
+        return _previous(self.status)
+
+    @property
     def value(self) -> ValueT:
         """Return a ready value or raise ResourceNotReadyError.
 

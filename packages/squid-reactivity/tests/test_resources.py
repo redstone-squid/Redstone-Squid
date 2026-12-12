@@ -5,7 +5,7 @@ import pytest
 
 from squid_reactivity import Reactive, observe_reads, state, transaction
 from squid_reactivity.diagnostics import EventLedger, ResourceEventSnapshot, observe_events
-from squid_reactivity.resources import Pending, Ready, Resource, abandon_superseded_loads, resource
+from squid_reactivity.resources import Failed, Pending, Ready, Resource, abandon_superseded_loads, resource
 from squid_reactivity.subscriptions import Subscriptions
 from squid_reactivity.topics import LocalTopicBus, watch
 from squid_reactivity.transactions import TransactionContext
@@ -34,6 +34,27 @@ async def test_resource_tracks_state_and_repends_after_a_source_moves() -> None:
 
     assert source.value.status == Pending(Ready("FIRST"))
     assert await source.value.reload() == Ready("SECOND")
+
+
+async def test_latest_ready_distinguishes_empty_results_from_missing_results() -> None:
+    async def unavailable() -> str | None:
+        raise OSError("offline")
+
+    resource = Resource(Source(), unavailable, name="optional")
+    assert resource.latest_ready is None
+    assert isinstance(await resource.resolve(), Failed)
+    assert resource.latest_ready is None
+
+    resource.replace(None)
+    resource.invalidate()
+    assert resource.latest_ready == Ready(None)
+    assert isinstance(await resource.resolve(), Failed)
+    assert resource.latest_ready == Ready(None)
+    with pytest.raises(ValueError, match="rollback"), transaction():
+        resource.replace("staged")
+        assert resource.latest_ready == Ready("staged")
+        raise ValueError("rollback")
+    assert resource.latest_ready == Ready(None)
 
 
 async def test_publish_during_load_repends_the_result() -> None:
