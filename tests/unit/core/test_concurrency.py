@@ -265,3 +265,28 @@ async def test_returned_exception_is_data_in_both_settled_helpers() -> None:
 
     assert await settle_all([operation]) == [TaskSuccess(value)]
     assert await run_all_settled([operation]) == [value]
+
+
+@pytest.mark.parametrize("settled", [False, True])
+async def test_independently_cancelled_operation_stops_siblings(settled: bool) -> None:
+    started = anyio.Event()
+    stopped = anyio.Event()
+    cancellation = anyio.get_cancelled_exc_class()()
+
+    async def cancelled() -> None:
+        await started.wait()
+        raise cancellation
+
+    async def sibling() -> None:
+        try:
+            started.set()
+            await anyio.sleep_forever()
+        finally:
+            stopped.set()
+
+    run_batch = settle_all if settled else run_all
+    with anyio.fail_after(2), pytest.raises(anyio.get_cancelled_exc_class()) as caught:
+        await run_batch([cancelled, sibling])
+
+    assert caught.value is cancellation
+    assert stopped.is_set()

@@ -78,13 +78,25 @@ async def run_all[T](operations: Iterable[Callable[[], Awaitable[T]]], *, limit:
     results: dict[int, T] = {}
     limiter = _limiter(limit)
 
+    cancellations: list[BaseException] = []
+
     async def run(index: int, factory: Callable[[], Awaitable[T]]) -> None:
-        async with limiter:
-            results[index] = await factory()
+        try:
+            async with limiter:
+                results[index] = await factory()
+        except anyio.get_cancelled_exc_class() as error:
+            # A child can await an independently cancelled operation. AnyIO treats
+            # that as a normal exit, leaving siblings running and a missing result.
+            if not tasks.cancel_scope.cancel_called:
+                cancellations.append(error)
+                tasks.cancel_scope.cancel()
+            raise
 
     async with task_group() as tasks:
         for index, factory in enumerate(factories):
             tasks.start_soon(run, index, factory)
+    if cancellations:
+        raise cancellations[0]
     return [results[index] for index in range(len(factories))]
 
 
@@ -129,23 +141,17 @@ async def settle_all[T](
     in one Discord channel need not prevent updates to other channels. Cancellation
     and other BaseException subclasses still propagate and stop the batch.
     """
-    factories = list(operations)
-    if not factories:
-        return []
-    results: dict[int, TaskSuccess[T] | TaskFailure] = {}
-    limiter = _limiter(limit)
 
-    async def run(index: int, factory: Callable[[], Awaitable[T]]) -> None:
-        async with limiter:
+    def capture(factory: Callable[[], Awaitable[T]]) -> Callable[[], Awaitable[TaskSuccess[T] | TaskFailure]]:
+        async def run() -> TaskSuccess[T] | TaskFailure:
             try:
-                results[index] = TaskSuccess(await factory())
+                return TaskSuccess(await factory())
             except Exception as error:
-                results[index] = TaskFailure(error)
+                return TaskFailure(error)
 
-    async with task_group() as tasks:
-        for index, factory in enumerate(factories):
-            tasks.start_soon(run, index, factory)
-    return [results[index] for index in range(len(factories))]
+        return run
+
+    return await run_all((capture(factory) for factory in operations), limit=limit)
 
 
 async def run_all_awaitables[T](awaitables: Iterable[Awaitable[T]]) -> list[T]:
