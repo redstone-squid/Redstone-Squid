@@ -13,7 +13,7 @@ import asyncio
 import time
 import uuid
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from enum import Enum
 from typing import Any, Protocol, Self, overload
@@ -121,6 +121,16 @@ class UndoPlan:
     def from_commit(cls, commit: TransactionCommit) -> UndoPlan:
         patches: CellPatchSet = commit.patches
         return cls(patches.inverse(), commit.participant_changes)
+
+    def rebase(self, restored: dict[tuple[str, int], int]) -> UndoPlan:
+        """Follow a version restored by this history to its new physical version."""
+        cells = tuple(
+            replace(patch, expected_version=version)
+            if (version := restored.get((patch.target.identity, patch.expected_version))) is not None
+            else patch
+            for patch in self.cells
+        )
+        return replace(self, cells=cells)
 
 
 @dataclass(slots=True)
@@ -485,6 +495,7 @@ class History:
                 def committed(commit: TransactionCommit) -> None:
                     assert entry is not None
                     self._release_entry(entry)
+                    self._rebase_retained(reversal.undo_plan, commit)
                     entry.undo_transaction_id = commit.context.transaction_id
                     entry.state = HistoryEntryState.UNDONE
                     result = HistoryResult(HistoryResultStatus.APPLIED, entry, commit.context.transaction_id)
@@ -685,6 +696,7 @@ class History:
                 def committed(commit: TransactionCommit) -> None:
                     assert entry is not None
                     self._release_entry(entry)
+                    self._rebase_retained(redo_plan, commit)
                     reversal.undo_plan = UndoPlan.from_commit(commit)
                     entry.retentions = self._retain_plan(reversal.undo_plan)
                     entry.state = HistoryEntryState.READY
@@ -713,6 +725,29 @@ class History:
             return result
         assert entry.last_result is not None
         return entry.last_result
+
+    def _rebase_retained(self, plan: UndoPlan, commit: TransactionCommit) -> None:
+        # A reversal publishes fresh versions. Only the cells written exactly once by the
+        # conditional inverse still represent the old versions it restored. A participant
+        # can stage a further write to the same cell in this transaction.
+        installed = {
+            patch.target.identity: patch.after_version
+            for patch in commit.patches
+            if patch.after_version == patch.before_version + 1 and patch.reversible
+        }
+        restored = {
+            (patch.target.identity, patch.restored_version): installed[patch.target.identity]
+            for patch in plan.cells
+            if patch.restored_version is not None and patch.target.identity in installed
+        }
+        if not restored:
+            return
+        for entry in self._undone:
+            if isinstance(entry.reversal, (StateReversal, CompensatedReversal)):
+                entry.reversal.undo_plan = entry.reversal.undo_plan.rebase(restored)
+        for entry in self._redoable:
+            if isinstance(entry.reversal, StateReversal) and entry.reversal.redo_plan is not None:
+                entry.reversal.redo_plan = entry.reversal.redo_plan.rebase(restored)
 
     def delete_conflicted(self, transaction_id: TransactionId | None = None) -> HistoryEntry | None:
         """Remove a matching conflicted entry without changing application state.

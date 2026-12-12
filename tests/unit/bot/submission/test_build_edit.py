@@ -409,6 +409,23 @@ async def test_preview_includes_staged_values_without_changing_the_stored_build(
     assert build.description == "1.20"
 
 
+async def test_overall_size_can_be_undone_and_redone_across_two_modal_edits() -> None:
+    screen = editor(_door())
+    async with stage(screen) as ui:
+        for size in ("3x4x5", "5x6x7"):
+            form = await ui.press_for_form("build_size.edit")
+            await form.submit({"capture_size": size})
+
+        await ui.press("edit-undo")
+        assert any("Build dimensions: 3 x 4 x 5" in text for text in ui.texts())
+        await ui.press("edit-undo")
+        assert ui.control("review").payload["disabled"]
+        await ui.press("edit-redo")
+        assert any("Build dimensions: 3 x 4 x 5" in text for text in ui.texts())
+        await ui.press("edit-redo")
+        assert any("Build dimensions: 5 x 6 x 7" in text for text in ui.texts())
+
+
 @pytest.mark.parametrize("description", [None, "First build"])
 async def test_review_actions_follow_undo_and_redo_while_reviewing(description: str | None) -> None:
     screen = editor(_door())

@@ -77,7 +77,7 @@ class CellPatch:
     reversible: bool = True
 
     def inverse(self) -> ConditionalCellPatch:
-        return ConditionalCellPatch(self.target, self.before, self.after_version)
+        return ConditionalCellPatch(self.target, self.before, self.after_version, restored_version=self.before_version)
 
 
 @dataclass(frozen=True, slots=True)
@@ -87,6 +87,8 @@ class ConditionalCellPatch:
     target: CellTarget
     value: SlotValue
     expected_version: int
+    restored_version: int | None = None
+    """Original version of an inverse patch's value, for histories that retain earlier edits."""
 
 
 @dataclass(frozen=True, slots=True)

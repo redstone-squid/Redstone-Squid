@@ -5,7 +5,7 @@ import json
 import uuid
 import weakref
 from datetime import UTC, datetime
-from typing import cast, override
+from typing import override
 
 import anyio
 import pytest
@@ -14,7 +14,7 @@ from squid_reactivity import EventLedger, ReactiveWriteError, observe_events, tr
 from squid_reactivity.diagnostics import OperationEventSnapshot
 from squid_reactivity.inspection import inspect_cells
 from squid_reactivity.operations import OperationContext
-from squid_reactivity.transactions import ChangeToken, TransactionContribution, enlist, readonly_transaction
+from squid_reactivity.transactions import TransactionContribution, enlist, readonly_transaction
 from squid_ui import Component, Reactive, state
 from squid_ui.authoring.semantic import Action
 from squid_ui.ext.discord.primitives import Text
@@ -295,6 +295,73 @@ async def test_mixed_inverse_is_all_or_nothing() -> None:
     assert workspace.selected == 9
 
 
+async def test_shared_targets_follow_undo_and_redo_across_unrelated_entries() -> None:
+    subject, workspace = panel()
+    with transaction() as tx:
+        subject.history.record(tx, "open page")
+        subject.page = 2
+        workspace.selected = 10
+    first = subject.history.entries[-1].original_transaction_id
+    with transaction() as tx:
+        subject.history.record(tx, "open panel")
+        subject.open = True
+    with transaction() as tx:
+        subject.history.record(tx, "switch page")
+        subject.page = 3
+        workspace.selected = 20
+
+    assert (await subject.history.undo()).applied
+    assert (subject.page, workspace.selected) == (2, 10)
+    assert (await subject.history.undo(first)).applied
+    assert (subject.page, workspace.selected) == (1, None)
+    assert subject.open
+    assert (await subject.history.redo()).applied
+    assert (subject.page, workspace.selected) == (2, 10)
+    assert (await subject.history.redo()).applied
+    assert (subject.page, workspace.selected) == (3, 20)
+
+    for _ in range(3):
+        assert (await subject.history.undo()).applied
+    assert (subject.page, workspace.selected, subject.open) == (1, None, False)
+
+
+async def test_restoring_an_external_rewrite_cannot_revalidate_an_older_edit() -> None:
+    subject, workspace = panel()
+    with transaction() as tx:
+        subject.history.record(tx, "first")
+        subject.page = 2
+        workspace.selected = 10
+    with transaction():
+        workspace.selected = 11
+        workspace.selected = 10
+    with transaction() as tx:
+        subject.history.record(tx, "second")
+        subject.page = 3
+        workspace.selected = 20
+
+    assert (await subject.history.undo()).applied
+    assert (await subject.history.undo()).status is HistoryResultStatus.CONFLICT
+    assert (subject.page, workspace.selected) == (2, 10)
+    assert (await subject.history.redo()).applied
+    assert (subject.page, workspace.selected) == (3, 20)
+
+
+async def test_external_same_value_write_invalidates_a_rebased_redo() -> None:
+    subject, _ = panel()
+    for page in (2, 3):
+        with transaction() as tx:
+            subject.history.record(tx, "change page")
+            subject.page = page
+    assert (await subject.history.undo()).applied
+    assert (await subject.history.undo()).applied
+    assert (await subject.history.redo()).applied
+    with transaction():
+        subject.page = 4
+        subject.page = 2
+    assert (await subject.history.redo()).status is HistoryResultStatus.CONFLICT
+    assert subject.page == 2
+
+
 async def test_redo_is_based_on_the_actual_undo_commit() -> None:
     subject, _ = panel()
     with transaction() as tx:
@@ -388,18 +455,22 @@ def test_limit_snapshot_and_controls_follow_retained_entries() -> None:
     assert (undo.available, redo.available) == (True, False)
 
 
-async def test_participant_planning_failure_returns_failed_without_partial_inverse() -> None:
+@pytest.mark.parametrize("fail_during_staging", [False, True])
+async def test_participant_failure_returns_failed_without_partial_inverse(fail_during_staging: bool) -> None:
     class BadToken:
-        def plan_inverse(self):
-            raise RuntimeError("backend unavailable")
+        def plan_inverse(self) -> None:
+            if not fail_during_staging:
+                raise RuntimeError("backend unavailable")
+
+        def stage_inverse(self, inverse: None) -> None:
+            raise RuntimeError("failed after cell inverse was staged")
 
     class Participant:
         def prepare(self, view) -> None:
             return None
 
         def describe_change(self, prepared: None) -> TransactionContribution:
-            # Deliberately not a ChangeToken; the runtime refusal is the behaviour under test.
-            return TransactionContribution("bad", cast(ChangeToken, BadToken()))
+            return TransactionContribution("bad", BadToken())
 
         def apply(self, prepared: None) -> None:
             pass
