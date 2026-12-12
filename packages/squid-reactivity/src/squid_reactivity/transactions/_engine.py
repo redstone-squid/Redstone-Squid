@@ -318,7 +318,7 @@ class _TransactionEngine:
                 if local.superseded:
                     del self.resource_views[resource]
                     _runtime.bump_epoch()
-                elif local.loaded and not local.explicit:
+                elif local.change == "load":
                     self.participants.enlist(resource, lambda local=local: local)
         self.check_preconditions()
         if self.participants:
