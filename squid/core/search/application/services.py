@@ -149,7 +149,7 @@ class SearchService:
                     bins[field] = await backend.histogram(request, filtered, field)
             if request.include_counts:
                 assert registry is not None
-                counts = await self._counts(backend, registry, request, query)
+                counts = await self._counts(backend, registry, request, query, result.total)
         offset = request.offset if result.offset is None else result.offset
         following = offset + request.page_size
         return SearchPage(
@@ -210,13 +210,18 @@ class SearchService:
 
     @staticmethod
     async def _counts(
-        backend: SearchBackend, registry: FieldRegistry, request: SearchRequest, current: SearchQuery
+        backend: SearchBackend, registry: FieldRegistry, request: SearchRequest, current: SearchQuery, total: int
     ) -> dict[SearchScope, int | None]:
         """Count ungrouped matches without the ranking limit, skipping incompatible scopes."""
         counts: dict[SearchScope, int | None] = {}
         for scope in SearchScope:
             if scope is request.scope:
-                counts[scope] = await backend.count(request, current)
+                # Ranked pages can omit candidates and grouping can merge documents.
+                one_per_document = not request.group_by_build or scope is SearchScope.BUILDS
+                if one_per_document and (request.sort is not None or is_filter_only(current)):
+                    counts[scope] = total
+                else:
+                    counts[scope] = await backend.count(request, current)
                 continue
             try:
                 parser = SearchQueryParser(registry, scope=scope)

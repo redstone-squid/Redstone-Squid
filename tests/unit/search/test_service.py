@@ -365,7 +365,7 @@ async def test_service_counts_each_scope_and_skips_scopes_that_cannot_run_the_qu
     page = await service.search(SearchRequest("criterion:fastest", include_counts=True))
 
     assert page.counts == {
-        SearchScope.RECORDS: len("records"),
+        SearchScope.RECORDS: page.total,
         SearchScope.BUILDS: None,
         SearchScope.METADATA: len("metadata"),
         SearchScope.ALL: len("all"),
