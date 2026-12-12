@@ -6,9 +6,23 @@ from contextvars import Context
 import anyio
 import pytest
 
-from squid_reactivity import Reactive, ReactiveWriteError, computed, observe_reads, state, transaction
+from squid_reactivity import (
+    Reactive,
+    ReactiveConflictError,
+    ReactiveWriteError,
+    computed,
+    observe_reads,
+    state,
+    transaction,
+)
 from squid_reactivity.resources import Pending, PendingMode, Ready, resource
-from squid_reactivity.transactions import TransactionContext, fresh_transaction, readonly_transaction
+from squid_reactivity.transactions import (
+    TransactionContext,
+    fresh_transaction,
+    readonly_transaction,
+    relaxed_read,
+    strong_read,
+)
 
 
 class Page(Reactive):
@@ -215,3 +229,34 @@ async def test_an_obsolete_child_load_cannot_publish_its_parent() -> None:
         Context().run(page.title.replace, "edited")
     assert page.heading.status == Pending()
     assert await page.heading == "EDITED"
+
+
+@pytest.mark.parametrize("warm", [False, True])
+@pytest.mark.parametrize("change_input", [False, True])
+async def test_strong_reads_guard_resources_and_inputs(warm: bool, change_input: bool) -> None:
+    page = Page()
+    other = Page()
+    if warm:
+        assert await page.title == "Page 1"
+    with pytest.raises(ReactiveConflictError), transaction(), strong_read():
+        assert await page.title == "Page 1"
+        other.key = 4
+        if change_input:
+            Context().run(setattr, page, "key", 2)
+        else:
+            Context().run(page.title.replace, "concurrent")
+    assert other.key == 1
+
+
+async def test_resource_read_modify_write_conflicts_unless_relaxed() -> None:
+    page = Page()
+    page.title.replace("original")
+    with pytest.raises(ReactiveConflictError), transaction():
+        page.title.replace(page.title.value.upper())
+        Context().run(page.title.replace, "other")
+    assert page.title.value == "other"
+
+    with transaction(), relaxed_read():
+        page.title.replace(page.title.value.upper())
+        Context().run(page.title.replace, "newer")
+    assert page.title.value == "OTHER"

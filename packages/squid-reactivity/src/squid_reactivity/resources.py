@@ -20,8 +20,16 @@ from enum import StrEnum
 from types import TracebackType
 from typing import Any, Literal, Protocol, cast, overload, override
 
-from squid_reactivity._access import ReactiveStateOwner, SubscriptionSource, _active, _check_write, _current_transaction
-from squid_reactivity._cells import _MISSING, CellAddress, SubscriberRegistry, _Missing
+from squid_reactivity._access import (
+    _READ_CONSISTENCY,
+    ReactiveStateOwner,
+    SubscriptionSource,
+    _active,
+    _check_write,
+    _current_transaction,
+    _ReadConsistency,
+)
+from squid_reactivity._cells import _MISSING, CellAddress, SubscriberRegistry, _Cell, _Missing
 from squid_reactivity._errors import AtomicResourcePending as AtomicResourcePending
 from squid_reactivity._errors import ReactiveCycleError, ReactiveWriteError
 from squid_reactivity._errors import ResourceNotReadyError as ResourceNotReadyError
@@ -188,6 +196,7 @@ class Resource[ValueT](AsyncBinding[ResourceStatus[ValueT]], _ReactiveSource, Su
         self._address = address if address is not None else CellAddress(self, "status")
         self._owner = owner
         self._revision = 0
+        self._version_cell = _Cell[None](address=self._address)
         self._committed = _ResourceView(self, Pending(), declared_cells(owner), 0)
 
     @property
@@ -217,6 +226,7 @@ class Resource[ValueT](AsyncBinding[ResourceStatus[ValueT]], _ReactiveSource, Su
                 raise ReactiveWriteError(message)
             return self._committed
         view = current.enlist(self, self._view)
+        current.participant_writes.add(self._version_cell)
         view.explicit = True
         return view
 
@@ -323,6 +333,32 @@ class Resource[ValueT](AsyncBinding[ResourceStatus[ValueT]], _ReactiveSource, Su
     def track(self) -> None:
         """Record this resource and its version as a dependency of the current reader."""
         FRAME.get().record(self, self.version)
+        current = _active()
+        policy = _READ_CONSISTENCY.get()
+        if current is None or policy is _ReadConsistency.RELAXED:
+            return
+
+        # A warm cache must contribute the same read checks as running the
+        # loader. Follow the validated graph without recording extra dependencies.
+        strong = policy is _ReadConsistency.STRONG
+        remaining: list[_ReactiveSource] = [self]
+        seen: set[_ReactiveSource] = set()
+        while remaining:
+            source = remaining.pop()
+            if source in seen:
+                continue
+            seen.add(source)
+            if isinstance(source, Resource):
+                view = source._view()
+                if not view.explicit:
+                    current.observe(source._version_cell, strong=strong, version=view.base_version)
+                if view._replacement or isinstance(view.status, Pending):
+                    continue
+            elif isinstance(source, _Cell):
+                if source.address is not None and current.staged(source) is None:
+                    current.observe(source, strong=strong)
+                continue
+            remaining.extend(source.dependencies())
 
     @override
     def dependencies(self) -> Iterable[_ReactiveSource]:
@@ -407,6 +443,7 @@ class _ResourceView[ValueT](TransactionParticipant[bool]):
             committed.status = self.status
             committed._inputs = self._inputs
             committed.version = self.version
+            self.resource._version_cell.version = self.version
             _runtime.bump_epoch()
 
     @override
@@ -458,6 +495,8 @@ class _ResourceView[ValueT](TransactionParticipant[bool]):
         # committed state. Nested resources retain these revisions after commit.
         self.resource._revision += 1
         self.version = self.resource._revision
+        if self is self.resource._committed:
+            self.resource._version_cell.version = self.version
         _runtime.bump_epoch()
 
     def _notify(self) -> None:

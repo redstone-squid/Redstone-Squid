@@ -115,6 +115,8 @@ class _TransactionEngine:
     resource_views: dict[Resource[Any], _ResourceView[Any]] = field(default_factory=dict)
     """Private loads and dependency checks, including in read-only transactions."""
     writes: dict[_Cell[Any], _Staged[Any]] = field(default_factory=dict)
+    participant_writes: set[_Cell[Any]] = field(default_factory=set)
+    """Version cells written by participants, checked like ordinary field writes."""
     observed: dict[_Cell[Any], int] = field(default_factory=dict)
     """Committed versions this transaction read out of addressed cells, first read per cell.
 
@@ -192,15 +194,16 @@ class _TransactionEngine:
         # their shared type only so it can hold fields of different types.
         return self.writes.get(cell)
 
-    def observe(self, cell: _Cell[Any], *, strong: bool) -> None:
+    def observe(self, cell: _Cell[Any], *, strong: bool, version: int | None = None) -> None:
         """Record the first committed version read from a shared cell.
 
         Strong reads have a separate first-read version. An earlier ordinary read
         must not become a precondition just because a later read is strong.
         """
-        self.observed.setdefault(cell, cell.version)
+        seen = cell.version if version is None else version
+        self.observed.setdefault(cell, seen)
         if strong:
-            self.strong.setdefault(cell, cell.version)
+            self.strong.setdefault(cell, seen)
 
     def require_version(self, cell: _Cell[Any], version: int) -> None:
         existing = self.preconditions.get(cell)
@@ -435,7 +438,11 @@ class _TransactionEngine:
         """
         required: dict[_Cell[Any], int] = {}
         if self.writes or self.participants:
-            required = {cell: version for cell, version in self.observed.items() if cell in self.writes}
+            required = {
+                cell: version
+                for cell, version in self.observed.items()
+                if cell in self.writes or cell in self.participant_writes
+            }
             required.update(self.strong)
             required.update(self.preconditions)
         if has_validation_observers():
