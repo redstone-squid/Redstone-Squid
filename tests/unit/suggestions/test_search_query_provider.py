@@ -34,10 +34,9 @@ class FakeFilterValues:
         self.calls: list[tuple[str, str, int]] = []
 
     async def tag_entries(
-        self, semantic_kind: str, *, build_kind: str | None = None, authority: str | None = "official"
+        self, semantic_kind: str | None, *, build_kind: str | None = None, authority: str | None = "official"
     ) -> Sequence[TagEntry]:
-        if semantic_kind != "pattern":
-            return []
+        assert semantic_kind is None
         assert authority is None
         return [
             TagEntry(1, "a", "Alpha", "pattern", aliases=("woven",), authority="user"),

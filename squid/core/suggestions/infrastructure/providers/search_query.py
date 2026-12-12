@@ -20,7 +20,7 @@ from squid.core.search.domain.fields import tag_name_fields
 from squid.core.search.domain.scope import SearchScope
 from squid.core.suggestions.application import Candidate, rank
 from squid.core.suggestions.application.ports import SearchFields
-from squid.core.suggestions.application.queries import SuggestionRepository
+from squid.core.suggestions.application.queries import SuggestionRepository, TagEntry
 from squid.core.suggestions.application.registry import SuggestionSource
 from squid.core.suggestions.domain import (
     MAX_QUERY_SUGGESTIONS,
@@ -36,12 +36,13 @@ from squid.core.suggestions.infrastructure.providers.search_fields import (
     SearchSortProvider,
     suggestion_search_scope,
 )
-from squid.core.suggestions.infrastructure.providers.tags import TagReader
 from squid.core.tags.domain import TagSemanticKind
 
 
-class FilterValueReader(TagReader, Protocol):
+class FilterValueReader(Protocol):
     """Read indexed values and creator profiles for search completions."""
+
+    async def tag_entries(self, semantic_kind: str | None, *, authority: str | None) -> Sequence[TagEntry]: ...
 
     async def filter_values(
         self, field_name: str, prefix: str, *, scope: SearchScope = SearchScope.ALL, limit: int
@@ -64,9 +65,11 @@ class SearchQueryProvider:
 
     async def _load_tags(self, scope: SearchScope) -> tuple[Candidate, ...]:
         candidates = []
+        entries = await self._filters.tag_entries(None, authority=None)
         for kind in TagSemanticKind:
-            entries = await self._filters.tag_entries(kind, authority=None)
             for entry in entries:
+                if entry.semantic_kind != kind:
+                    continue
                 fields = tag_name_fields(kind, entry.authority, scope)
                 if not fields:
                     continue
@@ -107,6 +110,21 @@ class SearchQueryProvider:
         assert context.field is not None
         if not completes_values(context.field):
             return ()
+        profiles: tuple[Suggestion, ...] = ()
+        if context.field.name == "creator":
+            # A creator profile matches every name its account is credited under, so it comes first.
+            profiles = tuple(
+                Suggestion(
+                    value=render_value(public_id, quoted=context.quoted),
+                    label=name,
+                    description="all builds by this creator",
+                    kind="creator_profile",
+                )
+                for public_id, name in await self._filters.creator_profiles(context.prefix, limit=limit)
+            )
+            if len(profiles) >= limit:
+                return profiles[:limit]
+            limit -= len(profiles)
         choices = context.field.choices(scope)
         if choices is not None:
             prefix = context.prefix.strip().casefold()
@@ -122,19 +140,7 @@ class SearchQueryProvider:
             )
             for value in values
         )
-        if context.field.name != "creator":
-            return names
-        # A creator profile matches every name its account is credited under, so it comes first.
-        profiles = tuple(
-            Suggestion(
-                value=render_value(public_id, quoted=context.quoted),
-                label=name,
-                description="all builds by this creator",
-                kind="creator_profile",
-            )
-            for public_id, name in await self._filters.creator_profiles(context.prefix, limit=limit)
-        )
-        return (profiles + names)[:limit]
+        return profiles + names[:limit]
 
 
 def _terms(

@@ -10,7 +10,6 @@ from uuid import UUID
 
 from sqlalchemy import String, case, cast, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
 
 from squid.core.accounts.domain import fold_creator_name
 from squid.core.accounts.infrastructure.attribution import attributed_credits
@@ -24,7 +23,7 @@ from squid.core.search.infrastructure.repository import visible_documents
 from squid.core.search.models import SearchDocument, SearchValue
 from squid.core.suggestions.application.queries import DocumentEntry, TagEntry
 from squid.core.tags.domain import TagValueType
-from squid.core.tags.models import TagApplicability, TagDefinition
+from squid.core.tags.models import TagAlias, TagApplicability, TagDefinition
 from squid.core.versions.models import Version
 
 TRIGRAM_FLOOR = 0.1
@@ -39,25 +38,37 @@ class PostgresSuggestionRepository:
 
     async def tag_entries(
         self,
-        semantic_kind: str,
+        semantic_kind: str | None,
         *,
         build_kind: str | None = None,
         authority: str | None = "official",
     ) -> Sequence[TagEntry]:
-        """Return approved definitions of one semantic kind, with their aliases.
+        """Return approved definitions of one or all semantic kinds, with their aliases.
 
         `build_kind` limits results to definitions declared applicable to that kind
         of build. `authority=None` accepts every authority, as needed for showcase tags.
         """
         statement = (
-            select(TagDefinition)
-            .options(selectinload(TagDefinition.aliases))
-            .where(
-                TagDefinition.semantic_kind == semantic_kind,
-                TagDefinition.moderation_status == "approved",
+            select(
+                TagDefinition.id,
+                TagDefinition.stable_key,
+                TagDefinition.display_name,
+                TagDefinition.semantic_kind,
+                TagDefinition.authority,
+                TagDefinition.edition,
+                TagDefinition.value_type,
+                func.array_agg(TagAlias.alias)
+                .aggregate_order_by(TagAlias.normalized_alias)
+                .filter(TagAlias.alias.is_not(None))
+                .label("aliases"),
             )
+            .outerjoin(TagAlias, TagAlias.tag_id == TagDefinition.id)
+            .where(TagDefinition.moderation_status == "approved")
+            .group_by(TagDefinition.id)
             .order_by(TagDefinition.display_name)
         )
+        if semantic_kind is not None:
+            statement = statement.where(TagDefinition.semantic_kind == semantic_kind)
         if authority is not None:
             statement = statement.where(TagDefinition.authority == authority)
         if build_kind is not None:
@@ -65,16 +76,16 @@ class PostgresSuggestionRepository:
                 TagApplicability.build_kind == build_kind
             )
         session = self._active_session()
-        definitions = (await session.scalars(statement)).unique().all()
+        definitions = await session.execute(statement)
         return [
             TagEntry(
                 id=row.id,
                 stable_key=row.stable_key,
                 display_name=row.display_name,
-                semantic_kind=semantic_kind,
+                semantic_kind=row.semantic_kind,
                 authority=row.authority,
                 edition=row.edition,
-                aliases=tuple(alias.alias for alias in row.aliases),
+                aliases=tuple(row.aliases or ()),
                 value_type=None if row.value_type is TagValueType.NONE else row.value_type.value,
             )
             for row in definitions

@@ -43,7 +43,7 @@ class SuggestionRepository(Protocol):
     """
 
     async def tag_entries(
-        self, semantic_kind: str, *, build_kind: str | None = None, authority: str | None = "official"
+        self, semantic_kind: str | None, *, build_kind: str | None = None, authority: str | None = "official"
     ) -> Sequence[TagEntry]: ...
     async def documents(
         self, resource_kind: str, query: str, *, statuses: Collection[str] | None = None, limit: int
@@ -67,7 +67,7 @@ class SuggestionQueryService:
         self._uow_factory = uow_factory
 
     async def tag_entries(
-        self, semantic_kind: str, *, build_kind: str | None = None, authority: str | None = "official"
+        self, semantic_kind: str | None, *, build_kind: str | None = None, authority: str | None = "official"
     ) -> Sequence[TagEntry]:
         async with self._uow_factory() as uow:
             return await uow.suggestions.tag_entries(semantic_kind, build_kind=build_kind, authority=authority)
