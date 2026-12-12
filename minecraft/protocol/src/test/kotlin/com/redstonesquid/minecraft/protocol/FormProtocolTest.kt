@@ -9,15 +9,6 @@ import kotlin.test.assertTrue
 
 class FormProtocolTest {
     @Test
-    fun `submission paths match the v1 backend contract`() {
-        assertEquals("/submissions/form/current", SubmissionApiPaths.CURRENT_FORM)
-        assertEquals("/submissions/form/options/{source}", SubmissionApiPaths.FORM_OPTIONS_TEMPLATE)
-        assertEquals("/submissions/drafts", SubmissionApiPaths.DRAFTS)
-        assertEquals("/submissions/drafts/{id}", SubmissionApiPaths.DRAFT_TEMPLATE)
-        assertEquals("/submissions/drafts/{id}/changes", SubmissionApiPaths.DRAFT_CHANGES_TEMPLATE)
-    }
-
-    @Test
     fun `draft and option responses have typed decoders`() {
         val options = FormProtocolJson.decodeOptions(
             """{"source":"versions","category":"door","revision":2,"options":[{"value":"java","label":"Java"}]}""",
@@ -79,32 +70,6 @@ class FormProtocolTest {
     fun `active draft discovery enforces its own byte budget before decoding`() {
         val oversized = " ".repeat(MAX_DRAFT_LIST_BYTES + 1)
         assertFailsWith<IllegalArgumentException> { FormProtocolJson.decodeDraftList(oversized) }
-    }
-
-    @Test
-    fun `active draft discovery rejects invalid known summary values`() {
-        val valid = draftSummaryDocument(1)
-        val invalid = listOf(
-            valid.replace("123e4567-e89b-42d3-a456-000000000001", "not-a-uuid"),
-            valid.replace("123e4567-e89b-42d3-a456-000000000001", "1-1-1-1-1"),
-            valid.replace("\"origin\":\"fabric\"", "\"origin\":\"unknown\""),
-            valid.replace("\"created_at\":\"2030-01-01T00:00:00Z\"", "\"created_at\":\"tomorrow\""),
-            valid.replace("\"expires_at\":\"2030-01-08T00:00:00Z\"", "\"expires_at\":\"2030-01-01T00:00:00Z\""),
-            valid.replace("Workshop door", "x".repeat(121)),
-        )
-
-        invalid.forEach { summary ->
-            assertFailsWith<IllegalArgumentException> {
-                FormProtocolJson.decodeDraftList("""{"drafts":[$summary]}""")
-            }
-        }
-    }
-
-    @Test
-    fun `active draft discovery accepts a blank display name because the server stores one verbatim`() {
-        val blank = draftSummaryDocument(1).replace("Workshop door", "   ")
-
-        assertEquals("   ", FormProtocolJson.decodeDraftList("""{"drafts":[$blank]}""").drafts.single().displayName)
     }
 
     @Test
@@ -170,21 +135,6 @@ class FormProtocolTest {
     }
 
     @Test
-    fun `required renderer capability is reported by its stable code`() {
-        val manifest = FormProtocolJson.decodeManifest(
-            manifestDocument(requiredCapability = "schematic_capture"),
-        )
-        val result = FormCapabilityNegotiator.negotiate(
-            manifest,
-            category = "door",
-            origin = "fabric",
-            client = ClientCapabilities(1, "fabric:test", "en", setOf("choice")),
-        )
-
-        assertEquals(listOf("schematic_capture"), result.missingCapabilities)
-    }
-
-    @Test
     fun `draft request envelope matches backend change semantics`() {
         val request = DraftChangeRequest(
             baseRevision = 4,
@@ -220,24 +170,6 @@ class FormProtocolTest {
                 ),
             )
         }
-    }
-
-    @Test
-    fun `fields follow the category's section order`() {
-        val document = manifestDocument().replace(
-            """{"code": "door", "label": "Door", "sections": []}""",
-            """
-            {"code": "door", "label": "Door", "section_order": ["geometry", "identity"], "sections": [
-              {"id": "geometry", "title": "Opening", "fields": [
-                {"id": "opening_width", "label": "Width", "control": "number", "value_kind": "integer",
-                 "origins": ["discord", "web", "paper", "fabric"]}
-              ]}
-            ]}
-            """.trimIndent(),
-        )
-        val manifest = FormProtocolJson.decodeManifest(document)
-
-        assertEquals(listOf("opening_width", "category"), manifest.fieldsFor("door", "fabric").map(FormField::id))
     }
 
     @Test

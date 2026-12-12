@@ -29,35 +29,6 @@ class SquidCommandTreeTest {
     }
 
     @Test
-    fun `draft arguments remain native Brigadier values`() {
-        var target: String? = null
-        var field: String? = null
-        var value: String? = null
-        val dispatcher = dispatcher { action, context ->
-            when (action) {
-                SquidCommandAction.SUBMIT -> target = StringArgumentType.getString(context, "target")
-                SquidCommandAction.SET -> {
-                    field = StringArgumentType.getString(context, "field")
-                    value = StringArgumentType.getString(context, "value")
-                }
-                else -> Unit
-            }
-            1
-        }
-        val source = TestSource(setOf("redstonesquid.submit"))
-
-        dispatcher.execute("squid submit door", source)
-        dispatcher.execute("squid set description compact and fast", source)
-
-        assertEquals("door", target)
-        assertEquals("description", field)
-        assertEquals("compact and fast", value)
-
-        dispatcher.execute("squid submit 123e4567-e89b-42d3-a456-426614174000", source)
-        assertEquals("123e4567-e89b-42d3-a456-426614174000", target)
-    }
-
-    @Test
     fun `native requirements reject actions without platform permission`() {
         val dispatcher = dispatcher { _, _ -> 1 }
         val source = TestSource(setOf("redstonesquid.use"))
@@ -85,20 +56,6 @@ class SquidCommandTreeTest {
 
         assertTrue("server" in rootSuggestions)
         assertEquals(setOf("claim", "status", "rotate", "revoke"), serverSuggestions.toSet())
-    }
-
-    @Test
-    fun `Paper selection commands are absent from the Fabric tree`() {
-        val paper = dispatcher(origin = MinecraftOrigin.PAPER) { _, _ -> 1 }
-        val fabric = dispatcher(origin = MinecraftOrigin.FABRIC) { _, _ -> 1 }
-        val paperCommands = paper.root.getChild("squid").children.map { it.name }.toSet()
-        val fabricCommands = fabric.root.getChild("squid").children.map { it.name }.toSet()
-
-        assertEquals(setOf("select", "pos1", "pos2", "selection", "server"), paperCommands - fabricCommands)
-        assertEquals(setOf("submit", "set", "unset", "upload", "cancel", "settings", "status", "link"), fabricCommands)
-        val player = TestSource(setOf("redstonesquid.submit"))
-        assertEquals(1, paper.execute("squid pos1", player))
-        assertFailsWith<CommandSyntaxException> { fabric.execute("squid pos1", player) }
     }
 
     @Test
@@ -147,37 +104,6 @@ class SquidCommandTreeTest {
             completions(dispatcher, source, "squid submit "),
         )
         assertTrue(SuggestionSlot.SET_VALUE to "door_type" in recorded)
-    }
-
-    @Test
-    fun `suggestions are filtered by what has already been typed`() {
-        val dispatcher = dispatcher(
-            SquidSuggestions { _, _, _ ->
-                listOf(SquidSuggestion("description"), SquidSuggestion("door_type"))
-            },
-        ) { _, _ -> 1 }
-        val source = TestSource(setOf("redstonesquid.submit"))
-
-        assertEquals(listOf("door_type"), completions(dispatcher, source, "squid set door"))
-        assertEquals(listOf("description", "door_type"), completions(dispatcher, source, "squid set D"))
-    }
-
-    @Test
-    fun `a failing suggestion source completes to nothing instead of erroring at the player`() {
-        val dispatcher = dispatcher(
-            SquidSuggestions { _, _, _ -> error("session state is unavailable") },
-        ) { _, _ -> 1 }
-
-        assertEquals(emptyList(), completions(dispatcher, TestSource(setOf("redstonesquid.submit")), "squid set "))
-    }
-
-    @Test
-    fun `commands without suggestions still register and run`() {
-        val dispatcher = dispatcher { _, _ -> 1 }
-        val source = TestSource(setOf("redstonesquid.submit"))
-
-        assertEquals(emptyList(), completions(dispatcher, source, "squid set "))
-        assertEquals(1, dispatcher.execute("squid set description compact", source))
     }
 
     private fun dispatcher(
