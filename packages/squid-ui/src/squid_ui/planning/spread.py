@@ -43,7 +43,7 @@ from squid_ui.planning.planner import plan_request
 from squid_ui.planning.request import PlanRequest
 from squid_ui.planning.result import PlanResult
 from squid_ui.presentation_state import ActivePagers, RegionLayoutState, RegionLayoutUpdate, RetainedCompositionUpdate
-from squid_ui.target_types import RenderTarget
+from squid_ui.target_types import RenderTarget, Structure
 
 # Planning failures that a smaller document could avoid. An overflow can also come from
 # one oversized child; cutting cannot help then, and the original error is raised.
@@ -78,16 +78,9 @@ def _anchor(node: object) -> str | None:
     key = getattr(node, "key", None)
     if isinstance(key, str) and key:
         return key
-    for name in ("node", "primary", "content"):
-        child = getattr(node, name, None)
-        if child is not None and (found := _anchor(child)) is not None:
+    for _, child in Structure.children(node):
+        if (found := _anchor(child)) is not None:
             return found
-    for name in ("children", "header", "footer", "alternates", "choices"):
-        children = getattr(node, name, ())
-        if isinstance(children, tuple):
-            for child in children:
-                if (found := _anchor(child)) is not None:
-                    return found
     return None
 
 
@@ -314,12 +307,17 @@ class _MessageSpreadSearch[BodyT: scene.Body, RenderTargetT, AdapterT]:
 
     def retained(self, anchors: Sequence[str | None]) -> tuple[int, ...] | None:
         """The cuts these anchors name in this document, if they all still apply and fit."""
-        positions = {self.anchor(index): index for index in reversed(tuple(self.depths))}
-        cuts = tuple(positions.get(anchor) for anchor in anchors)
-        if any(cut is None for cut in cuts):
-            return None
-        found = tuple(cut for cut in cuts if cut is not None)
-        return found if self._ordered(found) and self.fits(found) else None
+        # A repeated key path no longer uniquely identifies the previous cut.
+        positions: dict[str, int | None] = {}
+        for index in self.depths:
+            if (name := self.anchor(index)) is not None:
+                positions[name] = None if name in positions else index
+        cuts: list[int] = []
+        for anchor in anchors:
+            if anchor is None or (cut := positions.get(anchor)) is None:
+                return None
+            cuts.append(cut)
+        return tuple(cuts) if self._ordered(cuts) and self.fits(cuts) else None
 
     def spread(self, cuts: Sequence[int]) -> MessageSpread[BodyT]:
         bounds = (0, *cuts, self.count)
