@@ -20,7 +20,7 @@ import "@/ui/app.css";
     <title>{m.offlineTitle()} · {m.siteName()}</title>
   </head>
   <body>
-    <Container as="main" class="py-12">
+    <Container as="main" width="prose">
       <PageHeader title={m.offlineTitle()} description={m.offlineBody()}>
         <Button slot="actions" href={homeRoute.href()}>
           {m.commonHome()}
