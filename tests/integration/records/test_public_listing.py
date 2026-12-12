@@ -758,3 +758,44 @@ async def test_series_group_sizes_under_one_heading(migrated_session_factory: as
         # Listings skip the rest of the evidence, but series show each size's frontier.
         frontiers = (two.standing.outcome.frontier, three.standing.outcome.frontier)
         assert [[p.volume for p in f.points] if f else None for f in frontiers] == [[32], [48]]
+
+
+async def test_undated_holder_does_not_inherit_the_dated_holders_start(
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    sessions = migrated_session_factory
+    async with build_edit_session(sessions) as session:
+        account = Account()
+        session.add(account)
+        await session.flush()
+
+        def door(opening_time: int, completion_at: Instant | None) -> Door:
+            return Door(
+                submitter_account_id=account.id,
+                submission_status=BuildStatus.APPROVED,
+                orientation="Door",
+                door_width=2,
+                door_height=2,
+                width=4,
+                height=4,
+                depth=2,
+                normal_opening_time=opening_time,
+                completion_at=completion_at,
+            )
+
+        # History replays only the dated build, so its period stays open after the undated one wins.
+        dated, undated = door(10, Instant(datetime(2020, 1, 1, tzinfo=UTC))), door(5, None)
+        session.add_all([dated, undated])
+        await session.flush()
+        undated_id = undated.id
+
+    factory = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
+    await RecordComputationService(
+        uow_factory=factory, actor=AnonymousActor(), compute_limiter=anyio.CapacityLimiter(1)
+    ).rebuild(kinds=(BuildKind.DOOR,))
+
+    async with factory() as uow:
+        fastest = RecordListFilters(criteria=(RecordCriterion.FASTEST,), version_scope=RecordVersionShortcut.ALL_TIME)
+        (record,) = (await uow.record_queries.list_published_records(filters=fastest, page_size=5)).items
+        assert record.holder_build_ids == (undated_id,)
+        assert record.holder_since is None

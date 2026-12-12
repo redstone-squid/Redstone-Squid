@@ -619,7 +619,7 @@ async def describe_standings(
         ).all()
     )
     pending = set(await session.scalars(select(RecordRecomputeQueueItem.build_kind).distinct()))
-    since = await _holders_since(session, ids, {s.version_id for s in standings if s.version_id is not None})
+    since = await _holders_since(session, standings)
     return tuple(
         replace(
             standing,
@@ -633,27 +633,40 @@ async def describe_standings(
 
 
 async def _holders_since(
-    session: AsyncSession, title_ids: Collection[int], version_ids: Collection[int]
+    session: AsyncSession, standings: Collection[TitleStanding]
 ) -> dict[tuple[int, int | None], datetime]:
-    """When each open holder period began, all-time and at each of `version_ids`.
+    """When each standing's holders began their open period, all-time or at its release.
 
-    A release's period starts no earlier than the release itself.
+    A release's period starts no earlier than the release itself. History replays only dated
+    builds, so when an undated build holds a title, the open period still belongs to an
+    earlier holder. Such standings, and any without an open period, are left out.
     """
     period = TimelinePeriod
-    held_from = func.min(
-        func.greatest(func.lower(period.held_during), Version.released_at, type_=DateTime(timezone=True))
-    )
+    version_ids = {standing.version_id for standing in standings if standing.version_id is not None}
+    held_from = func.greatest(func.lower(period.held_during), Version.released_at, type_=DateTime(timezone=True))
+    # The exclusion constraints leave at most one open period per title and release.
     rows = await session.execute(
-        select(period.title_id, Version.id, held_from)
+        select(period.title_id, Version.id, held_from, TimelineOutcomeBuild.build_id)
+        .join(
+            TimelineOutcomeBuild,
+            and_(TimelineOutcomeBuild.outcome_id == period.outcome_id, TimelineOutcomeBuild.tied.is_(False)),
+        )
         .outerjoin(Version, and_(Version.id.in_(version_ids), period.releases.contains(cast(Version.id, Integer))))
         .where(
-            period.title_id.in_(title_ids),
+            period.title_id.in_({standing.title_id for standing in standings}),
             func.upper_inf(period.held_during),
             or_(period.releases.is_(None), Version.id.is_not(None)),
         )
-        .group_by(period.title_id, Version.id)
     )
-    return {(title_id, version_id): since for title_id, version_id, since in rows}
+    periods: dict[tuple[int, int | None], tuple[datetime, set[int]]] = {}
+    for title_id, version_id, start, build_id in rows:
+        periods.setdefault((title_id, version_id), (start, set()))[1].add(build_id)
+    since: dict[tuple[int, int | None], datetime] = {}
+    for standing in standings:
+        key = (standing.title_id, standing.version_id)
+        if key in periods and periods[key][1] == set(standing.holder_build_ids):
+            since[key] = periods[key][0]
+    return since
 
 
 def _standing(title: TimelineTitle, outcome: StandingOutcome, release: Version | None) -> TitleStanding:
