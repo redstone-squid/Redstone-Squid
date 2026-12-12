@@ -13,10 +13,10 @@ from squid_ui.authoring.semantic import (
 )
 from squid_ui.content.text import Text, TextLike
 from squid_ui.factories import actions as build_actions
-from squid_ui.factories import heading, paragraph, stack, status
+from squid_ui.factories import heading, paginated, paragraph, stack, status
 from squid_ui.interactions.forms import Form, FormField, FormIssue, FormLike, FormSpec
 from squid_ui.target_types import RenderTarget
-from squid_ui_widgets._actions import MachineKeySegment, keyed_action, match_keyed_action
+from squid_ui_widgets._actions import MachineKeySegment, keyed_action, match_keyed_action, page_index
 from squid_ui_widgets._content import ContentLike, answer_text, normalize_content, require_key
 from squid_ui_widgets.commit import CommitMode
 from squid_ui_widgets.drivers import (
@@ -56,6 +56,7 @@ class EditorState:
 
     sections: tuple[EditorSectionState, ...]
     editing: MachineKeySegment | None = None
+    page: int = 0
 
 
 class EditorSection(Generic[StateT, ValueT, RenderTargetT, ContextT]):
@@ -349,10 +350,12 @@ class Editor[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
             ),
         )
 
-    def _nested_action(self, action: str) -> tuple[EditorSection[Any, Any, RenderTargetT, ContextT], str] | None:
+    def _nested_action(
+        self, state: EditorState, action: str
+    ) -> tuple[EditorSection[Any, Any, RenderTargetT, ContextT], str] | None:
         """Resolve an encoded nested-machine action to its section."""
         nested = NestedAction.parse(action)
-        if nested is None:
+        if nested is None or nested.key != state.editing:
             return None
         section = self._sections.get(nested.key)
         return (section, nested.action) if section is not None and section.machine is not None else None
@@ -368,19 +371,8 @@ class Editor[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
         """Apply editor, form, or nested-machine input to immutable state."""
         if action == "back":
             return replace(state, editing=None)
-        if action == "save" and self.commit is CommitMode.EXPLICIT:
-            return self._commit_changes(state)
-        if (key := match_keyed_action(action, "edit")) is not None:
-            section = self._sections.get(key)
-            return replace(state, editing=key) if section is not None and section.machine is not None else state
-        if (key := match_keyed_action(action, "submit")) is not None and submitted is not None:
-            section = self._sections.get(key)
-            slot = self._slot(state, key)
-            if section is None or section.form is None or slot is None:
-                return state
-            updated = section.load(submitted)
-        else:
-            nested = self._nested_action(action)
+        if state.editing is not None:
+            nested = self._nested_action(state, action)
             if nested is None:
                 return state
             section, nested_action = nested
@@ -390,18 +382,34 @@ class Editor[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
             updated = section.machine.transition(
                 section.state_of(slot), nested_action, values=values, submitted=submitted
             )
+        elif action == "page":
+            index = page_index(values)
+            return replace(state, page=index) if index is not None else state
+        elif action == "save" and self.commit is CommitMode.EXPLICIT:
+            return self._commit_changes(state)
+        elif (key := match_keyed_action(action, "edit")) is not None:
+            section = self._sections.get(key)
+            return replace(state, editing=key) if section is not None and section.machine is not None else state
+        elif (key := match_keyed_action(action, "submit")) is not None and submitted is not None:
+            section = self._sections.get(key)
+            slot = self._slot(state, key)
+            if section is None or section.form is None or slot is None:
+                return state
+            updated = section.load(submitted)
+        else:
+            return state
         changed = self._replace_slot(state, replace(slot, state=updated))
         return self._commit_changes(changed) if self.commit is CommitMode.IMMEDIATE else changed
 
     def form_for(self, state: EditorState, action: str) -> FormSpec[Any] | None:
         """Resolve direct and nested routed form actions."""
-        if (key := match_keyed_action(action, "submit")) is not None:
+        if state.editing is None and (key := match_keyed_action(action, "submit")) is not None:
             section = self._sections.get(key)
             slot = self._slot(state, key)
             if section is None or section.form is None or slot is None:
                 return None
             return section.form.with_prefill(section.form_prefill(section.state_of(slot)))
-        nested = self._nested_action(action)
+        nested = self._nested_action(state, action)
         if nested is None:
             return None
         section, nested_action = nested
@@ -449,33 +457,32 @@ class Editor[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
             else ()
         )
         section_nodes = []
-        for section in self.sections:
-            slot = self._slot(state, section.key)
-            assert slot is not None
-            value = section.current(slot)
+        for slot in state.sections:
+            section = self._sections[slot.key]
+            value = current_values[slot.key]
             if section.form is not None:
                 edit = controls.form(
                     section.form.with_prefill(section.form_prefill(section.state_of(slot))),
                     keyed_action("submit", section.key),
-                    key=f"{self.key}.{section.key}",
+                    key=f"{self.key}.edit.{section.key}",
                     label=controls.chrome.edit,
                 )
             else:
                 edit = controls.action(
                     controls.chrome.edit,
                     keyed_action("edit", section.key),
-                    key=f"{self.key}.{section.key}",
+                    key=f"{self.key}.edit.{section.key}",
                 )
             section_nodes.append(
                 stack(
                     heading(section.label, level=3),
                     paragraph(section.summary(value)),
-                    build_actions(edit, key=f"{self.key}.{section.key}.actions", overflow="menu"),
-                )
+                    build_actions(edit, key=f"{self.key}.section.{section.key}", overflow="menu"),
+                ).unbreakable()
             )
 
         issues = self.issues(state)
-        dirty = self.dirty_sections(state)
+        dirty = any(current_values[slot.key] != slot.committed for slot in state.sections)
         commit = (
             build_actions(
                 controls.action(
@@ -493,7 +500,9 @@ class Editor[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
         return stack(
             heading(self.title),
             *preview,
-            *section_nodes,
+            section_nodes[0]
+            if len(section_nodes) == 1
+            else controls.paged(paginated(*section_nodes, key=f"{self.key}.sections"), "page", page=state.page),
             status(controls.chrome.unsaved, tone=Tone.INFO) if dirty else None,
             *(status(issue.message, tone=Tone.DANGER) for issue in issues),
             commit,
