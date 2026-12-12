@@ -1,49 +1,181 @@
 <script lang="ts">
+  import Check from "@lucide/svelte/icons/check";
+  import CircleDot from "@lucide/svelte/icons/circle-dot";
+  import X from "@lucide/svelte/icons/x";
+  import { onMount } from "svelte";
+  import type { Attachment } from "svelte/attachments";
+  import { postInPlace } from "@/api-client/post-in-place";
   import type { InboxNotificationDetail } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
   import Button from "@/ui/actions/Button.svelte";
+  import { cn } from "@/ui/cn";
+  import Text from "@/ui/content/Text.svelte";
   import Timestamp from "@/ui/content/Timestamp.svelte";
   import ListItem from "@/ui/data/ListItem.svelte";
   import List from "@/ui/data/List.svelte";
-  import { notificationHref, notificationText, notificationTime } from "./presentation";
+  import EmptyState from "@/ui/feedback/EmptyState.svelte";
+  import { announce } from "@/ui/feedback/announcer";
+  import Tooltip from "@/ui/overlays/Tooltip.svelte";
+  import {
+    notificationHref,
+    notificationLook,
+    notificationText,
+    notificationTime,
+  } from "./presentation";
+  import { reportUnread } from "./unread";
 
   /**
-   * Inbox rows, newest first. Following an unread one marks it read.
-   * `compact` is the bell's panel: tighter rows on no surface of their own, and no per-row
-   * forms. Otherwise each row posts `read` or `unread` with its `id` to the current page.
+   * Inbox rows, newest first, or `empty` when there are none. Opening an unread one marks it
+   * read. Each row posts `read`, `unread` or `dismiss` with its `id` to `action`, the inbox,
+   * and returns to `returnTo`. Hydrated, those apply in place, opening a row marks it read here
+   * too, and each change reports the new count to the bell. `unread` counts the whole inbox.
+   *
+   * `compact` is the bell's panel: tighter rows on no surface of their own that only offer
+   * Dismiss, since the panel isn't hydrated and its icon buttons get no tooltips.
    */
-  type Props = { items: InboxNotificationDetail[]; label: string; compact?: boolean };
-  let { items, label, compact = false }: Props = $props();
+  type Props = {
+    items: InboxNotificationDetail[];
+    label: string;
+    empty: string;
+    unread: number;
+    action?: string;
+    returnTo: string;
+    compact?: boolean;
+  };
+  let { items, label, empty, unread, action, returnTo, compact = false }: Props = $props();
+
+  type Change = { read?: boolean; dismissed?: boolean; pending?: boolean; error?: string };
+  const changes = $state<Record<number, Change>>({});
+  let hydrated = $state(false);
+  onMount(() => (hydrated = true));
+
+  const isRead = (item: InboxNotificationDetail) => changes[item.id]?.read ?? item.read_at !== null;
+  const shown = $derived(items.filter((item) => changes[item.id]?.dismissed !== true));
+  const isUnreadNow = (item: InboxNotificationDetail) =>
+    !isRead(item) && changes[item.id]?.dismissed !== true;
+  const unreadNow = $derived(
+    items.reduce(
+      (count, item) => count + Number(isUnreadNow(item)) - Number(item.read_at === null),
+      unread,
+    ),
+  );
+  $effect(() => {
+    if (hydrated) reportUnread(unreadNow);
+  });
+
+  async function submit(event: SubmitEvent, item: InboxNotificationDetail, next: Change) {
+    if (!hydrated) return;
+    event.preventDefault();
+    const before = changes[item.id] ?? {};
+    changes[item.id] = { ...before, ...next, pending: true, error: undefined };
+    try {
+      await postInPlace(event.currentTarget as HTMLFormElement);
+      changes[item.id] = { ...changes[item.id], pending: false };
+      announce(
+        next.dismissed
+          ? m.notificationsDismissed()
+          : next.read
+            ? m.notificationsMarkedRead()
+            : m.notificationsMarkedUnread(),
+      );
+    } catch (caught) {
+      const error = (caught as Error).message;
+      changes[item.id] = { ...before, pending: false, error };
+      announce(error);
+    }
+  }
+
+  // A row changed here always links through the route that marks it read. Its link must not
+  // change when a click marks it read, since the browser follows the link after the handler.
+  const rowHref = (item: InboxNotificationDetail) =>
+    notificationHref(changes[item.id]?.read === undefined ? item : { ...item, read_at: null });
+
+  // Following an unread row's link marks it read on the server, even in another tab, so show it
+  // read here at once. It also keeps the row read when Back restores this page from the cache.
+  const trackOpens: Attachment<HTMLElement> = (element) => {
+    const opened = (event: MouseEvent) => {
+      if (event.button > 1) return;
+      const href = (event.target as Element).closest("a[data-row-link]")?.getAttribute("href");
+      const item = items.find((candidate) => !isRead(candidate) && rowHref(candidate) === href);
+      if (item !== undefined) changes[item.id] = { ...changes[item.id], read: true };
+    };
+    element.addEventListener("click", opened);
+    element.addEventListener("auxclick", opened);
+    return () => {
+      element.removeEventListener("click", opened);
+      element.removeEventListener("auxclick", opened);
+    };
+  };
 </script>
 
-<List {label} surface={!compact}>
-  {#each items as item (item.id)}
-    {@const text = notificationText(item)}
-    {@const unread = item.read_at === null}
-    {#snippet actions()}
-      <form method="post">
-        <input type="hidden" name="id" value={item.id} />
-        <Button
+{#snippet rowAction(
+  item: InboxNotificationDetail,
+  value: "read" | "unread" | "dismiss",
+  next: Change,
+)}
+  {@const { icon, name } = {
+    read: { icon: Check, name: m.notificationsMarkRead() },
+    unread: { icon: CircleDot, name: m.notificationsMarkUnread() },
+    dismiss: { icon: X, name: m.notificationsDismiss() },
+  }[value]}
+  <form method="post" {action} onsubmit={(event) => submit(event, item, next)}>
+    <input type="hidden" name="intent" {value} />
+    <input type="hidden" name="id" value={item.id} />
+    <input type="hidden" name="return" value={returnTo} />
+    <Tooltip content={name}>
+      {#snippet children(props)}<Button
+          {...props}
           type="submit"
-          name="action"
-          value={unread ? "read" : "unread"}
           variant="quiet"
-          size="sm"
+          size="xs"
+          {icon}
+          iconOnly
+          label={name}
+          pending={changes[item.id]?.pending === true}
+        />{/snippet}
+    </Tooltip>
+  </form>
+{/snippet}
+
+{#if shown.length === 0}
+  {#if compact}<Text size="sm" tone="muted">{empty}</Text>{:else}<EmptyState title={empty} />{/if}
+{:else}
+  <div {@attach trackOpens}>
+    <List {label} surface={!compact}>
+      {#each shown as item (item.id)}
+        {@const text = notificationText(item)}
+        {@const look = notificationLook(item)}
+        {@const read = isRead(item)}
+        {@const error = changes[item.id]?.error}
+        <ListItem
+          title={text.title}
+          description={text.description}
+          href={rowHref(item)}
+          unread={!read}
+          unreadLabel={m.notificationsUnread()}
+          density={compact ? "compact" : "comfortable"}
         >
-          {unread ? m.notificationsMarkRead() : m.notificationsMarkUnread()}
-        </Button>
-      </form>
-    {/snippet}
-    <ListItem
-      title={text.title}
-      description={text.description}
-      href={notificationHref(item)}
-      {unread}
-      unreadLabel={m.notificationsUnread()}
-      density={compact ? "compact" : "comfortable"}
-      trailing={compact ? undefined : actions}
-    >
-      {#snippet meta()}<Timestamp {...notificationTime(item)} />{/snippet}
-    </ListItem>
-  {/each}
-</List>
+          {#snippet leading()}<span
+              class={cn(
+                "flex items-center justify-center rounded-full",
+                compact ? "size-8" : "size-9",
+                look.tone,
+              )}><look.icon class="size-4" aria-hidden="true" /></span
+            >{/snippet}
+          {#snippet meta()}<Timestamp {...notificationTime(item)} />{/snippet}
+          {#snippet trailing()}
+            {#if !compact}
+              {#if read}
+                {@render rowAction(item, "unread", { read: false })}
+              {:else}
+                {@render rowAction(item, "read", { read: true })}
+              {/if}
+            {/if}
+            {@render rowAction(item, "dismiss", { dismissed: true })}
+          {/snippet}
+          {#if error}<Text size="sm" tone="danger" as="span">{error}</Text>{/if}
+        </ListItem>
+      {/each}
+    </List>
+  </div>
+{/if}

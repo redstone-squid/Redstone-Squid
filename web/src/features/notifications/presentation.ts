@@ -1,3 +1,11 @@
+import Archive from "@lucide/svelte/icons/archive";
+import CircleCheck from "@lucide/svelte/icons/circle-check";
+import CircleX from "@lucide/svelte/icons/circle-x";
+import ClipboardList from "@lucide/svelte/icons/clipboard-list";
+import FilePen from "@lucide/svelte/icons/file-pen";
+import Trophy from "@lucide/svelte/icons/trophy";
+import UserRound from "@lucide/svelte/icons/user-round";
+import type { LucideIcon } from "@lucide/svelte";
 import { notificationsRoute, openNotificationRoute } from "@/navigation/notifications";
 import type {
   InboxNotificationDetail,
@@ -65,6 +73,21 @@ export function notificationText({ payload }: InboxNotificationDetail): {
     }
   }
 }
+
+type Kind = InboxNotificationDetail["payload"]["kind"];
+
+const looks = {
+  build_confirmed: { icon: CircleCheck, tone: "bg-success-soft text-success" },
+  build_denied: { icon: CircleX, tone: "bg-danger-soft text-danger" },
+  creator_build_confirmed: { icon: UserRound, tone: "bg-accent-soft text-accent" },
+  draft_shared: { icon: FilePen, tone: "bg-surface-muted text-fg-muted" },
+  staff_build_submitted: { icon: ClipboardList, tone: "bg-warning-soft text-warning" },
+  record_gained: { icon: Trophy, tone: "bg-accent-soft text-accent" },
+  record_retired: { icon: Archive, tone: "bg-surface-muted text-fg-muted" },
+} satisfies Record<Kind, { icon: LucideIcon; tone: string }>;
+
+/** The icon that says at a glance what kind of news a notification is, and its colors. */
+export const notificationLook = ({ payload }: InboxNotificationDetail) => looks[payload.kind];
 
 export const notificationTime = ({ created_at: date }: InboxNotificationDetail): TimeText => ({
   datetime: date,

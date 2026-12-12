@@ -18857,6 +18857,66 @@ export function notificationsMarkAllRead(locale: Locale = getLocale()): string {
   }
 }
 
+/** Dismiss */
+export function notificationsDismiss(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Dismiss";
+    case "zh-CN":
+      return "移除";
+    case "en-XA":
+      return "[" + "Đîšɱîšš" + "···]";
+  }
+}
+
+/** Notification dismissed. */
+export function notificationsDismissed(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Notification dismissed.";
+    case "zh-CN":
+      return "已移除通知。";
+    case "en-XA":
+      return "[" + "Ñöţîƒîçåţîöñ đîšɱîššéđ." + "··········]";
+  }
+}
+
+/** Marked as read. */
+export function notificationsMarkedRead(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Marked as read.";
+    case "zh-CN":
+      return "已标为已读。";
+    case "en-XA":
+      return "[" + "Ṁåŕķéđ åš ŕéåđ." + "······]";
+  }
+}
+
+/** Marked as unread. */
+export function notificationsMarkedUnread(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Marked as unread.";
+    case "zh-CN":
+      return "已标为未读。";
+    case "en-XA":
+      return "[" + "Ṁåŕķéđ åš ûñŕéåđ." + "·······]";
+  }
+}
+
+/** Settings */
+export function notificationsSettings(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Settings";
+    case "zh-CN":
+      return "设置";
+    case "en-XA":
+      return "[" + "Šéţţîñĝš" + "····]";
+  }
+}
+
 /** { DATETIME($date, dateStyle: "medium") } */
 export function notificationsReceived(
   args: { date: Date | string },

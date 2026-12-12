@@ -2,6 +2,7 @@ import type { APIContext } from "astro";
 import { ApiError } from "@/api-client/api-error";
 import { errorMessage } from "@/api-client/mutation";
 import {
+  notificationInboxDismiss,
   notificationInboxList,
   notificationInboxMarkAllRead,
   notificationInboxMarkRead,
@@ -17,7 +18,8 @@ import { requireSession, returnPath, writeHeaders } from "./session";
 /**
  * Loading for `/notifications`, the visitor's inbox, the bell's panel, and the links that
  * open a notification. Writes are POST forms to the inbox page; each redirects to the form's
- * `return` path, or back to the same inbox page.
+ * `return` path, or back to the same inbox page. A form posted in place, with
+ * `Accept: application/json`, gets 204 or the failure's message instead.
  */
 
 type Context = Pick<APIContext, "cookies" | "locals" | "request" | "url" | "redirect">;
@@ -34,14 +36,17 @@ export async function loadInbox(context: Context) {
   let failure: { message: string; status: number } | null = null;
   if (context.request.method === "POST") {
     const form = await context.request.formData();
+    const inPlace = context.request.headers.get("Accept") === "application/json";
     try {
       await write(context, form);
+      if (inPlace) return new Response(null, { status: 204 });
       const back = form.get("return");
       return context.redirect(back === null ? navigation.update({}) : returnPath(back), 303);
     } catch (caught) {
       const error = ApiError.from(caught);
       if (error.status === 401 || error.status === 400) throw error;
       failure = { message: errorMessage(error), status: error.status };
+      if (inPlace) return Response.json({ message: failure.message }, { status: error.status });
     }
   }
 
@@ -83,7 +88,7 @@ async function write(context: Context, form: FormData): Promise<void> {
     if (!Number.isSafeInteger(value) || value <= 0) throw new ApiError(400);
     return value;
   };
-  switch (form.get("action")) {
+  switch (form.get("intent")) {
     case "read": {
       await load(
         notificationInboxMarkRead({ client, headers, path: { notification_id: id("id") } }),
@@ -93,6 +98,12 @@ async function write(context: Context, form: FormData): Promise<void> {
     case "unread": {
       await load(
         notificationInboxMarkUnread({ client, headers, path: { notification_id: id("id") } }),
+      );
+      return;
+    }
+    case "dismiss": {
+      await load(
+        notificationInboxDismiss({ client, headers, path: { notification_id: id("id") } }),
       );
       return;
     }

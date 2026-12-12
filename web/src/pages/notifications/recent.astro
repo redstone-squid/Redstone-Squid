@@ -10,7 +10,7 @@ export const partial = true;
 const { items, unread } = await loadRecent(Astro);
 ---
 
-<div data-swap="notification-panel">
+<div data-swap="notification-panel" data-unread={unread}>
   <NotificationPanel
     {items}
     {unread}

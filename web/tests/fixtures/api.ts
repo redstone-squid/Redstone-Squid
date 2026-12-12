@@ -660,8 +660,9 @@ const titleBaselines = new Map<string, number[] | null>();
 /** Sessions that have claimed CircuitSage's unowned credit. */
 const claimed = new Set<string>();
 /** Each session's subscription to the fixture creator. */
-/** Each session's read notifications, by ID, and whether it turned its inbox on. */
+/** Each session's read and dismissed notifications, by ID, and whether it turned its inbox on. */
 const notificationsRead = new Map<string, Set<number>>();
+const notificationsDismissed = new Map<string, Set<number>>();
 const inboxTurnedOn = new Set<string>();
 /** Each session's favourite build IDs, newest first. */
 const favourites = new Map<string, number[]>();
@@ -709,9 +710,10 @@ function inbox(request: Request): InboxNotificationDetail[] {
       payload: { kind: "build_confirmed", build },
     },
   ];
-  return items.map((item) =>
-    read.has(item.id) ? { ...item, read_at: "2026-11-21T00:00:00Z" } : item,
-  );
+  const dismissed = notificationsDismissed.get(user) ?? new Set();
+  return items
+    .filter((item) => !dismissed.has(item.id))
+    .map((item) => (read.has(item.id) ? { ...item, read_at: "2026-11-21T00:00:00Z" } : item));
 }
 
 function session(request: Request): SessionSnapshot {
@@ -963,6 +965,11 @@ async function routeRequest(request: Request): Promise<Response> {
       });
     }
     if (!csrfMatches(request)) return problem(request, 403, "FORBIDDEN");
+    if (request.method === "DELETE") {
+      const id = Number(/\/inbox\/(\d+)$/.exec(url.pathname)?.[1]);
+      notificationsDismissed.set(user, new Set(notificationsDismissed.get(user)).add(id));
+      return new Response(null, { status: 204 });
+    }
     const read = new Set(notificationsRead.get(user) ?? [1]);
     const [, id, action] = /\/inbox\/(?:(\d+)\/)?(read|unread|read-all)$/.exec(url.pathname) ?? [];
     if (action === "read-all") {

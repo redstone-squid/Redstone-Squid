@@ -1,18 +1,20 @@
 ---
+import CheckCheck from "@lucide/svelte/icons/check-check";
+import Settings from "@lucide/svelte/icons/settings";
 import NotificationList from "@/features/notifications/NotificationList.svelte";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import * as m from "@/locales/messages.gen";
+import { settingRoute } from "@/navigation/accounts";
 import { loadInbox } from "@/server/notifications";
 import Button from "@/ui/actions/Button.svelte";
-import EmptyState from "@/ui/feedback/EmptyState.svelte";
 import Notice from "@/ui/feedback/Notice.svelte";
 import Layout from "@/ui/layout/Layout.svelte";
 import Pagination from "@/ui/navigation/Pagination.svelte";
 import SegmentedControl from "@/ui/navigation/SegmentedControl.svelte";
 import PageHeader from "@/ui/patterns/PageHeader.svelte";
 
-// The visitor's inbox, newest first. Marking read and unread are plain POST forms that
-// redirect back to the same page.
+// The visitor's inbox, newest first. Its forms post to this page and redirect back to it;
+// the hydrated list applies its own in place.
 const page = await loadInbox(Astro);
 if (page instanceof Response) return page;
 if (page.failure) Astro.response.status = page.failure.status;
@@ -23,14 +25,24 @@ const newest = page.items[0]?.id;
 <CatalogueLayout {title} noindex>
   <Layout pattern="stack" gap="xl">
     <PageHeader {title}>
-      {page.unreadCount > 0 && (
-        <form method="post" slot="actions">
-          <input type="hidden" name="through_id" value={newest ?? ""} />
-          <Button type="submit" name="action" value="read-all">
-            {m.notificationsMarkAllRead()}
-          </Button>
-        </form>
-      )}
+      <Layout pattern="cluster" gap="xs" slot="actions">
+        <Button
+          href={settingRoute({ section: "notifications" }).href()}
+          variant="quiet"
+          icon={Settings}
+        >
+          {m.notificationsSettings()}
+        </Button>
+        {page.unreadCount > 0 && (
+          <form method="post">
+            <input type="hidden" name="intent" value="read-all" />
+            <input type="hidden" name="through_id" value={newest ?? ""} />
+            <Button type="submit" icon={CheckCheck}>
+              {m.notificationsMarkAllRead()}
+            </Button>
+          </form>
+        )}
+      </Layout>
     </PageHeader>
     {page.failure && (
       <Notice tone="danger" role="alert">
@@ -41,7 +53,7 @@ const newest = page.items[0]?.id;
       <Notice tone="warning">
         {m.notificationsInboxOff()}
         <form method="post" slot="actions">
-          <Button type="submit" name="action" value="inbox-on" size="sm">
+          <Button type="submit" name="intent" value="inbox-on" size="sm">
             {m.notificationsInboxTurnOn()}
           </Button>
         </form>
@@ -63,11 +75,14 @@ const newest = page.items[0]?.id;
           },
         ]}
       />
-      {page.items.length === 0 ? (
-        <EmptyState title={page.unread ? m.notificationsEmptyUnread() : m.notificationsEmpty()} />
-      ) : (
-        <NotificationList items={page.items} label={title} />
-      )}
+      <NotificationList
+        client:load
+        items={page.items}
+        unread={page.unreadCount}
+        returnTo={Astro.locals.requestedPath}
+        label={title}
+        empty={page.unread ? m.notificationsEmptyUnread() : m.notificationsEmpty()}
+      />
       <Pagination
         {...page.pagination}
         labels={{ nav: m.navPagination(), previous: m.commonPrevious(), next: m.commonNext() }}
