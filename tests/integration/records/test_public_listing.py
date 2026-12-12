@@ -447,7 +447,9 @@ async def test_restriction_match_modes_follow_tiers(
         return {build.id for build in listed.items}, holders
 
     assert await found((semi.slug,), SetMatchMode.ALL) == ({ids["full"], ids["semi"]},) * 2
-    assert await found((semi.slug,), SetMatchMode.EXACT) == ({ids["semi"]},) * 2
+    # Exact compares the restrictions of the item being listed. The 2x2 door
+    # carries only Full Seamless, but also wins the Semi Seamless category.
+    assert await found((semi.slug,), SetMatchMode.EXACT) == ({ids["semi"]}, {ids["semi"], ids["full"]})
     assert await found((full.slug, semi.slug), SetMatchMode.ANY) == ({ids["full"], ids["semi"]},) * 2
     assert await found((full.slug, semi.slug), SetMatchMode.ALL) == ({ids["full"]},) * 2
     # Every build also holds its unrestricted category.

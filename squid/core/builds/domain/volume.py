@@ -7,7 +7,7 @@ from fractions import Fraction
 from math import ceil
 from typing import Self
 
-from squid.core.errors import JSONValue
+from squid.core.errors import JSONValue, ValidationError
 
 
 @dataclass(frozen=True, slots=True)
@@ -34,18 +34,18 @@ class WiringVolume:
         for phase in ("open", "closed", "motion", "open_hallway", "entities"):
             lines = str(readings.get(phase) or "").strip().splitlines()
             if not lines and phase in {"open", "closed", "motion"}:
-                raise ValueError(phase)
+                raise ValidationError(phase)
             entity = phase == "entities"
             pattern = r"-?\d{1,9}(?:\.\d{1,12})?" if entity else r"-?\d{1,9}"
             for line in lines:
                 tokens = line.replace(",", " ").split()
                 if len(tokens) != 6 or not all(re.fullmatch(pattern, token) for token in tokens):
-                    raise ValueError(phase)
+                    raise ValidationError(phase)
                 points = [Fraction(token) for token in tokens]
                 for axis, (a, b) in enumerate(zip(points[:3], points[3:], strict=True)):
                     start, end = min(a, b), max(a, b) + (0 if entity else 1)
                     if start == end:
-                        raise ValueError(phase)
+                        raise ValidationError(phase)
                     if axis == len(lower):
                         lower.append(start)
                         upper.append(end)
