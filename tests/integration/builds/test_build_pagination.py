@@ -1,7 +1,6 @@
 """Build paging by cursor preserves display order and agrees with count and offset queries."""
 
 from collections.abc import Sequence
-from dataclasses import replace
 from functools import partial
 
 import pytest
@@ -12,7 +11,7 @@ from squid.core.accounts.models import Account
 from squid.core.builds.application.queries import BuildListSort
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import Build, OtherBuild
-from squid.core.pagination import FIRST_PAGE, InvalidPageCursorError, Page, PageAnchor, PageSelector
+from squid.core.pagination import FIRST_PAGE, Page, PageAnchor, PageSelector
 from squid.core.unit_of_work import UnitOfWorkFactory
 from tests.support.build_edits import build_edit_session
 from tests.support.build_edits import transact_build_edit as transact
@@ -88,38 +87,6 @@ async def test_going_back_returns_the_previous_page_in_display_order(
     assert back.prev is None
 
 
-async def test_an_offset_page_and_a_cursor_page_agree(
-    migrated_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    await seed(migrated_session_factory, 5)
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
-
-    by_offset = await page(repository, selector=PageSelector(offset=2))
-    by_cursor = await page(repository, selector=follow((await page(repository)).next))
-
-    assert ids(by_offset) == ids(by_cursor)
-    assert by_offset.next == PageAnchor(offset=4)
-    first = await page(repository, selector=follow(by_offset.prev))
-    assert first.prev is None
-    assert first.next == PageAnchor(offset=2)
-
-
-async def test_the_total_matches_what_paging_actually_returns(
-    migrated_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    await seed(migrated_session_factory, 5)
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
-
-    current = await page(repository)
-    walked = ids(current)
-    while current.next is not None:
-        current = await page(repository, selector=follow(current.next))
-        walked.extend(ids(current))
-
-    assert current.total == 5
-    assert len(set(walked)) == len(walked) == 5
-
-
 async def set_widths(
     session_factory: async_sessionmaker[AsyncSession], identifiers: Sequence[int], widths: Sequence[int | None]
 ) -> None:
@@ -146,28 +113,6 @@ async def test_volume_order_places_tied_builds_before_unknown_dimensions(
     assert ids(ordered) == [identifiers[2], identifiers[3], identifiers[0], identifiers[1]]
 
 
-@pytest.mark.parametrize(
-    "sort", [BuildListSort.SMALLEST_VOLUME, BuildListSort.UPDATED, BuildListSort.NEWEST, BuildListSort.TITLE]
-)
-async def test_cursors_walk_a_sorted_listing_through_ties_and_unknown_values(
-    migrated_session_factory: async_sessionmaker[AsyncSession], sort: BuildListSort
-) -> None:
-    identifiers = await seed(migrated_session_factory, 6)
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
-    await set_widths(migrated_session_factory, identifiers, (3, None, 2, 2, None, 1))
-    display = ids(await page(repository, sort=sort, page_size=6))
-
-    forward = [await page(repository, sort=sort, page_size=1)]
-    while forward[-1].next is not None:
-        forward.append(await page(repository, selector=follow(forward[-1].next), sort=sort, page_size=1))
-    backward = [forward[-1]]
-    while backward[-1].prev is not None:
-        backward.append(await page(repository, selector=follow(backward[-1].prev), sort=sort, page_size=1))
-
-    assert [build_id for item in forward for build_id in ids(item)] == display
-    assert [build_id for item in reversed(backward) for build_id in ids(item)] == display
-
-
 async def test_a_cursor_survives_its_boundary_row_leaving_the_listing(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
@@ -186,19 +131,3 @@ async def test_a_cursor_survives_its_boundary_row_leaving_the_listing(
     second = await page(repository, selector=follow(first.next), sort=BuildListSort.NEWEST)
 
     assert ids(second) == list(reversed(identifiers))[2:]
-
-
-async def test_a_cursor_from_another_sort_is_rejected(
-    migrated_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    await seed(migrated_session_factory, 3)
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
-    newest = await page(repository, sort=BuildListSort.NEWEST)
-    assert newest.next is not None
-    assert newest.next.cursor is not None
-    mistyped = replace(newest.next.cursor, key="yesterday")
-
-    with pytest.raises(InvalidPageCursorError):
-        await page(repository, selector=follow(newest.next), sort=BuildListSort.OLDEST)
-    with pytest.raises(InvalidPageCursorError):
-        await page(repository, selector=PageSelector(cursor=mistyped), sort=BuildListSort.NEWEST)

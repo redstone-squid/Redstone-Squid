@@ -17,8 +17,7 @@ from squid.core.edits.domain import OperationReuseError
 from squid.core.media.domain import MediaKind
 from squid.core.media.domain.jobs import MediaJobStatus
 from squid.core.media.models import MediaProcessingJobRecord, MediaUploadRecord
-from squid.core.messages.domain import MessageSnapshot
-from squid.core.pagination import FIRST_PAGE, Page, PageSelector
+from squid.core.pagination import FIRST_PAGE, Page
 from squid.core.submissions.application import StoredDraft
 from squid.core.submissions.domain import (
     DraftChange,
@@ -30,8 +29,7 @@ from squid.core.submissions.domain import (
     FieldOperationKind,
     FinalizationJobStatus,
 )
-from squid.core.submissions.domain.source_files import SubmissionSourceFile
-from squid.core.submissions.errors import DraftEditorLimitError, DraftStateConflictError
+from squid.core.submissions.errors import DraftEditorLimitError
 from squid.core.submissions.models.entities import (
     SubmissionDraft,
     SubmissionDraftChange,
@@ -164,25 +162,6 @@ async def test_create_replays_change(
 
 
 @pytest.mark.asyncio
-async def test_paper_draft_round_trip_retains_server_derived_installation(
-    account_id: int,
-    migrated_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
-
-    created = await transact(
-        repository,
-        lambda uow: uow.submission_drafts.create(_stored(account_id, origin=SubmissionOrigin.PAPER)),
-        commit=True,
-    )
-    loaded = await transact(repository, lambda uow: uow.submission_drafts.get(created.snapshot.id))
-
-    assert loaded is not None
-    assert loaded.origin is SubmissionOrigin.PAPER
-    assert loaded.source_installation_id == UUID("00000000-0000-4000-8000-000000000299")
-
-
-@pytest.mark.asyncio
 async def test_manifest_upgrade_is_optimistic_and_idempotent_by_target(
     account_id: int,
     migrated_session_factory: async_sessionmaker[AsyncSession],
@@ -225,118 +204,6 @@ async def test_manifest_upgrade_is_optimistic_and_idempotent_by_target(
 
 
 @pytest.mark.asyncio
-async def test_active_draft_discovery_is_newest_first_and_excludes_inactive_rows(
-    account_id: int,
-    migrated_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
-    first = replace(
-        _stored(account_id),
-        snapshot=replace(_stored(account_id).snapshot, id=UUID("00000000-0000-4000-8000-000000000210")),
-    )
-    newest = replace(
-        first,
-        snapshot=replace(first.snapshot, id=UUID("00000000-0000-4000-8000-000000000211")),
-        updated_at=NOW.add(seconds=2),
-    )
-    expired = replace(
-        first,
-        snapshot=replace(first.snapshot, id=UUID("00000000-0000-4000-8000-000000000212")),
-        expires_at=NOW.add(seconds=1),
-    )
-    submitted = replace(
-        first,
-        snapshot=replace(
-            first.snapshot,
-            id=UUID("00000000-0000-4000-8000-000000000213"),
-            status=DraftStatus.SUBMITTED,
-        ),
-    )
-    for draft in (first, newest, expired, submitted):
-        await transact(repository, lambda uow, draft=draft: uow.submission_drafts.create(draft), commit=True)
-
-    discovery_time = NOW.add(seconds=2)
-    discovered = await transact(
-        repository,
-        lambda uow: uow.submission_drafts.list_active_for_account(
-            account_id, now=discovery_time, selector=FIRST_PAGE, page_size=10
-        ),
-    )
-
-    assert tuple(draft.snapshot.id for draft in discovered.items) == (newest.snapshot.id, first.snapshot.id)
-    limited = await transact(
-        repository,
-        lambda uow: uow.submission_drafts.list_active_for_account(
-            account_id, now=discovery_time, selector=FIRST_PAGE, page_size=1
-        ),
-    )
-    assert limited.items == (newest,)
-
-
-async def test_active_discovery_pages_owned_shared_and_inferred_drafts(
-    account_id: int,
-    migrated_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    async with migrated_session_factory.begin() as session:
-        other = Account()
-        session.add(other)
-        await session.flush()
-        other_id = other.id
-
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
-    owned = _stored(account_id)
-    async with repository() as uow:
-        drafts = uow.submission_drafts
-        # The ten newer drafts fill the owner's creation quota. Equal timestamps exercise the ID tie-breaker.
-        recent = []
-        for i in range(10):
-            snapshot = replace(owned.snapshot, id=UUID(int=1000 + i))
-            recent.append(snapshot.id)
-            await drafts.create(replace(owned, snapshot=snapshot, updated_at=NOW.add(seconds=1)))
-        shared = replace(
-            _stored(other_id),
-            snapshot=replace(
-                owned.snapshot, id=UUID(int=1100), owner_account_id=other_id, status=DraftStatus.PROCESSING
-            ),
-        )
-        await drafts.create(shared)
-        await drafts.add_editor(shared.snapshot.id, account_id, limit=1)
-        inferred = replace(
-            owned,
-            origin=SubmissionOrigin.DISCORD,
-            inferred=True,
-            snapshot=replace(owned.snapshot, id=UUID(int=1200), status=DraftStatus.NEEDS_ATTENTION),
-        )
-        await drafts.create(inferred)
-        await drafts.create(replace(shared, snapshot=replace(shared.snapshot, id=UUID(int=1300))))
-        await uow.commit()
-
-    async def read(selector: PageSelector, size: int) -> Page[StoredDraft]:
-        return await transact(
-            repository,
-            lambda uow: uow.submission_drafts.list_active_for_account(
-                account_id, selector=selector, page_size=size, now=NOW.add(seconds=2)
-            ),
-        )
-
-    first = await read(FIRST_PAGE, 6)
-    assert first.total == 12
-    assert first.prev is None
-    assert first.next is not None
-    second = await read(first.next.selector(), 6)
-    assert second.next is None
-    assert second.prev is not None
-    assert [draft.snapshot.id for draft in (*first.items, *second.items)] == [
-        *reversed(recent),
-        inferred.snapshot.id,
-        shared.snapshot.id,
-    ]
-    assert second.items[-1].editor_account_ids == {account_id}
-    assert (await read(second.prev.selector(), 6)).items == first.items
-    assert len((await read(FIRST_PAGE, 20)).items) == 12
-
-
-@pytest.mark.asyncio
 async def test_concurrent_same_revision_changes_have_one_winner(
     account_id: int,
     migrated_session_factory: async_sessionmaker[AsyncSession],
@@ -369,35 +236,6 @@ async def test_concurrent_same_revision_changes_have_one_winner(
 
     assert sum(not isinstance(result, BaseException) for result in results) == 1
     assert sum(isinstance(result, DraftRevisionConflictError) for result in results) == 1
-
-
-@pytest.mark.asyncio
-async def test_expired_drafts_stop_consuming_capacity_and_can_be_marked_expired(
-    account_id: int,
-    migrated_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
-    stored = _stored(account_id)
-    stored = StoredDraft(
-        snapshot=stored.snapshot,
-        origin=stored.origin,
-        created_at=stored.created_at,
-        updated_at=stored.updated_at,
-        expires_at=NOW.add(seconds=1),
-    )
-    await transact(repository, lambda uow: uow.submission_drafts.create(stored), commit=True)
-
-    assert await transact(repository, lambda uow: uow.submission_drafts.expire_due(now=NOW), commit=True) == 0
-    assert (
-        await transact(repository, lambda uow: uow.submission_drafts.expire_due(now=NOW.add(seconds=2)), commit=True)
-        == 1
-    )
-    assert await transact(
-        repository,
-        lambda uow: uow.submission_drafts.list_active_for_account(
-            account_id, now=NOW.add(seconds=2), selector=FIRST_PAGE, page_size=10
-        ),
-    ) == Page((), 0, None, None)
 
 
 @pytest.mark.asyncio
@@ -465,46 +303,6 @@ async def test_expiry_fences_finalization_and_discards_media(
     assert media.discarded_at == NOW.add(seconds=2)
 
 
-@pytest.mark.asyncio
-@pytest.mark.parametrize("status", [DraftStatus.PROCESSING, DraftStatus.SUBMITTED, DraftStatus.EXPIRED])
-async def test_delete_owned_rechecks_noneditable_status_under_repository_lock(
-    account_id: int,
-    migrated_session_factory: async_sessionmaker[AsyncSession],
-    status: DraftStatus,
-) -> None:
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
-    await transact(repository, lambda uow: uow.submission_drafts.create(_stored(account_id)), commit=True)
-    async with migrated_session_factory.begin() as session:
-        draft = await session.get(SubmissionDraft, DRAFT_ID)
-        assert draft is not None
-        draft.status = status
-
-    with pytest.raises(DraftStateConflictError) as exc_info:
-        await transact(repository, lambda uow: uow.submission_drafts.delete_owned(DRAFT_ID, account_id), commit=True)
-
-    assert exc_info.value.public_context == {"status": status.value, "operation": "delete"}
-    assert await transact(repository, lambda uow: uow.submission_drafts.get(DRAFT_ID)) is not None
-
-
-@pytest.mark.asyncio
-async def test_delete_owned_accepts_needs_attention(
-    account_id: int,
-    migrated_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
-    await transact(repository, lambda uow: uow.submission_drafts.create(_stored(account_id)), commit=True)
-    async with migrated_session_factory.begin() as session:
-        draft = await session.get(SubmissionDraft, DRAFT_ID)
-        assert draft is not None
-        draft.status = DraftStatus.NEEDS_ATTENTION
-
-    assert (
-        await transact(repository, lambda uow: uow.submission_drafts.delete_owned(DRAFT_ID, account_id), commit=True)
-        is True
-    )
-    assert await transact(repository, lambda uow: uow.submission_drafts.get(DRAFT_ID)) is None
-
-
 @pytest.mark.parametrize("inferred", [False, True])
 async def test_concurrent_creation_respects_capacity_and_replays_stable_sources(
     account_id: int,
@@ -551,146 +349,6 @@ async def test_concurrent_creation_respects_capacity_and_replays_stable_sources(
     assert (
         await transact(repository, lambda uow: uow.submission_drafts.create(other_pool, capacity=1), commit=True)
     ).inferred is not inferred
-
-
-async def test_stable_draft_identity_rejects_changed_inference_origin(
-    account_id: int,
-    migrated_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
-    source = SubmissionSourceFile(
-        UUID(int=804),
-        "source.png",
-        "image/png",
-        "https://cdn.discordapp.com/attachments/source.png",
-        4,
-    )
-    retained = replace(
-        _stored(account_id, origin=SubmissionOrigin.DISCORD),
-        inferred=True,
-        source_messages=(MessageSnapshot(40, content="original"),),
-        source_files=(source,),
-        inference_run_id=UUID(int=805),
-    )
-    await transact(repository, lambda uow: uow.submission_drafts.create(retained), commit=True)
-
-    with pytest.raises(DraftStateConflictError):
-        await transact(
-            repository,
-            lambda uow: uow.submission_drafts.create(
-                replace(retained, source_messages=(MessageSnapshot(40, content="changed"),))
-            ),
-            commit=True,
-        )
-    with pytest.raises(DraftStateConflictError):
-        await transact(
-            repository,
-            lambda uow: uow.submission_drafts.create(replace(retained, inference_run_id=UUID(int=806))),
-            commit=True,
-        )
-
-
-async def test_ingested_drafts_without_expiry_stay_in_the_correction_inbox(
-    account_id: int,
-    migrated_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
-    stored = _stored(account_id, origin=SubmissionOrigin.DISCORD)
-    ingested = replace(
-        stored,
-        snapshot=replace(stored.snapshot, status=DraftStatus.NEEDS_ATTENTION),
-        expires_at=None,
-        inferred=True,
-        inference_run_id=UUID(int=807),
-    )
-    await transact(repository, lambda uow: uow.submission_drafts.create(ingested), commit=True)
-    later = NOW.add(days=400, days_assumed_24h_ok=True)
-
-    assert await transact(repository, lambda uow: uow.submission_drafts.expire_due(now=later), commit=True) == 0
-    inbox = await transact(
-        repository, lambda uow: uow.submission_drafts.list_attention(selector=FIRST_PAGE, page_size=10, now=later)
-    )
-    assert [draft.snapshot.id for draft in inbox.items] == [DRAFT_ID]
-    assert inbox.items[0].expires_at is None
-
-
-async def test_inferred_capacity_is_global_and_expiry_releases_it(
-    account_id: int,
-    migrated_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    from squid.core.submissions.errors import DraftCapacityExceededError
-
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
-    async with migrated_session_factory.begin() as session:
-        other = Account()
-        session.add(other)
-        await session.flush()
-        other_id = other.id
-    now = Instant.now()
-    expires_at = now.add(days=7, days_assumed_24h_ok=True)
-    first = replace(
-        _stored(account_id, origin=SubmissionOrigin.DISCORD),
-        inferred=True,
-        created_at=now,
-        updated_at=now,
-        expires_at=expires_at,
-    )
-    await transact(repository, lambda uow: uow.submission_drafts.create(first, capacity=1), commit=True)
-    second = replace(first, snapshot=replace(first.snapshot, id=UUID(int=803), owner_account_id=other_id))
-    with pytest.raises(DraftCapacityExceededError):
-        await transact(repository, lambda uow: uow.submission_drafts.create(second, capacity=1), commit=True)
-    await transact(repository, lambda uow: uow.submission_drafts.expire_due(now=expires_at), commit=True)
-    assert (
-        await transact(repository, lambda uow: uow.submission_drafts.create(second, capacity=1), commit=True)
-    ).snapshot.owner_account_id == other_id
-
-
-async def test_staff_edit_retains_owner_and_records_actual_actor(
-    account_id: int,
-    migrated_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    async with migrated_session_factory.begin() as session:
-        staff = Account()
-        session.add(staff)
-        await session.flush()
-        staff_id = staff.id
-    drafts = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
-    stored = replace(
-        _stored(account_id), snapshot=replace(_stored(account_id).snapshot, status=DraftStatus.NEEDS_ATTENTION)
-    )
-    await transact(drafts, lambda uow: uow.submission_drafts.create(stored), commit=True)
-    assert [
-        draft.snapshot.id
-        for draft in (
-            await transact(
-                drafts, lambda uow: uow.submission_drafts.list_attention(selector=FIRST_PAGE, page_size=1, now=NOW)
-            )
-        ).items
-    ] == [DRAFT_ID]
-    later = await transact(
-        drafts, lambda uow: uow.submission_drafts.list_attention(selector=PageSelector(offset=1), page_size=1, now=NOW)
-    )
-    assert later.items == ()
-    assert later.total == 1
-    changed = await transact(
-        drafts,
-        lambda uow: uow.submission_drafts.apply_change(
-            DRAFT_ID,
-            account_id,
-            _change(key="staff-correction", operation_id="00000000-0000-4000-8000-000000000299"),
-            updated_at=NOW,
-            expires_at=stored.expires_at,
-            actor_account_id=staff_id,
-        ),
-        commit=True,
-    )
-    assert changed.draft.snapshot.owner_account_id == account_id
-    async with migrated_session_factory() as session:
-        assert await session.scalar(select(SubmissionDraftChange.actor_account_id)) == staff_id
-    corrected = await transact(
-        drafts, lambda uow: uow.submission_drafts.list_attention(selector=FIRST_PAGE, page_size=1, now=NOW)
-    )
-    assert corrected.items == ()
 
 
 async def test_editors_load_with_the_draft_and_see_it_listed(

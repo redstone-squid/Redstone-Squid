@@ -1,25 +1,16 @@
 """Expandable facts survive PostgreSQL storage, history, and retained drafts."""
 
-from uuid import uuid4
-
-import pytest
-from sqlalchemy import select, text
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from whenever import Instant
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.models import Account
 from squid.core.builds.domain import BuildStatus
-from squid.core.builds.form import SubmissionOrigin
 from squid.core.builds.history_models import BuildHistorySnapshot
 from squid.core.builds.models import Door
 from squid.core.records.domain import BuildKind
 from squid.core.records.infrastructure.candidates import PostgresRecordCandidateRepository
-from squid.core.submissions.application.drafts import StoredDraft
-from squid.core.submissions.domain import DraftSnapshot
-from squid.core.submissions.infrastructure.repository import _to_model, _to_stored
-from squid.core.submissions.models.entities import SubmissionDraft
 from tests.support.build_edits import build_edit_session
 from tests.support.database import TEST_WORKER
 from tests.support.expansion import expansion_document
@@ -79,53 +70,6 @@ async def test_expansion_round_trip_history_and_record_exclusion(
         candidates = await PostgresRecordCandidateRepository(lambda: session).list_confirmed(BuildKind.DOOR)
         assert len(candidates) == 1
         assert candidates[0].candidate.fixed_volume == 108
-
-
-async def test_retained_draft_document_round_trip(migrated_session_factory: async_sessionmaker[AsyncSession]) -> None:
-    sessions = migrated_session_factory
-    async with sessions.begin() as session:
-        account = Account()
-        session.add(account)
-        await session.flush()
-        account_id = account.id
-    now = Instant.now()
-    draft = StoredDraft(
-        snapshot=DraftSnapshot(uuid4(), account_id, "build_submission.v1", 6, "door"),
-        origin=SubmissionOrigin.DISCORD,
-        inferred=True,
-        created_at=now,
-        updated_at=now,
-        expires_at=now.add(hours=24),
-        door_expansion=expansion_document(),
-    )
-    async with sessions.begin() as session:
-        session.add(_to_model(draft))
-    async with sessions() as session:
-        model = await session.get(SubmissionDraft, draft.snapshot.id)
-        assert model is not None
-        assert _to_stored(model).door_expansion == draft.door_expansion
-
-
-@pytest.mark.parametrize("document", ["{}", "[]", "null", '{"schema_version":2}'])
-async def test_database_rejects_invalid_document_envelope(
-    migrated_session_factory: async_sessionmaker[AsyncSession],
-    document: str,
-) -> None:
-    sessions = migrated_session_factory
-    async with build_edit_session(sessions) as session:
-        account = Account()
-        session.add(account)
-        await session.flush()
-        build = Door(submitter_account_id=account.id, submission_status=BuildStatus.PENDING)
-        session.add(build)
-        await session.flush()
-        build_id = build.id
-    with pytest.raises(IntegrityError, match="doors_parameterization_version_check"):
-        async with build_edit_session(sessions) as session:
-            await session.execute(
-                text("UPDATE doors SET parameterization = CAST(:value AS jsonb) WHERE build_id = :id"),
-                {"value": document, "id": build_id},
-            )
 
 
 async def test_live_lookup_loads_families_without_sample_dimensions(

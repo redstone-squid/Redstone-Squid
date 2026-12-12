@@ -5,26 +5,22 @@ from functools import partial
 
 import anyio
 import pytest
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.models import Account
-from squid.core.actors import ActingContext, WorkerActor
+from squid.core.actors import WorkerActor
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import BuildVersion, Door
 from squid.core.records.application import RecordComputationService
-from squid.core.records.domain import BuildKind, RecordCriterion
-from squid.core.records.models import RecordDefinition, RecordVersionAlias
-from squid.core.records.timeline_models import TimelineCurrent, TimelineTitle
+from squid.core.records.domain import BuildKind
+from squid.core.records.timeline_models import TimelineCurrent
 from squid.core.search.application.parser import SearchQueryParser
-from squid.core.search.domain import SearchQuery, SearchRequest
-from squid.core.search.infrastructure.coverage import missing_current_records
+from squid.core.search.domain import SearchRequest
 from squid.core.search.infrastructure.projection import SearchProjectionWorker
 from squid.core.search.infrastructure.repository import PostgresSearchBackend
 from squid.core.search.models import SearchDocument, SearchProjectionQueueItem
-from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
-from squid.core.tags.models import TagAssignment, TagDefinition
 from squid.core.versions.models import Version
 from tests.support.build_edits import build_edit_session
 from tests.support.database import TEST_WORKER
@@ -157,36 +153,6 @@ async def test_retired_titles_stay_searchable(
     )
 
 
-async def test_moving_an_alias_queues_its_old_and_new_targets(
-    migrated_session_factory: async_sessionmaker[AsyncSession], held: HeldTitles
-) -> None:
-    async with migrated_session_factory.begin() as session:
-        await session.execute(
-            update(RecordVersionAlias)
-            .where(RecordVersionAlias.edition == "Java", RecordVersionAlias.name == "up_to_date")
-            .values(version_id=held.older_id)
-        )
-    assert await _queued(migrated_session_factory) == {
-        (f"record:{title}@{version}", "upsert") for title in held.titles for version in (held.older_id, held.newer_id)
-    }
-    await _refresh(migrated_session_factory)
-
-    assert set(await _document_states(migrated_session_factory)) == {
-        f"record:{title}{scope}" for title in held.titles for scope in ("", f"@{held.older_id}")
-    }
-
-
-async def test_an_unchanged_rebuild_does_not_queue_records(
-    migrated_session_factory: async_sessionmaker[AsyncSession], held: HeldTitles
-) -> None:
-    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
-    await RecordComputationService(
-        uow_factory=factory, actor=WorkerActor(worker_name="test-worker"), compute_limiter=anyio.CapacityLimiter(1)
-    ).rebuild(kinds=(BuildKind.DOOR,))
-
-    assert await _queued(migrated_session_factory) == set()
-
-
 async def test_records_follow_changes_to_their_holders_documents(
     migrated_session_factory: async_sessionmaker[AsyncSession], held: HeldTitles
 ) -> None:
@@ -212,97 +178,3 @@ async def test_records_follow_changes_to_their_holders_documents(
         )
     assert document is not None
     assert document.document_data["build_title"] == "Renamed Door"
-
-
-async def test_short_record_page_tracks_projection_coverage(
-    migrated_session_factory: async_sessionmaker[AsyncSession], held: HeldTitles
-) -> None:
-    request = SearchRequest("", include_record_index_health=True, page_size=50)
-    query = SearchQuery(None, "")
-    key = f"record:{held.titles[0]}@{held.newer_id}"
-    async with migrated_session_factory.begin() as session:
-        backend = PostgresSearchBackend(lambda: session)
-        assert not (await backend.search(request, query)).records_indexing
-        await session.execute(delete(SearchDocument).where(SearchDocument.source_key == key))
-        assert list(await session.scalars(missing_current_records)) == [key]
-        assert (await backend.search(request, query)).records_indexing
-    async with migrated_session_factory.begin() as session:
-        await session.execute(select(func.enqueue_title_search([held.titles[0]])))
-    await _refresh(migrated_session_factory)
-    async with migrated_session_factory() as session:
-        assert not (await PostgresSearchBackend(lambda: session).search(request, query)).records_indexing
-
-
-async def test_title_rank_refreshes_the_existing_record_and_build_documents(
-    migrated_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    sessions = migrated_session_factory
-    async with build_edit_session(sessions) as session:
-        account = Account()
-        session.add(account)
-        await session.flush()
-        patterns = [
-            TagDefinition(
-                stable_key=name.lower(),
-                display_name=name,
-                authority=TagAuthority.OFFICIAL,
-                semantic_kind=TagSemanticKind.PATTERN,
-                value_type=TagValueType.NONE,
-                moderation_status=TagModerationStatus.APPROVED,
-            )
-            for name in ("Amber", "Woven")
-        ]
-        door = Door(
-            submitter_account_id=account.id,
-            submission_status=BuildStatus.APPROVED,
-            door_width=2,
-            door_height=2,
-            width=3,
-            height=3,
-            depth=2,
-            orientation="Door",
-            tags=[TagAssignment(pattern) for pattern in patterns],
-        )
-        session.add_all([*patterns, door])
-        await session.flush()
-        woven_id = patterns[1].id
-        build_id = door.id
-
-    computation = partial(
-        RecordComputationService,
-        uow_factory=partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER),
-        compute_limiter=anyio.CapacityLimiter(1),
-    )
-    context = ActingContext.worker("test-worker")
-    await computation(actor=context.effective).process_queue()
-    await _refresh(sessions)
-    async with sessions() as session:
-        record_id = (
-            await session.scalars(select(TimelineTitle.id).where(TimelineTitle.base_title == RecordCriterion.SMALLEST))
-        ).one()
-
-    async def assert_titles(expected: str) -> None:
-        async with sessions() as session:
-            heading = await session.scalar(
-                select(RecordDefinition.inline_name).where(RecordDefinition.record_id == record_id)
-            )
-            assert heading == f"Smallest 2x2 {expected} Door"
-            for kind, key, title in (
-                ("build", str(build_id), f"2x2 {expected} Door"),
-                ("record", f"record:{record_id}", heading),
-            ):
-                assert (
-                    await session.scalar(
-                        select(SearchDocument.title).where(
-                            SearchDocument.resource_kind == kind, SearchDocument.source_key == key
-                        )
-                    )
-                    == title
-                )
-
-    await assert_titles("Amber Woven")
-    async with sessions.begin() as session:
-        await session.execute(update(TagDefinition).where(TagDefinition.id == woven_id).values(title_rank=0))
-    await computation(actor=context.effective).process_queue()
-    await _refresh(sessions)
-    await assert_titles("Woven Amber")

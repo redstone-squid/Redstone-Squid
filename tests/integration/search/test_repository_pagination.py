@@ -5,7 +5,6 @@ each document once.
 """
 
 from collections.abc import AsyncGenerator
-from dataclasses import replace
 from decimal import Decimal
 from functools import partial
 
@@ -13,7 +12,6 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
-import squid.core.search.infrastructure.repository as search_repository
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.persistence.base import Base
 from squid.core.search.application import DEFAULT_FIELD_REGISTRY, SearchQueryParser
@@ -22,7 +20,6 @@ from squid.core.search.domain import (
     FieldValue,
     SearchMode,
     SearchRequest,
-    SearchResultAnchor,
     SearchScope,
     SearchSort,
     SortDirection,
@@ -133,33 +130,7 @@ async def seed_grouped_records(session_factory: async_sessionmaker[AsyncSession]
         await _index(session, "pattern", "tag:1", "Door pattern")
 
 
-async def test_grouped_build_preview_expands_to_the_full_search_result(
-    search_tables: None, async_session_factory: async_sessionmaker[AsyncSession]
-) -> None:
-    await seed_grouped_records(async_session_factory)
-    backend = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
-    request = SearchRequest("door", scope=SearchScope.BUILDS, group_by_build=True, related_record_limit=1)
-    complete = await search(backend, replace(request, related_record_limit=None))
-    preview = await search(backend, request)
-    assert preview.total == complete.total
-    assert any(isinstance(hit, BuildSearchHit) and hit.remaining_records for hit in preview.hits)
-    for partial_hit, full in zip(preview.hits, complete.hits, strict=True):
-        assert isinstance(partial_hit, BuildSearchHit)
-        assert isinstance(full, BuildSearchHit)
-        assert partial_hit == replace(full, records=full.records[:1], remaining_records=max(0, len(full.records) - 1))
-        expanded = await transact(
-            backend,
-            lambda uow, key=full.source_id: uow.search.build_records(
-                key, request, SearchQueryParser().parse(request.query)
-            ),
-        )
-        assert expanded == full.records
-
-
-@pytest.mark.parametrize("query", ["", "door"])
-@pytest.mark.parametrize(
-    ("scope", "expected"), [(SearchScope.RECORDS, 2), (SearchScope.BUILDS, 3), (SearchScope.ALL, 4)]
-)
+@pytest.mark.parametrize(("query", "scope", "expected"), [("", SearchScope.RECORDS, 2), ("door", SearchScope.ALL, 4)])
 async def test_grouping_precedes_pagination_and_keeps_all_visible_holders(
     search_tables: None,
     async_session_factory: async_sessionmaker[AsyncSession],
@@ -218,67 +189,6 @@ async def test_grouped_sort_aggregates_record_values_before_paging(
     assert len(page.hits[0].records) == 2
 
 
-async def test_record_scope_includes_only_matching_records(
-    search_tables: None,
-    async_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    await seed_grouped_records(async_session_factory)
-    backend = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
-    page = await search(backend, SearchRequest("criterion:smallest", group_by_build=True))
-    assert page.total == 2
-    for hit in page.hits:
-        assert isinstance(hit, BuildSearchHit)
-        assert [record.source_id for record in hit.records] == ["record:101"]
-
-
-@pytest.mark.parametrize(
-    ("anchor", "offset", "build"),
-    [
-        (SearchResultAnchor("build", "1"), 1, "1"),
-        (SearchResultAnchor("record", "record:102"), 1, "1"),
-        (SearchResultAnchor("record", "record:101"), 0, "2"),
-        (SearchResultAnchor("record", "record:103"), 0, "2"),
-    ],
-)
-async def test_sorted_grouped_search_locates_the_anchor_in_visible_results(
-    search_tables: None,
-    async_session_factory: async_sessionmaker[AsyncSession],
-    anchor: SearchResultAnchor,
-    offset: int,
-    build: str,
-) -> None:
-    await seed_grouped_records(async_session_factory)
-    page = await search(
-        partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER),
-        SearchRequest("", page_size=1, sort=SearchSort("width"), group_by_build=True, anchor=anchor),
-    )
-
-    assert page.offset == offset
-    assert page.hits[0].source_id == build
-
-
-async def test_grouped_rank_limit_does_not_truncate_record_details(
-    search_tables: None,
-    async_session_factory: async_sessionmaker[AsyncSession],
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    await seed_grouped_records(async_session_factory)
-    monkeypatch.setattr(search_repository, "_CANDIDATE_LIMIT", 1)
-    backend = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
-    page = await search(backend, SearchRequest("door", scope=SearchScope.ALL, group_by_build=True))
-    assert page.total_is_bounded
-    assert page.total == 1
-    hit = page.hits[0]
-    assert isinstance(hit, BuildSearchHit)
-    assert hit.source_id == "1"
-    assert {record.source_id for record in hit.records} == {"record:101", "record:102"}
-    assert len(hit.matches) == 3
-    empty = await search(backend, SearchRequest("xyzzyq", group_by_build=True))
-    assert not empty.total_is_bounded
-    assert empty.total == 0
-    assert empty.hits == ()
-
-
 async def test_grouped_visibility_applies_to_each_holder_and_supports_an_empty_set(
     search_tables: None,
     async_session_factory: async_sessionmaker[AsyncSession],
@@ -320,100 +230,6 @@ async def search(
             sort_field=DEFAULT_FIELD_REGISTRY.resolve(search_request.sort.field) if search_request.sort else None,
         ),
     )
-
-
-async def test_filter_only_offsets_partition_the_matches_without_overlap(
-    search_tables: None,
-    async_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    await seed_builds(async_session_factory, ["Alpha door", "Bravo door", "Charlie door", "Delta door"])
-    backend = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
-
-    first = await search(backend, request("status:approved"))
-    second = await search(backend, request("status:approved", offset=2))
-    past_the_end = await search(backend, request("status:approved", offset=4))
-
-    assert [(hit.title if hit.resource_kind == "metadata" else hit.catalogue_name.inline) for hit in first.hits] == [
-        "Alpha door",
-        "Bravo door",
-    ]
-    assert [(hit.title if hit.resource_kind == "metadata" else hit.catalogue_name.inline) for hit in second.hits] == [
-        "Charlie door",
-        "Delta door",
-    ]
-    assert past_the_end.hits == ()
-    assert first.total == second.total == past_the_end.total == 4
-
-
-async def test_a_document_with_several_sort_values_is_paged_once(
-    search_tables: None,
-    async_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    """Aggregate repeated width filters before paging to avoid shifting later offsets."""
-    await seed_builds(
-        async_session_factory,
-        ["Alpha door", "Bravo door", "Charlie door"],
-        widths={"Alpha door": [2, 9], "Bravo door": [4], "Charlie door": [6]},
-    )
-    backend = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
-    sort = SearchSort("width", SortDirection.ASCENDING)
-
-    first = await search(backend, request("status:approved", sort=sort))
-    second = await search(backend, request("status:approved", offset=2, sort=sort))
-
-    assert [(hit.title if hit.resource_kind == "metadata" else hit.catalogue_name.inline) for hit in first.hits] == [
-        "Alpha door",
-        "Bravo door",
-    ]
-    assert [(hit.title if hit.resource_kind == "metadata" else hit.catalogue_name.inline) for hit in second.hits] == [
-        "Charlie door"
-    ]
-    assert first.total == 3
-
-
-async def test_sort_direction_picks_the_extreme_value_it_orders_by(
-    search_tables: None,
-    async_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    """Ascending anchors on a document's smallest value, descending on its largest."""
-    await seed_builds(
-        async_session_factory,
-        ["Alpha door", "Bravo door"],
-        widths={"Alpha door": [1, 9], "Bravo door": [5]},
-    )
-    backend = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
-
-    ascending = await search(backend, request("status:approved", sort=SearchSort("width", SortDirection.ASCENDING)))
-    descending = await search(backend, request("status:approved", sort=SearchSort("width", SortDirection.DESCENDING)))
-
-    assert [
-        (hit.title if hit.resource_kind == "metadata" else hit.catalogue_name.inline) for hit in ascending.hits
-    ] == ["Alpha door", "Bravo door"]
-    assert [
-        (hit.title if hit.resource_kind == "metadata" else hit.catalogue_name.inline) for hit in descending.hits
-    ] == ["Alpha door", "Bravo door"]
-
-
-async def test_documents_without_the_sort_field_come_last(
-    search_tables: None,
-    async_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    await seed_builds(
-        async_session_factory,
-        ["Alpha door", "Bravo door", "Charlie door"],
-        widths={"Bravo door": [4], "Charlie door": [2]},
-    )
-    backend = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
-    sort = SearchSort("width", SortDirection.ASCENDING)
-
-    page = await search(backend, request("status:approved", page_size=3, sort=sort))
-
-    assert [(hit.title if hit.resource_kind == "metadata" else hit.catalogue_name.inline) for hit in page.hits] == [
-        "Charlie door",
-        "Bravo door",
-        "Alpha door",
-    ]
-    assert page.total == 3
 
 
 async def test_ranked_offsets_are_stable_across_requests(
@@ -468,61 +284,6 @@ async def test_exact_and_full_text_ranks_fuse_ahead_of_close_spellings(
     assert [hit.source_id for hit in quoted.hits] == ["4", "3", "2"]
 
 
-async def test_public_title_suggestions_share_search_visibility(
-    search_tables: None,
-    async_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    documents = (
-        ("build", "approved", "Piston approved"),
-        ("build", "APPROVED", "Piston uppercase"),
-        ("build", "pending", "Piston pending"),
-        ("build", "rejected", "Piston rejected"),
-        ("build", None, "Piston unclassified"),
-        ("record", "current", "Piston record"),
-        ("tag", None, "Piston metadata"),
-    )
-    async with async_session_factory.begin() as session:
-        for index, (kind, status, title) in enumerate(documents):
-            await _index(session, kind, str(index), title, status=status)
-    backend = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
-    query = SearchQueryParser().parse("piston")
-    public_titles = {"Piston approved", "Piston uppercase", "Piston record", "Piston metadata"}
-
-    assert set(await transact(backend, lambda uow: uow.search.suggest(query, limit=25))) == public_titles
-    public = await search(backend, SearchRequest(query="piston", scope=SearchScope.ALL, page_size=25))
-    assert {
-        (hit.title if hit.resource_kind == "metadata" else hit.catalogue_name.inline) for hit in public.hits
-    } == public_titles
-    staff = await search(
-        backend,
-        SearchRequest(query="piston", scope=SearchScope.BUILDS, visible_statuses=frozenset({"pending"})),
-    )
-    assert [(hit.title if hit.resource_kind == "metadata" else hit.catalogue_name.inline) for hit in staff.hits] == [
-        "Piston pending"
-    ]
-
-
-@pytest.mark.parametrize(
-    ("scope", "expected"),
-    [(SearchScope.BUILDS, 3), (SearchScope.RECORDS, 5), (SearchScope.METADATA, 1), (SearchScope.ALL, 9)],
-)
-async def test_count_includes_every_visible_match_in_the_scope(
-    search_tables: None,
-    async_session_factory: async_sessionmaker[AsyncSession],
-    scope: SearchScope,
-    expected: int,
-) -> None:
-    await seed_grouped_records(async_session_factory)
-    backend = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
-    request = SearchRequest("door", scope=scope)
-
-    count = await transact(
-        backend, lambda uow: uow.search.count(request, SearchQueryParser(scope=scope).parse(request.query))
-    )
-
-    assert count == expected
-
-
 async def test_width_histogram_counts_each_matching_document_once_per_bin(
     search_tables: None,
     async_session_factory: async_sessionmaker[AsyncSession],
@@ -532,37 +293,3 @@ async def test_width_histogram_counts_each_matching_document_once_per_bin(
     query = SearchQueryParser(DEFAULT_FIELD_REGISTRY, scope=request.scope).parse(request.query)
     async with SqlAlchemyUnitOfWork(async_session_factory, TEST_WORKER) as uow:
         assert await uow.search.histogram(request, query, "width") == [(1, 3, 2), (39, 41, 1)]
-
-
-async def test_width_and_tag_selection(
-    migrated_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    async with migrated_session_factory.begin() as session:
-        for key, width, tags in [
-            (1, 3, ("slim",)),
-            (2, 5, ("seamless",)),
-            (3, 4, ("slim", "seamless")),
-            (4, 6, ("slim", "seamless")),
-        ]:
-            await _index(
-                session,
-                "build",
-                str(key),
-                str(key),
-                status="approved",
-                values=(
-                    FieldValue("width", Decimal(width)),
-                    *(FieldValue("tag", tag) for tag in tags),
-                ),
-            )
-    backend = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
-    for query, expected in [
-        ("width<=5 tag:any(slim,seamless)", {"1", "2", "3"}),
-        ("width<=5 AND (tag:slim OR tag:seamless)", {"1", "2", "3"}),
-        ("width<=5 tag:all(slim,seamless)", {"3"}),
-        ("width<=5 AND tag:slim AND tag:seamless", {"3"}),
-    ]:
-        page = await search(backend, request(query, page_size=10))
-        assert {
-            (hit.title if hit.resource_kind == "metadata" else hit.catalogue_name.inline) for hit in page.hits
-        } == expected

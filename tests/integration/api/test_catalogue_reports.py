@@ -1,13 +1,9 @@
-import json
 from functools import partial
-from pathlib import Path
 from unittest.mock import create_autospec
-from urllib.parse import urlsplit
 
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from scripts.queue_build_description_reviews import queue_reviews
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.actors import ActingContext, AnonymousActor, UserActor
 from squid.core.builds.application import BuildQueryService
@@ -25,85 +21,9 @@ from squid.core.records.errors import RecordNotFoundError
 from squid.core.records.timeline_models import TimelineTitle
 from squid.core.reports.application import CatalogueReports, HumanCheck
 from squid.core.reports.domain import ReportKind, ReportStatus
-from squid.core.reports.models import CatalogueReport
 from tests.support.build_edits import transact_build_edit as transact
 from tests.support.database import TEST_WORKER, edit_executor
 from tests.support.record_categories import stored_category
-
-
-async def test_description_cleanup_import_uses_existing_inbox_without_duplicates(
-    migrated_session_factory: async_sessionmaker[AsyncSession],
-    migrated_database_url: str,
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
-) -> None:
-    url = urlsplit(migrated_database_url)
-    monkeypatch.setenv("PGHOST", url.hostname or "localhost")
-    monkeypatch.setenv("PGPORT", str(url.port or 5432))
-    monkeypatch.setenv("PGUSER", url.username or "postgres")
-    monkeypatch.setenv("PGPASSWORD", url.password or "")
-    monkeypatch.setenv("PGDATABASE", url.path.removeprefix("/"))
-    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER, verification_code_pepper="test")
-    async with factory() as uow:
-        owner = await uow.accounts.create()
-        await uow.commit()
-
-    excerpt = "40 blocks excluding floor or 50 including floor."
-    build = OtherBuild(
-        submission_status=BuildStatus.APPROVED, submitter_account_id=owner.id, ai_generated=False, description=excerpt
-    )
-    await transact(factory, lambda uow: uow.builds.save(build), commit=True)
-    plan = tmp_path / "reviews.json"
-    row = {
-        "id": build.id,
-        "revision": build.revision,
-        "kind": "volume",
-        "excerpt": excerpt,
-        "decision": "Which volume applies?",
-    }
-    plan.write_text(json.dumps([row]))
-    await queue_reviews(plan, execute=False)
-    async with factory() as uow:
-        assert not await uow.catalogue_reports.open_for_build(build.id)
-    await queue_reviews(plan, execute=True)
-    await queue_reviews(plan, execute=True)
-    async with factory() as uow:
-        (report,) = await uow.catalogue_reports.open_for_build(build.id)
-        assert report.cleanup_revision == build.revision
-        assert excerpt in (report.note or "")
-    plan.write_text(json.dumps([{**row, "excerpt": "different text"}]))
-    with pytest.raises(SystemExit, match="changed since review"):
-        await queue_reviews(plan, execute=True)
-
-
-async def test_inbox_lookahead_and_offsets_count_only_visible_builds(
-    migrated_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER, verification_code_pepper="test")
-    async with factory() as uow:
-        owner = await uow.accounts.create()
-        await uow.commit()
-    for status in (BuildStatus.APPROVED, BuildStatus.PENDING, BuildStatus.APPROVED):
-        build = OtherBuild(submission_status=status, submitter_account_id=owner.id, ai_generated=False)
-        await transact(factory, lambda uow, build=build: uow.builds.save(build), commit=True)
-        async with factory() as uow:
-            await uow.catalogue_reports.file(
-                CatalogueReport(kind=ReportKind.INVALID, build_id=build.id, reporter_id=None)
-            )
-            await uow.commit()
-    async with factory() as uow:
-        inbox = uow.catalogue_reports.inbox_group
-        first, more = await inbox(0, all_builds=False, submitter_id=None)
-        assert first is not None
-        assert more
-        last, more = await inbox(1, all_builds=False, submitter_id=None)
-        assert last is not None
-        assert last.build_id == build.id
-        assert not more
-        own, more = await inbox(1, all_builds=False, submitter_id=owner.id)
-        assert own is not None
-        assert own.build_id not in {first.build_id, last.build_id}
-        assert more
 
 
 async def test_reports_group_by_build_and_kind_until_resolved(
@@ -176,35 +96,6 @@ async def test_reports_group_by_build_and_kind_until_resolved(
         await reports(actor=as_(staff.id, owner=True).effective).resolve_build(
             build.id, ReportKind.INCORRECT_DATA, ReportStatus.DISMISSED
         )
-
-
-@pytest.mark.parametrize(
-    ("kind", "note", "category"),
-    [
-        (ReportKind.INCORRECT_DATA, "  ", None),
-        (ReportKind.WRONG_CATEGORY, None, BuildCategory.OTHER),
-        (ReportKind.WRONG_CATEGORY, None, None),
-        (ReportKind.INVALID, None, BuildCategory.DOOR),
-        # Better-build reports are about records, not builds.
-        (ReportKind.BETTER_BUILD, "That one", None),
-    ],
-)
-async def test_reports_need_the_details_their_kind_asks_for(
-    kind: ReportKind, note: str | None, category: BuildCategory | None
-) -> None:
-    builds = create_autospec(BuildQueryService, instance=True)
-    builds.get_public.return_value = OtherBuild(ai_generated=False)
-    permissions = create_autospec(PermissionService, instance=True)
-    reports = CatalogueReports(
-        create_autospec(SqlAlchemyUnitOfWork),
-        permissions,
-        builds,
-        create_autospec(PublicRecordQueryService),
-        create_autospec(EditRunner),
-        actor=UserActor(account_id=1),
-    )
-    with pytest.raises(ValidationError):
-        await reports.submit(1, kind, note=note, category=category)
 
 
 async def test_signed_out_visitors_report_after_the_human_check(

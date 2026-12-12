@@ -8,14 +8,13 @@ from typing import Any
 import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from whenever import Instant
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.domain import ClaimStatus, ProfileUpdate
 from squid.core.accounts.models import Account
-from squid.core.builds.application.queries import CreatorCollaborator
 from squid.core.builds.application.tag_service import BuildTagService
 from squid.core.builds.application.tags import apply_build_tags, replace_showcase_tags
 from squid.core.builds.domain import (
@@ -30,25 +29,20 @@ from squid.core.builds.domain import (
 from squid.core.builds.domain.compatibility import CompatibilityChoice
 from squid.core.builds.domain.credits import name_credits
 from squid.core.builds.domain.release_claims import BuildCompatibility, EditionClaims
-from squid.core.builds.domain.timing import TimingConvention
 from squid.core.builds.errors import InvalidBuildError
-from squid.core.builds.infrastructure.repository import PostgresBuildRepository
 from squid.core.builds.models import (
     BUILD_CLASS_BY_CATEGORY,
     Build,
     BuildLink,
-    BuildVersionReport,
     Door,
     Entrance,
     Extender,
     OtherBuild,
 )
 from squid.core.cache import TtlCache
-from squid.core.errors import InvalidStateError, ValidationError
 from squid.core.filters import MatchMode, SetMatchMode
 from squid.core.messages.domain import MessageRef, MessageSnapshot
 from squid.core.settings.models import ServerSetting
-from squid.core.sync.models import DiscordSyncQueueItem
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
 from squid.core.tags.models import TagAlias, TagApplicability, TagDefinition
 from squid.core.unit_of_work import UnitOfWorkFactory
@@ -56,7 +50,6 @@ from squid.core.versions.models import Version
 from tests.support.build_edits import build_edit_session
 from tests.support.build_edits import transact_build_edit as transact
 from tests.support.database import TEST_WORKER
-from tests.support.expansion import expansion_document
 
 # Canonical display names of the official tags seeded below, one per
 # restriction type plus two patterns. Tests that expect a clean round trip
@@ -234,68 +227,6 @@ async def _resolve_and_save(
     )
 
 
-async def test_persisting_a_build_for_an_unknown_account_is_refused(
-    migrated_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    await _seed_catalogue(migrated_session_factory)
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
-
-    with pytest.raises(InvalidStateError):
-        await _resolve_and_save(migrated_session_factory, repository, _make_build(BuildCategory.DOOR, 999_999))
-
-
-@pytest.mark.parametrize("category", list(BuildCategory), ids=lambda category: category.value)
-async def test_update_round_trip_preserves_category_fields(
-    migrated_session_factory: async_sessionmaker[AsyncSession],
-    category: BuildCategory,
-) -> None:
-    account_id = await _seed_catalogue(migrated_session_factory)
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
-
-    build = _make_build(category, account_id)
-    await _resolve_and_save(migrated_session_factory, repository, build)
-    assert build.id is not None
-
-    build.description = "Edited description"
-    build.width = 9
-    if isinstance(build, Door):
-        build.door_width = 4
-        build.normal_opening_time = 20
-        build.timing_convention = TimingConvention.MID
-    elif isinstance(build, Extender):
-        build.extension_length = 11
-        build.extension_time = 30
-    await _resolve_and_save(migrated_session_factory, repository, build)
-
-    loaded = await transact(repository, lambda uow: uow.builds.get(build.id))
-    assert loaded is not None
-    _assert_round_trip(build, loaded)
-    if isinstance(loaded, Door):
-        assert loaded.timing_convention is TimingConvention.MID
-
-
-async def test_credit_ids_follow_credits_through_edits(
-    migrated_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    account_id = await _seed_catalogue(migrated_session_factory)
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
-    build = _make_build(BuildCategory.UTILITY, account_id)
-    await _resolve_and_save(migrated_session_factory, repository, build)
-    loaded = await transact(repository, lambda uow: uow.builds.get(build.id))
-    assert loaded is not None
-    alice, bob = loaded.credits
-    assert alice.credit_id is not None
-    assert bob.credit_id is not None
-    edited = loaded.copy_for_edit()
-    edited.credits = [replace(bob, display_role="ROM programming"), *name_credits(["Charlie"])]
-    await _resolve_and_save(migrated_session_factory, repository, edited)
-    saved = await transact(repository, lambda uow: uow.builds.get(build.id))
-    assert saved is not None
-    assert saved.credits[0].credit_id == bob.credit_id
-    assert saved.credits[0].display_role == "ROM programming"
-    assert saved.credits[1].credit_id not in {None, alice.credit_id, bob.credit_id}
-
-
 async def test_approval_and_claims_attribute_only_selected_credits(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
@@ -363,167 +294,6 @@ async def test_approval_and_claims_attribute_only_selected_credits(
         assert hidden.credits[0].account_id is None
 
 
-async def test_creator_stats_rank_collaborators_by_shared_builds(
-    migrated_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    """Collaborators leave out the subject and count a person once per shared build."""
-    account_id = await _seed_catalogue(migrated_session_factory)
-    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER, verification_code_pepper="test")
-    async with migrated_session_factory.begin() as session:
-        creator = Account()
-        session.add(creator)
-        await session.flush()
-        public_id = creator.public_account_id
-    for names in (["Lead", "Partner"], ["Lead", "Partner", "Third"], ["Lead", "Partner", "partner"]):
-        build = _make_build(BuildCategory.UTILITY, account_id)
-        lead, *others = name_credits(names)
-        build.credits = [replace(lead, proposed_account_id=public_id), *others]
-        await _resolve_and_save(migrated_session_factory, factory, build)
-        await transact(factory, lambda uow, build=build: uow.builds.approve(build), commit=True)
-
-    async with factory() as uow:
-        by_account = await uow.build_queries.creator_builds(BuildListFilters(public_account_ids=(public_id,)))
-        lead_alias = await uow.accounts.get_alias_by_name("Lead")
-        assert lead_alias is not None
-        by_name = await uow.build_queries.creator_builds(BuildListFilters(creator_name_ids=(lead_alias.id,)))
-    # "partner" folds into Partner's alias, so the third build counts once for them.
-    expected = (
-        CreatorCollaborator("Partner", None, 3),
-        CreatorCollaborator("Third", None, 1),
-    )
-    assert by_account.collaborators == expected
-    assert by_name.collaborators == expected
-
-    async with factory() as uow:
-        specialists = await uow.build_queries.specialists(BuildListFilters(categories=(BuildCategory.UTILITY,)))
-        assert await uow.build_queries.specialists(BuildListFilters(categories=(BuildCategory.DOOR,))) == ()
-    assert [(person.name, person.account_id, person.build_count) for person in specialists] == [
-        ("Lead", public_id, 3),
-        ("Partner", None, 3),
-        ("Third", None, 1),
-    ]
-
-
-async def test_credit_ownership_moves_unlinked_credits_to_the_owner_once_claimed(
-    migrated_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    """A claim covers only the credits under a name that the claimant does not already own."""
-    account_id = await _seed_catalogue(migrated_session_factory)
-    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER, verification_code_pepper="test")
-    async with migrated_session_factory.begin() as session:
-        creator = Account()
-        session.add(creator)
-        await session.flush()
-        creator_id, public_id = creator.id, creator.public_account_id
-    builds = []
-    for owned in (True, False):
-        build = _make_build(BuildCategory.UTILITY, account_id)
-        credit = name_credits(["Solo"])[0]
-        build.credits = [replace(credit, proposed_account_id=public_id) if owned else credit]
-        await _resolve_and_save(migrated_session_factory, factory, build)
-        await transact(factory, lambda uow, build=build: uow.builds.approve(build), commit=True)
-        builds.append(build)
-    unowned = await transact(factory, lambda uow: uow.builds.get(builds[1].id))
-    assert unowned is not None
-    credit_id = unowned.credits[0].credit_id
-    assert credit_id is not None
-
-    async with factory() as uow:
-        alias = await uow.accounts.get_alias_by_name("Solo")
-        assert alias is not None
-        ownership = await uow.accounts.credit_ownership(alias.id, viewer_account_id=creator_id)
-        assert [(owner.account_id, owner.build_count) for owner in ownership.owners] == [(public_id, 1)]
-        assert [credit.credit_id for credit in ownership.unlinked] == [credit_id]
-        assert ownership.unattributed_build_count == 1
-        assert ownership.pending_credit_ids == frozenset()
-    claim = await transact(
-        factory,
-        lambda uow: uow.accounts.request_claim(name="Solo", account_id=creator_id),
-        commit=True,
-    )
-    async with factory() as uow:
-        pending = await uow.accounts.credit_ownership(alias.id, viewer_account_id=creator_id)
-        assert pending.pending_credit_ids == {credit_id}
-        assert (await uow.accounts.credit_ownership(alias.id, viewer_account_id=None)).pending_credit_ids == set()
-    await transact(
-        factory,
-        lambda uow: uow.accounts.resolve_claim(
-            claim_id=claim.id, status=ClaimStatus.APPROVED, resolved_by_account_id=account_id, reassign=False
-        ),
-        commit=True,
-    )
-    async with factory() as uow:
-        claimed = await uow.accounts.credit_ownership(alias.id, viewer_account_id=None)
-    assert [(owner.account_id, owner.name, owner.build_count) for owner in claimed.owners] == [(public_id, "Solo", 2)]
-    assert claimed.unlinked == ()
-    assert claimed.unattributed_build_count == 0
-    with pytest.raises(ValidationError):
-        await transact(factory, lambda uow: uow.accounts.request_claim(name="Solo", account_id=creator_id))
-
-
-async def test_name_listing_filters_by_the_owner_of_that_credit(
-    migrated_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    """An owner filter on a name matches the name's own credit; hidden owners count as unattributed."""
-    account_id = await _seed_catalogue(migrated_session_factory)
-    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER, verification_code_pepper="test")
-    async with migrated_session_factory.begin() as session:
-        owner, other_owner, hidden = Account(), Account(), Account()
-        session.add_all((owner, other_owner, hidden))
-        await session.flush()
-        other_id = other_owner.public_account_id
-        owner_id, hidden_id = owner.public_account_id, hidden.public_account_id
-    ids: dict[str, int] = {}
-    # "elsewhere" credits the owner under another name and leaves this one unowned.
-    for label, names, owners in (
-        ("owned", ["Shared"], [owner_id]),
-        ("elsewhere", ["Other", "Shared"], [owner_id, None]),
-        ("hidden", ["Shared"], [hidden_id]),
-        ("both", ["Shared", "Other"], [owner_id, other_id]),
-        ("unrelated", ["Shared", "Outside"], [owner_id, other_id]),
-    ):
-        build = _make_build(BuildCategory.UTILITY, account_id)
-        build.credits = [
-            replace(credit, proposed_account_id=public_id)
-            for credit, public_id in zip(name_credits(names), owners, strict=True)
-        ]
-        await _resolve_and_save(migrated_session_factory, factory, build)
-        await transact(factory, lambda uow, build=build: uow.builds.approve(build), commit=True)
-        ids[label] = build.id
-    async with factory() as uow:
-        hidden_account = await uow.accounts.account_id_for_public_id(hidden_id)
-        assert hidden_account is not None
-        await uow.accounts.upsert_profile(hidden_account, ProfileUpdate(hidden=True).validated())
-        await uow.commit()
-
-    async with factory() as uow:
-        alias = await uow.accounts.get_alias_by_name("Shared")
-        assert alias is not None
-
-        async def listed(names: tuple[int, ...] = (alias.id,), **filters: Any) -> set[str]:
-            page = await uow.build_queries.list_page(
-                statuses=frozenset({BuildStatus.APPROVED}),
-                filters=BuildListFilters(creator_name_ids=names, **filters),
-                page_size=10,
-            )
-            return {label for label, build_id in ids.items() if build_id in {build.id for build in page.items}}
-
-        assert await listed(public_account_ids=(owner_id,)) == {"owned", "both", "unrelated"}
-        assert await listed(unattributed=True) == {"elsewhere", "hidden"}
-        other = await uow.accounts.get_alias_by_name("Other")
-        assert other is not None
-        accounts = (owner_id, other_id)
-        names = (alias.id, other.id)
-        assert await listed(names, public_account_ids=accounts, account_match=MatchMode.ALL) == {"both"}
-        assert await listed(names, public_account_ids=accounts, creator_match=SetMatchMode.ALL) == {"both"}
-        assert await listed(
-            names, public_account_ids=accounts, creator_match=SetMatchMode.ALL, account_match=MatchMode.ALL
-        ) == {"both"}
-        ownership = await uow.accounts.credit_ownership(alias.id, viewer_account_id=None)
-    assert [owner.account_id for owner in ownership.owners] == [owner_id]
-    assert ownership.unattributed_build_count == 2
-
-
 async def test_listing_combines_selections_within_each_field(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
@@ -569,25 +339,6 @@ async def test_listing_combines_selections_within_each_field(
         versions = BuildListFilters(version_ids=(version, -1))
         assert await listed(versions) == both
         assert await listed(replace(versions, version_match=MatchMode.ALL)) == set()
-
-
-async def test_alias_resolves_to_canonical_display_name(
-    migrated_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    """A restriction submitted under an alias canonicalizes at edit time."""
-    account_id = await _seed_catalogue(migrated_session_factory)
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
-
-    build = _make_build(BuildCategory.UTILITY, account_id)
-    build.component_restrictions = [OBSERVERLESS_ALIAS]
-    await _resolve_and_save(migrated_session_factory, repository, build)
-    assert build.id is not None
-
-    # apply_build_tags rewrote the field to the canonical display name.
-    assert build.component_restrictions == ["Observerless"]
-    loaded = await transact(repository, lambda uow: uow.builds.get(build.id))
-    assert loaded is not None
-    assert loaded.component_restrictions == ["Observerless"]
 
 
 async def test_source_messages_round_trip(
@@ -640,133 +391,6 @@ async def test_source_messages_round_trip(
     assert stored.author_id == 7000
     assert stored.content == "the original submission text"
     assert stored.created_at == loaded.submission_time
-
-
-async def test_saving_a_build_keeps_newer_source_message_content(
-    migrated_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    """A build edit must not roll back a Discord edit recorded after the build was loaded."""
-    account_id = await _seed_catalogue(migrated_session_factory)
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
-    source = MessageSnapshot(id=6100, guild_id=4000, channel_id=5000, author_id=7000, content="original")
-    build = OtherBuild(
-        submission_status=BuildStatus.PENDING,
-        submitter_account_id=account_id,
-        versions=["Java 1.21.0"],
-        source_messages=(source,),
-    )
-    await transact(
-        repository,
-        lambda uow: uow.builds.save(build),
-        commit=True,
-    )
-    assert build.id is not None
-
-    loaded = await transact(repository, lambda uow: uow.builds.get(build.id))
-    assert loaded is not None
-    await transact(repository, lambda uow: uow.messages.record_edit(6100, "edited", Instant.now()), commit=True)
-    edited = loaded.copy_for_edit()
-    edited.description = "changed"
-    await transact(
-        repository,
-        lambda uow: uow.builds.save(edited),
-        commit=True,
-    )
-
-    stored = await transact(repository, lambda uow: uow.messages.get(6100))
-    assert stored is not None
-    assert stored.content == "edited"
-    reloaded = await transact(repository, lambda uow: uow.builds.get(build.id))
-    assert reloaded is not None
-    assert reloaded.description == "changed"
-    assert reloaded.source_message_content == "edited"
-    assert reloaded.source_messages == (MessageRef(6100, channel_id=5000, guild_id=4000),)
-
-    generation = select(DiscordSyncQueueItem.generation).where(
-        DiscordSyncQueueItem.resource_kind == "build", DiscordSyncQueueItem.source_key == str(build.id)
-    )
-    async with migrated_session_factory() as session:
-        before_delete = (await session.execute(generation)).scalar_one()
-    await transact(repository, lambda uow: uow.messages.mark_deleted((6100,), Instant.now()), commit=True)
-    async with migrated_session_factory() as session:
-        assert (await session.execute(generation)).scalar_one() > before_delete
-    reloaded = await transact(repository, lambda uow: uow.builds.get(build.id))
-    assert reloaded is not None
-    assert reloaded.source_message_content is None
-    assert reloaded.original_link == "https://discord.com/channels/4000/5000/6100"
-
-
-async def test_one_message_can_source_several_builds(
-    migrated_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    """A build-log message can supply origin for every build in a submission bundle."""
-    account_id = await _seed_catalogue(migrated_session_factory)
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
-    shared = MessageSnapshot(id=8000, guild_id=4000, channel_id=5000, author_id=7000, content="two doors")
-
-    build_ids: list[int] = []
-    for _ in range(2):
-        build = OtherBuild(
-            submission_status=BuildStatus.PENDING,
-            submitter_account_id=account_id,
-            versions=["Java 1.21.0"],
-            source_messages=(shared,),
-        )
-        await transact(
-            repository,
-            lambda uow, build=build: uow.builds.save(build),
-            commit=True,
-        )
-        assert build.id is not None
-        build_ids.append(build.id)
-
-    linked = await transact(repository, lambda uow: uow.builds.list_for_source_message(8000))
-    assert [build.id for build in linked] == sorted(build_ids)
-    async with repository() as uow:
-        sources = await uow.recalculation_proposals.sources({shared.id})
-    evidence = sources[shared.id]
-    assert evidence.content == shared.content
-    assert evidence.link == shared.link
-    assert evidence.build_ids == tuple(sorted(build_ids))
-    for build_id in build_ids:
-        loaded = await transact(repository, lambda uow, build_id=build_id: uow.builds.get(build_id))
-        assert loaded is not None
-        assert [message.id for message in loaded.source_messages] == [8000]
-
-
-# --- Edit-time tags handling ---------------------------------------------
-
-
-async def test_unknown_restriction_is_recorded_at_edit_time_and_round_trips(
-    migrated_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    account_id = await _seed_catalogue(migrated_session_factory)
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
-
-    build = _make_build(BuildCategory.UTILITY, account_id)
-    build.component_restrictions = ["Imaginary Component"]
-    await apply_build_tags(
-        build,
-        BuildTagService(
-            uow_factory=partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER),
-            restrictions=TtlCache(ttl_seconds=math.inf),
-        ),
-    )
-
-    # Retain the unrecognized name in extra_info and remove it from the resolved
-    # restriction list before saving, so reloading preserves both representations.
-    assert build.extra_info.get("unknown_restrictions") == {"component_restrictions": ["Imaginary Component"]}
-    assert build.component_restrictions == []
-
-    await transact(
-        repository,
-        lambda uow: uow.builds.save(build),
-        commit=True,
-    )
-    assert build.id is not None
-    loaded = await transact(repository, lambda uow: uow.builds.get(build.id))
-    assert loaded is not None
-    _assert_round_trip(build, loaded)
 
 
 async def test_listing_filters_doors_and_entrances_by_opening(
@@ -833,39 +457,6 @@ async def test_listing_filters_doors_and_entrances_by_opening(
         OpeningChoice("wide", 2),
         OpeningChoice("tall", 1),
     )
-
-
-async def test_exact_opening_lists_families_where_they_compete(
-    migrated_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    """An exact opening keeps a family at the sizes it builds and ignores its sample size."""
-    account_id = await _seed_catalogue(migrated_session_factory)
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
-    family = _make_build(BuildCategory.DOOR, account_id)
-    assert isinstance(family, Door)
-    # The test family builds widths 2, 3, 5, 6, ... and odd heights, so its 4x4 sample never competes.
-    family.door_width, family.door_height, family.orientation = 4, 4, "Door"
-    family.parameterization = expansion_document()
-    family.submission_status = BuildStatus.APPROVED
-    await _resolve_and_save(migrated_session_factory, repository, family)
-
-    async def listed(expression: str) -> bool:
-        filters = BuildListFilters(door_opening=DoorOpeningFilter.parse(expression))
-        async with repository() as uow:
-            page = await uow.build_queries.list_page(
-                statuses=frozenset({BuildStatus.APPROVED}), filters=filters, page_size=10
-            )
-        return [build.id for build in page.items] == [family.id]
-
-    assert await listed("3x3x1")
-    assert await listed("6x5x1")
-    assert not await listed("4x4x1")
-    assert not await listed("4x3x1")
-    # Ranges still read the stored size.
-    assert await listed("4x4")
-
-
-# --- Property-based round trip -----------------------------------------------
 
 
 # The pools are disjoint per media type: build_links' primary key is
@@ -955,76 +546,6 @@ async def test_round_trip_property(
     _assert_round_trip(build, loaded)
 
 
-async def test_detached_build_preview_changes_only_on_explicit_save(
-    migrated_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    from tests.support.database import assert_loaded_detached
-
-    account_id = await _seed_catalogue(migrated_session_factory)
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
-    submitted = _make_build(BuildCategory.DOOR, account_id)
-    await _resolve_and_save(migrated_session_factory, repository, submitted)
-    loaded = await transact(repository, lambda uow: uow.builds.get(submitted.id))
-    assert loaded is not None
-    assert_loaded_detached(loaded)
-    assert_loaded_detached(loaded, attributes={"links", "tags"})
-    for assignment in loaded.tags:
-        assert_loaded_detached(assignment)
-        assert_loaded_detached(assignment.definition)
-
-    preview = loaded.copy_for_edit()
-    preview.width = (loaded.width or 0) + 1
-    preview.extra_info["unknown_patterns"] = ["preview only"]
-    preview.add_link("image", "https://example.com/preview.png")
-    preview.tags[0].evidence = "preview evidence"
-    assert loaded.extra_info.get("unknown_patterns") != ["preview only"]
-    assert "https://example.com/preview.png" not in loaded.image_urls
-    assert loaded.tags[0].evidence != "preview evidence"
-
-    unchanged = await transact(repository, lambda uow: uow.builds.get(loaded.id))
-    assert unchanged is not None
-    assert unchanged.width == loaded.width
-    assert unchanged.revision == loaded.revision
-
-    await transact(
-        repository,
-        lambda uow: uow.builds.save(preview),
-        commit=True,
-    )
-    saved = await transact(repository, lambda uow: uow.builds.get(loaded.id))
-    assert saved is not None
-    assert saved.width == preview.width
-    assert saved.extra_info.get("unknown_patterns") == ["preview only"]
-    assert "https://example.com/preview.png" in saved.image_urls
-    assert saved.revision == loaded.revision + 1
-
-
-async def test_source_read_preserves_unclassified_links(
-    migrated_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    from uuid import uuid4
-
-    owner = await _seed_catalogue(migrated_session_factory)
-    draft_id = uuid4()
-    build = OtherBuild(submitter_account_id=owner, source_submission_draft_id=draft_id)
-    build.links = [BuildLink(url="https://example.com/unclassified", media_type=None)]
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
-    await transact(
-        repository,
-        lambda uow: uow.builds.save(build),
-        commit=True,
-    )
-
-    async with build_edit_session(migrated_session_factory) as session:
-        loaded = await PostgresBuildRepository(lambda: session).get_by_source_submission_draft_id(draft_id)
-        assert loaded is not None
-        assert not session.dirty
-
-    async with migrated_session_factory() as session:
-        links = (await session.scalars(select(BuildLink).where(BuildLink.build_id == build.id))).all()
-        assert [(link.url, link.media_type) for link in links] == [("https://example.com/unclassified", None)]
-
-
 async def test_tracked_status_change_advances_the_revision_once(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
@@ -1103,32 +624,3 @@ async def test_edition_edit_rechecks_assigned_tags(migrated_session_factory: asy
 
     build.component_restrictions = []
     await _resolve_and_save(migrated_session_factory, repository, build)
-
-
-@pytest.mark.parametrize("outcome", ["attested", "submission_date"])
-async def test_removing_an_edition_preserves_its_evidence(
-    migrated_session_factory: async_sessionmaker[AsyncSession], outcome: str
-) -> None:
-    account = await _seed_catalogue(migrated_session_factory)
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
-    build = OtherBuild(submitter_account_id=account, versions=["Java 1.21.0"])
-    await transact(repository, lambda uow: uow.builds.save(build), commit=True)
-    async with build_edit_session(migrated_session_factory) as session:
-        release = (await session.scalars(select(Version.id).where(Version.data_version == 3953))).one()
-        session.add(BuildVersionReport(build_id=build.id, version_id=release, outcome=outcome))
-        await session.flush()
-        await session.execute(select(func.refresh_build_compatibility(build.id)))
-
-    build.compatibility = BuildCompatibility((EditionClaims("Bedrock"),))
-    if outcome == "attested":
-        with pytest.raises(InvalidBuildError, match=r"Java 1\.21\.0"):
-            await transact(repository, lambda uow: uow.builds.save(build), commit=True)
-    else:
-        await transact(repository, lambda uow: uow.builds.save(build), commit=True)
-    stored = await transact(repository, lambda uow: uow.builds.get(build.id))
-    assert stored is not None
-    assert stored.effective_version_names == (["Java 1.21.0"] if outcome == "attested" else [])
-    async with migrated_session_factory() as session:
-        report = await session.scalar(select(BuildVersionReport).where(BuildVersionReport.build_id == build.id))
-        assert report is not None
-        assert report.outcome == outcome

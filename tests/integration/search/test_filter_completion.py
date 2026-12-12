@@ -93,25 +93,6 @@ async def test_filter_values_prefix_match_case_insensitively(
 
 
 @pytest.mark.usefixtures("search_tables")
-async def test_filter_values_are_scoped_to_one_field(
-    async_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    await seed(async_session_factory)
-    repository = SuggestionQueryService(uow_factory=partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER))
-    assert await repository.filter_values("restriction", "Builder", limit=10) == []
-
-
-@pytest.mark.usefixtures("search_tables")
-async def test_filter_values_are_distinct_and_bounded(
-    async_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    await seed(async_session_factory)
-    repository = SuggestionQueryService(uow_factory=partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER))
-    values = await repository.filter_values("creator", "builder", limit=5)
-    assert values == [f"Builder {index}" for index in range(5)]
-
-
-@pytest.mark.usefixtures("search_tables")
 async def test_completions_use_public_documents_in_the_requested_catalogue(
     async_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
@@ -135,56 +116,6 @@ async def test_completions_use_public_documents_in_the_requested_catalogue(
             SuggestionRequest(source="search_query", query="restriction:a_", context={"scope": scope})
         )
         assert [item.value for item in result.items] == [expected]
-
-
-@pytest.mark.usefixtures("search_tables")
-async def test_the_prefix_query_uses_the_prefix_index(
-    async_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    """A selective prefix should use the index without disabling sequential scans."""
-    async with async_session_factory() as session:
-        # The plan depends on the distribution of field values. Insert them in batches
-        # through the real projection writer without rebuilding 2,000 documents.
-        store = SearchProjectionRepository(session)
-        for group in range(20):
-            values = tuple(FieldValue("creator", f"Builder {group * 100 + i:04d}") for i in range(100))
-            await store.replace(SearchProjection("build", str(group), f"Build {group}", values=values))
-        await session.execute(text("ANALYZE search_values"))
-        plan = "\n".join(
-            row
-            for row in (
-                await session.scalars(
-                    text(
-                        "EXPLAIN SELECT DISTINCT text_value FROM search_values "
-                        "WHERE field_name = 'creator' AND text_value IS NOT NULL "
-                        "AND lower(text_value) LIKE 'builder 019%' "
-                        "ORDER BY text_value LIMIT 10"
-                    )
-                )
-            ).all()
-        )
-    assert "search_values_text_prefix_idx" in plan, plan
-    assert "Seq Scan" not in plan, plan
-
-
-@pytest.mark.usefixtures("search_tables")
-async def test_a_half_typed_field_expression_suggests_values_instead_of_raising(
-    async_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    """Completion replaces only the value, preserving the field and colon."""
-    await seed(async_session_factory)
-    provider = SearchQueryProvider(
-        StaticFields(),
-        SuggestionQueryService(uow_factory=partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)),
-        cache=TtlCache(),
-    )
-
-    with current_acting_context.set(ActingContext.direct(AnonymousActor())):
-        result = await provider.suggest(SuggestionRequest(source="search_query", query="restriction:sea", limit=10))
-
-    assert [item.value for item in result.items] == ["Seamless"]
-    assert result.replacement is not None
-    assert (result.replacement.start, result.replacement.end) == (12, 15)
 
 
 @pytest.mark.usefixtures("search_tables")

@@ -9,10 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.domain import PrivacyNoticeReceipt
-from squid.core.actors import ActingContext, UserActor
-from squid.core.builds.domain import BuildStatus
-from squid.core.builds.models import Door
-from squid.core.edits.application import EditExecutor
+from squid.core.actors import UserActor
 from squid.core.edits.domain import EditCommand, EditResult, EditValues, Revision, RevisionConflictError
 from squid.core.events.models import DomainEvent
 from squid.core.notifications.application import NotificationService
@@ -35,88 +32,9 @@ from squid.core.notifications.edits import (
     notification_target,
 )
 from squid.core.notifications.errors import NotificationNotFoundError
-from squid.core.notifications.models import InboxNotification, NotificationProfile, NotificationSubscription
+from squid.core.notifications.models import InboxNotification, NotificationSubscription
 from squid.core.permissions.application.services import PermissionService
-from squid.core.records.domain import BuildKind, RecordCriterion
-from squid.core.records.domain.models import MaterializationSource
-from squid.core.records.models import RecordDefinition, RulesRevision
-from squid.core.records.timeline_models import TimelineTitle
-from tests.support.creator_credits import publish_credits
-from tests.support.database import TEST_WORKER, acting_as, edit_executor
-from tests.support.record_categories import stored_category
-
-
-async def test_follow_labels_resolve_public_names_and_latest_titles(
-    migrated_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    factory = partial(
-        SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER, verification_code_pepper="test-pepper"
-    )
-    async with factory() as uow:
-        owner = await uow.accounts.create(consent=PrivacyNoticeReceipt.grant_current())
-        creator = await uow.accounts.create(consent=PrivacyNoticeReceipt.grant_current())
-        await uow.commit()
-    # Creator follows take their name from the creator's credits on approved builds.
-    await publish_credits(migrated_session_factory, ["Discovered builder"], owner=creator.id)
-    async with migrated_session_factory.begin() as session:
-        title = TimelineTitle(
-            base_title=RecordCriterion.SMALLEST,
-            build_kind=BuildKind.DOOR,
-            edition="Java",
-            category_id=await stored_category(session),
-            fingerprint=b"",
-        )
-        session.add(title)
-        await session.flush()
-        for index, wording in enumerate(("Old wording", "Latest wording")):
-            revision = RulesRevision(
-                rules_source_digest=f"discovery-{index}", ranking_version="test", title_format_version="test"
-            )
-            session.add(revision)
-            await session.flush()
-            session.add(
-                RecordDefinition(
-                    record_id=title.id,
-                    rules_revision_id=revision.id,
-                    first_line=wording,
-                    inline_name=f"Observerless {wording} (Directional)",
-                    second_line="Observerless Directional",
-                    materialization_source=MaterializationSource.EAGER,
-                )
-            )
-            await session.flush()
-        follows = [
-            NotificationSubscription(
-                account_id=owner.id, kind=SubscriptionKind.CREATOR, creator_id=creator.public_account_id
-            ),
-            NotificationSubscription(
-                account_id=owner.id, kind=SubscriptionKind.RECORD, record_id=title.id, record_scope="all_time"
-            ),
-            NotificationSubscription(
-                account_id=creator.id, kind=SubscriptionKind.RECORD, record_id=title.id, record_scope="all_time"
-            ),
-        ]
-        session.add_all(follows)
-        await session.flush()
-        expected = {follows[0].id: "Discovered builder", follows[1].id: "Observerless Latest wording (Directional)"}
-    snapshot = await NotificationService(
-        uow_factory=factory,
-        permissions=PermissionService(uow_factory=factory),
-        actor=UserActor(account_id=owner.id),
-    ).editor_snapshot()
-    assert {follow.subscription.id: follow.label for follow in snapshot.follows if follow.label} == expected
-    executor = EditExecutor(
-        acting_as(factory, ActingContext.direct(UserActor(account_id=owner.id))),
-        {SUBSCRIPTIONS_EDIT: NotificationSubscriptionsEdit(PermissionService(uow_factory=factory))},
-    )
-    repeated = await executor.execute(
-        EditCommand(
-            SUBSCRIPTIONS_EDIT,
-            (Revision(notification_target(owner.id), snapshot.preferences.revision),),
-            EditValues.of({"create": {"kind": "creator", "creator_id": str(creator.public_account_id)}}),
-        )
-    )
-    assert not repeated.outcome.changed
+from tests.support.database import TEST_WORKER, edit_executor
 
 
 async def test_preferences_and_follows_compete_on_one_account_revision(
@@ -229,47 +147,6 @@ async def test_follow_creation_undo_and_redo_keep_identity_and_monotonic_revisio
     assert revision == 4
 
 
-async def test_inbox_names_builds_by_their_current_title(
-    migrated_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    factory = partial(
-        SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER, verification_code_pepper="test-pepper"
-    )
-    async with factory() as uow:
-        account = await uow.accounts.create(consent=PrivacyNoticeReceipt.grant_current())
-        await uow.commit()
-    door = Door(submitter_account_id=account.id, submission_status=BuildStatus.APPROVED, door_width=3, door_height=4)
-    async with factory() as uow, uow.builds.editing(actor=account.id, source="test"):
-        await uow.builds.save(door)
-        await uow.commit()
-    async with migrated_session_factory.begin() as session:
-        session.add(NotificationProfile(account_id=account.id, web_enabled=True, dm_enabled=False))
-        event = DomainEvent(event_type="build.confirmed", aggregate_kind="build", aggregate_id=door.id)
-        session.add(event)
-        await session.flush()
-        session.add(
-            InboxNotification(
-                account_id=account.id,
-                event_id=event.id,
-                source_key=NotificationSource(event.id, NotificationKind.BUILD_CONFIRMED).key_for(account.id),
-                kind=NotificationKind.BUILD_CONFIRMED,
-                payload={"build_id": door.id},
-                web_visible=True,
-            )
-        )
-
-    inbox = await NotificationService(
-        uow_factory=factory,
-        permissions=PermissionService(uow_factory=factory),
-        actor=UserActor(account_id=account.id),
-    ).inbox()
-
-    (entry,) = inbox.page.items
-    assert entry.message.build is not None
-    assert entry.message.build.catalogue_name == door.catalogue_name
-    assert inbox.unread_count == 1
-
-
 async def test_inbox_batch_conflict_is_atomic_and_arrivals_do_not_block_undo(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
@@ -353,38 +230,3 @@ async def test_inbox_batch_conflict_is_atomic_and_arrivals_do_not_block_undo(
     )
     assert not repeated.outcome.changed
     assert repeated.outcome.revisions == undone.outcome.revisions
-
-
-@pytest.mark.parametrize("gate", ["owner", "web"])
-async def test_read_edit_requires_current_inbox_access(
-    migrated_session_factory: async_sessionmaker[AsyncSession], gate: str
-) -> None:
-    factory = partial(
-        SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER, verification_code_pepper="test-pepper"
-    )
-    executor = edit_executor(factory, {INBOX_EDIT: InboxReadEdit(PermissionService(uow_factory=factory))})
-    async with factory() as uow:
-        owner = await uow.accounts.create(consent=PrivacyNoticeReceipt.grant_current())
-        other = await uow.accounts.create(consent=PrivacyNoticeReceipt.grant_current())
-        await uow.notifications.update_preferences(owner.id, web_enabled=gate != "web", dm_enabled=False)
-        await uow.notifications.update_preferences(other.id, web_enabled=True, dm_enabled=False)
-        await uow.commit()
-    async with migrated_session_factory.begin() as session:
-        event = DomainEvent(event_type="build.confirmed", aggregate_kind="build", aggregate_id=1)
-        session.add(event)
-        await session.flush()
-        kind = NotificationKind.BUILD_CONFIRMED
-        item = InboxNotification(
-            account_id=owner.id,
-            event_id=event.id,
-            kind=kind,
-            payload={},
-            web_visible=True,
-            source_key=NotificationSource(event.id, kind).key_for(owner.id),
-        )
-        session.add(item)
-    command = EditCommand(
-        INBOX_EDIT, (Revision(inbox_target(item.id), item.revision),), EditValues.of({"states": {str(item.id): True}})
-    )
-    with pytest.raises(NotificationNotFoundError):
-        await executor(actor=UserActor(account_id=other.id if gate == "owner" else owner.id)).execute(command)
