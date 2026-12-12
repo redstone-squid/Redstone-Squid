@@ -41,7 +41,7 @@ async def test_browser_fetch_size_form_validates_and_reloads(target: Target, val
     submitted = interaction_harness(components_v2=target == DISCORD_V2_DPY27)
     await modal.on_submit(submitted)
     expected = int(value) if value in ("1", "25") else 10
-    assert browser.fetch_size == expected
+    assert browser.page_size == expected
     assert browser.session.snapshot is not None
     assert browser.session.snapshot.loaded.batch.items == tuple(str(index) for index in range(expected))
     if expected == 10:

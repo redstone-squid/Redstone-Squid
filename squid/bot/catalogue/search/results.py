@@ -283,7 +283,7 @@ class _GroupedBuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, Redst
             label=lambda record: truncate_display_text(record.catalogue_name.inline, 80),
             summary=_record_line,
             detail=self._record_detail,
-            fetch_size=5,
+            pagination=sl.pages.auto(size=5),
             title=self._records_label,
         )
 
@@ -309,8 +309,8 @@ class _GroupedBuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, Redst
             for index, record in enumerate(self.hit.records if self._expanded_hits is None else self._expanded_hits):
                 if record.source_id == record_id:
                     session = self._records.session
-                    offset = index // session.fetch_size * session.fetch_size
-                    loaded = await BatchLoader(session.source, session.fetch_size, session.identity).load(
+                    offset = index // session.page_size * session.page_size
+                    loaded = await BatchLoader(session.source, session.page_size, session.identity).load(
                         Position(offset=offset)
                     )
                     assert loaded is not None

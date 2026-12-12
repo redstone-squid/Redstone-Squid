@@ -53,7 +53,7 @@ async def test_opening_builds_one_detail_component_per_entry_and_back_closes_it(
         identity=lambda item: item.key,
         label=lambda item: item.label,
         detail=detail,
-        fetch_size=2,
+        pagination=sl.pages.auto(size=2),
     )
     browser.session.replace(loaded)
 
@@ -82,7 +82,7 @@ async def test_on_back_replaces_returning_to_the_list() -> None:
         identity=lambda item: item.key,
         label=lambda item: item.label,
         detail=lambda item: item.label,
-        fetch_size=2,
+        pagination=sl.pages.auto(size=2),
         on_back=leave,
     )
     browser.session.replace(loaded)
@@ -165,7 +165,7 @@ def _paged_browser(
         identity=lambda item: item.key,
         label=lambda item: item.label,
         detail=lambda item: item.label,
-        fetch_size=2,
+        pagination=sl.pages.auto(size=2),
         chronology=chronology,
     )
 
@@ -251,7 +251,9 @@ async def test_large_batch_pages_its_rows_and_picker_without_fetching_again() ->
             sizes.append(fetch_size)
             return sl.sources.Batch(position, items[:fetch_size])
 
-    browser = sp.Browser(Source(), identity=str, label=str, detail=lambda key: f"Detail {key}", fetch_size=60)
+    browser = sp.Browser(
+        Source(), identity=str, label=str, detail=lambda key: f"Detail {key}", pagination=sl.pages.auto(size=60)
+    )
     async with stage(browser) as ui:
         for start in range(0, 60, 25):
             if start:
@@ -282,7 +284,9 @@ async def test_search_picker_accumulates_selections_across_menu_windows() -> Non
     async def picked(_event: sl.ActionEvent, items: tuple[str, ...]) -> None:
         picks.append(items)
 
-    picker = sp.SearchPicker(lambda _query: source, identity=str, label=str, maximum=40, on_pick=picked, fetch_size=60)
+    picker = sp.SearchPicker(
+        lambda _query: source, identity=str, label=str, maximum=40, on_pick=picked, pagination=sl.pages.auto(size=60)
+    )
     async with stage(picker) as ui:
         form = await ui.press_for_form("lookup.search")
         await form.submit({"query": "entries"})
@@ -312,7 +316,7 @@ async def test_long_summaries_can_page_within_a_menu_window() -> None:
         label=str,
         summary=lambda item: f"Summary {item}: " + "content " * 45,
         detail=str,
-        fetch_size=26,
+        pagination=sl.pages.auto(size=26),
     )
     async with stage(browser) as ui:
         seen: list[str] = []
@@ -337,7 +341,12 @@ async def test_every_picked_result_can_be_removed_after_a_full_menu_submission(m
     async def picked(_event: sl.ActionEvent, _entries: tuple[str, ...]) -> None: ...
 
     picker = sp.SearchPicker(
-        lambda _query: source, identity=str, label=str, maximum=maximum, on_pick=picked, fetch_size=60
+        lambda _query: source,
+        identity=str,
+        label=str,
+        maximum=maximum,
+        on_pick=picked,
+        pagination=sl.pages.auto(size=60),
     )
     async with stage(picker) as ui:
         form = await ui.press_for_form("lookup.search")

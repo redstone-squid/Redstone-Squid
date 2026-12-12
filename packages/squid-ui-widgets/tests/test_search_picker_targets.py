@@ -65,7 +65,7 @@ async def test_search_picker_keeps_picks_across_large_source_pages(
         identity=str,
         label=str,
         maximum=2,
-        fetch_size=60,
+        pagination=sl.pages.auto(size=60),
         on_pick=picked,
     )
 

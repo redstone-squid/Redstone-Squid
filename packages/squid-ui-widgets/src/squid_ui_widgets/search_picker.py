@@ -67,7 +67,6 @@ class SearchPicker[ItemT](Component):
         maximum: int = 1,
         picked: Sequence[ItemT] = (),
         on_pick: SearchPickHandler[ItemT],
-        fetch_size: int = 10,
         pagination: pages.Pagination | None = None,
         copy: LoadingCopy = SEARCH_LOADING_COPY,
         show_heading: bool = True,
@@ -78,9 +77,6 @@ class SearchPicker[ItemT](Component):
         self.key = require_key(key, name="SearchPicker.key")
         if minimum < 0 or maximum < 1 or minimum > maximum:
             message = "SearchPicker bounds must satisfy 0 <= minimum <= maximum and maximum >= 1"
-            raise ValueError(message)
-        if fetch_size < 1:
-            message = "SearchPicker.fetch_size must be positive"
             raise ValueError(message)
         initial = tuple(picked)
         identities = tuple(identity(item) for item in initial)
@@ -98,8 +94,7 @@ class SearchPicker[ItemT](Component):
         self.maximum = maximum
         self.picked = initial
         self.on_pick = on_pick
-        self.pagination = pagination or pages.auto(size=fetch_size)
-        self.fetch_size = self.pagination.size
+        self.pagination = pagination or pages.auto()
         self.copy = copy
         self.show_heading = show_heading
         self.search_label = search_label
@@ -261,7 +256,7 @@ class SearchPicker[ItemT](Component):
             else note(chrome.no_results)
         )
         footer = (
-            batch_footer(chrome, self.session.source, current.loaded, self.session.fetch_size)
+            batch_footer(chrome, self.session.source, current.loaded, self.session.page_size)
             if self.session.pagination.footer
             else None
         )

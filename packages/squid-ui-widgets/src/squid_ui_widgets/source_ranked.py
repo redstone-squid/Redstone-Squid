@@ -39,7 +39,7 @@ class SourceRankedList[EntryT, RenderTargetT: RenderTarget = RenderTarget, Conte
     """Render source-ordered ranking batches, retaining the last page during reloads.
 
     The source's absolute offset determines row numbers. Header and footer callbacks
-    receive None when the source does not supply a total count. Each batch is one page;
+    receive None when the source does not supply a total count. Each batch is one page.
     Use an adjustable pagination policy to let readers change the page size.
     """
 
@@ -48,7 +48,6 @@ class SourceRankedList[EntryT, RenderTargetT: RenderTarget = RenderTarget, Conte
         source: BatchSource[RankedEntry | EntryT],
         *,
         key: str,
-        fetch_size: int = 10,
         pagination: pages.Pagination | None = None,
         identity: Projector[EntryT],
         label: Projector[EntryT] | None = None,
@@ -63,9 +62,6 @@ class SourceRankedList[EntryT, RenderTargetT: RenderTarget = RenderTarget, Conte
     ) -> None:
         title = None if title is None else Text(title)
         self.key = require_key(key, name="SourceRankedList.key")
-        if fetch_size < 1:
-            message = "SourceRankedList.fetch_size must be at least 1"
-            raise ValueError(message)
         self.rows = RankedRows(label, value, identity)
         self.title = title
         self.header = header
@@ -73,7 +69,7 @@ class SourceRankedList[EntryT, RenderTargetT: RenderTarget = RenderTarget, Conte
         self.empty = normalize_content(empty, name="SourceRankedList.empty")
         self.session = BrowseSession(
             source,
-            pagination=pagination or pages.auto(size=fetch_size),
+            pagination=pagination,
             identity=self.rows.identity_of,
             initial_position=initial_position,
         )
@@ -125,14 +121,14 @@ class SourceRankedList[EntryT, RenderTargetT: RenderTarget = RenderTarget, Conte
                         markers=False,
                         page=self._continuation(loaded),
                     ),
-                    fetch_size=self.fetch_size,
+                    fetch_size=self.page_size,
                     chrome=chrome,
                 ),
             )
             if batch.items
             else self._hook(self.empty, total, name="empty")
         )
-        numeric_footer = batch_footer(chrome, self.source, loaded, self.fetch_size)
+        numeric_footer = batch_footer(chrome, self.source, loaded, self.page_size)
         return stack(
             heading(self.title) if self.title is not None else None,
             *(self._hook(self.header, total, name="header") if self.header is not None else ()),

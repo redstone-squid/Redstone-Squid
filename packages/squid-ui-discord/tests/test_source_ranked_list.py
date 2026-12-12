@@ -139,7 +139,9 @@ async def test_source_ranked_list_shows_progress_and_follows_source_navigation()
             fixed_groups=True,
         ),
     )
-    ranked = sp.SourceRankedList(source, key="stream", identity=lambda entry: entry[0], fetch_size=2)
+    ranked = sp.SourceRankedList(
+        source, key="stream", identity=lambda entry: entry[0], pagination=sl.pages.auto(size=2)
+    )
     message_root = MessageRoot(ranked, access=Everyone(), timeout=None)
     await message_root.send(delivered_to(message_harness()))
 
@@ -169,7 +171,7 @@ async def test_source_ranked_list_retains_stale_rows_and_retries_the_failed_requ
         ),
     )
     message_root = MessageRoot(
-        sp.SourceRankedList(source, key="stream", identity=lambda entry: entry[0], fetch_size=2),
+        sp.SourceRankedList(source, key="stream", identity=lambda entry: entry[0], pagination=sl.pages.auto(size=2)),
         access=Everyone(),
         timeout=None,
     )
@@ -202,7 +204,7 @@ async def test_a_jumpable_source_seeks_by_page() -> None:
         ),
     )
     message_root = MessageRoot(
-        sp.SourceRankedList(source, key="stream", identity=lambda entry: entry[0], fetch_size=2),
+        sp.SourceRankedList(source, key="stream", identity=lambda entry: entry[0], pagination=sl.pages.auto(size=2)),
         access=Everyone(),
         timeout=None,
         nav=page_select_nav,
@@ -233,7 +235,7 @@ async def test_a_sequential_source_offers_no_jump_control() -> None:
         return page_select_nav(context)
 
     message_root = MessageRoot(
-        sp.SourceRankedList(source, key="stream", identity=lambda entry: entry[0], fetch_size=2),
+        sp.SourceRankedList(source, key="stream", identity=lambda entry: entry[0], pagination=sl.pages.auto(size=2)),
         access=Everyone(),
         timeout=None,
         nav=nav,
@@ -259,7 +261,9 @@ async def test_source_ranked_list_uses_the_message_root_navigation_factory() -> 
         return (Row((Button("More", context.on_next, "more"),)),)
 
     message_root = MessageRoot(
-        sp.SourceRankedList(source, key="leaderboard", identity=lambda entry: entry[0], fetch_size=2),
+        sp.SourceRankedList(
+            source, key="leaderboard", identity=lambda entry: entry[0], pagination=sl.pages.auto(size=2)
+        ),
         access=Everyone(),
         timeout=None,
         nav=nav,
@@ -281,7 +285,9 @@ async def test_page_form_jumps_to_a_source_offset_beyond_25_pages() -> None:
             offsets=True, jumpable=True, count=sl.sources.CountPrecision.EXACT, fixed_groups=True
         ),
     )
-    ranked = sp.SourceRankedList(source, key="ranked", identity=lambda entry: entry[0], fetch_size=2)
+    ranked = sp.SourceRankedList(
+        source, key="ranked", identity=lambda entry: entry[0], pagination=sl.pages.auto(size=2)
+    )
     root = MessageRoot(ranked, access=Everyone(), timeout=None, nav=page_jump_nav)
     await root.send(delivered_to(message_harness()))
     for number in (73, 100, 1):
@@ -301,7 +307,6 @@ async def test_optional_fetch_size_form_can_shrink_a_single_page(show_fetch_size
         sl.sources.list_source(("a", "b", "c")),
         key="ranked",
         identity=str,
-        fetch_size=3,
         label=str,
         value=str,
         pagination=sl.pages.auto(size=3, adjustable=show_fetch_size),
@@ -318,7 +323,7 @@ async def test_optional_fetch_size_form_can_shrink_a_single_page(show_fetch_size
     assert modal.children[0].component.default == "3"
     modal.children[0].component._value = "1"
     await modal.on_submit(interaction_harness())
-    assert ranked.fetch_size == 1
+    assert ranked.page_size == 1
     assert ranked.session.snapshot is not None
     assert ranked.session.snapshot.loaded.batch.items == ("a",)
     await root.dispatch("ranked.next", interaction_harness())

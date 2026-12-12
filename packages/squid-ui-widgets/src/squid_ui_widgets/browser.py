@@ -88,7 +88,6 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
         entry_actions: Callable[[ItemT], Sequence[Action | RoutedAction | Link]] | None = None,
         overview: BrowserOverview[ItemT, RenderTargetT, ContextT] | None = None,
         pagination: pages.Pagination | None = None,
-        fetch_size: int = 10,
         title: TextLike | None = None,
         empty: ContentLike[RenderTargetT, ContextT] = "No entries",
         overflow: PageOverflow = PageOverflow.SPLIT,
@@ -110,7 +109,6 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
                 raise ValueError(message)
             if isinstance(source, Sequence):
                 source = list_source(source, fixed_groups=True)
-            pagination = pagination or pages.auto(size=fetch_size)
             self.session = BrowseSession(source, identity=identity, pagination=pagination)
         self.identity = self.session.identity
         self.label = label
@@ -204,7 +202,7 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
                     key=f"{self.key}.items",
                     page=self._continuation(loaded),
                 ),
-                fetch_size=self.fetch_size,
+                fetch_size=self.page_size,
                 chrome=chrome,
             )
             picker = choices(
@@ -224,7 +222,7 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
             note(status_text) if status_text is not None else None,
             self._retry_row() if retry else None,
             note(footer)
-            if self.session.pagination.footer and (footer := batch_footer(chrome, self.source, loaded, self.fetch_size))
+            if self.session.pagination.footer and (footer := batch_footer(chrome, self.source, loaded, self.page_size))
             else None,
         )
 

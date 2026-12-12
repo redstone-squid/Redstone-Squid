@@ -43,7 +43,7 @@ def _lookup(
         minimum=minimum,
         maximum=maximum,
         on_pick=committed,
-        fetch_size=2,
+        pagination=sl.pages.auto(size=2),
     )
 
 

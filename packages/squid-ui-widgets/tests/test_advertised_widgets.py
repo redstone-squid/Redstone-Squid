@@ -27,7 +27,9 @@ async def test_resource_backed_and_actor_keyed_widgets_render_without_a_frontend
     agreement = sp.Agreement("Approve?", (sp.AgreementParticipant("one", "One"),))
     browser = sp.Browser(source, identity=str, label=str, detail=lambda item: item)
     search = sp.SearchPicker(lambda _query: source, identity=str, label=str, on_pick=picked)
-    ranking = sp.SourceRankedList(ranked_source, key="ranking", fetch_size=10, identity=str, label=str)
+    ranking = sp.SourceRankedList(
+        ranked_source, key="ranking", pagination=sl.pages.auto(size=10), identity=str, label=str
+    )
 
     for component in (agreement, browser, search, ranking):
         assert engine.render_tree(component), f"{type(component).__name__} rendered nothing"

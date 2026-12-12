@@ -127,7 +127,7 @@ class RecordsScreen(sd.Screen[None, Any, RedstoneSquid]):
             label=lambda gap: truncate_display_text(gap.catalogue_name.inline, 80),
             summary=_gap_summary,
             detail=self._gap_detail,
-            fetch_size=15,
+            pagination=sl.pages.auto(size=15),
             title=tr(t"bot-submission-records-record-evidence-gaps = Records missing evidence"),
             empty=tr(t"records-no-evidence-gaps = Every active record has the evidence it needs."),
         )
@@ -155,7 +155,7 @@ class RecordsScreen(sd.Screen[None, Any, RedstoneSquid]):
                 ),
                 title=sl.heading(gap.title),
             ),
-            fetch_size=15,
+            pagination=sl.pages.auto(size=15),
             title=tr(t"bot-submission-records-record-title-diagnostics = Unrecognised record titles"),
             empty=tr(t"records-no-titles-need-review = Every active record title uses known terms."),
         )

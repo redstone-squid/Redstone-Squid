@@ -61,7 +61,7 @@ class BrowseSession[ItemT](Reactive):
 
     displayed: pages.ReadingPosition = state(opaque=True)
     snapshot: BrowseSnapshot[ItemT] | None = state(None, opaque=True)
-    fetch_size: int = state(10)
+    _page_size: int = state()
     revision: int = state(0)
     visit: int = state(0)
     operation: OperationExecution[None, None] | None = state(None, opaque=True)
@@ -73,21 +73,16 @@ class BrowseSession[ItemT](Reactive):
         source: BatchSource[ItemT],
         *,
         identity: Callable[[ItemT], str],
-        fetch_size: int = 10,
         pagination: pages.Pagination | None = None,
         initial: LoadedBatch[ItemT] | None = None,
         initial_position: Position | None = None,
     ) -> None:
-        self.pagination = pagination or pages.auto(size=fetch_size)
+        self.pagination = pagination or pages.auto()
         self.displayed = pages.ReadingPosition()
         self._validate_source(source)
-        fetch_size = self.pagination.size
-        if fetch_size < 1:
-            msg = "BrowseSession.fetch_size must be positive"
-            raise ValueError(msg)
         self.source = source
         self.identity = identity
-        self.fetch_size = fetch_size
+        self._page_size = self.pagination.size
         if initial is None:
             self._start(_Request(source, None, "refresh", initial_position))
         else:
@@ -139,7 +134,7 @@ class BrowseSession[ItemT](Reactive):
 
     @property
     def page_size(self) -> int:
-        return self.fetch_size
+        return self._page_size
 
     @property
     def numbered(self) -> bool:
@@ -157,13 +152,13 @@ class BrowseSession[ItemT](Reactive):
     def page(self) -> int | None:
         if self.snapshot is None or not self.numbered:
             return None
-        return self.snapshot.loaded.position.offset // self.fetch_size + 1
+        return self.snapshot.loaded.position.offset // self.page_size + 1
 
     @property
     def total_pages(self) -> int | None:
         if self.snapshot is None:
             return None
-        return self.capabilities.group_count(self.snapshot.loaded.batch, self.fetch_size)
+        return self.capabilities.group_count(self.snapshot.loaded.batch, self.page_size)
 
     @property
     def can_next(self) -> bool:
@@ -198,7 +193,7 @@ class BrowseSession[ItemT](Reactive):
         if page < 1 or not self.numbered:
             message = "go_to_page requires numbered pagination and a positive page"
             raise ValueError(message)
-        size = self.fetch_size if size is None else size
+        size = self.page_size if size is None else size
         self._check_size(size)
         self._start(_Request(self.source, self.snapshot, "seek", Position(offset=(page - 1) * size), size=size))
 
@@ -215,7 +210,7 @@ class BrowseSession[ItemT](Reactive):
     def resize(self, size: int, *, revision: int | None = None) -> None:
         """Keep the first visible item in the resized group when offsets are available."""
         self._check_size(size)
-        if (revision is not None and revision != self.revision) or size == self.fetch_size:
+        if (revision is not None and revision != self.revision) or size == self.page_size:
             return
         offset = 0
         if self.numbered and self.snapshot is not None:
@@ -329,7 +324,7 @@ class BrowseSession[ItemT](Reactive):
                 with execution.start_transaction("browse.accept"):
                     if self.operation is execution:
                         if request.size is not None:
-                            self.fetch_size = request.size
+                            self._page_size = request.size
                         self._publish(candidate)
 
             execution = OperationDefinition(resolve, name="browse.move", initial=None).start(
@@ -339,7 +334,7 @@ class BrowseSession[ItemT](Reactive):
             self.operation = execution
 
     async def _resolve(self, request: _Request[ItemT]) -> BrowseSnapshot[ItemT]:
-        size = request.size or self.fetch_size
+        size = request.size or self.page_size
         loader = BatchLoader(request.source, size, self.identity)
         base = request.base
         current = None if base is None else base.loaded

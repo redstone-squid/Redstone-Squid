@@ -19,7 +19,7 @@ async def settle[ItemT](session: BrowseSession[ItemT]) -> None:
 
 
 async def test_item_steps_cross_windows_and_back_returns_to_the_containing_window() -> None:
-    session = BrowseSession(list_source(("a", "b", "c")), identity=str, fetch_size=2)
+    session = BrowseSession(list_source(("a", "b", "c")), identity=str, pagination=sl.pages.auto(size=2))
     await settle(session)
     session.open("a", revision=session.revision)
     session.move("next-item", revision=session.revision)
@@ -60,7 +60,7 @@ class HeldSource:
 
 
 async def test_returning_to_the_overview_preserves_its_pending_page() -> None:
-    session = BrowseSession(list_source(("a", "b")), identity=str, fetch_size=1)
+    session = BrowseSession(list_source(("a", "b")), identity=str, pagination=sl.pages.auto(size=1))
     await settle(session)
     session.move("next", revision=session.revision)
     session.back(revision=session.revision)
@@ -71,7 +71,7 @@ async def test_returning_to_the_overview_preserves_its_pending_page() -> None:
 
 async def test_open_from_displayed_page_supersedes_pending_next() -> None:
     source = HeldSource()
-    session = BrowseSession(source, identity=str, fetch_size=1)
+    session = BrowseSession(source, identity=str, pagination=sl.pages.auto(size=1))
     await settle(session)
     revision = session.revision
     session.move("next", revision=revision)
@@ -86,7 +86,7 @@ async def test_open_from_displayed_page_supersedes_pending_next() -> None:
 @pytest.mark.parametrize("replacement", ["back", "reset"])
 async def test_a_late_result_cannot_reopen_detail_or_replace_a_new_collection(replacement: str) -> None:
     source = HeldSource()
-    session = BrowseSession(source, identity=str, fetch_size=1)
+    session = BrowseSession(source, identity=str, pagination=sl.pages.auto(size=1))
     await settle(session)
     session.open("a", revision=session.revision)
     session.move("next-item", revision=session.revision)
@@ -124,7 +124,7 @@ async def test_retry_preserves_the_original_destination_and_focus() -> None:
 
 
 async def test_stale_and_duplicate_clicks_cannot_skip_items() -> None:
-    session = BrowseSession(list_source(("a", "b", "c")), identity=str, fetch_size=1)
+    session = BrowseSession(list_source(("a", "b", "c")), identity=str, pagination=sl.pages.auto(size=1))
     await settle(session)
     session.open("a", revision=session.revision)
     revision = session.revision
@@ -138,7 +138,7 @@ async def test_stale_and_duplicate_clicks_cannot_skip_items() -> None:
 
 
 async def test_a_rolled_back_navigation_action_does_not_start_work() -> None:
-    session = BrowseSession(list_source(("a", "b")), identity=str, fetch_size=1)
+    session = BrowseSession(list_source(("a", "b")), identity=str, pagination=sl.pages.auto(size=1))
     await settle(session)
     before = session.snapshot
     with pytest.raises(RuntimeError, match="rollback"), transaction():
@@ -164,7 +164,7 @@ async def test_forward_only_sources_still_allow_local_previous_item() -> None:
 @pytest.mark.parametrize("size", [0, 1, 7])
 async def test_traversal_visits_each_item_once_in_both_directions(size: int, page_size: int) -> None:
     items = tuple(str(index) for index in range(size))
-    session = BrowseSession(list_source(items), identity=str, fetch_size=page_size)
+    session = BrowseSession(list_source(items), identity=str, pagination=sl.pages.auto(size=page_size))
     await settle(session)
     if not items:
         assert session.focus is None
@@ -236,7 +236,7 @@ async def test_boundary_fetches_handle_empty_and_overlapping_windows(result: str
 
 
 async def test_resize_restarts_and_rejects_stale_controls() -> None:
-    session = BrowseSession(list_source(("a", "b", "c", "d")), identity=str, fetch_size=2)
+    session = BrowseSession(list_source(("a", "b", "c", "d")), identity=str, pagination=sl.pages.auto(size=2))
     await settle(session)
     session.move("next", revision=session.revision)
     await settle(session)
@@ -247,7 +247,7 @@ async def test_resize_restarts_and_rejects_stale_controls() -> None:
     assert session.snapshot is not None
     assert session.snapshot.loaded.batch.items == ("a", "b", "c")
     session.resize(1, revision=revision)
-    assert session.fetch_size == 3
+    assert session.page_size == 3
     session.move("next", revision=session.revision)
     await settle(session)
     assert session.snapshot.loaded.batch.items == ("d",)

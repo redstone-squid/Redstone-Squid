@@ -131,8 +131,8 @@ class SourcePage[ItemT, RenderTargetT: RenderTarget, ContextT](Component[RenderT
         return self.session.source
 
     @property
-    def fetch_size(self) -> int:
-        return self.session.fetch_size
+    def page_size(self) -> int:
+        return self.session.page_size
 
     async def refresh(self) -> None:
         self.session.move("refresh", revision=self.session.revision)
@@ -180,17 +180,17 @@ class SourceBindings[ItemT]:
         self.session.move(movement, revision=revision)
 
     async def _seek(self, revision: int, _event: ActionEvent, page: int) -> None:
-        self.session.move("seek", revision=revision, position=Position(offset=page * self.session.fetch_size))
+        self.session.move("seek", revision=revision, position=Position(offset=page * self.session.page_size))
 
     async def _configure(self, revision: int, event: SubmitEvent) -> None:
         session = self.session
         if session.revision != revision:
             return
-        size = cast(int, event.values.get("fetch_size", session.fetch_size))
+        size = cast(int, event.values.get("fetch_size", session.page_size))
         page = cast(int, event.values["page"])
         if page != session.page:
             session.go_to_page(page, size=size)
-        elif size != session.fetch_size:
+        elif size != session.page_size:
             session.resize(size)
 
     def bind(
@@ -210,14 +210,14 @@ class SourceBindings[ItemT]:
             loaded,
             session.capabilities,
             key=self.key,
-            fetch_size=session.fetch_size,
+            fetch_size=session.page_size,
             chrome=chrome,
             chronology=chronology,
         )
         size = (
             fetch_size_button(
                 self.key,
-                session.fetch_size,
+                session.page_size,
                 partial(self._resize, session.revision),
                 maximum=session.pagination.maximum,
                 chrome=chrome,

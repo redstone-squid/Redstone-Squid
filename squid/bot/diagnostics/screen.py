@@ -238,7 +238,7 @@ class ErrorReportScreen(sd.Screen[int]):
             label=lambda report: report.reference,
             summary=_list_line,
             detail=lambda report: self._render_report(report, 1),
-            fetch_size=10,
+            pagination=sl.pages.auto(size=10),
             title=tr(t"diagnostics-view-recent-errors = Recent errors"),
             empty=tr(t"diagnostics-no-recent-errors = Nothing has failed within the retention window."),
             chronology=sl.sources.Chronology.NEWEST_FIRST,

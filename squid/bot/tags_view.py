@@ -131,7 +131,7 @@ class TagsScreen(sd.Screen[None, Any, RedstoneSquid]):
             label=lambda tag: tag.display_name,
             summary=_tag_summary,
             detail=self._tag_detail,
-            fetch_size=15,
+            pagination=sl.pages.auto(size=15),
             title=tr(t"bot-tags-view-published-build-tags = Published build tags"),
             empty=tr(t"bot-tags-view-no-public-build-tags-are-available = No public build tags are available."),
         )
@@ -154,7 +154,7 @@ class TagsScreen(sd.Screen[None, Any, RedstoneSquid]):
                 detail=lambda tag: (
                     _ModerationActions(tag, actions, self._request_moderation) if actions else _tag_fields(tag)
                 ),
-                fetch_size=15,
+                pagination=sl.pages.auto(size=15),
                 title=tr(t"bot-tags-view-tag-proposals-awaiting-review = Tag proposals awaiting review"),
                 empty=tr(t"tags-no-proposals-awaiting-review = No tag proposals are awaiting review."),
             )
@@ -167,7 +167,7 @@ class TagsScreen(sd.Screen[None, Any, RedstoneSquid]):
                 label=lambda item: item.name,
                 summary=_unofficial_summary,
                 detail=self._unofficial_detail,
-                fetch_size=15,
+                pagination=sl.pages.auto(size=15),
                 title=tr(t"bot-tags-view-unofficial-title = Names that match no official tag"),
                 empty=tr(t"bot-tags-view-unofficial-empty = Every build tag name matches an official tag."),
             )

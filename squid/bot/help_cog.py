@@ -108,7 +108,7 @@ class HelpScreen(sd.Screen):
             label=lambda item: f"/{item.qualified_name}",
             summary=lambda item: md(t"`/{item.qualified_name}` — {_description(item)}"),
             detail=self._detail,
-            fetch_size=10,
+            pagination=sl.pages.auto(size=10),
             title=tr(t"help-redstone-squid-help = Redstone Squid help"),
             empty=tr(t"help-no-commands-are-available = No commands are available."),
         )

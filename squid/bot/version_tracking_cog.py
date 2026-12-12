@@ -51,7 +51,7 @@ class VersionScreen(sd.Screen):
                 sl.field(tr(t"bot-version-tracking-version = Version"), item.version.number),
                 sl.field(tr(t"bot-version-tracking-edition = Edition"), item.version.edition),
             ),
-            fetch_size=15,
+            pagination=sl.pages.auto(size=15),
             title=tr(t"versions-recognized-list-title = Recognized Minecraft versions"),
             empty=tr(t"versions-none-recognized = No Minecraft versions are recognized yet."),
         )

@@ -921,7 +921,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
     async def _show_build(self, build: Build) -> None:
         source = _NeighbourBuildSource(self._client, self._statuses)
         session = sp.BrowseSession(
-            source, identity=lambda item: str(item.id), fetch_size=1, initial=source.initial(build)
+            source, identity=lambda item: str(item.id), pagination=sl.pages.auto(size=1), initial=source.initial(build)
         )
         session.open(str(build.id), revision=session.revision)
         browser = sp.Browser(

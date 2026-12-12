@@ -370,7 +370,7 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
                 label=lambda d: CATALOGUE[d.node].description,
                 summary=lambda d: self._privilege_summary(d, guild),
                 detail=lambda d: sl.paragraph(_explanation(d, role_only)),
-                fetch_size=5,
+                pagination=sl.pages.auto(size=5),
                 title=tr(t"access-effective-title = Effective privileges in {server} ({count})"),
                 empty=tr(t"access-effective-empty = No allowed actions in your inspection scope."),
             ),
@@ -627,7 +627,7 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
             label=_subject_item_label,
             summary=summary,
             detail=lambda row: _subject_item_detail(row, scope(row)),
-            fetch_size=4,
+            pagination=sl.pages.auto(size=4),
             title=tr(t"access-view-rules-and-assignments = Direct rules and assigned bot roles"),
         )
 
@@ -766,7 +766,7 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
             label=lambda role: role.name,
             summary=_role_summary,
             detail=lambda role: self._role_editor(role, roles),
-            fetch_size=8,
+            pagination=sl.pages.auto(size=8),
             title=tr(t"access-view-internal-roles = Manage bot roles"),
             empty=tr(t"access-role-list-empty = No internal roles are visible in this server."),
         )
@@ -1079,7 +1079,7 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
                 sl.field(tr(t"access-view-default = Default"), node.default.value),
                 sl.field(tr(t"access-view-description = Description"), node.description),
             ),
-            fetch_size=8,
+            pagination=sl.pages.auto(size=8),
             title=title,
             empty=tr(t"access-permission-catalogue-empty = This role grants no actions."),
         )
@@ -1184,7 +1184,7 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
                     else tr(t"access-all-servers = All servers"),
                 ),
             ),
-            fetch_size=8,
+            pagination=sl.pages.auto(size=8),
             title=tr(t"access-view-permission-audit = Audit log"),
             empty=tr(t"access-audit-empty = No permission changes are recorded for this server."),
         )

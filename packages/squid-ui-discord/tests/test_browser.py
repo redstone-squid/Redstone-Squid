@@ -3,6 +3,7 @@
 import anyio
 import pytest
 
+import squid_ui as sl
 import squid_ui_widgets as sp
 from squid_ui.ext.discord.messages.reconciliation import _MessageReconciliation
 from squid_ui.ext.discord.testing import stage
@@ -11,7 +12,11 @@ from squid_ui.sources import Batch, Position, SourceCapabilities, list_source
 
 async def test_detail_steps_cross_windows_and_return_to_the_containing_overview() -> None:
     browser = sp.Browser(
-        list_source(("a", "b", "c")), identity=str, label=str, detail=lambda item: f"Detail {item}", fetch_size=2
+        list_source(("a", "b", "c")),
+        identity=str,
+        label=str,
+        detail=lambda item: f"Detail {item}",
+        pagination=sl.pages.auto(size=2),
     )
     async with stage(browser) as ui:
         await ui.select("browser.open", ["b"])
@@ -31,7 +36,7 @@ async def test_back_reveals_the_focused_item_without_overriding_later_layout_pag
         label=str,
         summary=lambda item: f"Entry {item}: " + "content " * 150,
         detail=lambda item: f"Detail {item}",
-        fetch_size=8,
+        pagination=sl.pages.auto(size=8),
     )
     async with stage(browser) as ui:
         await ui.select("browser.open", ["7"])
@@ -60,7 +65,9 @@ async def test_back_during_a_boundary_fetch_does_not_reopen_the_fetched_detail()
             return Batch(Position("b"), ("b",), previous=Position())
 
     source = Source()
-    browser = sp.Browser(source, identity=str, label=str, detail=lambda item: f"Detail {item}", fetch_size=1)
+    browser = sp.Browser(
+        source, identity=str, label=str, detail=lambda item: f"Detail {item}", pagination=sl.pages.auto(size=1)
+    )
     async with stage(browser) as ui:
         await ui.select("browser.open", ["a"])
         with anyio.fail_after(3):
@@ -83,7 +90,7 @@ async def test_failed_back_delivery_keeps_the_reveal_pending_for_retry(monkeypat
         label=str,
         summary=lambda item: f"Entry {item}: " + "content " * 150,
         detail=lambda item: f"Detail {item}",
-        fetch_size=8,
+        pagination=sl.pages.auto(size=8),
     )
     async with stage(browser) as ui:
         await ui.select("browser.open", ["7"])
@@ -112,7 +119,7 @@ def _long_entries(**options: object) -> sp.Browser[str]:
         label=str,
         summary=lambda item: f"Entry {item}: " + "content " * 150,
         detail=lambda item: f"Detail {item}",
-        fetch_size=8,
+        pagination=sl.pages.auto(size=8),
         **options,  # type: ignore[arg-type]
     )
 

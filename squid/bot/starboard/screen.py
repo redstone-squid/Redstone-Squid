@@ -96,7 +96,7 @@ class StarboardScreen(sd.Screen):
             label=lambda board: board.name,
             summary=lambda board: f"{board.name} · #{board.channel_id} · {board.required:g} votes",
             detail=self._board_editor,
-            fetch_size=10,
+            pagination=sl.pages.auto(size=10),
             title=tr(t"bot-starboard-screen-starboards = Starboards"),
             empty=tr(t"starboard-none-configured = No starboards are configured."),
         )
