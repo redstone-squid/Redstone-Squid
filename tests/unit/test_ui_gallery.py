@@ -56,6 +56,8 @@ async def test_recorder_captures_each_distinct_render_once(tmp_path: Path) -> No
     recorder.write(tmp_path)
 
     workflow = (tmp_path / "workflows.html").read_text()
+    assert "Press Alerts: Off" in workflow
+    assert "Press Alerts: On" in workflow
     assert "toggle alerts" in workflow
     assert workflow.count(f"renders/{first.stem}.html") == 2
     assert workflow.index(pressed.stem) < workflow.rindex(first.stem)
@@ -74,3 +76,42 @@ async def test_recorder_ignores_components_outside_the_module_prefix() -> None:
         uninstall()
 
     assert recorder.renders == {}
+
+
+async def test_gallery_records_controls_and_modal_fields_in_order(tmp_path: Path) -> None:
+    class Editor(sd.Screen):
+        @override
+        def render(self) -> sl.LayoutNode:
+            return sl.stack(
+                sl.choices(
+                    *(
+                        sl.choice(label, key=label.lower())
+                        for label in ("Door", "Utility", "Other", "Extender", "Entrance", "All")
+                    ),
+                    on_change=_ignore,
+                    key="category",
+                ),
+                sl.form_trigger(
+                    "Edit",
+                    sl.forms.FormSpec("Dimensions", (sl.forms.TextField(key="width", label="Width"),)),
+                    key="edit",
+                    on_submit=_ignore,
+                ),
+            )
+
+    recorder = GalleryRecorder(module_prefix=__name__)
+    recorder.current_test = "edit dimensions"
+    uninstall = recorder.install()
+    try:
+        async with sd.testing.stage(Editor()) as ui:
+            await ui.select("category", ["door"])
+            form = await ui.press_for_form("edit")
+            await form.submit({"width": "12345"})
+    finally:
+        uninstall()
+
+    recorder.write(tmp_path)
+    workflow = (tmp_path / "workflows.html").read_text()
+    steps = ["Select Door", "Press Edit", "Form · Dimensions · Width", "Submit form"]
+    assert [workflow.index(step) for step in steps] == sorted(workflow.index(step) for step in steps)
+    assert "12345" not in workflow

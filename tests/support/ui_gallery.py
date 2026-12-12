@@ -8,7 +8,7 @@ Enable it with ``just ui-gallery`` or ``pytest -p tests.support.ui_gallery --ui-
 output directory contains:
 
 - ``index.html``: every distinct render, grouped by screen, with the tests that produced it.
-- ``workflows.html``: message renders in observation order for each test.
+- ``workflows.html``: observed controls, modal fields, and message redraws in test order.
 - ``index.json``: each render's screen, module, file name, and tests, for scripts and diffs.
 - ``renders/``: one standalone HTML page per render, plus a PNG when ``--ui-gallery-screenshots`` is
   given and Chrome or Chromium is installed.
@@ -29,15 +29,25 @@ from html import escape
 from pathlib import Path
 from typing import Any, cast
 
+import discord
 import pytest
 
 from squid_ui import scene
+from squid_ui.ext.discord import MessageRoot
 from squid_ui.ext.discord import scene as discord_scene
 from squid_ui.ext.discord.messages.presenter import _Presenter
+from squid_ui.ext.discord.messages.wiring import control_id
 from squid_ui.ext.discord.preview import PREVIEW_CSS, DiscordPreviewRenderer
+from squid_ui.ext.discord.testing import InteractionHarness
 from squid_ui.planning.result import PlanResult
 
 _BROWSERS = ("google-chrome", "chromium", "chromium-browser", "google-chrome-stable")
+
+
+@dataclass(frozen=True)
+class WorkflowStep:
+    label: str
+    render: str | None = None
 
 
 @dataclass
@@ -64,7 +74,7 @@ class GalleryRecorder:
         self.module_prefix = module_prefix
         self.current_test = ""
         self.renders: dict[tuple[str, str], Render] = {}
-        self.workflows: dict[str, list[str]] = {}
+        self.workflows: dict[str, list[WorkflowStep]] = {}
         self._renderer = DiscordPreviewRenderer()
 
     def install(self) -> Callable[[], None]:
@@ -79,9 +89,50 @@ class GalleryRecorder:
                 recorder.record(type(presenter.root.component), candidate.planned.plan)
             return candidate
 
+        original_dispatch = MessageRoot.dispatch
+        original_submit = MessageRoot.dispatch_submit
+
+        async def dispatch(root: MessageRoot, key: str, interaction: Any, *args: Any, **kwargs: Any) -> None:
+            trace = recorder.current_test and type(root.component).__module__.startswith(recorder.module_prefix)
+            steps = recorder.workflows.setdefault(recorder.current_test, []) if trace else None
+            modal_count = len(interaction.modals) if isinstance(interaction, InteractionHarness) else 0
+            if steps is not None:
+                custom_id = control_id(root.id, kwargs.get("generation") or root.generation, key)
+                item = next(
+                    (
+                        item
+                        for view in root.delivered_views
+                        for item in view.walk_children()
+                        if getattr(item, "custom_id", None) == custom_id
+                    ),
+                    None,
+                )
+                values = args[0] if args else kwargs.get("values")
+                if values is None:
+                    label = f"Press {getattr(item, 'label', None) or key}"
+                else:
+                    selected = ", ".join(o.label for o in getattr(item, "options", ()) if o.value in values)
+                    label = f"Select {selected or getattr(item, 'placeholder', None) or key}"
+                steps.append(WorkflowStep(label))
+            await original_dispatch(root, key, interaction, *args, **kwargs)
+            if steps is not None and isinstance(interaction, InteractionHarness):
+                for call in interaction.modals[modal_count:]:
+                    if call.args and isinstance(modal := call.args[0], discord.ui.Modal):
+                        fields = ", ".join(item.text for item in modal.children if isinstance(item, discord.ui.Label))
+                        steps.append(WorkflowStep(f"Form · {modal.title}" + (f" · {fields}" if fields else "")))
+
+        async def submit(root: MessageRoot, key: str, *args: Any, **kwargs: Any) -> None:
+            if recorder.current_test and type(root.component).__module__.startswith(recorder.module_prefix):
+                recorder.workflows.setdefault(recorder.current_test, []).append(WorkflowStep("Submit form"))
+            await original_submit(root, key, *args, **kwargs)
+
+        MessageRoot.dispatch = dispatch  # type: ignore[method-assign]
+        MessageRoot.dispatch_submit = submit  # type: ignore[method-assign]
         _Presenter.draw = draw  # type: ignore[method-assign]
 
         def uninstall() -> None:
+            MessageRoot.dispatch = original_dispatch  # type: ignore[method-assign]
+            MessageRoot.dispatch_submit = original_submit  # type: ignore[method-assign]
             _Presenter.draw = original  # type: ignore[method-assign]
 
         return uninstall
@@ -98,8 +149,9 @@ class GalleryRecorder:
         stem = f"{name}-{digest}"
         if self.current_test:
             steps = self.workflows.setdefault(self.current_test, [])
-            if not steps or steps[-1] != stem:
-                steps.append(stem)
+            step = WorkflowStep(name, stem)
+            if not steps or steps[-1] != step:
+                steps.append(step)
         if (existing := self.renders.get(key)) is not None:
             if self.current_test not in existing.tests:
                 existing.tests.append(self.current_test)
@@ -163,12 +215,14 @@ details summary{cursor:pointer;color:#949ba4;font-size:12px}
 """
 
 
-def _workflows(workflows: dict[str, list[str]]) -> str:
+def _workflows(workflows: dict[str, list[WorkflowStep]]) -> str:
     tests = []
     for test, steps in workflows.items():
         links = "".join(
-            f'<li><a href="renders/{escape(stem)}.html" target="preview">{escape(stem.rsplit("-", 1)[0])}</a></li>'
-            for stem in steps
+            f'<li><a href="renders/{escape(step.render)}.html" target="preview">{escape(step.label)}</a></li>'
+            if step.render
+            else f"<li>{escape(step.label)}</li>"
+            for step in steps
         )
         tests.append(f"<details><summary>{escape(test)}</summary><ol>{links}</ol></details>")
     return (
@@ -179,7 +233,8 @@ def _workflows(workflows: dict[str, list[str]]) -> str:
         "</style></head><body><h1>Workflow gallery</h1>"
         '<a href="index.html">Browse by screen</a>'
         "<p>Choose a test, then a render to preview. Steps follow message redraws observed by the test. "
-        "Modal forms and clicks are omitted.</p>"
+        "Button presses, selections, and modal forms appear when tests drive the Discord interaction handler. "
+        "Tests can also set up states directly. A redraw alone does not count as a user action.</p>"
         f'<main><nav>{"".join(tests)}</nav><iframe name="preview" title="Selected message"></iframe></main></body></html>'
     )
 

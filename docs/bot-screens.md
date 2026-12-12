@@ -6,7 +6,7 @@ top to bottom, then compare the sketch with the rendered state in `ui-gallery/in
 Run `just ui-gallery tests/unit/bot/submission/test_build_edit.py` for the build editor, or
 substitute the test file for your screen. In the gallery, choose **Follow a test in render order**
 to trace an interaction across messages. Check which person sees each instruction, what they can
-press, and where the result appears. For clicks and modal fields, read the corresponding test.
+press, and where the result appears. The trace includes dispatched controls and modal labels. A test that sets state directly can skip steps a user would take.
 
 ## Catalogue names
 
