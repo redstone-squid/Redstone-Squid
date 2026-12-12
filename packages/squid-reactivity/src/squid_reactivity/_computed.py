@@ -51,13 +51,39 @@ class _ComputedNode(_ReactiveSource):
         return None
 
     def read(self) -> Any:
-        cache = self._validated_cache()
+        try:
+            cache = self._validated_cache()
+        except AtomicResourcePending:
+            raise
+        except Exception:
+            self._record_failed_inputs()
+            raise
         collector = FRAME.get().collector
         if isinstance(collector, _LoadInputs):
             collector.record(_ComputedInput(self, cache.value, cache.version), cache.version)
         elif collector is not None:
             collector.record(self, cache.version)
         return cache.value
+
+    def _record_failed_inputs(self) -> None:
+        """Keep a failed result or fallback sensitive to the inputs read before the error."""
+        frame = FRAME.get()
+        if frame.collector is None:
+            return
+        # A failed computed has no result version. Follow even nested computations
+        # to their inputs, as revalidating one of those nodes may itself raise.
+        pending: list[_ComputedNode] = [self]
+        seen: set[_ComputedNode] = set()
+        while pending:
+            node = pending.pop()
+            if node in seen:
+                continue
+            seen.add(node)
+            for source, version in node.current_cache().inputs.sources.items():
+                if isinstance(source, _ComputedNode):
+                    pending.append(source)
+                else:
+                    frame.record(source, version)
 
     @override
     def dependencies(self) -> Iterable[_ReactiveSource]:
@@ -153,16 +179,26 @@ class _ComputedInput(_ReactiveSource):
     def dependencies(self) -> Iterable[_ReactiveSource]:
         return self.node.dependencies()
 
+    def _current_version(self) -> int:
+        try:
+            return self.node.validated_version()
+        except Exception:
+            # Let the loader handle the error on its next run. Merely checking
+            # the resource's status must not raise a newly failing input.
+            return -1
+
     @override
     def validated_version(self) -> int:
-        version = self.node.validated_version()
-        if version > 0 and version != self.version and _equal(self.value, self.node.current_cache().value):
+        version = self._current_version()
+        if self.version <= 0 or version <= 0 or version == self.version:
+            return version
+        if _equal(self.value, self.node.current_cache().value):
             return self.version
         return version
 
     @override
     def baseline(self) -> tuple[_ReactiveSource, int]:
-        version = self.node.validated_version()
+        version = self._current_version()
         return _ComputedInput(self.node, self.node.current_cache().value, version), version
 
 
