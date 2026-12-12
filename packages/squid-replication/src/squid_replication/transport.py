@@ -7,7 +7,6 @@ import hmac
 import json
 import uuid
 from dataclasses import dataclass
-from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
@@ -22,7 +21,7 @@ class _UpdateEnvelope(BaseModel):
     hash: str
     origin_action: uuid.UUID | None
     payload: str
-    version: Literal[1] = Field(default=1, alias="schema")
+    version: int = Field(alias="schema", strict=True, ge=1, le=1)
     source_replica: str
     update_id: uuid.UUID
 
@@ -62,6 +61,7 @@ class ReplicationUpdate:
             message = "replicated envelope has an unsupported schema"
             raise ValueError(message)
         envelope = _UpdateEnvelope(
+            schema=1,
             backend=self.backend_id,
             document=self.document_id,
             hash=hashlib.sha256(self.payload).hexdigest(),
@@ -92,7 +92,7 @@ class ReplicationUpdate:
             except UnicodeDecodeError, json.JSONDecodeError:
                 message = "replicated envelope is not valid JSON"
                 raise ValueError(message) from error
-            if not isinstance(body, dict) or body.get("schema") != 1:
+            if not isinstance(body, dict) or any(item["loc"] == ("schema",) for item in error.errors()):
                 message = "replicated envelope has an unsupported schema"
             elif any(item["loc"] and item["loc"][0] in ("update_id", "origin_action") for item in error.errors()):
                 message = "replicated envelope has invalid encoded identifiers or payload"
@@ -104,7 +104,7 @@ class ReplicationUpdate:
         except (binascii.Error, ValueError, TypeError) as error:
             message = "replicated envelope has invalid encoded identifiers or payload"
             raise ValueError(message) from error
-        if not hmac.compare_digest(hashlib.sha256(payload).hexdigest(), envelope.hash):
+        if not envelope.hash.isascii() or not hmac.compare_digest(hashlib.sha256(payload).hexdigest(), envelope.hash):
             message = "replicated envelope payload hash does not match"
             raise ValueError(message)
         return cls(

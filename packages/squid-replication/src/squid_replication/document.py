@@ -7,7 +7,7 @@ import weakref
 from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any, Literal, override
+from typing import Any, override
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
@@ -51,7 +51,7 @@ class _HistoryTokenEnvelope(BaseModel):
     backend: str
     document: str
     payload: str
-    version: Literal[1] = Field(default=1, alias="schema")
+    version: int = Field(alias="schema", strict=True, ge=1, le=1)
     token_epoch: int = Field(ge=0, strict=True)
 
 
@@ -119,6 +119,7 @@ class ReplicationChangeToken(RetainsHistory):
             message = "replicated history token no longer has a live document"
             raise ReplicaClosedError(message)
         envelope = _HistoryTokenEnvelope(
+            schema=1,
             backend=document.engine.backend_id,
             document=document.document_id,
             payload=base64.b64encode(document.engine.encode_token(self.backend_token)).decode("ascii"),

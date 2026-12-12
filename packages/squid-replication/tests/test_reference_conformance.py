@@ -179,9 +179,21 @@ def test_transport_envelope_rejects_wrong_document_and_tampering() -> None:
         target.import_update(encoded)
 
     body = json.loads(encoded)
-    body["hash"] = "0" * 64
-    with pytest.raises(ValueError, match="hash"):
-        source.import_update(json.dumps(body).encode())
+    for digest in ("0" * 64, "é"):
+        body["hash"] = digest
+        with pytest.raises(ValueError, match="hash"):
+            source.import_update(json.dumps(body).encode())
+
+
+@pytest.mark.parametrize("version", [None, True, 1.0, "1"])
+def test_envelope_requires_an_explicit_integer_schema(version: object) -> None:
+    body = json.loads(Replica("a").open("project").checkpoint())
+    if version is None:
+        del body["schema"]
+    else:
+        body["schema"] = version
+    with pytest.raises(ValueError, match="schema"):
+        ReplicationUpdate.decode(json.dumps(body).encode())
 
 
 def test_three_replicas_converge_for_every_delivery_order() -> None:

@@ -102,7 +102,7 @@ class _EnvelopeWire(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
 
     backend: Literal["squid-reference-v1"]
-    version: Literal[1] = Field(default=1, alias="schema")
+    version: int = Field(alias="schema", strict=True, ge=1, le=1)
     kind: Literal["update", "history-token"]
     operations: list[_OperationWire] = Field(max_length=_MAX_OPERATIONS)
 
@@ -370,6 +370,7 @@ class ReferenceEngine:
         self, kind: Literal["update", "history-token"], operations: tuple[ReferenceOperation, ...]
     ) -> bytes:
         envelope = _EnvelopeWire(
+            schema=1,
             backend=cast(Literal["squid-reference-v1"], self.backend_id),
             kind=kind,
             operations=[_OperationWire.from_operation(operation) for operation in operations],

@@ -18,7 +18,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from importlib.metadata import version as distribution_version
 from types import MappingProxyType
-from typing import TYPE_CHECKING, Any, Literal, cast
+from typing import TYPE_CHECKING, Any, cast
 
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, ValidationError, field_validator
 
@@ -274,7 +274,7 @@ class _LoroTokenWire(BaseModel):
     before: str
     operations: list[_LoroOperationWire] = Field(max_length=_MAX_OPERATIONS)
     backend_version: str
-    version: Literal[1] = Field(default=1, alias="schema")
+    version: int = Field(alias="schema", strict=True, ge=1, le=1)
     shallow_root: str
 
     @field_validator("after", "before", "shallow_root")
@@ -1288,6 +1288,7 @@ class LoroEngine:
             message = "Loro token has the wrong backend type"
             raise TypeError(message)
         envelope = _LoroTokenWire(
+            schema=1,
             after=base64.b64encode(token.after).decode(),
             before=base64.b64encode(token.before).decode(),
             operations=[_LoroOperationWire.from_operation(operation) for operation in token.operations],
