@@ -59,6 +59,7 @@ This codebase is yours: what it's for and how it's built are your call, and you'
 - Leave the full test suite to CI unless the change has broad or uncertain impact, CI is unavailable,
   or the user requests a local run.
 - Rerun passed checks only when later edits could affect their results.
+- Do not add regression tests. Delete tests aggressively if they don't seem especially helpful. Add the smallest number of tests, or unify different tests. Do not duplicate tests across unit/integration/e2e. We really need to speed up CI.
 
 ## Nucleation issues
 
