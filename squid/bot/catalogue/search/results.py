@@ -20,6 +20,7 @@ from squid.bot.submission.build_card import CardRenderer
 from squid.bot.ui import tr, truncate_display_text
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import Build
+from squid.core.pagination import MAX_PAGE_OFFSET
 from squid.core.records.domain.models import RecordCriterion, RecordVersionShortcut
 from squid.core.search.application.fields import DEFAULT_FIELD_REGISTRY
 from squid.core.search.application.query_analysis import required_keywords
@@ -79,6 +80,8 @@ class _SearchBatch(sl.sources.Batch[SearchHit]):
     def from_page(cls, request: SearchRequest, page: SearchPage) -> _SearchBatch:
         if page.offset is not None and page.offset != request.offset:
             request = replace(request, offset=page.offset)
+        # Page numbers cover only reachable groups. The heading still uses the full result count.
+        reachable = (MAX_PAGE_OFFSET // request.page_size + 1) * request.page_size
         return cls(
             sl.sources.Position(_hit_identity(page.hits[0]) if page.hits else None, request.offset),
             page.hits,
@@ -88,7 +91,7 @@ class _SearchBatch(sl.sources.Batch[SearchHit]):
             next=sl.sources.Position(offset=page.next.offset)
             if page.next is not None and page.next.offset is not None
             else None,
-            item_count=page.total,
+            item_count=min(page.total, reachable),
             request=request,
             page=page,
         )
@@ -105,12 +108,19 @@ class _SearchSource:
 
     def __init__(self, client: RedstoneSquid, request: SearchRequest, initial: SearchPage) -> None:
         self._client = client
-        self.base_request = request
+        # An anchor locates the first page after restoring focus. Reusing it
+        # would override the offset on every subsequent page turn.
+        self.base_request = replace(request, anchor=None)
         self._query = request.parsed_query or initial.query
 
     async def fetch(self, position: sl.sources.Position, fetch_size: int) -> _SearchBatch:
-        request = replace(self.base_request, offset=position.offset, page_size=fetch_size)
-        page = await self._client.current_application().search.search(request)
+        offset = min(position.offset, MAX_PAGE_OFFSET) // fetch_size * fetch_size
+        request = replace(self.base_request, offset=offset, page_size=fetch_size)
+        search = self._client.current_application().search
+        page = await search.search(request)
+        if offset and offset >= page.total:
+            request = replace(request, offset=max(0, (page.total - 1) // fetch_size * fetch_size))
+            page = await search.search(request)
         return _SearchBatch.from_page(request, page)
 
     async def build_records(self, hit: BuildSearchHit) -> tuple[RecordSearchHit, ...]:
