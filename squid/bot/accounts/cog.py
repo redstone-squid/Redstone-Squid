@@ -119,9 +119,9 @@ class VerifyCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT], name="verify"):
         await request.defer("private" if audience == "personal" else "public")
         return await BuildBrowseScreen.create_search(request, query=query, typed=False)
 
-    @discord.app_commands.allowed_installs(guilds=True, users=True)
-    @discord.app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
     @sd.context_menu(
+        allowed_installs=discord.app_commands.AppInstallationType(guild=True, user=True),
+        allowed_contexts=discord.app_commands.AppCommandContext(guild=True, dm_channel=True, private_channel=True),
         name=to_locale_str(tr(t"command-creator-page-context = Creator Page")),
         type=discord.AppCommandType.user,
         defer="private",
