@@ -3,6 +3,7 @@
 import gc
 import logging
 from collections.abc import Callable
+from contextvars import Context
 
 import pytest
 
@@ -138,6 +139,34 @@ def test_an_effect_created_in_a_transaction_first_runs_when_it_ends() -> None:
         running = effect(lambda: seen.append(cart.apples))
         assert seen == []
     assert seen == [4]
+    running.close()
+
+
+def test_an_independent_commit_cannot_start_another_transactions_effect() -> None:
+    cart = Cart()
+    seen: list[int] = []
+    independent: list[int] = []
+    with on_change(lambda: cart.pears, independent.append):
+        with transaction():
+            cart.apples = 4
+            running = effect(lambda: seen.append(cart.apples))
+            Context().run(setattr, cart, "pears", 2)
+            assert independent == [2]
+            assert seen == []
+        assert seen == [4]
+        running.close()
+
+
+def test_a_deferred_effect_starts_after_rollback() -> None:
+    cart = Cart()
+    seen: list[int] = []
+    with pytest.raises(ValueError), transaction():
+        cart.apples = 4
+        running = effect(lambda: seen.append(cart.apples))
+        Context().run(setattr, cart, "pears", 2)
+        assert seen == []
+        raise ValueError
+    assert seen == [0]
     running.close()
 
 

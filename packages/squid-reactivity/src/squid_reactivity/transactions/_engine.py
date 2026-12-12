@@ -68,6 +68,7 @@ if TYPE_CHECKING:
     from squid_reactivity._access import _ReadConsistency
     from squid_reactivity._computed import _ComputedCache, _ComputedNode
     from squid_reactivity.resources import Resource, _ResourceView
+    from squid_reactivity.subscriptions import _QueuedConsumer
     from squid_reactivity.transactions._scope import Transaction
 
 _log = logging.getLogger(__name__)
@@ -102,6 +103,7 @@ class _TransactionEngine:
 
     handle: Transaction
     closed: bool = False
+    deferred_listeners: dict[_QueuedConsumer, None] = field(default_factory=dict)
     owner_thread: Thread = field(default_factory=current_thread)
     owner_task: object | None = field(default_factory=_current_task)
     """The task that opened this transaction, or `None` outside a running loop."""
@@ -281,6 +283,14 @@ class _TransactionEngine:
             with _runtime.hold():
                 self.commit()
 
+    def close(self) -> None:
+        """Release the overlay and queue its listeners under the outcome delivery hold."""
+        self.closed = True
+        self.computed_caches.clear()
+        self.resource_views.clear()
+        _runtime.listeners.update(self.deferred_listeners)
+        self.deferred_listeners.clear()
+
     def commit(self) -> None:
         """Publish staged work and deliver its outcome, preserving the commit on later failure."""
         try:
@@ -292,10 +302,8 @@ class _TransactionEngine:
 
         # Cells are published. A failed participant can damage the commit, but
         # rolling back here would misrepresent changes that are already visible.
-        self.closed = True
         try:
-            self.computed_caches.clear()
-            self.resource_views.clear()
+            self.close()
             if commit.patches:
                 _runtime.bump_epoch()
             self.participants.apply()
@@ -372,9 +380,7 @@ class _TransactionEngine:
     def rollback(self, error: BaseException, *, during_commit: bool = False) -> None:
         """Discard staged work, record the failure, and deliver rollback callbacks."""
         assert not self.closed
-        self.closed = True
-        self.computed_caches.clear()
-        self.resource_views.clear()
+        self.close()
         errors = self.participants.abort(error)
         for owner, _ in reversed(self.changed.values()):
             try:

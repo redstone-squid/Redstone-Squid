@@ -8,7 +8,7 @@ from contextlib import contextmanager
 from threading import local
 from typing import TYPE_CHECKING, Any
 
-from squid_reactivity._access import _CURRENT_TRANSACTION, _READ_CONSISTENCY, _ReadConsistency
+from squid_reactivity._access import _CURRENT_TRANSACTION, _READ_CONSISTENCY, _active, _ReadConsistency
 from squid_reactivity._tracking import FRAME
 
 if TYPE_CHECKING:
@@ -41,6 +41,10 @@ class _ThreadState(local):
 
     def schedule(self, listener: _QueuedConsumer) -> None:
         """Queue a listener once without moving it behind later arrivals."""
+        # Another task can drain the thread queue while this transaction awaits.
+        if (current := _active()) is not None:
+            current.deferred_listeners[listener] = None
+            return
         self.listeners[listener] = None
         self.deliver()
 
