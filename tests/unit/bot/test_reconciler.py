@@ -23,7 +23,7 @@ from squid.core.sync import (
     ReconciliationResource,
 )
 from squid.runtime import BackgroundTaskSupervisor
-from squid_reactivity import LocalTopicBus
+from squid_reactivity.topics import LocalTopicBus
 from tests.support.delivery_uow import ReconciliationUnitOfWork
 from tests.support.discord import serve
 from tests.support.services import bot_application

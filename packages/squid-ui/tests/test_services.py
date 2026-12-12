@@ -9,9 +9,10 @@ import anyio
 import pytest
 from anyio.abc import TaskGroup, TaskStatus
 
-from squid_reactivity import LocalTopicBus, TopicName, transaction
+from squid_reactivity import transaction
 from squid_reactivity.operations import ProgressReporter, operation
 from squid_reactivity.resources import resource
+from squid_reactivity.topics import LocalTopicBus, TopicName
 from squid_ui import Component, DocumentLike, Reactive, state
 from squid_ui.ext.discord.primitives import Text
 from squid_ui.ext.discord.target_types import ComponentsV2Target

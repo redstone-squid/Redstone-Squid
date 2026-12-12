@@ -4,7 +4,7 @@ import asyncpg
 
 from squid.config import DatabaseConfig
 from squid.core.persistence.wake_listener import asyncpg_dsn
-from squid_reactivity import TopicBus
+from squid_reactivity.topics import TopicBus
 from squid_storage import PostgresTopicBridge
 
 RESOURCE_TOPIC_CHANNEL = "squid_resource_topics"

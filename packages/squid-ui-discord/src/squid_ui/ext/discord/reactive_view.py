@@ -5,7 +5,8 @@ import asyncio
 import anyio
 
 import discord
-from squid_reactivity import Reactive, Subscriptions, observe_reads
+from squid_reactivity import Reactive, observe_reads
+from squid_reactivity.subscriptions import Subscriptions
 
 
 class ReactiveView(discord.ui.View, Reactive):

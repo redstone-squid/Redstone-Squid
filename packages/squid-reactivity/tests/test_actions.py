@@ -9,35 +9,28 @@ import pytest
 from hypothesis import assume, given, settings
 from hypothesis import strategies as st
 
-from squid_reactivity import (
-    EventLedger,
-    Reactive,
-    ReactiveConflictError,
-    ReactiveWriteError,
-    TransactionCommit,
-    TransactionRollback,
-    TransactionValidationError,
-    computed,
-    observe_events,
-    readonly_transaction,
-    relaxed_read,
-    state,
-    strong_read,
-    transaction,
-)
+from squid_reactivity import Reactive, ReactiveConflictError, ReactiveWriteError, computed, state, transaction
 from squid_reactivity._access import _CURRENT_TRANSACTION
 from squid_reactivity.diagnostics import (
     CausalEventSnapshot,
     ContinuationFailureSnapshot,
+    EventLedger,
     RedactionPolicy,
     TransactionResultSnapshot,
+    observe_events,
 )
 from squid_reactivity.transactions import (
     ActorRef,
+    TransactionCommit,
     TransactionContext,
     TransactionPurpose,
+    TransactionRollback,
+    TransactionValidationError,
     apply_conditional_patches,
     enlist,
+    readonly_transaction,
+    relaxed_read,
+    strong_read,
 )
 
 

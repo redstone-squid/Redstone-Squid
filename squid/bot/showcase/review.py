@@ -8,7 +8,8 @@ import squid_ui.ext.discord as sd
 from squid.bot.showcase.inspector import InspectablePanel
 from squid.bot.showcase.workbench import history_outcome
 from squid.bot.ui import tr
-from squid_reactivity import Transaction, TransactionCommit, transaction
+from squid_reactivity import transaction
+from squid_reactivity.transactions import Transaction, TransactionCommit
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 

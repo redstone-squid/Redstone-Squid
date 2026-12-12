@@ -5,16 +5,8 @@ import weakref
 
 import pytest
 
-from squid_reactivity import (
-    CellAddress,
-    Reactive,
-    ReactiveWriteError,
-    capture_reads,
-    computed,
-    observe_reads,
-    state,
-    untracked,
-)
+from squid_reactivity import Reactive, ReactiveWriteError, capture_reads, computed, observe_reads, state, untracked
+from squid_reactivity.topics import CellAddress
 from squid_reactivity.transactions import read_only
 
 

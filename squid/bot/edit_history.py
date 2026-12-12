@@ -7,8 +7,8 @@ import squid_ui as sl
 import squid_ui.ext.discord as sd
 import squid_ui_widgets as sp
 from squid.bot.ui import tr
-from squid_reactivity import ReactiveConflictError, Transaction
-from squid_reactivity.transactions import ConflictDetail
+from squid_reactivity import ReactiveConflictError
+from squid_reactivity.transactions import ConflictDetail, Transaction
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.runtime import ReversibleOperation
 

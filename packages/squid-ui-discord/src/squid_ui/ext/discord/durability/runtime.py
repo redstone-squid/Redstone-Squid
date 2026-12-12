@@ -24,7 +24,7 @@ from uuid import uuid4
 import anyio
 from anyio.abc import TaskStatus
 
-from squid_reactivity import Transaction
+from squid_reactivity.transactions import Transaction
 from squid_storage import ClaimToken, DurableSessionStore
 from squid_ui.ext.discord.delivery import Abandoned, Delivered, MessageDestination
 from squid_ui.ext.discord.messages.root import MessageRoot

@@ -75,7 +75,7 @@ from squid.core.search.domain.query import (
 )
 from squid.core.vocabulary import RECORD_CRITERIA, VERSION_SCOPES
 from squid_i18n import Text, inline_code
-from squid_reactivity import Topic, TopicBus
+from squid_reactivity.topics import Topic, TopicBus
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.sources import batch_fingerprint
 

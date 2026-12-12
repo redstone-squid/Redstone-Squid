@@ -5,17 +5,9 @@ import logging
 
 import pytest
 
-from squid_reactivity import (
-    LocalTopicBus,
-    Reactive,
-    Signal,
-    Subscriptions,
-    addresses,
-    computed,
-    on_change,
-    state,
-    transaction,
-)
+from squid_reactivity import Reactive, Signal, addresses, computed, on_change, state, transaction
+from squid_reactivity.subscriptions import Subscriptions
+from squid_reactivity.topics import LocalTopicBus
 
 
 class Cart(Reactive):

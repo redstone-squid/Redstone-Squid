@@ -9,7 +9,8 @@ from typing import override
 import pytest
 
 import squid_ui as sl
-from squid_reactivity import LocalTopicBus, transaction, watch
+from squid_reactivity import transaction
+from squid_reactivity.topics import LocalTopicBus, watch
 
 
 class Panel(sl.Component):

@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from typing import Any, cast
 
 from squid.bot.devtools_cog import _authorized, setup
-from squid_reactivity import EventLedger
+from squid_reactivity.diagnostics import EventLedger
 from squid_ui.ext.discord import SessionManager, install
 from squid_ui.ext.discord.devtools import DevTools
 from squid_ui.ext.discord.messages.scheduler import MessageRootScheduler

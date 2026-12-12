@@ -9,7 +9,8 @@ import pytest
 import squid_ui.ext.discord as sd
 from squid.bot.showcase.workbench import BuildForm, BuildInput, BuildPreview, BuildSample, Workbench
 from squid_i18n import source_text
-from squid_reactivity import LocalTopicBus, transaction
+from squid_reactivity import transaction
+from squid_reactivity.topics import LocalTopicBus
 from squid_replication import LoroBackend, Replica
 from squid_ui.ext.discord import MessageRoot, Owner
 from squid_ui.ext.discord.messages.scheduler import MessageRootScheduler

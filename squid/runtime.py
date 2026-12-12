@@ -106,7 +106,7 @@ from squid.core.versions.application.services import VersionService
 from squid.core.voting.application import VoteService
 from squid.core.voting.application.recount import BallotRecounter, VoteCardReactions
 from squid.core.worker_context import worker_execution
-from squid_reactivity import TopicBus
+from squid_reactivity.topics import TopicBus
 from squid_storage import PostgresTopicBridge
 
 logger = logging.getLogger(__name__)

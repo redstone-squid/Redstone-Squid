@@ -83,7 +83,8 @@ from squid.core.submissions.domain.schematics import DraftSchematicState
 from squid.core.submissions.errors import DraftAccessDeniedError, DraftNotFoundError
 from squid.runtime import BotApplication
 from squid_i18n import NUMBER, Text, md_tr
-from squid_reactivity import Topic, Transaction
+from squid_reactivity.topics import Topic
+from squid_reactivity.transactions import Transaction
 from squid_ui.content.text import TextLike, md
 from squid_ui.ext.discord.modal import FileField
 from squid_ui.ext.discord.target_types import ComponentsV2Target

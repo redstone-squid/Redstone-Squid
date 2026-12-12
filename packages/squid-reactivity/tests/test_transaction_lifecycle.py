@@ -6,18 +6,16 @@ from typing import override
 
 import pytest
 
-from squid_reactivity import (
+from squid_reactivity import Reactive, state, transaction
+from squid_reactivity.testing import InterleavingHarness
+from squid_reactivity.transactions import (
     FrameworkIntegrityError,
-    Reactive,
     StaleReactiveContextError,
     TransactionCommit,
     TransactionResult,
     TransactionRollback,
     readonly_transaction,
-    state,
-    transaction,
 )
-from squid_reactivity.testing import InterleavingHarness
 
 
 @pytest.mark.parametrize("readonly", [False, True])

@@ -10,8 +10,8 @@ from typing import override
 import anyio
 import pytest
 
-from squid_reactivity import EventLedger, ReactiveWriteError, observe_events, transaction
-from squid_reactivity.diagnostics import OperationEventSnapshot
+from squid_reactivity import ReactiveWriteError, transaction
+from squid_reactivity.diagnostics import EventLedger, OperationEventSnapshot, observe_events
 from squid_reactivity.inspection import inspect_cells
 from squid_reactivity.operations import OperationContext
 from squid_reactivity.transactions import TransactionContribution, enlist, readonly_transaction

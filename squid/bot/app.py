@@ -62,7 +62,8 @@ from squid.runtime import (
     start_log_capture,
     start_permission_epoch_watch,
 )
-from squid_reactivity import EventLedger, LocalTopicBus, observe_events
+from squid_reactivity.diagnostics import EventLedger, observe_events
+from squid_reactivity.topics import LocalTopicBus
 from squid_storage import PostgresTopicBridge
 from squid_ui.content.text import localization_scope
 from squid_ui.ext.discord import Config, DiscordUIRuntime, SessionManager, install

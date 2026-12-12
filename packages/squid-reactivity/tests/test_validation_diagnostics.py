@@ -7,19 +7,16 @@ from typing import override
 
 import pytest
 
-from squid_reactivity import (
-    EventLedger,
-    Reactive,
-    ReactiveConflictError,
+from squid_reactivity import Reactive, ReactiveConflictError, state, transaction
+from squid_reactivity.diagnostics import CausalEventSnapshot, EventLedger, TransactionValidationSnapshot, observe_events
+from squid_reactivity.transactions import (
+    ConditionalCellPatch,
+    SlotValue,
     TransactionCommit,
-    observe_events,
+    apply_conditional_patches,
     relaxed_read,
-    state,
     strong_read,
-    transaction,
 )
-from squid_reactivity.diagnostics import CausalEventSnapshot, TransactionValidationSnapshot
-from squid_reactivity.transactions import ConditionalCellPatch, SlotValue, apply_conditional_patches
 
 
 class Model(Reactive):

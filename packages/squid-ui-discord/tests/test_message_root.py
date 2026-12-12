@@ -23,14 +23,8 @@ import squid_ui as sl
 import squid_ui.ext.discord
 import squid_ui.ext.discord.messages.contracts
 from squid_i18n import tr
-from squid_reactivity import (
-    EventLedger,
-    ReactiveCycleError,
-    ReactiveWriteError,
-    current_transaction,
-    observe_events,
-    transaction,
-)
+from squid_reactivity import ReactiveCycleError, ReactiveWriteError, current_transaction, transaction
+from squid_reactivity.diagnostics import EventLedger, observe_events
 from squid_reactivity.resources import Failed, Pending, PendingMode, Ready
 from squid_ui import (
     ActionEvent,

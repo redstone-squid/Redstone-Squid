@@ -3,19 +3,11 @@ import asyncio
 import anyio
 import pytest
 
-from squid_reactivity import (
-    EventLedger,
-    LocalTopicBus,
-    Reactive,
-    Subscriptions,
-    observe_events,
-    observe_reads,
-    state,
-    transaction,
-    watch,
-)
-from squid_reactivity.diagnostics import ResourceEventSnapshot
+from squid_reactivity import Reactive, observe_reads, state, transaction
+from squid_reactivity.diagnostics import EventLedger, ResourceEventSnapshot, observe_events
 from squid_reactivity.resources import Pending, Ready, Resource, abandon_superseded_loads, resource
+from squid_reactivity.subscriptions import Subscriptions
+from squid_reactivity.topics import LocalTopicBus, watch
 from squid_reactivity.transactions import TransactionContext
 from squid_reactivity.transactions._context import causal_scope
 

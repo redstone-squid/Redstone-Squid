@@ -9,7 +9,6 @@ from enum import Enum
 from typing import TYPE_CHECKING
 
 import squid_ui as sl
-from squid_reactivity import CellAddress
 from squid_reactivity.diagnostics import (
     CausalEventSnapshot,
     ContinuationFailureSnapshot,
@@ -19,7 +18,7 @@ from squid_reactivity.diagnostics import (
     TransactionValidationSnapshot,
 )
 from squid_reactivity.inspection import inspect_cells, inspect_computed
-from squid_reactivity.topics import TopicBusStats
+from squid_reactivity.topics import CellAddress, TopicBusStats
 from squid_ui.ext.discord.access import AccessPolicy, Check, Everyone, Owner, Users
 from squid_ui.ext.discord.devtools.runtime import OperationalSnapshot, SessionInspection
 from squid_ui.ext.discord.messages.contracts import MessageRootSnapshot, MessageRootStatus

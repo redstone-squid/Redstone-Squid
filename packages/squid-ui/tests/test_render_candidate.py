@@ -5,7 +5,7 @@ from typing import override
 import pytest
 
 import squid_ui as sl
-from squid_reactivity import CellAddress
+from squid_reactivity.topics import CellAddress
 from squid_ui.errors import LayoutInvariantError
 from squid_ui.ext.discord.primitives import Text
 from squid_ui.ext.discord.target_types import ComponentsV2Target

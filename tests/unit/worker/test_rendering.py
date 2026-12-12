@@ -23,7 +23,7 @@ from squid.core.schematics.application.previews import (
     StoredRender,
 )
 from squid.worker.rendering import SchematicPreviewWorker
-from squid_reactivity import LocalTopicBus, TopicName
+from squid_reactivity.topics import LocalTopicBus, TopicName
 from tests.support.database import TEST_WORKER
 from tests.support.schematic_job_uow import RenderScope
 

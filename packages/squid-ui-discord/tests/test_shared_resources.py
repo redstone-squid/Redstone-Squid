@@ -10,7 +10,8 @@ from typing import override
 import pytest
 
 import squid_ui as sl
-from squid_reactivity import CellAddress, LocalTopicBus, transaction
+from squid_reactivity import transaction
+from squid_reactivity.topics import CellAddress, LocalTopicBus
 from squid_ui.ext.discord import Everyone, MessageRoot
 from squid_ui.ext.discord import testing as sd
 from squid_ui.ext.discord.messages.scheduler import MessageRootScheduler

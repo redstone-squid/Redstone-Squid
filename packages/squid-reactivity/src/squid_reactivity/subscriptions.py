@@ -19,6 +19,8 @@ from squid_reactivity._tracking import Dependencies, _equal, capture_reads, obse
 from squid_reactivity.topics import DependencyAddress, Topic
 from squid_reactivity.transactions._context import continuation_callback
 
+__all__ = ["ChangeListener", "Effect", "Subscriptions", "effect", "on_change"]
+
 _log = logging.getLogger(__name__)
 
 

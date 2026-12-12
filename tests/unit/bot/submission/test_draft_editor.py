@@ -84,7 +84,8 @@ from squid.core.tags.application import TagService
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
 from squid.core.tags.models import TagDefinition
 from squid.runtime import BotApplication
-from squid_reactivity import LocalTopicBus, transaction
+from squid_reactivity import transaction
+from squid_reactivity.topics import LocalTopicBus
 from squid_ui.content.text import source_text
 from squid_ui.ext.discord.messages.scheduler import MessageRootScheduler
 from squid_ui.ext.discord.modal import build_form_modal

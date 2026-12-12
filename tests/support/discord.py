@@ -26,7 +26,7 @@ from squid.core.permissions.domain import CheckMode, Decision, PermissionCheck, 
 from squid.core.permissions.domain.models import RolePermissionSubject
 from squid.core.suggestions.application import SuggestionService
 from squid.runtime import BotApplication
-from squid_reactivity import LocalTopicBus
+from squid_reactivity.topics import LocalTopicBus
 from squid_ui.content.text import NEUTRAL, Localization
 from squid_ui.ext.discord.testing import AsyncCallRecorder
 from squid_ui.ext.discord.testing import InteractionHarness as UIInteractionHarness

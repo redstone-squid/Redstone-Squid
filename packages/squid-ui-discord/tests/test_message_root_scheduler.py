@@ -9,7 +9,8 @@ from typing import Any, override
 import anyio
 import pytest
 
-from squid_reactivity import CellAddress, LocalTopicBus, Reactive, TopicName, state, transaction
+from squid_reactivity import Reactive, state, transaction
+from squid_reactivity.topics import CellAddress, LocalTopicBus, TopicName
 from squid_ui import Component
 from squid_ui.ext.discord import Everyone, MessageRoot, PauseUpdates, RenewEphemeral, delivery
 from squid_ui.ext.discord import testing as sd

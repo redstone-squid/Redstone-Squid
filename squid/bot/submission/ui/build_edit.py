@@ -46,7 +46,8 @@ from squid.core.errors import JSONValue
 from squid.core.records.application.preview import BuildProposal, RecordPreview
 from squid.core.suggestions.domain import Suggestion
 from squid_i18n import Text
-from squid_reactivity import Topic, Transaction
+from squid_reactivity.topics import Topic
+from squid_reactivity.transactions import Transaction
 from squid_ui.content.text import TextLike, md
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 

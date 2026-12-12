@@ -9,8 +9,7 @@ import pytest
 
 import squid_ui as sl
 import squid_ui.ext.discord as sd
-from squid_reactivity import LocalTopicBus
-from squid_reactivity.topics import TopicName
+from squid_reactivity.topics import LocalTopicBus, TopicName
 from squid_ui.ext.discord import DiscordUIRuntime, install
 from squid_ui.ext.discord.lifetime import Lifetime
 from squid_ui.ext.discord.primitives import Heading

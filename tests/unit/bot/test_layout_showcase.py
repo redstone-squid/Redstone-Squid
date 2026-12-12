@@ -9,7 +9,7 @@ from discord.ext import commands
 import squid_ui.ext.discord as sd
 from squid.bot.showcase.catalogue import CataloguePreview
 from squid.bot.showcase.cog import LayoutShowcaseCog
-from squid_reactivity import LocalTopicBus
+from squid_reactivity.topics import LocalTopicBus
 from squid_ui.ext.discord.testing import ContextHarness, InteractionHarness, MessageHarness
 from tests.support.discord import make_layout_bot
 

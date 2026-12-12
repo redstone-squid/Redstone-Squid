@@ -5,26 +5,21 @@ from typing import Literal, override
 
 import pytest
 
-from squid_reactivity import (
-    FrameworkIntegrityError,
-    Reactive,
-    StaleReactiveContextError,
-    TransactionCommit,
-    TransactionRollback,
-    current_transaction,
-    readonly_transaction,
-    state,
-    transaction,
-)
+from squid_reactivity import Reactive, current_transaction, state, transaction
 from squid_reactivity.diagnostics import TransactionResultSnapshot
 from squid_reactivity.inspection import inspect_cells
 from squid_reactivity.testing import InterleavingHarness
 from squid_reactivity.transactions import (
     ActorRef,
+    FrameworkIntegrityError,
+    StaleReactiveContextError,
+    TransactionCommit,
     TransactionContext,
     TransactionPurpose,
     TransactionRelation,
+    TransactionRollback,
     apply_conditional_patches,
+    readonly_transaction,
 )
 
 

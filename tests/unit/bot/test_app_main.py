@@ -18,7 +18,9 @@ from squid.bot.extensions import ExtensionDependencyError, ExtensionManager
 from squid.bot.reactions import ReactionRouter
 from squid.config import BotProcessConfig, DatabaseConfig, DiagnosticsConfig, DiscordConfig, VerificationConfig
 from squid.runtime import ApplicationRuntime, BackgroundTaskSupervisor
-from squid_reactivity import EventLedger, LocalTopicBus, transaction
+from squid_reactivity import transaction
+from squid_reactivity.diagnostics import EventLedger
+from squid_reactivity.topics import LocalTopicBus
 from squid_ui.content.text import Localization, current_localization
 from squid_ui.ext.discord.devtools import DevTools
 from squid_ui.ext.discord.testing import AsyncCallRecorder, ContextHarness, MessageHarness

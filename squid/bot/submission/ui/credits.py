@@ -13,7 +13,7 @@ from squid.bot.routes import AppRequest
 from squid.bot.ui import tr
 from squid.core.builds.domain.credits import Credit, CreditKind, CreditRole, read_credits
 from squid.core.suggestions.domain import SuggestionRequest
-from squid_reactivity import Transaction
+from squid_reactivity.transactions import Transaction
 from squid_ui.ext.discord.form_fields import EntityField
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 

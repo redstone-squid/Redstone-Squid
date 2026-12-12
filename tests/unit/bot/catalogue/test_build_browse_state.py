@@ -56,8 +56,9 @@ from squid.core.search.domain.query import TextExpression
 from squid.core.suggestions.application import Candidate, SuggestionRegistry, SuggestionService
 from squid.core.suggestions.application import SuggestionSource as RegisteredSource
 from squid_i18n import Text
-from squid_reactivity import LocalTopicBus, transaction
+from squid_reactivity import transaction
 from squid_reactivity.operations import Failed
+from squid_reactivity.topics import LocalTopicBus
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.ext.discord.testing import StagedUI, delivered_to, message_harness, stage
 from squid_ui.planning.composition import CertificateScope

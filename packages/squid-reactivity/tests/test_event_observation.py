@@ -10,17 +10,19 @@ from typing import override
 import anyio
 import pytest
 
-from squid_reactivity import EventLedger, Reactive, TransactionCommit, observe_events, transaction
+from squid_reactivity import Reactive, transaction
 from squid_reactivity.diagnostics import (
+    EventLedger,
     OperationEventSnapshot,
     RedactionPolicy,
     TransactionResultSnapshot,
     TransactionValidationSnapshot,
     emit_causal_event,
+    observe_events,
 )
 from squid_reactivity.operations import ProgressReporter, operation
 from squid_reactivity.resources import resource
-from squid_reactivity.transactions import ActorRef, ExceptionReport, TransactionContext
+from squid_reactivity.transactions import ActorRef, ExceptionReport, TransactionCommit, TransactionContext
 
 
 def test_snapshot_only_reads_metadata_when_included() -> None:

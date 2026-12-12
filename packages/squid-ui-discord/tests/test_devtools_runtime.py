@@ -7,8 +7,7 @@ import pytest
 
 import squid_ui as sl
 import squid_ui.ext.discord
-from squid_reactivity import LocalTopicBus, TopicName
-from squid_reactivity.topics import TopicBusStats
+from squid_reactivity.topics import LocalTopicBus, TopicBusStats, TopicName
 from squid_ui.ext.discord import Everyone, SessionKey, SessionManager
 from squid_ui.ext.discord.devtools.runtime import (
     ActionDisabled,

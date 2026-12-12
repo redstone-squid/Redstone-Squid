@@ -8,7 +8,8 @@ import pytest
 from anyio.abc import TaskStatus
 
 import squid_ui as sl
-from squid_reactivity import CellAddress, Reactive, transaction
+from squid_reactivity import Reactive, transaction
+from squid_reactivity.topics import CellAddress
 from squid_ui.ext.discord.primitives import Text
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.runtime import ManagedService

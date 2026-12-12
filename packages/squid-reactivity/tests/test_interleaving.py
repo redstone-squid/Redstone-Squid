@@ -9,17 +9,10 @@ from typing import override
 
 import pytest
 
-from squid_reactivity import (
-    EventLedger,
-    Reactive,
-    ReactiveConflictError,
-    observe_events,
-    state,
-    strong_read,
-    transaction,
-)
+from squid_reactivity import Reactive, ReactiveConflictError, state, transaction
+from squid_reactivity.diagnostics import EventLedger, observe_events
 from squid_reactivity.testing import InterleavingHarness
-from squid_reactivity.transactions import TransactionParticipant, enlist
+from squid_reactivity.transactions import TransactionParticipant, enlist, strong_read
 
 
 class Model(Reactive):

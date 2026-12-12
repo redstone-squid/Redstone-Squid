@@ -31,7 +31,7 @@ from squid.worker.events import (
     MaterializeNotificationHandler,
 )
 from squid.worker.rendering import SchematicPreviewWorker
-from squid_reactivity import LocalTopicBus
+from squid_reactivity.topics import LocalTopicBus
 
 logger = logging.getLogger(__name__)
 

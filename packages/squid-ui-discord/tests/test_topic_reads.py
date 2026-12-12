@@ -15,8 +15,10 @@ from typing import Any, override
 import discord
 
 import squid_ui as sl
-from squid_reactivity import CellAddress, LocalTopicBus, Topic, TopicName, TransactionCommit, strong_read, transaction
+from squid_reactivity import transaction
 from squid_reactivity.resources import PendingMode
+from squid_reactivity.topics import CellAddress, LocalTopicBus, Topic, TopicName
+from squid_reactivity.transactions import TransactionCommit, strong_read
 from squid_ui import Component, resource, state
 from squid_ui.ext.discord import Everyone, MessageRoot
 from squid_ui.ext.discord import testing as sd

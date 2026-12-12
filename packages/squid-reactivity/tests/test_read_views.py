@@ -6,19 +6,10 @@ from contextvars import Context, copy_context
 
 import pytest
 
-from squid_reactivity import (
-    Reactive,
-    ReactiveConflictError,
-    computed,
-    observe_reads,
-    relaxed_read,
-    state,
-    strong_read,
-    transaction,
-    untracked,
-)
+from squid_reactivity import Reactive, ReactiveConflictError, computed, observe_reads, state, transaction, untracked
 from squid_reactivity.inspection import inspect_computed
 from squid_reactivity.testing import InterleavingHarness
+from squid_reactivity.transactions import relaxed_read, strong_read
 
 
 class Model(Reactive):

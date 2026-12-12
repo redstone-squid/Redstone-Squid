@@ -8,8 +8,8 @@ import pytest
 from discord.ext import commands
 
 import squid_ui.ext.discord
-from squid_reactivity import EventLedger, observe_events, transaction
-from squid_reactivity.diagnostics import OperationEventSnapshot
+from squid_reactivity import transaction
+from squid_reactivity.diagnostics import EventLedger, OperationEventSnapshot, observe_events
 from squid_ui.ext.discord import Owner, live
 from squid_ui.ext.discord.devtools import DevTools, open_devtools
 from squid_ui.ext.discord.devtools.runtime import DevToolsRuntime

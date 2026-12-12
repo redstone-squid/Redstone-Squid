@@ -12,22 +12,13 @@ import weakref
 
 import pytest
 
-from squid_reactivity import (
-    CellAddress,
-    EventLedger,
-    Reactive,
-    ReactiveConflictError,
-    Subscriptions,
-    TransactionCommit,
-    addresses,
-    observe_events,
-    state,
-    strong_read,
-    transaction,
-)
+from squid_reactivity import Reactive, ReactiveConflictError, addresses, state, transaction
 from squid_reactivity._access import _CURRENT_TRANSACTION
+from squid_reactivity.diagnostics import EventLedger, observe_events
+from squid_reactivity.subscriptions import Subscriptions
 from squid_reactivity.testing import InterleavingHarness
-from squid_reactivity.transactions import ChangeReport, ConflictDetail
+from squid_reactivity.topics import CellAddress
+from squid_reactivity.transactions import ChangeReport, ConflictDetail, TransactionCommit, strong_read
 from squid_replication import (
     PreparedReplicationInverse,
     ReferenceBackend,

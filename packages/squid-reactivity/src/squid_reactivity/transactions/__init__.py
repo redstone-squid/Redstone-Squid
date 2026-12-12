@@ -1,9 +1,13 @@
-"""Transactions, their identities, outcomes, and reversible changes.
-
-Application code can import these names here or from squid_reactivity.
-"""
+"""Transactions, their identities, outcomes, and reversible changes."""
 
 from squid_reactivity._access import block_writes, relaxed_read, strong_read
+from squid_reactivity._errors import (
+    FrameworkIntegrityError,
+    FreshTransactionError,
+    StaleReactiveContextError,
+    TransactionValidationError,
+    UndeclaredStateError,
+)
 from squid_reactivity._tracking import read_only
 from squid_reactivity.transactions._context import (
     ActorRef,
@@ -60,10 +64,13 @@ __all__ = [
     "ConditionalCellPatch",
     "ConflictDetail",
     "ExceptionReport",
+    "FrameworkIntegrityError",
+    "FreshTransactionError",
     "HistoryLease",
     "RetainsHistory",
     "RollbackReason",
     "SlotValue",
+    "StaleReactiveContextError",
     "Transaction",
     "TransactionCommit",
     "TransactionContext",
@@ -74,7 +81,9 @@ __all__ = [
     "TransactionRelation",
     "TransactionResult",
     "TransactionRollback",
+    "TransactionValidationError",
     "TransactionView",
+    "UndeclaredStateError",
     "apply_conditional_patches",
     "block_writes",
     "current_causality",

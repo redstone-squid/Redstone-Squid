@@ -5,7 +5,10 @@ import weakref
 
 import pytest
 
-from squid_reactivity import CellAddress, Reactive, Subscriptions, addresses, computed, state, transaction
+from squid_reactivity import Reactive, addresses, computed, export_state, restore_state, state, transaction
+from squid_reactivity.inspection import inspect_cells
+from squid_reactivity.subscriptions import Subscriptions
+from squid_reactivity.topics import CellAddress
 
 
 class Search(Reactive):
@@ -73,3 +76,23 @@ def test_batched_field_notifications_follow_declaration_order() -> None:
     assert seen == [("query", "done", 2), ("limit", "done", 2)]
     for unsubscribe in unsubscribers:
         unsubscribe()
+
+
+def test_inherited_fields_use_the_derived_persistence_policy() -> None:
+    class Preferences(Reactive):
+        theme: str = state("light", persist=True)
+        page: int = state(1, persist=True)
+
+    class Session(Preferences):
+        page: int = state(2)
+        query: str = state("", persist=True)
+
+    session = Session()
+    assert tuple(inspect_cells(session)) == ("theme", "page", "query")
+    restore_state(session, {"theme": "dark", "query": "door"})
+    assert export_state(session) == {"theme": "dark", "query": "door"}
+    with pytest.raises(ValueError, match="page"):
+        restore_state(session, {"theme": "light", "page": 3})
+    assert session.theme == "dark"
+    assert session.page == 2
+    assert export_state(Preferences()) == {"theme": "light", "page": 1}

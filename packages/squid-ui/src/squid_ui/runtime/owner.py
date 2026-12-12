@@ -5,7 +5,7 @@ from dataclasses import dataclass, replace
 from types import MappingProxyType
 from typing import Any
 
-from squid_reactivity import Subscriptions
+from squid_reactivity.subscriptions import Subscriptions
 from squid_reactivity.topics import DependencyAddress
 from squid_ui._placements import PlacementScopes
 from squid_ui.authoring.semantic import ComponentPlacement, Document, LayoutNode

@@ -9,8 +9,7 @@ import discord
 
 import squid_ui as sl
 import squid_ui.ext.discord
-from squid_reactivity import EventLedger
-from squid_reactivity.diagnostics import OperationEventSnapshot
+from squid_reactivity.diagnostics import EventLedger, OperationEventSnapshot
 from squid_storage import MemorySessionStore, SessionRecord
 from squid_ui.ext.discord import Everyone, MessageRoot, Owner
 from squid_ui.ext.discord import testing as sd

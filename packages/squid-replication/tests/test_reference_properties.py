@@ -3,10 +3,8 @@
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from squid_reactivity import (
-    TransactionCommit,
-    transaction,
-)
+from squid_reactivity import transaction
+from squid_reactivity.transactions import TransactionCommit
 from squid_replication import (
     PreparedReplicationInverse,
     ReferenceBackend,

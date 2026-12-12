@@ -14,8 +14,8 @@ from dataclasses import field as dataclass_field
 from typing import TYPE_CHECKING, Any, Unpack, cast, overload
 
 import discord
-from squid_reactivity import CellAddress, Subscriptions
-from squid_reactivity.topics import DependencyAddress
+from squid_reactivity.subscriptions import Subscriptions
+from squid_reactivity.topics import CellAddress, DependencyAddress
 from squid_reactivity.transactions import current_causality, current_transaction
 from squid_ui.chrome import CHROME_CONTEXT, LOCALIZATION_CONTEXT, localize_chrome
 from squid_ui.content.text import Localization, TextLike

@@ -15,7 +15,8 @@ import discord
 import pytest
 
 import squid_ui as sl
-from squid_reactivity import CellAddress, LocalTopicBus, transaction
+from squid_reactivity import transaction
+from squid_reactivity.topics import CellAddress, LocalTopicBus
 from squid_ui import Component, PressEvent, Reactive, state
 from squid_ui.ext.discord import Everyone, MessageRoot
 from squid_ui.ext.discord import testing as sd

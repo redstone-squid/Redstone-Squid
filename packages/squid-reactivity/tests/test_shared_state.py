@@ -4,16 +4,11 @@ import contextvars
 
 import pytest
 
-from squid_reactivity import (
-    Reactive,
-    ReactiveConflictError,
-    Subscriptions,
-    UndeclaredStateError,
-    state,
-    transaction,
-)
+from squid_reactivity import Reactive, ReactiveConflictError, state, transaction
 from squid_reactivity._access import _CURRENT_TRANSACTION
+from squid_reactivity.subscriptions import Subscriptions
 from squid_reactivity.topics import CellAddress, DependencyAddress
+from squid_reactivity.transactions import UndeclaredStateError
 
 
 class Preferences(Reactive):

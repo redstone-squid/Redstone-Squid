@@ -11,9 +11,10 @@ from typing import Any, Literal, override
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from squid_reactivity import CellAddress, ReactiveConflictError
+from squid_reactivity import ReactiveConflictError
 from squid_reactivity.internals import Cell as _Cell
 from squid_reactivity.internals import SubscriberRegistry
+from squid_reactivity.topics import CellAddress
 from squid_reactivity.transactions import (
     ActorRef,
     CausalRef,

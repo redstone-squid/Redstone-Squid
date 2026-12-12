@@ -11,7 +11,8 @@ import discord
 
 import squid_ui as sl
 import squid_ui.ext.discord
-from squid_reactivity import LocalTopicBus, ReactiveCycleError, Topic, TopicName
+from squid_reactivity import ReactiveCycleError
+from squid_reactivity.topics import LocalTopicBus, Topic, TopicName
 from squid_ui.ext.discord import Everyone, MessageRoot
 from squid_ui.ext.discord import testing as sd
 from squid_ui.ext.discord.messages.scheduler import MessageRootScheduler

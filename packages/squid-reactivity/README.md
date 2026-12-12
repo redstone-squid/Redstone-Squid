@@ -84,8 +84,8 @@ This block raises `ReactiveConflictError` when it exits and publishes nothing. I
 the transaction both read and wrote must be unchanged at commit.
 
 A field the transaction only read is not checked. If the block had read `counter.limit` to
-decide what to write to `count`, a change to `limit` would go unnoticed. Two blocks change
-which reads are checked:
+decide what to write to `count`, a change to `limit` would go unnoticed. Two blocks in
+`squid_reactivity.transactions` control which reads are checked.
 
 - `with strong_read():` also checks a field you read but do not write, such as `limit`.
 - `with relaxed_read():` skips the check for a field you read and write.
@@ -159,7 +159,7 @@ notified, and skip the recomputation if nothing you read has a new value.
 To listen, give the resolved addresses (`Topic` or `CellAddress`) to `Subscriptions`:
 
 ```python
-from squid_reactivity import Subscriptions
+from squid_reactivity.subscriptions import Subscriptions
 
 subscriptions = Subscriptions(lambda address: print("changed:", address))
 subscriptions.stage(dependencies.addresses())
@@ -185,7 +185,8 @@ runtime-only: they are not exported, and restoring one is an error.
 ## Finding out what happened
 
 ```python
-from squid_reactivity import EventLedger, TransactionCommit, observe_events
+from squid_reactivity.diagnostics import EventLedger, observe_events
+from squid_reactivity.transactions import TransactionCommit
 
 
 def record_commit(result: TransactionCommit) -> None:
@@ -279,7 +280,7 @@ A topic stands for something reactive code depends on but cannot read as a field
 database row:
 
 ```python
-from squid_reactivity import LocalTopicBus
+from squid_reactivity.topics import LocalTopicBus
 
 bus = LocalTopicBus()
 build_changes = bus.topic("build", "42")
@@ -302,8 +303,9 @@ Import from the modules below. A module or name that starts with an underscore i
 and can change in any release.
 
 - `squid_reactivity` has what models and their readers need: fields, computed values,
-  transactions, read tracking, effects, topics, and the error types.
-- `squid_reactivity.transactions` adds patches, participants, causal context, and results.
+  transactions, read tracking, effects, and common errors.
+- `squid_reactivity.transactions` adds read policies, participants, results, patches, and errors.
+- `squid_reactivity.subscriptions` manages subscriptions and listener lifetimes.
 - `squid_reactivity.diagnostics` has event snapshots, sinks, and redaction.
 - `squid_reactivity.resources` and `squid_reactivity.operations` have asynchronous values and
   explicitly started work.

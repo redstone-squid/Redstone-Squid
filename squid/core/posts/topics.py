@@ -3,7 +3,7 @@
 from typing import Protocol
 
 from squid.core.posts.domain import ResourceKind
-from squid_reactivity import TopicName
+from squid_reactivity.topics import TopicName
 
 
 def resource_topic(resource_kind: ResourceKind, resource_key: str) -> TopicName:

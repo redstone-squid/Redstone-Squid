@@ -11,14 +11,13 @@ from squid_reactivity import (
     ReactiveConflictError,
     ReactiveCycleError,
     ReactiveWriteError,
-    StaleReactiveContextError,
     computed,
     observe_reads,
     restore_state,
     state,
-    strong_read,
     transaction,
 )
+from squid_reactivity.transactions import StaleReactiveContextError, strong_read
 
 
 class Counter(Reactive):

@@ -8,7 +8,7 @@ import pytest
 import squid_ui as sl
 import squid_ui.ext.discord as sd
 from squid_i18n import tr
-from squid_reactivity import LocalTopicBus
+from squid_reactivity.topics import LocalTopicBus
 from squid_ui.chrome import Chrome
 from squid_ui.ext.discord.response import UNSET
 from squid_ui.ext.discord.sessions import AdmissionSpec, Reject

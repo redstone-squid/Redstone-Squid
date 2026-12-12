@@ -9,16 +9,10 @@ from typing import override
 
 import pytest
 
-from squid_reactivity import (
-    CellAddress,
-    DependencyAddress,
-    ReactiveConflictError,
-    Subscriptions,
-    UndeclaredStateError,
-    addresses,
-    export_state,
-    transaction,
-)
+from squid_reactivity import ReactiveConflictError, addresses, export_state, transaction
+from squid_reactivity.subscriptions import Subscriptions
+from squid_reactivity.topics import CellAddress, DependencyAddress
+from squid_reactivity.transactions import UndeclaredStateError
 from squid_ui import Component, Reactive, computed, state
 from squid_ui.ext.discord.primitives import Text
 from squid_ui.ext.discord.target_types import DiscordTarget

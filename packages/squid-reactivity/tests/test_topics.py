@@ -6,8 +6,9 @@ from typing import Any, cast, override
 
 import pytest
 
-from squid_reactivity import LocalTopicBus, Subscriptions, TopicBus, TopicName, observe_reads, watch
-from squid_reactivity.topics import DependencyAddress
+from squid_reactivity import observe_reads
+from squid_reactivity.subscriptions import Subscriptions
+from squid_reactivity.topics import DependencyAddress, LocalTopicBus, TopicBus, TopicName, watch
 
 BUILD = TopicName("build", "1")
 OTHER = TopicName("build", "2")

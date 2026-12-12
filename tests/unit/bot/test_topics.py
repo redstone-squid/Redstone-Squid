@@ -11,7 +11,7 @@ import squid_ui as sl
 import squid_ui.ext.discord as sd
 from squid.bot.app import RedstoneSquid
 from squid.runtime import JobHandle
-from squid_reactivity import CellAddress, LocalTopicBus, Topic
+from squid_reactivity.topics import CellAddress, LocalTopicBus, Topic
 from squid_ui.ext.discord import Everyone
 from squid_ui.ext.discord.messages.scheduler import MessageRootScheduler
 from squid_ui.ext.discord.testing import delivered_to, message_harness

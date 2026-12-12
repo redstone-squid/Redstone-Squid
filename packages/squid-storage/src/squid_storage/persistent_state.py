@@ -15,7 +15,8 @@ from types import MappingProxyType
 import anyio
 from anyio.abc import TaskStatus
 
-from squid_reactivity import ChangeListener, Reactive, export_state, on_change, restore_state
+from squid_reactivity import Reactive, export_state, on_change, restore_state
+from squid_reactivity.subscriptions import ChangeListener
 from squid_storage.scoped import ScopedStore, Slot
 
 _logger = logging.getLogger(__name__)

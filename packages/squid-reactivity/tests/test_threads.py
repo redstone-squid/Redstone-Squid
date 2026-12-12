@@ -8,24 +8,14 @@ from threading import Barrier, Thread
 
 import pytest
 
-from squid_reactivity import (
-    EventLedger,
-    LocalTopicBus,
-    Reactive,
-    StaleReactiveContextError,
-    Subscriptions,
-    TransactionCommit,
-    computed,
-    current_transaction,
-    observe_events,
-    observe_reads,
-    state,
-    transaction,
-)
+from squid_reactivity import Reactive, computed, current_transaction, observe_reads, state, transaction
 from squid_reactivity._runtime import _runtime
+from squid_reactivity.diagnostics import EventLedger, observe_events
 from squid_reactivity.resources import Ready, resource
+from squid_reactivity.subscriptions import Subscriptions
 from squid_reactivity.testing import InterleavingHarness
-from squid_reactivity.transactions import CommitSequence
+from squid_reactivity.topics import LocalTopicBus
+from squid_reactivity.transactions import CommitSequence, StaleReactiveContextError, TransactionCommit
 
 
 class Model(Reactive):
