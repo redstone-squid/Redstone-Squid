@@ -232,7 +232,6 @@ class SearchProjectionRepository:
         a new embedding. An embedding job for the same text is left alone, so refreshing
         a document does not reset its claim or retries. The caller owns the transaction.
         """
-        indexed = index_document(projection)
         existing = (
             await self._session.execute(
                 select(SearchDocument.id, SearchDocument.source_hash).where(
@@ -241,8 +240,10 @@ class SearchProjectionRepository:
                 )
             )
         ).one_or_none()
-        if existing is not None and existing.source_hash == indexed.source_hash:
+        source_hash = projection.source_hash
+        if existing is not None and existing.source_hash == source_hash:
             return existing.id
+        indexed = index_document(projection)
         statement = insert(SearchDocument).values(
             resource_kind=projection.resource_kind,
             source_key=projection.source_key,
@@ -254,7 +255,7 @@ class SearchProjectionRepository:
             heading_terms=list(indexed.heading_terms),
             search_vector=cast(indexed.search_vector, TSVECTOR),
             document_data=projection.document_data,
-            source_hash=indexed.source_hash,
+            source_hash=source_hash,
             embedding_text=indexed.embedding_text,
             embedding_hash=indexed.embedding_hash,
             refreshed_at=func.now(),
@@ -288,7 +289,8 @@ class SearchProjectionRepository:
         await self._session.execute(delete(SearchValue).where(SearchValue.document_id == document_id))
         if indexed.values:
             await self._session.execute(
-                insert(SearchValue),
+                # Keep one batch across value types instead of omitting different NULL columns per row.
+                insert(SearchValue).execution_options(render_nulls=True),
                 [
                     {
                         "document_id": document_id,

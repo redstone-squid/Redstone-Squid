@@ -45,6 +45,20 @@ class SearchProjection:
     values: tuple[FieldValue, ...] = ()
 
     @property
+    def source_hash(self) -> str:
+        return _digest(
+            {
+                "format": PROJECTION_FORMAT,
+                "title": self.title,
+                "subtitle": self.subtitle,
+                "description": self.description,
+                "status": self.status,
+                "document_data": self.document_data,
+                "values": [(value.field, value.value, value.holder_build_id) for value in self.values],
+            }
+        )
+
+    @property
     def embedded(self) -> bool:
         return self.resource_kind in {"build", "record"}
 
@@ -72,9 +86,12 @@ class IndexedDocument:
     heading_terms: tuple[str, ...]
     normalized_title: str
     terms: frozenset[str]
-    source_hash: str
     embedding_text: str
     embedding_hash: str
+
+    @property
+    def source_hash(self) -> str:
+        return self.projection.source_hash
 
 
 def index_document(projection: SearchProjection, registry: FieldRegistry = DEFAULT_FIELD_REGISTRY) -> IndexedDocument:
@@ -121,7 +138,6 @@ def index_document(projection: SearchProjection, registry: FieldRegistry = DEFAU
         heading_terms=tuple(sorted(set(heading))),
         normalized_title=" ".join(heading),
         terms=frozenset(vocabulary),
-        source_hash=_digest(_hashed(projection)),
         embedding_text=embedding_text,
         embedding_hash=_digest(embedding_text),
     )
@@ -142,18 +158,6 @@ def tsvector_literal(values: Iterable[tuple[Sequence[str], FreeTextWeight | None
                 entries.append(f"{min(cursor + offset, _MAX_POSITION)}{weight or ''}")
         cursor += len(value_terms) + 1
     return " ".join(f"'{term}':{','.join(entries)}" for term, entries in positions.items())
-
-
-def _hashed(projection: SearchProjection) -> dict[str, object]:
-    return {
-        "format": PROJECTION_FORMAT,
-        "title": projection.title,
-        "subtitle": projection.subtitle,
-        "description": projection.description,
-        "status": projection.status,
-        "document_data": projection.document_data,
-        "values": [(value.field, value.value, value.holder_build_id) for value in projection.values],
-    }
 
 
 def _digest(value: object) -> str:
