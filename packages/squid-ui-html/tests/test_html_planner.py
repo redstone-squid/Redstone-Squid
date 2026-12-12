@@ -257,6 +257,9 @@ def test_html_planner_renders_portable_forms_inline_with_prefill(shared: bool) -
     assert portable.label == "Portable fallback"
     assert result.bindings["edit"].mode.value == "exclusive"
     assert all(element.form is not None for element in controls)
+    name = next(element for element in controls if element.form and element.form.field_name == "name")
+    assert html_scene.HtmlAttribute(html_scene.HtmlAttributeName.MINLENGTH, 2) in name.attributes
+    assert html_scene.HtmlAttribute(html_scene.HtmlAttributeName.MAXLENGTH, 80) in name.attributes
     published = next(
         element for element in controls if any(attribute.value == "published" for attribute in element.attributes)
     )

@@ -75,25 +75,24 @@ class HtmlFormRenderer:
     ) -> scene.HtmlElement:
         control_id = f"squid-{form_key}-{field.key}"
         description_id = f"{control_id}-description"
-        # An unchecked checkbox submits False, which satisfies a required BoolField.
-        required = field.required and not isinstance(field, form_types.BoolField)
         common = _attributes(
             (scene.HtmlAttributeName.ID, control_id),
             (scene.HtmlAttributeName.NAME, field.key),
-            (scene.HtmlAttributeName.REQUIRED, True if required else None),
+            (scene.HtmlAttributeName.REQUIRED, True if field.requires_input else None),
             (scene.HtmlAttributeName.ARIA_DESCRIBEDBY, description_id if field.description is not None else None),
         )
+        if isinstance(field, form_types.TextField):
+            common += _attributes(
+                (scene.HtmlAttributeName.MINLENGTH, field.minimum),
+                (scene.HtmlAttributeName.MAXLENGTH, field.maximum),
+            )
         prefill = spec.prefill_for(field)
         if isinstance(field, form_types.TextAreaField):
             control = self.element(
                 scene.HtmlTag.TEXTAREA,
                 scene.HtmlText(_scalar(prefill)),
                 attributes=common
-                + _attributes(
-                    (scene.HtmlAttributeName.PLACEHOLDER, self._optional_text(field.placeholder)),
-                    (scene.HtmlAttributeName.MINLENGTH, field.minimum),
-                    (scene.HtmlAttributeName.MAXLENGTH, field.maximum),
-                ),
+                + _attributes((scene.HtmlAttributeName.PLACEHOLDER, self._optional_text(field.placeholder))),
                 form=scene.HtmlFormRef(form_key, field.key),
             )
         elif isinstance(field, form_types.ChoiceField | form_types.MultiChoiceField | form_types.ScaleField):
@@ -105,6 +104,9 @@ class HtmlFormRenderer:
                 options = tuple((option.key, option.label) for option in field.options)
                 selected = set(prefill if isinstance(prefill, tuple) else (_scalar(prefill),))
                 multiple = isinstance(field, form_types.MultiChoiceField)
+            # A native single select otherwise picks its first real answer on its own.
+            if not multiple:
+                options = (("", field.chrome.unanswered), *options)
             control = self.element(
                 scene.HtmlTag.SELECT,
                 *(

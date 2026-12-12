@@ -83,7 +83,7 @@ class SlackFormRenderer:
         if len(block_id) > self.limits.components.block_id:
             digest = hashlib.blake2s(block_id.encode(), digest_size=8).hexdigest()
             block_id = f"form:{digest}"
-        return scene.SlackInput(block_id, label, element, optional=not field.required, hint=hint)
+        return scene.SlackInput(block_id, label, element, optional=not field.requires_input, hint=hint)
 
     def _form_element(self, field: forms.FormField[Any, Any], prefill: object, path: str) -> scene.SlackInputElement:
         placeholder_value: object = getattr(field, "placeholder", None)
@@ -138,7 +138,9 @@ class SlackFormRenderer:
                 )
                 for value in field.points
             )
-            return self._choice_element(field.key, options, initial, multiple=False, path=path)
+            return self._choice_element(
+                field.key, options, initial, multiple=False, requires_input=field.requires_input, path=path
+            )
         if isinstance(field, forms.ChoiceField | forms.MultiChoiceField):
             options = tuple(
                 scene.SlackOption(
@@ -156,6 +158,7 @@ class SlackFormRenderer:
                 options,
                 selected if isinstance(field, forms.MultiChoiceField) else initial,
                 multiple=isinstance(field, forms.MultiChoiceField),
+                requires_input=field.requires_input,
                 path=path,
             )
         message = f"{path}: Slack cannot represent form field {type(field).__name__}"
@@ -168,12 +171,14 @@ class SlackFormRenderer:
         initial: str | tuple[str, ...] | None,
         *,
         multiple: bool,
+        requires_input: bool,
         path: str,
     ) -> scene.SlackInputElement:
         if len(options) > self.limits.components.select_options:
             message = f"{path}: Slack form choices cannot exceed 100 options"
             raise LayoutInvariantError(message)
-        if len(options) <= 10:
+        # Use a clearable select when a single choice can be left unanswered.
+        if len(options) <= 10 and (multiple or requires_input):
             if multiple:
                 if initial is not None and not isinstance(initial, tuple):
                     message = f"{path}: multi-choice initial value is not a tuple"
