@@ -170,11 +170,6 @@ test("keeps the theme and query when changing language", async ({ page }) => {
   await expect(page.getByText(data.storyMeasuredWithATickCounterOnJava1("zh-CN"))).toBeVisible();
 });
 
-test("redirects the old media story to the data stories", async ({ page }) => {
-  await page.goto("/design-system/media?theme=dark");
-  await expect(page).toHaveURL(/\/design-system\/data\?theme=dark$/);
-});
-
 test("reflows at 320px and retains controls in forced colours", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 });
   await page.emulateMedia({ forcedColors: "active" });

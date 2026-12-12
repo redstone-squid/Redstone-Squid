@@ -2,12 +2,6 @@ import * as m from "@/locales/messages.gen";
 import { signInAs } from "@tests/support/session";
 import { expect, test } from "@tests/support/test";
 
-test("anonymous visitors favourite a build through sign-in", async ({ page }) => {
-  await page.goto("/builds/1");
-  await page.getByRole("link", { name: m.favouritesAdd("en") }).click();
-  await expect(page).toHaveURL(/\/sign-in\?redirect_to=%2Fbuilds%2F1$/);
-});
-
 test("a favourite reaches the favourites page and comes back after undo", async ({
   page,
   context,

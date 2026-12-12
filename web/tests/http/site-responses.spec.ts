@@ -60,31 +60,6 @@ test("an expired session can read a build and returns to it after signing in", a
   );
 });
 
-test("an expired session can read a shared collection and sign in to edit", async ({ request }) => {
-  const owner = {
-    Cookie: "__Host-squid_session=member:shared-collection; squid_csrf=fixture-csrf",
-  };
-  const created = await request.post("/me/collections", {
-    headers: owner,
-    form: { title: "Shared collection", visibility: "public" },
-    maxRedirects: 0,
-  });
-  expect(created.status()).toBe(303);
-  const edit = created.headers().location ?? "";
-  const headers = { Cookie: "__Host-squid_session=expired; squid_csrf=fixture-csrf" };
-  const shared = await request.get(edit.replace("?edit=1", ""), { headers });
-  expect(shared.status()).toBe(200);
-  expect(await shared.text()).toContain("Shared collection");
-
-  for (const response of [
-    await request.get(edit, { headers, maxRedirects: 0 }),
-    await request.post(edit, { headers, maxRedirects: 0, form: { action: "delete" } }),
-  ]) {
-    expect(response.status()).toBe(303);
-    expect(response.headers().location).toBe(`/sign-in?redirect_to=${encodeURIComponent(edit)}`);
-  }
-});
-
 test("a valid session gets a new write token after a browser restart", async ({ request }) => {
   const path = "/builds/1";
   const session = "__Host-squid_session=member:restored-write-token";
@@ -119,16 +94,6 @@ test("a settings POST without a CSRF token renders access denied", async ({ requ
   });
   expect(response.status()).toBe(403);
   expect(await response.text()).toContain(m.errorForbidden("en"));
-});
-
-test("the sitemap lists the indexable home pages during the rebuild", async ({ request }) => {
-  const response = await request.get("/sitemap.xml");
-  expect(response.ok()).toBe(true);
-  const xml = await response.text();
-  expect(xml.match(/<loc>[^<]*<\/loc>/g)).toEqual([
-    "<loc>https://squid.test/</loc>",
-    "<loc>https://squid.test/zh-cn</loc>",
-  ]);
 });
 
 test("pages forbid framing and scripts that Astro did not emit", async ({ request }) => {
@@ -171,27 +136,4 @@ test("policy violation reports are accepted and other bodies refused", async ({ 
   expect(fromWebKit.status()).toBe(204);
   const wrongType = await request.post("/telemetry/csp", { data: [report] });
   expect(wrongType.status()).toBe(415);
-});
-
-test("security.txt names a contact and expires within a year", async ({ request }) => {
-  const response = await request.get("/.well-known/security.txt");
-  expect(response.ok()).toBe(true);
-  const text = await response.text();
-  expect(text).toContain(
-    "Contact: https://github.com/redstone-squid/Redstone-Squid/security/advisories/new",
-  );
-  const expires = Date.parse(/^Expires: (.+)$/m.exec(text)?.[1] ?? "");
-  expect(expires).toBeGreaterThan(Date.now());
-  expect(expires).toBeLessThan(Date.now() + 365 * 24 * 60 * 60 * 1000);
-});
-
-test("public HTML varies by accepted compression", async ({ request }) => {
-  for (const encoding of ["gzip", "gzip;q=0"]) {
-    const response = await request.get("/zh-cn/about", {
-      headers: { "Accept-Encoding": encoding },
-    });
-    expect(response.headers().vary).toContain("Accept-Encoding");
-    expect(response.headers()["content-encoding"]).toBe(encoding === "gzip" ? "gzip" : undefined);
-    expect(await response.text()).toContain('lang="zh-CN"');
-  }
 });

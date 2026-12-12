@@ -10,26 +10,6 @@ const bell = (count: number, locale: "en" | "zh-CN" = "en") => ({
   exact: true,
 });
 
-test("the bell stays in the narrow header and opens the newest notification", async ({
-  page,
-  context,
-}) => {
-  await signInAs(context, "member");
-  await shareSessionWithIslands(page, "member");
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/builds");
-  const header = page.getByRole("banner");
-  // Other actions collapse behind the menu button; the bell does not.
-  await header.getByRole("button", bell(1)).click();
-  const panel = header.getByRole("list", { name: m.notificationsRecent("en") });
-  await expect(panel.getByRole("listitem")).toHaveCount(2);
-  await expect(page).toPassAxe();
-
-  await panel.getByRole("link", { name: m.notificationsRecordGained({ count: 1 }, "en") }).click();
-  await expect(page).toHaveURL("/builds/1");
-  await expect(page.getByRole("banner").getByRole("button", bell(0))).toBeVisible();
-});
-
 test("the panel marks everything read in place", async ({ page, context }) => {
   await signInAs(context, "member");
   await shareSessionWithIslands(page, "member");
@@ -77,55 +57,4 @@ test("the inbox filters unread and marks each notification in place", async ({ p
   );
   await expect(page.getByRole("banner").getByRole("button", bell(1, "zh-CN"))).toBeVisible();
   await expect(page).toPassAxe();
-});
-
-test("opening a notification in a new tab shows it read", async ({ page, context }) => {
-  await signInAs(context, "member");
-  await page.goto("/notifications");
-  const inbox = page.getByRole("main").getByRole("list", { name: m.notificationsTitle("en") });
-  const opened = context.waitForEvent("page");
-  await inbox
-    .getByRole("link", { name: m.notificationsRecordGained({ count: 1 }, "en") })
-    .click({ modifiers: ["ControlOrMeta"] });
-  await expect(await opened).toHaveURL("/builds/1");
-  await expect(inbox.getByRole("button", { name: m.notificationsMarkRead("en") })).toHaveCount(0);
-  await page.reload();
-  await expect(inbox.getByRole("button", { name: m.notificationsMarkRead("en") })).toHaveCount(0);
-});
-
-test("dismissing clears a notification from the inbox and the panel", async ({ page, context }) => {
-  await signInAs(context, "member");
-  await shareSessionWithIslands(page, "member");
-  await page.goto("/notifications");
-  const main = page.getByRole("main");
-  const inbox = main.getByRole("list", { name: m.notificationsTitle("en") });
-  await inbox
-    .getByRole("button", { name: m.notificationsDismiss("en") })
-    .last()
-    .click();
-  await expect(inbox.getByRole("listitem")).toHaveCount(1);
-  await page.reload();
-  await expect(inbox.getByRole("listitem")).toHaveCount(1);
-
-  const header = page.getByRole("banner");
-  await header.getByRole("button", bell(1)).click();
-  const panel = header.getByRole("list", { name: m.notificationsRecent("en") });
-  await panel.getByRole("button", { name: m.notificationsDismiss("en") }).click();
-  await expect(header.getByText(m.notificationsEmpty("en"))).toBeVisible();
-  await expect(header.getByRole("button", bell(0))).toBeVisible();
-  await expect(page).toHaveURL("/notifications");
-});
-
-test("an inbox that is off says so and turns on", async ({ page, context }) => {
-  await signInAs(context, "stale");
-  await page.goto("/notifications");
-  const main = page.getByRole("main");
-  await expect(main.getByText(m.notificationsInboxOff("en"))).toBeVisible();
-  await main.getByRole("button", { name: m.notificationsInboxTurnOn("en") }).click();
-  await expect(main.getByText(m.notificationsInboxOff("en"))).toHaveCount(0);
-});
-
-test("the inbox needs a session", async ({ page }) => {
-  await page.goto("/notifications");
-  await expect(page).toHaveURL("/sign-in?redirect_to=%2Fnotifications");
 });

@@ -5,7 +5,6 @@
   [API errors](unit/server-api.test.ts) for HTTP contracts with MSW.
 - `tests/http` checks responses from the built site against the fixture API.
   `tests/e2e` exercises browser behavior such as [record details](e2e/records.spec.ts).
-  Remove a route from the placeholder matrix when its page ships.
 - `tests/review`: axe, overflow, alignment, and recorded workflows of the design-system workbench. CI
   also compares its screenshots with master's and reports differences without failing.
 - Use `@tests/` for imports of shared test support. Browser specs import `test` and

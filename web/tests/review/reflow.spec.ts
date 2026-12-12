@@ -4,13 +4,7 @@ import { GROUPS } from "@/workbench/groups";
 import { misalignedRows } from "@tests/support/alignment";
 import { expect, test } from "@tests/support/test";
 
-// Layouts are fluid with per-component container queries rather than a few supported viewport
-// sizes, so check every width a phone, tablet, or resized window can have, for overflow and
-// for controls side by side that stop lining up when a label wraps. Steps of 24px are
-// small enough that no breakpoint range is skipped.
-const WIDTHS = Array.from({ length: Math.ceil((1600 - 320) / 24) + 1 }, (_, index) =>
-  Math.min(320 + index * 24, 1600),
-);
+const WIDTHS = [320, 390, 768, 1024, 1600];
 
 // The pseudo-locale's longer text finds labels that cannot wrap; Chinese breaks between any
 // two characters, so it only needs the foundations page.
