@@ -704,7 +704,6 @@ class MediaProcessingJobRunner:
             try:
                 await self._load_source(job, source_path)
                 artifacts = await self._process_and_store(job, source_path, temporary, claim_lost)
-                await self._require_claim(job, claim_lost)
                 try:
                     completed = await self._jobs.complete(job, artifacts)
                 finally:
@@ -828,8 +827,9 @@ class MediaProcessingJobRunner:
         if not await self._jobs.track_artifacts(job, artifacts):
             raise MediaJobClaimLostError
         try:
+            # Each post-write heartbeat also fences the next write, with no intervening await.
+            await self._require_claim(job, claim_lost)
             for artifact, data in prepared:
-                await self._require_claim(job, claim_lost)
                 await self._store_artifact(artifact, data)
                 try:
                     await self._require_claim(job, claim_lost)

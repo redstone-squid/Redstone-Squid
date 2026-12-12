@@ -14,7 +14,6 @@ from uuid import UUID, uuid4
 from sqlalchemy import ColumnElement, and_, case, exists, func, or_, select, update
 from sqlalchemy import delete as sql_delete
 from sqlalchemy.dialects.postgresql import insert
-from sqlalchemy.engine import CursorResult
 from sqlalchemy.ext.asyncio import AsyncSession
 from whenever import Instant
 
@@ -59,7 +58,13 @@ class PostgresArtifactPublicationRepository:
         current_claim = await session.scalar(
             select(MediaProcessingJobRecord.upload_id).where(*_claim_filter(job)).with_for_update()
         )
-        object_keys = tuple(sorted(artifact.object_key for artifact in artifacts))
+        by_key: dict[str, StoredMediaArtifact] = {}
+        for artifact in artifacts:
+            previous = by_key.setdefault(artifact.object_key, artifact)
+            if (previous.sha256, previous.byte_size) != (artifact.sha256, artifact.byte_size):
+                msg = f"Media artifact object metadata conflicts for {artifact.object_key}."
+                raise ValueError(msg)
+        object_keys = sorted(by_key)
         existing_objects = tuple(
             (
                 await session.scalars(
@@ -80,53 +85,63 @@ class PostgresArtifactPublicationRepository:
                 if claimed_at is not None
             )
             raise MediaArtifactCleanupInProgressError(retry_at)
-        for artifact in artifacts:
-            statement = insert(MediaArtifactObjectRecord).values(
-                object_key=artifact.object_key,
-                sha256=artifact.sha256,
-                byte_size=artifact.byte_size,
-                first_upload_id=job.upload.id,
-                last_upload_id=job.upload.id,
-            )
-            was_deleted = MediaArtifactObjectRecord.deleted_at.is_not(None)
-            statement = statement.on_conflict_do_update(
-                index_elements=[MediaArtifactObjectRecord.object_key],
-                set_={
+        statement = insert(MediaArtifactObjectRecord).values(
+            [
+                {
+                    "object_key": key,
+                    "sha256": by_key[key].sha256,
+                    "byte_size": by_key[key].byte_size,
+                    "first_upload_id": job.upload.id,
                     "last_upload_id": job.upload.id,
-                    "last_seen_at": func.now(),
-                    "available_at": case(
-                        (was_deleted, func.now()),
-                        else_=MediaArtifactObjectRecord.available_at,
-                    ),
-                    "attempts": case((was_deleted, 0), else_=MediaArtifactObjectRecord.attempts),
-                    "last_error": case((was_deleted, None), else_=MediaArtifactObjectRecord.last_error),
-                    "deleted_at": None,
-                },
-                where=and_(
-                    MediaArtifactObjectRecord.sha256 == statement.excluded.sha256,
-                    MediaArtifactObjectRecord.byte_size == statement.excluded.byte_size,
+                }
+                for key in object_keys
+            ]
+        )
+        was_deleted = MediaArtifactObjectRecord.deleted_at.is_not(None)
+        statement = statement.on_conflict_do_update(
+            index_elements=[MediaArtifactObjectRecord.object_key],
+            set_={
+                "last_upload_id": job.upload.id,
+                "last_seen_at": func.now(),
+                "available_at": case(
+                    (was_deleted, func.now()),
+                    else_=MediaArtifactObjectRecord.available_at,
                 ),
-            )
-            outcome = cast(CursorResult[Any], await session.execute(statement))
-            if not outcome.rowcount:
-                msg = f"Media artifact object metadata conflicts for {artifact.object_key}."
+                "attempts": case((was_deleted, 0), else_=MediaArtifactObjectRecord.attempts),
+                "last_error": case((was_deleted, None), else_=MediaArtifactObjectRecord.last_error),
+                "deleted_at": None,
+            },
+            where=and_(
+                MediaArtifactObjectRecord.sha256 == statement.excluded.sha256,
+                MediaArtifactObjectRecord.byte_size == statement.excluded.byte_size,
+            ),
+        )
+        tracked = set(await session.scalars(statement.returning(MediaArtifactObjectRecord.object_key)))
+        for key in object_keys:
+            if key not in tracked:
+                msg = f"Media artifact object metadata conflicts for {key}."
                 raise ValueError(msg)
-            if current_claim is not None:
-                lease = insert(MediaArtifactPublicationRecord).values(
-                    object_key=artifact.object_key,
-                    upload_id=job.upload.id,
-                    claim_token=job.claim_token,
-                    expires_at=_publication_expiry(),
-                )
-                lease = lease.on_conflict_do_update(
-                    index_elements=[
-                        MediaArtifactPublicationRecord.object_key,
-                        MediaArtifactPublicationRecord.upload_id,
-                        MediaArtifactPublicationRecord.claim_token,
-                    ],
-                    set_={"expires_at": lease.excluded.expires_at, "renewed_at": func.now()},
-                )
-                await session.execute(lease)
+        if current_claim is not None:
+            lease = insert(MediaArtifactPublicationRecord).values(
+                [
+                    {
+                        "object_key": key,
+                        "upload_id": job.upload.id,
+                        "claim_token": job.claim_token,
+                        "expires_at": _publication_expiry(),
+                    }
+                    for key in object_keys
+                ]
+            )
+            lease = lease.on_conflict_do_update(
+                index_elements=[
+                    MediaArtifactPublicationRecord.object_key,
+                    MediaArtifactPublicationRecord.upload_id,
+                    MediaArtifactPublicationRecord.claim_token,
+                ],
+                set_={"expires_at": lease.excluded.expires_at, "renewed_at": func.now()},
+            )
+            await session.execute(lease)
         return current_claim is not None
 
     async def renew(self, job: ClaimedMediaJob) -> None:
