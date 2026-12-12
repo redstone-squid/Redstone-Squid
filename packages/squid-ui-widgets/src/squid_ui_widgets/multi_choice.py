@@ -1,14 +1,14 @@
 """Paged multi-selection with explicit staging and commit semantics."""
 
 from collections.abc import Awaitable, Callable, Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from squid_ui.authoring.semantic import Choice, ControlOverflow, DocumentLike, Tone, fallback
 from squid_ui.chrome import DEFAULT_CHROME, Chrome
 from squid_ui.content.text import Text, TextLike
 from squid_ui.factories import actions as build_actions
-from squid_ui.factories import heading, paragraph, stack, status
+from squid_ui.factories import heading, paginated, paragraph, stack, status
 from squid_ui.interactions.choices import SelectionWindow
 from squid_ui.interactions.forms import ChoiceOption, FormSpec, MultiChoiceField
 from squid_ui_widgets._actions import (
@@ -17,6 +17,7 @@ from squid_ui_widgets._actions import (
     PageDirection,
     WindowSelection,
     match_keyed_action,
+    page_index,
 )
 from squid_ui_widgets._content import require_key
 from squid_ui_widgets._option_window import OptionWindow
@@ -63,11 +64,12 @@ class MultiChoiceGroup:
 
 @dataclass(frozen=True, slots=True)
 class MultiChoiceState:
-    """Staged and committed selections plus a zero-based page per group."""
+    """Selections, each group's option page, and the page of visible groups."""
 
     staged: tuple[str, ...] = ()
     committed: tuple[str, ...] = ()
     pages: tuple[tuple[MachineKeySegment, int], ...] = ()
+    page: int = 0
 
 
 type MultiChoiceCommitHandler = Callable[[TransitionEvent[MultiChoiceState], tuple[str, ...]], Awaitable[None]]
@@ -104,20 +106,25 @@ class MultiChoice:
         if not self.groups:
             message = "MultiChoice needs at least one group"
             raise ValueError(message)
-        group_keys = [group.key for group in self.groups]
-        if len(set(group_keys)) != len(group_keys):
-            message = f"MultiChoice group keys must be unique: {group_keys!r}"
+        self._groups = {group.key: group for group in self.groups}
+        if len(self._groups) != len(self.groups):
+            message = f"MultiChoice group keys must be unique: {[group.key for group in self.groups]!r}"
             raise ValueError(message)
         option_keys = [entry.key for group in self.groups for entry in group.choices]
         if len(set(option_keys)) != len(option_keys):
             message = "MultiChoice choice keys must be unique across groups"
             raise ValueError(message)
-        unknown_rivals = {
-            rival for group in self.groups for rival in group.exclusive_with if rival not in set(group_keys)
-        }
+        unknown_rivals = {rival for group in self.groups for rival in group.exclusive_with if rival not in self._groups}
         if unknown_rivals:
             message = f"MultiChoice exclusivity names unknown groups: {sorted(unknown_rivals)!r}"
             raise ValueError(message)
+        self._rivals = {group.key: set(group.exclusive_with) for group in self.groups}
+        for group in self.groups:
+            if group.key in group.exclusive_with:
+                message = f"MultiChoice group {group.key!r} cannot exclude itself"
+                raise ValueError(message)
+            for rival in group.exclusive_with:
+                self._rivals[rival].add(group.key)
         if minimum < 0:
             message = "MultiChoice.minimum must not be negative"
             raise ValueError(message)
@@ -134,7 +141,7 @@ class MultiChoice:
         self._choices = {entry.key: entry for group in self.groups for entry in group.choices}
         self._available = {key: entry for key, entry in self._choices.items() if entry.available}
         self._group_for = {entry.key: group.key for group in self.groups for entry in group.choices}
-        initial = tuple(dict.fromkeys(committed))
+        initial = self._ordered(committed)
         unknown = set(initial) - set(option_keys)
         if unknown:
             message = f"MultiChoice committed values are unknown: {sorted(unknown)!r}"
@@ -143,7 +150,7 @@ class MultiChoice:
 
     @property
     def initial_state(self) -> MultiChoiceState:
-        """Return initial selections with duplicates removed and unknown keys rejected.
+        """Return unique initial selections in declaration order.
 
         Cardinality and exclusivity are checked by errors, not during initialization.
         """
@@ -180,12 +187,6 @@ class MultiChoice:
     def _window(self, group: MultiChoiceGroup, state: MultiChoiceState) -> OptionWindow:
         return OptionWindow.resolve(group.choices, self._pages(state).get(group.key, 0), self.window_size)
 
-    def _rivals(self, group_key: MachineKeySegment) -> frozenset[MachineKeySegment]:
-        """Return directly or inversely exclusive groups."""
-        direct = next(group.exclusive_with for group in self.groups if group.key == group_key)
-        inverse = tuple(group.key for group in self.groups if group_key in group.exclusive_with)
-        return frozenset((*direct, *inverse))
-
     def errors(self, state: MultiChoiceState, *, chrome: Chrome = DEFAULT_CHROME) -> tuple[TextLike, ...]:
         """Return every commit-blocking violation for the staged set."""
         errors: list[TextLike] = []
@@ -200,7 +201,7 @@ class MultiChoice:
             errors.append(chrome.multi_choice_unavailable)
         selected_groups = {self._group_for[key] for key in state.staged if key in self._group_for}
         for group in self.groups:
-            if group.key in selected_groups and self._rivals(group.key) & selected_groups:
+            if group.key in selected_groups and self._rivals[group.key] & selected_groups:
                 group_label = group.label
                 errors.append(chrome.multi_choice_exclusive(group_label))
                 break
@@ -216,7 +217,7 @@ class MultiChoice:
     ) -> MultiChoiceState:
         """Apply staged selection, paging, modal, or commit input."""
         if action == "apply" and self.commit is CommitMode.EXPLICIT:
-            return state if self.errors(state) else MultiChoiceState(state.staged, state.staged, state.pages)
+            return state if self.errors(state) else replace(state, committed=state.staged)
         if action == "modal" and submitted is not None:
             raw = submitted.get("selection", ())
             # Modal submissions arrive untyped; option keys are strings, and this mirrors how
@@ -229,15 +230,18 @@ class MultiChoice:
             merged = SelectionWindow(frozenset(self._available)).replace(state.staged, values)
             if merged is None or self._modal_bounds(state) is None:
                 return state
-            return self._commit_valid(MultiChoiceState(self._ordered(merged), state.committed, state.pages))
+            return self._commit_valid(replace(state, staged=self._ordered(merged)))
+        if action == "page":
+            index = page_index(values)
+            return replace(state, page=index) if index is not None else state
         if page_action := PageAction.parse(action):
-            group = next((group for group in self.groups if group.key == page_action.key), None)
+            group = self._groups.get(page_action.key)
             if group is None:
                 return state
             pages = self._pages(state)
             window = self._window(group, state)
             pages[page_action.key] = min(window.pages - 1, max(0, window.page + page_action.direction.delta))
-            return MultiChoiceState(state.staged, state.committed, tuple(pages.items()))
+            return replace(state, pages=tuple(pages.items()))
         # Direct machine callers may still select the current window. Rendered controls
         # always bind a page and revision so delayed input cannot replace another page.
         group_key = match_keyed_action(action, "select")
@@ -246,7 +250,7 @@ class MultiChoice:
             group_key = scope.group
         if group_key is None:
             return state
-        group = next((item for item in self.groups if item.key == group_key), None)
+        group = self._groups.get(group_key)
         if group is None:
             return state
         if scope is None:
@@ -259,15 +263,15 @@ class MultiChoice:
         if staged is None:
             return state
         if values:
-            rivals = self._rivals(group.key)
+            rivals = self._rivals[group.key]
             staged = tuple(key for key in staged if self._group_for.get(key) not in rivals)
-        return self._commit_valid(MultiChoiceState(self._ordered(staged), state.committed, state.pages))
+        return self._commit_valid(replace(state, staged=self._ordered(staged)))
 
     def _commit_valid(self, state: MultiChoiceState) -> MultiChoiceState:
         """Commit valid staged values when using immediate mode."""
         if self.commit is CommitMode.EXPLICIT or self.errors(state):
             return state
-        return MultiChoiceState(state.staged, state.staged, state.pages)
+        return replace(state, committed=state.staged)
 
     def _summary(self, state: MultiChoiceState, chrome: Chrome) -> Text:
         """Show the current picks even while a validation issue prevents committing them."""
@@ -319,7 +323,7 @@ class MultiChoice:
         for group in self.groups:
             window = self._window(group, state)
             visible_keys = window.keys
-            rivals = self._rivals(group.key)
+            rivals = self._rivals[group.key]
             # A nonempty replacement clears rival groups, so their selections do not
             # consume the capacity offered by this picker.
             relevant = (key for key in staged if self._group_for.get(key) not in rivals)
@@ -332,7 +336,7 @@ class MultiChoice:
                     selected=tuple(key for key in state.staged if key in visible_keys),
                     minimum=0,
                     maximum=max(1, allowance, len(staged & visible_keys)),
-                    placeholder=group.label,
+                    placeholder=controls.chrome.multi_choice_select_options,
                 )
                 if window.choices and (allowance > 0 or bool(staged & visible_keys))
                 else status(
@@ -350,10 +354,14 @@ class MultiChoice:
                         previous=PageAction(group.key, PageDirection.PREVIOUS).encode(),
                         next=PageAction(group.key, PageDirection.NEXT).encode(),
                     ),
-                )
+                ).unbreakable()
             )
 
-        direct = stack(*group_nodes)
+        direct = (
+            group_nodes[0]
+            if len(group_nodes) == 1
+            else controls.paged(paginated(*group_nodes, key=f"{self.key}.groups"), "page", page=state.page)
+        )
         if (modal := self.form_for(state, "modal", chrome=controls.chrome)) is not None:
             # fallback needs layout nodes, so wrap the form control in a container.
             trigger = controls.form(
