@@ -299,3 +299,13 @@ async def test_window_controls_follow_tokens_and_reject_page_requests() -> None:
     session.previous()
     await settle(session)
     assert session.snapshot is not None and session.snapshot.loaded.batch.items == ("a",)
+
+
+async def test_numbered_seek_past_a_window_source_end_loads_the_complete_last_page() -> None:
+    session = BrowseSession(list_source(("a", "b", "c", "d")), identity=str, pagination=sl.pages.numbered(size=2))
+    await settle(session)
+    session.go_to_page(99)
+    await settle(session)
+
+    assert session.page == 2 and session.snapshot is not None
+    assert session.snapshot.loaded.batch.items == ("c", "d")

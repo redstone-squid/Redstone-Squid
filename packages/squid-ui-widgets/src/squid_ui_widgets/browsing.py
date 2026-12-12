@@ -382,6 +382,11 @@ class BrowseSession[ItemT](Reactive):
         loaded = await loader.load(position or request.position, previous=current)
         assert loaded is not None
         if self.pagination.mode == "numbered" and not request.source.capabilities.fixed_groups:
+            # Window sources may clamp an out-of-range request to the last item.
+            # Numbered pages need the complete group containing that item.
+            if loaded.position.offset % size:
+                loaded = await loader.load(Position(offset=loaded.position.offset // size * size))
+                assert loaded is not None
             replace(request.source.capabilities, fixed_groups=True).validate(loaded.batch, size)
         keys = {self.identity(item): i for i, item in enumerate(loaded.batch.items)}
         if target is not None and target not in keys:
