@@ -456,17 +456,6 @@ class BuildQueries(Protocol):
         self, *, statuses: frozenset[BuildStatus], selector: PageSelector, page_size: int
     ) -> Page[CatalogueBuildRow]: ...
 
-    async def list_entries(
-        self,
-        *,
-        statuses: frozenset[BuildStatus],
-        filters: BuildListFilters,
-        submitter_account_id: int | None,
-        sort: BuildListSort,
-        selector: PageSelector,
-        page_size: int,
-    ) -> Page[ListedBuild]: ...
-
     async def count(
         self,
         *,
@@ -721,32 +710,6 @@ class BuildQueryService:
         async with self._uow_factory() as uow:
             return await uow.build_queries.list_catalogue_rows(
                 statuses=statuses, selector=selector, page_size=page_size
-            )
-
-    async def list_entries(
-        self,
-        *,
-        statuses: frozenset[BuildStatus],
-        filters: BuildListFilters = EMPTY_BUILD_FILTERS,
-        submitter_account_id: int | None = None,
-        sort: BuildListSort = BuildListSort.ID,
-        selector: PageSelector = FIRST_PAGE,
-        page_size: int = 20,
-    ) -> Page[ListedBuild]:
-        """Return the page `list_page` would, as summaries with who may see and edit each build.
-
-        For screens that act on entries without showing whole builds. Do not serialize the
-        access facts: they include private account IDs.
-        """
-        await self._require_listing(statuses, submitter_account_id)
-        async with self._uow_factory() as uow:
-            return await uow.build_queries.list_entries(
-                statuses=statuses,
-                filters=filters,
-                submitter_account_id=submitter_account_id,
-                sort=sort,
-                selector=selector,
-                page_size=page_size,
             )
 
     @staticmethod

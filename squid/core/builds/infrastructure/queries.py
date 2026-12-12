@@ -520,27 +520,6 @@ class PostgresBuildQueries:
         )
         return replace(page, items=tuple(await self._loader.load_many(session, list(page.items))))
 
-    async def list_summaries(
-        self,
-        *,
-        statuses: frozenset[BuildStatus],
-        filters: BuildListFilters = EMPTY_BUILD_FILTERS,
-        submitter_account_id: int | None = None,
-        sort: BuildListSort = BuildListSort.ID,
-        selector: PageSelector = FIRST_PAGE,
-        page_size: int,
-    ) -> Page[PublicBuildSummary]:
-        """Summarize the page `list_page` would load."""
-        page = await self.list_entries(
-            statuses=statuses,
-            filters=filters,
-            submitter_account_id=submitter_account_id,
-            sort=sort,
-            selector=selector,
-            page_size=page_size,
-        )
-        return Page(tuple(entry.summary for entry in page.items), page.total, page.next, page.prev)
-
     async def list_catalogue_rows(
         self, *, statuses: frozenset[BuildStatus], selector: PageSelector, page_size: int
     ) -> Page[CatalogueBuildRow]:
@@ -560,7 +539,7 @@ class PostgresBuildQueries:
             items=tuple(CatalogueBuildRow.from_build(_catalogue_build(row, assignments[row["id"]])) for row in rows),
         )
 
-    async def list_entries(
+    async def list_summaries(
         self,
         *,
         statuses: frozenset[BuildStatus],
@@ -569,8 +548,8 @@ class PostgresBuildQueries:
         sort: BuildListSort = BuildListSort.ID,
         selector: PageSelector = FIRST_PAGE,
         page_size: int,
-    ) -> Page[ListedBuild]:
-        """Return the page `list_page` would load, as summaries with their access facts."""
+    ) -> Page[PublicBuildSummary]:
+        """Summarize the page `list_page` would load."""
         listing = await self._listing(
             select(Build.id), statuses=statuses, submitter_account_id=submitter_account_id, filters=filters
         )
@@ -586,7 +565,7 @@ class PostgresBuildQueries:
         )
         by_id = await self._summaries(page.items, approved_only=False)
         # A build deleted since the page query is left out.
-        return replace(page, items=tuple(by_id[id] for id in page.items if id in by_id))
+        return replace(page, items=tuple(by_id[id].summary for id in page.items if id in by_id))
 
     async def count(
         self,
