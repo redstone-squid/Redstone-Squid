@@ -7,10 +7,9 @@ subsequent interactions without changing work already in progress.
 import logging
 from typing import Any
 
-import anyio
-
 import discord
 from squid_ui.content.text import NEUTRAL, localization_scope
+from squid_ui.ext.discord.acknowledgement import defer_once, watch_acknowledgement
 from squid_ui.ext.discord.messages.contracts import ErrorHook
 from squid_ui.ext.discord.request import request as resolve_request
 from squid_ui.ext.discord.runtime import DiscordUIRuntimeMissing
@@ -79,20 +78,19 @@ async def execute[BotT: discord.Client](
                 profile.set_result(TraceResult(TraceStatus.COMPLETED, None if handled else "short_circuited"))
 
         async def watchdog() -> None:
-            await anyio.sleep(acknowledgement_timeout)
             deferred = await acknowledge_safely(interaction, source)
             finish_acknowledgement("watchdog" if deferred else "handler")
             if deferred:
                 profile.mark_deadline_missed()
 
-        async with anyio.create_task_group() as tasks:
-            tasks.start_soon(watchdog)
-            try:
-                await dispatch_operation()
-            finally:
-                tasks.cancel_scope.cancel()
-        deferred = await acknowledge_safely(interaction, source)
-        finish_acknowledgement("final_defer" if deferred else "handler")
+        async def final_defer() -> None:
+            deferred = await acknowledge_safely(interaction, source)
+            finish_acknowledgement("final_defer" if deferred else "handler")
+
+        async with watch_acknowledgement(
+            interaction, timeout=acknowledgement_timeout, on_timeout=watchdog, on_return=final_defer
+        ):
+            await dispatch_operation()
 
 
 async def run_middleware[BotT: discord.Client](
@@ -156,18 +154,8 @@ async def handle_error(
 
 async def acknowledge_safely(interaction: discord.Interaction[Any], source: str) -> bool:
     """Acknowledge an unused response slot, tolerating a concurrent handler response."""
-    if interaction.response.is_done():
-        return False
     try:
-        await interaction.response.defer()
-    except discord.InteractionResponded:
-        return False
-    except discord.HTTPException as error:
-        # The handler may reach Discord before discord.py records its response.
-        if error.code != 40060:
-            logger.exception("could not acknowledge %s", source)
-        return False
+        return await defer_once(interaction)
     except Exception:
         logger.exception("could not acknowledge %s", source)
         return False
-    return True

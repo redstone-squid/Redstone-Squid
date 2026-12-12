@@ -5,6 +5,7 @@ For example, `edit:build:{build_id:int}` maps `edit:build:5` to the integer argu
 Tests cover matching, handler registration, acknowledgement, and rendering these controls.
 """
 
+from datetime import timedelta
 from typing import Any, cast, override
 
 import anyio
@@ -977,6 +978,20 @@ class TestAcknowledgement:
 
         interaction.response.defer.assert_awaited_once_with()
         assert interaction.response.is_done()
+
+    async def test_delayed_route_is_acknowledged_before_the_handler(self) -> None:
+        interaction = interaction_harness()
+        interaction.created_at = discord.utils.utcnow() - timedelta(seconds=2)
+        router = Router(acknowledgement_timeout=1.5)
+        observed = []
+
+        @router.route(POLL_CLOSE)
+        async def respond(current) -> None:
+            observed.append(current.response.is_done())
+
+        await router.dispatch(interaction, POLL_CLOSE.id())
+        assert observed == [True]
+        interaction.response.defer.assert_awaited_once()
 
     async def test_a_slow_handler_is_acknowledged_while_it_keeps_running(self) -> None:
         interaction = interaction_harness()

@@ -17,6 +17,7 @@ from squid_ui.authoring.presentations import change_interaction, corresponds, lo
 from squid_ui.authoring.semantic import LayoutNode
 from squid_ui.content.emoji import Emoji, EmojiLike, normalize_emoji
 from squid_ui.content.text import TextLike
+from squid_ui.ext.discord.acknowledgement import defer_once
 from squid_ui.ext.discord.primitives.nodes import (
     ControlGroup,
     Heading,
@@ -537,7 +538,7 @@ class RolePanel(Component[DiscordTarget, Any]):
             await self._notice(interaction, result)
             return
 
-        await interaction.response.defer(ephemeral=True, thinking=True)
+        await defer_once(interaction, ephemeral=True)
         if category is None:
             result = RoleSelectionInvalid(category_key, frozenset(), frozenset(), "Unknown role category.")
             await self._notice(interaction, result)

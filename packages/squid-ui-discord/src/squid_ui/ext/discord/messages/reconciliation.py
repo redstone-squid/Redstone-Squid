@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 
 import discord
 from squid_ui.ext.discord import delivery as deliver
+from squid_ui.ext.discord.acknowledgement import defer_once
 from squid_ui.ext.discord.delivery import DeliveryResult
 from squid_ui.ext.discord.messages.candidates import _Candidate, _DispatchProfile
 from squid_ui.ext.discord.target_types import DiscordTarget
@@ -22,19 +23,7 @@ async def _acknowledge(
     source: str = "framework",
 ) -> bool:
     """Defer an unanswered interaction, reporting whether this call answered it."""
-    deferred = False
-    if not interaction.response.is_done():
-        try:
-            await interaction.response.defer()
-        except discord.InteractionResponded:
-            pass
-        except discord.HTTPException as error:
-            # Discord can accept an in-flight handler response before discord.py
-            # marks it done. Losing that race must not cancel the handler's task group.
-            if error.code != 40060:
-                raise
-        else:
-            deferred = True
+    deferred = await defer_once(interaction)
     if profile is not None:
         profile.acknowledge(source if deferred else "action")
     return deferred

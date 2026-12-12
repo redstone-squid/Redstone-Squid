@@ -2380,7 +2380,7 @@ class TestDeliveryAtomicity:
         second_started = asyncio.Event()
         writes: list[discord.ui.LayoutView] = []
 
-        async def edit(view: discord.ui.LayoutView, **kwargs: Any) -> Any:
+        async def edit(*args: Any, view: discord.ui.LayoutView, **kwargs: Any) -> Any:
             writes.append(view)
             if len(writes) == 1:
                 started.set()
@@ -2397,12 +2397,13 @@ class TestDeliveryAtomicity:
             await started.wait()
             component.count = 2
             interaction = interaction_harness()
-            interaction.response.edit_message.callback = edit
+            interaction.followup.edit_message.callback = edit
             tasks.start_soon(message_root.refresh, interaction)
             await anyio.sleep(0)
             assert not second_started.is_set()
             release.set()
-            await second_started.wait()
+            with anyio.fail_after(2):
+                await second_started.wait()
 
         assert len(writes) == 2
         assert "count: 1" in str(writes[0].to_components())

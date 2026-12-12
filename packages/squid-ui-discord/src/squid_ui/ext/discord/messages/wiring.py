@@ -20,6 +20,7 @@ from discord.ui.view import BaseView
 from squid_ui.content.entity import ConversationType, EntityKind, EntityRef, EntityType
 from squid_ui.errors import DrawInvariantError
 from squid_ui.ext.discord import scene
+from squid_ui.ext.discord.acknowledgement import watch_acknowledgement
 from squid_ui.ext.discord.emoji import discord_emoji
 from squid_ui.ext.discord.rendering.controls import select_option
 from squid_ui.interactions import ActionBinding
@@ -74,7 +75,8 @@ class _MountedBehaviour(BaseView):
 
     @override
     async def on_error(self, interaction: discord.Interaction, error: Exception, item: discord.ui.Item[Any]) -> None:
-        await self._root.handle_error(interaction, error, f"item:{type(item).__name__}")
+        async with watch_acknowledgement(interaction):
+            await self._root.handle_error(interaction, error, f"item:{type(item).__name__}")
 
 
 class MountedView(_MountedBehaviour, discord.ui.LayoutView):

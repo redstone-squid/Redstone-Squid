@@ -81,7 +81,7 @@ def _panel(guard: sl.guards.Guard, **kwargs: Any) -> tuple[_Panel, MessageRoot, 
 
 
 def _notice_text(interaction: Any) -> list[str]:
-    view = interaction.response.send_message.await_args.kwargs["view"]
+    view = interaction.sends[-1].kwargs["view"]
     return [item.content for item in view.walk_children() if isinstance(item, discord.ui.TextDisplay)]
 
 

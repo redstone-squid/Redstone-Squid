@@ -16,6 +16,7 @@ from squid_reactivity.operations import Cancelled
 from squid_reactivity.transactions import Transaction, TransactionCommit, TransactionContext
 from squid_ui.content.text import TextLike, resolve_text
 from squid_ui.ext.discord import delivery as deliver
+from squid_ui.ext.discord.acknowledgement import defer_once
 from squid_ui.ext.discord.form_planning import DiscordFormPlan
 from squid_ui.ext.discord.modal import ModalSpec, build_form_modal, build_modal, render_form_modal
 from squid_ui.interactions import ActionEvent, ActionMode, Visibility
@@ -48,8 +49,7 @@ class ActionResponder:
         self._committed: TransactionCommit | None = None
 
     async def acknowledge(self) -> None:
-        if not self.interaction.response.is_done():
-            await self.interaction.response.defer()
+        await defer_once(self.interaction)
 
     async def notice(self, text: TextLike, *, visibility: Visibility = Visibility.PRIVATE) -> None:
         resolved = resolve_text(text, self.message_root.localization).content

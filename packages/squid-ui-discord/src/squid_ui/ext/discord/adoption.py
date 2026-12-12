@@ -24,6 +24,7 @@ from squid_ui.content.assets import Asset, StoredAsset
 from squid_ui.content.emoji import Emoji, normalize_emoji
 from squid_ui.content.entity import EntityKind, EntityRef, EntityType
 from squid_ui.errors import LayoutError
+from squid_ui.ext.discord.acknowledgement import watch_acknowledgement
 from squid_ui.ext.discord.actions import ActionResponder, _responder
 from squid_ui.ext.discord.messages.wiring import _CONVERSATION_TYPES
 from squid_ui.ext.discord.primitives.nodes import (
@@ -606,11 +607,10 @@ class _AdoptedView(Component[Any, Any]):
         async def on_submit(interaction: discord.Interaction) -> None:
             proxy = _InteractionProxy(self, ActionResponder(interaction, message_root), view)
             try:
-                await submit(cast(Any, proxy))
+                async with watch_acknowledgement(interaction):
+                    await submit(cast(Any, proxy))
             finally:
                 self.mutated(view)
-            if not interaction.response.is_done():
-                await interaction.response.defer()
             await message_root.schedule()
 
         modal.on_submit = on_submit

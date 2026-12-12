@@ -533,8 +533,9 @@ class TestSelfWrites:
                 await asyncio.sleep(0)
             release.set()
 
-        assert interaction.response.edit_message.await_count == 1
-        assert "7" in _texts(interaction.response.edit_message.await_args.kwargs["view"])
+        interaction.response.defer.assert_awaited_once()
+        interaction.followup.edit_message.assert_awaited_once()
+        assert "7" in _texts(interaction.followup.edit_message.await_args.kwargs["view"])
         assert not message_root.pending
 
     async def test_a_write_to_an_in_flight_candidates_new_read_keeps_it_dirty(self) -> None:
@@ -570,6 +571,7 @@ class TestSelfWrites:
                 await asyncio.sleep(0)
             release.set()
 
-        assert interaction.response.edit_message.await_count == 1
-        assert "new detail" in _texts(interaction.response.edit_message.await_args.kwargs["view"])
+        interaction.response.defer.assert_awaited_once()
+        interaction.followup.edit_message.assert_awaited_once()
+        assert "new detail" in _texts(interaction.followup.edit_message.await_args.kwargs["view"])
         assert not message_root.pending

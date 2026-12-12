@@ -2,9 +2,6 @@
 
 from typing import TYPE_CHECKING, Any, cast
 
-import anyio
-import discord
-
 import squid_ui.ext.discord as sd
 from squid.bot.actors import user_install_only
 from squid.bot.ui import text_node
@@ -12,6 +9,7 @@ from squid.core.actors import ActingContext, UserActor, current_acting_context
 from squid.core.observability import TraceSurface, correlation_scope, trace_span
 from squid_i18n import TextLike
 from squid_ui.content.text import localization_scope
+from squid_ui.ext.discord.acknowledgement import watch_acknowledgement
 from squid_ui.routing import Endpoint, Proceed, RouteMatch, Router
 
 if TYPE_CHECKING:
@@ -45,16 +43,7 @@ async def deliver(request: AppRequest, match: RouteMatch[AppRequest], proceed: P
     deferral = "public" if policy.audience == "public" else "private"
 
     async def acknowledge() -> None:
-        await anyio.sleep(ACKNOWLEDGEMENT_DELAY_SECONDS)
-        if request.interaction is not None and request.interaction.response.is_done():
-            return
-        try:
-            await request.defer(deferral)
-        except discord.InteractionResponded:
-            pass
-        except discord.HTTPException as error:
-            if error.code != 40060:
-                raise
+        await request.defer(deferral)
 
     attributes = {
         "squid.surface": TraceSurface.DISCORD_ROUTE,
@@ -78,28 +67,19 @@ async def deliver(request: AppRequest, match: RouteMatch[AppRequest], proceed: P
         correlation_scope(),
     ):
         request.client.command_limits.check(request.user.id)
-        failure: Exception | None = None
-        result: Any = None
-        async with anyio.create_task_group() as tasks:
-            tasks.start_soon(acknowledge)
+        async with watch_acknowledgement(
+            request.interaction, timeout=ACKNOWLEDGEMENT_DELAY_SECONDS, on_timeout=acknowledge
+        ):
             try:
-                try:
-                    result = await proceed()
-                except ScreenUnavailable as error:
-                    result = sd.Response(text_node(error.message))
-                if isinstance(result, sd.Screen):
-                    result = await request.respond(result)
-                elif isinstance(result, sd.Response):
-                    audience = cast(sd.Audience, request.audience or policy.audience)
-                    result = await request.respond(result, audience=audience)
-            except Exception as error:
-                # Preserve domain exceptions rather than wrapping them in a task-group error.
-                failure = error
-            finally:
-                tasks.cancel_scope.cancel()
-        if failure is not None:
-            raise failure
-        return result
+                result: Any = await proceed()
+            except ScreenUnavailable as error:
+                result = sd.Response[Any](text_node(error.message))
+            if isinstance(result, sd.Screen):
+                return await request.respond(result)
+            if isinstance(result, sd.Response):
+                audience = cast(sd.Audience, request.audience or policy.audience)
+                return await request.respond(result, audience=audience)
+            return result
 
 
 class AppRoutes(Router[AppRequest]):
