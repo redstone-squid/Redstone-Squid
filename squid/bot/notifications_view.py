@@ -1,4 +1,4 @@
-"""Manage notification channels, follows, and the newest visible inbox items."""
+"""Manage notification channels, follows, and the notification inbox."""
 
 from collections.abc import Awaitable, Callable
 from functools import partial
@@ -14,7 +14,7 @@ from squid.bot.edit_controller import EditController
 from squid.bot.lookup import pick
 from squid.bot.notification_text import notification_details, notification_summary
 from squid.bot.submission.ui.drafts import DraftEditorScreen
-from squid.bot.ui import tr
+from squid.bot.ui import CHROME, tr
 from squid.core.actors import Actor
 from squid.core.edits.domain import EditValues, Revision
 from squid.core.notifications.application import FollowedSubject, InboxEntry
@@ -33,6 +33,7 @@ from squid.core.notifications.edits import (
     inbox_target,
     notification_target,
 )
+from squid.core.pagination import FIRST_PAGE, Page, PageAnchor, PageSelector
 from squid.core.records.domain import BuildKind, RecordCriterion, RecordVersionShortcut
 from squid.core.suggestions.domain import Suggestion
 from squid.core.tags.domain import TagValueType
@@ -455,23 +456,35 @@ class NotificationInbox(sl.Component[ComponentsV2Target, sd.Request[Any, Redston
     """Own visible inbox items, selection, and read-state changes."""
 
     selected_inbox_ids: tuple[str, ...] = sl.state(())
-    _inbox: tuple[InboxEntry, ...] = sl.state(())
+    page: Page[InboxEntry] = sl.state(Page((), 0, None, None))
+    _selector: PageSelector = sl.state(FIRST_PAGE)
     unread_count: int = sl.state(0)
 
     def __init__(self, edits: EditController) -> None:
         self.edits = edits
 
     async def refresh(self) -> None:
-        inbox = await (await self.edits.application()).notifications.inbox(page_size=MAX_LISTED)
-        self._inbox = inbox.page.items
+        notifications = (await self.edits.application()).notifications
+        inbox = await notifications.inbox(selector=self._selector, page_size=MAX_LISTED)
+        if self._selector != FIRST_PAGE and not inbox.page.items and inbox.page.total:
+            # Retention or a visibility change can remove the page while the inbox is open.
+            inbox = await notifications.inbox(page_size=MAX_LISTED)
+        if inbox.page.prev is None:
+            self._selector = FIRST_PAGE
+        self.page = inbox.page
         self.unread_count = inbox.unread_count
-        self.selected_inbox_ids = tuple(
-            selected for selected in self.selected_inbox_ids if any(str(item.id) == selected for item in self._inbox)
-        )
+        visible = {str(item.id) for item in self.page.items}
+        self.selected_inbox_ids = tuple(selected for selected in self.selected_inbox_ids if selected in visible)
+
+    async def _turn_page(self, anchor: PageAnchor | None, event: sd.PressEvent) -> None:
+        if anchor is not None:
+            await event.acknowledge()
+            self._selector = anchor.selector()
+            await self.refresh()
 
     @override
     def render(self) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]], ...]:
-        if not self._inbox:
+        if not self.page.items:
             return (
                 sl.section(
                     sl.paragraph(
@@ -479,6 +492,24 @@ class NotificationInbox(sl.Component[ComponentsV2Target, sd.Request[Any, Redston
                     ),
                     title=sl.heading(tr(t"notifications-inbox-empty = Your inbox is empty")),
                 ),
+            )
+        navigation = []
+        if self.page.prev or self.page.next:
+            navigation.append(
+                sl.action_row(
+                    sl.action(
+                        CHROME.newer,
+                        partial(self._turn_page, self.page.prev),
+                        key="newer",
+                        available=self.page.prev is not None,
+                    ),
+                    sl.action(
+                        CHROME.older,
+                        partial(self._turn_page, self.page.next),
+                        key="older",
+                        available=self.page.next is not None,
+                    ),
+                )
             )
         return (
             sl.section(
@@ -498,14 +529,15 @@ class NotificationInbox(sl.Component[ComponentsV2Target, sd.Request[Any, Redston
                         if notification.read_at is None
                         else tr(t"bot-notifications-view-read = Read"),
                     )
-                    for notification in self._inbox
+                    for notification in self.page.items
                 ),
                 key="inbox",
                 selection=self.selected_inbox_ids,
                 on_change=self._inbox_selection_changed,
                 minimum=0,
-                maximum=len(self._inbox),
+                maximum=len(self.page.items),
             ),
+            *navigation,
             *self._selected_details(),
             sl.actions(
                 sl.action(
@@ -536,7 +568,7 @@ class NotificationInbox(sl.Component[ComponentsV2Target, sd.Request[Any, Redston
 
     async def _set_selected_read_state(self, event: sd.PressEvent, *, read: bool) -> None:
         await event.acknowledge()
-        rows = tuple(row for row in self._inbox if str(row.id) in self.selected_inbox_ids)
+        rows = tuple(row for row in self.page.items if str(row.id) in self.selected_inbox_ids)
         if not rows:
             return
         await self.edits.bind_many(
@@ -553,7 +585,7 @@ class NotificationInbox(sl.Component[ComponentsV2Target, sd.Request[Any, Redston
     def _selected_details(self) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]], ...]:
         if len(self.selected_inbox_ids) != 1:
             return ()
-        notification = next((item for item in self._inbox if str(item.id) == self.selected_inbox_ids[0]), None)
+        notification = next((item for item in self.page.items if str(item.id) == self.selected_inbox_ids[0]), None)
         if notification is None:
             return ()
         details = sl.paragraph(notification_details(notification.message)).truncate()

@@ -29,7 +29,7 @@ from squid.core.notifications.domain import (
     SubscriptionTarget,
 )
 from squid.core.notifications.models import NotificationSubscription
-from squid.core.pagination import FIRST_PAGE, Page, PageSelector
+from squid.core.pagination import FIRST_PAGE, ChronologicalSort, PageSelector
 from squid.core.suggestions.domain import Suggestion
 from squid.core.tags.domain import TagValueType
 from squid_reactivity import transaction
@@ -47,6 +47,7 @@ from tests.support.services import bot_application
 
 class NotificationRecorder(ActorBound, NotificationService, NotificationWrites):
     def __init__(self) -> None:
+        self.inbox_ids = (3,)
         self.subscription_reads = 0
         self.subscribe_calls: list[tuple[int, SubscriptionTarget]] = []
         self.inbox_reads: list[Actor] = []
@@ -92,15 +93,25 @@ class NotificationRecorder(ActorBound, NotificationService, NotificationWrites):
     ) -> Inbox:
         actor = self.acting_actor()
         self.inbox_reads.append(actor)
-        read = bool(self.read_changes and self.read_changes[-1][2])
-        item = InboxEntry(
-            3,
-            1 + len(self.read_changes),
-            Instant.now(),
-            Instant.now() if read else None,
-            NotificationMessage(NotificationKind.BUILD_CONFIRMED, NotifiedBuild(9)),
+        read = {notification_id: value for _, notification_id, value, _ in self.read_changes}
+        items = tuple(
+            InboxEntry(
+                notification_id,
+                1 + len(self.read_changes),
+                Instant.from_timestamp(notification_id, unit="second"),
+                Instant.now() if read.get(notification_id) else None,
+                NotificationMessage(NotificationKind.BUILD_CONFIRMED, NotifiedBuild(9)),
+            )
+            for notification_id in self.inbox_ids
         )
-        return Inbox(Page(items=(item,), total=1, next=None, prev=None), unread_count=0 if read else 1)
+        page = ChronologicalSort.NEWEST.page(
+            items,
+            selector=selector,
+            page_size=page_size,
+            identifier=lambda item: item.id,
+            created_at=lambda item: item.created_at,
+        )
+        return Inbox(page, unread_count=sum(item.read_at is None for item in items))
 
     async def mark_read(
         self,
@@ -273,6 +284,28 @@ async def test_mounted_inbox_updates_summary_without_undo() -> None:
         assert harness.screen.inbox.selected_inbox_ids == ("3",)
 
 
+async def test_older_inbox_item_can_be_read_and_marked_before_returning_to_the_newest() -> None:
+    harness = make_screen()
+    harness.notifications.inbox_ids = tuple(range(1, 27))
+    async with stage(harness.screen) as ui:
+        tab = ui.control("notification-tabs.inbox").key
+        (menu,) = (key for key in ui.root.snapshot().handler_keys if key.endswith(".inbox") and key != tab)
+        assert ui.control("newer").payload["disabled"]
+        await ui.select(menu, ["26"])
+        await ui.press("older")
+        assert ui.control("older").payload["disabled"]
+        assert not harness.screen.inbox.selected_inbox_ids
+        await ui.select(menu, ["1"])
+        await ui.press("mark_selected_read")
+        assert harness.screen.inbox.selected_inbox_ids == ("1",)
+        assert harness.screen.inbox.page.items[0].read_at is not None
+        assert harness.screen.inbox.unread_count == 25
+        await ui.press("newer")
+        assert ui.control("newer").payload["disabled"]
+        assert len(ui.control(menu).payload["options"]) == 25
+        assert not harness.screen.inbox.selected_inbox_ids
+
+
 async def test_selection_actions_need_something_to_select() -> None:
     # The recorder follows nothing but has inbox entries: unfollowing is impossible, while marking
     # read is greyed out until an entry is selected.
@@ -366,7 +399,7 @@ async def test_inbox_hides_action_for_notification_without_a_build() -> None:
     retired = NotificationMessage(
         NotificationKind.RECORD_RETIRED, records=(NotifiedRecord(1, catalogue_name("Fastest")),)
     )
-    screen.inbox._inbox = (replace(screen.inbox._inbox[0], message=retired),)
+    screen.inbox.page = replace(screen.inbox.page, items=(replace(screen.inbox.page.items[0], message=retired),))
     await choose(screen.inbox, "inbox", "3")
 
     assert "Open build" not in labels(render_tree(screen.inbox))
