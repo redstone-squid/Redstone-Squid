@@ -28,7 +28,6 @@ from squid_ui.runtime import (
     ActionDiscardedError,
     Discarded,
     PostCommitOperation,
-    StateReversal,
     UIExecutionHost,
     history,
 )
@@ -171,10 +170,9 @@ async def test_operation_observes_commit_and_shares_history_causality_without_re
         assert isinstance(operation.status, Succeeded)
         assert observed == [2]
         assert operation.context is not None
-        reversal = panel.history.entries[0].reversal
-        assert isinstance(reversal, StateReversal)
-        commit = reversal.original_commit
-        assert events[0].transaction.result is commit
+        commit = events[0].transaction.result
+        assert commit is not None
+        assert panel.history.entries[0].original_transaction_id == commit.context.transaction_id
         assert operation.context.cause == commit.context.causal_ref()
         emitted = [item for item in ledger.events if isinstance(item, OperationEventSnapshot)]
         assert [item.status for item in emitted] == ["started", "succeeded"]

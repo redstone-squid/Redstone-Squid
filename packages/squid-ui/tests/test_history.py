@@ -9,7 +9,7 @@ import pytest
 
 from squid_reactivity import ReactiveWriteError, transaction
 from squid_reactivity.inspection import inspect_cells
-from squid_reactivity.transactions import TransactionContribution, enlist, readonly_transaction
+from squid_reactivity.transactions import ReversalPlan, TransactionContribution, enlist, readonly_transaction
 from squid_ui import Component, Reactive, state
 from squid_ui.authoring.semantic import Action
 from squid_ui.ext.discord.primitives import Text
@@ -20,7 +20,6 @@ from squid_ui.runtime import (
     HistoryEntryState,
     HistoryError,
     HistoryResultStatus,
-    StateReversal,
     history,
     history_actions,
 )
@@ -136,8 +135,8 @@ def test_one_entry_captures_the_whole_committed_action() -> None:
         workspace.selected = 7
 
     entry = subject.history.entries[0]
-    assert isinstance(entry.reversal, StateReversal)
-    assert len(entry.reversal.plan.cells) == 2
+    assert isinstance(entry.reversal, ReversalPlan)
+    assert len(entry.reversal.cells) == 2
     assert entry.state is HistoryEntryState.READY
 
 
@@ -598,3 +597,52 @@ async def test_external_receipt_retention_and_target_invalidation() -> None:
     assert operations[2].lease.releases == 1
     stack.clear()
     assert [operation.lease.releases for operation in operations] == [1, 1, 1, 1]
+
+
+async def test_settlement_uses_the_confirmed_inverse_and_never_repeats_a_write() -> None:
+    stack = History()
+    calls = []
+
+    class Inverse:
+        async def reverse(self) -> Inverse:
+            calls.append("redo")
+            return self
+
+    class Operation:
+        async def reverse(self) -> Inverse:
+            calls.append("undo")
+            raise ConnectionError
+
+    key = uuid.uuid4()
+    stack.accept_committed("Saved", Operation(), operation_id=key)
+    await stack.undo()
+    stack.settle_reversal(key, inverse=None)
+    await stack.undo()
+    stack.settle_reversal(key, inverse=Inverse())
+    assert (await stack.redo()).applied
+    assert calls == ["undo", "undo", "redo"]
+
+
+async def test_invalidation_during_reversal_defers_release_and_never_restores_the_entry() -> None:
+    stack = History()
+    targets = frozenset({"draft"})
+    released = []
+
+    class Operation:
+        def retain(self) -> Operation:
+            return self
+
+        def release(self) -> None:
+            released.append(self)
+
+        async def reverse(self) -> Operation:
+            stack.discard_targets(targets)
+            assert not stack.entries
+            assert not released
+            return self
+
+    operation = Operation()
+    stack.accept_committed("Saved", operation, operation_id=uuid.uuid4(), targets=targets)
+    assert (await stack.undo()).applied
+    assert not stack.redoable
+    assert released == [operation]

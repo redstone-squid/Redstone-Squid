@@ -77,26 +77,10 @@ class HistoryResultStatus(Enum):
     NEEDS_RECONCILIATION = "needs_reconciliation"
 
 
-@dataclass(slots=True)
-class StateReversal:
-    """Undo by reversing the captured state changes; redo reverses what undo changed."""
-
-    plan: ReversalPlan
-    original_commit: TransactionCommit
+type Reversal = ReversalPlan | ReversibleOperation
 
 
-@dataclass(slots=True)
-class OperationReversal:
-    """Undo and redo by asking an external operation to reverse itself."""
-
-    operation: ReversibleOperation
-    """The operation that reverses the current side: the original change, or after undo its inverse."""
-
-
-type Reversal = StateReversal | OperationReversal
-
-
-@dataclass(slots=True)
+@dataclass(slots=True, eq=False)
 class HistoryEntry:
     """One retained committed change and how history reverses it."""
 
@@ -170,13 +154,13 @@ class History:
         self._signal = Signal()
         self._operation_lock = asyncio.Lock()
         self.limit = limit
-        self._undone: list[HistoryEntry] = []
+        self._undoable: list[HistoryEntry] = []
         self._redoable: list[HistoryEntry] = []
 
     @property
     def can_undo(self) -> bool:
         self._signal.track()
-        return bool(self._undone)
+        return bool(self._undoable)
 
     @property
     def can_redo(self) -> bool:
@@ -186,7 +170,7 @@ class History:
     @property
     def undo_label(self) -> TextLike | None:
         self._signal.track()
-        return self._undone[-1].label if self._undone else None
+        return self._undoable[-1].label if self._undoable else None
 
     @property
     def redo_label(self) -> TextLike | None:
@@ -196,7 +180,7 @@ class History:
     @property
     def entries(self) -> tuple[HistoryEntry, ...]:
         self._signal.track()
-        return tuple(self._undone)
+        return tuple(self._undoable)
 
     @property
     def redoable(self) -> tuple[HistoryEntry, ...]:
@@ -208,7 +192,7 @@ class History:
         return HistorySnapshot(
             name,
             self.limit,
-            tuple(_entry_snapshot(entry) for entry in self._undone),
+            tuple(_entry_snapshot(entry) for entry in self._undoable),
             tuple(_entry_snapshot(entry) for entry in self._redoable),
         )
 
@@ -225,7 +209,7 @@ class History:
                 return
             plan = ReversalPlan.from_commit(commit)
             if plan.cells or plan.participants:
-                self._push(HistoryEntry(label, commit.context.transaction_id, StateReversal(plan, commit)))
+                self._push(HistoryEntry(label, commit.context.transaction_id, plan))
 
         self._reserve(transaction, committed)
 
@@ -237,7 +221,7 @@ class History:
         """
         self._reserve(
             transaction,
-            lambda commit: self._push(HistoryEntry(label, commit.context.transaction_id, OperationReversal(operation))),
+            lambda commit: self._push(HistoryEntry(label, commit.context.transaction_id, operation)),
         )
 
     def accept_committed(
@@ -254,10 +238,10 @@ class History:
         committed. A subsequent rendering error or UI rollback must not forget it.
         Repeated delivery returns the existing entry while it remains retained.
         """
-        for entry in (*self._undone, *self._redoable):
+        for entry in (*self._undoable, *self._redoable):
             if entry.original_transaction_id == operation_id:
                 return entry
-        entry = HistoryEntry(label, operation_id, OperationReversal(operation), targets=targets)
+        entry = HistoryEntry(label, operation_id, operation, targets=targets)
         self._push(entry)
         return entry
 
@@ -267,181 +251,127 @@ class History:
         Pass the committed inverse to finish moving the entry, or None after
         proving no write occurred. No external operation is executed here.
         """
-        entry = self._select(self._undone, transaction_id)
-        undoing = entry is not None
-        if entry is None:
-            entry = self._select(self._redoable, transaction_id)
-        if entry is None or entry.state is not HistoryEntryState.NEEDS_RECONCILIATION:
-            message = "only an uncertain retained reversal can be reconciled"
-            raise HistoryError(message)
-        if inverse is not None:
-            assert isinstance(entry.reversal, OperationReversal), "only external operations need reconciling"
-            entry.reversal.operation = inverse
-            source, destination = (self._undone, self._redoable) if undoing else (self._redoable, self._undone)
-            self._remove_identity(source, entry)
-            destination.append(entry)
-            entry.state = HistoryEntryState.UNDONE if undoing else HistoryEntryState.READY
-            entry.last_result = HistoryResult(HistoryResultStatus.APPLIED, entry)
-        else:
-            entry.state = HistoryEntryState.READY if undoing else HistoryEntryState.UNDONE
-            entry.last_result = None
-        self._signal.notify()
+        for redo, stack in ((False, self._undoable), (True, self._redoable)):
+            entry = self._select(stack, transaction_id)
+            if entry is None or entry.state is not HistoryEntryState.NEEDS_RECONCILIATION:
+                continue
+            if inverse is None:
+                entry.state = HistoryEntryState.UNDONE if redo else HistoryEntryState.READY
+                entry.last_result = None
+                self._signal.notify()
+            else:
+                self._applied(entry, inverse, redo=redo)
+            return
+        message = "only an uncertain retained reversal can be reconciled"
+        raise HistoryError(message)
 
     def discard_targets(self, targets: frozenset[str]) -> None:
-        """Forget receipts touching these targets, preserving unrelated edits."""
-        selected = [entry for entry in (*self._undone, *self._redoable) if entry.targets & targets]
-        if any(entry.state in {HistoryEntryState.REVERSING, HistoryEntryState.REAPPLYING} for entry in selected):
-            message = "cannot discard an operation while it is running"
-            raise HistoryError(message)
-        for entry in selected:
-            self._remove_identity(self._undone, entry)
-            self._remove_identity(self._redoable, entry)
-            self._release_entry(entry)
-        if selected:
+        """Forget matching receipts, including any currently awaiting a write."""
+        removed = False
+        for stack in (self._undoable, self._redoable):
+            for entry in tuple(stack):
+                if entry.targets & targets:
+                    stack.remove(entry)
+                    self._release_entry(entry)
+                    removed = True
+        if removed:
             self._signal.notify()
 
-    async def _reverse_operation(
-        self, entry: HistoryEntry, reversal: OperationReversal, *, redo: bool
-    ) -> HistoryResult:
+    async def undo(self, transaction_id: TransactionId | None = None) -> UndoResult:
+        """Reverse the latest action or select one by its original action ID."""
+        async with self._operation_lock:
+            return await self._reverse(self._select(self._undoable, transaction_id), redo=False)
+
+    async def redo(self) -> RedoResult:
+        """Reverse what the latest undo actually changed."""
+        async with self._operation_lock:
+            return await self._reverse(self._select(self._redoable, None), redo=True)
+
+    async def _reverse(self, entry: HistoryEntry | None, *, redo: bool) -> HistoryResult:
+        if entry is None:
+            return HistoryResult(HistoryResultStatus.EMPTY)
         if entry.state is HistoryEntryState.NEEDS_RECONCILIATION:
             assert entry.last_result is not None
             return entry.last_result
-        entry.state = HistoryEntryState.REAPPLYING if redo else HistoryEntryState.REVERSING
+
         active = current_transaction()
-        cause = None if active is None else active.context
         context = TransactionContext.create(
             f"{'Redo' if redo else 'Undo'} {source_text(entry.label)}",
             kind=TransactionPurpose.REDO if redo else TransactionPurpose.UNDO,
-            cause=None if cause is None else cause.causal_ref(),
-            relation=TransactionRelation("reapplies" if redo else "reverses", entry.original_transaction_id),
-        )
-        try:
-            with fresh_transaction(transaction_context=context):
-                inverse = await reversal.operation.reverse()
-        except FreshTransactionError:
-            entry.state = HistoryEntryState.UNDONE if redo else HistoryEntryState.READY
-            raise
-        except ReactiveConflictError as error:
-            entry.state = HistoryEntryState.CONFLICTED
-            result = HistoryResult(HistoryResultStatus.CONFLICT, entry, conflict=error.detail, error=error)
-        except BaseException as error:
-            # An external commit may have succeeded before transport failure or cancellation.
-            # Retain the receipt but forbid automatic retries until reconciled by the caller.
-            entry.state = HistoryEntryState.NEEDS_RECONCILIATION
-            entry.last_result = HistoryResult(
-                HistoryResultStatus.NEEDS_RECONCILIATION, entry, error=error if isinstance(error, Exception) else None
-            )
-            self._signal.notify()
-            if not isinstance(error, Exception):
-                raise
-            return entry.last_result
-        else:
-            reversal.operation = inverse
-            source, destination = (self._redoable, self._undone) if redo else (self._undone, self._redoable)
-            self._remove_identity(source, entry)
-            destination.append(entry)
-            entry.state = HistoryEntryState.READY if redo else HistoryEntryState.UNDONE
-            result = HistoryResult(HistoryResultStatus.APPLIED, entry)
-        entry.last_result = result
-        self._signal.notify()
-        return result
-
-    async def undo(self, transaction_id: TransactionId | None = None) -> UndoResult:
-        """Serialize reversals, including asynchronous external operations."""
-        async with self._operation_lock:
-            return await self._undo(transaction_id)
-
-    async def _undo(self, transaction_id: TransactionId | None = None) -> UndoResult:
-        """Reverse the latest retained action, or the one with the supplied original action ID."""
-        entry = self._select(self._undone, transaction_id)
-        if entry is None:
-            return HistoryResult(HistoryResultStatus.EMPTY)
-        if entry.state is HistoryEntryState.NEEDS_RECONCILIATION and entry.last_result is not None:
-            return entry.last_result
-        match entry.reversal:
-            case OperationReversal() as reversal:
-                return await self._reverse_operation(entry, reversal, redo=False)
-            case StateReversal() as reversal:
-                return self._reverse_state(entry, reversal, redo=False)
-
-    def _reverse_state(
-        self,
-        entry: HistoryEntry,
-        reversal: StateReversal,
-        *,
-        redo: bool,
-    ) -> HistoryResult:
-        previous = entry.state
-        entry.state = HistoryEntryState.REAPPLYING if redo else HistoryEntryState.REVERSING
-        active = current_transaction()
-        cause = None if active is None else active.context
-        context = TransactionContext.create(
-            f"{'Redo' if redo else 'Undo'} {source_text(entry.label)}",
-            kind=TransactionPurpose.REDO if redo else TransactionPurpose.UNDO,
-            cause=None if cause is None else cause.causal_ref(),
-            root_transaction_id=None if cause is None else cause.root_transaction_id,
+            cause=None if active is None else active.context.causal_ref(),
+            root_transaction_id=None if active is None else active.context.root_transaction_id,
             relation=TransactionRelation("reapplies" if redo else "reverses", entry.original_transaction_id),
         )
 
         def committed(result: ReversalResult) -> None:
-            source, destination = (self._redoable, self._undone) if redo else (self._undone, self._redoable)
-            self._remove_identity(source, entry)
-            for other in (*source, *destination):
-                if isinstance(other.reversal, StateReversal):
-                    other.reversal.plan = result.rebase(other.reversal.plan)
-            transaction_id = result.commit.context.transaction_id
-            if not redo:
-                entry.undo_transaction_id = transaction_id
-            entry.state = HistoryEntryState.READY if redo else HistoryEntryState.UNDONE
-            entry.last_result = HistoryResult(HistoryResultStatus.APPLIED, entry, transaction_id)
-            previous_lease, entry.retention = entry.retention, None
-            try:
-                reversal.plan = result.inverse
-                entry.retention = reversal.plan.retain()
-                destination.append(entry)
-            finally:
-                if previous_lease is not None:
-                    previous_lease.release()
-                self._signal.notify()
+            # Follow restored versions and move the entry before subscribers see the new values.
+            for other in (*self._undoable, *self._redoable):
+                if other is not entry and isinstance(other.reversal, ReversalPlan):
+                    other.reversal = result.rebase(other.reversal)
+            self._applied(entry, result.inverse, redo=redo, transaction_id=context.transaction_id)
 
+        reversal = entry.reversal
+        previous = entry.state
+        entry.state = HistoryEntryState.REAPPLYING if redo else HistoryEntryState.REVERSING
         try:
-            reversal.plan.apply(transaction_context=context, after_commit=committed)
-        except ReactiveConflictError as error:
-            entry.state = HistoryEntryState.CONFLICTED
-            result = HistoryResult(HistoryResultStatus.CONFLICT, entry, context.transaction_id, error.detail, error)
-            entry.last_result = result
-            self._signal.notify()
-            return result
-        except FrameworkIntegrityError, FreshTransactionError:
-            # No inverse was admitted, so the entry is still whatever it was selected as.
+            if isinstance(reversal, ReversalPlan):
+                reversal.apply(transaction_context=context, after_commit=committed)
+            else:
+                with fresh_transaction(transaction_context=context):
+                    inverse = await reversal.reverse()
+                self._applied(entry, inverse, redo=redo, transaction_id=context.transaction_id)
+        except FreshTransactionError:
             entry.state = previous
             raise
-        except Exception as error:
-            entry.state = HistoryEntryState.FAILED
-            result = HistoryResult(HistoryResultStatus.FAILED, entry, context.transaction_id, error=error)
-            entry.last_result = result
+        except ReactiveConflictError as error:
+            entry.state = HistoryEntryState.CONFLICTED
+            entry.last_result = HistoryResult(
+                HistoryResultStatus.CONFLICT, entry, context.transaction_id, error.detail, error
+            )
             self._signal.notify()
-            return result
+        except BaseException as error:
+            if isinstance(reversal, ReversalPlan):
+                if isinstance(error, FrameworkIntegrityError) or not isinstance(error, Exception):
+                    entry.state = previous
+                    raise
+                entry.state = HistoryEntryState.FAILED
+                status = HistoryResultStatus.FAILED
+            else:
+                # The application may have committed even if the caller was cancelled.
+                entry.state = HistoryEntryState.NEEDS_RECONCILIATION
+                status = HistoryResultStatus.NEEDS_RECONCILIATION
+            entry.last_result = HistoryResult(
+                status, entry, context.transaction_id, error=error if isinstance(error, Exception) else None
+            )
+            self._signal.notify()
+            if not isinstance(error, Exception):
+                raise
+        finally:
+            # Invalidation and eviction may detach a receipt during an asynchronous reversal.
+            if entry not in self._undoable and entry not in self._redoable:
+                self._release_entry(entry)
         assert entry.last_result is not None
         return entry.last_result
 
-    async def redo(self) -> RedoResult:
-        """Serialize redo with other reversals on this stack."""
-        async with self._operation_lock:
-            return await self._redo()
-
-    async def _redo(self) -> RedoResult:
-        """Restore the latest undone action by reversing the changes made by its undo.
-
-        The redo plan uses versions captured during undo, so it checks changes made
-        since then rather than comparing against the original action's old versions.
-        """
-        entry = self._select(self._redoable, None)
-        if entry is not None and isinstance(entry.reversal, OperationReversal):
-            return await self._reverse_operation(entry, entry.reversal, redo=True)
-        if entry is None or not isinstance(entry.reversal, StateReversal):
-            return HistoryResult(HistoryResultStatus.EMPTY)
-        return self._reverse_state(entry, entry.reversal, redo=True)
+    def _applied(
+        self, entry: HistoryEntry, inverse: Reversal, *, redo: bool, transaction_id: TransactionId | None = None
+    ) -> None:
+        source, destination = (self._redoable, self._undoable) if redo else (self._undoable, self._redoable)
+        entry.state = HistoryEntryState.READY if redo else HistoryEntryState.UNDONE
+        entry.last_result = HistoryResult(HistoryResultStatus.APPLIED, entry, transaction_id)
+        if not redo:
+            entry.undo_transaction_id = transaction_id
+        if entry not in source:
+            return
+        source.remove(entry)
+        if entry.reversal is not inverse:
+            previous = entry.retention
+            entry.reversal = inverse
+            entry.retention = inverse.retain() if isinstance(inverse, RetainsHistory) else None
+            if previous is not None:
+                previous.release()
+        destination.append(entry)
+        self._signal.notify()
 
     def delete_conflicted(self, transaction_id: TransactionId | None = None) -> HistoryEntry | None:
         """Remove a matching conflicted entry without changing application state.
@@ -449,10 +379,10 @@ class History:
         With no action ID, inspect only the newest entry of each stack; this does not search
         past an unconflicted top entry.
         """
-        for stack in (self._undone, self._redoable):
+        for stack in (self._undoable, self._redoable):
             entry = self._select(stack, transaction_id)
             if entry is not None and entry.state is HistoryEntryState.CONFLICTED:
-                self._remove_identity(stack, entry)
+                stack.remove(entry)
                 self._release_entry(entry)
                 self._signal.notify()
                 return entry
@@ -460,11 +390,11 @@ class History:
 
     def clear(self) -> None:
         """Release retained inverse leases and forget both stacks without changing application state."""
-        if not (self._undone or self._redoable):
+        if not (self._undoable or self._redoable):
             return
-        for entry in (*self._undone, *self._redoable):
+        for entry in (*self._undoable, *self._redoable):
             self._release_entry(entry)
-        self._undone.clear()
+        self._undoable.clear()
         self._redoable.clear()
         self._signal.notify()
 
@@ -478,17 +408,13 @@ class History:
         transaction.after_commit(callback, key=self)
 
     def _push(self, entry: HistoryEntry) -> None:
-        match entry.reversal:
-            case OperationReversal(operation=operation):
-                if isinstance(operation, RetainsHistory):
-                    entry.retention = operation.retain()
-            case StateReversal(plan=plan):
-                entry.retention = plan.retain()
-        self._undone.append(entry)
-        evicted = self._undone[: max(0, len(self._undone) - self.limit)]
+        if isinstance(entry.reversal, RetainsHistory):
+            entry.retention = entry.reversal.retain()
+        self._undoable.append(entry)
+        evicted = self._undoable[: max(0, len(self._undoable) - self.limit)]
         for candidate in evicted:
             self._release_entry(candidate)
-        del self._undone[: len(evicted)]
+        del self._undoable[: len(evicted)]
         for candidate in self._redoable:
             self._release_entry(candidate)
         self._redoable.clear()
@@ -496,6 +422,8 @@ class History:
 
     @staticmethod
     def _release_entry(entry: HistoryEntry) -> None:
+        if entry.state in {HistoryEntryState.REVERSING, HistoryEntryState.REAPPLYING}:
+            return
         if entry.retention is not None:
             entry.retention.release()
             entry.retention = None
@@ -505,13 +433,6 @@ class History:
         if transaction_id is None:
             return stack[-1] if stack else None
         return next((entry for entry in reversed(stack) if entry.original_transaction_id == transaction_id), None)
-
-    @staticmethod
-    def _remove_identity(stack: list[HistoryEntry], entry: HistoryEntry) -> None:
-        for index, candidate in enumerate(stack):
-            if candidate is entry:
-                del stack[index]
-                return
 
 
 class HistoryField:
@@ -596,11 +517,9 @@ __all__ = [
     "HistoryResult",
     "HistoryResultStatus",
     "HistorySnapshot",
-    "OperationReversal",
     "RedoResult",
     "Reversal",
     "ReversibleOperation",
-    "StateReversal",
     "UndoResult",
     "history",
     "history_actions",
