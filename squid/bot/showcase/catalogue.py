@@ -1,11 +1,13 @@
 """Review catalogue components in Discord with disposable sample data."""
 
-from typing import override
+from typing import Any, override
 
 import squid_ui as sl
 import squid_ui.ext.discord as sd
 import squid_ui_widgets as sp
+from squid.bot.app import RedstoneSquid
 from squid.bot.catalogue.record_display import record_standings
+from squid.bot.routes import AppNode, AppRequest
 from squid.bot.submission.build_card import build_card
 from squid.bot.ui import tr
 from squid.core.builds.domain import BuildStatus
@@ -15,7 +17,7 @@ from squid.core.records.domain.models import BuildKind, RecordCriterion
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 
-class CataloguePreview(sd.Screen):
+class CataloguePreview(sd.Screen[None, Any, RedstoneSquid]):
     policy = sd.ResponseSpec(audience="personal", session=sd.SessionSpec("layout-catalogue"))
 
     def __init__(self) -> None:
@@ -51,18 +53,20 @@ class CataloguePreview(sd.Screen):
             component_restrictions=["Observerless"],
             version_spec="1.20+",
         )
-        self.tabs = sp.Tabs[ComponentsV2Target, sd.Request](
+        self.tabs = sp.Tabs[ComponentsV2Target, AppRequest](
             (
                 sp.Tab("published", tr(t"layout-catalogue-published = Published record"), published),
                 sp.Tab("search", tr(t"layout-catalogue-search = Search result"), search),
-                sp.Tab("build", tr(t"layout-catalogue-build = Build card"), build_card(build)),
+                sp.Tab[ComponentsV2Target, AppRequest](
+                    "build", tr(t"layout-catalogue-build = Build card"), build_card(build)
+                ),
             ),
             key="catalogue-preview",
         )
 
     @override
-    def render(self) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request], ...]:
+    def render(self) -> tuple[AppNode, ...]:
         return (self.tabs,)
 
-    async def _open_holder(self, build_id: int, event: sl.PressEvent) -> None:
+    async def _open_holder(self, build_id: int, event: sl.PressEvent[AppRequest]) -> None:
         await event.notice(tr(t"layout-catalogue-sample-holder = Sample holder #{build_id!s}"))
