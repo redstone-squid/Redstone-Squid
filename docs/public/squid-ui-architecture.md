@@ -41,6 +41,11 @@ page breaks together. A compact representation can free room for another
 region. A paginated region shows one page at a time, while continuation messages
 can all be visible together.
 
+When a V2 text stack overflows, the planner can combine independent
+presentation choices one subtree at a time. At each step it keeps the best
+choice for each character count, component count, and set of fidelity losses.
+The search report records the number of surviving layouts in `text_flow_widths`.
+
 Certification checks the chosen layout against target limits. A page family
 covers every reachable combination of region pages, so a page turn can select
 a certified view without searching again. For independent Discord V2 text
