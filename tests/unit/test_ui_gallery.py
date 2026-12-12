@@ -37,9 +37,11 @@ class _Sample(sd.Screen):
 
 async def test_recorder_captures_each_distinct_render_once(tmp_path: Path) -> None:
     recorder = GalleryRecorder(module_prefix=__name__)
+    recorder.current_test = "toggle alerts"
     uninstall = recorder.install()
     try:
         async with sd.testing.stage(_Sample()) as ui:
+            await ui.press("alerts")
             await ui.press("alerts")
     finally:
         uninstall()
@@ -53,6 +55,10 @@ async def test_recorder_captures_each_distinct_render_once(tmp_path: Path) -> No
 
     recorder.write(tmp_path)
 
+    workflow = (tmp_path / "workflows.html").read_text()
+    assert "toggle alerts" in workflow
+    assert workflow.count(f"renders/{first.stem}.html") == 2
+    assert workflow.index(pressed.stem) < workflow.rindex(first.stem)
     assert len(json.loads((tmp_path / "index.json").read_text())) == 2
     assert "Alerts: Off" in (tmp_path / "index.html").read_text()
     assert len(list((tmp_path / "renders").glob("*.html"))) == 2

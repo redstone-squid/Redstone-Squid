@@ -8,6 +8,7 @@ Enable it with ``just ui-gallery`` or ``pytest -p tests.support.ui_gallery --ui-
 output directory contains:
 
 - ``index.html``: every distinct render, grouped by screen, with the tests that produced it.
+- ``workflows.html``: message renders in observation order for each test.
 - ``index.json``: each render's screen, module, file name, and tests, for scripts and diffs.
 - ``renders/``: one standalone HTML page per render, plus a PNG when ``--ui-gallery-screenshots`` is
   given and Chrome or Chromium is installed.
@@ -63,6 +64,7 @@ class GalleryRecorder:
         self.module_prefix = module_prefix
         self.current_test = ""
         self.renders: dict[tuple[str, str], Render] = {}
+        self.workflows: dict[str, list[str]] = {}
         self._renderer = DiscordPreviewRenderer()
 
     def install(self) -> Callable[[], None]:
@@ -92,6 +94,12 @@ class GalleryRecorder:
             return
         digest = hashlib.sha256(scene.Codec.dumps(plan.scene).encode()).hexdigest()[:12]
         key = (component.__qualname__, digest)
+        name = component.__qualname__.replace("<locals>.", "")
+        stem = f"{name}-{digest}"
+        if self.current_test:
+            steps = self.workflows.setdefault(self.current_test, [])
+            if not steps or steps[-1] != stem:
+                steps.append(stem)
         if (existing := self.renders.get(key)) is not None:
             if self.current_test not in existing.tests:
                 existing.tests.append(self.current_test)
@@ -103,11 +111,10 @@ class GalleryRecorder:
             preview, error = self._renderer.draw(v2_plan.scene, plan=v2_plan), None
         except Exception as caught:
             preview, error = "", repr(caught)
-        name = component.__qualname__.replace("<locals>.", "")
         self.renders[key] = Render(
             screen=name,
             module=component.__module__,
-            stem=f"{name}-{digest}",
+            stem=stem,
             tests=[self.current_test],
             preview=preview,
             error=error,
@@ -137,6 +144,7 @@ class GalleryRecorder:
             encoding="utf-8",
         )
         (directory / "index.html").write_text(_index(groups), encoding="utf-8")
+        (directory / "workflows.html").write_text(_workflows(self.workflows), encoding="utf-8")
         if screenshots:
             _screenshot_all(renders_dir)
 
@@ -155,6 +163,27 @@ details summary{cursor:pointer;color:#949ba4;font-size:12px}
 """
 
 
+def _workflows(workflows: dict[str, list[str]]) -> str:
+    tests = []
+    for test, steps in workflows.items():
+        links = "".join(
+            f'<li><a href="renders/{escape(stem)}.html" target="preview">{escape(stem.rsplit("-", 1)[0])}</a></li>'
+            for stem in steps
+        )
+        tests.append(f"<details><summary>{escape(test)}</summary><ol>{links}</ol></details>")
+    return (
+        '<!doctype html><html><head><meta charset="utf-8"><title>Workflow gallery</title>'
+        f"<style>{_INDEX_CSS}"
+        "main{display:flex;flex-wrap:wrap;gap:24px}nav{flex:1 1 320px;min-width:0;overflow-wrap:anywhere}"
+        "iframe{flex:1 1 560px;height:85vh;position:sticky;top:12px;border:0;background:#313338}"
+        "</style></head><body><h1>Workflow gallery</h1>"
+        '<a href="index.html">Browse by screen</a>'
+        "<p>Choose a test, then a render to preview. Steps follow message redraws observed by the test. "
+        "Modal forms and clicks are omitted.</p>"
+        f'<main><nav>{"".join(tests)}</nav><iframe name="preview" title="Selected message"></iframe></main></body></html>'
+    )
+
+
 def _index(groups: list[tuple[str, list[Render]]]) -> str:
     rows = "".join(
         f'<tr><td><a href="#{escape(name)}">{escape(renders[0].screen)}</a></td><td>{escape(renders[0].module)}</td>'
@@ -165,7 +194,7 @@ def _index(groups: list[tuple[str, list[Render]]]) -> str:
     return (
         f'<!doctype html><html><head><meta charset="utf-8"><title>UI gallery</title>'
         f"<style>{PREVIEW_CSS}{_INDEX_CSS}</style></head><body><h1>UI gallery</h1>"
-        "<p>Every distinct Components V2 render produced by the selected tests.</p>"
+        '<p><a href="workflows.html">Follow a test in render order</a></p>'
         "<table><tr><th>Screen</th><th>Module</th><th>Renders</th></tr>"
         f"{rows}</table>{sections}</body></html>"
     )

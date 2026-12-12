@@ -4,7 +4,9 @@ Start with the task the reader opened the message to do. For example, someone fi
 draft needs to see which required answer is missing and how to edit it. Sketch the message
 top to bottom, then compare the sketch with the rendered state in `ui-gallery/index.html`.
 Run `just ui-gallery tests/unit/bot/submission/test_build_edit.py` for the build editor, or
-substitute the test file for your screen.
+substitute the test file for your screen. In the gallery, choose **Follow a test in render order**
+to trace an interaction across messages. Check which person sees each instruction, what they can
+press, and where the result appears. For clicks and modal fields, read the corresponding test.
 
 ## Catalogue names
 
