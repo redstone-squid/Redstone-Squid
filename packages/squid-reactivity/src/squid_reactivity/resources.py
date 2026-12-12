@@ -290,7 +290,8 @@ class Resource[ValueT](AsyncBinding[ResourceStatus[ValueT]], _ReactiveSource, Su
         """
         staged = enlist(self, lambda: _Replacement(self))
         if staged is None:
-            self._replace_now(value)
+            self._replace_now(value, baseline=self._inputs.rebased())
+            self._notify()
             return
         staged.value = value
 
@@ -343,16 +344,14 @@ class Resource[ValueT](AsyncBinding[ResourceStatus[ValueT]], _ReactiveSource, Su
         if notify:
             self._notify()
 
-    def _replace_now(self, value: ValueT, *, baseline: Dependencies | None = None) -> None:
-        if baseline is None:
-            baseline = self._inputs.rebased()
+    def _replace_now(self, value: ValueT, *, baseline: Dependencies) -> None:
+        """Install the replacement. The caller notifies once all writes are visible."""
         self._new_generation()
         self._status = Ready(value)
         self._moved()
         # Re-baselined rather than dropped: an authoritative value is current for the inputs
         # as they stand now, and a later change to one of them should still reload.
         self._inputs = baseline
-        self._notify()
 
     def _moved(self) -> None:
         """Advance the resource version and the epoch used by computed caches."""
@@ -650,7 +649,8 @@ class _Replacement(TransactionParticipant[Dependencies | None]):
 
     @override
     def finalize(self, prepared: Dependencies | None) -> None:
-        """Do nothing: applying the replacement already sent its notifications."""
+        if prepared is not None:
+            self._resource._notify()
 
     @override
     def abort(self, prepared: Dependencies | None, cause: BaseException) -> None:
