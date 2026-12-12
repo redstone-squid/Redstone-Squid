@@ -143,20 +143,28 @@ class Release:
         while time.monotonic() < deadline:
             status = docker("inspect", "--format", "{{.State.Status}} {{.State.Health.Status}}", api, web)
             if status.splitlines() == ["running healthy"] * 2:
-                docker(
-                    "exec",
-                    web,
-                    "bun",
-                    "-e",
-                    """
-                    for (const url of [process.env.API_INTERNAL_URL + "/readyz", "http://127.0.0.1:4321/"]) {
-                        const response = await fetch(url, {signal: AbortSignal.timeout(20000), redirect: "manual"});
-                        if (response.status !== 200) throw new Error(url + " returned " + response.status);
-                        await response.arrayBuffer();
-                    }
-                    """,
-                )
-                return
+                # Cold catalogue queries can exceed the website's API timeout.
+                for attempt in range(3):
+                    try:
+                        docker(
+                            "exec",
+                            web,
+                            "bun",
+                            "-e",
+                            """
+                            for (const url of [process.env.API_INTERNAL_URL + "/readyz", "http://127.0.0.1:4321/"]) {
+                                const response = await fetch(url, {signal: AbortSignal.timeout(20000), redirect: "manual"});
+                                if (response.status !== 200) throw new Error(url + " returned " + response.status);
+                                await response.arrayBuffer();
+                            }
+                            """,
+                        )
+                    except subprocess.CalledProcessError:
+                        if attempt == 2:
+                            raise
+                        time.sleep(2)
+                    else:
+                        return
             if "exited" in status or "unhealthy" in status:
                 break
             time.sleep(2)
@@ -369,7 +377,10 @@ def operate(command: str, service: str | None) -> None:
         target = deployment.previous
     else:
         target = Release.published(deployment.current, port)
-        if target.images == deployment.current.images or target.images == deployment.blocked:
+        if command == "retry" and target.images != deployment.blocked:
+            msg = "The production channel no longer matches a held release"
+            raise RuntimeError(msg)
+        if target.images == deployment.current.images or (command == "deploy" and target.images == deployment.blocked):
             print("Keeping", deployment.current.revision)
             return
     docker("exec", gateway(), "test", "-f", "/etc/caddy/squid/active.caddy")
@@ -379,7 +390,7 @@ def operate(command: str, service: str | None) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-    for command in ("deploy", "rollback", "status"):
+    for command in ("deploy", "retry", "rollback", "status"):
         commands.add_parser(command)
     commands.add_parser("logs").add_argument("service", choices=("api", "web", "bot", "worker"))
     args = parser.parse_args()

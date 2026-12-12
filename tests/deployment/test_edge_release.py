@@ -36,8 +36,9 @@ with open("log", "a") as log:
     print(*args, file=log)
 if sys.argv[0].endswith("curl"):
     print("200", "stale" if failure == "public" else routes.split("X-Squid-Slot ")[1].split()[0])
-elif args[0] == "exec" and "http://127.0.0.1:4321/" in args[-1] and failure == "homepage":
-    sys.exit(1)
+elif args[0] == "exec" and "http://127.0.0.1:4321/" in args[-1]:
+    if failure == "homepage" or (failure == "cold" and Path("log").read_text().count("127.0.0.1:4321/") == 1):
+        sys.exit(1)
 elif args[:2] == ["image", "inspect"]:
     version = os.environ["VERSION"]
     labels = {"org.opencontainers.image.revision": version * 40}
@@ -83,9 +84,8 @@ elif args[0] == "inspect":
     return Path(".deploy/edge.json")
 
 
-def poll(version: str, *, failure: str = "", rollback: bool = False) -> str:
+def poll(version: str, *, failure: str = "", command: str = "deploy") -> str:
     Path("log").write_text("")
-    command = "rollback" if rollback else "deploy"
     result = subprocess.run(
         ["python3", str(PROJECT_ROOT / "deploy/release.py"), command],
         env={**os.environ, "VERSION": version, "FAIL": failure},
@@ -93,7 +93,7 @@ def poll(version: str, *, failure: str = "", rollback: bool = False) -> str:
         text=True,
         timeout=30,
     )
-    assert bool(result.returncode) == bool(failure), result.stderr
+    assert bool(result.returncode) == bool(failure and failure != "cold"), result.stderr
     return Path("log").read_text()
 
 
@@ -108,7 +108,7 @@ def test_release_switches_both_routes_and_rollback_survives_polling(host: Path) 
     assert "migrate" not in poll("a")
     assert "rm -f custom-api custom-web" in poll("b")
     assert json.loads(host.read_text())["current"]["slot"].startswith("green-")
-    log = poll("b", rollback=True)
+    log = poll("b", command="rollback")
     assert "pull ghcr.io" not in log
     assert "migrate" not in log
     assert f"start redstone-api-{blue}" in log
@@ -135,6 +135,16 @@ def test_failed_rollout_preserves_serving_release(host: Path, failure: str) -> N
     if failure != "migration":
         assert "rm -f redstone-api-green" in log
     assert ("migrate" in poll("b")) == (failure in {"migration", "health", "homepage"})
+
+
+def test_retry_warms_the_held_release_before_routing(host: Path) -> None:
+    poll("a")
+    poll("b", failure="public")
+    assert "migrate" not in poll("b")
+    log = poll("b", failure="cold", command="retry")
+    assert log.count("127.0.0.1:4321/") == 2
+    assert log.rindex("127.0.0.1:4321/") < log.index("caddy reload")
+    assert json.loads(host.read_text())["blocked"] is None
 
 
 def test_interrupted_switch_recovers_before_registry_access(host: Path) -> None:
@@ -164,7 +174,7 @@ def test_cleanup_preserves_shared_images_and_rollback(host: Path) -> None:
 def test_status_and_logs_follow_the_active_pair_without_pulling(host: Path) -> None:
     poll("a")
     poll("b")
-    poll("b", rollback=True)
+    poll("b", command="rollback")
     state = json.loads(host.read_text())
     program = [sys.executable, str(PROJECT_ROOT / "deploy/release.py")]
     Path("log").write_text("")
@@ -187,4 +197,4 @@ def test_busy_gateway_skips_poll_and_refuses_rollback(host: Path) -> None:
     with host.with_name("pull.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         assert not poll("a")
-        assert not poll("a", failure="busy", rollback=True)
+        assert not poll("a", failure="busy", command="rollback")

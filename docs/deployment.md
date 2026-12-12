@@ -21,7 +21,7 @@ The user timer checks every five minutes. Update the VPS checkout separately
 when deployment code, Compose files or host mounts change.
 
 The deployer migrates the shared database, starts a second API and website,
-and checks their health and connectivity. Caddy switches both routes together.
+and checks API readiness and homepage rendering. Caddy switches both routes together.
 Public `/readyz` and `/` must return 200 from the new pair before the bot and
 worker restart. The bot reconnects. After 30 seconds the old pair stops.
 Keep enough memory and database connections for both pairs during cutover.
@@ -32,7 +32,8 @@ Keep enough memory and database connections for both pairs during cutover.
   applied. Both revisions must support the migrated schema.
 - **Failed deploy** — Check the journal. Staging failures retry on the next
   poll. A failed cutover restores the serving release. The poller skips the
-  reverted images until a different set is published.
+  reverted images until a different set is published. After fixing a transient failure,
+  run `python3 deploy/release.py retry` to retry only the held images.
 - **Interrupted deploy** — Run `just deploy`. Recovery runs under the same
   lock before contacting GHCR. Check the public catalogue and `/readyz`.
 
