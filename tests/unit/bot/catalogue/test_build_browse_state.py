@@ -14,6 +14,7 @@ import squid_ui as sl
 import squid_ui.ext.discord as sd
 from squid.bot.actors import discord_interaction_scope, invocation_context
 from squid.bot.catalogue.browse import BuildBrowseScreen, _BuildDetail, _open_credit
+from squid.bot.catalogue.build_feedback import BuildReportScreen
 from squid.bot.catalogue.records import RecordsScreen
 from squid.bot.catalogue.search.clauses import CatalogueQuery
 from squid.bot.catalogue.search.results import SearchFocus
@@ -286,6 +287,17 @@ async def test_search_opens_full_build_and_preserves_results(records: bool) -> N
 
         assert "Build #7" in ui.texts()
         ui.control("schematic-tools")
+        report = ui.query('Button[label="Report"]').all()[0].node
+        assert isinstance(report, discord.ui.Button)
+        assert report.custom_id is not None
+        match = BuildReportScreen.open.router.resolve(report.custom_id.removeprefix("ui:"))
+        assert match.endpoint is BuildReportScreen.open
+        opened = await BuildReportScreen.open.function(
+            BuildReportScreen, Mock(spec=sd.Request, client=screen._client), **match.arguments
+        )
+        async with stage(opened) as feedback:
+            await feedback.press_for_form("incorrect-data")
+        assert ui.query('Button[custom_id="ui:/builds/7/versions"]').exists()
         assert not any(key.endswith("open-build") for key in ui.root.snapshot().handler_keys)
         ui.assert_within_limits()
 
@@ -372,12 +384,9 @@ async def test_sort_keeps_the_focused_record_and_its_open_holder(monkeypatch: py
 
 
 @pytest.mark.parametrize(("submitter_account_id", "editable"), [(1, True), (2, False)])
-def test_only_the_submitter_or_an_editor_gets_edit(submitter_account_id: int, editable: bool) -> None:
-    screen = _screen(submitter_account_id=submitter_account_id)
-
-    actions = screen._build_actions(Door(id=7, submitter_account_id=submitter_account_id))
-
-    assert [action.key for action in actions] == (["edit"] if editable else [])
+async def test_only_the_submitter_or_an_editor_gets_edit(submitter_account_id: int, editable: bool) -> None:
+    async with stage(_screen(submitter_account_id=submitter_account_id)) as ui:
+        assert ui.query('Button[custom_id="ui:/builds/7/edit"]').exists() is editable
 
 
 @pytest.mark.parametrize("action", ["approve", "reject"])

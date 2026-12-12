@@ -175,7 +175,6 @@ class _BuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
     Given only an ID, the build loads on first render; a `Build` is shown immediately.
 
     Grants choose which review actions appear, and those actions recheck their node.
-    Edit belongs to the catalogue's navigation row instead.
     """
 
     _decision: sp.ComponentDriver[sp.DecisionState, ComponentsV2Target, sd.Request[Any, RedstoneSquid]] | None = (
@@ -277,7 +276,34 @@ class _BuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
     def _detail_actions(
         self, build: Build, *, has_schematic: bool
     ) -> sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]] | None:
-        actions: list[sl.semantic.Action | sl.semantic.Link] = []
+        actions: list[sl.semantic.Action | sl.semantic.RoutedAction | sl.semantic.Link] = []
+        assert build.id is not None
+        if (
+            build.edit_access(self._actor_account_id, may_edit_any=BUILD_SUBMISSION_EDIT in self.grants)
+            is not EditAccess.NONE
+        ):
+            actions.append(
+                sl.routed_action(
+                    tr(t"bot-submission-build-browse-edit = Edit"),
+                    build_controls.edit_build.custom_id(build_id=build.id),
+                    key="edit",
+                )
+            )
+        if build.submission_status is BuildStatus.APPROVED:
+            actions.append(
+                sl.routed_action(
+                    tr(t"build-post-versions = Versions"),
+                    BuildVersionsScreen.open.custom_id(build_id=build.id),
+                    key="versions",
+                )
+            )
+            actions.append(
+                sl.routed_action(
+                    tr(t"build-post-report = Report"),
+                    BuildReportScreen.open.custom_id(build_id=build.id),
+                    key="report",
+                )
+            )
         if self._client.notification_site_url and build.submission_status is BuildStatus.APPROVED:
             actions.append(
                 sl.link(
@@ -480,7 +506,6 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
             # domain type stays optional only for a build that has not been submitted yet.
             summary=_build_summary,
             detail=self._detail,
-            entry_actions=self._build_actions,
             refresh_on_back=True,
             fetch_size=CATALOGUE_PAGE_SIZE,
             show_fetch_size=True,
@@ -872,41 +897,6 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
             refresh_posts=self._refresh_posts,
         )
 
-    def _build_actions(self, build: Build | ListedBuild) -> tuple[sl.semantic.RoutedAction, ...]:
-        """Edit, for anyone who may edit some of the build; the editor decides how much.
-
-        Published builds also offer Versions and Report to everyone.
-        """
-        assert build.id is not None
-        actions: list[sl.semantic.RoutedAction] = []
-        if (
-            build.edit_access(self._actor_account_id, may_edit_any=BUILD_SUBMISSION_EDIT in self.grants)
-            is not EditAccess.NONE
-        ):
-            actions.append(
-                sl.routed_action(
-                    tr(t"bot-submission-build-browse-edit = Edit"),
-                    build_controls.edit_build.custom_id(build_id=build.id),
-                    key="edit",
-                )
-            )
-        if build.submission_status is BuildStatus.APPROVED:
-            actions.append(
-                sl.routed_action(
-                    tr(t"build-post-versions = Versions"),
-                    BuildVersionsScreen.open.custom_id(build_id=build.id),
-                    key="versions",
-                )
-            )
-            actions.append(
-                sl.routed_action(
-                    tr(t"build-post-report = Report"),
-                    BuildReportScreen.open.custom_id(build_id=build.id),
-                    key="report",
-                )
-            )
-        return tuple(actions)
-
     async def _visible_build(self, build_id: int) -> Build | None:
         build = await self._client.current_application().build_queries.get(build_id)
         if build is None or (
@@ -933,7 +923,6 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
             key="linked-build",
             label=_build_label,
             detail=self._detail,
-            entry_actions=self._build_actions,
             chronology=sl.sources.Chronology.NEWEST_FIRST,
             # The browser's own list would hold only the opened build; Back returns to the
             # catalogue, search results, or record that the build was opened from.
