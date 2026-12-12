@@ -37,6 +37,7 @@ LICENSE
 README.md
 
 docs/
+deploy/
 scripts/
 tests/
 logs/

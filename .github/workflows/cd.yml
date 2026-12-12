@@ -112,11 +112,6 @@ jobs:
           WORKER_IMAGE: ${{ steps.references.outputs.worker_image }}
           IMAGE_REPOSITORY: ${{ github.repository }}
         run: |
-          mkdir "$RUNNER_TEMP/release"
-          cd "$RUNNER_TEMP/release"
-          printf '%s\n%s\n' "$APP_IMAGE" "$WORKER_IMAGE" > release
-          printf '%s\n' "$WEB_IMAGE" > web
-          printf 'FROM scratch\nCOPY web /web\nCOPY release /release\nCMD ["/release"]\n' > Dockerfile
-          docker buildx build --push --tag "$REGISTRY/${IMAGE_REPOSITORY,,}/release:production" \
+          echo 'FROM scratch' | docker buildx build --push --tag "$REGISTRY/${IMAGE_REPOSITORY,,}/release:production" \
             --label "org.opencontainers.image.revision=$GITHUB_SHA" \
-            --label "squid.app=$APP_IMAGE" --label "squid.worker=$WORKER_IMAGE" --label "squid.web=$WEB_IMAGE" .
+            --label "squid.app=$APP_IMAGE" --label "squid.worker=$WORKER_IMAGE" --label "squid.web=$WEB_IMAGE" -

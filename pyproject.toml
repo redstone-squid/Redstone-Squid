@@ -287,6 +287,7 @@ include = [
     "squid",
     "tests",
     "scripts",
+    "deploy",
     "packages/*/tests/**/*.py",
     ".venv/**/site-packages/squid_*",
 ]
@@ -326,7 +327,7 @@ enableExperimentalFeatures = true  # For `TypeForm` support
 enableBasedFeatures = true
 
 [tool.pyrefly]
-project-includes = ["squid/**/*.py", "tests/**/*.py", "packages/**/*.py", "app.py"]
+project-includes = ["deploy/**/*.py", "squid/**/*.py", "tests/**/*.py", "packages/**/*.py", "app.py"]
 project-excludes = ["squid/core/persistence/migrations/**/*.py", "scripts/migrations/**/*.py"]
 python-version = "3.15"
 # List every workspace src directory so Pyrefly checks editable packages as first-party code.

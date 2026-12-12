@@ -13,9 +13,25 @@ python := python_dir + if os_family() == "windows" { "/python.exe" } else { "/py
 default:
   just --list
 
+# Check GHCR and deploy the latest tested release.
+[unix]
+deploy:
+    python3 deploy/release.py deploy
+
+# Restore the previous release without contacting GHCR.
 [unix]
 rollback:
-    bash scripts/pull-release.sh --rollback
+    python3 deploy/release.py rollback
+
+# Show active containers, health and recent deployments.
+[unix]
+status:
+    python3 deploy/release.py status
+
+# Follow the active api, web, bot or worker.
+[unix]
+logs service:
+    python3 deploy/release.py logs {{quote(service)}}
 
 run: stop
     #!{{shebang}}

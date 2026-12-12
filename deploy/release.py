@@ -1,24 +1,45 @@
-"""Roll out the shared gateway stack under pull-release.sh's deployment lock."""
+"""Operate the production Compose stack from the checkout root on Linux."""
 
+import argparse
+import fcntl
 import json
 import os
 import re
 import secrets
 import subprocess
-import sys
 import time
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Self
 
-STATE = Path(os.environ.get("SQUID_DEPLOYMENT_STATE_DIRECTORY", ".deploy"))
+STATE = Path(".deploy")
+REPOSITORY = "ghcr.io/redstone-squid/redstone-squid"
+CHANNEL = f"{REPOSITORY}/release:production"
 HISTORY = STATE / "edge.json"
 ROUTES = STATE / "gateway" / "active.caddy"
-CADDY = "vps-gateway-caddy-1"
 
 
-def docker(*args: str) -> str:
-    return subprocess.run(["docker", *args], check=True, stdout=subprocess.PIPE, text=True).stdout.strip()
+def docker(*args: str, **environment: str) -> str:
+    return subprocess.run(
+        ["docker", *args], env={**os.environ, **environment}, check=True, stdout=subprocess.PIPE, text=True
+    ).stdout.strip()
+
+
+def gateway() -> str:
+    containers = docker("ps", "--filter", "label=redstone.gateway", "--format", "{{.ID}}").splitlines()
+    if len(containers) != 1:
+        msg = "Expected one running Caddy container with the redstone.gateway label"
+        raise RuntimeError(msg)
+    return containers[0]
+
+
+def compose_container(service: str) -> str:
+    container = docker("compose", "ps", "-q", service)
+    if not container or "\n" in container:
+        msg = f"Expected one running {service} container"
+        raise RuntimeError(msg)
+    return container
 
 
 def replace(path: Path, content: str) -> None:
@@ -34,12 +55,42 @@ class Release:
     worker: str
     web: str
     port: int
+    revision: str
+    api_container: str
+    web_container: str
 
     @property
     def containers(self) -> tuple[str, str]:
-        if self.slot == "legacy":
-            return "redstone-squid-api", "redstone-squid-web-1"
-        return f"redstone-api-{self.slot}", f"redstone-web-{self.slot}"
+        return self.api_container, self.web_container
+
+    @classmethod
+    def published(cls, current: Self, port: int) -> Self:
+        docker("pull", CHANNEL)
+        labels = json.loads(docker("image", "inspect", "--format", "{{json .Config.Labels}}", CHANNEL))
+        revision = labels["org.opencontainers.image.revision"]
+        if not re.fullmatch("[a-f0-9]{40}", revision):
+            msg = "Invalid revision in production release"
+            raise ValueError(msg)
+        images = {}
+        for service in ("app", "worker", "web"):
+            image = labels[f"squid.{service}"]
+            repository, _, digest = image.partition("@")
+            if repository != f"{REPOSITORY}/{service}" or not re.fullmatch("sha256:[a-f0-9]{64}", digest):
+                msg = f"Invalid {service} image in production release"
+                raise ValueError(msg)
+            images[service] = image
+        color = "green" if current.slot.startswith("blue-") else "blue"
+        slot = f"{color}-{secrets.token_hex(4)}"
+        return cls(
+            slot,
+            images["app"],
+            images["worker"],
+            images["web"],
+            port,
+            revision,
+            f"redstone-api-{slot}",
+            f"redstone-web-{slot}",
+        )
 
     @property
     def images(self) -> list[str]:
@@ -50,8 +101,7 @@ class Release:
 
     def singletons(self, *, restore: bool) -> None:
         self.configure()
-        if restore:
-            os.environ["SQUID_STRICT_UNKNOWN_KEYS"] = "false"
+        overrides = {"SQUID_STRICT_UNKNOWN_KEYS": "false"} if restore else {}
         docker(
             "compose",
             "up",
@@ -65,6 +115,7 @@ class Release:
             "180",
             "bot",
             "worker",
+            **overrides,
         )
 
     def stage(self) -> None:
@@ -119,7 +170,7 @@ reverse_proxy {web}:4321 {{
 }}
 """,
         )
-        docker("exec", CADDY, "caddy", "reload", "--config", "/etc/caddy/Caddyfile")
+        docker("exec", gateway(), "caddy", "reload", "--config", "/etc/caddy/Caddyfile")
 
     def verify(self, site: str) -> None:
         # A stale proxy or cache can return 200 from the old pair.
@@ -153,6 +204,11 @@ class Deployment:
     retired: Release | None = None
     blocked: list[str] | None = None
     phase: str = "idle"
+    events: list[str] = field(default_factory=list)
+
+    def record(self, action: str, release: Release) -> None:
+        now = datetime.now(UTC).isoformat(timespec="seconds")
+        self.events = [*self.events[-19:], f"{now} {action} {release.slot} {release.revision}"]
 
     @classmethod
     def load(cls, port: int) -> Self:
@@ -162,19 +218,56 @@ class Deployment:
                 if data[key]:
                     data[key] = Release(**data[key])
             return cls(**data)
-        # Preserve the locally built images across the first singleton replacement.
-        for service in ("bot", "worker"):
-            image = docker("inspect", "--format", "{{.Image}}", f"redstone-squid-{service}")
-            docker("tag", image, f"redstone-legacy-{service}:rollback")
+        # One-time adoption keeps the running HTTP pair available for rollback.
+        api, web = (
+            docker("inspect", "--format", "{{.Name}}", compose_container(service)).lstrip("/")
+            for service in ("api", "web")
+        )
         return cls(
             Release(
-                "legacy",
-                "redstone-legacy-bot:rollback",
-                "redstone-legacy-worker:rollback",
-                "redstone-squid-web:local",
+                "initial",
+                "squid-bootstrap-bot:rollback",
+                "squid-bootstrap-worker:rollback",
+                "local",
                 port,
+                "local",
+                api,
+                web,
             )
         )
+
+    def show(self, service: str | None) -> None:
+        containers = {"api": self.current.api_container, "web": self.current.web_container}
+        if service:
+            container = containers.get(service) or compose_container(service)
+            os.execlp("docker", "docker", "logs", "--tail", "100", "--follow", container)
+        print(f"Serving {self.current.slot} {self.current.revision} ({self.phase})")
+        if self.previous:
+            print(f"Rollback {self.previous.slot} {self.previous.revision}")
+        if self.blocked:
+            print("Holding a reverted release until the production channel changes")
+        for event in reversed(self.events):
+            print(event)
+        for name in ("api", "web", "bot", "worker"):
+            container = containers.get(name) or docker("compose", "ps", "-q", name)
+            health = (
+                docker("inspect", "--format", "{{.State.Status}} {{.State.Health.Status}}", container)
+                if container
+                else "missing"
+            )
+            print(name, health)
+
+    def discard(self, release: Release) -> None:
+        existing = docker("ps", "-a", "--format", "{{.Names}}").splitlines()
+        if created := [name for name in release.containers if name in existing]:
+            docker("rm", "-f", *created)
+        keep = set(self.current.images)
+        if self.previous:
+            keep.update(self.previous.images)
+        for image in release.images:
+            if image not in keep and image != "local":
+                # Never prune shared Docker storage or force removal of a referenced image.
+                subprocess.run(["docker", "image", "rm", image], check=False)
 
     def save(self) -> None:
         replace(HISTORY, json.dumps(asdict(self), indent=2) + "\n")
@@ -192,10 +285,8 @@ class Deployment:
             if self.pending == self.previous:
                 docker("stop", *self.pending.containers)
             else:
-                # Pull, migration or either container start may have failed.
-                existing = docker("ps", "-a", "--format", "{{.Names}}").splitlines()
-                if created := [name for name in self.pending.containers if name in existing]:
-                    docker("rm", "-f", *created)
+                self.discard(self.pending)
+            self.record("reverted", self.pending)
             self.pending = None
             self.phase = "idle"
             self.save()
@@ -205,7 +296,7 @@ class Deployment:
             self.phase = "idle"
             self.save()
         if self.retired:
-            docker("rm", "-f", *self.retired.containers)
+            self.discard(self.retired)
             self.retired = None
             self.save()
 
@@ -236,6 +327,7 @@ class Deployment:
         self.previous = old
         self.current = target
         self.pending = None
+        self.record("rollback" if rollback else "deployed", target)
         self.phase = "draining"
         self.blocked = old.images if rollback else None
         self.save()
@@ -243,42 +335,62 @@ class Deployment:
         self.recover()
 
 
-def main(args: list[str]) -> None:
+def operate(command: str, service: str | None) -> None:
     settings = dict(
         line.split("=", 1) for line in docker("compose", "config", "--environment").splitlines() if "=" in line
     )
-    files = settings["COMPOSE_FILE"]
+    port = int(settings.get("SQUID_API_PORT", "8000"))
+    deployment = Deployment.load(port)
+    if command in ("logs", "status"):
+        deployment.show(service)
+        return
+    files = settings.get("COMPOSE_FILE", "")
     separator = settings.get("COMPOSE_PATH_SEPARATOR", ":")
     if "deploy/compose.edge.yml" not in files.split(separator) or not ROUTES.exists():
         msg = "Install the edge overlay and gateway mount before enabling deployments"
         raise RuntimeError(msg)
+    if not HISTORY.exists() and command == "deploy":
+        for name, image in (("bot", deployment.current.app), ("worker", deployment.current.worker)):
+            source = docker("inspect", "--format", "{{.Image}}", compose_container(name))
+            docker("tag", source, image)
     os.environ["COMPOSE_FILE"] = files + separator + "deploy/compose.production.yml"
     site = settings["SITE_URL"].rstrip("/")
-    port = int(settings.get("SQUID_API_PORT", "8000"))
-    if args not in (["--rollback"], ["--recover"]) and (
-        len(args) != 3 or not all(re.fullmatch(r"[a-z0-9._/-]+@sha256:[a-f0-9]{64}", image) for image in args)
-    ):
-        msg = "Expected three immutable GHCR images"
-        raise ValueError(msg)
-    deployment = Deployment.load(port)
-    if args == ["--recover"]:
+    if deployment.phase != "idle" or deployment.retired:
+        # A previous invocation was interrupted. Finish its recovery before
+        # fetching or applying another release.
         deployment.recover()
-        return
-    if args == ["--rollback"]:
-        deployment.recover()
+    if command == "rollback":
         if not deployment.previous:
             msg = "No previous release"
             raise RuntimeError(msg)
-        deployment.deploy(deployment.previous, site, rollback=True)
+        target = deployment.previous
+    else:
+        target = Release.published(deployment.current, port)
+        if target.images == deployment.current.images or target.images == deployment.blocked:
+            print("Keeping", deployment.current.revision)
+            return
+    docker("exec", gateway(), "test", "-f", "/etc/caddy/squid/active.caddy")
+    deployment.deploy(target, site, rollback=command == "rollback")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+    for command in ("deploy", "rollback", "status"):
+        commands.add_parser(command)
+    commands.add_parser("logs").add_argument("service", choices=("api", "web", "bot", "worker"))
+    args = parser.parse_args()
+    if args.command in ("status", "logs"):
+        operate(args.command, getattr(args, "service", None))
         return
-    current = deployment.current
-    if args == current.images or args == deployment.blocked:
-        return
-    docker("exec", CADDY, "test", "-f", "/etc/caddy/squid/active.caddy")
-    color = "green" if current.slot.startswith("blue-") else "blue"
-    target = Release(f"{color}-{secrets.token_hex(4)}", args[0], args[1], args[2], port)
-    deployment.deploy(target, site, rollback=False)
+    STATE.mkdir(exist_ok=True)
+    with (STATE / "pull.lock").open("a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            parser.exit(1, "Deployment in progress\n")
+        operate(args.command, None)
 
 
 if __name__ == "__main__":
-    main(sys.argv[1:])
+    main()

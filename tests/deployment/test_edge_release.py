@@ -2,7 +2,6 @@
 
 import json
 import os
-import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -15,11 +14,7 @@ from squid import PROJECT_ROOT
 @pytest.fixture
 def host(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.chdir(tmp_path)
-    monkeypatch.delenv("SQUID_DEPLOYMENT_STATE_DIRECTORY", raising=False)
     monkeypatch.setenv("PATH", f"{tmp_path}:{os.environ['PATH']}")
-    Path("scripts").mkdir()
-    for name in ("edge_release.py", "pull-release.sh"):
-        shutil.copy(PROJECT_ROOT / "scripts" / name, "scripts")
     Path(".deploy/gateway").mkdir(parents=True)
     Path(".deploy/gateway/active.caddy").write_text("legacy")
     # Keep the real cutover and recovery paths, skipping only the drain delay.
@@ -31,7 +26,7 @@ def host(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     Path("docker").write_text(
         f"#!{sys.executable}\n"
         + r"""
-import os, sys
+import json, os, sys
 from pathlib import Path
 args = sys.argv[1:]
 failure = os.environ.get("FAIL")
@@ -40,12 +35,19 @@ with open("log", "a") as log:
     print(*args, file=log)
 if sys.argv[0].endswith("curl"):
     print("200", "stale" if failure == "public" else routes.split("X-Squid-Slot ")[1].split()[0])
-elif args[0] == "create":
-    print("manifest")
-elif args[0] == "cp":
-    web = args[1].endswith("/web")
-    images = ["web"] if web else ["app", "worker"]
-    Path(args[2]).write_text("".join(f"ghcr.io/test/{i}@sha256:{os.environ['VERSION'] * 64}\n" for i in images))
+elif args[:2] == ["image", "inspect"]:
+    version = os.environ["VERSION"]
+    labels = {"org.opencontainers.image.revision": version * 40}
+    for service in ("app", "worker", "web"):
+        digest = "a" if service == "web" and version == "b" else version
+        labels["squid." + service] = f"ghcr.io/redstone-squid/redstone-squid/{service}@sha256:{digest * 64}"
+    if failure == "unpinned":
+        labels["squid.app"] = "app:latest"
+    print(json.dumps(labels))
+elif args[:2] == ["compose", "ps"]:
+    print("custom-" + args[-1])
+elif args[:2] == ["ps", "--filter"]:
+    print("proxy")
 elif args[:2] == ["compose", "config"]:
     print("COMPOSE_FILE=compose.yml:host.yml:deploy/compose.edge.yml\nSITE_URL=https://test.local\nSQUID_API_PORT=8080")
 elif args[0] == "compose":
@@ -60,10 +62,14 @@ elif args[0] == "compose":
     if "--name" in args:
         with open("containers", "a") as file:
             print(args[args.index("--name") + 1], file=file)
-elif args[0] == "ps" and Path("containers").exists():
-    print(Path("containers").read_text())
+elif args[0] == "ps":
+    print("custom-api\ncustom-web")
+    if Path("containers").exists():
+        print(Path("containers").read_text())
 elif args[0] == "inspect":
-    if ".Image" in args[2]:
+    if ".Name" in args[2]:
+        print("/" + args[-1])
+    elif ".Image" in args[2]:
         print("local")
     else:
         print("running healthy\nrunning unhealthy" if failure == "health" else "running healthy\nrunning healthy")
@@ -76,9 +82,9 @@ elif args[0] == "inspect":
 
 def poll(version: str, *, failure: str = "", rollback: bool = False) -> str:
     Path("log").write_text("")
-    args = ["--rollback"] if rollback else ["registry/release:production", "--edge"]
+    command = "rollback" if rollback else "deploy"
     result = subprocess.run(
-        ["bash", "scripts/pull-release.sh", *args],
+        ["python3", str(PROJECT_ROOT / "deploy/release.py"), command],
         env={**os.environ, "VERSION": version, "FAIL": failure},
         capture_output=True,
         text=True,
@@ -95,12 +101,12 @@ def test_release_switches_both_routes_and_rollback_survives_polling(host: Path) 
     assert f"API_INTERNAL_URL=http://redstone-api-{blue}:8080" in log
     assert log.index("migrate") < log.index("bun -e") < log.index("caddy reload")
     assert log.index("/readyz?deploy=") < log.index("https://test.local/?deploy=") < log.index("singletons")
-    assert log.index("singletons") < log.index("stop redstone-squid-api")
+    assert log.index("singletons") < log.index("stop custom-api")
     assert "migrate" not in poll("a")
-    assert "rm -f redstone-squid-api redstone-squid-web-1" in poll("b")
+    assert "rm -f custom-api custom-web" in poll("b")
     assert json.loads(host.read_text())["current"]["slot"].startswith("green-")
     log = poll("b", rollback=True)
-    assert "pull registry" not in log
+    assert "pull ghcr.io" not in log
     assert "migrate" not in log
     assert f"start redstone-api-{blue}" in log
     assert json.loads(host.read_text())["current"]["slot"] == blue
@@ -135,5 +141,38 @@ def test_interrupted_switch_recovers_before_registry_access(host: Path) -> None:
     host.write_text(json.dumps(state))
     Path(".deploy/gateway/active.caddy").write_text("broken")
     log = poll("a")
-    assert log.index("caddy reload") < log.index("pull registry")
+    assert log.index("caddy reload") < log.index("pull ghcr.io")
     assert json.loads(host.read_text())["phase"] == "idle"
+
+
+def test_cleanup_preserves_shared_images_and_rollback(host: Path) -> None:
+    poll("a")
+    first = json.loads(host.read_text())["current"]
+    poll("b")
+    log = poll("c")
+    assert f"image rm {first['app']}" in log
+    assert f"image rm {first['worker']}" in log
+    assert f"image rm {first['web']}" not in log
+    assert "prune" not in log
+
+
+def test_status_and_logs_follow_the_active_pair_without_pulling(host: Path) -> None:
+    poll("a")
+    poll("b")
+    poll("b", rollback=True)
+    state = json.loads(host.read_text())
+    program = [sys.executable, str(PROJECT_ROOT / "deploy/release.py")]
+    Path("log").write_text("")
+    status = subprocess.check_output([*program, "status"], text=True)
+    assert f"rollback {state['current']['slot']} {'a' * 40}" in status
+    assert "api running healthy" in status
+    for service in ("api", "web", "worker", "bot"):
+        subprocess.run([*program, "logs", service], check=True)
+        container = state["current"].get(f"{service}_container", f"custom-{service}")
+        assert f"logs --tail 100 --follow {container}" in Path("log").read_text()
+    assert "pull ghcr.io" not in Path("log").read_text()
+
+
+def test_unpinned_release_never_reaches_migrations(host: Path) -> None:
+    assert "migrate" not in poll("a", failure="unpinned")
+    assert not host.exists()
