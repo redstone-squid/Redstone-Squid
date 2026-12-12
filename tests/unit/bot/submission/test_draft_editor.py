@@ -528,7 +528,7 @@ def test_timings_accept_explicit_units(text: str, ticks: int) -> None:
     assert parse_build_ticks(text) == ticks
 
 
-@pytest.mark.parametrize("text", ["30", "1.5", "soon", "-2s"])
+@pytest.mark.parametrize("text", ["30", "1.5", "soon", "-2s", "0.1gt", "1.5t", "0.055s", "1m 0.055s"])
 def test_timings_reject_missing_units_and_nonsense(text: str) -> None:
     with pytest.raises(ValueError, match=r"unit|such as"):
         parse_build_ticks(text)

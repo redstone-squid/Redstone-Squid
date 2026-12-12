@@ -16,6 +16,8 @@ from squid.core.builds.domain import parse_time_string
         ("8 minutes", 9600),
         ("~42 minutes", 50400),
         ("0.5min", 600),
+        ("0.00875min", 10),
+        ("0.00875min 0.1s", 12),
         ("2 mins", 2400),
         ("9-gt", 9),
         ("9 - gt", 9),

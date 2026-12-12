@@ -18,7 +18,7 @@ def parse_build_ticks(text: str, *, allow_negative: bool = False) -> int:
     if _BARE_NUMBER.fullmatch(text.strip()):
         message = tr(t"build-input-time-unit = Add a unit: gt for game ticks, rt for redstone ticks, or s for seconds.")
         raise ValidationError(message)
-    ticks = parse_time_string(text)
+    ticks = parse_time_string(text, exact=True)
     if ticks is None or (ticks < 0 and not allow_negative):
         message = tr(t"build-input-time-invalid = Enter a time such as 30gt, 15rt, or 1.5s.")
         raise ValidationError(message)

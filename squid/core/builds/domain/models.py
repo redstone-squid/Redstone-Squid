@@ -6,6 +6,7 @@ from collections.abc import Mapping, Sequence
 from collections.abc import Set as AbstractSet
 from dataclasses import dataclass, field, fields
 from enum import Enum, IntEnum, StrEnum, auto
+from fractions import Fraction
 from typing import (
     Any,
     Literal,
@@ -292,7 +293,7 @@ _COMPOUND_TIME_TERM = re.compile(
     r"(?P<value>\d+(?:\.\d+)?|\.\d+)\s*(?P<unit>hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s)(?![a-z])"
 )
 
-_TICKS_PER_UNIT: Mapping[str, float] = {
+_TICKS_PER_UNIT: Mapping[str, int] = {
     # A bare number is seconds, which is how submissions and the inference prompt quote timings.
     "": 20,
     "s": 20,
@@ -322,11 +323,11 @@ _TICKS_PER_UNIT: Mapping[str, float] = {
 }
 
 
-def _parse_compound_time(value: str) -> int | None:
+def _parse_compound_time(value: str) -> Fraction | None:
     """Read descending hour/minute/second terms without combining separate measurements."""
     remaining = value.removeprefix("~").removeprefix("≈").strip()
     previous_unit = float("inf")
-    total = 0.0
+    total = Fraction(0)
     terms = 0
     while remaining:
         match = _COMPOUND_TIME_TERM.match(remaining)
@@ -335,7 +336,7 @@ def _parse_compound_time(value: str) -> int | None:
         unit = _TICKS_PER_UNIT[match["unit"]]
         if unit >= previous_unit:
             return None
-        total += float(match["value"]) * unit
+        total += Fraction(match["value"]) * unit
         previous_unit = unit
         terms += 1
         remaining = remaining[match.end() :].strip()
@@ -343,10 +344,10 @@ def _parse_compound_time(value: str) -> int | None:
             remaining = remaining[4:].strip()
             if not remaining:
                 return None
-    return round(total) if terms > 1 else None
+    return total if terms > 1 else None
 
 
-def parse_time_string(time_string: str | None) -> int | None:
+def parse_time_string(time_string: str | None, *, exact: bool = False) -> int | None:
     """Convert a time string to game ticks, or return None for unrecognized input.
 
     A bare number means seconds; one minute is 1200 game ticks, one second is 20, and one redstone
@@ -354,18 +355,26 @@ def parse_time_string(time_string: str | None) -> int | None:
     gives 6. Compound durations such as "4h 47m 30s" are also accepted.
     Approximation markers such as "~" are ignored. Fractional ticks
     use Python's round(), which rounds exact halves to the nearest even integer.
+    With exact=True, fractional ticks return None.
     """
     if time_string is None:
         return None
 
     value = time_string.strip().lower()
     match = _TIME_PATTERN.fullmatch(value)
-    if match is None:
-        return _parse_compound_time(value)
-
-    # Separators inside a unit are noise, so "game ticks", "game-ticks" and "gameticks" all collapse to one key.
-    unit = re.sub(r"[\s_-]+", "", match["unit"] or "")
-    ticks_per_unit = _TICKS_PER_UNIT.get(unit)
-    if ticks_per_unit is None:
+    try:
+        if match is None:
+            ticks = _parse_compound_time(value)
+        else:
+            # Separators inside a unit are noise, so "game ticks" and "game-ticks" both mean "gameticks".
+            unit = re.sub(r"[\s_-]+", "", match["unit"] or "")
+            ticks_per_unit = _TICKS_PER_UNIT.get(unit)
+            if ticks_per_unit is None:
+                return None
+            ticks = Fraction(match["value"]) * ticks_per_unit
+    except ValueError:
+        # Decimal inputs can exceed Python's integer conversion limit.
         return None
-    return round(float(match["value"]) * ticks_per_unit)
+    if ticks is None or (exact and ticks.denominator != 1):
+        return None
+    return round(ticks)
