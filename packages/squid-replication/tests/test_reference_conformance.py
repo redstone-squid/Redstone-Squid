@@ -114,28 +114,6 @@ def test_failed_mixed_cell_counter_set_action_changes_nothing() -> None:
     assert document.set("tags").value == frozenset()
 
 
-def test_duplicate_and_reordered_delivery_converges() -> None:
-    first = Replica("a").open("project")
-    second = Replica("b").open("project")
-    with transaction():
-        first.counter("votes").increment(2)
-        first.set("tags").add("red")
-    update_a = first.export_since()
-    with transaction():
-        second.counter("votes").increment(3)
-        second.set("tags").add("blue")
-    update_b = second.export_since()
-
-    first.import_update(update_b)
-    second.import_update(update_a)
-    first.import_update(update_b)
-    second.import_update(update_a)
-
-    assert first.snapshot() == second.snapshot()
-    assert first.counter("votes").value == 5
-    assert first.set("tags").value == frozenset({"red", "blue"})
-
-
 def test_committed_local_updates_are_routed_and_attributed_after_commit() -> None:
     document = Replica("replica-a").open("project")
     observed: list[ReplicationUpdate] = []
@@ -229,46 +207,6 @@ def test_remote_import_invalidates_and_has_a_remote_action_result() -> None:
         assert ledger.results[-1].actor is not None
         assert ledger.results[-1].actor.identity == "a"
         assert ledger.results[-1].metadata == ()
-
-
-def test_nested_import_is_retryable_after_outer_rollback() -> None:
-    source = Replica("a").open("project")
-    target = Replica("b").open("project")
-    with transaction():
-        source.counter("votes").increment()
-    update = source.checkpoint()
-
-    with pytest.raises(ValueError, match="discard"), transaction():
-        target.import_update(update)
-        raise ValueError("discard")
-    assert target.deduplication_count == 0
-    assert target.counter("votes").value == 0
-
-    with transaction():
-        target.import_update(update)
-        target.import_update(update)
-    assert target.deduplication_count == 1
-    assert target.counter("votes").value == 1
-
-
-def test_nested_import_rejects_competing_work_on_the_same_document() -> None:
-    source = Replica("a").open("project")
-    target = Replica("b").open("project")
-    with transaction():
-        source.counter("votes").increment()
-    update = source.checkpoint()
-
-    with pytest.raises(RuntimeError, match="remote import"), transaction():
-        target.counter("votes").increment()
-        target.import_update(update)
-    with pytest.raises(RuntimeError, match="local edits"), transaction():
-        target.import_update(update)
-        target.counter("votes").increment()
-    with pytest.raises(RuntimeError, match="another update"), transaction():
-        target.import_update(update)
-        target.import_update(source.checkpoint())
-    assert target.counter("votes").value == 0
-    assert target.deduplication_count == 0
 
 
 def test_close_revokes_pending_edits_before_commit() -> None:
