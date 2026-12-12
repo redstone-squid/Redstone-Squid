@@ -187,7 +187,7 @@ class _Planner:
                 maximum=maximum,
             )
         if isinstance(field, ScaleField):
-            selected = None if prefill is None else str(field.format(prefill))
+            selected = None if prefill is None else str(prefill)
             if 2 <= len(field.points) <= 10:
                 return ChoiceControl(
                     "radio",
@@ -224,7 +224,6 @@ class _Planner:
             if not 1 <= len(field.options) <= cap:
                 msg = f"Discord choice field {field.key!r} needs 1-{cap} options"
                 raise LayoutInvariantError(msg)
-            selected = field.format(prefill)
             options: list[OptionPlan] = []
             for option in field.options:
                 self.identifier(option.key, limits.option_value, f"{path} option key {option.key!r}")
@@ -233,11 +232,13 @@ class _Planner:
                         option.key,
                         self.text(option.label, limits.option_label, f"{path} option label"),
                         self.optional_text(option.description, limits.option_description, f"{path} option description"),
-                        option.key in selected if isinstance(selected, tuple) else option.key == selected,
+                        option.key in prefill if isinstance(prefill, tuple) else option.key == prefill,
                         option.emoji,
                     )
                 )
-            minimum = field.minimum if isinstance(field, MultiChoiceField | CheckboxGroupField) else int(field.required)
+            minimum = (
+                field.minimum if isinstance(field, MultiChoiceField | CheckboxGroupField) else int(field.requires_input)
+            )
             maximum = (
                 (len(field.options) if field.maximum is None else field.maximum)
                 if isinstance(field, MultiChoiceField | CheckboxGroupField)
@@ -310,7 +311,7 @@ def plan_form(
                     f"field {field.key!r} label",
                 ),
                 planner.optional_text(description, limits.label_description, f"field {field.key!r} description"),
-                field.required,
+                field.requires_input,
                 planner.control(field, adapted.prefill_for(field)),
             )
         )

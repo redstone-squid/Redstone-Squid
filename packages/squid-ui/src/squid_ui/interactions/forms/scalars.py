@@ -25,7 +25,7 @@ class TextField[RequiredT: (Literal[True], Literal[False]) = Literal[True]](Form
         value = str(raw)
         if self.strip:
             value = value.strip()
-        if self.required and not value:
+        if self.requires_input and not value:
             _invalid(self.chrome.form_required)
         if self.minimum is not None and len(value) < self.minimum:
             minimum = self.minimum
@@ -140,19 +140,27 @@ class ScaleField[RequiredT: (Literal[True], Literal[False]) = Literal[True]](For
     @override
     def format(self, value: object) -> str | None:
         # A string either way: it is the radio option's value and the text input's default.
-        return None if value is None else str(value)
+        return None if self._missing(value) else str(value)
 
 
 @dataclass(frozen=True, slots=True)
 class BoolField[RequiredT: (Literal[True], Literal[False]) = Literal[True]](FormField[bool, RequiredT]):
     """Parse a checkbox value; missing input means False even when required is True."""
 
+    @property
+    @override
+    def requires_input(self) -> bool:
+        return False
+
     @override
     def parse(self, raw: object) -> bool:
+        if self._optional(raw):
+            return False
+        # A checkbox group with a single option submits its selected keys.
+        if isinstance(raw, list | tuple) and len(raw) == 1:
+            raw = raw[0]
         if isinstance(raw, bool):
             return raw
-        if raw is None or raw == "":
-            return False
         normalized = str(raw).strip().casefold()
         if normalized in {"1", "true", "yes", "on"}:
             return True
@@ -162,7 +170,7 @@ class BoolField[RequiredT: (Literal[True], Literal[False]) = Literal[True]](Form
 
     @override
     def format(self, value: object) -> bool | None:
-        if not isinstance(value, str | int):
+        if not isinstance(value, str | int | list | tuple):
             return None
         try:
             return self.parse(value)

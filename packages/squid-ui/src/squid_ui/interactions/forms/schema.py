@@ -109,6 +109,7 @@ class FormSpec[ContextT = object]:
     on_submit: SubmitHandler[ContextT] | None = dataclass_field(default=None, repr=False)
     mode: ActionMode = ActionMode.EXCLUSIVE
     """How the submission's action runs alongside others on the same message."""
+    _submitted_prefill: bool = dataclass_field(default=False, kw_only=True, repr=False)
 
     @staticmethod
     def of[FormContextT](
@@ -209,13 +210,21 @@ class FormSpec[ContextT = object]:
 
     def prefill_for(self, field: FormField[Any, Any]) -> PrefillValue:
         """Return the serialized prefill for one field."""
-        value = self.prefill.get(field.key, field.default)
-        return field.format(value)
+        if self._submitted_prefill:
+            return field.format_attempted(self.prefill.get(field.key))
+        return field.format(self.prefill.get(field.key, field.default))
 
     def with_prefill(self, values: Mapping[str, object]) -> FormSpec[ContextT]:
-        """Return the same schema seeded with one attempted submission."""
-        known = {field.key for field in self.items if isinstance(field, FormField)}
-        return replace(self, prefill={key: value for key, value in values.items() if key in known})
+        """Seed declared fields, using their defaults for any absent keys."""
+        return replace(
+            self, prefill={key: values[key] for key in self.field_keys if key in values}, _submitted_prefill=False
+        )
+
+    def for_retry(self, result: FormResult) -> FormSpec[ContextT]:
+        """Restore the attempted answers. Omitted controls stay empty on retry."""
+        return replace(
+            self, prefill={key: result.attempted.get(key) for key in self.field_keys}, _submitted_prefill=True
+        )
 
     def adapt(self, capabilities: frozenset[str], *, maximum_fields: int | None = None) -> FormSpec[ContextT]:
         """Replace unsupported extension fields with one declared fallback.

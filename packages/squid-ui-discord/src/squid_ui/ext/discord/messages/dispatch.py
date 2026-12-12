@@ -923,7 +923,7 @@ class _SubmitDispatch(_Dispatch):
 
             async def retry() -> None:
                 await responder.retry_form(
-                    replace(spec.with_prefill(evaluation.attempted), on_submit=submission_handler, mode=binding.mode),
+                    replace(spec.for_retry(evaluation), on_submit=submission_handler, mode=binding.mode),
                     evaluation.errors,
                     key=self.key,
                     generation=self.presenter.publication.generation if self.generation is None else self.generation,

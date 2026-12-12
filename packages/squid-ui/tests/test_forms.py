@@ -387,6 +387,32 @@ def test_boolean_prefill_restores_the_submitted_state(stored: object, expected: 
     assert sl.forms.BoolField().format(stored) is expected
 
 
+@pytest.mark.parametrize(("keys", "checked"), [([], False), (["true"], True), ((), False), (("true",), True)])
+def test_checkbox_selection_round_trips_native_values(keys: object, checked: bool) -> None:
+    field = sl.forms.BoolField()
+
+    assert field.parse(keys) is checked
+    assert field.format_attempted(keys) is checked
+
+
+async def test_retry_distinguishes_submitted_option_keys_from_typed_prefills() -> None:
+    options = (sl.forms.ChoiceOption("a", "Alpha", "b"), sl.forms.ChoiceOption("b", "Beta", "c"))
+    single = sl.forms.ChoiceField("One", "one", options=options, default="b")
+    many = sl.forms.MultiChoiceField("Many", "many", options=options, default=("b",))
+    spec = sl.forms.FormSpec("Choices", (single, many, sl.forms.IntField("Count", "count", default=1)))
+
+    assert spec.prefill_for(single) == "a"
+    assert spec.prefill_for(many) == ("a",)
+    result = await spec.evaluate({"one": "b", "many": ["b"], "count": "invalid"})
+    assert result.errors
+    retry = spec.for_retry(result)
+    assert retry.prefill_for(single) == "b"
+    assert retry.prefill_for(many) == ("b",)
+    partial = retry.with_prefill({"one": "b"})
+    assert partial.prefill_for(single) == "a"
+    assert partial.prefill_for(many) == ("a",)
+
+
 def test_temporal_field_prefill_uses_isoformat() -> None:
     instant = datetime(2026, 8, 22, 14, 30, tzinfo=UTC)
 

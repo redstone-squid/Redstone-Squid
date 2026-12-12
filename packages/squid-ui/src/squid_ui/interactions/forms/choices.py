@@ -5,7 +5,7 @@ from typing import Literal, override
 
 from squid_ui.content.emoji import EmojiLike, normalize_emoji
 from squid_ui.content.text import TextLike
-from squid_ui.interactions.forms.fields import FormField, PrefillValue, _invalid, _prefill
+from squid_ui.interactions.forms.fields import FormField, _invalid
 
 
 @dataclass(frozen=True, slots=True)
@@ -45,9 +45,14 @@ class ChoiceField[ValueT, RequiredT: (Literal[True], Literal[False]) = Literal[T
         return option.value
 
     @override
-    def format(self, value: object) -> PrefillValue:
-        option = next((option for option in self.options if option.value == value or option.key == value), None)
-        return option.key if option is not None else _prefill(value)
+    def format(self, value: object) -> str | None:
+        if value is None:
+            return None
+        return next((option.key for option in self.options if option.value == value), self.format_attempted(value))
+
+    @override
+    def format_attempted(self, raw: object) -> str | None:
+        return next((option.key for option in self.options if option.key == raw), None)
 
 
 @dataclass(frozen=True, slots=True)
@@ -76,9 +81,7 @@ class MultiChoiceField[ValueT, RequiredT: (Literal[True], Literal[False]) = Lite
 
     @override
     def parse(self, raw: object) -> tuple[ValueT, ...]:
-        if self._missing(raw):
-            if self.required:
-                _invalid(self.chrome.form_required)
+        if self._optional(raw):
             return ()
         submitted = tuple(str(value) for value in raw) if isinstance(raw, list | tuple) else (str(raw),)
         by_key = {option.key: option for option in self.options}
@@ -96,9 +99,17 @@ class MultiChoiceField[ValueT, RequiredT: (Literal[True], Literal[False]) = Lite
 
     @override
     def format(self, value: object) -> tuple[str, ...]:
-        submitted = tuple(value) if isinstance(value, list | tuple | set | frozenset) else (value,)
-        return tuple(
-            option.key
-            for option in self.options
-            if any(option.key == selected or option.value == selected for selected in submitted)
-        )
+        values = value if isinstance(value, list | tuple | set | frozenset) else (value,)
+        selected: set[str] = set()
+        for item in values:
+            matching = {option.key for option in self.options if option.value == item}
+            if matching:
+                selected.update(matching)
+            elif isinstance(item, str):
+                selected.add(item)
+        return tuple(option.key for option in self.options if option.key in selected)
+
+    @override
+    def format_attempted(self, raw: object) -> tuple[str, ...]:
+        keys = raw if isinstance(raw, list | tuple) else (raw,)
+        return tuple(option.key for option in self.options if option.key in keys)

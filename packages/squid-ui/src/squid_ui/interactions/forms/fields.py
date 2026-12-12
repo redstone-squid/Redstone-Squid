@@ -130,13 +130,22 @@ class FormField[ValueT, RequiredT: bool = bool](ABC):
         """
         return _prefill(value)
 
+    def format_attempted(self, raw: object) -> PrefillValue:
+        """Restore a submitted control value for a retry."""
+        return self.format(raw)
+
+    @property
+    def requires_input(self) -> bool:
+        """Whether the input control must supply a value for this field to parse."""
+        return self.required
+
     def _missing(self, raw: object) -> bool:
         return raw is None or raw == "" or raw == () or raw == []
 
     def _optional(self, raw: object) -> bool:
         if not self._missing(raw):
             return False
-        if self.required:
+        if self.requires_input:
             _invalid(self.chrome.form_required)
         return True
 

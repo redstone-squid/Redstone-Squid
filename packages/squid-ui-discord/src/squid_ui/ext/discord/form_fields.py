@@ -90,6 +90,10 @@ class CheckboxGroupField[ValueT, RequiredT: (Literal[True], Literal[False]) = Li
         """Format a prefill with the portable multi-choice contract."""
         return self._portable_field().format(value)
 
+    @override
+    def format_attempted(self, raw: object) -> tuple[str, ...]:
+        return self._portable_field().format_attempted(raw)
+
     def _portable_field(self) -> MultiChoiceField[ValueT, RequiredT]:
         """Build the portable value contract behind this native presentation."""
         return MultiChoiceField(
