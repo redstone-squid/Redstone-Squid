@@ -32,7 +32,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import Range
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import aliased, selectinload
+from sqlalchemy.orm import aliased, joinedload
 from whenever import Instant
 
 from squid.core.builds.application.queries import BuildRecordSummary
@@ -79,7 +79,6 @@ __all__ = [
     "release_ids",
     "release_outcome_at",
     "release_runs",
-    "standing_rows",
     "title_criteria",
     "title_definitions",
     "title_standing",
@@ -120,7 +119,7 @@ async def title_standing(
     retired. Return None for an unknown title or scope, or when nothing was held at
     `at` or published by `as_published_at`.
     """
-    title = await session.get(TimelineTitle, title_id, options=[selectinload(TimelineTitle.category)])
+    title = await session.get(TimelineTitle, title_id, options=[joinedload(TimelineTitle.category)])
     if title is None:
         return None
     release = await _resolve_scope(session, title.edition, version)
@@ -296,7 +295,7 @@ async def release_runs(session: AsyncSession, title_id: int) -> tuple[ReleaseRun
     Ties and contenders' missing facts may differ inside a run. Holders are left for the
     caller to describe.
     """
-    title = await session.get(TimelineTitle, title_id, options=[selectinload(TimelineTitle.category)])
+    title = await session.get(TimelineTitle, title_id, options=[joinedload(TimelineTitle.category)])
     if title is None:
         return ()
     rows = await session.execute(
@@ -384,7 +383,7 @@ def _names(titles: Mapping[int, tuple[TimelineTitle, RecordDefinition]]) -> dict
 
 
 async def title_definitions(
-    session: AsyncSession, title_ids: Collection[int]
+    session: AsyncSession, title_ids: Collection[int], *, require_all: bool = False
 ) -> dict[int, tuple[TimelineTitle, RecordDefinition]]:
     """Return each title with its latest wording."""
     if not title_ids:
@@ -393,9 +392,13 @@ async def title_definitions(
         select(TimelineTitle, RecordDefinition)
         .join(RecordDefinition, RecordDefinition.id == RecordDefinition.latest_id(TimelineTitle.id))
         .where(TimelineTitle.id.in_(title_ids))
-        .options(selectinload(TimelineTitle.category))
+        .options(joinedload(TimelineTitle.category))
     )
-    return {title.id: (title, definition) for title, definition in rows}
+    definitions = {title.id: (title, definition) for title, definition in rows}
+    if require_all and (unnamed := sorted(set(title_ids) - definitions.keys())):
+        msg = "A record title has no name."
+        raise DataIntegrityError(msg, context={"record_ids": unnamed})
+    return definitions
 
 
 @dataclass(slots=True)
@@ -575,40 +578,26 @@ def current_rows(scope: frozenset[int] | None) -> Select[int, Version | None]:
     return type_cast(Select[int, Version | None], statement)
 
 
-def standing_rows(scope: frozenset[int] | None) -> Select[TimelineTitle, dict[str, object], Version | None]:
-    """Select `current_rows` with each title and outcome, for `describe_standings`."""
-    statement = (
-        current_rows(scope)
-        .join(TimelineTitle, TimelineTitle.id == TimelineCurrent.title_id)
-        .join(TimelineOutcome, TimelineOutcome.id == TimelineCurrent.outcome_id)
-        .with_only_columns(TimelineTitle, TimelineOutcome.payload, Version)
-        .options(selectinload(TimelineTitle.category))
-    )
-    return type_cast(Select[TimelineTitle, dict[str, object], Version | None], statement)
-
-
 async def describe_standings(
     session: AsyncSession,
-    rows: Sequence[tuple[TimelineTitle, dict[str, object], Version | None]],
+    rows: Sequence[tuple[int, dict[str, object], Version | None]],
     *,
     definitions: Mapping[int, tuple[TimelineTitle, RecordDefinition]] | None = None,
 ) -> tuple[TitleStanding, ...]:
-    """Build named standings from `standing_rows`, with when each changed and when its holders began.
+    """Name each title ID, outcome and release, adding when it changed and when its holders began.
 
     Raise `DataIntegrityError` for a title without a name.
     """
-    standings = tuple(
-        _standing(title, StandingOutcome.from_payload(payload), release) for title, payload, release in rows
-    )
-    if not standings:
+    if not rows:
         return ()
-    ids = {standing.title_id for standing in standings}
+    ids = {title_id for title_id, _, _ in rows}
     if definitions is None:
-        definitions = await title_definitions(session, ids)
+        definitions = await title_definitions(session, ids, require_all=True)
     names = _names(definitions)
-    if unnamed := sorted(ids - names.keys()):
-        msg = "A record title has no name."
-        raise DataIntegrityError(msg, context={"record_ids": unnamed})
+    standings = tuple(
+        _standing(definitions[title_id][0], StandingOutcome.from_payload(payload), release)
+        for title_id, payload, release in rows
+    )
     changed = dict(
         (
             await session.execute(

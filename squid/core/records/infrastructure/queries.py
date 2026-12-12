@@ -27,7 +27,7 @@ from sqlalchemy import (
 from sqlalchemy import cast as sql_cast
 from sqlalchemy.dialects.postgresql import JSONPATH
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import InstrumentedAttribute, aliased, selectinload
+from sqlalchemy.orm import InstrumentedAttribute, aliased
 from sqlalchemy.sql.selectable import ScalarSelect
 from whenever import Instant
 
@@ -74,7 +74,6 @@ from squid.core.records.infrastructure.reads import (
     current_rows,
     describe_standings,
     release_runs,
-    standing_rows,
     title_criteria,
     title_definitions,
     title_standing,
@@ -87,7 +86,6 @@ from squid.core.records.timeline_models import (
     TimelineOutcomeBuild,
     TimelinePublication,
     TimelinePublishedOutcome,
-    TimelineTitle,
 )
 from squid.core.search.domain import SearchRequest, SearchScope
 from squid.core.search.infrastructure.repository import PostgresSearchBackend
@@ -291,14 +289,13 @@ class PostgresRecordQueries:
             return page
         # A publication may change the current outcome between reads. Hydrate the
         # title/outcome pairs selected by the page, including its original release.
-        pairs = [(title, outcome) for title, outcome, _ in page.items]
         rows = await session.execute(
-            select(TimelineTitle, TimelineOutcome)
-            .join(TimelineOutcome, tuple_(TimelineTitle.id, TimelineOutcome.id).in_(pairs))
-            .options(selectinload(TimelineTitle.category))
+            select(TimelineOutcome.id, TimelineOutcome.payload).where(
+                TimelineOutcome.id.in_({outcome for _, outcome, _ in page.items})
+            )
         )
-        by_pair = {(title.id, outcome.id): (title, outcome.payload) for title, outcome in rows}
-        standings = [(*by_pair[title, outcome], version) for title, outcome, version in page.items]
+        outcomes = dict(rows.all())
+        standings = [(title, outcomes[outcome], version) for title, outcome, version in page.items]
         return replace(page, items=await describe_standings(session, standings))
 
     async def count_published_records(self, *, filters: RecordListFilters = ALL_RECORDS) -> int:
@@ -417,11 +414,14 @@ class PostgresRecordQueries:
     ) -> dict[int, list[GroupedStanding]]:
         """Load the current standings in `category_ids` that match `filters`, in criterion order."""
         session = self._active_session()
-        listing = (await self._standings(replace(filters, door_opening=ANY_DOOR_OPENING))).where(
-            TimelineCurrent.category_id.in_(category_ids)
+        current = await self._current(replace(filters, door_opening=ANY_DOOR_OPENING))
+        listing = (
+            current.join(TimelineOutcome, TimelineOutcome.id == TimelineCurrent.outcome_id)
+            .where(TimelineCurrent.category_id.in_(category_ids))
+            .with_only_columns(TimelineCurrent.title_id, TimelineOutcome.payload, Version)
         )
         rows = (await session.execute(listing)).all()
-        definitions = await title_definitions(session, {title.id for title, _, _ in rows})
+        definitions = await title_definitions(session, {title_id for title_id, _, _ in rows}, require_all=True)
         standings = await describe_standings(session, rows, definitions=definitions)
         criteria = list(RecordCriterion)
         by_id: dict[int, list[GroupedStanding]] = defaultdict(list)
@@ -644,15 +644,15 @@ class PostgresRecordQueries:
         did not have there, so a title's first publication in a scope is new. Lost holders and
         new measurements of the same holders are left out.
         """
-        all_time = await self._scope(filters) is None
-        standings = await self._standings(filters)
+        scope = await self._scope(filters)
+        current = await self._filtered(current_rows(scope), filters)
         publication, earlier = TimelinePublication, aliased(TimelinePublication)
         published, previously_published = TimelinePublishedOutcome, aliased(TimelinePublishedOutcome)
         outcome, previous = aliased(TimelineOutcome), aliased(TimelineOutcome)
 
         def in_scope(model: type[TimelinePublishedOutcome]) -> ColumnElement[bool]:
             # The standings already joined the release each title is read at.
-            return model.releases.is_(None) if all_time else model.releases.contains(sql_cast(Version.id, Integer))
+            return model.releases.is_(None) if scope is None else model.releases.contains(sql_cast(Version.id, Integer))
 
         # Walking publications newest first and looking up each one's predecessor lets the
         # query stop after `limit` changes instead of comparing every publication ever made.
@@ -670,7 +670,9 @@ class PostgresRecordQueries:
         holder_ids = func.jsonb_path_query_array(outcome.payload, build_ids)
         previous_ids = func.coalesce(func.jsonb_path_query_array(previous.payload, build_ids), text("'[]'::jsonb"))
         listing = (
-            standings.add_columns(publication.published_at, outcome.payload, previous.payload)
+            current.with_only_columns(
+                TimelineCurrent.title_id, publication.published_at, outcome.payload, previous.payload
+            )
             .join(publication, publication.title_id == TimelineCurrent.title_id)
             .join(published, and_(published.publication_id == publication.id, in_scope(published)))
             .join(outcome, outcome.id == published.outcome_id)
@@ -681,27 +683,29 @@ class PostgresRecordQueries:
             )
             .outerjoin(previous, previous.id == previously_published.outcome_id)
             .where(func.jsonb_array_length(holder_ids) > 0, not_(previous_ids.op("@>")(holder_ids)))
-            .order_by(publication.published_at.desc(), TimelineTitle.id)
+            .order_by(publication.published_at.desc(), TimelineCurrent.title_id)
             .limit(limit)
         )
         rows = (await self._active_session().execute(listing)).all()
-        standings = await describe_standings(self._active_session(), [row[:3] for row in rows])
+        definitions = await title_definitions(self._active_session(), {row[0] for row in rows}, require_all=True)
         result: list[RecordHolderChange] = []
-        for standing, (*_, published_at, payload, previous_payload) in zip(standings, rows, strict=True):
+        for title_id, published_at, payload, previous_payload in rows:
+            title, definition = definitions[title_id]
+            category = title.category.identity
             now = StandingOutcome.from_payload(payload)
             before = StandingOutcome.from_payload(previous_payload or {})
             result.append(
                 RecordHolderChange(
-                    record_id=standing.title_id,
-                    catalogue_name=standing.name,
-                    criterion=standing.criterion,
-                    build_kind=standing.build_kind,
-                    edition=standing.edition,
+                    record_id=title_id,
+                    catalogue_name=definition.name_for_category(category, title.base_title),
+                    criterion=RecordCriterion(title.base_title),
+                    build_kind=category.kind,
+                    edition=category.edition,
                     published_at=published_at.to_stdlib(),
                     holder_build_ids=now.holder_build_ids,
                     previous_holder_build_ids=before.holder_build_ids,
-                    metrics=holder_metrics(standing.build_kind, now.holders[0].measurement),
-                    previous_metrics=holder_metrics(standing.build_kind, before.holders[0].measurement)
+                    metrics=holder_metrics(category.kind, now.holders[0].measurement),
+                    previous_metrics=holder_metrics(category.kind, before.holders[0].measurement)
                     if before.holders
                     else {},
                 )
@@ -719,10 +723,6 @@ class PostgresRecordQueries:
             RecordVersionAlias.name == key, RecordVersionAlias.version_id.is_not(None)
         )
         return frozenset(cast(int, version) for version in await self._active_session().scalars(aliases))
-
-    async def _standings(self, filters: RecordListFilters) -> Select[TimelineTitle, dict[str, object], Version | None]:
-        """Select the current standings in the filters' scope that match them."""
-        return await self._filtered(standing_rows(await self._scope(filters)), filters)
 
     async def _current(self, filters: RecordListFilters) -> Select[int, Version | None]:
         """Select the current rows in the filters' scope that match them, without titles or outcomes."""
