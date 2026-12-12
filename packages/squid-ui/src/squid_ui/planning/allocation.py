@@ -275,6 +275,17 @@ class RegionPages:
             if authored is not None and isinstance(authored.value, Paginated | Paged | List)
             else self.owner
         )
+        if (
+            owner == FIRST_PAGE
+            and authored is not None
+            and isinstance(authored.value, ChoiceWindow)
+            and (initial := authored.value.initial) is not None
+        ):
+            # Plain menus anchor options directly. Paired menus anchor the list
+            # rows, whose keys match their options even under a wrapper.
+            target = next((ref for page in self.anchors for ref in page if ref.keys[-1] == initial), None)
+            if target is not None:
+                owner = InitialPage(anchor=anchor(target.keys))
         if not isinstance(owner, Controlled | RoutedPage):
             stored = presentation.cursor(self.cursor_key)
             if stored.fingerprint == fingerprint and 0 <= stored.position.page < len(self.cuts):

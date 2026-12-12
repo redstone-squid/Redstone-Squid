@@ -3,7 +3,6 @@
 from dataclasses import dataclass, replace
 from itertools import pairwise
 from typing import Any, cast
-from urllib.parse import quote
 
 from squid_i18n import tree
 from squid_ui._fingerprints import content_fingerprint
@@ -16,7 +15,7 @@ from squid_ui.content.text import resolve_text
 from squid_ui.interactions import ActionBinding
 from squid_ui.interactions.choices import SelectionWindow
 from squid_ui.interactions.forms import FormBinding
-from squid_ui.pages import Continuation, InitialPage
+from squid_ui.pages import Continuation
 from squid_ui.palette import ActionStyle
 from squid_ui.planning import controls
 from squid_ui.planning.composition import (
@@ -434,9 +433,6 @@ def _choice_window_offers[R](scope: OfferScope[R], window: sem.ChoiceWindow[Any]
                     occurrence, context, scope.policy.disabled_controls, continuation=owner.controls
                 ),
             )
-        elif window.initial is not None:
-            anchor = f"{quote(refs[-1].keys[-1], safe='')}/{quote(window.initial, safe='')}"
-            region = replace(region, owner=InitialPage(anchor=anchor))
         ends = (*range(capacity, count, capacity), count)
         return (
             replace(

@@ -21,7 +21,7 @@ class Picker(sl.Component[ComponentsV2Target, sd.Request]):
             on_change=self.change,
             minimum=1,
             maximum=2,
-        ).windowed(rows)
+        ).windowed(rows, initial=self.selected[0])
 
     async def change(self, event: sd.ChoiceEvent) -> None:
         self.selected = event.selected
@@ -47,3 +47,13 @@ async def test_page_capacity_tracks_off_page_picks_and_tallies_stay_in_sync() ->
         await ui.select("pick", [])
         assert picker.selected == ("a",)
         ui.assert_within_limits()
+
+
+async def test_initial_selection_opens_the_matching_group_once() -> None:
+    picker = Picker()
+    picker.selected = ("d",)
+    async with stage(picker) as ui:
+        assert "Row d" in "\n".join(ui.texts())
+        await ui.press(selector='Button[label="Previous"]')
+        assert "Row a" in "\n".join(ui.texts())
+        assert picker.selected == ("d",)
