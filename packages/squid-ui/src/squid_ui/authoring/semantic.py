@@ -174,6 +174,9 @@ class Boundary[RenderTargetT = RenderTarget, ContextT = object](Adaptable[Render
         if not self.key:
             message = "Boundary key must not be empty"
             raise ValueError(message)
+        if self.key == "$":
+            message = "Boundary key '$' is reserved for the root"
+            raise ValueError(message)
         if "." in self.key:
             message = "Boundary key must not contain '.'"
             raise ValueError(message)

@@ -52,8 +52,13 @@ class PlacementScopes:
         self._selected: dict[str, PlacementScope] = {}
 
     def for_key(self, key: str) -> PlacementScope | None:
-        matches = [scope for scope in self._selected.values() if key.startswith(scope.path + ".")]
-        return max(matches, key=lambda scope: len(scope.path), default=self._selected.get("$"))
+        """Find the nearest enclosing placement, allowing dots in a local control key."""
+        path, _, _ = key.rpartition(".")
+        while path:
+            if scope := self._selected.get(path):
+                return scope
+            path, _, _ = path.rpartition(".")
+        return self._selected.get("$")
 
     def select(self, components: Mapping[str, Reactive]) -> None:
         selected = {}

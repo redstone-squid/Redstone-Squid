@@ -133,8 +133,8 @@ class Component(Reactive, Renderable[RenderTargetT, ContextT], ABC, Generic[Rend
         """Place this instance under an explicit control and presentation namespace.
 
         Return an immutable reference without modifying or cloning the component.
-        Keys must be nonempty, contain no dots, and be unique within the parent's
-        render. Use distinct keys to place the same instance twice under one parent.
+        Use unique, nonempty keys without dots within each parent. The root
+        reserves ``$``. Distinct keys can place one instance twice under a parent.
         Replacing an instance at a key mounts the replacement;
         its state is not copied from the previous component.
         """
