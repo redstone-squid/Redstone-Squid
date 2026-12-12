@@ -234,10 +234,14 @@ class TestRendererAudit:
 
 
 class TestPresentationShape:
-    def test_the_classic_presentation_names_content_embeds_and_view_on_the_wire(self) -> None:
-        presentation = classic.render_static(Paragraph("hi"))
+    def test_classic_sends_include_a_view_only_for_controls(self) -> None:
+        plain = classic.render_static(Paragraph("hi"))
+        linked = classic.render_static(
+            [Paragraph("hi"), Actions((Link("d", "Docs", "https://example.invalid"),), key="k")]
+        )
 
-        assert set(presentation._send_fields()) == {"content", "embeds", "view"}
+        assert set(plain._send_fields()) == {"content", "embeds"}
+        assert set(linked._send_fields()) == {"content", "embeds", "view"}
 
     def test_the_limits_come_from_the_target(self) -> None:
         assert ClassicRenderer().limits is CLASSIC_LIMITS
