@@ -1,11 +1,10 @@
 import * as m from "@/locales/messages.gen";
 
 /**
- * Post a settings form to its own page without leaving it. The page answers with 204, or with
- * the failure's message as JSON (see `handleSettingsPost`), so this throws an `Error` whose
- * message is ready to show.
+ * Post a form to its action without leaving the page. The page answers with 204, or with the
+ * failure's message as JSON, so this throws an `Error` whose message is ready to show.
  */
-export async function saveInPlace(form: HTMLFormElement): Promise<void> {
+export async function postInPlace(form: HTMLFormElement): Promise<void> {
   let response: Response;
   try {
     response = await fetch(form.action, {

@@ -12,7 +12,7 @@
   import List from "@/ui/data/List.svelte";
   import ListItem from "@/ui/data/ListItem.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
-  import { saveInPlace } from "./save-in-place";
+  import { postInPlace } from "@/api-client/post-in-place";
 
   /**
    * What the visitor follows, grouped as creators, records and record filters. Each row's
@@ -43,7 +43,7 @@
     event.preventDefault();
     rows[id] = { removed: !removed, pending: true };
     try {
-      await saveInPlace(event.currentTarget as HTMLFormElement);
+      await postInPlace(event.currentTarget as HTMLFormElement);
       rows[id] = { removed: !removed, pending: false };
     } catch (caught) {
       rows[id] = { removed, pending: false, error: (caught as Error).message };

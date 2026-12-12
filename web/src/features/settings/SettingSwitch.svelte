@@ -6,7 +6,7 @@
   import SaveStatus from "@/ui/feedback/SaveStatus.svelte";
   import Switch from "@/ui/forms/Switch.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
-  import { saveInPlace } from "./save-in-place";
+  import { postInPlace } from "@/api-client/post-in-place";
 
   /**
    * One setting that applies as soon as it changes. It is a form posting `intent`, `fields`,
@@ -53,7 +53,7 @@
     saveState = "saving";
     error = undefined;
     try {
-      await saveInPlace(form);
+      await postInPlace(form);
       saveState = "saved";
     } catch (caught) {
       checked = !checked;
