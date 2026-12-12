@@ -11,7 +11,7 @@ import discord
 import pytest
 import simcord
 from discord.ext import commands
-from simcord import _settlement
+from simcord import _settlement, interactions
 from simcord._runtime import _CallbackRecord as CallbackRecord
 
 from squid.bot.app import RedstoneSquid
@@ -89,7 +89,19 @@ async def command_environment(
         # Mark that external input before simulated login starts extension workers.
         await simulated._env.external_wait(_wait_for_wake(wake, interval), reason="next background job run")
 
-    with patch("squid.runtime._wait_for_wake", wait_for_job):
+    base_payload = interactions.base_payload
+
+    def installed_payload(*args: Any, **kwargs: Any) -> tuple[Any, dict[str, Any]]:
+        # SimCord leaves installation owners empty even in guilds that installed the bot.
+        record, payload = base_payload(*args, **kwargs)
+        if "guild_id" in payload:
+            payload["authorizing_integration_owners"] = {"0": payload["guild_id"]}
+        return record, payload
+
+    with (
+        patch("squid.runtime._wait_for_wake", wait_for_job),
+        patch.object(interactions, "base_payload", installed_payload),
+    ):
         async with bot.background_tasks.running(), bot.ui.running(), simulated as env:
             try:
                 await bot.tree.sync()

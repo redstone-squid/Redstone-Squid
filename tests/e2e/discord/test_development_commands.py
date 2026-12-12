@@ -15,8 +15,14 @@ async def test_layout_prefix_group_lists_its_three_showcase_commands() -> None:
         assert help_message is not None
         guide = "\n".join(displayed_text(help_message))
         assert "## /layout" in guide
+        labels = {
+            option.label
+            for item in discord.ui.LayoutView.from_message(help_message).walk_children()
+            if isinstance(item, discord.ui.Select)
+            for option in item.options
+        }
         for name in ("catalogue", "workbench", "review"):
-            assert f"/layout {name}" in guide
+            assert f"/layout {name}" in labels
 
 
 async def test_layout_catalogue_opens_a_private_record_standing() -> None:
