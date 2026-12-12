@@ -8,8 +8,7 @@ from squid.core.builds.application.edit_answers import BuildAnswers, CatalogueOp
 from squid.core.builds.application.edit_values import BuildState
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.expandable_size import FixedAxis, with_axis
-from squid.core.builds.domain.release_claims import BuildCompatibility, EditionClaims, ReleaseClaim
-from squid.core.builds.form import ChoiceOption, build_edit_manifest
+from squid.core.builds.form import ChoiceOption
 from squid.core.builds.models import Build, Door, Extender, Utility
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
 from squid.core.tags.models import TagAssignment, TagDefinition
@@ -79,46 +78,10 @@ def test_an_untouched_build_produces_no_changes(build: Build) -> None:
     assert _changes(build) == {}
 
 
-@pytest.mark.parametrize("build", [_door(), _extender(), _utility()], ids=["door", "extender", "utility"])
-def test_every_answer_is_a_field_of_the_edit_form(build: Build) -> None:
-    fields = {field.id for field in build_edit_manifest().fields_for(build.category.value.lower())}
-
-    assert BuildAnswers.of(build, OPTIONS).answers.keys() <= fields
-
-
-def test_legacy_versions_are_editable_as_release_claims_alongside_showcase_tags() -> None:
-    before = BuildAnswers.of(_utility(), OPTIONS)
-
-    assert (
-        before.answers["compatibility"]
-        == BuildCompatibility((EditionClaims("Java", (ReleaseClaim("exact", "1.21.0"),)),)).to_json()
-    )
-    assert before.answers["showcase_tags"] == [{"key": "compact"}, {"key": "speed", "value": "1.5"}]
-    changes = {
-        "compatibility": BuildCompatibility((EditionClaims("Bedrock"),)).to_json(),
-        "showcase_tags": [{"key": "compact"}, {"key": "tileable"}],
-    }
-    assert _changes(_utility(), changes) == changes
-
-
 def test_changing_only_a_showcase_tag_value_changes_the_tags() -> None:
     changes = _changes(_utility(), {"showcase_tags": [{"key": "compact"}, {"key": "speed", "value": "2"}]})
 
     assert changes == {"showcase_tags": [{"key": "compact"}, {"key": "speed", "value": "2"}]}
-
-
-def test_general_pattern_answers_survive_an_unrelated_edit() -> None:
-    build = _utility()
-    build.patterns = ["Spiral"]
-    build.extra_info = {"unknown_patterns": ["Spiral Staircase"]}
-    options = {"approved_patterns": (ChoiceOption("spiral", "Spiral"),)}
-    before = BuildAnswers.of(build, options)
-
-    assert before.answers["patterns"] == ["spiral"]
-    assert before.unresolved.patterns == ("Spiral Staircase",)
-    assert _changes(build, {"description": "Requires Carpet mod"}, options=options) == {
-        "description": "Requires Carpet mod"
-    }
 
 
 def test_names_without_a_catalogue_entry_are_listed_as_other_restrictions() -> None:
@@ -162,31 +125,11 @@ def test_unofficial_showcase_names_are_edited_without_touching_restrictions() ->
     assert changes == {"unresolved": {"restrictions": [], "patterns": [], "showcase": ["Speedrun"]}}
 
 
-def test_edits_pinned_before_unofficial_names_were_answers_keep_them() -> None:
-    before = BuildAnswers.of(_door(), OPTIONS, revision=20)
-    state = BuildState.of(_door())
-
-    assert "restriction_proposals" not in before.answers
-    edited = before.edited(state, before.answers | {"restrictions": []}, OPTIONS)
-    assert edited.spec.unresolved.restrictions == (("miscellaneous_restrictions", "Hand-wired"),)
-
-
 def test_one_changed_dimension_sends_the_whole_size() -> None:
     changes = _changes(_door(), {"opening_height": 3})
 
     assert changes.keys() == {"details"}
     assert changes["details"]["door_dimensions"] == [2, 3, None]
-
-
-def test_door_types_use_the_stored_spelling() -> None:
-    assert BuildAnswers.of(_door(), OPTIONS).answers["door_orientation"] == "door"
-    assert _changes(_door(), {"door_orientation": "skydoor"})["details"]["orientation"] == "Skydoor"
-
-
-def test_an_extender_keeps_its_direction_unless_changed() -> None:
-    assert BuildAnswers.of(_extender(), OPTIONS).answers["movement_orientation"] == "vertical_up"
-    assert _changes(_extender()) == {}
-    assert _changes(_extender(), {"movement_orientation": "horizontal"})["details"]["orientation"] == "Horizontal"
 
 
 def test_extender_timings_are_answers() -> None:

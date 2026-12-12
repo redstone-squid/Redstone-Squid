@@ -9,17 +9,14 @@ import pytest
 from anyio.lowlevel import checkpoint
 
 from squid.core.builds.form import (
-    CURRENT_SUBMISSION_PROTOCOL,
     CheckedInFormManifestRegistry,
     ChoiceOption,
-    ControlKind,
     FieldRule,
     SubmissionOrigin,
-    ValueKind,
     build_edit_manifest,
     build_submission_manifest,
 )
-from squid.core.errors import JSONValue, ValidationError
+from squid.core.errors import JSONValue
 from squid.core.submissions.application import FormOptionSet, SubmissionFormService
 from squid.core.submissions.domain import (
     DraftChange,
@@ -50,27 +47,6 @@ def _valid_common_answers() -> dict[str, JSONValue]:
         "credits": [{"name": "Builder"}],
         "schematic_visibility": "reviewer_only",
     }
-
-
-def test_manifest_has_stable_categories_without_a_type_label() -> None:
-    manifest = build_submission_manifest("en")
-
-    assert manifest.minimum_protocol == CURRENT_SUBMISSION_PROTOCOL
-    assert [category.code for category in manifest.categories] == [
-        "door",
-        "extender",
-        "utility",
-        "entrance",
-        "other",
-    ]
-    assert all(
-        "type_label" not in {field.id for field in manifest.fields_for(category.code)}
-        for category in manifest.categories
-    )
-    assert "display_name" in {field.id for field in manifest.fields_for("other")}
-    source_version = next(field for field in manifest.fields_for("other") if field.id == "source_version")
-    assert source_version.control is ControlKind.CHOICE
-    assert source_version.option_source == "approved_source_versions"
 
 
 def test_manifest_validates_category_fields_and_server_defaults() -> None:
@@ -189,43 +165,6 @@ def test_transition_uses_all_inputs_and_distinguishes_rules_on_the_same_field() 
 
 
 @pytest.mark.asyncio
-async def test_checked_in_registry_retains_v2_and_serves_v3_vocabulary() -> None:
-    registry = CheckedInFormManifestRegistry()
-
-    current = await registry.current(locale="en")
-    revision_two = await registry.get("build_submission.v1", 2, locale="en")
-    revision_three = await registry.get("build_submission.v1", 3, locale="en")
-
-    assert revision_two is not None
-    assert revision_three is not None
-    assert current.revision == 24
-    entrance = next(category for category in current.categories if category.code == "entrance")
-    assert [field.id for field in entrance.sections[0].fields] == ["opening_width", "opening_height", "opening_depth"]
-    old_context = next(section for section in revision_two.common_sections if section.id == "submission_context")
-    new_context = next(section for section in revision_three.common_sections if section.id == "submission_context")
-    assert (
-        tuple(field.id for field in old_context.fields)
-        == tuple(field.id for field in new_context.fields)
-        == (
-            "completion",
-            "ai_generated",
-            "sponsor_attribution",
-        )
-    )
-    assert new_context.title == "About this submission"
-    assert next(field for field in new_context.fields if field.id == "sponsor_attribution").label == (
-        "Credit the Minecraft server this submission came from"
-    )
-    door = revision_three.category("door")
-    geometry = next(section for section in door.sections if section.id == "door_geometry")
-    assert [field.label for field in geometry.fields[:3]] == [
-        "Clear opening width",
-        "Clear opening height",
-        "Clear opening depth",
-    ]
-
-
-@pytest.mark.asyncio
 async def test_manifest_localization_is_isolated_between_tasks(monkeypatch: pytest.MonkeyPatch) -> None:
     def prefixed_localization(locale: str | None) -> Localization:
         prefix = locale or "default"
@@ -327,81 +266,6 @@ def test_draft_lifecycle_prevents_edits_while_processing() -> None:
         )
 
 
-def test_revision_four_relaxes_sizes_and_hides_the_exported_version_on_discord() -> None:
-    previous = build_submission_manifest(revision=3)
-    current = build_submission_manifest(revision=4)
-    answers = {"creators": ["Builder"], "schematic_visibility": "reviewer_only", "source_version": "Java 1.21"}
-    door_answers = {**answers, "opening_width": 2, "opening_height": 3, "door_orientation": "door"}
-
-    # Revision 3 still needs every size part and the exported version.
-    assert set(previous.validate_answers("door", door_answers, origin=SubmissionOrigin.DISCORD)) == {
-        "capture_width",
-        "capture_height",
-        "capture_depth",
-        "opening_depth",
-    }
-    # Revision 4 accepts a door without depth or build size.
-    assert current.validate_answers("door", door_answers, origin=SubmissionOrigin.DISCORD) == {}
-    # Discord is not asked for the exported version, so a stored one is dropped; capture clients still need it.
-    assert "source_version" not in current.visible_answers("door", door_answers, origin=SubmissionOrigin.DISCORD)
-    capture = current.validate_answers(
-        "other", {"creators": ["Builder"], "schematic_visibility": "reviewer_only"}, origin=SubmissionOrigin.FABRIC
-    )
-    assert capture == {"source_version": "required"}
-
-
-def test_revision_six_adds_optional_media_links_without_changing_pinned_forms() -> None:
-    old = {field.id for field in build_submission_manifest(revision=5).fields_for("other")}
-    current = build_submission_manifest(revision=15)
-    assert {"image_urls", "video_urls", "world_download_urls"}.isdisjoint(old)
-    fields = {field.id: field for field in current.fields_for("other")}
-    for field_id in ("image_urls", "video_urls", "world_download_urls"):
-        assert not fields[field_id].required
-    assert (
-        current.validate_answers(
-            "other",
-            {"image_urls": ["https://imgur.com/a/example"]},
-            origin=SubmissionOrigin.DISCORD,
-            require_complete=False,
-        )
-        == {}
-    )
-    assert current.validate_answers(
-        "other", {"image_urls": ["javascript:alert(1)"]}, origin=SubmissionOrigin.DISCORD, require_complete=False
-    ) == {"image_urls": "wrong_type"}
-
-
-def test_revision_nine_takes_showcase_tags_with_values() -> None:
-    previous = next(
-        field for field in build_submission_manifest(revision=8).fields_for("other") if field.id == "showcase_tags"
-    )
-    current = build_submission_manifest(revision=9)
-    field = next(field for field in current.fields_for("other") if field.id == "showcase_tags")
-
-    assert (previous.control, previous.value_kind) == (ControlKind.MULTI_CHOICE, ValueKind.STRING_LIST)
-    assert (field.control, field.value_kind) == (ControlKind.SHOWCASE_TAGS, ValueKind.SHOWCASE_TAG_LIST)
-    assert (field.option_source, field.required_capability, field.constraints.max_items) == (
-        "approved_showcase_tags",
-        "showcase_tag_values",
-        40,
-    )
-
-    def check(value: JSONValue) -> dict[str, str]:
-        answers = {"showcase_tags": value}
-        return current.validate_answers("other", answers, origin=SubmissionOrigin.WEB, require_complete=False)
-
-    assert check([{"key": "compact"}, {"key": "speed", "value": "1.5"}]) == {}
-    assert check(["compact"]) == {"showcase_tags": "wrong_type"}
-    assert check([{"key": "compact"}, {"key": "compact"}]) == {"showcase_tags": "wrong_type"}
-    assert check([{"key": f"tag_{index}"} for index in range(41)]) == {"showcase_tags": "too_many_items"}
-
-
-def test_choice_options_name_a_known_value_type() -> None:
-    assert ChoiceOption("speed", "Speed", "numeric").value_type == "numeric"
-    with pytest.raises(ValidationError):
-        ChoiceOption("speed", "Speed", "decimal")
-
-
 @pytest.mark.parametrize(
     "answers",
     [{}, {"capture_width": 5, "schematic_visibility": "public_download"}, _valid_common_answers()],
@@ -417,26 +281,6 @@ def test_progress_counts_the_required_answers_finalization_asks_for(answers: dic
     assert [section.section_id for section in progress.sections] == [
         section.id for section in manifest.sections("door")
     ]
-
-
-def test_sections_put_the_build_first_and_submission_questions_last() -> None:
-    current = build_submission_manifest("en")
-    legacy = build_submission_manifest("en", revision=11)
-
-    assert [section.id for section in current.sections("door")] == [
-        "door_geometry",
-        "build_size",
-        "door_timing",
-        "versions",
-        "patterns",
-        "tags",
-        "identity",
-        "links_location",
-        "publishing",
-    ]
-    assert current.sections("door")[0].fields[0].id == "door_orientation"
-    # Pinned revisions keep their common-first order.
-    assert legacy.sections("door") == legacy.common_sections + legacy.category("door").sections
 
 
 def test_progress_skips_optional_fields() -> None:

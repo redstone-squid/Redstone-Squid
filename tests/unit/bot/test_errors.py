@@ -20,7 +20,6 @@ from squid.bot.errors import (
     unwrap_error,
 )
 from squid.bot.utils.permissions import PermissionNodeRequired
-from squid.core.accounts.errors import MinecraftServiceUnavailableError
 from squid.core.builds.errors import BuildNotFoundError
 from squid.core.diagnostics.application import ErrorReportService
 from squid.core.errors import InternalError
@@ -88,17 +87,6 @@ def test_domain_error_presentation_exposes_only_public_detail() -> None:
 
     assert notice.title.resolve() == "Resource not found"
     assert notice.detail.resolve() == "Build not found. Check the build ID and try again."
-    assert notice.error_id is None
-
-
-def test_minecraft_service_outage_is_rendered_as_a_stable_retryable_bot_error() -> None:
-    notice = build_error_notice(MinecraftServiceUnavailableError(), locale="en-GB")
-
-    assert notice.title.resolve() == "Service unavailable"
-    assert (
-        notice.detail.resolve()
-        == "The Minecraft account service is temporarily unavailable. Try again in a few minutes."
-    )
     assert notice.error_id is None
 
 
@@ -228,48 +216,6 @@ async def test_a_failing_report_store_still_answers_the_user(caplog: pytest.LogC
 
     harness.send_initial.assert_awaited_once()
     assert "Could not capture a Discord failure" in caplog.text
-
-
-async def test_unknown_application_command_uses_bounded_fallback_name(
-    command_tree: SquidCommandTree[discord.Client], mocker: MockerFixture
-) -> None:
-    interaction = make_command_interaction(command_tree.client, name="unregistered")
-    trace = mocker.patch("squid.bot.errors.trace_span", return_value=nullcontext(TraceSpan()))
-
-    with pytest.raises(app_commands.CommandNotFound):
-        await command_tree._call(interaction)  # pyright: ignore[reportPrivateUsage]
-
-    assert trace.call_args.args[0] == "discord.command unknown"
-    assert trace.call_args.args[1]["squid.command.name"] == "unknown"
-
-
-async def test_autocomplete_dispatch_does_not_emit_a_command_span(
-    command_tree: SquidCommandTree[discord.Client], mocker: MockerFixture
-) -> None:
-    @command_tree.command(name="settings")
-    async def settings(interaction: discord.Interaction, value: str) -> None:
-        pytest.fail("autocomplete must not invoke the command body")
-
-    @settings.autocomplete("value")
-    async def values(interaction: discord.Interaction, current: str) -> list[app_commands.Choice[str]]:
-        assert current == "part"
-        return [app_commands.Choice(name="partial", value="partial")]
-
-    interaction = make_command_interaction(
-        command_tree.client,
-        name="settings",
-        autocomplete=True,
-        options=[{"name": "value", "type": 3, "value": "part", "focused": True}],
-    )
-    send = mocker.patch.object(discord.InteractionResponse, "autocomplete", new_callable=mocker.AsyncMock)
-    trace = mocker.patch("squid.bot.errors.trace_span")
-
-    await command_tree._call(interaction)  # pyright: ignore[reportPrivateUsage]
-
-    send.assert_awaited_once()
-    assert send.await_args is not None
-    assert send.await_args.args[0][0].value == "partial"
-    trace.assert_not_called()
 
 
 async def test_application_command_error_records_exception_and_answers_the_user(

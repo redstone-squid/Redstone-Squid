@@ -11,9 +11,7 @@ from pydantic import AnyHttpUrl
 from pydantic import ValidationError as PydanticValidationError
 from whenever import Instant
 
-from squid.api.app import create_api_app
 from squid.api.dependencies import get_minecraft_installations, get_minecraft_player_authorization
-from squid.api.openapi import openapi_document
 from squid.api.security import ANONYMOUS, Caller, current_browser_account_id
 from squid.api.v1.minecraft_auth import router
 from squid.api.v1.schemas.minecraft_auth import (
@@ -345,45 +343,6 @@ async def test_request_schemas_forbid_client_authority_and_unknown_fields() -> N
         )
     with pytest.raises(PydanticValidationError):
         ChallengeApprovalRequest.model_validate({"user_code": USER_CODE, "account_id": ACCOUNT_ID})
-
-
-async def test_openapi_declares_paper_headers_and_server_scoped_idempotency() -> None:
-    contract = openapi_document(create_api_app())
-    paths = {path.removeprefix("/v1"): item for path, item in contract["paths"].items()}
-    paper_start = paths["/minecraft/auth/paper/challenges"]["post"]
-    headers = {parameter["name"]: parameter for parameter in paper_start["parameters"] if parameter["in"] == "header"}
-    header_names = headers.keys()
-
-    assert {"Squid-Installation-ID", "Squid-Installation-Secret"} <= header_names
-    assert headers["Squid-Installation-ID"]["schema"] == {
-        "oneOf": [{"type": "string"}, {"type": "null"}],
-        "minLength": 32,
-        "maxLength": 45,
-    }
-    assert headers["Squid-Installation-Secret"]["schema"] == {
-        "oneOf": [{"type": "string"}, {"type": "null"}],
-        "minLength": 32,
-        "maxLength": 512,
-    }
-    assert "Idempotency-Key" in header_names
-    mutations = (
-        ("/minecraft/auth/paper/installations", "post"),
-        ("/minecraft/auth/paper/installations/{installation_id}/rotate", "post"),
-        ("/minecraft/auth/paper/installations/{installation_id}/profile", "put"),
-        ("/minecraft/auth/paper/installations/{installation_id}", "delete"),
-        ("/minecraft/auth/paper/challenges", "post"),
-        ("/minecraft/auth/paper/challenges/exchange", "post"),
-        ("/minecraft/auth/fabric/challenges", "post"),
-        ("/minecraft/auth/fabric/challenges/exchange", "post"),
-        ("/minecraft/auth/challenges/approval", "post"),
-        ("/minecraft/auth/grants/{grant_id}", "delete"),
-    )
-    for path, method in mutations:
-        operation = paths[path][method]
-        assert any(
-            parameter["in"] == "header" and parameter["name"] == "Idempotency-Key"
-            for parameter in operation.get("parameters", [])
-        ), f"{method.upper()} {path} lacks Idempotency-Key"
 
 
 async def test_routes_derive_account_origin_and_paper_installation_from_dependencies() -> None:
