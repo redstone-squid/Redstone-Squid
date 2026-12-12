@@ -2,7 +2,7 @@
 
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
-from functools import partial
+from functools import cached_property, partial
 from typing import Any, Literal, Self, cast, override
 from urllib.parse import urlencode
 from uuid import UUID
@@ -23,7 +23,7 @@ from squid.bot.catalogue.rows import build_row
 from squid.bot.catalogue.schematics.tools import SchematicTools
 from squid.bot.catalogue.search.clauses import CatalogueQuery
 from squid.bot.catalogue.search.filters import GuidedSearch, SearchSelection
-from squid.bot.catalogue.search.help import search_help
+from squid.bot.catalogue.search.help import baseline_search_hint, search_help
 from squid.bot.catalogue.search.labels import filter_label
 from squid.bot.catalogue.search.results import SearchFocus, SearchScreen
 from squid.bot.catalogue.standings import StandingsScreen
@@ -514,15 +514,12 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
         record_tools: RecordsScreen | None = None,
         initial_records: bool = False,
     ) -> None:
-        self._build_search_help = search_help(records=False, apply_example=self._apply_search_example)
-        self._record_search_help = search_help(records=True, apply_example=self._apply_search_example)
+        # Capture the viewer's baseline while the catalogue is being opened.
+        self._baseline_hint = baseline_search_hint()
         self._client = client
         self._mode = "records" if initial_records else "builds"
         self._query = self._record_search.query if self._mode == "records" else self._build_search.query
-        self._records = {
-            version: record_browser(client, self._open_holder, version_scope=version)
-            for version in RecordVersionShortcut
-        }
+        self._records: dict[RecordVersionShortcut, sp.Browser[PublicRecordSummary, ComponentsV2Target, AppRequest]] = {}
         self._record_tools = record_tools
         if record_tools is not None:
             record_tools.open_build = self._open_holder
@@ -722,6 +719,14 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
             nodes.append(self._record_browser or self._browser)
         return tuple(nodes)
 
+    @cached_property
+    def _build_search_help(self) -> sp.Tabs[ComponentsV2Target, AppRequest]:
+        return search_help(records=False, hint=self._baseline_hint, apply_example=self._apply_search_example)
+
+    @cached_property
+    def _record_search_help(self) -> sp.Tabs[ComponentsV2Target, AppRequest]:
+        return search_help(records=True, hint=self._baseline_hint, apply_example=self._apply_search_example)
+
     @property
     def _record_browser(self) -> sp.Browser[PublicRecordSummary, ComponentsV2Target, AppRequest] | None:
         if self._mode != "records":
@@ -732,7 +737,9 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
             if isinstance(expression, FieldExpression) and isinstance(expression.value, RecordVersionShortcut)
             else RecordVersionShortcut.ALL_TIME
         )
-        return self._records.get(version)
+        if version not in self._records:
+            self._records[version] = record_browser(self._client, self._open_holder, version_scope=version)
+        return self._records[version]
 
     def _workspace_controls(self) -> AppNode:
         browse_url = None
@@ -757,7 +764,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
 
         return sl.actions(
             tab("builds", tr(t"build-browse-all-builds = Builds"), "all-builds"),
-            bool(self._records) and tab("records", tr(t"build-browse-records = Records"), "all-records"),
+            tab("records", tr(t"build-browse-records = Records"), "all-records"),
             self._record_tools is not None
             and tab("tools", tr(t"build-browse-record-tools = Record tools"), "record-tools"),
             sl.form_trigger(
@@ -1057,7 +1064,6 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
             and query.source is None
             and isinstance(expression, FieldExpression)
             and isinstance(expression.value, RecordVersionShortcut)
-            and expression.value in self._records
         ):
             self._results = None
             self._accept_search(query, sort)

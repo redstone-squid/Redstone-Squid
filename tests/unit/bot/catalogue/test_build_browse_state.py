@@ -3,7 +3,7 @@
 from datetime import UTC, datetime
 from types import SimpleNamespace
 from typing import cast
-from unittest.mock import AsyncMock, Mock
+from unittest.mock import AsyncMock, Mock, patch
 from uuid import uuid4
 
 import anyio
@@ -17,6 +17,7 @@ from squid.bot.catalogue.browse import BuildBrowseScreen, _BuildDetail, _open_cr
 from squid.bot.catalogue.build_feedback import BuildReportScreen
 from squid.bot.catalogue.records import RecordsScreen
 from squid.bot.catalogue.search.clauses import CatalogueQuery
+from squid.bot.catalogue.search.help import search_help
 from squid.bot.catalogue.search.results import SearchFocus
 from squid.bot.routes import ScreenUnavailable
 from squid.bot.submission.build_card import BuildCard
@@ -975,6 +976,19 @@ async def test_all_types_clears_title_filters_and_preserves_other_filters() -> N
         assert screen._sort == "-created_at"
         assert service.search.call_args.args[0].query == "door"
         ui.assert_within_limits()
+
+
+async def test_catalogue_defers_unused_views_and_reuses_help() -> None:
+    with patch("squid.bot.catalogue.browse.search_help", wraps=search_help) as help_factory:
+        screen = _screen(initial_id=None)
+        async with stage(screen) as ui:
+            help_factory.assert_not_called()
+            assert not screen._records
+            await toggle_help(ui)
+            await ui.press("close-help")
+            await toggle_help(ui)
+            help_factory.assert_called_once()
+            assert ui.has_text("creator:Steve")
 
 
 @pytest.mark.parametrize("records", [False, True])
