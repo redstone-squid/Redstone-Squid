@@ -11,6 +11,7 @@ from squid.bot._types import GuildMessageable
 from squid.bot.ui import render_payload, text_node
 from squid.core.community.application import WelcomeRelayService
 from squid.core.community.domain import WelcomeRelayDecision, WelcomeRelayPolicy
+from squid.core.i18n import tr
 from squid.core.settings.domain.runtime import RuntimeSettings
 from squid_i18n import Text, mention
 from squid_ui.ext.discord.delivery import send_to
@@ -73,7 +74,10 @@ class WelcomeRelay[BotT: squid.bot.app.RedstoneSquid](Cog):
             return
 
         # Text keeps the mention structured; a "<@id>" string would be escaped as literal text.
-        content = Text.join(mention(decision.member_id), decision.system_content.split(decision.matched_name))
+        member = mention(decision.member_id)
+        parts = decision.system_content.split(decision.matched_name)
+        # A username like "you" can also occur in Discord's greeting.
+        content = Text.join(member, parts) if len(parts) == 2 else tr(t"welcome-relay-greeting = Welcome, {member}!")
         await send_to(
             general_channel,
             allowed_mentions=AllowedMentions(users=False, roles=False, everyone=False, replied_user=False),

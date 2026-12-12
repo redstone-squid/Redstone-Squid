@@ -69,8 +69,18 @@ class Member:
     guild: Channel
 
 
+@pytest.mark.parametrize(
+    ("name", "greeting", "expected"),
+    [
+        ("Alice", "Everyone welcome Alice!", "Everyone welcome <@42>!"),
+        ("you", "Welcome, you. We hope you brought pizza.", "Welcome, <@42>!"),
+    ],
+)
 @pytest.mark.parametrize("message_first", [False, True])
 async def test_welcome_relay_forwards_once_in_either_event_order_without_cache_or_wait(
+    name: str,
+    greeting: str,
+    expected: str,
     message_first: bool,
     mocker: MockerFixture,
 ) -> None:
@@ -92,11 +102,9 @@ async def test_welcome_relay_forwards_once_in_either_event_order_without_cache_o
     cog = welcome_relay.WelcomeRelay(cast(Any, bot))
     message = cast(
         discord.Message,
-        Message(
-            Channel(10), discord.MessageType.new_member, "Everyone welcome Alice!", Member(42, "Alice", Channel(1))
-        ),
+        Message(Channel(10), discord.MessageType.new_member, greeting, Member(42, name, Channel(1))),
     )
-    member = cast(discord.Member, Member(42, "Alice", Channel(1)))
+    member = cast(discord.Member, Member(42, name, Channel(1)))
     sent: list[object] = []
     mentions: list[discord.AllowedMentions] = []
 
@@ -134,7 +142,7 @@ async def test_welcome_relay_forwards_once_in_either_event_order_without_cache_o
                 await cog.maybe_forward_welcome_message(message)
 
     fetch_channel.assert_awaited_once_with(20)
-    assert sent == [["Everyone welcome <@42>!"]]
+    assert sent == [[expected]]
     assert random_source.calls == 1
     assert len(mentions) == 1
     assert mentions[0].users is False
