@@ -21,45 +21,24 @@ from squid.core.records.domain.models import RecordVersionShortcut
 from squid_i18n import md_tr
 from squid_reactivity import computed
 from squid_ui.ext.discord.target_types import ComponentsV2Target
-from squid_ui.sources import batch_fingerprint
 
 if TYPE_CHECKING:
     from squid.bot.app import RedstoneSquid
 
 
-class RecordSource:
-    capabilities = sl.sources.SourceCapabilities(
-        prefetch=True,
-        backward=True,
-        offsets=True,
-        jumpable=True,
-        count=sl.sources.CountPrecision.EXACT,
-    )
-
+class RecordSource(sl.sources.OffsetSource[PublicRecordSummary]):
     def __init__(self, client: RedstoneSquid, version_scope: RecordVersionShortcut) -> None:
         self._client = client
         self._version_scope = version_scope
 
-    async def fetch(self, position: sl.sources.Position, fetch_size: int) -> sl.sources.Batch[PublicRecordSummary]:
+    async def read(self, offset: int, limit: int) -> sl.sources.Slice[PublicRecordSummary]:
         page = await self._client.current_application().public_records.list_page(
-            selector=PageSelector(offset=position.offset),
-            page_size=fetch_size,
+            selector=PageSelector(offset=offset),
+            page_size=limit,
             sort=RecordListSort.CATEGORY,
             filters=RecordListFilters(version_scope=self._version_scope),
         )
-        # This source exposes offset jumps; the service may return cursor links at offset zero.
-        return sl.sources.Batch(
-            sl.sources.Position(str(page.items[0].record_id) if page.items else None, position.offset),
-            page.items,
-            previous=sl.sources.Position(offset=max(0, position.offset - fetch_size))
-            if page.prev is not None
-            else None,
-            next=sl.sources.Position(offset=position.offset + len(page.items)) if page.next is not None else None,
-            item_count=page.total,
-        )
-
-    def fingerprint(self, batch: sl.sources.Batch[PublicRecordSummary]) -> str:
-        return batch_fingerprint(batch.items, lambda record: str(record.record_id))
+        return sl.sources.Slice(page.items, page.total)
 
 
 class RecordSession(sp.BrowseSession[PublicRecordSummary]):
@@ -127,7 +106,7 @@ def record_browser(
     session = RecordSession(
         RecordSource(client, version_scope),
         identity=lambda record: str(record.record_id),
-        fetch_size=CATALOGUE_PAGE_SIZE,
+        pagination=sl.pages.numbered(size=CATALOGUE_PAGE_SIZE, adjustable=True, maximum=MAX_CATALOGUE_PAGE_SIZE),
     )
     return sp.Browser(
         session,
@@ -136,8 +115,6 @@ def record_browser(
         summary=lambda record: catalogue_row(session.label(record), record_result_line(record)),
         detail=detail,
         overflow=sp.PageOverflow.KEEP,
-        maximum_fetch_size=MAX_CATALOGUE_PAGE_SIZE,
-        show_fetch_size=True,
         title=tr(t"record-browse-title = Records"),
         empty=tr(t"record-browse-empty = No published records are available."),
     )

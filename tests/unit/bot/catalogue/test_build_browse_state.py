@@ -608,7 +608,7 @@ async def test_back_shows_updated_build_on_the_same_catalogue_page(open_by_id: b
         build.width = 5
         await ui.press("linked-build.back" if open_by_id else "builds.back")
         assert any("5 x 4 x ?" in text for text in ui.texts())
-        assert any("Page 2 of 2" in text for text in ui.texts())
+        assert ui.control("builds.seek.jump").label == "2 / 2"
 
 
 async def test_records_open_holders_and_preserve_the_selected_record() -> None:
@@ -1085,7 +1085,7 @@ async def test_older_loads_pending_builds_as_the_clicker(monkeypatch: pytest.Mon
         with current_acting_context.set(gateway):
             await ui.press("builds.next")
             assert current_acting_context.get() is gateway
-        assert any("Page 2 of 2" in text for text in ui.texts())
+        assert ui.control("builds.seek.jump").label == "2 / 2"
         assert [option["value"] for option in ui.control("builds.open").payload["options"]] == ["1"]
 
 
@@ -1230,7 +1230,7 @@ async def test_catalogue_jump_form_requests_the_numbered_build_page() -> None:
         form = await ui.press_for_form("builds.seek.jump")
         await form.submit({"page": "13"})
         assert queries.list_entries.await_args.kwargs["selector"] == PageSelector(offset=180)
-        assert any("Page 13 of 27" in text for text in ui.texts())
+        assert ui.control("builds.seek.jump").payload["label"] == "13 / 27"
         ui.assert_within_limits()
 
 

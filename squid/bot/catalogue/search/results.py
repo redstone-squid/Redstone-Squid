@@ -409,7 +409,7 @@ class _GroupedBuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, Redst
 class SearchScreen(sd.Screen[None, Any, RedstoneSquid]):
     """A resource-backed search workspace that ends when replaced or timed out."""
 
-    policy = sd.ResponseSpec(nav=sl.page_jump_nav, timeout=180, audience="public", session=sd.SessionSpec("search"))
+    policy = sd.ResponseSpec(timeout=180, audience="public", session=sd.SessionSpec("search"))
 
     def __init__(
         self,
@@ -449,9 +449,7 @@ class SearchScreen(sd.Screen[None, Any, RedstoneSquid]):
             ),
             detail=self._detail,
             overview=self._overview,
-            fetch_size=request.page_size,
-            maximum_fetch_size=MAX_CATALOGUE_PAGE_SIZE,
-            show_fetch_size=True,
+            pagination=sl.pages.numbered(size=request.page_size, adjustable=True, maximum=MAX_CATALOGUE_PAGE_SIZE),
             title=title,
             empty=(),
             copy=sp.LoadingCopy(

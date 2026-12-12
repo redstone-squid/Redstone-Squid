@@ -79,16 +79,7 @@ MAX_CREDITS_LISTED = 25
 """Maximum credits offered by one Discord select."""
 
 
-class _BuildSource:
-    capabilities = sl.sources.SourceCapabilities(
-        prefetch=True,
-        backward=True,
-        offsets=True,
-        fixed_groups=True,
-        jumpable=True,
-        count=sl.sources.CountPrecision.EXACT,
-    )
-
+class _BuildSource(sl.sources.OffsetSource[ListedBuild]):
     def __init__(
         self, client: RedstoneSquid, statuses: frozenset[BuildStatus], actor: Callable[[], Awaitable[Actor]]
     ) -> None:
@@ -96,7 +87,7 @@ class _BuildSource:
         self._client = client
         self._statuses = statuses
 
-    async def fetch(self, position: sl.sources.Position, fetch_size: int) -> sl.sources.Batch[ListedBuild]:
+    async def read(self, offset: int, limit: int) -> sl.sources.Slice[ListedBuild]:
         application = (
             self._client.application_for(await self._actor())
             if BuildStatus.PENDING in self._statuses
@@ -104,22 +95,10 @@ class _BuildSource:
         )
         page = await application.build_queries.list_entries(
             statuses=self._statuses,
-            selector=PageSelector(offset=position.offset),
-            page_size=fetch_size,
+            selector=PageSelector(offset=offset),
+            page_size=limit,
         )
-        # This source exposes offset jumps; the service may return cursor links at offset zero.
-        return sl.sources.Batch(
-            sl.sources.Position(str(page.items[0].id) if page.items else None, position.offset),
-            page.items,
-            previous=sl.sources.Position(offset=max(0, position.offset - fetch_size))
-            if page.prev is not None
-            else None,
-            next=sl.sources.Position(offset=position.offset + len(page.items)) if page.next is not None else None,
-            item_count=page.total,
-        )
-
-    def fingerprint(self, batch: sl.sources.Batch[ListedBuild]) -> str:
-        return batch_fingerprint(batch.items, lambda build: str(build.id))
+        return sl.sources.Slice(page.items, page.total)
 
 
 class _NeighbourBuildSource:
@@ -438,7 +417,6 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
     # need their own message. Keep all three available while browsing.
     policy = sd.ResponseSpec(
         audience="public",
-        nav=sl.page_jump_nav,
         timeout=300,
         live_updates=True,
         session=sd.SessionSpec("build-browse"),
@@ -508,9 +486,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
             summary=_build_summary,
             detail=self._detail,
             refresh_on_back=True,
-            fetch_size=CATALOGUE_PAGE_SIZE,
-            maximum_fetch_size=MAX_CATALOGUE_PAGE_SIZE,
-            show_fetch_size=True,
+            pagination=sl.pages.numbered(size=CATALOGUE_PAGE_SIZE, adjustable=True, maximum=MAX_CATALOGUE_PAGE_SIZE),
             title=tr(t"bot-submission-build-browse-build-catalogue = Build catalogue"),
             empty=tr(t"build-list-empty = No builds are available."),
             # `_BuildSource` uses the default listing order: highest, so newest, build ID first.
