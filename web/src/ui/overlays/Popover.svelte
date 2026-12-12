@@ -19,9 +19,10 @@
     /** Which trigger edge the panel lines up with. */
     align?: "start" | "end";
     panel?: boolean;
+    panelClass?: string;
     children: Snippet;
   };
-  let { trigger, align = "start", panel = false, children }: Props = $props();
+  let { trigger, align = "start", panel = false, panelClass, children }: Props = $props();
   const id = $props.id();
 </script>
 
@@ -40,6 +41,7 @@
         ? "max-h-[70dvh] w-[min(24rem,calc(100vw-2rem))] overflow-auto p-2"
         : "w-max max-w-[min(22rem,calc(100vw-2rem))] p-3",
       align === "start" ? "dropdown-start" : "dropdown-end",
+      panelClass,
     )}>{@render children()}</svelte:element
   >
 </svelte:element>
