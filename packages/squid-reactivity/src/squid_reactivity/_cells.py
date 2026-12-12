@@ -10,9 +10,8 @@ from typing import TYPE_CHECKING, Final, override
 
 from squid_reactivity._access import _READ_CONSISTENCY, _active, _ReadConsistency
 from squid_reactivity._addresses import CellAddress, SubscriberRegistry, SubscriptionSource
-from squid_reactivity._delivery import hold
 from squid_reactivity._evaluation import FRAME
-from squid_reactivity._runtime import _bump_epoch
+from squid_reactivity._runtime import _runtime
 from squid_reactivity._tracking import _ReactiveSource
 
 if TYPE_CHECKING:
@@ -89,7 +88,7 @@ class _Cell[ValueT](_ReactiveSource):
     def touch(self) -> None:
         """Advance the version without replacing the value."""
         self.version += 1
-        _bump_epoch()
+        _runtime.bump_epoch()
 
     def track(self, version: int) -> None:
         """Record a read of this cell at `version` with whatever is consuming it."""
@@ -135,7 +134,7 @@ class _Version(_ReactiveSource):
 
     def advance(self) -> None:
         self.version += 1
-        _bump_epoch()
+        _runtime.bump_epoch()
 
     @override
     def dependencies(self) -> tuple[_ReactiveSource, ...]:
@@ -166,5 +165,5 @@ class Signal(_Version, SubscriptionSource):
     def notify(self) -> None:
         """Tell readers that tracked this signal that the state behind it changed."""
         self.advance()
-        with hold():
+        with _runtime.hold():
             self.address.publish()

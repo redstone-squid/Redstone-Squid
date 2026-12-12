@@ -15,11 +15,11 @@ from squid_reactivity._access import (
     _current_task,
     _current_transaction,
 )
-from squid_reactivity._delivery import hold
 from squid_reactivity._errors import (
     FreshTransactionError,
     StaleReactiveContextError,
 )
+from squid_reactivity._runtime import _runtime
 from squid_reactivity.transactions._context import (
     ActorRef,
     Causality,
@@ -239,10 +239,10 @@ def _run_transaction(context: TransactionContext, *, readonly: bool = False) -> 
             yield current.handle
         except BaseException as error:
             _CURRENT_TRANSACTION.reset(token)
-            with hold():
+            with _runtime.hold():
                 current.rollback(error)
             raise
         _CURRENT_TRANSACTION.reset(token)
         # Change listeners wait until subscribers and result callbacks have all run.
-        with hold():
+        with _runtime.hold():
             current.finish()

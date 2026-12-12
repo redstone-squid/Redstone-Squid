@@ -8,7 +8,7 @@ from weakref import WeakValueDictionary
 
 from squid_reactivity._addresses import CellAddress
 from squid_reactivity._cells import _Version
-from squid_reactivity._delivery import hold
+from squid_reactivity._runtime import _runtime
 
 logger = logging.getLogger(__name__)
 
@@ -174,7 +174,7 @@ class LocalTopicBus(TopicBus):
 
     @override
     def publish(self, *addresses: TopicName) -> None:
-        with hold():
+        with _runtime.hold():
             self._publish(addresses)
 
     def _publish(self, addresses: tuple[TopicName, ...]) -> None:

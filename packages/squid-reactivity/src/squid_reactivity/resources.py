@@ -39,7 +39,7 @@ from squid_reactivity._evaluation import (
     observe_async_bindings as observe_async_bindings,
 )
 from squid_reactivity._model import declared_cells
-from squid_reactivity._runtime import _bump_epoch
+from squid_reactivity._runtime import _runtime
 from squid_reactivity._tracking import Dependencies, _ReactiveSource
 from squid_reactivity.completion import Completion
 from squid_reactivity.diagnostics import ResourceEventSnapshot
@@ -354,7 +354,7 @@ class Resource[ValueT](AsyncBinding[ResourceStatus[ValueT]], _ReactiveSource, Su
     def _moved(self) -> None:
         """Advance the resource version and the epoch used by computed caches."""
         self.version += 1
-        _bump_epoch()
+        _runtime.bump_epoch()
 
     def _notify(self) -> None:
         """Notify readers of a status change, including an explicit reload becoming pending."""

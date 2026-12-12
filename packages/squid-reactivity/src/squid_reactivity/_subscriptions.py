@@ -13,7 +13,7 @@ from typing import Self, override
 
 from squid_reactivity._access import _CURRENT_TRANSACTION
 from squid_reactivity._addresses import CellAddress
-from squid_reactivity._delivery import schedule
+from squid_reactivity._runtime import _runtime
 from squid_reactivity._trace import ListenerDecision, _recording
 from squid_reactivity._tracking import Dependencies, _equal, capture_reads, observe_reads
 from squid_reactivity.topics import DependencyAddress, Topic
@@ -165,7 +165,7 @@ class _QueuedConsumer:
         self._subscriptions.commit()
 
     def _notified(self, address: DependencyAddress) -> None:
-        schedule(self._deliver)
+        _runtime.schedule(self._deliver)
 
     def _deliver(self) -> None:
         if self._closed:
@@ -243,7 +243,7 @@ class Effect(_QueuedConsumer):
         super().__init__()
         self._run = run
         self._cleanup: Callable[[], None] | None = None
-        schedule(self._deliver)
+        _runtime.schedule(self._deliver)
 
     @override
     def close(self) -> None:
@@ -283,7 +283,7 @@ class Effect(_QueuedConsumer):
         finally:
             self._subscribe(dependencies)
         if not current:
-            schedule(self._deliver)
+            _runtime.schedule(self._deliver)
 
     def _clean_up(self) -> None:
         cleanup, self._cleanup = self._cleanup, None

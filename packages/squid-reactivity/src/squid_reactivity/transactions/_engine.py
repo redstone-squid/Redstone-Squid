@@ -30,7 +30,6 @@ from squid_reactivity._access import (
 )
 from squid_reactivity._addresses import CellAddress
 from squid_reactivity._cells import _Cell, _Missing
-from squid_reactivity._delivery import hold
 from squid_reactivity._errors import (
     FrameworkIntegrityError,
     ReactiveConflictError,
@@ -39,7 +38,7 @@ from squid_reactivity._errors import (
     TransactionValidationError,
     UndeclaredStateError,
 )
-from squid_reactivity._runtime import _bump_epoch, _runtime
+from squid_reactivity._runtime import _runtime
 from squid_reactivity.diagnostics import (
     emit_causal_event,
     emit_continuation_failure,
@@ -240,7 +239,7 @@ class _TransactionEngine:
             entry.reversible = entry.reversible and cell.reversible
         # The staged version is what a read inside this transaction reports, so a computed that
         # sampled it has to be told the world moved even though nothing is published yet.
-        _bump_epoch()
+        _runtime.bump_epoch()
 
     def enlist[ParticipantT: TransactionParticipant[Any]](
         self, key: object, factory: Callable[[], ParticipantT]
@@ -411,7 +410,7 @@ class _TransactionEngine:
         self.phase = _Phase.COMMITTED
         self.computed_caches.clear()
         if patches:
-            _bump_epoch()
+            _runtime.bump_epoch()
 
     def finalize_commit(self) -> None:
         """Notify reactive consumers after publication, isolating continuation failures."""
@@ -468,7 +467,7 @@ class _TransactionEngine:
                 self.cleanup_errors.append(report)
                 _log.exception("a reactive owner failed to process its rolled-back state")
         if self.writes:
-            _bump_epoch()
+            _runtime.bump_epoch()
         return tuple(self.cleanup_errors)
 
     def _emit_commit(self, commit: TransactionCommit) -> None:
@@ -552,7 +551,7 @@ def _write[ValueT](owner: ReactiveStateOwner, name: str, cell: _Cell[ValueT], va
     if current is not None and not current.writable():
         current.reject_stale(f"{type(owner).__name__}.{name}")
     if current is None or not current.protects(owner):
-        with hold():
+        with _runtime.hold():
             cell.write(value)
             # The value is already published, so a failing owner cannot fail the assignment,
             # just as it cannot fail a commit in `finalize_commit`.
