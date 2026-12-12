@@ -7,7 +7,6 @@ from litestar.connection import ASGIConnection
 from litestar.middleware.authentication import AbstractAuthenticationMiddleware, AuthenticationResult
 from litestar.types import Receive, Scope, Send
 
-from squid.api.dependencies import get_application
 from squid.api.rate_limit import enforce_route_rate_limits
 from squid.api.security import ANONYMOUS, authenticated_caller, current_caller
 from squid.core.actors import current_acting_context
@@ -33,7 +32,6 @@ class CallerAuthenticationMiddleware(AbstractAuthenticationMiddleware):
             await enforce_route_rate_limits(request, await authenticated_caller(request))
         caller = await current_caller(request)
         context = caller.context()
-        request.state.acting_context = context
         current_acting_context.set(context)
         operation = getattr(request.scope.get("route_handler"), "operation_id", None)
         if operation in {
@@ -63,7 +61,7 @@ class CallerAuthenticationMiddleware(AbstractAuthenticationMiddleware):
             "search_export",
             "search_execute",
         }:
-            application = await get_application(request)
+            application = caller.application(request)
             if caller.account_id is None or (caller.browser_session_id is not None and context.session_id is None):
                 display_baseline.set(await application.settings.resolve_baseline(caller.title_baseline))
             else:

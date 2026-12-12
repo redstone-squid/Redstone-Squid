@@ -3,7 +3,6 @@
 import logging
 from collections.abc import Mapping
 from http import HTTPStatus
-from typing import TYPE_CHECKING
 
 from litestar import Litestar, Request, Response
 from litestar.exceptions import HTTPException, ValidationException
@@ -36,9 +35,6 @@ from squid.core.i18n import localization_for, tr
 from squid.core.observability import correlated_log_buffer, correlation_id, correlation_reference
 from squid_i18n import localization_scope
 
-if TYPE_CHECKING:
-    from squid.runtime import ApiApplication, ApplicationRuntime
-
 logger = logging.getLogger(__name__)
 
 PROBLEM_DETAIL_MEDIA_TYPE = "application/problem+json"
@@ -66,13 +62,12 @@ async def _capture(request: Request, error: Exception, request_id: str) -> None:
     storage errors so reporting cannot prevent the HTTP error response.
     """
     try:
-        runtime: ApplicationRuntime[ApiApplication] | None = request.app.state.get("runtime")
-        if runtime is None:
+        if request.app.state.get("runtime") is None:
             return
         caller = request.scope.get("user")
-        context = caller.context() if isinstance(caller, Caller) else ANONYMOUS.context()
+        application = (caller if isinstance(caller, Caller) else ANONYMOUS).application(request)
         buffer = correlated_log_buffer()
-        await runtime.open(context).error_reports.record(
+        await application.error_reports.record(
             error,
             correlation_id=request_id,
             reference=correlation_reference(request_id),

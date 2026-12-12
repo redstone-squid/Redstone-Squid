@@ -27,7 +27,6 @@ from squid.api.contract import iter_contract_routes
 from squid.api.security import Caller, current_caller
 from squid.core.errors import AuthenticationError
 from squid.core.idempotency import IdempotencyService, PendingRequest, StoredResponse, UnsafeHttpMethod
-from squid.runtime import ApiApplication, ApplicationRuntime
 
 _UNSAFE_METHODS = frozenset(UnsafeHttpMethod)
 _REPLAYED_HEADERS = frozenset(
@@ -107,8 +106,7 @@ async def reserve_idempotent_request_for(
         return
     if namespace is None and caller.kind == "anonymous":
         raise AuthenticationError
-    runtime = cast(ApplicationRuntime[ApiApplication], request.app.state.runtime)
-    service = runtime.open(caller.context()).idempotency
+    service = caller.application(request).idempotency
     route_path = request.scope.get("path_template", request.url.path)
     fingerprint = await _request_fingerprint(request, route_path)
     reservation = await service.reserve(

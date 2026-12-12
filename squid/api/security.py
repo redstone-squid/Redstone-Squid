@@ -3,7 +3,7 @@
 import hmac
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field, replace
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 from uuid import UUID
 
 from litestar import Request, Response
@@ -22,6 +22,9 @@ from squid.core.minecraft_auth.application.crypto import PLAYER_TOKEN_PREFIX
 from squid.core.permissions.application.services import PermissionService
 from squid.core.permissions.domain import CATALOGUE, Pattern, PermissionNode
 from squid.core.permissions.errors import CredentialPermissionDeniedError, PermissionDeniedError
+
+if TYPE_CHECKING:
+    from squid.runtime import ApiApplication, ApplicationRuntime
 
 
 @dataclass(frozen=True, slots=True)
@@ -132,6 +135,18 @@ class Caller:
         """Identify the HTTP operator and the subject of application work."""
         return self.acting_context or ActingContext.direct(self.to_actor())
 
+    def application(self, request: Request) -> ApiApplication:
+        """Share services between guards, hooks and the handler for this request."""
+        state = request.state
+        cached: tuple[Caller, ApiApplication] | None = state.get("caller_application")
+        # A request can switch callers during impersonation. Equality omits audit IDs.
+        if cached is not None and cached[0] is self:
+            return cached[1]
+        runtime: ApplicationRuntime[ApiApplication] = request.app.state.runtime
+        application = runtime.open(self.context())
+        state.caller_application = (self, application)
+        return application
+
     def require_account_id(self) -> int:
         """Return the account authenticated by this credential."""
         if self.account_id is None:
@@ -155,9 +170,9 @@ def requires(node: PermissionNode | str) -> Callable[[ASGIConnection, BaseRouteH
     required = CATALOGUE[node] if isinstance(node, str) else node
 
     async def check(connection: ASGIConnection, _handler: BaseRouteHandler) -> None:
-        caller = await current_caller(Request(connection.scope))
-        permissions = connection.app.state.runtime.open(caller.context()).permissions
-        await caller.require(permissions, required)
+        request = Request(connection.scope)
+        caller = await current_caller(request)
+        await caller.require(caller.application(request).permissions, required)
 
     return check
 
@@ -181,9 +196,7 @@ async def current_caller(request: Request) -> Caller:
         operation = getattr(request.scope.get("route_handler"), "operation_id", None) or request.method
         resource_ids = [f"{key}={value}" for key, value in request.path_params.items() if isinstance(value, int | UUID)]
         operation = " ".join((operation, *resource_ids))
-        resolved = await request.app.state.runtime.open(caller.context()).impersonation.use(
-            binding, session_id, operation
-        )
+        resolved = await caller.application(request).impersonation.use(binding, session_id, operation)
         target = resolved.target
         effective = replace(operator, account_id=target.id, audit_use_id=resolved.use_id)
         caller = replace(
@@ -215,13 +228,13 @@ async def _authenticate_caller(request: Request) -> Caller:
     CSRF cookie and header values. Invalid supplied credentials raise
     AuthenticationError rather than falling back to another credential.
     """
-    # Credentials are checked before anyone is known to act, so they are checked anonymously.
-    authenticating = request.app.state.runtime.open(ANONYMOUS.context())
     authorization = request.headers.get("Authorization")
     if authorization is None:
         session_token = request.cookies.get("__Host-squid_session")
-        web_auth = authenticating.web_auth
-        if session_token is None or web_auth is None:
+        if session_token is None:
+            return ANONYMOUS
+        web_auth = ANONYMOUS.application(request).web_auth
+        if web_auth is None:
             return ANONYMOUS
         identity = await web_auth.authenticate(session_token)
         if identity is None:
@@ -259,6 +272,7 @@ async def _authenticate_caller(request: Request) -> Caller:
             subject="legacy-bootstrap",
             nodes=config.api.secret_patterns,
         )
+    authenticating = ANONYMOUS.application(request)
     token = authorization.removeprefix("Bearer ")
     if token.startswith(f"{CLI_SESSION_TOKEN_PREFIX}_"):
         cli_authorization = authenticating.cli_authorization

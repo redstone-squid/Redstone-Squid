@@ -1,14 +1,11 @@
 """Named Litestar dependencies shared by versioned routes."""
 
-from typing import cast
-
 from litestar import Request
 from litestar.di import NamedDependency, Provide
 from litestar.params import SkipValidation
 
-from squid.api.security import ANONYMOUS, Caller, current_caller
+from squid.api.security import Caller, current_caller
 from squid.core.accounts.application import AccountService
-from squid.core.actors import ActingContext
 from squid.core.auth.application.web import WebSessionService
 from squid.core.builds.application import BuildQueryService, BuildService
 from squid.core.catalogue.application import CatalogueStatsService
@@ -27,14 +24,13 @@ from squid.core.suggestions.application import SuggestionService
 from squid.core.tags.application import TagService
 from squid.core.versions.application.services import VersionService
 from squid.core.voting.application import VoteService
-from squid.runtime import ApiApplication, ApplicationRuntime
+from squid.runtime import ApiApplication
 
 
 async def get_application(request: Request) -> ApiApplication:
     """Return the application acting for this request's authenticated caller."""
-    runtime = cast(ApplicationRuntime[ApiApplication], request.app.state.runtime)
-    context = request.state.get("acting_context")
-    return runtime.open(context if isinstance(context, ActingContext) else ANONYMOUS.context())
+    caller = await current_caller(request)
+    return caller.application(request)
 
 
 Application = NamedDependency[SkipValidation[ApiApplication]]
