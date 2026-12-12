@@ -16,6 +16,10 @@ class Cart(Reactive):
     detailed: bool = state(False)
 
     @computed
+    def selected(self) -> int:
+        return self.pears if self.detailed else self.apples
+
+    @computed
     def parity(self) -> int:
         return self.apples % 2
 
@@ -53,6 +57,20 @@ def test_an_effect_follows_the_branch_it_took() -> None:
         cart.pears = 2
 
     assert seen == [-1, 1, 2]
+
+
+def test_consumers_follow_a_computed_that_switches_between_equal_inputs() -> None:
+    cart = Cart()
+    runs: list[int] = []
+    changes: list[int] = []
+    with effect(lambda: runs.append(cart.selected)), on_change(lambda: cart.selected, changes.append):
+        cart.detailed = True
+        assert runs == [0]
+        assert changes == []
+
+        cart.pears = 2
+        assert runs == [0, 2]
+        assert changes == [2]
 
 
 def test_an_effect_may_assign_state() -> None:

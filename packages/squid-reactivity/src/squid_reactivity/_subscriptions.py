@@ -156,8 +156,18 @@ class _QueuedConsumer:
         self.close()
 
     def _subscribe(self) -> None:
-        self._subscriptions.stage(self._dependencies.addresses())
+        addresses = self._dependencies.addresses()
+        if addresses == self._subscriptions.committed:
+            return
+        self._subscriptions.stage(addresses)
         self._subscriptions.commit()
+
+    def _current(self) -> bool:
+        if not self._dependencies.current():
+            return False
+        # Validation can switch a computed to new inputs without changing its value.
+        self._subscribe()
+        return True
 
     def _notified(self, address: DependencyAddress) -> None:
         schedule(self._deliver)
@@ -195,7 +205,7 @@ class ChangeListener[ValueT](_QueuedConsumer):
     def _deliver(self) -> None:
         # Several notifications queue this listener once. One that was a false alarm,
         # such as a write under a computed whose value stayed the same, stops here.
-        if self._closed or self._dependencies.current():
+        if self._closed or self._current():
             return
         try:
             with observe_reads() as dependencies:
@@ -242,7 +252,7 @@ class Effect(_QueuedConsumer):
 
     @override
     def _deliver(self) -> None:
-        if self._closed or (self._started and self._dependencies.current()):
+        if self._closed or (self._started and self._current()):
             return
         self._started = True
         self._clean_up()
