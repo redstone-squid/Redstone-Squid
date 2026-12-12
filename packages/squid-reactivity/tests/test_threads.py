@@ -119,15 +119,18 @@ def test_worker_writes_do_not_advance_parent_cache_epoch() -> None:
     assert model.doubled == 2
 
 
-@pytest.mark.parametrize("access", ["read", "write", "construct", "nested", "handle"])
+@pytest.mark.parametrize("access", ["read", "computed", "write", "construct", "nested", "handle"])
 def test_copied_transaction_context_is_rejected_on_another_thread(access: str) -> None:
     model = Model()
     with transaction() as tx:
         model.value = 7
+        assert model.doubled == 14
 
         def work() -> None:
             if access == "read":
                 _ = model.value
+            elif access == "computed":
+                _ = model.doubled
             elif access == "write":
                 model.value = 99
             elif access == "construct":

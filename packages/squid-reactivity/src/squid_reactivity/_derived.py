@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 from time import perf_counter_ns
 from typing import Any, override
 
-from squid_reactivity._access import _READ_CONSISTENCY, ReactiveStateOwner, _active
+from squid_reactivity._access import _CURRENT_TRANSACTION, _READ_CONSISTENCY, ReactiveStateOwner, _active
 from squid_reactivity._errors import _AtomicResourcePending
 from squid_reactivity._evaluation import FRAME, computing
 from squid_reactivity._runtime import _runtime
@@ -84,13 +84,27 @@ class _Derived(_ReactiveSource):
         return cache
 
     def _validated_cache(self) -> _ComputedCache:
-        cache = self.current_cache()
+        # Inherited transactions still need the thread and lifetime checks in current_cache().
+        cache = self._committed if _CURRENT_TRANSACTION.get() is None else self.current_cache()
         recording = _recording()
-        if cache.epoch == _runtime.epoch or (cache.settled and cache.inputs._current(self, self._label, settled=True)):
-            cache.epoch = _runtime.epoch
-            if recording:
+        current = cache.epoch == _runtime.epoch
+        if not current and cache.settled:
+            # Settled inputs are stable. Validate in place without adding a stack
+            # frame per level of a chain or checking the trace again on a mismatch.
+            for source, seen in cache.inputs.sources.items():
+                actual = source.validated_version()
+                if actual != seen:
+                    if recording is not None:
+                        recording._invalidate(self, self._label, source, seen, actual)
+                    break
+            else:
+                cache.epoch = _runtime.epoch
+                current = True
+        if current:
+            if recording is not None:
                 recording._events.append(Computation(id(self), self._label, "hit"))
             return cache
+
         # Cleared before the run, not after: a body that raises must leave the node asking to
         # be recomputed rather than holding a value nothing verified.
         cache.settled = False

@@ -59,10 +59,9 @@ class Dependencies:
         """Stop at the first changed input, since validation may run user code."""
         return self._current(self, "Dependencies")
 
-    def _current(self, target: object, name: str, *, settled: bool = False) -> bool:
+    def _current(self, target: object, name: str) -> bool:
         # A load or capture may still be recording reads during validation.
-        inputs = self.sources.items() if settled else tuple(self.sources.items())
-        for source, seen in inputs:
+        for source, seen in tuple(self.sources.items()):
             actual = source.validated_version()
             if actual != seen:
                 if recording := _recording():
