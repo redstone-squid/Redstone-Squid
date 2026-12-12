@@ -110,12 +110,8 @@ class SubjectQuery:
                     for key in ("account_id", "discord_role_id")
                 ),
             )
-        accounts = [
-            await application.accounts.resolve_public_id(account_id) for account_id in dict.fromkeys(account_ids or ())
-        ]
-        return PermissionSubjectFilters(
-            tuple(accounts), tuple(map(int, role_ids or ())), tuple(map(int, guild_ids or ()))
-        )
+        accounts = await application.accounts.resolve_public_ids(tuple(dict.fromkeys(account_ids or ())))
+        return PermissionSubjectFilters(accounts, tuple(map(int, role_ids or ())), tuple(map(int, guild_ids or ())))
 
     @classmethod
     async def read(

@@ -413,14 +413,24 @@ class AccountService:
 
         Raises AccountNotFoundError for an ID that never existed.
         """
-        async with self._uow_factory() as uow:
-            account_id = await uow.accounts.account_id_for_public_id(public_id)
-        if account_id is None:
-            raise AccountNotFoundError(public_id=public_id)
+        (account_id,) = await self.resolve_public_ids((public_id,))
         return account_id
+
+    async def resolve_public_ids(self, public_ids: Sequence[UUID]) -> tuple[int, ...]:
+        """Resolve IDs in request order, raising for the first unknown account."""
+        if not public_ids:
+            return ()
+        async with self._uow_factory() as uow:
+            accounts = await uow.accounts.account_ids_for_public_ids(public_ids)
+        for public_id in public_ids:
+            if public_id not in accounts:
+                raise AccountNotFoundError(public_id=public_id)
+        return tuple(accounts[public_id] for public_id in public_ids)
 
     async def public_ids(self, account_ids: Collection[int]) -> dict[int, UUID]:
         """Return the public ID of each existing account, for responses that name internal accounts."""
+        if not account_ids:
+            return {}
         async with self._uow_factory() as uow:
             return await uow.accounts.public_ids_for(account_ids)
 

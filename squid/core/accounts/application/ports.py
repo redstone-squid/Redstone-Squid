@@ -174,6 +174,10 @@ class AccountRepository(Protocol):
 
     async def account_id_for_public_id(self, public_id: UUID) -> int | None: ...
 
+    async def account_ids_for_public_ids(self, public_ids: Collection[UUID]) -> dict[UUID, int]:
+        """Resolve active accounts, including merged public IDs and excluding deleted accounts."""
+        ...
+
     async def public_ids_for(self, account_ids: Collection[int]) -> dict[int, UUID]:
         """Return the public ID of each existing account; merged-away accounts are omitted."""
         ...

@@ -625,8 +625,27 @@ class PostgresAccountRepository:
 
     async def account_id_for_public_id(self, public_id: uuid.UUID) -> int | None:
         """Return the account a public ID names, following merge redirects."""
-        account = await self._account_for_public_id(self._active_session(), public_id)
-        return None if account is None else account.id
+        return (await self.account_ids_for_public_ids((public_id,))).get(public_id)
+
+    async def account_ids_for_public_ids(self, public_ids: Collection[uuid.UUID]) -> dict[uuid.UUID, int]:
+        if not public_ids:
+            return {}
+        session = self._active_session()
+        rows = await session.execute(
+            select(Account.public_account_id, Account.id).where(
+                Account.public_account_id.in_(public_ids), Account.deleted_at.is_(None)
+            )
+        )
+        accounts = {public_id: account_id for public_id, account_id in rows}
+        missing = set(public_ids).difference(accounts)
+        if missing:
+            redirects = await session.execute(
+                select(PublicAccountRedirect.retired_public_account_id, Account.id)
+                .join(Account, PublicAccountRedirect.target_account_id == Account.id)
+                .where(PublicAccountRedirect.retired_public_account_id.in_(missing), Account.deleted_at.is_(None))
+            )
+            accounts.update((public_id, account_id) for public_id, account_id in redirects)
+        return accounts
 
     async def public_ids_for(self, account_ids: Collection[int]) -> dict[int, uuid.UUID]:
         if not account_ids:

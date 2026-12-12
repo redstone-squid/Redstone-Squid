@@ -262,10 +262,14 @@ class FakeAccountRepository:
         return {}
 
     async def account_id_for_public_id(self, public_id: UUID) -> int | None:
-        return next(
-            (account_id for account_id, account in self.accounts.items() if account.public_account_id == public_id),
-            None,
-        )
+        return (await self.account_ids_for_public_ids((public_id,))).get(public_id)
+
+    async def account_ids_for_public_ids(self, public_ids: Collection[UUID]) -> dict[UUID, int]:
+        return {
+            account.public_account_id: account_id
+            for account_id, account in self.accounts.items()
+            if account.public_account_id in public_ids and account.deleted_at is None
+        }
 
     async def public_ids_for(self, account_ids: Collection[int]) -> dict[int, UUID]:
         return {
