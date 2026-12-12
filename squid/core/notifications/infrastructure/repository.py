@@ -289,7 +289,7 @@ class PostgresNotificationRepository:
             await session.execute(
                 update(delivery)
                 .where(
-                    delivery.account_id == row.account_id,
+                    delivery.account_id == account_id,
                     delivery.sent_at.is_(None),
                     delivery.dead_at.is_(None),
                     delivery.subscription_ids.overlap(removed),
