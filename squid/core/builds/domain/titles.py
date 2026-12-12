@@ -74,7 +74,7 @@ def format_build_category(build: Build) -> FormattedTitle:
                     (build.door_width, build.door_height, build.door_depth), build.parameterization
                 )
                 if expansion
-                else OpeningTitle(_door_size(build))
+                else OpeningTitle(_opening_size(build))
             )
             return formatter.format_door(
                 DoorCategory(
@@ -108,7 +108,10 @@ def format_build_category(build: Build) -> FormattedTitle:
             )
         case Utility() | Entrance() | OtherBuild():
             return formatter.format_generic(
-                build.category.value,
+                None if patterns and isinstance(build, Entrance | Utility) else build.category.value,
+                size=_opening_size(build)
+                if isinstance(build, Entrance) and (build.door_width or build.door_height)
+                else None,
                 wiring=wiring,
                 animated=tuple(terms["animated_restrictions"]),
                 patterns=patterns,
@@ -120,7 +123,7 @@ def format_build_category(build: Build) -> FormattedTitle:
             raise NotImplementedError(msg)
 
 
-def _door_size(build: Door) -> str:
+def _opening_size(build: Entrance) -> str:
     width = str(build.door_width) if build.door_width is not None else "?"
     height = str(build.door_height) if build.door_height is not None else "?"
     if build.door_depth and build.door_depth > 1:

@@ -149,6 +149,8 @@ def test_pattern_records_separate_utility_types_and_entrance_openings() -> None:
         build.tags.append(assignment)
         build.completion_at = Instant(datetime(2025, 1, build.id, tzinfo=UTC))
         build.width, build.height, build.depth = build.id, 4, 3
+        if isinstance(build, Entrance):
+            assert build.catalogue_name.inline == f"{build.door_width}x2 Pattern {pattern}"
         candidate = pattern_candidate(build, versions=frozenset(), bedrock=frozenset())
         assert candidate is not None
         return candidate
@@ -181,8 +183,10 @@ def test_pattern_records_separate_utility_types_and_entrance_openings() -> None:
         assert results[RecordCriterion.SMALLEST] == (1,)
         assert results[RecordCriterion.FIRST] == (1,)
         if kind == BuildKind.UTILITY:
+            assert shared.category_text.catalogue_name.inline == "Pattern 10"
             assert set(results) == {RecordCriterion.SMALLEST, RecordCriterion.FIRST}
         else:
+            assert shared.category_text.catalogue_name.inline == "2x2 Pattern 12"
             assert results[RecordCriterion.FASTEST] == (2,)
             assert results[RecordCriterion.FRONTIER] == (1, 2)
     assert pattern_candidate(Utility(id=4), versions=frozenset(), bedrock=frozenset()) is None

@@ -485,21 +485,23 @@ class RulesTitleFormatter:
 
     def format_generic(
         self,
-        noun: str,
+        noun: str | None,
         *,
+        size: str | None = None,
         wiring: tuple[TitleTerm, ...],
         animated: tuple[TitleTerm, ...],
         patterns: tuple[TitleTerm, ...],
         components: tuple[TitleTerm, ...],
         miscellaneous: tuple[TitleTerm, ...],
     ) -> FormattedTitle:
-        """Format a build category without a size or orientation grammar."""
+        """For typed entrance and utility records the pattern itself names the category."""
         diagnostics: list[TitleDiagnostic] = []
         tokens = (
             *self._terms(wiring, TitleSection.WIRING, diagnostics),
             *self._terms(animated, TitleSection.ANIMATED, diagnostics),
+            *((_fixed_token(size, TitleSection.SIZE),) if size else ()),
             *self._terms(patterns, TitleSection.TYPE, diagnostics),
-            _fixed_token(noun, TitleSection.FIXED_NOUN),
+            *((_fixed_token(noun, TitleSection.FIXED_NOUN),) if noun else ()),
         )
         return FormattedTitle(tokens, self._subtitle(components, miscellaneous, diagnostics), tuple(diagnostics))
 

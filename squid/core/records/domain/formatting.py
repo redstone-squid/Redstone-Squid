@@ -27,8 +27,9 @@ class TitleFormatter(Protocol):
 
     def format_generic(
         self,
-        noun: str,
+        noun: str | None,
         *,
+        size: str | None = None,
         wiring: tuple[TitleTerm, ...],
         animated: tuple[TitleTerm, ...],
         patterns: tuple[TitleTerm, ...],
