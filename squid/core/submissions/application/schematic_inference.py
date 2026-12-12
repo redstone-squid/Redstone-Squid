@@ -126,6 +126,16 @@ class SchematicSubmissionInference:
                     "these are not the door opening or rules-adjusted volume.",
                 )
             )
+        if draft.snapshot.category == "door" and any(
+            is_empty(draft.snapshot.answers.get(suggestion.field_id)) for suggestion in candidates
+        ):
+            candidates.append(
+                SchematicFieldSuggestion(
+                    "dimensions_approximate",
+                    value=True,
+                    evidence="Static bounds cannot establish cumulative wiring extents over a full cycle.",
+                )
+            )
         if metrics.declared_name:
             candidates.append(
                 SchematicFieldSuggestion("display_name", metrics.declared_name, "Embedded schematic name.")

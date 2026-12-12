@@ -772,6 +772,17 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
             )
         if ws.answers.get("completion_date") and not ws.answers.get("completion_evidence"):
             lines.append(tr(t"draft-check-date = Add a source for the completion date."))
+        answers = ws.answers
+        if ws.category == "door" and not answers.get("door_expansion"):
+            dimensions = [answers.get(field) for field in ("capture_width", "capture_height", "capture_depth")]
+            if (answers.get("dimensions_approximate") or None in dimensions) and (
+                not answers.get("reported_volume") or answers.get("reported_volume_approximate")
+            ):
+                lines.append(
+                    tr(
+                        t"draft-check-volume = For a smallest record, choose Measure volume under Door type and size or provide an exact volume."
+                    )
+                )
         evidence = ws._current().evidence
         if evidence is None:
             lines.append(tr(t"draft-check-failed = Schematic checks unavailable."))
@@ -901,7 +912,7 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
                         available=not missing,
                     ),
                     preview,
-                    ws.category in {"door", "extender"}
+                    ws.category in {"door", "extender", "entrance", "utility"}
                     and sl.action(tr(t"record-impact-action = Record impact"), self._impact, key="impact"),
                     ws.draft.edit_source is None
                     and sl.action(tr(t"draft-editor-editors = Editors"), self._open_editors, key="editors"),

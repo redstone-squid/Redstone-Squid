@@ -27,6 +27,7 @@ from squid.bot.submission.ui.compatibility import CompatibilityEditor, summary
 from squid.bot.submission.ui.credits import CreditEditor
 from squid.bot.submission.ui.expandable_size import ExpansionScreen, expansion_summary, read_expansion, review_lines
 from squid.bot.submission.ui.showcase_tags import ShowcaseTagEditor, read_answer, tags_text
+from squid.bot.submission.ui.volume import VolumeScreen
 from squid.core.builds.application.input import parse_build_ticks
 from squid.core.builds.domain import MediaLink, ShowcaseTag
 from squid.core.builds.domain.compatibility import BuildEditions
@@ -226,7 +227,9 @@ class SectionEditorScreen(sd.Screen[None]):
                         sl.action_row(
                             sl.action(
                                 tr(t"expansion-edit = Edit other sizes"), self._edit_expansion, key="edit_expansion"
-                            )
+                            ),
+                            expansion is None
+                            and sl.action(tr(t"volume-action = Measure volume"), self._measure, key="volume"),
                         ),
                         key="expansion",
                     ).unbreakable()
@@ -427,11 +430,14 @@ class SectionEditorScreen(sd.Screen[None]):
             value = event.selected[0] if event.selected else None
         await ws.save_values(event.transaction, {field.id: value})
 
-    async def _edit_expansion(self, event: sd.PressEvent) -> None:
-        await self.open_child(event, ExpansionScreen(self.workspace), on_result=self._expansion_closed)
+    async def _measure(self, event: sd.PressEvent) -> None:
+        await self.open_child(event, VolumeScreen(self.workspace), on_result=self._measurement_closed)
 
-    async def _expansion_closed(self, event: sd.ScreenResultEvent[None]) -> None:
-        """The expansion screen saves through the shared workspace."""
+    async def _edit_expansion(self, event: sd.PressEvent) -> None:
+        await self.open_child(event, ExpansionScreen(self.workspace), on_result=self._measurement_closed)
+
+    async def _measurement_closed(self, event: sd.ScreenResultEvent[None]) -> None:
+        """Measurement screens save through the shared workspace."""
 
     async def _done(self, event: sd.PressEvent) -> None:
         self.complete(event, None)

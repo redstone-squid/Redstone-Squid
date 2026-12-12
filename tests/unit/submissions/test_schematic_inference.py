@@ -95,6 +95,13 @@ async def test_the_saved_version_prefills_works_in_from_revision_sixteen(
     assert values["version_compatibility"] == "source-java"
 
 
+async def test_static_door_bounds_do_not_claim_exact_cycle_volume(inference: SchematicSubmissionInference) -> None:
+    draft = stored_draft()
+    draft = replace(draft, snapshot=replace(draft.snapshot, category="door", schema_revision=20))
+    result = await inference.suggest(draft, uuid4(), DraftSchematicState.READY, make_analysis(), empty_only=True)
+    assert any(item.field_id == "dimensions_approximate" and item.value is True for item in result.suggestions)
+
+
 async def test_old_analysis_does_not_claim_absent_components(inference: SchematicSubmissionInference) -> None:
     draft = stored_draft()
     draft = replace(draft, snapshot=replace(draft.snapshot, schema_revision=8))
