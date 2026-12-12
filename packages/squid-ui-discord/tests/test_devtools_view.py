@@ -9,10 +9,18 @@ import discord
 
 import squid_ui as sl
 import squid_ui.ext.discord
+from squid_reactivity import EventLedger
+from squid_reactivity.diagnostics import OperationEventSnapshot
 from squid_storage import MemorySessionStore, SessionRecord
 from squid_ui.ext.discord import Everyone, MessageRoot, Owner
 from squid_ui.ext.discord import testing as sd
-from squid_ui.ext.discord.devtools.presentation import metrics_text, operational_attachment, plan_text, scene_attachment
+from squid_ui.ext.discord.devtools.presentation import (
+    diagnostic_section,
+    metrics_text,
+    operational_attachment,
+    plan_text,
+    scene_attachment,
+)
 from squid_ui.ext.discord.devtools.runtime import DevToolsPolicy, DevToolsRuntime
 from squid_ui.ext.discord.devtools.views import (
     DevToolsSection,
@@ -247,6 +255,39 @@ class TestOperationalInspectorSections:
             assert [option.value for option in picker.options if option.default] == [section.value]
             assert inspector.section == section
             assert not root.finished
+
+    async def test_repair_pages_a_full_activity_log_without_running_the_old_control(self) -> None:
+        ledger = EventLedger()
+        inspector = OperationalInspector(DevToolsRuntime(), action_ledger=ledger)
+        async with sd.stage(inspector) as ui:
+            await ui.select("section", ["activity"])
+            for index in range(20):
+                ledger.accept(
+                    OperationEventSnapshot(
+                        f"event-{index:02}", None, None, "publish." + "x" * 210, "succeeded", datetime.now(UTC)
+                    )
+                )
+            # A committed change missed delivery. The next exclusive control must redraw it.
+            ui.root._presenter.publication.mark_behind()
+            await ui.press("close")
+            assert not ui.root.finished
+            assert "event-00" in str(ui.texts())
+            for _ in range(5):
+                if "Dispatch timeline" in str(ui.texts()):
+                    break
+                await ui.press("__cursor_next.activity")
+            assert "Dispatch timeline" in str(ui.texts())
+            assert "event-19" in str(ui.texts())
+            await ui.press("back")
+            assert "Operational dashboard" in str(ui.texts())
+
+    def test_large_diagnostic_dump_preserves_the_full_text_in_a_download(self) -> None:
+        body = "state value\n" * 5000
+        section = diagnostic_section("Runtime diagnostics", body, key="runtime-detail")
+        download = section.children[-1]
+        assert isinstance(download, sl.semantic.Download)
+        assert isinstance(download.asset.source, sl.assets.InlineAsset)
+        assert download.asset.source.data.decode() == body
 
     async def test_inspect_delivered_components(self) -> None:
         subject = await live_subject()

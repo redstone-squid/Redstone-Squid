@@ -397,27 +397,19 @@ class OperationalInspector(sl.Component):
             )
             or "(none)"
         )
+        sections = (
+            ("Middleware", dump(detail.middleware)),
+            ("Observed", dump(detail.observed)),
+            ("Followed", dump(detail.followed)),
+            ("History", histories),
+            ("Plan", plan_text(detail.snapshot)),
+            ("Component state", dump(component_state(root))),
+            ("Reactivity", dump_lines(reactivity(root))),
+            ("Presentation", dump(presentation_state(root.presentation))),
+        )
+        body = "\n\n".join(f"{title}\n{content}" for title, content in sections)
         children: list[sl.LayoutNode] = [
-            sl.section(
-                sl.bullets(
-                    sl.md(t"**Middleware**\n{dump(detail.middleware)}"),
-                    sl.md(t"**Observed**\n{dump(detail.observed)}"),
-                    sl.md(t"**Followed**\n{dump(detail.followed)}"),
-                    sl.md(t"**History**\n{histories}"),
-                    key="runtime-detail",
-                ),
-                title=sl.heading(f"Runtime diagnostics · {root.id}"),
-            ),
-            sl.section(sl.code(plan_text(detail.snapshot)), title=sl.heading("Plan")),
-            sl.section(
-                sl.code(dump(component_state(root))),
-                title=sl.heading("Component state"),
-            ),
-            sl.section(sl.code(dump_lines(reactivity(root))), title=sl.heading("Reactivity")),
-            sl.section(
-                sl.code(dump(presentation_state(root.presentation))),
-                title=sl.heading("Presentation"),
-            ),
+            diagnostic_section(f"Runtime diagnostics · {root.id}", body, key="runtime-detail"),
         ]
         asset = scene_attachment(detail.snapshot)
         if asset is not None:
