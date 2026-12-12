@@ -5,7 +5,7 @@ Delivery settles each candidate before the presenter follows visible resources.
 
 import asyncio
 import logging
-from collections.abc import AsyncGenerator, Callable, Generator, Sequence
+from collections.abc import AsyncGenerator, Awaitable, Callable, Generator, Sequence
 from contextlib import ExitStack, asynccontextmanager, contextmanager
 from dataclasses import dataclass, replace
 from functools import partial
@@ -482,6 +482,7 @@ class _Presenter[RenderTargetT: DiscordTarget]:
         disabled: bool = False,
         profile: OperationRecorder = NOOP_OPERATION,
         preflight: bool = False,
+        before_load: Callable[[], Awaitable[object]] | None = None,
         reuse_committed: bool = False,
     ) -> _Candidate[RenderTargetT]:
         """Load the component tree, then plan and draw a candidate.
@@ -495,7 +496,7 @@ class _Presenter[RenderTargetT: DiscordTarget]:
         # Error routing downstream of a mount is isinstance-based, so a lone load failure
         # must escape the preparation task group as itself.
         with unwrap_single_error():
-            render = await runtime.load(reuse_committed=reuse_committed, profile=profile)
+            render = await runtime.load(reuse_committed=reuse_committed, before_load=before_load, profile=profile)
         try:
             if preflight and not disabled:
                 with profile.span("preflight"):
@@ -592,7 +593,11 @@ class _Presenter[RenderTargetT: DiscordTarget]:
             elif self.publication.status is MessageRootStatus.ACTIVE:
                 # A component cannot enter the tree without a state write, so a click that
                 # changed nothing never reaches this at all.
-                candidate = await self.stage_loaded(profile=operation, preflight=True)
+                candidate = await self.stage_loaded(
+                    profile=operation,
+                    preflight=True,
+                    before_load=partial(_acknowledge, interaction, profile=dispatch, source="load"),
+                )
                 update = self.delivery.update_from(interaction, resumed=dispatch is not None and dispatch.resumed)
                 presented = await self.present_live(candidate, update, profile=operation)
                 presentation = presented.status

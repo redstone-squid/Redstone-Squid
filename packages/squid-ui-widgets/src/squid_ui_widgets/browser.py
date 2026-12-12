@@ -141,8 +141,6 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
 
     async def _selected(self, revision: int, event: ChoiceEvent) -> None:
         if len(event.selected) == 1:
-            # Opening an item can load and lay out its entire detail before the first edit.
-            await event.acknowledge()
             self.session.open(event.selected[0], revision=revision)
 
     async def return_to_overview(self, event: ActionEventView) -> None:

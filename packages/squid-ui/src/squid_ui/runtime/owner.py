@@ -314,7 +314,11 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
             raise
 
     async def load(
-        self, *, reuse_committed: bool = False, profile: OperationRecorder = NOOP_OPERATION
+        self,
+        *,
+        reuse_committed: bool = False,
+        before_load: Callable[[], Awaitable[object]] | None = None,
+        profile: OperationRecorder = NOOP_OPERATION,
     ) -> RenderCandidate[RenderTargetT]:
         """Load components and atomic resources, then return a candidate ready to plan.
 
@@ -334,6 +338,7 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
                 self.root,
                 render,
                 self.preparation,
+                before_load=before_load,
                 cached_atomic=self._cache.pending_atomic_resources,
                 profile=profile,
             )

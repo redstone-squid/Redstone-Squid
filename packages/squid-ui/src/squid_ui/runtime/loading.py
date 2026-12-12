@@ -7,7 +7,7 @@ it read, and render again. Each render can uncover the next tier, so a pass limi
 bounds deeply nested loads as well as cycles.
 """
 
-from collections.abc import AsyncGenerator, Callable, Sequence
+from collections.abc import AsyncGenerator, Awaitable, Callable, Mapping, Sequence
 from contextlib import ExitStack, asynccontextmanager
 from typing import Any
 
@@ -71,6 +71,7 @@ async def load_until_renderable(
     render: Callable[[], ComponentTree[Any, Any]],
     preparation: ComponentPreparation,
     *,
+    before_load: Callable[[], Awaitable[object]] | None = None,
     cached_atomic: Callable[[], Sequence[AsyncBinding[object]]] = tuple,
     profile: OperationRecorder = NOOP_OPERATION,
 ) -> ComponentTree[Any, Any]:
@@ -80,26 +81,32 @@ async def load_until_renderable(
     load concurrently. Completed hooks do not run again; failed ones stay eligible to retry.
     ``cached_atomic`` may name atomic bindings that can settle before rendering at all.
 
+    ``before_load`` runs once before the first hook or atomic read, if either is needed.
+
     Raises:
         LayoutInvariantError: Loading did not settle within ``MAX_LOAD_PASSES`` passes.
     """
     for pass_index in range(MAX_LOAD_PASSES):
         atomic, source = cached_atomic(), "cached"
+        placements: Mapping[str, AnyComponent] = {}
         if not atomic:
             # Deferral only applies below the root, so the root's own load runs here.
             if needs_load(root):
-                with profile.span("component_load", attributes={"count": 1, "pass": pass_index}):
-                    await preparation.prepare({"$": root})
-                continue
-            with profile.span("runtime_render", attributes={"pass": pass_index}):
-                tree = render()
-            if tree.deferred:
-                with profile.span("component_load", attributes={"count": len(tree.deferred), "pass": pass_index}):
-                    await preparation.prepare(tree.deferred_paths)
-                continue
-            atomic, source = tree.pending_bindings(PendingMode.ATOMIC), "discovered"
-            if not atomic:
-                return tree
+                placements = {"$": root}
+            else:
+                with profile.span("runtime_render", attributes={"pass": pass_index}):
+                    tree = render()
+                placements = tree.deferred_paths
+                if not placements:
+                    atomic, source = tree.pending_bindings(PendingMode.ATOMIC), "discovered"
+                    if not atomic:
+                        return tree
+        if pass_index == 0 and before_load is not None:
+            await before_load()
+        if placements:
+            with profile.span("component_load", attributes={"count": len(placements), "pass": pass_index}):
+                await preparation.prepare(placements)
+            continue
         attributes: dict[str, AttributeValue] = {
             "count": len(atomic),
             "pass": pass_index,

@@ -4164,7 +4164,8 @@ class TestLoading:
         await message_root.dispatch("open", interaction)
 
         assert log.index("load:child") < log.index("render:child")
-        assert "child loaded" in str(interaction.response.edit_message.await_args.kwargs["view"].to_components())
+        interaction.response.defer.assert_awaited_once()
+        assert "child loaded" in str(interaction.followup.edit_message.await_args.kwargs["view"].to_components())
 
     async def test_a_failed_load_delivers_nothing_and_stays_retryable(self):
         attempts: list[int] = []
