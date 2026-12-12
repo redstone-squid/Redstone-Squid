@@ -16,6 +16,7 @@ from squid_i18n import DATETIME, NUMBER, tr
 
 _TIMING_METHODS: dict[str, tuple[TimingMethod, ...]] = {
     BuildKind.DOOR: DOOR_TIMING_METHODS,
+    BuildKind.ENTRANCE: DOOR_TIMING_METHODS,
     BuildKind.EXTENDER: EXTENDER_TIMING_METHODS,
 }
 _TIMING_NAMES = {

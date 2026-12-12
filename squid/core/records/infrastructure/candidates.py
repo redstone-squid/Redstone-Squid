@@ -16,11 +16,11 @@ from sqlalchemy import (
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import defer, selectinload
 
-from squid.core.builds.domain import BuildStatus
+from squid.core.builds.domain import BuildCategory, BuildStatus
 from squid.core.builds.domain.compatibility import CompatibilityChoice
 from squid.core.builds.domain.expansion_evaluation import NormalizedExpansion
 from squid.core.builds.domain.timing import TimingConvention
-from squid.core.builds.models import Build, BuildCompatibleVersion, Door, Extender
+from squid.core.builds.models import Build, BuildCompatibleVersion, Door, Entrance, Extender, Utility
 from squid.core.catalogue.domain import TitleTerm
 from squid.core.records.application.candidates import CandidateBuild, CandidateTag
 from squid.core.records.domain import (
@@ -47,13 +47,28 @@ class PostgresRecordCandidateRepository:
         await self._active_session().execute(text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ"))
 
     async def list_confirmed(self, kind: BuildKind) -> Sequence[CandidateBuild]:
-        """Load confirmed doors or extenders; return no candidates for unsupported kinds."""
+        """Load the approved candidates of one kind."""
         session = self._active_session()
         if kind is BuildKind.DOOR:
             return await self._list_doors(session)
         if kind is BuildKind.EXTENDER:
             return await self._list_extenders(session)
-        return ()
+        model = Entrance if kind is BuildKind.ENTRANCE else Utility
+        # The entrances table also holds each door's timing and opening facts.
+        rows = await session.scalars(
+            select(model)
+            .where(_competes(model), model.category == BuildCategory(kind.value.title()))
+            .options(defer(model.embedding), selectinload(model.tags).options(*assignment_display_options()))
+        )
+        builds = tuple(rows.unique())
+        bedrock = await self.bedrock_version_ids()
+        versions = await self._version_ids(tuple(build.id for build in builds))
+        return tuple(
+            candidate
+            for build in builds
+            if (candidate := pattern_candidate(build, versions=versions.get(build.id, frozenset()), bedrock=bedrock))
+            is not None
+        )
 
     async def get(self, build_id: int) -> CandidateBuild | None:
         session = self._active_session()
@@ -79,7 +94,22 @@ class PostgresRecordCandidateRepository:
             .where(Extender.id == build_id, _competes(Extender))
             .options(defer(Extender.embedding), selectinload(Extender.tags).options(*assignment_display_options()))
         )
-        return None if extender is None else extender_candidate(extender, versions=versions, bedrock=bedrock)
+        if extender is not None:
+            return extender_candidate(extender, versions=versions, bedrock=bedrock)
+        build = await session.scalar(
+            select(Build)
+            .where(
+                Build.id == build_id,
+                _competes(Build),
+                Build.category.in_((BuildCategory.ENTRANCE, BuildCategory.UTILITY)),
+            )
+            .options(defer(Build.embedding), selectinload(Build.tags).options(*assignment_display_options()))
+        )
+        return (
+            pattern_candidate(build, versions=versions, bedrock=bedrock)
+            if isinstance(build, Entrance | Utility)
+            else None
+        )
 
     async def list_for_door_widths(
         self,
@@ -209,7 +239,7 @@ class PostgresRecordCandidateRepository:
         return {build_id: frozenset(ids) for build_id, ids in grouped.items()}
 
 
-def _editions(build: Door | Extender, versions: frozenset[int], bedrock: frozenset[int]) -> frozenset[Edition]:
+def _editions(build: Build, versions: frozenset[int], bedrock: frozenset[int]) -> frozenset[Edition]:
     if declaration := build.compatibility:
         return frozenset(entry.edition for entry in declaration.editions)
     release = CompatibilityChoice.parse(build.version_spec or "").version.lower()
@@ -232,7 +262,7 @@ def _with_build_volume(candidate: Candidate, build: Build) -> Candidate:
     return candidate
 
 
-def _competes(model: type[Door] | type[Extender]) -> ColumnElement[bool]:
+def _competes(model: type[Build]) -> ColumnElement[bool]:
     """Match approved builds whose patterns all resolved, without a tag that excludes them from records."""
     excluded = (
         select(TagAssignment.build_id)
@@ -249,18 +279,8 @@ def _competes(model: type[Door] | type[Extender]) -> ColumnElement[bool]:
     )
 
 
-def door_candidate(
-    door: Door,
-    *,
-    versions: frozenset[int],
-    bedrock: frozenset[int],
-    expansion_tags: Mapping[str, TagDefinition] | None = None,
-    size: str | None = None,
-) -> CandidateBuild:
-    # Incomplete builds can be saved, but cannot establish a comparable door category.
-    assert door.orientation is not None
-    assert size is not None or (door.door_width is not None and door.door_height is not None)
-    timing = TimingVariant(
+def _entrance_timing(door: Entrance) -> TimingVariant:
+    return TimingVariant(
         TimingConvention.newest_door_timings(
             (
                 None if door.normal_opening_time_approximate else door.normal_opening_time,
@@ -273,6 +293,60 @@ def door_candidate(
             door.timing_convention,
         )
     )
+
+
+def pattern_candidate(
+    build: Entrance | Utility, *, versions: frozenset[int], bedrock: frozenset[int]
+) -> CandidateBuild | None:
+    """Compare only like functions, and only like openings for entrances."""
+    patterns = _pattern_tags(build.tags)
+    if not patterns or any(p.assigned_value is not None for p in patterns):
+        return None
+    editions = frozenset(
+        edition
+        for edition in _editions(build, versions, bedrock)
+        if any(tag.edition in (None, edition) and tag.stable_key != "regular" for tag in patterns)
+    )
+    if not editions:
+        return None
+    opening = None
+    timings = ()
+    if isinstance(build, Entrance):
+        if not build.door_width or not build.door_height:
+            return None
+        opening = (build.door_width, build.door_height, build.door_depth or 1)
+        timings = (_entrance_timing(build),)
+    restrictions = _restriction_tags(build.tags)
+    facts = Candidate(
+        build.id,
+        completion_at=build.completion_at.to_stdlib() if build.completion_at else None,
+        timing_variants=timings,
+    )
+    if not any(tag.stable_key in OFFICIAL_TAGS.expansion_keys and tag.edition is None for tag in restrictions):
+        facts = _with_build_volume(facts, build)
+    return CandidateBuild(
+        kind=BuildKind.ENTRANCE if opening else BuildKind.UTILITY,
+        candidate=facts,
+        editions=editions,
+        version_ids=versions,
+        restrictions=restrictions,
+        types=patterns,
+        door_opening=opening,
+    )
+
+
+def door_candidate(
+    door: Door,
+    *,
+    versions: frozenset[int],
+    bedrock: frozenset[int],
+    expansion_tags: Mapping[str, TagDefinition] | None = None,
+    size: str | None = None,
+) -> CandidateBuild:
+    # Incomplete builds can be saved, but cannot establish a comparable door category.
+    assert door.orientation is not None
+    assert size is not None or (door.door_width is not None and door.door_height is not None)
+    timing = _entrance_timing(door)
     restrictions = _restriction_tags(door.tags)
     patterns = _pattern_tags(door.tags)
     has_expansion_tag = any(

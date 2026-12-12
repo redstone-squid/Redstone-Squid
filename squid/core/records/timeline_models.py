@@ -37,7 +37,7 @@ from whenever import Instant
 from squid.core.builds.domain import FLIPPABLE_ORIENTATIONS
 from squid.core.persistence.base import Base
 from squid.core.persistence.types import InstantUTC
-from squid.core.records.domain.categories import CategoryIdentity, DoorShape, ExtenderShape
+from squid.core.records.domain.categories import CategoryIdentity, DoorShape, ExtenderShape, PatternShape
 from squid.core.versions.domain import Edition
 
 
@@ -107,7 +107,7 @@ class RecordCategory(Base, kw_only=True):
     def values(identity: CategoryIdentity) -> dict[str, object]:
         """The column values that store `identity`."""
         shape = identity.shape
-        door = shape if isinstance(shape, DoorShape) else None
+        door = shape if isinstance(shape, DoorShape | PatternShape) else None
         opening = door.opening if door is not None else None
         return {
             "build_kind": identity.kind.value,
@@ -131,8 +131,13 @@ class RecordCategory(Base, kw_only=True):
 
     @property
     def identity(self) -> CategoryIdentity:
-        shape: DoorShape | ExtenderShape
-        if self.door_size is not None:
+        shape: DoorShape | ExtenderShape | PatternShape
+        if self.build_kind == "utility":
+            shape = PatternShape(tuple(self.type_ids))
+        elif self.build_kind == "entrance":
+            assert self.door_width is not None and self.door_height is not None and self.door_depth is not None
+            shape = PatternShape(tuple(self.type_ids), (self.door_width, self.door_height, self.door_depth))
+        elif self.door_size is not None:
             shape = DoorShape(self.door_size, self.orientation, tuple(self.type_ids))
         else:
             shape = ExtenderShape(self.extender_length, self.orientation, tuple(self.type_ids), tuple(self.type_names))

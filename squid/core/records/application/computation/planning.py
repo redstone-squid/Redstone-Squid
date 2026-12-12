@@ -26,7 +26,7 @@ from squid.core.records.domain import (
     ExtenderCategory,
     TitleFormatter,
 )
-from squid.core.records.domain.categories import CategoryIdentity, DoorShape, ExtenderShape
+from squid.core.records.domain.categories import CategoryIdentity, DoorShape, ExtenderShape, PatternShape
 from squid.core.records.domain.models import MaterializationSource
 from squid.core.versions.domain import Edition
 from squid_i18n import md_tr
@@ -355,26 +355,40 @@ class RecordPlanner:
         source: MaterializationSource,
     ) -> CategoryCandidates:
         first, restrictions = items[0]
-        category = _category_with_restrictions(first, restrictions)
+        identity = category_identity(first, edition, restrictions)
         tags = tuple(sorted((*first.types, *restrictions), key=lambda tag: (tag.kind, tag.id)))
-        category_text = (
-            self._formatter.format_door(category)
-            if isinstance(category, DoorCategory)
-            else self._formatter.format_extender(category)
-        )
+        dimensions: tuple[int, ...] = ()
+        if isinstance(identity.shape, PatternShape):
+            shape = identity.shape
+            dimensions = shape.opening or ()
+            category_text = self._formatter.format_generic(
+                "Entrance" if shape.opening else "Utility",
+                patterns=tuple(tag.title_tag() for tag in first.types),
+                wiring=tuple(tag.title_tag() for tag in restrictions if tag.restriction_type == "wiring-placement"),
+                animated=tuple(tag.title_tag() for tag in restrictions if tag.restriction_type == "animated"),
+                components=tuple(tag.title_tag() for tag in restrictions if tag.restriction_type == "component"),
+                miscellaneous=tuple(tag.title_tag() for tag in restrictions if tag.restriction_type == "miscellaneous"),
+            )
+            if shape.size:
+                category_text = replace(
+                    category_text, title_tokens=(TitleToken(shape.size, TitleSection.SIZE), *category_text.title_tokens)
+                )
+        else:
+            category = _category_with_restrictions(first, restrictions)
+            if isinstance(category, DoorCategory):
+                category_text = self._formatter.format_door(category)
+                axes = category.size.split("x")
+                if len(axes) in (2, 3) and all(axis.isdecimal() for axis in axes):
+                    dimensions = tuple(map(int, axes))
+            else:
+                category_text = self._formatter.format_extender(category)
+                if category.length is not None:
+                    dimensions = (category.length,)
         if edition == "Bedrock":
             category_text = replace(
                 category_text,
                 subtitle_tokens=(*category_text.subtitle_tokens, TitleToken("Bedrock", TitleSection.MISCELLANEOUS)),
             )
-        identity = category_identity(first, edition, restrictions)
-        dimensions: tuple[int, ...] = ()
-        if isinstance(category, DoorCategory):
-            axes = category.size.split("x")
-            if len(axes) in (2, 3) and all(axis.isdecimal() for axis in axes):
-                dimensions = tuple(map(int, axes))
-        elif category.length is not None:
-            dimensions = (category.length,)
         return CategoryCandidates(
             identity=identity,
             tags=tags,
@@ -390,7 +404,9 @@ def category_identity(
 ) -> CategoryIdentity:
     """The category `source` competes in with `restrictions` chosen from its own."""
     type_ids = tuple(sorted(tag.id for tag in source.types))
-    if source.door is not None:
+    if source.kind in (BuildKind.ENTRANCE, BuildKind.UTILITY):
+        shape = PatternShape(type_ids, source.door_opening)
+    elif source.door is not None:
         shape = DoorShape(source.door.size, source.door.orientation, type_ids)
     elif source.extender is not None:
         extender = source.extender

@@ -156,8 +156,8 @@ def preview_record(
     mine = preview_metrics(proposed, build_id)
     # Publication omits candidates lacking the entry metric. An incomplete proposal can still supply it.
     kind = proposed.category.identity.kind
-    primary_time = RecordFact.OPENING if kind == BuildKind.DOOR else RecordFact.RETRACTION
-    timing_key = "opening_time" if kind == BuildKind.DOOR else "retraction_time"
+    primary_time = RecordFact.OPENING if kind in (BuildKind.DOOR, BuildKind.ENTRANCE) else RecordFact.RETRACTION
+    timing_key = "opening_time" if kind in (BuildKind.DOOR, BuildKind.ENTRANCE) else "retraction_time"
     omitted: list[RecordFact] = []
     if proposed.criterion == RecordCriterion.FIRST and "completion_at" not in mine:
         omitted.append(RecordFact.COMPLETION_AT)

@@ -49,6 +49,30 @@ class ExtenderShape:
 
 
 @dataclass(frozen=True, slots=True)
+class PatternShape:
+    """An entrance at one opening, or a utility with a specific function."""
+
+    type_ids: tuple[int, ...]
+    opening: tuple[int, int, int] | None = None
+
+    @property
+    def kind(self) -> BuildKind:
+        return BuildKind.ENTRANCE if self.opening else BuildKind.UTILITY
+
+    @property
+    def orientation(self) -> str:
+        # Neither kind has a direction. The storage key uses a non-null orientation.
+        return ""
+
+    @property
+    def size(self) -> str | None:
+        if self.opening is None:
+            return None
+        width, height, depth = self.opening
+        return f"{width}x{height}" + (f"x{depth}" if depth != 1 else "")
+
+
+@dataclass(frozen=True, slots=True)
 class CategorySearch:
     """The listing filters of one record category, for links to its builds and records.
 
@@ -92,13 +116,15 @@ class CategoryIdentity:
     Identities sort in an arbitrary but stable order, for deterministic batches.
     """
 
-    shape: DoorShape | ExtenderShape
+    shape: DoorShape | ExtenderShape | PatternShape
     restriction_ids: tuple[int, ...] = ()
     restriction_values: tuple[tuple[int, str, str], ...] = ()
     edition: Edition = "Java"
 
     @property
     def kind(self) -> BuildKind:
+        if isinstance(self.shape, PatternShape):
+            return self.shape.kind
         return BuildKind.DOOR if isinstance(self.shape, DoorShape) else BuildKind.EXTENDER
 
     @property
@@ -114,6 +140,8 @@ class CategoryIdentity:
         shape = self.shape
         if isinstance(shape, DoorShape):
             fields: tuple[object, ...] = (shape.size, shape.orientation, shape.type_ids)
+        elif isinstance(shape, PatternShape):
+            fields = (shape.opening, shape.type_ids)
         else:
             fields = (shape.length is not None, shape.length or 0, shape.orientation, shape.type_ids, shape.type_names)
         return (self.kind.value, self.edition, *fields, self.restriction_ids, self.restriction_values)
@@ -142,6 +170,10 @@ class CategoryIdentity:
             # The depth keeps 3x3 apart from 3x3x2, which is another category.
             opening = "x".join(map(str, shape.opening))
             return replace(search, category=BuildCategory.DOOR, opening=opening, door_orientation=orientation)
+        if isinstance(shape, PatternShape):
+            if shape.opening:
+                return replace(search, category=BuildCategory.ENTRANCE, opening="x".join(map(str, shape.opening)))
+            return replace(search, category=BuildCategory.UTILITY)
         if shape.type_names or shape.length is None or shape.orientation not in EXTENDER_DIRECTIONS:
             return None
         direction = cast(ExtenderDirectionLiteral, shape.orientation)

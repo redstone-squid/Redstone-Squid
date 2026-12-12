@@ -23,7 +23,11 @@ class RecordCriterion(StrEnum):
 
     def comparison_fields(self, kind: BuildKind) -> tuple[RecordFact, ...]:
         """Return the criterion's comparisons from primary metric to final tiebreaker."""
-        methods = {BuildKind.DOOR: DOOR_TIMING_METHODS, BuildKind.EXTENDER: EXTENDER_TIMING_METHODS}.get(kind, ())
+        methods = {
+            BuildKind.DOOR: DOOR_TIMING_METHODS,
+            BuildKind.ENTRANCE: DOOR_TIMING_METHODS,
+            BuildKind.EXTENDER: EXTENDER_TIMING_METHODS,
+        }.get(kind, ())
         timing = tuple(RecordFact(method) for method in methods)
         volume = (RecordFact.FIXED_VOLUME,)
         metrics = {
