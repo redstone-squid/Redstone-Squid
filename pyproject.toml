@@ -13,7 +13,9 @@ dependencies = [
     # Direct dependency for task groups and cancellation on the asyncio backend.
     "anyio>=4.14,<5",
     "babel>=2.17.0",
-    "discord-py[speed]>=2.7,<3",
+    "aiodns>=1.1; sys_platform != 'win32'",
+    "brotli",
+    "discord-py>=2.7,<3",
     "gspread>=6.1.4",
     "jishaku>=2.6.0",
     "httpx>=0.28,<1",
