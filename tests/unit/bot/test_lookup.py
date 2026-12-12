@@ -79,10 +79,10 @@ async def test_failed_fetch_is_retried_instead_of_cached_as_empty() -> None:
 
 
 @pytest.mark.parametrize(
-    ("kind", "confirm"),
-    [(SourceKind.QUERIED, True), (SourceKind.QUERIED, False), (SourceKind.ENUMERABLE, True)],
+    ("kind", "action"),
+    [(SourceKind.QUERIED, "confirm"), (SourceKind.QUERIED, "cancel"), (SourceKind.ENUMERABLE, "choose")],
 )
-async def test_lookup_returns_the_selected_identity_only_after_confirmation(kind: SourceKind, confirm: bool) -> None:
+async def test_lookup_returns_the_selected_identity_at_the_requested_step(kind: SourceKind, action: str) -> None:
     provider = RecordingProvider((Candidate.create("first", "Same name"), Candidate.create("second", "Same name")))
     service = SuggestionService(
         SuggestionRegistry.of((RegisteredSource("creators", provider, kind=kind),)), actor=TEST_WORKER.effective
@@ -103,7 +103,7 @@ async def test_lookup_returns_the_selected_identity_only_after_confirmation(kind
                 FakeClient.serving(bot_application(suggestions=service)),
                 SuggestionRequest("creators"),
                 AllowingAuthorizer(allowed=True),
-                confirm="Follow",
+                confirm=None if action == "choose" else "Follow",
             )
             result = await self.open_child(event, child, on_result=self.accept)
             assert isinstance(result, sd.Presented), result
@@ -123,9 +123,10 @@ async def test_lookup_returns_the_selected_identity_only_after_confirmation(kind
         has_search = any(key.endswith("lookup.search") for key in child.root.snapshot().handler_keys)
         assert has_search == (kind == SourceKind.QUERIED)
         await child.select("lookup.results", ["second"])
-        assert parent.value == ""
-        await child.press("confirm" if confirm else "cancel")
-        assert parent.value == ("second" if confirm else "")
+        if action != "choose":
+            assert parent.value == ""
+            await child.press(action)
+        assert parent.value == ("" if action == "cancel" else "second")
         assert not ui.root.finished
         assert child.root.finished
 

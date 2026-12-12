@@ -71,7 +71,7 @@ class LookupScreen(sd.Screen[Suggestion]):
         request: SuggestionRequest,
         authorizer: SuggestionAuthorizer,
         *,
-        confirm: sl.TextLike,
+        confirm: sl.TextLike | None,
     ) -> None:
         self.title = title
         self.confirm = confirm
@@ -96,8 +96,9 @@ class LookupScreen(sd.Screen[Suggestion]):
     async def on_load(self) -> None:
         self.picker.session = sp.BrowseSession(self.picker.search(""), identity=lambda item: item.value, fetch_size=25)
 
-    async def _picked(self, _event: sl.ActionEvent[Any], _items: tuple[Suggestion, ...]) -> None:
-        pass
+    async def _picked(self, event: sl.ActionEvent[Any], items: tuple[Suggestion, ...]) -> None:
+        if self.confirm is None and items:
+            self.complete(event, items[0])
 
     async def _confirm(self, event: sd.PressEvent) -> None:
         if self.picker.picked:
@@ -118,7 +119,8 @@ class LookupScreen(sd.Screen[Suggestion]):
             *help_text,
             self.picker,
             sl.actions(
-                sl.action(self.confirm, self._confirm, key="confirm", available=bool(self.picker.picked)),
+                self.confirm is not None
+                and sl.action(self.confirm, self._confirm, key="confirm", available=bool(self.picker.picked)),
                 sl.action(tr(t"lookup-cancel = Cancel"), self._cancel, key="cancel"),
                 key="lookup-actions",
                 overflow="menu",
@@ -135,7 +137,7 @@ async def pick(
     confirm: sl.TextLike | None = None,
     context: Mapping[str, str] | None = None,
 ) -> None:
-    """Return a selected object through the parent screen's current action context."""
+    """Return a choice to its parent. Supply a confirmation label when the choice commits a change."""
     request = event.context
     assert request.root is not None
     parent = request.root.component
@@ -149,7 +151,7 @@ async def pick(
         request.client,
         SuggestionRequest(source, context=source_context, viewer=viewer, locale=str(event.locale)),
         RequestAuthorizer(request),
-        confirm=confirm or tr(t"lookup-use-selection = Use selection"),
+        confirm=confirm,
     )
 
     async def selected(result: sd.ScreenResultEvent[Suggestion]) -> None:

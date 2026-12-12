@@ -364,6 +364,7 @@ class RecordsScreen(sd.Screen[None, Any, RedstoneSquid]):
             "record_titles",
             tr(t"records-apply-restrictions = Apply to existing category"),
             self._restrict_record,
+            confirm=tr(t"records-confirm-restrictions = Apply restrictions"),
         )
 
     @requires_grant(RECORD_ENTRY_INSPECT)
