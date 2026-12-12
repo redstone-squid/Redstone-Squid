@@ -2,6 +2,11 @@
 
 import asyncio
 from collections.abc import Awaitable, Callable
+from typing import Any
+
+from squid_reactivity._errors import ReactiveCycleError
+from squid_reactivity._runtime import _runtime
+from squid_reactivity._tracking import FRAME
 
 
 class Completion[ValueT]:
@@ -14,6 +19,8 @@ class Completion[ValueT]:
     def __init__(self) -> None:
         self._future: asyncio.Future[ValueT] | None = None
         self._started = False
+        self._owner: asyncio.Task[Any] | None = None
+        self._binding: object | None = None
 
     @property
     def done(self) -> bool:
@@ -39,7 +46,26 @@ class Completion[ValueT]:
 
     async def wait(self) -> ValueT:
         """Wait without letting a cancelled joiner cancel every other observer."""
-        return await asyncio.shield(self._bound())
+        future = self._bound()
+        task = asyncio.current_task()
+        if self._owner is None or task is None or future.done():
+            return await asyncio.shield(future)
+
+        # The evaluation stack detects recursive calls in one task. Independently
+        # started loads have separate stacks, so also follow their active waits.
+        path: list[str] = []
+        target: Completion[Any] | None = self
+        while target is not None and target._owner is not None and not target.done:
+            path.append(str(target._binding))
+            if target._owner is task:
+                raise ReactiveCycleError((*path, path[0]))
+            target = _runtime.waits.get(target._owner)
+
+        _runtime.waits[task] = self
+        try:
+            return await asyncio.shield(future)
+        finally:
+            del _runtime.waits[task]
 
     async def run(self, work: Callable[[], Awaitable[ValueT]], result: Callable[[], ValueT]) -> ValueT:
         """Do `work` in this task, or wait for the task already doing it.
@@ -53,9 +79,13 @@ class Completion[ValueT]:
                 await self.wait()
             return result()
         self._started = True
+        if stack := FRAME.get().stack:
+            self._owner = asyncio.current_task()
+            self._binding = stack[-1]
         try:
             return await work()
         finally:
+            self._owner = self._binding = None
             self.resolve(result())
 
     def _bound(self) -> asyncio.Future[ValueT]:

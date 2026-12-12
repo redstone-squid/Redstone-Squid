@@ -6,12 +6,15 @@ from collections import OrderedDict
 from collections.abc import Generator
 from contextlib import contextmanager
 from threading import local
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from squid_reactivity._access import _CURRENT_TRANSACTION, _READ_CONSISTENCY, _ReadConsistency
 from squid_reactivity._tracking import FRAME
 
 if TYPE_CHECKING:
+    from asyncio import Task
+
+    from squid_reactivity.completion import Completion
     from squid_reactivity.subscriptions import _QueuedConsumer
 
 _log = logging.getLogger(__name__)
@@ -25,6 +28,8 @@ class _ThreadState(local):
         self.identity = uuid.uuid4()
         self.sequence = 0
         self.epoch = 0
+        self.waits: dict[Task[Any], Completion[Any]] = {}
+        """One edge per task currently joining another task's reactive load."""
         self.listeners: OrderedDict[_QueuedConsumer, None] = OrderedDict()
         """Pending listeners in first notification order."""
         self.holds = 0

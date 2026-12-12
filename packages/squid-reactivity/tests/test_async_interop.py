@@ -4,7 +4,9 @@ import anyio
 import pytest
 
 from squid_reactivity import Reactive, ReactiveCycleError, computed, state
+from squid_reactivity._runtime import _runtime
 from squid_reactivity.operations import Failed, OperationExecution, ProgressReporter, operation
+from squid_reactivity.resources import Failed as ResourceFailed
 from squid_reactivity.resources import Ready, resource
 
 
@@ -120,6 +122,58 @@ async def test_mixed_dependency_cycle_fails_instead_of_deadlocking() -> None:
         with pytest.raises(ReactiveCycleError):
             await execution
     assert isinstance(execution.status, Failed)
+
+
+async def test_independently_started_loaders_detect_a_wait_cycle() -> None:
+    release = asyncio.Event()
+
+    class Model(Reactive):
+        @resource
+        async def left(self) -> int:
+            await release.wait()
+            return await self.right
+
+        @resource
+        async def right(self) -> int:
+            await release.wait()
+            return await self.left
+
+    model = Model()
+    with anyio.fail_after(1):
+        async with anyio.create_task_group() as tasks:
+            tasks.start_soon(model.left.resolve)
+            tasks.start_soon(model.right.resolve)
+            await anyio.wait_all_tasks_blocked()
+            release.set()
+
+    for status in (model.left.status, model.right.status):
+        assert isinstance(status, ResourceFailed)
+        assert isinstance(status.error, ReactiveCycleError)
+        path = status.error.path
+        assert path[0] == path[-1]
+        assert set(path) == {"Model.left", "Model.right"}
+    assert not _runtime.waits
+
+
+async def test_cancelling_a_joiner_releases_its_wait_and_preserves_the_owner() -> None:
+    release = asyncio.Event()
+
+    class Model(Reactive):
+        @resource
+        async def value(self) -> int:
+            await release.wait()
+            return 42
+
+    model = Model()
+    async with anyio.create_task_group() as tasks:
+        tasks.start_soon(model.value.resolve)
+        await anyio.wait_all_tasks_blocked()
+        with anyio.move_on_after(0):
+            await model.value
+        assert not _runtime.waits
+        release.set()
+
+    assert model.value.status == Ready(42)
 
 
 async def test_operation_self_await_fails_instead_of_deadlocking() -> None:
