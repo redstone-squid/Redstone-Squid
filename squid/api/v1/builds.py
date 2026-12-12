@@ -38,7 +38,15 @@ from squid.api.pagination import (
     PageSizeParam,
     resolve_selector,
 )
-from squid.api.revisions import EDIT_ETAG, IfMatch, InvalidRevisionError, RequiredIfMatch, expected_revision, revision_etag
+from squid.api.revisions import (
+    EDIT_ETAG,
+    IfMatch,
+    InvalidRevisionError,
+    RequiredIfMatch,
+    RevisionRequiredError,
+    expected_revision,
+    revision_etag,
+)
 from squid.api.security import Caller, requires
 from squid.api.v1.browser_views import BrowserViews
 from squid.api.v1.catalogue_parameters import BlockBound, TickBound, VolumeBound
@@ -198,10 +206,15 @@ async def change_build_category(
     Facts particular to the old one stay in its history.
     """
     caller.require_account_id()
+    if if_match is None:
+        raise RevisionRequiredError
+    expected = expected_revision(build_target(build_id), if_match)
+    if expected.value == 0:
+        raise InvalidRevisionError
     await application.edits.execute(
         EditCommand(
             BUILD_CATEGORY_EDIT,
-            (Revision(build_target(build_id), _expected_revision(build_id, if_match)),),
+            (expected,),
             EditValues.of(data.model_dump(mode="json", exclude_none=True)),
             operation_id,
         )

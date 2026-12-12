@@ -9,7 +9,7 @@ import pytest
 from litestar.testing import TestClient
 from pydantic import ValidationError
 
-from squid.api.revisions import InvalidRevisionError
+from squid.api.revisions import InvalidRevisionError, RevisionRequiredError
 from squid.api.security import Caller
 from squid.api.v1.builds import change_build_category, edit_build, get_build_form
 from squid.api.v1.schemas.builds import BuildChanges, BuildEditReview
@@ -17,7 +17,6 @@ from squid.core.builds.application import BuildService
 from squid.core.builds.application.category_edits import BUILD_CATEGORY_EDIT, BuildCategoryChange
 from squid.core.builds.application.edit_schema import DoorChanges, ExtenderChanges
 from squid.core.builds.domain import BuildCategory, BuildStatus
-from squid.core.builds.errors import BuildRevisionRequiredError
 from squid.core.builds.form import build_edit_manifest
 from squid.core.builds.models import Build, Door
 from squid.core.edits.domain import RevisionConflictError
@@ -231,7 +230,7 @@ async def test_a_category_change_names_the_revision_it_replaces() -> None:
     application = cast(ApiApplication, SimpleNamespace(builds=builds, edits=edits, public_records=MockPublicRecords()))
     change = BuildCategoryChange(category=BuildCategory.EXTENDER)
 
-    with pytest.raises(BuildRevisionRequiredError):
+    with pytest.raises(RevisionRequiredError):
         await change_build_category.fn(42, change, application, ACCOUNT, uuid4())
     await change_build_category.fn(42, change, application, ACCOUNT, uuid4(), '"build-42-r1"')
 
