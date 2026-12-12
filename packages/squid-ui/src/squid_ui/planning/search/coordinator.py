@@ -124,31 +124,38 @@ class _CompositionSearch[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT
                     continue
                 # Cuts only add turns. Once this assignment meets every goal, a
                 # partition with more turns cannot win, even with perfect breaks.
-                if (best := satisfied_turns.get(task.assignment)) is not None and turns > best:
+                best = satisfied_turns.get(task.assignment)
+                if best is not None and turns > best:
                     continue
+                can_split = best is None or turns < best
                 if (oversized := self.partitions.oversized_page(task)) is not None:
-                    self._enqueue(self.partitions.refine_oversized(task, oversized))
+                    if can_split:
+                        self._enqueue(self.partitions.refine_oversized(task, oversized))
                     continue
                 if task.expand_only:
-                    self._enqueue(self.partitions.expand(task))
+                    if can_split:
+                        self._enqueue(self.partitions.expand(task))
                     continue
-                feasible, satisfied = self._certify(task)
+                rejection, satisfied = self._certify(task)
                 if self.unavoidable_overflow:
                     break
-                if not feasible and not tried_flow:
+                if rejection is not None and not tried_flow:
                     tried_flow = True
                     if self._solve_text_flow(task):
                         break
-                if not feasible and (task.repair or not self.offers.repair_started):
+                if rejection is not None and (task.repair or not self.offers.repair_started):
                     self._enqueue(self.offers.repair(task.choices))
-                if feasible and satisfied:
+                if satisfied:
                     if task.regions:
                         satisfied_turns[task.assignment] = turns
                     continue
-                if not feasible and not self.offers.degradation_probed:
+                if rejection is not None and not self.offers.degradation_probed:
                     self._enqueue(self.offers.degradation_probes(task.choices, has_regions=bool(task.regions)))
+                if not can_split:
+                    continue
                 if task.probe:
-                    self._enqueue(self.partitions.refine_probe(task))
+                    violations = rejection.violations if rejection is not None else ()
+                    self._enqueue(self.partitions.refine_probe(task, violations))
                 else:
                     self._enqueue(self.partitions.expand(task))
         except LayoutSearchExhaustedError:
@@ -180,8 +187,8 @@ class _CompositionSearch[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT
         self.text_flow_widths = solutions.widths
         for choices in solutions.assignments:
             for partition in self.partitions.seed(choices, (), repair=False):
-                feasible, _ = self._certify(partition)
-                if not feasible:
+                rejection, _ = self._certify(partition)
+                if rejection is not None:
                     message = "additive text measurements admitted a layout rejected by the target"
                     raise LayoutInvariantError(message)
         return True
@@ -225,7 +232,7 @@ class _CompositionSearch[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT
             ),
         )
 
-    def _certify(self, task: PartitionTask[RenderTargetT, PayloadT]) -> tuple[bool, bool]:
+    def _certify(self, task: PartitionTask[RenderTargetT, PayloadT]) -> tuple[FamilyRejection | None, bool]:
         """Certify a partition and retain its measured result when feasible."""
         self.context.work.consume()
         family = PageFamily.from_cuts(task.candidate, task.regions, task.cuts, self.context)
@@ -239,9 +246,9 @@ class _CompositionSearch[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT
                 if isinstance(violation, UnsupportedCapability)
             )
             self.unavoidable_overflow = self.offers.check_root_bound(certificate.violations)
-            return False, False
+            return certificate, False
         satisfied = self.frontier.consider(family, task.choices, region_map, certificate)
-        return True, satisfied
+        return None, satisfied
 
     def _result(self) -> CompositionSearchResult[OutputT]:
         """Return the best retained allocation, or raise why the search found none."""

@@ -200,8 +200,11 @@ class PartitionExplorer[RenderTargetT, PayloadT]:
         if task.probe and not task.expand_only:
             # Probe an even split over the minimum number of pages, then
             # explore other cuts if needed. No legal refinement is lost.
-            goal = start + (end - start) / ceil(oversized.used / max(1, oversized.capacity))
-            available = [min(available, key=lambda cut: (abs(cut - goal), cut))]
+            assert node.candidate.offer.region is not None
+            weights = node.candidate.offer.region.weights
+            prefix = weights.prefix if weights is not None else range(end + 1)
+            goal = prefix[start] + (prefix[end] - prefix[start]) / ceil(oversized.used / max(1, oversized.capacity))
+            available = [min(available, key=lambda cut: (abs(prefix[cut] - goal), cut))]
             yield replace(task, probe=False, expand_only=True)
         for cut in available:
             ends = tuple(sorted((*task.cuts[index], cut)))
@@ -305,20 +308,50 @@ class PartitionExplorer[RenderTargetT, PayloadT]:
                 hinted.append(ends)
             yield PartitionTask(assignment, candidate, choices, regions, tuple(hinted), probe=True)
         yield PartitionTask(assignment, candidate, choices, regions, cuts, probe=True, repair=repair)
-        # Try preserving every sibling while splitting just one region. Balanced
-        # probes alone can miss a small feasible family when both pagers' chrome
-        # cannot coexist. This only changes search order, not admissible cuts.
-        if len(regions) > 1:
+        # With no page weights to guide refinement, try splitting one region
+        # at a time in case two pagers' controls cannot coexist.
+        if len(regions) > 1 and not any(
+            node.candidate.offer.region is not None and node.candidate.offer.region.weights is not None
+            for node in regions
+        ):
             for index, node in enumerate(regions):
                 if node.candidate.offer.occurrence.identity not in self.fixed_cuts and len(node.legal_ends) <= 64:
                     unilateral = (*cuts[:index], node.legal_ends or (0,), *cuts[index + 1 :])
                     yield PartitionTask(assignment, candidate, choices, regions, unilateral, probe=True)
 
     def refine_probe(
-        self, task: PartitionTask[RenderTargetT, PayloadT]
+        self, task: PartitionTask[RenderTargetT, PayloadT], violations: tuple[CandidateViolation, ...]
     ) -> Iterator[PartitionTask[RenderTargetT, PayloadT]]:
-        # Balanced refinement is only a work-order heuristic. Every legal
-        # cut is still enqueued below; no fit assumption prunes that domain.
+        # Try the heaviest page on the rejected axis first. Splitting
+        # unrelated regions multiplies the number of views to certify.
+        overflow = {v.axis for v in violations if isinstance(v, CapacityExceeded)}
+        heaviest = 0
+        split = None
+        for index, (node, ends) in enumerate(zip(task.regions, task.cuts, strict=True)):
+            offer = node.candidate.offer
+            assert offer.region is not None
+            weights = offer.region.weights
+            if weights is None or weights.axis not in overflow or offer.occurrence.identity in self.fixed_cuts:
+                continue
+            self.context.work.consume(len(ends) + len(node.legal_ends))
+            prefix = weights.prefix
+            for start, end in zip((0, *ends[:-1]), ends, strict=True):
+                size = prefix[end] - prefix[start]
+                if size <= heaviest:
+                    continue
+                left = bisect_right(node.legal_ends, start)
+                right = bisect_right(node.legal_ends, end) - 1
+                if left < right:
+                    goal = prefix[start] + size / 2
+                    cut = min(node.legal_ends[left:right], key=lambda pos: abs(prefix[pos] - goal))
+                    heaviest = size
+                    split = index, cut
+        if split is not None:
+            index, cut = split
+            ends = tuple(sorted((*task.cuts[index], cut)))
+            yield replace(task, cuts=(*task.cuts[:index], ends, *task.cuts[index + 1 :]))
+            yield replace(task, probe=False, expand_only=True)
+            return
         refined: list[tuple[int, ...]] = []
         for node, ends in zip(task.regions, task.cuts, strict=True):
             self.context.work.consume(1 + len(node.legal_ends) + len(ends))
