@@ -252,6 +252,7 @@ class SQLiteSessionStore(_SQLiteStore):
 
     def _renew(self, token: ClaimToken, lease_seconds: float) -> bool:
         with self._connection() as connection, connection:
+            connection.execute("BEGIN IMMEDIATE")
             now = self._clock()
             cursor = connection.execute(
                 f"""
@@ -264,6 +265,7 @@ class SQLiteSessionStore(_SQLiteStore):
 
     def _save(self, token: ClaimToken, snapshot_payload: str, record_payload: str) -> bool:
         with self._connection() as connection, connection:
+            connection.execute("BEGIN IMMEDIATE")
             cursor = connection.execute(
                 f"""
                 UPDATE {self.table_name} SET snapshot_payload = ?, record_payload = ?
@@ -275,6 +277,7 @@ class SQLiteSessionStore(_SQLiteStore):
 
     def _delete(self, token: ClaimToken) -> bool:
         with self._connection() as connection, connection:
+            connection.execute("BEGIN IMMEDIATE")
             cursor = connection.execute(
                 f"""
                 DELETE FROM {self.table_name}

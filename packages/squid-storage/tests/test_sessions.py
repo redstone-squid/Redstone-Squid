@@ -1,6 +1,8 @@
 """Shared contracts for memory, SQLite, and PostgreSQL durable sessions."""
 
+import sqlite3
 import threading
+from contextlib import closing
 from pathlib import Path
 
 import anyio
@@ -182,6 +184,41 @@ async def test_invalid_leases_do_not_consume_reservations(backend: StorageBacken
         await store.claim("missing", "writer", lease)
     with pytest.raises(ValueError, match="finite positive"):
         await store.reserve("other", "writer", lease)
+
+
+@pytest.mark.parametrize("operation", ["renew", "save", "delete"])
+async def test_sqlite_checks_lease_after_waiting_for_the_writer(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, operation: str
+) -> None:
+    now = 0.0
+    store = SQLiteSessionStore(tmp_path / "sessions.sqlite3", clock=lambda: now)
+    reservation = await store.reserve("scope", "writer", 10)
+    assert reservation is not None
+    token = await store.commit(
+        reservation, key="key", snapshot_payload="initial", record_payload="", victims=(), lease_seconds=10
+    )
+    assert token is not None
+
+    # Simulate the lease expiring as SQLite starts the write transaction.
+    def advance(statement: str) -> None:
+        nonlocal now
+        if statement.startswith("BEGIN"):
+            now = 10.0
+
+    def connection() -> closing[sqlite3.Connection]:
+        db = sqlite3.connect(store.path)
+        db.set_trace_callback(advance)
+        return closing(db)
+
+    monkeypatch.setattr(store, "_connection", connection)
+    if operation == "renew":
+        assert not await store.renew(token, 30)
+    elif operation == "save":
+        assert not await store.save(token, "late", "")
+    else:
+        assert not await store.delete(token)
+    record = await store.load("key")
+    assert record is not None and record.snapshot_payload == "initial"
 
 
 async def test_sqlite_store_serializes_claim_contention(tmp_path: Path) -> None:
