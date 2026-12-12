@@ -184,69 +184,59 @@ runtime-only: they are not exported, and restoring one is an error.
 
 ## Debugging reactive state
 
-| Question | Where to start |
-| --- | --- |
-| What did my transaction publish or discard? | `tx.result` |
-| Which transaction started this operation or resource load? | `observe_events(ledger)` |
-| Why did a commit conflict? | `tx.result.conflict`, then `include_validation=True` for all version checks |
-| Which inputs does a cached value depend on? | `inspect_cells(model)` and `inspect_computed(model)` |
-| Why did a computed rerun or a listener skip a change? | `trace()` |
-
-### Following a transaction
+Use `inspect_model(model)` for the current state and `record()` for what happened over time.
 
 ```python
-from squid_reactivity.diagnostics import EventLedger, observe_events
-from squid_reactivity.transactions import TransactionCommit
+from squid_reactivity.diagnostics import inspect_model, record
 
-ledger = EventLedger(limit=100)
-with observe_events(ledger, include_validation=True):
-    with transaction("Increment counter") as tx:
+before = counter.doubled
+with record() as log:
+    with transaction("Increment counter"):
         counter.count += 1
+    assert counter.doubled == before + 2
 
-assert isinstance(tx.result, TransactionCommit)
-for event in ledger.events:
+snapshot = inspect_model(counter)
+assert snapshot.inputs("doubled") == ("count",)
+assert snapshot.checks(log.results[0])["count"].origin == "read_write"
+for event in log.events:
     print(event)
 ```
 
-`tx.context` identifies the transaction, its actor and its cause. A `TransactionRelation`
-can link an undo, redo or compensation to the original transaction.
-The outermost block sets `tx.result` even if it raises. A `TransactionCommit` holds the
-published patches. A `TransactionRollback` records the reason and any conflict.
-Use `after_commit`, `after_rollback`, or `after_result` to run a callback once the outcome
-is fixed. To write from a callback, open a transaction with `caused_by=result.context`.
+The recording shows the commit, the change to `count` that invalidated `doubled`, and the
+new computation. If a computation returns an equal result, downstream caches can stay
+valid. Listener decisions show whether a callback needed to run.
 
-The ledger collects snapshots of transaction results, operation and resource transitions,
-and callback failures. Follow `cause` to the preceding event or group related work by
-`root_transaction_id`. Observation ends when the scope exits, including in child tasks.
-A custom sink implements `accept(event)`. By default, `RedactionPolicy` omits metadata
-and hides exception messages.
+### Reading a snapshot
 
-With `include_validation=True`, a transaction that reached validation also reports the
-versions it checked. Find the first precondition whose expected and actual versions differ.
-Its origin tells you which rule applied. Explicit checks take precedence over strong reads,
-then ordinary reads of written cells. The engine samples versions before publication and
-delivers them after the result. Participant-specific checks are separate.
+`snapshot.cells` describes storage and versions. `snapshot.computed` describes the caches
+visible in the current transaction and read policy. Inspection never evaluates a computed.
+`inputs(name)` lists direct inputs in read order and marks dependencies outside the model
+as `<external>`. To resolve those across a tree, combine each snapshot's `names` by identity.
+Snapshots retain no field values or models.
 
-### Following a dependency
+### Reading a recording
 
-```python
-from squid_reactivity.inspection import inspect_cells, inspect_computed, trace
+`log.events` keeps the last 100 events by default, including operation and resource
+transitions. `log.results` selects the transaction outcomes still in that window. Follow
+`cause` or group related work by `root_transaction_id`. Nested recordings share these
+events. Only the innermost records individual computations and listener decisions.
 
-with trace() as recording:
-    before = counter.doubled
-    counter.count += 1
-    after = counter.doubled
+For a conflict, compare the expected and actual versions in `result.validation.preconditions`.
+`snapshot.checks(result)` selects this model's checks by field name. Explicit checks take
+precedence over strong reads, then ordinary reads of written cells. Validation is absent
+if the body failed before validation or you passed `include_validation=False`.
 
-print(inspect_cells(counter), inspect_computed(counter))
-for event in recording.events:
-    print(event)
-```
+For long-running monitoring, `observe_events(sink)` delivers outcomes and asynchronous
+events without tracing computations. Supply an `EventLedger` or implement `accept(event)`.
+Version checks are opt-in here. Both APIs omit metadata and hide exception messages by
+default. Use `RedactionPolicy` to change those defaults.
 
-Match an `Invalidation` event's `source_id` to a field or computed report to find the first
-input that changed. `Computation` records cache hits and timed evaluations. An `equal`
-result can leave downstream caches valid. `ListenerDecision` links the listener to its
-observation and says whether it needed to rerun. The innermost trace keeps the last 100
-events by default, without retaining models or field values.
+### Responding to an outcome
+
+If you opened the transaction, `tx.result` holds the live commit or rollback once the
+outermost block exits. Use `after_commit`, `after_rollback`, or `after_result` to run a
+callback then. To write from a callback, open a transaction with `caused_by=result.context`.
+A `TransactionRelation` can link an undo, redo or compensation to the original transaction.
 
 ## Asynchronous values
 
@@ -306,12 +296,10 @@ and can change in any release.
 - `squid_reactivity.transactions` adds read policies, participants, results, patches, and errors.
   Participants can inherit `VersionSource` to track reads of externally stored state.
 - `squid_reactivity.subscriptions` manages subscriptions and listener lifetimes.
-- `squid_reactivity.diagnostics` has event snapshots, sinks, and redaction.
+- `squid_reactivity.diagnostics` has model inspection, recordings, event sinks and redaction.
 - `squid_reactivity.resources` and `squid_reactivity.operations` have asynchronous values and
   explicitly started work.
 - `squid_reactivity.topics` has buses, codecs, and the address types.
-- `squid_reactivity.inspection` reports the versions and dependencies of a model's fields and
-  computed values, for debugging tools.
 - `squid_reactivity.completion` has `Completion`, an asynchronous result several tasks can await.
 
 Inside the package, `_model` declares fields, `_cells` stores values, and `_computed` caches
