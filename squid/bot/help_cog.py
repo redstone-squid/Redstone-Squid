@@ -94,11 +94,12 @@ class HelpScreen(sd.Screen):
 
     policy = sd.ResponseSpec(timeout=300, audience="public", session=sd.SessionSpec("help"))
 
+    _path: tuple[str, ...] = sl.state(())
+
     def __init__(self, bot: HelpClient, commands_: Sequence[AnyCommand], command: str | None) -> None:
         self._bot = bot
         self._commands = tuple(_public_commands(commands_))
-        self._needle = command
-        self._focused = self._find(command) if command is not None else None
+        self._path = (command,) if command is not None else ()
         self._browser = sp.Browser(
             sl.sources.list_source(item for item in self._commands if item.parent is None),
             key="commands",
@@ -135,28 +136,42 @@ class HelpScreen(sd.Screen):
         return sl.section(
             sl.paginated(
                 sl.paragraph(description, key="description"),
-                sl.bullets(
-                    *(sl.bullet(f"/{child.qualified_name}") for child in children),
-                    key="subcommands",
-                )
-                if children
-                else None,
+                *(
+                    sl.choices(
+                        *(
+                            sl.choice(f"/{child.qualified_name}", key=child.qualified_name)
+                            for child in children[start : start + 25]
+                        ),
+                        key=f"subcommands-{start}",
+                        placeholder=tr(t"help-choose-subcommand = Choose a subcommand"),
+                        on_change=self._open_child_help,
+                    )
+                    for start in range(0, len(children), 25)
+                ),
                 key=f"help:{qualified_name}",
                 title=heading,
             ),
             title=sl.heading(heading),
         )
 
+    async def _open_child_help(self, event: sl.ChoiceEvent) -> None:
+        if event.selected:
+            self._path = (*self._path, event.selected[0])
+
+    async def _back(self, _event: sl.PressEvent) -> None:
+        self._path = self._path[:-1]
+
     @override
     def render(self) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request], ...]:
-        if self._needle is not None and self._focused is None:
-            needle = self._needle
+        needle = self._path[-1] if self._path else None
+        focused = self._find(needle)
+        if needle is not None and focused is None:
             body: sl.LayoutNode[ComponentsV2Target, sd.Request] = sl.section(
                 sl.paragraph(md_tr(t"help-command-unavailable = No command named `{needle}` is available.")),
                 title=sl.heading(tr(t"help-command-not-found = Command not found")),
             )
-        elif self._focused is not None:
-            body = self._detail(self._focused)
+        elif focused is not None:
+            body = self._detail(focused)
         else:
             body = self._browser
         project_url = self._bot.source_code_url or PROJECT_URL
@@ -181,6 +196,7 @@ class HelpScreen(sd.Screen):
             )
         return (
             body,
+            *((sl.action_row(sl.action(tr(t"bot-ui-back = Back"), self._back, key="back")),) if self._path else ()),
             sl.actions(*links, key="help-links", overflow="menu"),
         )
 

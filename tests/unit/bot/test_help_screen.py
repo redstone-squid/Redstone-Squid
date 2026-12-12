@@ -207,7 +207,7 @@ async def test_prefix_help_hides_internal_commands_even_for_the_owner(
             names = {item.qualified_name for item in batch.items}
             assert names == ({"build", "settings", "help"} if query is None else {"build", "settings"})
         elif query == "build":
-            rendered = texts(screen.render())
+            rendered = [*labels(screen.render()), *texts(screen.render())]
             assert "/build show" in rendered
             assert not any("internal" in text for text in rendered)
         else:
@@ -282,3 +282,18 @@ def test_long_command_help_pages_without_truncating_its_description() -> None:
         content.append(paragraph.content)
     assert len(content) > 1
     assert "".join(content) == description
+
+
+async def test_open_subcommand_help_and_return_to_the_group() -> None:
+    async with discovery_runtime() as runtime:
+        cog = cast(HelpCog, runtime.client.get_cog("HelpCog"))
+        screen = HelpScreen(_client(), cog._all_commands(), None)
+        async with sd.testing.stage(screen) as ui:
+            await ui.select("commands.open", ["build"])
+            await ui.select("subcommands-0", ["build show"])
+            assert "## /build show" in ui.texts()
+            assert "Show a build." in ui.texts()
+            await ui.press("back")
+            assert "## /build" in ui.texts()
+            await ui.press("commands.back")
+            ui.control("commands.open")
