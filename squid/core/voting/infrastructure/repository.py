@@ -57,6 +57,7 @@ from squid.core.voting.domain import (
     VoteTarget,
     VoteVisibility,
 )
+from squid.core.voting.domain.models import VoteConfiguration
 from squid.core.voting.errors import VoteSessionNotFoundError
 from squid.core.voting.models import (
     BuildVoteSession,
@@ -824,30 +825,37 @@ class PostgresVoteRepository:
         assert row is not None
         row.revision += 1
 
+    async def configurations(self, guild_id: int) -> dict[VoteKind, VoteConfiguration]:
+        """Read all stored overrides while the settings editor holds the guild lock."""
+        presets = {preset.kind: preset for preset in await self._emoji_presets((guild_id,), None)}
+        weights: dict[VoteKind, list[RoleWeight]] = defaultdict(list)
+        for weight in await self.list_role_weights(guild_id):
+            weights[weight.kind].append(weight)
+        return {kind: VoteConfiguration(presets.get(kind), tuple(weights[kind])) for kind in VoteKind}
+
     async def get_emoji_preset(self, guild_id: int, kind: VoteKind) -> EmojiPreset | None:
         return (await self.get_emoji_presets((guild_id,), kind)).get(guild_id)
 
     async def get_emoji_presets(self, guild_ids: Sequence[int], kind: VoteKind) -> dict[int, EmojiPreset]:
-        """Read each guild's stored menu; rows sharing an identifier are aliases of one option."""
-        rows = (
-            await self._active_session().scalars(
-                select(GuildVoteEmoji)
-                .where(GuildVoteEmoji.guild_id.in_(guild_ids), GuildVoteEmoji.kind == kind)
-                .order_by(GuildVoteEmoji.guild_id, GuildVoteEmoji.position)
-            )
-        ).all()
-        rows_by_guild: dict[int, list[tuple[VoteOption, VoteAlias]]] = {}
+        return {preset.guild_id: preset for preset in await self._emoji_presets(guild_ids, kind)}
+
+    async def _emoji_presets(self, guild_ids: Sequence[int], kind: VoteKind | None) -> list[EmojiPreset]:
+        """Rows sharing an identifier within a menu are aliases of one option."""
+        statement = select(GuildVoteEmoji).where(GuildVoteEmoji.guild_id.in_(guild_ids))
+        if kind is not None:
+            statement = statement.where(GuildVoteEmoji.kind == kind)
+        rows = await self._active_session().scalars(
+            statement.order_by(GuildVoteEmoji.guild_id, GuildVoteEmoji.kind, GuildVoteEmoji.position)
+        )
+        menus: dict[tuple[int, VoteKind], list[tuple[VoteOption, VoteAlias]]] = defaultdict(list)
         for row in rows:
-            rows_by_guild.setdefault(row.guild_id, []).append(
+            menus[row.guild_id, row.kind].append(
                 (
                     VoteOption(row.identifier, row.choice, label=row.label),
                     VoteAlias(row.identifier, row.emoji, row.guild_id),
                 )
             )
-        return {
-            guild_id: EmojiPreset(guild_id, kind, VoteMenu.of(guild_rows))
-            for guild_id, guild_rows in rows_by_guild.items()
-        }
+        return [EmojiPreset(guild, vote_kind, VoteMenu.of(menu)) for (guild, vote_kind), menu in menus.items()]
 
     async def set_emoji_preset(self, preset: EmojiPreset) -> None:
         await self.lock_configuration(preset.guild_id)
@@ -873,15 +881,13 @@ class PostgresVoteRepository:
             ],
         )
 
-    async def list_role_weights(self, guild_id: int, kind: VoteKind) -> Sequence[RoleWeight]:
-        session = self._active_session()
-        rows = (
-            await session.scalars(
-                select(GuildVoteRoleWeight).where(
-                    GuildVoteRoleWeight.guild_id == guild_id, GuildVoteRoleWeight.kind == kind
-                )
-            )
-        ).all()
+    async def list_role_weights(self, guild_id: int, kind: VoteKind | None = None) -> Sequence[RoleWeight]:
+        statement = select(GuildVoteRoleWeight).where(GuildVoteRoleWeight.guild_id == guild_id)
+        if kind is not None:
+            statement = statement.where(GuildVoteRoleWeight.kind == kind)
+        else:
+            statement = statement.order_by(GuildVoteRoleWeight.kind, GuildVoteRoleWeight.role_id)
+        rows = await self._active_session().scalars(statement)
         return [RoleWeight(row.guild_id, row.kind, row.role_id, row.multiplier) for row in rows]
 
     async def set_role_weight(self, weight: RoleWeight) -> None:

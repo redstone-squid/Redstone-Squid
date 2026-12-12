@@ -16,7 +16,6 @@ from squid.core.settings.application.ports import GuildSettingsUnitOfWork, Setti
 from squid.core.settings.domain.guild import CHANNEL_FIELDS, GuildSettings
 from squid.core.settings.domain.runtime import RuntimeSettings
 from squid.core.settings.models import RuntimeSetting, ServerSetting
-from squid.core.voting.domain.models import VoteConfiguration, VoteKind
 
 RUNTIME_TARGET = EditTarget("runtime-settings", "1")
 RUNTIME_EDIT = "settings.runtime"
@@ -106,15 +105,10 @@ async def guild_snapshot(uow: GuildSettingsUnitOfWork, guild_id: int) -> tuple[G
 
 
 async def _guild_values(uow: GuildSettingsUnitOfWork, row: ServerSetting) -> GuildSettings:
-    guild_id = row.server_id
-    voting = {}
-    for kind in VoteKind:
-        voting[kind] = VoteConfiguration(
-            await uow.votes.get_emoji_preset(guild_id, kind),
-            tuple(sorted(await uow.votes.list_role_weights(guild_id, kind), key=lambda weight: weight.role_id)),
-        )
     return GuildSettings(
-        **{name: getattr(row, name) for name in CHANNEL_FIELDS.values()}, locale=row.locale, voting=voting
+        **{name: getattr(row, name) for name in CHANNEL_FIELDS.values()},
+        locale=row.locale,
+        voting=await uow.votes.configurations(row.server_id),
     )
 
 
@@ -158,7 +152,7 @@ class GuildSettingsEdit(FieldCommand[SettingsEditUnitOfWork, GuildEditState, Gui
         after: GuildSettings,
     ) -> GuildSettings:
         guild_id = root.row.server_id
-        changed = {name for name, value in before.model_dump().items() if value != after.model_dump()[name]}
+        changed = {name for name in GuildSettings.model_fields if getattr(before, name) != getattr(after, name)}
         checked = changed or command.values.unpack().keys()
         nodes = set()
         if checked - {"voting"}:

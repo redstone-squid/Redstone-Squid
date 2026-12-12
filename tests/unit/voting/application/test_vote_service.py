@@ -40,6 +40,7 @@ from squid.core.voting.domain import (
     VoteStatus,
     VoteVisibility,
 )
+from squid.core.voting.domain.models import VoteConfiguration
 from squid.core.voting.errors import InvalidVoteConfigurationError
 from tests.support.database import TEST_WORKER
 from tests.support.voting import (
@@ -275,6 +276,9 @@ class FakeVoteRepository:
 
     async def list_due(self, now: Instant) -> Sequence[VoteSessionSnapshot]:
         return self.due
+
+    async def configurations(self, guild_id: int) -> dict[VoteKind, VoteConfiguration]:
+        return {kind: VoteConfiguration(None, tuple(self.role_weights.get((guild_id, kind), ()))) for kind in VoteKind}
 
     async def get_emoji_presets(self, guild_ids: Sequence[int], kind: VoteKind) -> dict[int, EmojiPreset]:
         return {}

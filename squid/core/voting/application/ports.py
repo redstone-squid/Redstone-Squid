@@ -26,6 +26,7 @@ from squid.core.voting.domain import (
     VoteStatus,
     VoteVisibility,
 )
+from squid.core.voting.domain.models import VoteConfiguration
 
 
 class VoteWeightPolicy(Protocol):
@@ -179,6 +180,8 @@ class VoteRepository(Protocol):
     async def forget_member(self, guild_id: int, discord_user_id: int) -> None: ...
 
     async def lock_configuration(self, guild_id: int) -> None: ...
+
+    async def configurations(self, guild_id: int) -> dict[VoteKind, VoteConfiguration]: ...
 
     async def get_emoji_presets(self, guild_ids: Sequence[int], kind: VoteKind) -> dict[int, EmojiPreset]: ...
 
