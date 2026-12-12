@@ -148,8 +148,13 @@ class Release:
                     web,
                     "bun",
                     "-e",
-                    "const r = await fetch(process.env.API_INTERNAL_URL + '/readyz', {signal: AbortSignal.timeout(10000)});"
-                    "process.exit(r.ok ? 0 : 1)",
+                    """
+                    for (const url of [process.env.API_INTERNAL_URL + "/readyz", "http://127.0.0.1:4321/"]) {
+                        const response = await fetch(url, {signal: AbortSignal.timeout(20000), redirect: "manual"});
+                        if (response.status !== 200) throw new Error(url + " returned " + response.status);
+                        await response.arrayBuffer();
+                    }
+                    """,
                 )
                 return
             if "exited" in status or "unhealthy" in status:

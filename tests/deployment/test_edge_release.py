@@ -36,6 +36,8 @@ with open("log", "a") as log:
     print(*args, file=log)
 if sys.argv[0].endswith("curl"):
     print("200", "stale" if failure == "public" else routes.split("X-Squid-Slot ")[1].split()[0])
+elif args[0] == "exec" and "http://127.0.0.1:4321/" in args[-1] and failure == "homepage":
+    sys.exit(1)
 elif args[:2] == ["image", "inspect"]:
     version = os.environ["VERSION"]
     labels = {"org.opencontainers.image.revision": version * 40}
@@ -100,7 +102,7 @@ def test_release_switches_both_routes_and_rollback_survives_polling(host: Path) 
     blue = json.loads(host.read_text())["current"]["slot"]
     assert blue.startswith("blue-")
     assert f"API_INTERNAL_URL=http://redstone-api-{blue}:8080" in log
-    assert log.index("migrate") < log.index("bun -e") < log.index("caddy reload")
+    assert log.index("migrate") < log.index("http://127.0.0.1:4321/") < log.index("caddy reload")
     assert log.index("/readyz?deploy=") < log.index("https://test.local/?deploy=") < log.index("singletons")
     assert log.index("singletons") < log.index("stop custom-api")
     assert "migrate" not in poll("a")
@@ -115,7 +117,7 @@ def test_release_switches_both_routes_and_rollback_survives_polling(host: Path) 
     assert "migrate" in poll("c")
 
 
-@pytest.mark.parametrize("failure", ["migration", "health", "public", "worker"])
+@pytest.mark.parametrize("failure", ["migration", "health", "homepage", "public", "worker"])
 def test_failed_rollout_preserves_serving_release(host: Path, failure: str) -> None:
     poll("a")
     before = json.loads(host.read_text())["current"]
@@ -132,7 +134,7 @@ def test_failed_rollout_preserves_serving_release(host: Path, failure: str) -> N
         assert "singletons" not in log
     if failure != "migration":
         assert "rm -f redstone-api-green" in log
-    assert ("migrate" in poll("b")) == (failure in {"migration", "health"})
+    assert ("migrate" in poll("b")) == (failure in {"migration", "health", "homepage"})
 
 
 def test_interrupted_switch_recovers_before_registry_access(host: Path) -> None:
