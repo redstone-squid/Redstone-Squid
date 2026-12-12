@@ -25,7 +25,6 @@ from squid_ui.runtime.histories import (
     ReversibleOperation,
     UndoResult,
     history,
-    history_actions,
     inspect_histories,
 )
 from squid_ui.runtime.owner import ComponentRuntime, RenderCandidate
@@ -63,6 +62,5 @@ __all__ = [
     "UIExecutionHost",
     "UndoResult",
     "history",
-    "history_actions",
     "inspect_histories",
 ]

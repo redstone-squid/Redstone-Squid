@@ -10,8 +10,10 @@ import pytest
 from squid_reactivity import ReactiveWriteError, transaction
 from squid_reactivity.inspection import inspect_cells
 from squid_reactivity.transactions import ReversalPlan, TransactionContribution, enlist, readonly_transaction
-from squid_ui import Component, Reactive, state
+from squid_ui import Component, PressEvent, Reactive, history_actions, state
 from squid_ui.authoring.semantic import Action
+from squid_ui.chrome import Chrome
+from squid_ui.content.text import source_text
 from squid_ui.ext.discord.primitives import Text
 from squid_ui.ext.discord.target_types import DiscordTarget
 from squid_ui.runtime import (
@@ -19,10 +21,11 @@ from squid_ui.runtime import (
     History,
     HistoryEntryState,
     HistoryError,
+    HistoryResult,
     HistoryResultStatus,
     history,
-    history_actions,
 )
+from squid_ui.testing import press_event
 
 
 class Workspace(Reactive):
@@ -66,7 +69,7 @@ def panel() -> tuple[Panel, Workspace]:
 
 
 def controls(stack: History) -> tuple[Action, Action]:
-    undo, redo = history_actions(stack).controls
+    undo, redo = history_actions(stack)
     assert isinstance(undo, Action)
     assert isinstance(redo, Action)
     return undo, redo
@@ -646,3 +649,31 @@ async def test_invalidation_during_reversal_defers_release_and_never_restores_th
     assert (await stack.undo()).applied
     assert not stack.redoable
     assert released == [operation]
+
+
+async def test_history_actions_use_chrome_and_deliver_results_to_the_screen() -> None:
+    subject, _ = panel()
+    with transaction() as tx:
+        subject.history.record(tx, "page")
+        subject.page = 3
+    results = []
+
+    async def report(event: PressEvent, direction: str, result: HistoryResult) -> None:
+        results.append((event, direction, result.status))
+
+    (undo,) = history_actions(
+        subject.history,
+        chrome=Chrome(undo="Restore"),
+        undo_key="previous",
+        hide_unavailable=True,
+        describe=lambda verb, label: f"{source_text(verb)} {source_text(label)}",
+        on_result=report,
+    )
+    assert undo.key == "previous"
+    assert source_text(undo.label) == "Restore page"
+    event = press_event()
+    await undo.on_trigger(event)
+    assert subject.page == 1
+    assert results == [(event, "undo", HistoryResultStatus.APPLIED)]
+    (redo,) = history_actions(subject.history, hide_unavailable=True)
+    assert redo.key == "history.redo"

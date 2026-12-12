@@ -32,12 +32,8 @@ from squid_reactivity.transactions import (
     current_transaction,
     fresh_transaction,
 )
-from squid_ui.authoring.semantic import ActionRow
-from squid_ui.chrome import DEFAULT_CHROME, Chrome
 from squid_ui.content.text import TextLike, source_text
 from squid_ui.errors import SquidUiError
-from squid_ui.factories import action, action_row
-from squid_ui.interactions import ActionEvent
 
 
 class ReversibleOperation(Protocol):
@@ -108,6 +104,16 @@ class HistoryResult:
     @property
     def applied(self) -> bool:
         return self.status is HistoryResultStatus.APPLIED
+
+    def unwrap(self) -> HistoryEntry | None:
+        """Return the applied entry or raise the error that prevented the reversal."""
+        if self.error is not None:
+            raise self.error
+        if self.status is HistoryResultStatus.EMPTY:
+            return None
+        if not self.applied:
+            raise HistoryError(self.status.value)
+        return self.entry
 
 
 type UndoResult = HistoryResult
@@ -473,22 +479,6 @@ def history(*, limit: int = 20) -> HistoryField:
     return HistoryField(limit)
 
 
-def history_actions(stack: History, *, key: str = "history", chrome: Chrome = DEFAULT_CHROME) -> ActionRow:
-    """Build ordinary controls for the history's current LIFO entries."""
-
-    async def undo(event: ActionEvent) -> None:
-        await stack.undo()
-
-    async def redo(event: ActionEvent) -> None:
-        await stack.redo()
-
-    return action_row(
-        action(chrome.undo, undo, key=f"{key}.undo", available=stack.can_undo),
-        action(chrome.redo, redo, key=f"{key}.redo", available=stack.can_redo),
-        key=key,
-    )
-
-
 def inspect_histories(owner: object) -> tuple[HistorySnapshot, ...]:
     """Snapshot declared histories, creating their per-instance stacks on first inspection."""
     snapshots: list[HistorySnapshot] = []
@@ -522,6 +512,5 @@ __all__ = [
     "ReversibleOperation",
     "UndoResult",
     "history",
-    "history_actions",
     "inspect_histories",
 ]

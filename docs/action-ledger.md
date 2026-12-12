@@ -38,7 +38,7 @@ An ordinary component-local action records its whole successful commit once:
 
 ```python
 class Editor(sl.Component):
-    history: sl.runtime.History = sl.runtime.history(limit=20)
+    history = sl.history(limit=20)
     title: str = sl.state("")
 
     async def rename(self, event: sl.PressEvent) -> None:
@@ -47,12 +47,15 @@ class Editor(sl.Component):
     def render(self):
         return sl.actions(
             sl.action("Rename", self.rename, key="rename", record=self.history),
-            sl.runtime.history_actions(self.history),
+            *sl.history_actions(self.history),
             key="editor",
         )
 ```
 
-Modal submissions use the same declarative binding; the entry is reserved only when the parsed submission
+Use `hide_unavailable=True` to omit unavailable actions. Pass `describe` to combine the
+translated verb and edit label, or `on_result` to report the outcome to the user.
+
+Modal submissions use the same declarative binding. The entry is reserved only when the parsed submission
 enters its transaction, not when the form-opening button is pressed:
 
 ```python

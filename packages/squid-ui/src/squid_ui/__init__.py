@@ -102,6 +102,7 @@ from squid_ui.factories import (
     figure,
     form_trigger,
     heading,
+    history_actions,
     item,
     items,
     lines,
@@ -171,6 +172,7 @@ from squid_ui.palette import INHERIT, Accent, AccentRole, Palette, PaletteRegist
 from squid_ui.presentation_state import Focusable
 from squid_ui.runtime.definition import Component
 from squid_ui.runtime.error_boundary import ErrorBoundary
+from squid_ui.runtime.histories import History, history
 from squid_ui.runtime.suspense import Suspense
 from squid_ui.target_types import Axis, Renderable, RenderTarget
 
@@ -201,6 +203,7 @@ __all__ = [
     "FileInput",
     "Focusable",
     "FragmentLocation",
+    "History",
     "InvalidSubmitEvent",
     "Known",
     "LayoutContext",
@@ -276,6 +279,8 @@ __all__ = [
     "guards",
     "handlers",
     "heading",
+    "history",
+    "history_actions",
     "inline_code",
     "interactions",
     "item",
