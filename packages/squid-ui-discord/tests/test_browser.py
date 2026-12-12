@@ -6,8 +6,21 @@ import pytest
 import squid_ui as sl
 import squid_ui_widgets as sp
 from squid_ui.ext.discord.messages.reconciliation import _MessageReconciliation
-from squid_ui.ext.discord.testing import stage
+from squid_ui.ext.discord.testing import interaction_harness, stage
 from squid_ui.sources import Batch, Position, SourceCapabilities, list_source
+
+
+async def test_selection_is_acknowledged_before_building_the_detail() -> None:
+    interaction = interaction_harness()
+
+    def detail(item: str) -> str:
+        interaction.response.defer.assert_awaited_once()
+        return f"Detail {item}"
+
+    browser = sp.Browser(list_source(("a", "b")), identity=str, label=str, detail=detail)
+    async with stage(browser) as ui:
+        await ui.root.dispatch("browser.open", interaction, ["b"])
+        assert "Detail b" in ui.texts()
 
 
 async def test_detail_steps_cross_windows_and_return_to_the_containing_overview() -> None:
