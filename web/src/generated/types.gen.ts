@@ -383,6 +383,73 @@ export type BuildDetail = {
 export type BuildEditMode = 'direct' | 'field_dependent' | 'propose' | 'unavailable';
 
 /**
+ * BuildEditReview
+ */
+export type BuildEditReview = {
+    id: number;
+    revision: number;
+    catalogue_name: CatalogueName;
+    given_name: string | null;
+    status: PublicBuildStatus;
+    category: BuildCategory;
+    dimensions: PublicBuildDimensions;
+    creators: Array<PublicBuildCreator>;
+    tags: Array<PublicBuildTag>;
+    preview: PublicBuildPreview | null;
+    version_spec: string | null;
+    versions: Array<string>;
+    version_ranges: Array<ReleaseRange>;
+    opening_time: number | null;
+    closing_time: number | null;
+    created_at: string | null;
+    updated_at: string | null;
+    details_need_verification?: boolean;
+    compatibility?: BuildCompatibility | null;
+    record_summary?: BuildRecordSummary;
+    credits?: Array<PublicBuildCredit>;
+    dimensions_approximate?: boolean;
+    reported_volume?: number | null;
+    reported_volume_approximate?: boolean;
+    volume?: number | null;
+    volume_approximate?: boolean;
+    volume_conflict?: boolean;
+    opening_time_approximate?: boolean;
+    closing_time_approximate?: boolean;
+    timing_convention?: TimingConvention | null;
+    details: DoorDetails | EntranceDetails | ExtenderDetails | GeneralDetails;
+    restrictions: {
+        [key: string]: Array<string>;
+    };
+    unofficial_tags?: Array<string>;
+    description: string | null;
+    completed?: string | null;
+    completion_evidence?: string | null;
+    links: BuildLinks;
+    media: Array<BuildMedia>;
+    original_message_url?: string | null;
+    approved_at?: string | null;
+    submitted_by?: HistoryActor | null;
+    last_edited?: BuildLastEdit | null;
+    history_count?: number;
+    vote_session_id?: number | null;
+    records_held?: Array<BuildTitle>;
+    records_former?: Array<BuildTitle>;
+    records_tied?: Array<BuildTitle>;
+    record_categories?: Array<CategorySearch>;
+    submitted_at: string | null;
+    schematics?: BuildSchematicOverview | null;
+    viewer?: BuildViewer | null;
+    sponsor?: BuildSponsor | null;
+    predecessor_id?: number | null;
+    iteration_note?: string | null;
+    successor_ids?: Array<number>;
+    measurement_changes?: Array<MeasurementChange>;
+    compatibility_evidence?: Array<CompatibilityRun>;
+    review_vote_id: number;
+    review_url: string;
+};
+
+/**
  * BuildIndexingRequest
  */
 export type BuildIndexingRequest = {
@@ -2739,6 +2806,13 @@ export type MinecraftVersion = {
 export type NodeScope = 'global' | 'guild';
 
 /**
+ * NotReadyResponse
+ */
+export type NotReadyResponse = {
+    status: 'not_ready';
+};
+
+/**
  * NotificationPreferenceUpdate
  */
 export type NotificationPreferenceUpdate = {
@@ -3799,6 +3873,13 @@ export type RangeTag = {
 };
 
 /**
+ * ReadyResponse
+ */
+export type ReadyResponse = {
+    status: 'ready';
+};
+
+/**
  * Reason
  *
  * Why a decision came out the way it did.
@@ -4245,7 +4326,7 @@ export type RecordStatus = 'resolved' | 'unresolved';
 /**
  * RecordVersionShortcut
  *
- * Built-in version selectors used by catalogue shortcuts.
+ * Default standings scope when version is omitted.
  */
 export type RecordVersionShortcut = 'all_time' | 'up_to_date';
 
@@ -6154,13 +6235,20 @@ export type HealthReadyData = {
     url: '/readyz';
 };
 
+export type HealthReadyErrors = {
+    /**
+     * Required database state is unavailable.
+     */
+    503: NotReadyResponse;
+};
+
+export type HealthReadyError = HealthReadyErrors[keyof HealthReadyErrors];
+
 export type HealthReadyResponses = {
     /**
-     * Request fulfilled, document follows
+     * Required database state is available.
      */
-    200: {
-        [key: string]: string;
-    };
+    200: ReadyResponse;
 };
 
 export type HealthReadyResponse = HealthReadyResponses[keyof HealthReadyResponses];
@@ -6172,13 +6260,20 @@ export type HealthReadyCompatibilityData = {
     url: '/health';
 };
 
+export type HealthReadyCompatibilityErrors = {
+    /**
+     * Required database state is unavailable.
+     */
+    503: NotReadyResponse;
+};
+
+export type HealthReadyCompatibilityError = HealthReadyCompatibilityErrors[keyof HealthReadyCompatibilityErrors];
+
 export type HealthReadyCompatibilityResponses = {
     /**
-     * Request fulfilled, document follows
+     * Required database state is available.
      */
-    200: {
-        [key: string]: string;
-    };
+    200: ReadyResponse;
 };
 
 export type HealthReadyCompatibilityResponse = HealthReadyCompatibilityResponses[keyof HealthReadyCompatibilityResponses];
@@ -6187,7 +6282,7 @@ export type VerificationCreateData = {
     body: User;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -6242,7 +6337,7 @@ export type VerificationCreateCompatibilityData = {
     body: User;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -6297,7 +6392,7 @@ export type AccountRemoveFavouriteData = {
     body?: never;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -6346,7 +6441,7 @@ export type AccountSaveFavouriteData = {
     body?: never;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -6611,7 +6706,7 @@ export type AccountDeleteData = {
     body?: never;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -6862,7 +6957,7 @@ export type AccountBuildIndexingSetData = {
     body: BuildIndexingRequest;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -6913,9 +7008,12 @@ export type AccountProfileUpdateData = {
     body: ProfileUpdateRequest;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
+        /**
+         * Send the edit target's ETag unchanged. Omitting it edits the latest revision.
+         */
         'If-Match'?: string | null;
     };
     path?: never;
@@ -7036,9 +7134,12 @@ export type AccountIdentityVisibilitySetData = {
     body: IdentityVisibilityRequest;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
+        /**
+         * Send the edit target's ETag unchanged. Omitting it edits the latest revision.
+         */
         'If-Match'?: string | null;
     };
     path: {
@@ -7094,9 +7195,12 @@ export type AccountIdentityUnlinkData = {
     body?: never;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
+        /**
+         * Send the edit target's ETag unchanged. Omitting it edits the latest revision.
+         */
         'If-Match'?: string | null;
     };
     path: {
@@ -7156,7 +7260,7 @@ export type AccountMinecraftLinkPreviewData = {
     body: MinecraftLinkCodeRequest;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -7215,7 +7319,7 @@ export type AccountMinecraftLinkData = {
     body: MinecraftLinkRequest;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -7274,7 +7378,7 @@ export type AccountMergeCodeCreateData = {
     body?: never;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -7325,7 +7429,7 @@ export type AccountMergePreviewData = {
     body: MergeRequest;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -7380,7 +7484,7 @@ export type AccountMergeCompleteData = {
     body: MergeRequest;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -7482,7 +7586,7 @@ export type AccountMergeOfferCompleteData = {
     body?: never;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -7574,7 +7678,7 @@ export type AccountMinecraftRefreshData = {
     body?: never;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -7636,12 +7740,15 @@ export type AccountMinecraftRefreshResponse = AccountMinecraftRefreshResponses[k
 
 export type AccountProfileClearData = {
     body?: never;
-    headers?: {
+    headers: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
-        'If-Match'?: string | null;
+        /**
+         * Send the ETag of the revision you reviewed. Omission returns 428.
+         */
+        'If-Match': string | null;
     };
     path: {
         /**
@@ -7820,7 +7927,7 @@ export type CreditClaimApproveData = {
     body: CreditClaimApproval;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -7881,7 +7988,7 @@ export type CreditClaimRejectData = {
     body?: never;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -7963,7 +8070,7 @@ export type BrowserProviderLinkData = {
     body?: never;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -8035,7 +8142,7 @@ export type BrowserSessionRevokeData = {
     body?: never;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -8145,7 +8252,7 @@ export type BrowserSessionSignOutData = {
     body?: never;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -8202,7 +8309,7 @@ export type BrowserSessionsSignOutOthersData = {
     body?: never;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -8412,7 +8519,13 @@ export type BuildsExportData = {
          * Door openings as an expression, such as 3x3, 3+x3+, nx(n+1) or wide, with any limits after commas, as in nxn, n>=3. Skydoors and trapdoors also match the opening flipped. An exact opening with its depth, such as 3x3x1, also matches door families that build it.
          */
         opening?: string | null;
+        /**
+         * Build category, for example Door. Repeat category to match any selected value.
+         */
         category?: Array<BuildCategory> | null;
+        /**
+         * Compatible release ID from /v1/versions. Repeat version_id and use version_match to select any or all.
+         */
         version_id?: Array<number> | null;
         tag_id?: Array<number> | null;
         tag_slug?: Array<string> | null;
@@ -8439,23 +8552,77 @@ export type BuildsExportData = {
          * Compare a selection with the values on one candidate.
          */
         restriction_match?: SetMatchMode;
+        /**
+         * Inclusive bound in blocks.
+         */
         width_min?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
         width_max?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
         height_min?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
         height_max?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
         depth_min?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
         depth_max?: number | null;
+        /**
+         * Inclusive volume bound in cubic blocks.
+         */
         volume_min?: number | null;
+        /**
+         * Inclusive volume bound in cubic blocks.
+         */
         volume_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         opening_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         opening_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         closing_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         closing_time_max?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
         length_min?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
         length_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         extension_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         extension_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         retraction_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         retraction_time_max?: number | null;
         status?: Array<BuildStatusFilter> | null;
         unattributed?: boolean;
@@ -8562,9 +8729,12 @@ export type BuildsGetResponse = BuildsGetResponses[keyof BuildsGetResponses];
 export type BuildsUpdateData = {
     body: BuildChanges;
     headers?: {
+        /**
+         * Send the edit target's ETag unchanged. Omitting it edits the latest revision.
+         */
         'If-Match'?: string | null;
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -8622,19 +8792,22 @@ export type BuildsUpdateResponses = {
      */
     200: BuildDetail;
     /**
-     * The edit was submitted for review. Build-Edit-Vote contains the vote ID.
+     * The proposed edit awaits a vote. The build is its current state.
      */
-    202: BuildDetail;
+    202: BuildEditReview;
 };
 
 export type BuildsUpdateResponse = BuildsUpdateResponses[keyof BuildsUpdateResponses];
 
 export type BuildsChangeCategoryData = {
     body: BuildCategoryChange;
-    headers?: {
-        'If-Match'?: string | null;
+    headers: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Send the ETag of the revision you reviewed. Omission returns 428.
+         */
+        'If-Match': string | null;
+        /**
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -8674,6 +8847,10 @@ export type BuildsChangeCategoryErrors = {
      * Unprocessable Content
      */
     422: ValidationProblemDetail;
+    /**
+     * Precondition Required
+     */
+    428: ProblemDetail;
     /**
      * Too Many Requests
      */
@@ -8958,7 +9135,13 @@ export type BuildsOpeningsData = {
     body?: never;
     path?: never;
     query?: {
+        /**
+         * Build category, for example Door. Repeat category to match any selected value.
+         */
         category?: Array<BuildCategory> | null;
+        /**
+         * Compatible release ID from /v1/versions. Repeat version_id and use version_match to select any or all.
+         */
         version_id?: Array<number> | null;
         tag_id?: Array<number> | null;
         tag_slug?: Array<string> | null;
@@ -8985,23 +9168,77 @@ export type BuildsOpeningsData = {
          * Compare a selection with the values on one candidate.
          */
         restriction_match?: SetMatchMode;
+        /**
+         * Inclusive bound in blocks.
+         */
         width_min?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
         width_max?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
         height_min?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
         height_max?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
         depth_min?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
         depth_max?: number | null;
+        /**
+         * Inclusive volume bound in cubic blocks.
+         */
         volume_min?: number | null;
+        /**
+         * Inclusive volume bound in cubic blocks.
+         */
         volume_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         opening_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         opening_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         closing_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         closing_time_max?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
         length_min?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
         length_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         extension_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         extension_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         retraction_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         retraction_time_max?: number | null;
     };
     url: '/v1/builds/openings';
@@ -9048,7 +9285,13 @@ export type BuildsChoicesData = {
          * Door openings as an expression, such as 3x3, 3+x3+, nx(n+1) or wide, with any limits after commas, as in nxn, n>=3. Skydoors and trapdoors also match the opening flipped. An exact opening with its depth, such as 3x3x1, also matches door families that build it.
          */
         opening?: string | null;
+        /**
+         * Build category, for example Door. Repeat category to match any selected value.
+         */
         category?: Array<BuildCategory> | null;
+        /**
+         * Compatible release ID from /v1/versions. Repeat version_id and use version_match to select any or all.
+         */
         version_id?: Array<number> | null;
         tag_id?: Array<number> | null;
         tag_slug?: Array<string> | null;
@@ -9075,23 +9318,77 @@ export type BuildsChoicesData = {
          * Compare a selection with the values on one candidate.
          */
         restriction_match?: SetMatchMode;
+        /**
+         * Inclusive bound in blocks.
+         */
         width_min?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
         width_max?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
         height_min?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
         height_max?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
         depth_min?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
         depth_max?: number | null;
+        /**
+         * Inclusive volume bound in cubic blocks.
+         */
         volume_min?: number | null;
+        /**
+         * Inclusive volume bound in cubic blocks.
+         */
         volume_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         opening_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         opening_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         closing_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         closing_time_max?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
         length_min?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
         length_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         extension_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         extension_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         retraction_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         retraction_time_max?: number | null;
         status?: Array<BuildStatusFilter> | null;
         unattributed?: boolean;
@@ -9182,7 +9479,13 @@ export type BuildsListData = {
          * Door openings as an expression, such as 3x3, 3+x3+, nx(n+1) or wide, with any limits after commas, as in nxn, n>=3. Skydoors and trapdoors also match the opening flipped. An exact opening with its depth, such as 3x3x1, also matches door families that build it.
          */
         opening?: string | null;
+        /**
+         * Build category, for example Door. Repeat category to match any selected value.
+         */
         category?: Array<BuildCategory> | null;
+        /**
+         * Compatible release ID from /v1/versions. Repeat version_id and use version_match to select any or all.
+         */
         version_id?: Array<number> | null;
         tag_id?: Array<number> | null;
         tag_slug?: Array<string> | null;
@@ -9209,23 +9512,77 @@ export type BuildsListData = {
          * Compare a selection with the values on one candidate.
          */
         restriction_match?: SetMatchMode;
+        /**
+         * Inclusive bound in blocks.
+         */
         width_min?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
         width_max?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
         height_min?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
         height_max?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
         depth_min?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
         depth_max?: number | null;
+        /**
+         * Inclusive volume bound in cubic blocks.
+         */
         volume_min?: number | null;
+        /**
+         * Inclusive volume bound in cubic blocks.
+         */
         volume_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         opening_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         opening_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         closing_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         closing_time_max?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
         length_min?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
         length_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         extension_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         extension_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         retraction_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         retraction_time_max?: number | null;
         status?: Array<BuildStatusFilter> | null;
         unattributed?: boolean;
@@ -9296,7 +9653,7 @@ export type BuildsReportCompatibilityData = {
     body: CompatibilityReportRequest;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -9392,7 +9749,7 @@ export type BuildsDecideVersionResultsData = {
     body: VersionResultDecision;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -9478,7 +9835,7 @@ export type CliEnrollmentStartData = {
     body: CliEnrollmentCreateRequest;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -9525,7 +9882,7 @@ export type CliEnrollmentExchangeData = {
     body: CliEnrollmentExchangeRequest;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -9623,7 +9980,7 @@ export type CliEnrollmentApproveData = {
     body: CliEnrollmentApprovalRequest;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -9678,7 +10035,7 @@ export type CliSessionChallengeStartData = {
     body: CliSessionChallengeRequest;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -9729,7 +10086,7 @@ export type CliSessionExchangeData = {
     body: CliSessionExchangeRequest;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -9839,7 +10196,7 @@ export type CliDeviceRevokeData = {
     body?: never;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -9896,7 +10253,7 @@ export type CliSessionRevokeData = {
     body?: never;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -10010,7 +10367,7 @@ export type CollectionsCreateData = {
     body: CollectionCreate;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -10073,9 +10430,12 @@ export type CollectionsDeleteData = {
     body?: never;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
+        /**
+         * Send the edit target's ETag unchanged. Omitting it edits the latest revision.
+         */
         'If-Match'?: string | null;
     };
     path: {
@@ -10178,9 +10538,12 @@ export type CollectionsUpdateData = {
     body: CollectionSettings;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
+        /**
+         * Send the edit target's ETag unchanged. Omitting it edits the latest revision.
+         */
         'If-Match'?: string | null;
     };
     path: {
@@ -10244,9 +10607,12 @@ export type CollectionsEntriesAddData = {
     body: AddEntry;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
+        /**
+         * Send the edit target's ETag unchanged. Omitting it edits the latest revision.
+         */
         'If-Match'?: string | null;
     };
     path: {
@@ -10310,9 +10676,12 @@ export type CollectionsEntriesNoteData = {
     body: CollectionEntryNote;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
+        /**
+         * Send the edit target's ETag unchanged. Omitting it edits the latest revision.
+         */
         'If-Match'?: string | null;
     };
     path: {
@@ -10377,9 +10746,12 @@ export type CollectionsEntriesMoveData = {
     body: CollectionEntryPosition;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
+        /**
+         * Send the edit target's ETag unchanged. Omitting it edits the latest revision.
+         */
         'If-Match'?: string | null;
     };
     path: {
@@ -10444,9 +10816,12 @@ export type CollectionsEntriesRemoveData = {
     body?: never;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
+        /**
+         * Send the edit target's ETag unchanged. Omitting it edits the latest revision.
+         */
         'If-Match'?: string | null;
     };
     path: {
@@ -10540,7 +10915,7 @@ export type DiagnosticsErrorsClearData = {
     body?: never;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -10800,7 +11175,7 @@ export type PaperInstallationCreateData = {
     body: InstallationCreateRequest;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -10851,7 +11226,7 @@ export type PaperInstallationRotateData = {
     body?: never;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -10908,7 +11283,7 @@ export type PaperInstallationProfileUpdateData = {
     body: ServerProfileSchema;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -10965,7 +11340,7 @@ export type PaperInstallationRevokeData = {
     body?: never;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -11024,7 +11399,7 @@ export type PaperChallengeStartData = {
         'Squid-Installation-ID'?: string | null;
         'Squid-Installation-Secret'?: string | null;
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -11077,7 +11452,7 @@ export type PaperChallengeExchangeData = {
         'Squid-Installation-ID'?: string | null;
         'Squid-Installation-Secret'?: string | null;
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -11128,7 +11503,7 @@ export type FabricChallengeStartData = {
     body: FabricChallengeCreateRequest;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -11175,7 +11550,7 @@ export type FabricChallengeExchangeData = {
     body: FabricChallengeExchangeRequest;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -11273,7 +11648,7 @@ export type MinecraftChallengeApproveData = {
     body: ChallengeApprovalRequest;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -11387,7 +11762,7 @@ export type MinecraftGrantRevokeData = {
     body?: never;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -11535,9 +11910,12 @@ export type NotificationPreferencesUpdateData = {
     body: NotificationPreferenceUpdate;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
+        /**
+         * Send the edit target's ETag unchanged. Omitting it edits the latest revision.
+         */
         'If-Match'?: string | null;
     };
     path?: never;
@@ -11662,9 +12040,12 @@ export type NotificationSubscriptionCreateData = {
     body: NotificationSubscriptionCreate;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
+        /**
+         * Send the edit target's ETag unchanged. Omitting it edits the latest revision.
+         */
         'If-Match'?: string | null;
     };
     path?: never;
@@ -11726,9 +12107,12 @@ export type NotificationSubscriptionDeleteData = {
     body?: never;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
+        /**
+         * Send the edit target's ETag unchanged. Omitting it edits the latest revision.
+         */
         'If-Match'?: string | null;
     };
     path: {
@@ -11900,7 +12284,7 @@ export type NotificationInboxMarkAllReadData = {
     body?: never;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -11964,9 +12348,12 @@ export type NotificationInboxMarkReadData = {
     body?: never;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
+        /**
+         * Send the edit target's ETag unchanged. Omitting it edits the latest revision.
+         */
         'If-Match'?: string | null;
     };
     path: {
@@ -12026,9 +12413,12 @@ export type NotificationInboxMarkUnreadData = {
     body?: never;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
+        /**
+         * Send the edit target's ETag unchanged. Omitting it edits the latest revision.
+         */
         'If-Match'?: string | null;
     };
     path: {
@@ -12183,7 +12573,7 @@ export type PermissionsGrantsCreateData = {
     body: GrantRequest;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -12238,7 +12628,7 @@ export type PermissionsGrantsRevokeData = {
     body?: never;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -12347,7 +12737,7 @@ export type PermissionsRolesCreateData = {
     body: RoleCreateRequest;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -12398,7 +12788,7 @@ export type PermissionsRolesDeleteData = {
     body?: never;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -12490,7 +12880,7 @@ export type PermissionsRolesRankData = {
     body: RoleRankRequest;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -12543,7 +12933,7 @@ export type PermissionsRolesRemovePatternData = {
     body?: never;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -12598,7 +12988,7 @@ export type PermissionsRolesAddPatternData = {
     body: RolePatternRequest;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -12651,7 +13041,7 @@ export type PermissionsRolesAddIncludeData = {
     body: IncludedRoleRequest;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -12708,7 +13098,7 @@ export type PermissionsRolesRemoveIncludeData = {
     body?: never;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -12820,7 +13210,7 @@ export type PermissionsAssignmentsCreateData = {
     body: AssignmentRequest;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -12875,7 +13265,7 @@ export type PermissionsAssignmentsDeleteData = {
     body?: never;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -13055,9 +13445,12 @@ export type RecordsExportData = {
          */
         opening?: string | null;
         /**
-         * Built-in version selectors used by catalogue shortcuts.
+         * Default standings scope when version is omitted.
          */
         version_scope?: RecordVersionShortcut;
+        /**
+         * Build kind recognized by record rules, for example door. Repeat build_kind to match any selected kind.
+         */
         build_kind?: Array<BuildKind> | null;
         edition?: 'Java' | 'Bedrock' | null;
         tag_id?: Array<number> | null;
@@ -13079,25 +13472,82 @@ export type RecordsExportData = {
          * Compare a selection with the values on one candidate.
          */
         creator_match?: SetMatchMode;
+        /**
+         * Standings for all_time, a numeric release ID, or an alias such as up_to_date. Overrides version_scope. See /v1/records/versions.
+         */
         version?: string | null;
         tag_match?: MatchMode;
+        /**
+         * Inclusive bound in blocks.
+         */
         width_min?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
         width_max?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
         height_min?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
         height_max?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
         depth_min?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
         depth_max?: number | null;
+        /**
+         * Inclusive volume bound in cubic blocks.
+         */
         volume_min?: number | null;
+        /**
+         * Inclusive volume bound in cubic blocks.
+         */
         volume_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         opening_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         opening_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         closing_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         closing_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         extension_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         extension_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         retraction_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         retraction_time_max?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
         length_min?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
         length_max?: number | null;
         criterion?: Array<RecordCriterion> | null;
         status?: Array<RecordStatus> | null;
@@ -13167,6 +13617,9 @@ export type RecordsGetData = {
         record_id: number;
     };
     query?: {
+        /**
+         * Standings for all_time, a numeric release ID, or an alias such as up_to_date. See /v1/records/versions.
+         */
         version?: string;
         at?: string | null;
         as_published_at?: string | null;
@@ -13220,9 +13673,12 @@ export type RecordsListData = {
          */
         opening?: string | null;
         /**
-         * Built-in version selectors used by catalogue shortcuts.
+         * Default standings scope when version is omitted.
          */
         version_scope?: RecordVersionShortcut;
+        /**
+         * Build kind recognized by record rules, for example door. Repeat build_kind to match any selected kind.
+         */
         build_kind?: Array<BuildKind> | null;
         edition?: 'Java' | 'Bedrock' | null;
         tag_id?: Array<number> | null;
@@ -13244,25 +13700,82 @@ export type RecordsListData = {
          * Compare a selection with the values on one candidate.
          */
         creator_match?: SetMatchMode;
+        /**
+         * Standings for all_time, a numeric release ID, or an alias such as up_to_date. Overrides version_scope. See /v1/records/versions.
+         */
         version?: string | null;
         tag_match?: MatchMode;
+        /**
+         * Inclusive bound in blocks.
+         */
         width_min?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
         width_max?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
         height_min?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
         height_max?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
         depth_min?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
         depth_max?: number | null;
+        /**
+         * Inclusive volume bound in cubic blocks.
+         */
         volume_min?: number | null;
+        /**
+         * Inclusive volume bound in cubic blocks.
+         */
         volume_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         opening_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         opening_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         closing_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         closing_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         extension_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         extension_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         retraction_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         retraction_time_max?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
         length_min?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
         length_max?: number | null;
         criterion?: Array<RecordCriterion> | null;
         status?: Array<RecordStatus> | null;
@@ -13332,9 +13845,12 @@ export type RecordsCategoriesData = {
          */
         opening?: string | null;
         /**
-         * Built-in version selectors used by catalogue shortcuts.
+         * Default standings scope when version is omitted.
          */
         version_scope?: RecordVersionShortcut;
+        /**
+         * Build kind recognized by record rules, for example door. Repeat build_kind to match any selected kind.
+         */
         build_kind?: Array<BuildKind> | null;
         edition?: 'Java' | 'Bedrock' | null;
         tag_id?: Array<number> | null;
@@ -13356,25 +13872,82 @@ export type RecordsCategoriesData = {
          * Compare a selection with the values on one candidate.
          */
         creator_match?: SetMatchMode;
+        /**
+         * Standings for all_time, a numeric release ID, or an alias such as up_to_date. Overrides version_scope. See /v1/records/versions.
+         */
         version?: string | null;
         tag_match?: MatchMode;
+        /**
+         * Inclusive bound in blocks.
+         */
         width_min?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
         width_max?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
         height_min?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
         height_max?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
         depth_min?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
         depth_max?: number | null;
+        /**
+         * Inclusive volume bound in cubic blocks.
+         */
         volume_min?: number | null;
+        /**
+         * Inclusive volume bound in cubic blocks.
+         */
         volume_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         opening_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         opening_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         closing_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         closing_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         extension_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         extension_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         retraction_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         retraction_time_max?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
         length_min?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
         length_max?: number | null;
         criterion?: Array<RecordCriterion> | null;
         q?: string;
@@ -13437,9 +14010,12 @@ export type RecordsChoicesData = {
          */
         opening?: string | null;
         /**
-         * Built-in version selectors used by catalogue shortcuts.
+         * Default standings scope when version is omitted.
          */
         version_scope?: RecordVersionShortcut;
+        /**
+         * Build kind recognized by record rules, for example door. Repeat build_kind to match any selected kind.
+         */
         build_kind?: Array<BuildKind> | null;
         edition?: 'Java' | 'Bedrock' | null;
         tag_id?: Array<number> | null;
@@ -13461,25 +14037,82 @@ export type RecordsChoicesData = {
          * Compare a selection with the values on one candidate.
          */
         creator_match?: SetMatchMode;
+        /**
+         * Standings for all_time, a numeric release ID, or an alias such as up_to_date. Overrides version_scope. See /v1/records/versions.
+         */
         version?: string | null;
         tag_match?: MatchMode;
+        /**
+         * Inclusive bound in blocks.
+         */
         width_min?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
         width_max?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
         height_min?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
         height_max?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
         depth_min?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
         depth_max?: number | null;
+        /**
+         * Inclusive volume bound in cubic blocks.
+         */
         volume_min?: number | null;
+        /**
+         * Inclusive volume bound in cubic blocks.
+         */
         volume_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         opening_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         opening_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         closing_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         closing_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         extension_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         extension_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         retraction_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         retraction_time_max?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
         length_min?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
         length_max?: number | null;
         criterion?: Array<RecordCriterion> | null;
     };
@@ -13528,9 +14161,12 @@ export type RecordsSeriesData = {
          */
         opening?: string | null;
         /**
-         * Built-in version selectors used by catalogue shortcuts.
+         * Default standings scope when version is omitted.
          */
         version_scope?: RecordVersionShortcut;
+        /**
+         * Build kind recognized by record rules, for example door. Repeat build_kind to match any selected kind.
+         */
         build_kind?: Array<BuildKind> | null;
         edition?: 'Java' | 'Bedrock' | null;
         tag_id?: Array<number> | null;
@@ -13552,25 +14188,82 @@ export type RecordsSeriesData = {
          * Compare a selection with the values on one candidate.
          */
         creator_match?: SetMatchMode;
+        /**
+         * Standings for all_time, a numeric release ID, or an alias such as up_to_date. Overrides version_scope. See /v1/records/versions.
+         */
         version?: string | null;
         tag_match?: MatchMode;
+        /**
+         * Inclusive bound in blocks.
+         */
         width_min?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
         width_max?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
         height_min?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
         height_max?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
         depth_min?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
         depth_max?: number | null;
+        /**
+         * Inclusive volume bound in cubic blocks.
+         */
         volume_min?: number | null;
+        /**
+         * Inclusive volume bound in cubic blocks.
+         */
         volume_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         opening_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         opening_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         closing_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         closing_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         extension_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         extension_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         retraction_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         retraction_time_max?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
         length_min?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
         length_max?: number | null;
         /**
          * A metric by which records are classified.
@@ -13636,9 +14329,12 @@ export type RecordsChangesData = {
          */
         opening?: string | null;
         /**
-         * Built-in version selectors used by catalogue shortcuts.
+         * Default standings scope when version is omitted.
          */
         version_scope?: RecordVersionShortcut;
+        /**
+         * Build kind recognized by record rules, for example door. Repeat build_kind to match any selected kind.
+         */
         build_kind?: Array<BuildKind> | null;
         edition?: 'Java' | 'Bedrock' | null;
         tag_id?: Array<number> | null;
@@ -13660,25 +14356,82 @@ export type RecordsChangesData = {
          * Compare a selection with the values on one candidate.
          */
         creator_match?: SetMatchMode;
+        /**
+         * Standings for all_time, a numeric release ID, or an alias such as up_to_date. Overrides version_scope. See /v1/records/versions.
+         */
         version?: string | null;
         tag_match?: MatchMode;
+        /**
+         * Inclusive bound in blocks.
+         */
         width_min?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
         width_max?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
         height_min?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
         height_max?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
         depth_min?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
         depth_max?: number | null;
+        /**
+         * Inclusive volume bound in cubic blocks.
+         */
         volume_min?: number | null;
+        /**
+         * Inclusive volume bound in cubic blocks.
+         */
         volume_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         opening_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         opening_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         closing_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         closing_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         extension_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         extension_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         retraction_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         retraction_time_max?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
         length_min?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
         length_max?: number | null;
         criterion?: Array<RecordCriterion> | null;
         /**
@@ -13756,7 +14509,7 @@ export type RecordsSetVersionAliasData = {
     body: SetRecordVersionAlias;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -13946,7 +14699,7 @@ export type RecordsRegisterDoorRangesData = {
     body: DoorRangeQuery;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -14040,7 +14793,7 @@ export type RecordsRefreshDoorRangesData = {
     body?: never;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -14145,7 +14898,7 @@ export type RecordsRecomputeData = {
     body?: never;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -14153,7 +14906,7 @@ export type RecordsRecomputeData = {
         record_id: number;
     };
     query?: never;
-    url: '/v1/records/{record_id}/recompute';
+    url: '/v1/records/{record_id}/recomputations';
 };
 
 export type RecordsRecomputeErrors = {
@@ -14202,6 +14955,9 @@ export type RecordsInspectData = {
         record_id: number;
     };
     query?: {
+        /**
+         * Standings for all_time, a numeric release ID, or an alias such as up_to_date. See /v1/records/versions.
+         */
         version?: string;
     };
     url: '/v1/records/{record_id}/inspection';
@@ -14245,17 +15001,76 @@ export type RecordsInspectResponses = {
 
 export type RecordsInspectResponse = RecordsInspectResponses[keyof RecordsInspectResponses];
 
+export type RecordsRecomputeQueueData = {
+    body?: never;
+    path?: never;
+    query?: {
+        sort?: ChronologicalSort;
+        /**
+         * Number of items to skip. Excludes cursor.
+         */
+        offset?: number | null;
+        /**
+         * An opaque cursor from a page's `next` or `prev`. Send it with the same sort. Excludes offset.
+         */
+        cursor?: string | null;
+        /**
+         * Maximum number of items to return.
+         */
+        page_size?: number;
+    };
+    url: '/v1/records/recomputations';
+};
+
+export type RecordsRecomputeQueueErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetail;
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetail;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type RecordsRecomputeQueueError = RecordsRecomputeQueueErrors[keyof RecordsRecomputeQueueErrors];
+
+export type RecordsRecomputeQueueResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: PageSquidCoreRecordsApplicationInspectionRecomputeItem;
+};
+
+export type RecordsRecomputeQueueResponse = RecordsRecomputeQueueResponses[keyof RecordsRecomputeQueueResponses];
+
 export type RecordsRequestBackstopData = {
     body: RecomputeRequest;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
     path?: never;
     query?: never;
-    url: '/v1/records/recomputes';
+    url: '/v1/records/recomputations';
 };
 
 export type RecordsRequestBackstopErrors = {
@@ -14298,7 +15113,115 @@ export type RecordsRequestBackstopResponses = {
     202: unknown;
 };
 
-export type RecordsRecomputeQueueData = {
+export type RecordsRecomputeCompatibilityData = {
+    body?: never;
+    headers?: {
+        /**
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path: {
+        record_id: number;
+    };
+    query?: never;
+    url: '/v1/records/{record_id}/recompute';
+};
+
+export type RecordsRecomputeCompatibilityErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetail;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetail;
+    /**
+     * Not Found
+     */
+    404: ProblemDetail;
+    /**
+     * Conflict
+     */
+    409: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type RecordsRecomputeCompatibilityError = RecordsRecomputeCompatibilityErrors[keyof RecordsRecomputeCompatibilityErrors];
+
+export type RecordsRecomputeCompatibilityResponses = {
+    /**
+     * Request accepted, processing continues off-line
+     */
+    202: unknown;
+};
+
+export type RecordsRequestBackstopCompatibilityData = {
+    body: RecomputeRequest;
+    headers?: {
+        /**
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/v1/records/recomputes';
+};
+
+export type RecordsRequestBackstopCompatibilityErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetail;
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetail;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetail;
+    /**
+     * Conflict
+     */
+    409: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type RecordsRequestBackstopCompatibilityError = RecordsRequestBackstopCompatibilityErrors[keyof RecordsRequestBackstopCompatibilityErrors];
+
+export type RecordsRequestBackstopCompatibilityResponses = {
+    /**
+     * Request accepted, processing continues off-line
+     */
+    202: unknown;
+};
+
+export type RecordsRecomputeQueueCompatibilityData = {
     body?: never;
     path?: never;
     query?: {
@@ -14319,7 +15242,7 @@ export type RecordsRecomputeQueueData = {
     url: '/v1/records/recompute-queue';
 };
 
-export type RecordsRecomputeQueueErrors = {
+export type RecordsRecomputeQueueCompatibilityErrors = {
     /**
      * Bad Request
      */
@@ -14346,16 +15269,16 @@ export type RecordsRecomputeQueueErrors = {
     503: ProblemDetail;
 };
 
-export type RecordsRecomputeQueueError = RecordsRecomputeQueueErrors[keyof RecordsRecomputeQueueErrors];
+export type RecordsRecomputeQueueCompatibilityError = RecordsRecomputeQueueCompatibilityErrors[keyof RecordsRecomputeQueueCompatibilityErrors];
 
-export type RecordsRecomputeQueueResponses = {
+export type RecordsRecomputeQueueCompatibilityResponses = {
     /**
      * Request fulfilled, document follows
      */
     200: PageSquidCoreRecordsApplicationInspectionRecomputeItem;
 };
 
-export type RecordsRecomputeQueueResponse = RecordsRecomputeQueueResponses[keyof RecordsRecomputeQueueResponses];
+export type RecordsRecomputeQueueCompatibilityResponse = RecordsRecomputeQueueCompatibilityResponses[keyof RecordsRecomputeQueueCompatibilityResponses];
 
 export type RecordsDriftData = {
     body?: never;
@@ -14539,7 +15462,7 @@ export type CatalogueReportSubmitData = {
     body: ReportInput;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -14574,7 +15497,7 @@ export type CatalogueReportSubmitRecordData = {
     body: RecordReportInput;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -14642,7 +15565,7 @@ export type CatalogueReportResolveData = {
     body: Resolution;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -14680,7 +15603,7 @@ export type CatalogueReportResolveRecordData = {
     body: Resolution;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -14717,7 +15640,7 @@ export type CatalogueReportTakeDownData = {
     body: TakeDown;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -15040,7 +15963,7 @@ export type SchematicVideoCreateData = {
     body: VideoCreateRequest;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -15249,14 +16172,29 @@ export type SearchExportData = {
          * Resources included in a search.
          */
         scope?: SearchScope;
+        /**
+         * Use a sortable field from /v1/search/fields. Prefix it with - for descending order.
+         */
         sort?: string | null;
         /**
          * Combine matching records and builds before pagination.
          */
         group_by_build?: boolean;
+        /**
+         * Inclusive bound in blocks.
+         */
         width_min?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
         width_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         opening_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         opening_time_max?: number | null;
         format?: ExportFormat;
     };
@@ -15391,6 +16329,9 @@ export type SearchExecuteData = {
          * Resources included in a search.
          */
         scope?: SearchScope;
+        /**
+         * Use a sortable field from /v1/search/fields. Prefix it with - for descending order.
+         */
         sort?: string | null;
         /**
          * Maximum number of items to return.
@@ -15408,9 +16349,21 @@ export type SearchExecuteData = {
          * Comma-separated histogram fields: width (blocks), opening_time (game ticks).
          */
         distributions?: string | null;
+        /**
+         * Inclusive bound in blocks.
+         */
         width_min?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
         width_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         opening_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
         opening_time_max?: number | null;
         /**
          * Also count the matches in every scope, for scope tabs.
@@ -15491,9 +16444,12 @@ export type RuntimeSettingsUpdateData = {
     body: RuntimeSettingsPatch;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
+        /**
+         * Send the edit target's ETag unchanged. Omitting it edits the latest revision.
+         */
         'If-Match'?: string | null;
     };
     path?: never;
@@ -15667,7 +16623,7 @@ export type TitleBaselineSetData = {
     body: TitleBaselineChoice;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -15731,7 +16687,7 @@ export type BrowserImpersonationStartData = {
     body: StartImpersonation;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -15766,7 +16722,7 @@ export type BrowserImpersonationStopData = {
     body?: never;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -15930,7 +16886,7 @@ export type SubmissionsDecideData = {
     body: SubmissionDecision;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -15991,7 +16947,7 @@ export type SubmissionsWithdrawData = {
     body?: never;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -16253,7 +17209,7 @@ export type SubmissionDraftCreateData = {
     body: DraftCreateRequest;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -16427,7 +17383,7 @@ export type SubmissionDraftDeleteData = {
     body?: never;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -16526,9 +17482,12 @@ export type SubmissionDraftGetResponse = SubmissionDraftGetResponses[keyof Submi
 export type SubmissionDraftChangeData = {
     body: DraftChangeRequest;
     headers?: {
+        /**
+         * Optional draft ETag. Its revision must agree with base_revision in the change.
+         */
         'If-Match'?: string | null;
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -16593,7 +17552,7 @@ export type SubmissionDraftManifestUpgradeData = {
     body: DraftManifestUpgradeRequest;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -16654,7 +17613,7 @@ export type SubmissionDraftRebaseData = {
     body: DraftRebaseRequest;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -16784,7 +17743,7 @@ export type SubmissionFinalizationStartData = {
     body?: DraftSubmitRequest | null;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -17002,7 +17961,7 @@ export type SubmissionDraftEditorsAddData = {
     body: DraftEditorRequest;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -17063,7 +18022,7 @@ export type SubmissionDraftEditorsRemoveData = {
     body?: never;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -17236,7 +18195,7 @@ export type SubmissionMediaDiscardData = {
     body?: never;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
         'If-Match'?: string | null;
@@ -17399,7 +18358,7 @@ export type SubmissionMediaAttachData = {
     body?: never;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -17502,7 +18461,7 @@ export type SubmissionSchematicDiscardData = {
     body?: never;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
         'If-Match'?: string | null;
@@ -17575,7 +18534,7 @@ export type SubmissionSchematicPrimaryData = {
     body?: never;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
         'If-Match'?: string | null;
@@ -17614,7 +18573,7 @@ export type SubmissionSchematicAttachData = {
     body: AttachSchematicRequest;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -17704,7 +18663,7 @@ export type SubmissionRevisionHistoryData = {
     body?: never;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -17759,7 +18718,7 @@ export type SubmissionRevisionGetData = {
     body?: never;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -17796,7 +18755,7 @@ export type SubmissionRevisionMatchData = {
     body: RecalculationMatchRequest;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -17833,7 +18792,7 @@ export type SubmissionRevisionApproveData = {
     body?: never;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -17901,7 +18860,7 @@ export type SubmissionSuppliedFileDiscardData = {
     body?: never;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
         'If-Match'?: string | null;
@@ -18281,7 +19240,7 @@ export type TagProposalCreateData = {
     body: TagProposalRequest;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -18332,7 +19291,7 @@ export type TagProposalApproveData = {
     body: TagRevisionRequest;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -18393,7 +19352,7 @@ export type TagProposalRejectData = {
     body: TagRevisionRequest;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -18454,7 +19413,7 @@ export type TagProposalArchiveData = {
     body: TagRevisionRequest;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -18515,7 +19474,7 @@ export type TagAliasCreateData = {
     body: TagAliasRequest;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -18693,7 +19652,7 @@ export type CreatorCreditClaimData = {
     body?: never;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -18808,7 +19767,7 @@ export type MinecraftVersionsCreateData = {
     body: VersionCreateRequest;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -18863,7 +19822,7 @@ export type MinecraftVersionsDeleteData = {
     body?: never;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -18920,7 +19879,7 @@ export type MinecraftVersionsCorrectData = {
     body: VersionCorrectionRequest;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -19085,7 +20044,7 @@ export type VoteClearData = {
     body?: never;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
@@ -19146,7 +20105,7 @@ export type VoteCastData = {
     body: VoteInput;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
