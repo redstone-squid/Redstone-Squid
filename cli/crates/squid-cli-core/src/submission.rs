@@ -557,7 +557,7 @@ pub struct FieldOperation {
 pub struct DraftChangeRequest {
     pub base_revision: u64,
     pub client_instance_id: String,
-    pub idempotency_key: String,
+    pub idempotency_key: Uuid,
     pub operations: Vec<FieldOperation>,
 }
 
@@ -701,7 +701,6 @@ impl<'a> SubmissionApi<'a> {
         draft_id: Uuid,
         change: &DraftChangeRequest,
         token: &SecretBytes,
-        idempotency_key: Uuid,
     ) -> Result<ApiResponse<DraftChangeResponse>, TransportError> {
         self.client.send_json(
             ApiRequest::new(
@@ -709,7 +708,7 @@ impl<'a> SubmissionApi<'a> {
                 format!("/v1/submissions/drafts/{draft_id}/changes"),
             )
             .with_json(change)?
-            .with_idempotency_key(idempotency_key),
+            .with_idempotency_key(change.idempotency_key),
             Some(token),
         )
     }

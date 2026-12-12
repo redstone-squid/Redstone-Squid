@@ -1155,11 +1155,10 @@ fn change_draft_field(
     let current = session
         .request(|client, token| SubmissionApi::new(client).get_draft(draft_id, token))?
         .data;
-    let idempotency_key = Uuid::new_v4();
     let change = DraftChangeRequest {
         base_revision: current.revision,
         client_instance_id: session.state.client_instance_id().as_string(),
-        idempotency_key: idempotency_key.hyphenated().to_string(),
+        idempotency_key: Uuid::new_v4(),
         operations: vec![FieldOperation {
             operation_id: Uuid::new_v4(),
             field_id,
@@ -1168,7 +1167,7 @@ fn change_draft_field(
         }],
     };
     let response = session.request(|client, token| {
-        SubmissionApi::new(client).change_draft(draft_id, &change, token, idempotency_key)
+        SubmissionApi::new(client).change_draft(draft_id, &change, token)
     })?;
     if response.data.draft.id != draft_id
         || response.data.draft.revision < current.revision.saturating_add(1)
