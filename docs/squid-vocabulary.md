@@ -66,7 +66,7 @@ read any caller may take; an `Inspection` is the expensive assembly a tool asks 
 | Suffix | Means | After it |
 |---|---|---|
 | `Result` | the settled outcome of one named operation, usually a union of arms | `PlanResult`, `HistoryResult` |
-| `Status` | an enum naming which phase or arm something is in | `CompensationStatus`, `ResourceStatus` |
+| `Status` | an enum naming which phase or arm something is in | `HistoryResultStatus`, `ResourceStatus` |
 | `Decision` | a choice made by an injected `Policy` | `CollisionDecision`, `GenerationDecision` |
 
 `Outcome`, `Verdict`, `Feedback` and `Receipt` retire into these three. This is what

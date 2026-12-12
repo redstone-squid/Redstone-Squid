@@ -214,7 +214,7 @@ class ActionEvent[ContextT = object]:
 
         Callbacks run independently. Failure in one does not undo the accepted
         changes or prevent others from running. Undo and redo do not replay these
-        callbacks; reversible external work needs explicit compensation.
+        callbacks. Applications supply their own inverses for external work.
         """
         return self.responder.on_success(callback, name=name)
 

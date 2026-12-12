@@ -380,15 +380,5 @@ today aren't buried under ones already settled elsewhere. Each bullet carries a
   stands.
   **Revisited 2026-08-22**: 30's immediate commit changes when the
   pattern commits, not who merges; the `Managed`-merging rejection stands.
-- **A `CompensableEffect` saga interface** for external side effects *(overturned — shipped by Plan 68)* — plan 28's History
-  already separates a transactional `StateDelta` from an author-supplied external inverse, and
-  gives the tiers. Nothing to add until a consumer needs compensation ordering.
-  **Overturned 2026-08-24** by Plan 68, both halves, for reasons this entry did not weigh. The
-  History argument covers undo of a *committed* action; `record()` fires through
-  `on_action_commit`, which never runs on a rolled-back one. The uncovered case is the mirror —
-  an action whose external work already happened and whose commit then failed — and the author
-  cannot close it by hand, because `ReactiveConflictError` and a failing participant `prepare()`
-  both fire after the handler returns. Strict read-set validation raised how often that happens.
-  Plan 68 shipped `on_action_rollback` for the notification and, having found the consumer this
-  entry was waiting for, the ordering half too: `CompensationOutbox` with idempotency keys,
-  restart recovery and reconciliation. See the Plan 68 completion audit.
+- **Durable compensation** belongs to the application. Plan 68's UI outbox was retired
+  because replay needs domain-specific authorization, persistence and recovery.

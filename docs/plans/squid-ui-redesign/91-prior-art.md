@@ -255,24 +255,9 @@ narrower job it guesses at: opting one read back out from inside a `strong_read(
 are shipped; what is striking is that both were derived from the strict default, and only one of
 them survived inverting it.
 
-**Durable aftermath / transactional outbox: "for a Discord layout library, probably unnecessary".
-Built, and in production shape — for one direction.** `CompensationOutbox` /
-`TransactionalCompensationOutbox` carry idempotency keys, a claim/dispatch/reconcile lifecycle,
-bounded records, retry limits and restart recovery (`squid-ui/runtime/histories.py:181`
-onward). The load-bearing part is `participant()`, which stages first-seen intent persistence *in
-the same commit as the action record* — the transactional outbox at the correct gate, not a
-best-effort write after it. Plan 68 built it after finding the consumer 90 had been waiting for.
-
-The gap is real but smaller and more specific than the survey frames it. What exists covers the
-**backward** direction: an action whose external effect already happened and whose commit then
-failed. The **forward** direction the survey describes — commit succeeds, process dies, the
-aftermath never runs — is not covered, and the reason is one field. `CompensationIntent` carries
-*identity* (operation context, original action id, idempotency key, timestamp) and no payload; the
-effect itself is the author-supplied inverse held in a live in-memory history entry
-(`histories.py:152`). A durable forward intent needs a **serializable** payload and a worker that
-can execute it with no live history to consult. The discipline is proven and reusable; the
-encoding half is absent. Not worth building for a Discord bot — recorded so that a web port knows
-it is inheriting three-quarters of the machinery.
+**Durable aftermath.** Plan 68 experimented with recording compensation intents.
+The inverse still depended on a live history entry. Applications that need recovery
+after restart must persist the work and arrange for a worker to run it.
 
 ### 6.3 Genuinely new
 
@@ -380,7 +365,6 @@ conflict sample (A) needs.
 
 | Action | Where |
 |---|---|
-| **Do:** fix `MemoryCompensationOutbox`'s docstring — it cross-references a `restore` method that does not exist; the restart path is the `records=` constructor argument, as its own test uses (`packages/squid-ui/tests/test_history.py:507`) | `histories.py:201` |
 | **File:** `commute`, with a ledger sample from a contended workload as the removal condition — not a design exercise | §6.3 A |
 | **File:** long-lived forks, ordered *after* commute, with "a draft that outlives its mount or its process" as the trigger | §6.3 B |
 | **Porting note:** retryable pure actions, and durable *forward* aftermath intents — both inherit most of their machinery, both are blocked here by Discord facts rather than by design | §6.2, §6.3 C |

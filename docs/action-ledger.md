@@ -184,34 +184,16 @@ This low-level example remains useful as conformance evidence. Production code u
 diff. Retained `History` entries lease their Loro frontiers so shallow compaction cannot silently invalidate
 undo authority.
 
-## Compensation is not rollback
+## Application edits
 
-External I/O cannot join an in-memory commit unless the service offers a real prepare protocol.
-Record an idempotent compensator instead:
+Use `history.record_operation(transaction, label, operation)` for a reversible operation
+that belongs to the current transaction. For a database write that has already committed,
+use `history.accept_committed(label, operation, operation_id=...)` so a later UI rollback
+cannot erase the receipt.
 
-```python
-history.record(
-    event.transaction,
-    "Create channel",
-    compensate=sl.runtime.CompensationSpec(
-        operation=delete_channel,
-        idempotency_key=lambda commit: f"undo:{commit.context.transaction_id}",
-    ),
-)
-```
-
-Each retry receives a fresh execution ID and the same idempotency key. External failure is `FAILED`.
-External success followed by a local inverse conflict is `NEEDS_RECONCILIATION`; Squid never labels
-either path an atomic rollback. Durable applications persist the intent and dispatch it through their
-own transactional outbox.
-
-```python
-first = await history.undo()
-assert first.status is HistoryResultStatus.FAILED
-
-second = await history.undo()  # new execution, same idempotency key
-assert second.status in {HistoryResultStatus.APPLIED, HistoryResultStatus.NEEDS_RECONCILIATION}
-```
+The operation checks authorization and revisions, performs the write and returns its
+inverse. If the result is uncertain, history blocks retries until the application checks
+the outcome and calls `settle_reversal` or discards the affected receipts.
 
 ## Aftermath and recovery
 

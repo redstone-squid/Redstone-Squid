@@ -98,9 +98,8 @@ def action[ContextT = object](
 
     ``record`` opens the entry for this press, under ``label``, before the handler runs: an
     action whose whole commit is transactional state needs no `History.record` of its own.
-    To undo external effects as well, call History.record with a CompensationSpec
-    inside the handler instead. Combining that call with ``record=`` raises HistoryError
-    because both would reserve the same history entry.
+    For an edit with its own inverse, use History.record_operation in the handler.
+    Only one entry can be reserved on each history per action.
     """
     label = Text(label)
     if record is not None and mode is ActionMode.PARALLEL_READ:
