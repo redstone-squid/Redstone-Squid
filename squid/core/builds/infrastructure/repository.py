@@ -144,16 +144,15 @@ class PostgresBuildRepository:
         return await self._loader.load(session, sql_build)
 
     async def next_attachment_review(self, after: int) -> int | None:
-        builds = Build.__table__.c
         return await self._active_session().scalar(
-            select(builds.id)
+            select(Build.id)
             .where(
-                builds.id > after,
-                builds.submission_status == BuildStatus.APPROVED,
-                func.jsonb_typeof(builds.extra_info["attachment_failures"]) == "array",
-                builds.extra_info["attachment_failures"][0].is_not(None),
+                Build.id > after,
+                Build.submission_status == BuildStatus.APPROVED,
+                func.jsonb_typeof(Build.extra_info["attachment_failures"]) == "array",
+                Build.extra_info["attachment_failures"][0].is_not(None),
             )
-            .order_by(builds.id)
+            .order_by(Build.id)
             .limit(1)
         )
 
@@ -231,11 +230,11 @@ class PostgresBuildRepository:
         revision = (
             await session.execute(
                 update(builds)
-                .where(builds.c.id == current.id, builds.c.revision == current.revision)
+                .where(Build.id == current.id, Build.revision == current.revision)
                 .values(
-                    category=target.category, revision=builds.c.revision + 1, edited_time=Instant.now(), embedding=None
+                    category=target.category, revision=Build.revision + 1, edited_time=Instant.now(), embedding=None
                 )
-                .returning(builds.c.revision)
+                .returning(Build.revision)
             )
         ).scalar_one_or_none()
         if revision is None:

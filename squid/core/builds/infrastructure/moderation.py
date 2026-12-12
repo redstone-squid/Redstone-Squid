@@ -4,6 +4,7 @@ from collections.abc import Callable
 
 from sqlalchemy import BigInteger, func, insert, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 from whenever import Instant
 
 from squid.core.builds.application.moderation import PAGE_SIZE, Inbox, Queue, ReviewItem
@@ -40,15 +41,15 @@ class PostgresModeration:
         )
         published = Build.submission_status == BuildStatus.APPROVED
         candidates = func.jsonb_array_elements(Build.extra_info["schematic_duplicates"]).table_valued("value")
-        other = Build.__table__.alias("candidate")
+        other = aliased(Build, name="candidate")
         matches = (
-            select(other.c.id)
+            select(other.id)
             .select_from(candidates)
-            .join(other, other.c.id == candidates.c.value.op("->>")("build_id").cast(BigInteger))
+            .join(other, other.id == candidates.c.value.op("->>")("build_id").cast(BigInteger))
             .where(
-                other.c.submission_status == BuildStatus.APPROVED,
-                other.c.id != Build.id,
-                other.c.category == Build.category,
+                other.submission_status == BuildStatus.APPROVED,
+                other.id != Build.id,
+                other.category == Build.category,
             )
             .correlate(Build)
         )
