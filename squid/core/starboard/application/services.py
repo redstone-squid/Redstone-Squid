@@ -2,6 +2,7 @@
 
 from collections.abc import Collection
 from dataclasses import dataclass
+from itertools import batched
 
 from squid.core.actors import Actor, UserActor
 from squid.core.errors import AuthorizationError
@@ -155,11 +156,17 @@ class StarboardService:
             return result
 
     async def mark_origin_deleted(self, origin_message_id: int) -> tuple[EntryKey, ...]:
+        return await self.mark_origins_deleted((origin_message_id,))
+
+    async def mark_origins_deleted(self, origin_message_ids: Collection[int]) -> tuple[EntryKey, ...]:
+        """Refresh purged origins, bounding the locks held by one transaction."""
         self._actor.require_worker()
-        async with self._uow_factory() as uow:
-            result = tuple(await uow.starboards.mark_origin_deleted(origin_message_id))
-            await uow.commit()
-            return result
+        result: list[EntryKey] = []
+        for batch in batched(origin_message_ids, 100, strict=False):
+            async with self._uow_factory() as uow:
+                result.extend(await uow.starboards.mark_origins_deleted(batch))
+                await uow.commit()
+        return tuple(result)
 
     async def snapshot(self, starboard_id: int) -> StarboardSnapshot | None:
         async with self._uow_factory() as uow:

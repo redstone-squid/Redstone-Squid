@@ -91,6 +91,8 @@ async def test_shared_deletion_survives_reactions_and_recounts(
             )
             == 1
         )
+    worker = StarboardService(uow_factory=factory, actor=TEST_WORKER.effective)
+    assert await worker.mark_origins_deleted([999, origin.id]) == ((config.id, origin.id),)
     for recount in (False, True):
         async with factory() as uow:
             if recount:

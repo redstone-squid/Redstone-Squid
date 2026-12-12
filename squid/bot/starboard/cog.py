@@ -117,8 +117,7 @@ class StarboardCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
     @sd.Cog.listener()
     async def on_raw_bulk_message_delete(self, payload: discord.RawBulkMessageDeleteEvent) -> None:
         # A channel purge arrives only as this event, never as individual deletes.
-        for message_id in payload.message_ids:
-            self._schedule(await self.bot.current_application().starboards.mark_origin_deleted(message_id))
+        self._schedule(await self.bot.current_application().starboards.mark_origins_deleted(payload.message_ids))
 
     async def recount(self, message: discord.Message) -> tuple[EntryKey, ...]:
         """Replace one source message's starboard votes with the reactions it has now.
