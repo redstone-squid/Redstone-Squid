@@ -4,6 +4,7 @@ from squid_ui.content.assets import Asset
 from squid_ui.errors import DrawInvariantError
 from squid_ui.ext.discord import scene
 from squid_ui.ext.discord.limits import ClassicLimits, DiscordAxis
+from squid_ui.ext.discord.planning.composition.constraints import validate_control
 from squid_ui.planning.composition import (
     Evaluation,
     PlanningContext,
@@ -41,6 +42,9 @@ def validate_scene(
     context: PlanningContext,
 ) -> None:
     context.work.consume(1 + len(body.embeds) + sum(1 + len(row.controls) for row in body.rows))
+    for row in body.rows:
+        for control in row.controls:
+            validate_control(control, limits.components)
     actual = message_cost(body) + expected.resources.cost
     if (
         body != expected.preparation

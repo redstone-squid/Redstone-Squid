@@ -14,8 +14,8 @@ import squid_ui.ext.discord.target
 from squid_ui.ext.discord import V2_LIMITS as LIMITS
 from squid_ui.ext.discord import ExistingLayoutError, LimitViolationError, conform, primitives
 from squid_ui.ext.discord import testing as sd
-from squid_ui.ext.discord.inspection import ViolationCode, audit, cost, measure
-from squid_ui.ext.discord.limits import Axis
+from squid_ui.ext.discord.inspection import ViolationCode, audit, audit_classic_payload, cost, measure
+from squid_ui.ext.discord.limits import CLASSIC_LIMITS, Axis
 
 
 def _rich_view() -> discord.ui.LayoutView:
@@ -130,6 +130,23 @@ class TestAudit:
         report = audit(_rich_view())
         assert report.ok
         assert report.messages == ()
+
+    def test_classic_and_v2_use_the_same_control_limits(self):
+        components = replace(LIMITS.components, button_label=2, option_value=3)
+        classic = discord.ui.View(timeout=None)
+        classic.add_item(discord.ui.Button(label="long", row=0))
+        classic.add_item(discord.ui.Select(options=[discord.SelectOption(label="a", value="long")], row=1))
+        v2 = sd.layout_view(
+            sd.action_row(discord.ui.Button(label="long")),
+            sd.action_row(discord.ui.Select(options=[discord.SelectOption(label="a", value="long")])),
+        )
+        report = audit(v2, limits=replace(LIMITS, components=components))
+        assert [issue.code for issue in report.violations] == [ViolationCode.BUTTON_LABEL, ViolationCode.OPTION_VALUE]
+        assert audit_classic_payload(
+            content=None, embeds=(), view=classic, limits=replace(CLASSIC_LIMITS, components=components)
+        ) == list(report.messages)
+        assert conform(v2, limits=replace(LIMITS, components=components)) == list(report.messages)
+        assert audit(v2, limits=replace(LIMITS, components=components)).ok
 
     def test_repairs_nothing(self):
         display = discord.ui.TextDisplay("x" * (LIMITS.total_text + 5))

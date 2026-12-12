@@ -28,7 +28,6 @@ from squid_ui.ext.discord.planning.realizations import (
     SeparatorRealization,
     ThumbnailRealization,
 )
-from squid_ui.planning import controls
 from squid_ui.planning.composition import (
     CandidateComposition,
     CandidateViolation,
@@ -187,9 +186,9 @@ class CandidateEvaluator[RenderTargetT]:
                 return (premium,) if in_row else (scene.Row((premium,)),)
             case ControlRealization() as control:
                 identity = part.offer.occurrence.identity
-                self.violations.extend(button_violations(control, self.limits.components, identity))
                 self.components += 1 if in_row else 2
                 button = resolve_button(control)
+                self.violations.extend(button_violations(button, self.limits.components, identity))
                 return (button,) if in_row else (scene.Row((button,)),)
             case ActionsRealization():
                 return self.action_rows(part, in_panel=in_panel)
@@ -471,10 +470,10 @@ class CandidateEvaluator[RenderTargetT]:
             return node
         if node.spoiler:
             self.violations.append(ConstraintViolation(identity, "a hosted download link cannot hide a spoiler"))
-        link = ControlRealization(node.name, controls.Url(url))
+        link = scene.Link(node.name, url)
         self.violations.extend(button_violations(link, self.limits.components, identity))
         self.components += 2
-        return scene.Row((scene.Link(node.name, url),))
+        return scene.Row((link,))
 
     def gallery(self, gallery: GalleryRealization, identity: OccurrenceId) -> tuple[scene.Node, ...]:
         if (not gallery.items and not gallery.collection) or self.limits.gallery_items < 1:

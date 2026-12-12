@@ -3,12 +3,12 @@
 from dataclasses import replace
 
 from squid_ui.content.entity import ConversationType
+from squid_ui.errors import DrawInvariantError
 from squid_ui.ext.discord import scene
 from squid_ui.ext.discord.limits import ComponentLimits, V2Limits
-from squid_ui.ext.discord.planning.composition.projection import resolve_select
+from squid_ui.ext.discord.planning.composition.projection import resolve_button, resolve_select
 from squid_ui.ext.discord.planning.realizations import GalleryRealization, ThumbnailRealization
 from squid_ui.native import NativeValue
-from squid_ui.planning import controls
 from squid_ui.planning.composition import (
     CandidateViolation,
     ConstraintViolation,
@@ -40,7 +40,10 @@ def select_violations(
         if used > capacity:
             errors.append(LocalCapacityExceeded(identity, name, used, capacity))
 
-    check(occurrence, "select.placeholder", len(node.placeholder or ""), component.select_placeholder)
+    count = 0 if isinstance(node, scene.EntitySelect) or (paged and component.select_options > 0) else len(node.options)
+    errors.extend(
+        LocalCapacityExceeded(occurrence, *issue) for issue in component.select_overflows(node.placeholder, count)
+    )
     # Mounted controls encode their local binding key when wired to a message.
     if isinstance(node, scene.RoutedSelect):
         check(occurrence, "select.id", len(node.route_id), component.custom_id)
@@ -58,34 +61,44 @@ def select_violations(
         ):
             errors.append(ConstraintViolation(occurrence, "Discord conversation family"))
         return tuple(errors)
-    if not paged or component.select_options == 0:
-        check(occurrence, "select.options", len(node.options), component.select_options)
     for index, option in enumerate(node.options):
         identity = OccurrenceId((*occurrence.path, "@option", str(index)))
-        check(identity, "select.option.label", len(option.label), component.option_label)
-        check(identity, "select.option.value", len(option.value), component.option_value)
-        check(identity, "select.option.description", len(option.description or ""), component.option_description)
+        errors.extend(
+            LocalCapacityExceeded(identity, *issue)
+            for issue in component.option_overflows(option.label, option.value, option.description)
+        )
     return tuple(errors)
 
 
 def button_violations(
-    control: ControlRealization, component: ComponentLimits, occurrence: OccurrenceId
+    control: scene.Button | scene.RoutedButton | scene.Link, component: ComponentLimits, occurrence: OccurrenceId
 ) -> tuple[CandidateViolation, ...]:
-    url = control.destination.url if isinstance(control.destination, controls.Url) else ""
-    route = control.destination.route_id if isinstance(control.destination, controls.Route) else ""
+    url = control.url if isinstance(control, scene.Link) else None
     errors: list[CandidateViolation] = [
-        LocalCapacityExceeded(occurrence, name, used, capacity)
-        for name, used, capacity in (
-            ("button.label", len(control.label), component.button_label),
-            ("button.url", len(url), component.link_url),
-            ("button.id", len(route), component.custom_id),
-            ("row.buttons", 1, component.row_buttons),
-        )
-        if used > capacity
+        LocalCapacityExceeded(occurrence, *issue) for issue in component.button_overflows(control.label, url)
     ]
+    if isinstance(control, scene.RoutedButton) and len(control.route_id) > component.custom_id:
+        errors.append(LocalCapacityExceeded(occurrence, "button.id", len(control.route_id), component.custom_id))
+    if component.row_buttons < 1:
+        errors.append(LocalCapacityExceeded(occurrence, "row.buttons", 1, component.row_buttons))
     if not control.label and control.emoji is None:
         errors.append(ConstraintViolation(occurrence, "button needs a label"))
     return tuple(errors)
+
+
+def validate_control(control: scene.Control, limits: ComponentLimits) -> None:
+    """Certify the projected control, including any page-specific menu slice."""
+    identity = OccurrenceId(("root",))
+    match control:
+        case scene.Button() | scene.Link() | scene.RoutedButton():
+            errors = button_violations(control, limits, identity)
+        case scene.Select() | scene.EntitySelect() | scene.RoutedSelect():
+            errors = select_violations(control, limits, identity)
+        case _:
+            return
+    if errors:
+        message = f"built Discord control violates its limits: {errors[0]}"
+        raise DrawInvariantError(message)
 
 
 def constrain_offers[R](
@@ -100,7 +113,7 @@ def constrain_offers[R](
         errors: tuple[CandidateViolation, ...] = ()
         match payload:
             case ControlRealization() if offer.fragments is None:
-                errors = button_violations(payload, component, identity)
+                errors = button_violations(resolve_button(payload), component, identity)
             case EntityRealization(node=node) if offer.fragments is None:
                 errors = select_violations(resolve_select(node), component, identity)
             case SelectRealization(node=node):

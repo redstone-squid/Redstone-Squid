@@ -302,8 +302,8 @@ def evaluate_candidate[RenderTargetT](
                 else:
                     row.append(premium)
             case ControlRealization() as control:
-                violations.extend(button_violations(control, limits.components, identity))
                 button = resolve_button(control)
+                violations.extend(button_violations(button, limits.components, identity))
                 if row is None:
                     rows.append(scene.ClassicRow((button,)))
                 else:

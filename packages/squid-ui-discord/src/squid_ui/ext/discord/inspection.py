@@ -354,10 +354,8 @@ def audit_items(
         match item:
             case discord.ui.TextDisplay():
                 text_total += len(item.content)
-            case discord.ui.Button():
-                _audit_button(item, path, limits.components, violations)
-            case BaseSelect():
-                _audit_select(item, path, limits.components, violations)
+            case discord.ui.Button() | BaseSelect():
+                violations.extend(_audit_control(item, path, limits.components))
             case discord.ui.MediaGallery():
                 _audit_gallery(item, path, limits, violations)
             case discord.ui.Thumbnail():
@@ -432,104 +430,48 @@ def _audit_custom_id(
         seen[custom_id] = path
 
 
-def _audit_button(button: discord.ui.Button, path: Path, limits: ComponentLimits, violations: list[Violation]) -> None:
-    if button.label is not None and len(button.label) > limits.button_label:
-        violations.append(
-            Violation(
-                ViolationCode.BUTTON_LABEL,
-                f"button label {len(button.label)} > {limits.button_label}",
-                repairable=True,
-                path=path,
-                item=button,
+_CONTROL_CODES = {
+    "button.label": ViolationCode.BUTTON_LABEL,
+    "button.url": ViolationCode.LINK_URL,
+    "select.placeholder": ViolationCode.SELECT_PLACEHOLDER,
+    "select.options": ViolationCode.SELECT_OPTIONS,
+    "select.option.label": ViolationCode.OPTION_LABEL,
+    "select.option.value": ViolationCode.OPTION_VALUE,
+    "select.option.description": ViolationCode.OPTION_DESCRIPTION,
+}
+
+
+def _audit_control(item: discord.ui.Button | BaseSelect, path: Path, limits: ComponentLimits) -> Iterator[Violation]:
+    def overflow(name: str, used: int, maximum: int) -> Violation:
+        code = _CONTROL_CODES[name]
+        if code is ViolationCode.LINK_URL:
+            return Violation(
+                code, f"link URL {used} > {maximum} (not clampable)", repairable=False, path=path, item=item
             )
-        )
-    if button.style is not discord.ButtonStyle.premium and button.label is None and button.emoji is None:
-        violations.append(
-            Violation(
+        if code is ViolationCode.SELECT_OPTIONS:
+            return Violation(code, f"{used} select options exceed {maximum}", repairable=True, path=path, item=item)
+        label = code.value.replace("_", " ")
+        return Violation(code, f"{label} {used} > {maximum}", repairable=True, path=path, item=item)
+
+    if isinstance(item, discord.ui.Button):
+        url = item.url if item.style is discord.ButtonStyle.link else None
+        for issue in limits.button_overflows(item.label, url):
+            yield overflow(*issue)
+        if item.style is not discord.ButtonStyle.premium and not item.label and item.emoji is None:
+            yield Violation(
                 ViolationCode.BUTTON_SHAPE,
                 "button needs a label or emoji (not clampable)",
                 repairable=False,
                 path=path,
-                item=button,
+                item=item,
             )
-        )
-    if button.style is discord.ButtonStyle.link and button.url is not None and len(button.url) > limits.link_url:
-        violations.append(
-            Violation(
-                ViolationCode.LINK_URL,
-                f"link URL {len(button.url)} > {limits.link_url} (not clampable)",
-                repairable=False,
-                path=path,
-                item=button,
-            )
-        )
-
-
-def _audit_select(select: BaseSelect, path: Path, limits: ComponentLimits, violations: list[Violation]) -> None:
-    if select.placeholder is not None and len(select.placeholder) > limits.select_placeholder:
-        violations.append(
-            Violation(
-                ViolationCode.SELECT_PLACEHOLDER,
-                f"select placeholder {len(select.placeholder)} > {limits.select_placeholder}",
-                repairable=True,
-                path=path,
-                item=select,
-            )
-        )
-    if not isinstance(select, discord.ui.Select):
         return
-    options = select.options
-    if len(options) > limits.select_options:
-        violations.append(
-            Violation(
-                ViolationCode.SELECT_OPTIONS,
-                f"{len(options)} select options exceed {limits.select_options}",
-                repairable=True,
-                path=path,
-                item=select,
-            )
-        )
+    options = item.options if isinstance(item, discord.ui.Select) else []
+    for issue in limits.select_overflows(item.placeholder, len(options)):
+        yield overflow(*issue)
     for option in options[: limits.select_options]:
-        _audit_option(option, path, limits, violations, select)
-
-
-def _audit_option(
-    option: discord.SelectOption,
-    path: Path,
-    limits: ComponentLimits,
-    violations: list[Violation],
-    owner: object,
-) -> None:
-    if len(option.label) > limits.option_label:
-        violations.append(
-            Violation(
-                ViolationCode.OPTION_LABEL,
-                f"option label {len(option.label)} > {limits.option_label}",
-                repairable=True,
-                path=path,
-                item=owner,
-            )
-        )
-    if len(option.value) > limits.option_value:
-        violations.append(
-            Violation(
-                ViolationCode.OPTION_VALUE,
-                f"option value {len(option.value)} > {limits.option_value}",
-                repairable=True,
-                path=path,
-                item=owner,
-            )
-        )
-    if option.description is not None and len(option.description) > limits.option_description:
-        violations.append(
-            Violation(
-                ViolationCode.OPTION_DESCRIPTION,
-                f"option description {len(option.description)} > {limits.option_description}",
-                repairable=True,
-                path=path,
-                item=owner,
-            )
-        )
+        for issue in limits.option_overflows(option.label, option.value, option.description):
+            yield overflow(*issue)
 
 
 def _audit_gallery(gallery: discord.ui.MediaGallery, path: Path, limits: V2Limits, violations: list[Violation]) -> None:
@@ -704,7 +646,9 @@ def _audit_view(view: discord.ui.View, limits: ClassicLimits) -> list[str]:
             problems.append(f"row {index} holds {len(items)} buttons; the limit is {limits.components.row_buttons}")
 
     seen: set[str] = set()
-    for item in children:
+    for index, item in enumerate(children):
+        if isinstance(item, discord.ui.Button | BaseSelect):
+            problems.extend(issue.message for issue in _audit_control(item, (index,), limits.components))
         custom_id = getattr(item, "custom_id", None)
         if not isinstance(custom_id, str):
             continue

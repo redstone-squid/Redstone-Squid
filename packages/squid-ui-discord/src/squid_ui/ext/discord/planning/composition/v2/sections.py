@@ -67,9 +67,10 @@ class PreparedSection(ClusterRealization):
         if text_offer.fragments or text_offer.effects or text_offer.rejections or type(label) is not TextRealization:
             return None
         control = action_display(key, action_node, resolve_text(action_node.label, scope.context.localization).plain())
+        button = resolve_button(control)
         if (
             limits.section_texts < 1
-            or button_violations(control, limits.components, button_id)
+            or button_violations(button, limits.components, button_id)
             or not (content := discord_text(label, scope.context.escape_text))
         ):
             return None
@@ -80,7 +81,7 @@ class PreparedSection(ClusterRealization):
             and previous.control == control
         ):
             return previous
-        section = scene.Section((scene.Text(content, Markup.DISCORD_MARKDOWN),), resolve_button(control))
+        section = scene.Section((scene.Text(content, Markup.DISCORD_MARKDOWN),), button)
         return cls(section, label, control, ResourceCost({Axis.COMPONENTS: 1, Axis.DISPLAY_TEXT: len(content)}))
 
 

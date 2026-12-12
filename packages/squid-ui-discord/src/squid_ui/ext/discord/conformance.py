@@ -70,7 +70,8 @@ def _repair(violation: Violation, view: discord.ui.LayoutView, limits: V2Limits)
     item = violation.item
     match violation.code:
         case ViolationCode.BUTTON_LABEL if isinstance(item, discord.ui.Button):
-            _conform_button(item, limits.components)
+            if item.label is not None:
+                item.label = trim(item.label, limits.components.button_label)
         case (
             ViolationCode.SELECT_PLACEHOLDER
             | ViolationCode.SELECT_OPTIONS
@@ -137,41 +138,43 @@ def _report_custom_id(item: object, limits: ComponentLimits, notes: Notes) -> No
         _note(notes, f"custom id {len(custom_id)} > {limits.custom_id} (not clampable): {custom_id[:32]!r}...")
 
 
-def _conform_button(button: discord.ui.Button, limits: ComponentLimits, notes: Notes = None) -> None:
-    _report_custom_id(button, limits, notes)
-    if button.label is not None and len(button.label) > limits.button_label:
-        _note(notes, f"button label {len(button.label)} > {limits.button_label}")
-        button.label = trim(button.label, limits.button_label)
-
-
 def _conform_select(select: BaseSelect, limits: ComponentLimits, notes: Notes = None) -> None:
     _report_custom_id(select, limits, notes)
-    if select.placeholder is not None and len(select.placeholder) > limits.select_placeholder:
-        _note(notes, f"select placeholder {len(select.placeholder)} > {limits.select_placeholder}")
-        select.placeholder = trim(select.placeholder, limits.select_placeholder)
+    options = select.options if isinstance(select, discord.ui.Select) else []
+    for name, used, maximum in limits.select_overflows(select.placeholder, len(options)):
+        if name == "select.options":
+            _note(notes, f"{used} select options exceed {maximum}")
+            options = options[:maximum]
+        elif select.placeholder is not None:
+            _note(notes, f"select placeholder {used} > {maximum}")
+            select.placeholder = trim(select.placeholder, maximum)
     defaults = getattr(select, "default_values", ())
     if len(defaults) > limits.select_options:
         _note(notes, f"{len(defaults)} entity select defaults exceed {limits.select_options}")
     if len(defaults) > select.max_values:
         _note(notes, f"{len(defaults)} entity select defaults exceed max_values {select.max_values}")
-    if not isinstance(select, discord.ui.Select):
-        return
-    options = select.options
-    if len(options) > limits.select_options:
-        _note(notes, f"{len(options)} select options exceed {limits.select_options}")
-        options = options[: limits.select_options]
-    for option in options:
-        if len(option.label) > limits.option_label:
-            _note(notes, f"option label {len(option.label)} > {limits.option_label}")
-            option.label = trim(option.label, limits.option_label)
-        if len(option.value) > limits.option_value:
-            # Values are identifiers: a marker would corrupt them no less than the cut does.
-            _note(notes, f"option value {len(option.value)} > {limits.option_value}")
-            option.value = option.value[: limits.option_value]
-        if option.description is not None and len(option.description) > limits.option_description:
-            _note(notes, f"option description {len(option.description)} > {limits.option_description}")
-            option.description = trim(option.description, limits.option_description)
-    select.options = options
+    if isinstance(select, discord.ui.Select):
+        for option in options:
+            _conform_option(option, limits, notes)
+        select.options = options
+
+
+def _conform_option(
+    option: discord.SelectOption | discord.CheckboxGroupOption | discord.RadioGroupOption,
+    limits: ComponentLimits,
+    notes: Notes,
+) -> None:
+    for name, used, maximum in limits.option_overflows(option.label, option.value, option.description):
+        field = name.removeprefix("select.option.")
+        _note(notes, f"option {field} {used} > {maximum}")
+        match field:
+            case "label":
+                option.label = trim(option.label, maximum)
+            case "value":
+                # Option values are identifiers. Never add an ellipsis.
+                option.value = option.value[:maximum]
+            case "description" if option.description is not None:
+                option.description = trim(option.description, maximum)
 
 
 def _conform_modal_options(
@@ -185,15 +188,7 @@ def _conform_modal_options(
         _note(notes, f"{len(options)} modal options exceed 10")
         options = options[:10]
     for option in options:
-        if len(option.label) > limits.option_label:
-            _note(notes, f"option label {len(option.label)} > {limits.option_label}")
-            option.label = trim(option.label, limits.option_label)
-        if len(option.value) > limits.option_value:
-            _note(notes, f"option value {len(option.value)} > {limits.option_value}")
-            option.value = option.value[: limits.option_value]
-        if option.description is not None and len(option.description) > limits.option_description:
-            _note(notes, f"option description {len(option.description)} > {limits.option_description}")
-            option.description = trim(option.description, limits.option_description)
+        _conform_option(option, limits, notes)
     if isinstance(component, discord.ui.CheckboxGroup):
         component.options = cast(list[discord.CheckboxGroupOption], options)
     else:

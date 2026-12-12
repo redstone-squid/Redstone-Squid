@@ -61,6 +61,26 @@ class ComponentLimits:
 
     custom_id: int = 100
 
+    def button_overflows(self, label: str | None, url: str | None) -> Iterator[tuple[str, int, int]]:
+        if label and len(label) > self.button_label:
+            yield "button.label", len(label), self.button_label
+        if url and len(url) > self.link_url:
+            yield "button.url", len(url), self.link_url
+
+    def select_overflows(self, placeholder: str | None, count: int) -> Iterator[tuple[str, int, int]]:
+        if placeholder and len(placeholder) > self.select_placeholder:
+            yield "select.placeholder", len(placeholder), self.select_placeholder
+        if count > self.select_options:
+            yield "select.options", count, self.select_options
+
+    def option_overflows(self, label: str, value: str, description: str | None) -> Iterator[tuple[str, int, int]]:
+        if len(label) > self.option_label:
+            yield "select.option.label", len(label), self.option_label
+        if len(value) > self.option_value:
+            yield "select.option.value", len(value), self.option_value
+        if description and len(description) > self.option_description:
+            yield "select.option.description", len(description), self.option_description
+
 
 COMPONENT_LIMITS = ComponentLimits()
 """The component caps currently enforced by Discord, in either message mode."""

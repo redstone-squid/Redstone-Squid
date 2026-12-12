@@ -5,11 +5,10 @@ from squid_ui.errors import DrawInvariantError
 from squid_ui.ext.discord import scene
 from squid_ui.ext.discord.capabilities import DiscordCapability
 from squid_ui.ext.discord.limits import V2Limits
-from squid_ui.ext.discord.planning.composition.constraints import select_violations
+from squid_ui.ext.discord.planning.composition.constraints import validate_control
 from squid_ui.ext.discord.planning.native_extensions import NativeComposition, NativePlacement
 from squid_ui.planning.composition import (
     Evaluation,
-    OccurrenceId,
     PlanningContext,
     ResourceIdentity,
 )
@@ -54,19 +53,10 @@ def validate_scene(
                 for item in items:
                     visit(item, in_panel=in_panel, slot="row")
             case scene.Button() | scene.RoutedButton() | scene.Link():
-                if (not node.label and node.emoji is None) or len(node.label or "") > limits.components.button_label:
-                    msg = "built V2 button violates its label limit"
-                    raise DrawInvariantError(msg)
-                if (isinstance(node, scene.RoutedButton) and len(node.route_id) > limits.components.custom_id) or (
-                    isinstance(node, scene.Link) and len(node.url) > limits.components.link_url
-                ):
-                    msg = "built V2 button violates its destination limit"
-                    raise DrawInvariantError(msg)
+                validate_control(node, limits.components)
             case scene.Select() | scene.RoutedSelect() | scene.EntitySelect():
                 components += 1  # Selects occupy an implicit action row.
-                if select_violations(node, limits.components, OccurrenceId(("root",))):
-                    msg_0 = "built V2 select violates its limits"
-                    raise DrawInvariantError(msg_0)
+                validate_control(node, limits.components)
             case scene.Text(content=content):
                 texts.append(content)
             case scene.Time() | scene.ZonedTime():
