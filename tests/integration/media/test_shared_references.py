@@ -15,7 +15,12 @@ from squid.core.media.errors import MediaDraftNotFoundError
 from squid.core.media.models import MediaProcessingJobRecord
 from squid.core.submissions.domain import DraftStatus
 from squid.core.submissions.models.entities import SubmissionDraft
-from tests.integration.media.test_jobs_repository import completed_artifacts, create_submission_draft, upload
+from tests.integration.media.test_jobs_repository import (
+    completed_artifacts,
+    create_submission_draft,
+    enqueue_upload,
+    upload,
+)
 from tests.support.database import TEST_WORKER
 from tests.support.unit_of_work import transact
 
@@ -35,7 +40,7 @@ async def test_shared_media_is_normalized_once_and_discarded_independently(
         )
     jobs = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
     source = upload(draft_id=first)
-    await transact(jobs, lambda uow: uow.media_jobs.enqueue(source, MediaLimits()), commit=True)
+    await transact(jobs, lambda uow: enqueue_upload(uow, source, MediaLimits()), commit=True)
     assert await transact(jobs, lambda uow: uow.media_jobs.attach(first, second, source.id, MediaLimits()), commit=True)
     assert await transact(jobs, lambda uow: uow.media_jobs.attach(first, second, source.id, MediaLimits()), commit=True)
     (claim,) = await transact(jobs, lambda uow: uow.media_jobs.claim(limit=10), commit=True)
@@ -79,7 +84,7 @@ async def test_expiring_birth_draft_preserves_other_candidate(
         )
     jobs = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
     source = upload(draft_id=first)
-    await transact(jobs, lambda uow: uow.media_jobs.enqueue(source, MediaLimits()), commit=True)
+    await transact(jobs, lambda uow: enqueue_upload(uow, source, MediaLimits()), commit=True)
     assert await transact(jobs, lambda uow: uow.media_jobs.attach(first, second, source.id, MediaLimits()), commit=True)
     async with sessions.begin() as session:
         await session.execute(
@@ -123,6 +128,6 @@ async def test_shared_media_cannot_cross_owners(migrated_session_factory: async_
     await create_submission_draft(sessions, draft_id=second)
     jobs = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
     source = upload(draft_id=first)
-    await transact(jobs, lambda uow: uow.media_jobs.enqueue(source, MediaLimits()), commit=True)
+    await transact(jobs, lambda uow: enqueue_upload(uow, source, MediaLimits()), commit=True)
     with pytest.raises(MediaDraftNotFoundError):
         await transact(jobs, lambda uow: uow.media_jobs.attach(first, second, source.id, MediaLimits()), commit=True)

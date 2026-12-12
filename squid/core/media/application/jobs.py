@@ -290,7 +290,7 @@ class MediaJobRepository(Protocol):
         upload: MediaUploadMetadata,
         limits: MediaLimits,
         *,
-        authorization: MediaDraftUploadAuthorization | None = None,
+        authorization: MediaDraftUploadAuthorization,
     ) -> MediaEnqueueOutcome: ...
 
     async def get(self, upload_id: UUID) -> MediaJobSnapshot | None: ...
@@ -377,14 +377,12 @@ class MediaProcessingJobService:
         """Return the same source and output limits enforced by the worker."""
         return self._limits
 
-    async def submit(
-        self, submission: MediaUploadSubmission, *, authorization: MediaDraftUploadAuthorization | None = None
-    ) -> UUID:
+    async def submit(self, submission: MediaUploadSubmission, *, authorization: MediaDraftUploadAuthorization) -> UUID:
         """Stage a raw object and idempotently enqueue its immutable metadata."""
         return await self._submit(submission, authorization=authorization)
 
     async def submit_staged(
-        self, submission: StagedMediaUploadSubmission, *, authorization: MediaDraftUploadAuthorization | None = None
+        self, submission: StagedMediaUploadSubmission, *, authorization: MediaDraftUploadAuthorization
     ) -> UUID:
         """Stage a bounded regular file without buffering it in application memory."""
         return await self._submit(submission, authorization=authorization)
@@ -393,7 +391,7 @@ class MediaProcessingJobService:
         self,
         submission: MediaUploadSubmission | StagedMediaUploadSubmission,
         *,
-        authorization: MediaDraftUploadAuthorization | None,
+        authorization: MediaDraftUploadAuthorization,
     ) -> UUID:
         if isinstance(submission, StagedMediaUploadSubmission):
             byte_size, digest = await anyio.to_thread.run_sync(

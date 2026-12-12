@@ -19,7 +19,7 @@ from squid.core.submissions.application.schematics import DraftSchematicService
 from squid.core.submissions.domain.intake import IntakeStatus
 from squid.core.submissions.domain.schematics import DraftSchematic, DraftSchematicState
 from squid.core.submissions.infrastructure.intake import PostgresAttachmentIntake
-from tests.integration.media.test_jobs_repository import upload
+from tests.integration.media.test_jobs_repository import enqueue_upload, upload
 from tests.integration.submissions.test_schematics import create_draft, reload
 from tests.support.database import TEST_WORKER
 from tests.support.submission_targets import seed_account_and_version
@@ -165,7 +165,7 @@ async def test_committed_processor_registration_recovers_intake_for_its_draft(
             await uow.commit()
     else:
         async with intake() as uow:
-            await uow.media_jobs.enqueue(upload(upload_id=source.id, draft_id=draft.snapshot.id), MediaLimits())
+            await enqueue_upload(uow, upload(upload_id=source.id, draft_id=draft.snapshot.id), MediaLimits())
             await uow.commit()
 
     # Simulate the intake handler stopping after the processor committed and before recording READY.
@@ -213,7 +213,7 @@ async def test_late_shared_registration_preserves_target_draft_discard(
             await uow.draft_schematics.register(source, artifact, owner)
             await uow.draft_schematics.finish_upload(file.id, succeeded=True)
         else:
-            await uow.media_jobs.enqueue(upload(upload_id=file.id, draft_id=source.snapshot.id), MediaLimits())
+            await enqueue_upload(uow, upload(upload_id=file.id, draft_id=source.snapshot.id), MediaLimits())
         await uow.commit()
     async with factory() as uow:
         await uow.attachment_intake.set_status(target.snapshot.id, file.id, IntakeStatus.DISCARDED)

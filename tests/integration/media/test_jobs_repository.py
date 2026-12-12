@@ -26,6 +26,7 @@ from squid.core.media.application.jobs import (
     MediaArtifactCleanupInProgressError,
     MediaArtifactCleanupOutcome,
     MediaDraftUploadAuthorization,
+    MediaEnqueueOutcome,
     MediaProcessingJobService,
     MediaUploadConflictError,
     MediaUploadMetadata,
@@ -116,6 +117,18 @@ def upload(
     )
 
 
+async def enqueue_upload(
+    uow: SqlAlchemyUnitOfWork, metadata: MediaUploadMetadata, limits: MediaLimits
+) -> MediaEnqueueOutcome:
+    draft = await uow.submission_drafts.get(metadata.draft_id)
+    assert draft is not None
+    return await uow.media_jobs.enqueue(
+        metadata,
+        limits,
+        authorization=MediaDraftUploadAuthorization(draft.snapshot.owner_account_id, draft.snapshot.revision),
+    )
+
+
 def completed_artifacts() -> tuple[StoredMediaArtifact, ...]:
     """Return shared artifact metadata without creating files in object storage."""
     output = b"normalized"
@@ -148,14 +161,10 @@ async def test_identical_enqueue_is_retry_safe_but_mismatched_metadata_conflicts
     repository = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
     metadata = upload()
 
-    assert (
-        await transact(repository, lambda uow: uow.media_jobs.enqueue(metadata, LIMITS), commit=True)
-    ).created is True
-    assert (
-        await transact(repository, lambda uow: uow.media_jobs.enqueue(metadata, LIMITS), commit=True)
-    ).created is False
+    assert (await transact(repository, lambda uow: enqueue_upload(uow, metadata, LIMITS), commit=True)).created is True
+    assert (await transact(repository, lambda uow: enqueue_upload(uow, metadata, LIMITS), commit=True)).created is False
     with pytest.raises(MediaUploadConflictError):
-        await transact(repository, lambda uow: uow.media_jobs.enqueue(upload(source=b"different"), LIMITS), commit=True)
+        await transact(repository, lambda uow: enqueue_upload(uow, upload(source=b"different"), LIMITS), commit=True)
 
     snapshot = await transact(repository, lambda uow: uow.media_jobs.get(UPLOAD_ID))
     assert snapshot is not None
@@ -205,6 +214,9 @@ async def test_expired_raw_write_cannot_publish_after_cleanup(
     store = LocalArtifactStore(tmp_path)
     factory = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
     jobs = MediaProcessingJobService(store, uow_factory=factory, actor=WorkerActor(worker_name="test"))
+    async with async_session_factory() as session:
+        draft = await session.get_one(SubmissionDraft, DRAFT_ID)
+        authority = MediaDraftUploadAuthorization(draft.owner_account_id, draft.revision)
     write = store.put
     written = []
 
@@ -217,7 +229,9 @@ async def test_expired_raw_write_cannot_publish_after_cleanup(
 
     monkeypatch.setattr(store, "put", finish_late)
     with pytest.raises(MediaJobArtifactError, match="expired"):
-        await jobs.submit(MediaUploadSubmission(DRAFT_ID, MediaKind.IMAGE, b"photo", "image/jpeg", UPLOAD_ID))
+        await jobs.submit(
+            MediaUploadSubmission(DRAFT_ID, MediaKind.IMAGE, b"photo", "image/jpeg", UPLOAD_ID), authorization=authority
+        )
     assert await jobs.get(UPLOAD_ID) is None
     assert len(written) == 1
     assert await store.stat(written[0]) is None
@@ -227,7 +241,7 @@ async def test_reclaim_uses_a_new_token_and_stale_worker_cannot_complete(
     async_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     repository = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
-    await transact(repository, lambda uow: uow.media_jobs.enqueue(upload(), LIMITS), commit=True)
+    await transact(repository, lambda uow: enqueue_upload(uow, upload(), LIMITS), commit=True)
     (first,) = await transact(repository, lambda uow: uow.media_jobs.claim(limit=1), commit=True)
     assert await transact(repository, lambda uow: uow.media_jobs.claim(limit=1), commit=True) == ()
 
@@ -270,7 +284,7 @@ async def test_heartbeat_keeps_long_media_work_owned_and_fences_an_old_token(
     async_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     repository = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
-    await transact(repository, lambda uow: uow.media_jobs.enqueue(upload(), LIMITS), commit=True)
+    await transact(repository, lambda uow: enqueue_upload(uow, upload(), LIMITS), commit=True)
     (first,) = await transact(repository, lambda uow: uow.media_jobs.claim(limit=1), commit=True)
     artifacts = completed_artifacts()
     assert await transact(repository, lambda uow: uow.media_jobs.track_artifacts(first, artifacts), commit=True)
@@ -308,11 +322,11 @@ async def test_cleanup_preserves_shared_objects_until_every_reference_is_discard
     repository = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
     first = upload()
     second = upload(upload_id=uuid4(), source=b"another raw image")
-    await transact(repository, lambda uow: uow.media_jobs.enqueue(first, LIMITS), commit=True)
+    await transact(repository, lambda uow: enqueue_upload(uow, first, LIMITS), commit=True)
     (first_claim,) = await transact(repository, lambda uow: uow.media_jobs.claim(limit=1), commit=True)
     artifacts = completed_artifacts()
     assert await transact(repository, lambda uow: uow.media_jobs.complete(first_claim, artifacts, LIMITS), commit=True)
-    await transact(repository, lambda uow: uow.media_jobs.enqueue(second, LIMITS), commit=True)
+    await transact(repository, lambda uow: enqueue_upload(uow, second, LIMITS), commit=True)
     (second_claim,) = await transact(repository, lambda uow: uow.media_jobs.claim(limit=1), commit=True)
     assert await transact(repository, lambda uow: uow.media_jobs.complete(second_claim, artifacts, LIMITS), commit=True)
     deleted: list[str] = []
@@ -338,7 +352,7 @@ async def test_artifact_cleanup_failure_is_durably_retried(
     async_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     repository = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
-    await transact(repository, lambda uow: uow.media_jobs.enqueue(upload(), LIMITS), commit=True)
+    await transact(repository, lambda uow: enqueue_upload(uow, upload(), LIMITS), commit=True)
     (claim,) = await transact(repository, lambda uow: uow.media_jobs.claim(limit=1), commit=True)
     artifacts = completed_artifacts()
     assert await transact(repository, lambda uow: uow.media_jobs.track_artifacts(claim, artifacts), commit=True)
@@ -380,7 +394,7 @@ async def test_publication_lease_survives_discard_until_the_writer_releases_it(
 ) -> None:
     repository = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
     metadata = upload()
-    await transact(repository, lambda uow: uow.media_jobs.enqueue(metadata, LIMITS), commit=True)
+    await transact(repository, lambda uow: enqueue_upload(uow, metadata, LIMITS), commit=True)
     (claim,) = await transact(repository, lambda uow: uow.media_jobs.claim(limit=1), commit=True)
     artifacts = completed_artifacts()
     assert await transact(repository, lambda uow: uow.media_jobs.track_artifacts(claim, artifacts), commit=True)
@@ -407,7 +421,7 @@ async def test_crashed_publication_lease_expires_for_eventual_cleanup(
 ) -> None:
     repository = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
     metadata = upload()
-    await transact(repository, lambda uow: uow.media_jobs.enqueue(metadata, LIMITS), commit=True)
+    await transact(repository, lambda uow: enqueue_upload(uow, metadata, LIMITS), commit=True)
     (claim,) = await transact(repository, lambda uow: uow.media_jobs.claim(limit=1), commit=True)
     artifacts = completed_artifacts()
     assert await transact(repository, lambda uow: uow.media_jobs.track_artifacts(claim, artifacts), commit=True)
@@ -436,7 +450,7 @@ async def test_expired_publication_revokes_paused_worker_before_deleting_partial
     async_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     repository = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
-    await transact(repository, lambda uow: uow.media_jobs.enqueue(upload(), LIMITS), commit=True)
+    await transact(repository, lambda uow: enqueue_upload(uow, upload(), LIMITS), commit=True)
     (paused,) = await transact(repository, lambda uow: uow.media_jobs.claim(limit=1), commit=True)
     artifacts = completed_artifacts()
     assert await transact(repository, lambda uow: uow.media_jobs.track_artifacts(paused, artifacts), commit=True)
@@ -482,7 +496,7 @@ async def test_bounded_lease_pruning_never_exposes_an_unprocessed_publisher(
     first = upload()
     second = upload(upload_id=uuid4(), source=b"second raw image")
     artifacts = completed_artifacts()
-    await transact(repository, lambda uow: uow.media_jobs.enqueue(first, LIMITS), commit=True)
+    await transact(repository, lambda uow: enqueue_upload(uow, first, LIMITS), commit=True)
     (first_claim,) = await transact(repository, lambda uow: uow.media_jobs.claim(limit=1), commit=True)
     assert await transact(repository, lambda uow: uow.media_jobs.track_artifacts(first_claim, artifacts), commit=True)
     assert (
@@ -492,7 +506,7 @@ async def test_bounded_lease_pruning_never_exposes_an_unprocessed_publisher(
             commit=True,
         )
     ).dead
-    await transact(repository, lambda uow: uow.media_jobs.enqueue(second, LIMITS), commit=True)
+    await transact(repository, lambda uow: enqueue_upload(uow, second, LIMITS), commit=True)
     (second_claim,) = await transact(repository, lambda uow: uow.media_jobs.claim(limit=1), commit=True)
     assert await transact(repository, lambda uow: uow.media_jobs.track_artifacts(second_claim, artifacts), commit=True)
     assert (
@@ -528,7 +542,7 @@ async def test_cleanup_claim_prevents_publication_while_storage_delete_is_in_fli
     stale = upload()
     publisher = upload(upload_id=uuid4(), source=b"publisher raw image")
     artifacts = completed_artifacts()
-    await transact(repository, lambda uow: uow.media_jobs.enqueue(stale, LIMITS), commit=True)
+    await transact(repository, lambda uow: enqueue_upload(uow, stale, LIMITS), commit=True)
     (stale_claim,) = await transact(repository, lambda uow: uow.media_jobs.claim(limit=1), commit=True)
     assert await transact(repository, lambda uow: uow.media_jobs.track_artifacts(stale_claim, artifacts), commit=True)
     assert (
@@ -539,7 +553,7 @@ async def test_cleanup_claim_prevents_publication_while_storage_delete_is_in_fli
         )
     ).dead
     await transact(repository, lambda uow: uow.media_jobs.release_artifacts(stale_claim, artifacts), commit=True)
-    await transact(repository, lambda uow: uow.media_jobs.enqueue(publisher, LIMITS), commit=True)
+    await transact(repository, lambda uow: enqueue_upload(uow, publisher, LIMITS), commit=True)
     (publisher_claim,) = await transact(repository, lambda uow: uow.media_jobs.claim(limit=1), commit=True)
     delete_started = asyncio.Event()
     allow_delete = asyncio.Event()
@@ -579,7 +593,7 @@ async def test_stale_put_observed_during_delete_keeps_the_object_due_for_cleanup
     async_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     repository = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
-    await transact(repository, lambda uow: uow.media_jobs.enqueue(upload(), LIMITS), commit=True)
+    await transact(repository, lambda uow: enqueue_upload(uow, upload(), LIMITS), commit=True)
     (stale_claim,) = await transact(repository, lambda uow: uow.media_jobs.claim(limit=1), commit=True)
     artifacts = completed_artifacts()
     assert await transact(repository, lambda uow: uow.media_jobs.track_artifacts(stale_claim, artifacts), commit=True)
@@ -618,7 +632,7 @@ async def test_reconciliation_refreshes_tombstones_older_than_artifacts(
     async_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     repository = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
-    await transact(repository, lambda uow: uow.media_jobs.enqueue(upload(), LIMITS), commit=True)
+    await transact(repository, lambda uow: enqueue_upload(uow, upload(), LIMITS), commit=True)
     (_claim,) = await transact(repository, lambda uow: uow.media_jobs.claim(limit=1), commit=True)
     artifacts = completed_artifacts()
     assert await transact(repository, lambda uow: uow.media_jobs.track_artifacts(_claim, artifacts), commit=True)
@@ -674,7 +688,7 @@ async def test_retry_backoff_then_dead_state_and_raw_cleanup_acknowledgment(
     async_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     repository = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
-    await transact(repository, lambda uow: uow.media_jobs.enqueue(upload(), LIMITS), commit=True)
+    await transact(repository, lambda uow: enqueue_upload(uow, upload(), LIMITS), commit=True)
     (first,) = await transact(repository, lambda uow: uow.media_jobs.claim(limit=1), commit=True)
 
     failure = await transact(
@@ -720,12 +734,12 @@ async def test_draft_capacity_and_discard_are_serialized(
     first = upload()
     second = upload(upload_id=uuid4(), source=b"second")
 
-    await transact(repository, lambda uow: uow.media_jobs.enqueue(first, limits), commit=True)
+    await transact(repository, lambda uow: enqueue_upload(uow, first, limits), commit=True)
     with pytest.raises(MediaLimitExceededError):
-        await transact(repository, lambda uow: uow.media_jobs.enqueue(second, limits), commit=True)
+        await transact(repository, lambda uow: enqueue_upload(uow, second, limits), commit=True)
 
     assert await transact(repository, lambda uow: uow.media_jobs.discard(DRAFT_ID, first.id), commit=True)
-    assert (await transact(repository, lambda uow: uow.media_jobs.enqueue(second, limits), commit=True)).created
+    assert (await transact(repository, lambda uow: enqueue_upload(uow, second, limits), commit=True)).created
     snapshots = await transact(repository, lambda uow: uow.media_jobs.list_for_draft(DRAFT_ID))
     assert {snapshot.upload.id: snapshot.status for snapshot in snapshots} == {
         first.id: MediaJobStatus.DISCARDED,
@@ -743,16 +757,16 @@ async def test_real_submission_draft_lifecycle_fences_new_media_and_discard(
 ) -> None:
     repository = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
     first = upload()
-    await transact(repository, lambda uow: uow.media_jobs.enqueue(first, LIMITS), commit=True)
+    await transact(repository, lambda uow: enqueue_upload(uow, first, LIMITS), commit=True)
     async with async_session_factory.begin() as session:
         await session.execute(update(SubmissionDraft).where(SubmissionDraft.id == DRAFT_ID).values(status=status))
 
-    replay = await transact(repository, lambda uow: uow.media_jobs.enqueue(first, LIMITS), commit=True)
+    replay = await transact(repository, lambda uow: enqueue_upload(uow, first, LIMITS), commit=True)
     assert replay.created is False
     with pytest.raises(MediaDraftStateConflictError) as enqueue_error:
         await transact(
             repository,
-            lambda uow: uow.media_jobs.enqueue(upload(upload_id=uuid4(), source=b"new"), LIMITS),
+            lambda uow: enqueue_upload(uow, upload(upload_id=uuid4(), source=b"new"), LIMITS),
             commit=True,
         )
     with pytest.raises(MediaDraftStateConflictError) as discard_error:
@@ -771,15 +785,15 @@ async def test_delete_tombstones_media_and_post_delete_mutations_fail_closed(
     media = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
     drafts = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
     metadata = upload()
-    await transact(media, lambda uow: uow.media_jobs.enqueue(metadata, LIMITS), commit=True)
+    await transact(media, lambda uow: enqueue_upload(uow, metadata, LIMITS), commit=True)
     async with async_session_factory() as session:
-        account_id = await session.scalar(
-            select(SubmissionDraft.owner_account_id).where(SubmissionDraft.id == DRAFT_ID)
-        )
-    assert account_id is not None
+        draft = await session.get_one(SubmissionDraft, DRAFT_ID)
+        authority = MediaDraftUploadAuthorization(draft.owner_account_id, draft.revision)
 
     assert (
-        await transact(drafts, lambda uow: uow.submission_drafts.delete_owned(DRAFT_ID, account_id), commit=True)
+        await transact(
+            drafts, lambda uow: uow.submission_drafts.delete_owned(DRAFT_ID, authority.owner_account_id), commit=True
+        )
         is True
     )
 
@@ -791,7 +805,11 @@ async def test_delete_tombstones_media_and_post_delete_mutations_fail_closed(
     )
     with pytest.raises(MediaDraftNotFoundError):
         await transact(
-            media, lambda uow: uow.media_jobs.enqueue(upload(upload_id=uuid4(), source=b"new"), LIMITS), commit=True
+            media,
+            lambda uow: uow.media_jobs.enqueue(
+                upload(upload_id=uuid4(), source=b"new"), LIMITS, authorization=authority
+            ),
+            commit=True,
         )
     with pytest.raises(MediaDraftNotFoundError):
         await transact(media, lambda uow: uow.media_jobs.discard(DRAFT_ID, metadata.id), commit=True)
@@ -804,15 +822,15 @@ async def test_concurrent_delete_and_enqueue_never_leave_live_or_untracked_media
     drafts = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
     metadata = upload()
     async with async_session_factory() as session:
-        account_id = await session.scalar(
-            select(SubmissionDraft.owner_account_id).where(SubmissionDraft.id == DRAFT_ID)
-        )
-    assert account_id is not None
+        draft = await session.get_one(SubmissionDraft, DRAFT_ID)
+        authority = MediaDraftUploadAuthorization(draft.owner_account_id, draft.revision)
 
     # Deletion must settle even if enqueue loses the race and raises a missing-draft error.
     enqueue_result, delete_result = await asyncio.gather(
-        transact(media, lambda uow: uow.media_jobs.enqueue(metadata, LIMITS), commit=True),
-        transact(drafts, lambda uow: uow.submission_drafts.delete_owned(DRAFT_ID, account_id), commit=True),
+        transact(media, lambda uow: uow.media_jobs.enqueue(metadata, LIMITS, authorization=authority), commit=True),
+        transact(
+            drafts, lambda uow: uow.submission_drafts.delete_owned(DRAFT_ID, authority.owner_account_id), commit=True
+        ),
         return_exceptions=True,
     )
 
@@ -833,7 +851,7 @@ async def test_deleting_completed_media_retains_normalized_keys_in_tombstone(
     media = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
     drafts = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
     metadata = upload()
-    await transact(media, lambda uow: uow.media_jobs.enqueue(metadata, LIMITS), commit=True)
+    await transact(media, lambda uow: enqueue_upload(uow, metadata, LIMITS), commit=True)
     (claim,) = await transact(media, lambda uow: uow.media_jobs.claim(limit=1), commit=True)
     artifacts = completed_artifacts()
     assert await transact(media, lambda uow: uow.media_jobs.complete(claim, artifacts, LIMITS), commit=True) is True
@@ -863,8 +881,8 @@ async def test_deleting_one_draft_keeps_objects_referenced_by_another_draft(
     first = upload()
     second = upload(upload_id=uuid4(), draft_id=OTHER_DRAFT_ID, source=b"second-source")
     artifacts = completed_artifacts()
-    await transact(media, lambda uow: uow.media_jobs.enqueue(first, LIMITS), commit=True)
-    await transact(media, lambda uow: uow.media_jobs.enqueue(second, LIMITS), commit=True)
+    await transact(media, lambda uow: enqueue_upload(uow, first, LIMITS), commit=True)
+    await transact(media, lambda uow: enqueue_upload(uow, second, LIMITS), commit=True)
     first_claim, second_claim = await transact(media, lambda uow: uow.media_jobs.claim(limit=2), commit=True)
     claims = {claim.upload.id: claim for claim in (first_claim, second_claim)}
     assert await transact(media, lambda uow: uow.media_jobs.complete(claims[first.id], artifacts, LIMITS), commit=True)

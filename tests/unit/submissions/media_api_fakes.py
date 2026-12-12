@@ -132,10 +132,9 @@ class FakeMedia:
         """Normalized artifact bytes by object key."""
 
     async def submit_staged(
-        self, submission: StagedMediaUploadSubmission, *, authorization: MediaDraftUploadAuthorization | None = None
+        self, submission: StagedMediaUploadSubmission, *, authorization: MediaDraftUploadAuthorization
     ) -> UUID:
         self.events.append("submit")
-        assert authorization is not None
         assert authorization.owner_account_id == ACCOUNT_ID
         self.submission = submission
         self.staged_path = submission.source_path

@@ -34,6 +34,7 @@ from squid.core.submissions.domain.intake import IntakeStatus
 from squid.core.submissions.domain.schematics import DraftSchematic, DraftSchematicState
 from squid.core.submissions.models.entities import SubmissionDraft
 from squid.core.submissions.models.schematics import DraftSchematicSource
+from tests.integration.media.test_jobs_repository import enqueue_upload
 from tests.integration.submissions.test_schematics import create_draft, reload
 from tests.support.database import TEST_WORKER, acting_as
 from tests.support.submission_targets import seed_account_and_version
@@ -134,7 +135,8 @@ async def test_media_removal_preserves_job_and_hidden_intake_completion(
         await uow.commit()
     draft = await reload(sessions, draft)
     async with factory() as uow:
-        await uow.media_jobs.enqueue(
+        await enqueue_upload(
+            uow,
             MediaUploadMetadata(source, draft.snapshot.id, MediaKind.IMAGE, "image/png", 10, "a" * 64, "raw/image"),
             MediaLimits(),
         )
@@ -248,7 +250,8 @@ async def test_media_writers_without_intake_still_advance_the_draft_revision(
     factory = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
     source = uuid4()
     async with factory() as uow:
-        await uow.media_jobs.enqueue(
+        await enqueue_upload(
+            uow,
             MediaUploadMetadata(source, draft.snapshot.id, MediaKind.IMAGE, "image/png", 10, "a" * 64, "raw/direct"),
             MediaLimits(),
         )

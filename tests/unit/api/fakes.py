@@ -528,7 +528,7 @@ class MockMediaJobs(MediaProcessingJobService):
 
     @override
     async def submit_staged(
-        self, submission: StagedMediaUploadSubmission, *, authorization: MediaDraftUploadAuthorization | None = None
+        self, submission: StagedMediaUploadSubmission, *, authorization: MediaDraftUploadAuthorization
     ) -> UUID:
         return submission.upload_id or uuid.uuid4()
 

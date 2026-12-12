@@ -82,7 +82,7 @@ from squid.core.voting.application.services import VoteService
 from squid.core.voting.domain import BuildEditVoteTarget, VoteChoice, VoteKind, Voter, VoteSessionResult
 from squid.core.voting.models import VoteSession
 from squid.worker.events import ApplyBuildVoteOutcomeHandler
-from tests.integration.media.test_jobs_repository import completed_artifacts, upload
+from tests.integration.media.test_jobs_repository import completed_artifacts, enqueue_upload, upload
 from tests.support.build_edits import build_edit_session
 from tests.support.database import TEST_WORKER, acting_as
 from tests.support.submission_form import Forms
@@ -474,10 +474,8 @@ async def test_preparation_does_not_lock_the_build_and_rechecks_after_another_co
     service, executor, actor, build = await setup(sessions)
     prepare = BuildService.prepare_edit
 
-    async def pause(
-        self: BuildService, build: Build, state: BuildState, *, actor: Actor, suggestion: bool = False
-    ) -> Build:
-        result = await prepare(self, build, state, actor=actor, suggestion=suggestion)
+    async def pause(self: BuildService, build: Build, state: BuildState, *, suggestion: bool = False) -> Build:
+        result = await prepare(self, build, state, suggestion=suggestion)
         entered.set()
         await resume.wait()
         return result
@@ -1138,7 +1136,7 @@ async def test_file_only_edit_publishes_and_removes_reviewed_attachments(
     uploaded = upload(draft_id=draft.snapshot.id)
     if with_media:
         async with factory() as uow:
-            await uow.media_jobs.enqueue(uploaded, MediaLimits())
+            await enqueue_upload(uow, uploaded, MediaLimits())
             await uow.commit()
         async with factory() as uow:
             (claim,) = await uow.media_jobs.claim(limit=1)

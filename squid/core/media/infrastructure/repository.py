@@ -222,16 +222,16 @@ class PostgresMediaJobRepository(MediaJobRepository):
         upload: MediaUploadMetadata,
         limits: MediaLimits,
         *,
-        authorization: MediaDraftUploadAuthorization | None = None,
+        authorization: MediaDraftUploadAuthorization,
     ) -> MediaEnqueueOutcome:
         """Reserve aggregate draft capacity, or accept an identical retry."""
         session = self._active_session()
         await lock_uuid(session, upload.id, namespace=AdvisoryLockNamespace.MEDIA_UPLOAD_REGISTRATION)
-        draft_status = await self._lock_mutable_submission_draft(
-            upload.draft_id,
-            authorization=authorization,
-            require_editable=False,
-        )
+        draft_status, current = await self._lock_submission_draft(upload.draft_id, require_editable=False)
+        if current.owner_account_id != authorization.owner_account_id:
+            raise MediaDraftNotFoundError(upload.draft_id)
+        if current.draft_revision != authorization.draft_revision:
+            raise MediaDraftRevisionConflictError(expected=authorization.draft_revision, current=current.draft_revision)
         existing = await session.get(MediaUploadRecord, upload.id)
         if existing is not None:
             existing_job = await session.get(MediaProcessingJobRecord, upload.id)
@@ -359,7 +359,7 @@ class PostgresMediaJobRepository(MediaJobRepository):
         discard the job and clear its claim so cleanup can remove its objects.
         """
         session = self._active_session()
-        await self._lock_mutable_submission_draft(draft_id)
+        await self._lock_submission_draft(draft_id)
         row = (
             await session.execute(
                 select(MediaProcessingJobRecord, MediaUploadRecord)
@@ -403,14 +403,11 @@ class PostgresMediaJobRepository(MediaJobRepository):
     async def attach(self, source_id: UUID, target_id: UUID, upload_id: UUID, limits: MediaLimits) -> bool:
         """Share one processing job, preserving per-draft capacity and discard authority."""
         session = self._active_session()
+        owners: set[int] = set()
         for draft_id in sorted({source_id, target_id}):
-            await self._lock_mutable_submission_draft(draft_id, require_editable=draft_id == target_id)
-        owners = tuple(
-            await session.scalars(
-                select(SubmissionDraft.owner_account_id).where(SubmissionDraft.id.in_((source_id, target_id)))
-            )
-        )
-        if len(set(owners)) != 1:
+            _, draft = await self._lock_submission_draft(draft_id, require_editable=draft_id == target_id)
+            owners.add(draft.owner_account_id)
+        if len(owners) != 1:
             raise MediaDraftNotFoundError(target_id)
         upload = await session.scalar(
             select(MediaUploadRecord)
@@ -785,13 +782,12 @@ class PostgresMediaJobRepository(MediaJobRepository):
             )
         )
 
-    async def _lock_mutable_submission_draft(
+    async def _lock_submission_draft(
         self,
         draft_id: UUID,
         *,
-        authorization: MediaDraftUploadAuthorization | None = None,
         require_editable: bool = True,
-    ) -> DraftStatus:
+    ) -> tuple[DraftStatus, MediaDraftUploadAuthorization]:
         session = self._active_session()
         await lock_uuid(session, draft_id, namespace=AdvisoryLockNamespace.SUBMISSION_DRAFT_LIFECYCLE)
         row = (
@@ -805,14 +801,9 @@ class PostgresMediaJobRepository(MediaJobRepository):
             # Once the draft row is gone there is no owner against which a public mutation can be authorized.
             raise MediaDraftNotFoundError(draft_id)
         status, owner_account_id, revision = row
-        if authorization is not None:
-            if owner_account_id != authorization.owner_account_id:
-                raise MediaDraftNotFoundError(draft_id)
-            if revision != authorization.draft_revision:
-                raise MediaDraftRevisionConflictError(expected=authorization.draft_revision, current=revision)
         if require_editable and DraftStatus(status) not in {DraftStatus.EDITING, DraftStatus.NEEDS_ATTENTION}:
             raise MediaDraftStateConflictError(status)
-        return DraftStatus(status)
+        return DraftStatus(status), MediaDraftUploadAuthorization(owner_account_id, revision)
 
     async def _active_totals(self, draft_id: UUID) -> MediaBatchTotals:
         session = self._active_session()

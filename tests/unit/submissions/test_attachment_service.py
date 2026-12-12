@@ -89,12 +89,12 @@ class FakeJobs:
 
     def __init__(self) -> None:
         self.snapshots = {UPLOAD_ID: _snapshot()}
-        self.submissions: list[tuple[StagedMediaUploadSubmission, MediaDraftUploadAuthorization | None]] = []
+        self.submissions: list[tuple[StagedMediaUploadSubmission, MediaDraftUploadAuthorization]] = []
         self.discarded: list[tuple[UUID, UUID]] = []
         self.submit_error: Exception | None = None
 
     async def submit_staged(
-        self, submission: StagedMediaUploadSubmission, *, authorization: MediaDraftUploadAuthorization | None = None
+        self, submission: StagedMediaUploadSubmission, *, authorization: MediaDraftUploadAuthorization
     ) -> UUID:
         self.submissions.append((submission, authorization))
         if self.submit_error is not None:
