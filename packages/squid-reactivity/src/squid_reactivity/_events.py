@@ -14,7 +14,7 @@ from contextlib import contextmanager
 from contextvars import Context, ContextVar
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Protocol, override
+from typing import Protocol
 
 from squid_reactivity._snapshots import (
     DEFAULT_REDACTION,
@@ -40,7 +40,7 @@ class EventSink(Protocol):
     def accept(self, event: CausalEventSnapshot, /) -> None: ...
 
 
-class EventLedger(EventSink):
+class EventLedger[EventT = CausalEventSnapshot]:
     """Keep the most recent diagnostic events, up to the configured limit.
 
     Pass this ledger to observe_events to collect events within an execution scope.
@@ -50,18 +50,17 @@ class EventLedger(EventSink):
         if limit < 1:
             message = "an event ledger needs room for at least one event"
             raise ValueError(message)
-        self._events: deque[CausalEventSnapshot] = deque(maxlen=limit)
+        self._events: deque[EventT] = deque(maxlen=limit)
 
     @property
-    def events(self) -> tuple[CausalEventSnapshot, ...]:
+    def events(self) -> tuple[EventT, ...]:
         return tuple(self._events)
 
     @property
     def results(self) -> tuple[TransactionResultSnapshot, ...]:
         return tuple(event for event in self._events if isinstance(event, TransactionResultSnapshot))
 
-    @override
-    def accept(self, result: CausalEventSnapshot) -> None:
+    def accept(self, result: EventT) -> None:
         self._events.append(result)
 
 

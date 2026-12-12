@@ -1,11 +1,13 @@
 """Inspect a model's current state and follow reactive work over time."""
 
-from collections.abc import Mapping
+from collections.abc import Generator, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass
 from types import MappingProxyType
+from typing import Literal
 
 from squid_reactivity._access import ReactiveStateOwner
-from squid_reactivity._computed import _Computed
+from squid_reactivity._computed import _Computed, _ComputedNode
 from squid_reactivity._events import (
     EventLedger,
     EventSink,
@@ -27,7 +29,8 @@ from squid_reactivity._snapshots import (
     TransactionResultSnapshot,
     Validation,
 )
-from squid_reactivity._trace import Computation, Invalidation, ListenerDecision, Trace, trace
+from squid_reactivity._tracking import _RECORDING, Dependencies, _ReactiveSource, _RecordingScope
+from squid_reactivity.subscriptions import _QueuedConsumer
 
 __all__ = [
     "DEFAULT_REDACTION",
@@ -36,6 +39,7 @@ __all__ = [
     "Computation",
     "ComputedReport",
     "ContinuationFailureSnapshot",
+    "DiagnosticEvent",
     "EventLedger",
     "EventSink",
     "Invalidation",
@@ -43,9 +47,9 @@ __all__ = [
     "ModelSnapshot",
     "OperationEventSnapshot",
     "PreconditionSnapshot",
+    "Recording",
     "RedactionPolicy",
     "ResourceEventSnapshot",
-    "Trace",
     "TransactionResultSnapshot",
     "Validation",
     "copy_event_observers",
@@ -54,7 +58,7 @@ __all__ = [
     "has_event_observers",
     "inspect_model",
     "observe_events",
-    "trace",
+    "record",
 ]
 
 
@@ -123,3 +127,75 @@ def inspect_model(owner: ReactiveStateOwner) -> ModelSnapshot:
         cache = node.current_cache()
         computed[name] = ComputedReport(id(node), cache.settled, cache.version, tuple(map(id, cache.inputs.sources)))
     return ModelSnapshot(MappingProxyType(cells), MappingProxyType(computed))
+
+
+type _Outcome = Literal["hit", "changed", "equal", "failed", "pending"]
+
+
+@dataclass(frozen=True, slots=True)
+class Invalidation:
+    """The first changed input found while validating a cached result."""
+
+    identity: int
+    name: str
+    source_id: int
+    source_name: str
+    expected_version: int
+    actual_version: int
+
+
+@dataclass(frozen=True, slots=True)
+class Computation:
+    """One synchronous computed access, with body time when evaluated."""
+
+    identity: int
+    name: str
+    outcome: _Outcome
+    duration_ns: int | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class ListenerDecision:
+    """Whether a queued listener should run after validating its last observation."""
+
+    identity: int
+    name: str
+    observation_id: int | None
+    run: bool
+
+
+type DiagnosticEvent = CausalEventSnapshot | Invalidation | Computation | ListenerDecision
+
+
+class Recording(EventLedger[DiagnosticEvent]):
+    """One bounded timeline of transactions, asynchronous work and local dependency decisions."""
+
+    def _invalidate(self, target: object, name: str, source: _ReactiveSource, expected: int, actual: int) -> None:
+        address = source.address
+        label = address._trace_label if address is not None else getattr(source, "_label", type(source).__name__)
+        self.accept(Invalidation(id(target), name, id(source), label, expected, actual))
+
+    def _computation(self, node: _ComputedNode, outcome: _Outcome, duration_ns: int | None = None) -> None:
+        self.accept(Computation(id(node), node._label, outcome, duration_ns))
+
+    def _listener(self, listener: _QueuedConsumer, previous: Dependencies | None, *, run: bool) -> None:
+        observation = id(previous) if previous is not None else None
+        self.accept(ListenerDecision(id(listener), listener.describe(), observation, run))
+
+
+@contextmanager
+def record(
+    *, limit: int = 100, redaction: RedactionPolicy = DEFAULT_REDACTION, include_validation: bool = True
+) -> Generator[Recording]:
+    """Record reactive work and dependency decisions in delivery order.
+
+    Nested recordings each observe transaction and asynchronous events. Only the
+    innermost traces individual computations and listener decisions.
+    """
+    recording = Recording(limit)
+    scope = _RecordingScope(recording)
+    with observe_events(recording, redaction=redaction, include_validation=include_validation), _RECORDING.set(scope):
+        try:
+            yield recording
+        finally:
+            scope.current = None

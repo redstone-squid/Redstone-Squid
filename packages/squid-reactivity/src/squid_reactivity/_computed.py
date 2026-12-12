@@ -9,8 +9,7 @@ from typing import Any, overload, override
 from squid_reactivity._access import _CURRENT_TRANSACTION, _READ_CONSISTENCY, ReactiveStateOwner, _active
 from squid_reactivity._errors import AtomicResourcePending
 from squid_reactivity._runtime import _runtime
-from squid_reactivity._trace import _recording
-from squid_reactivity._tracking import FRAME, Dependencies, _equal, _ReactiveSource, read_only
+from squid_reactivity._tracking import FRAME, Dependencies, _equal, _ReactiveSource, _recording, read_only
 from squid_reactivity.resources import Failed, _AtomicResourceDescriptor
 
 

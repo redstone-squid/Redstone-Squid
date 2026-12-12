@@ -11,10 +11,24 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, NamedTuple, Protocol
 
 from squid_reactivity._errors import ReactiveCycleError
-from squid_reactivity._trace import _recording
 
 if TYPE_CHECKING:
+    from squid_reactivity.diagnostics import Recording
     from squid_reactivity.topics import DependencyAddress
+
+
+@dataclass(slots=True)
+class _RecordingScope:
+    # Clear this shared reference on exit, including in contexts copied by child tasks.
+    current: Recording | None
+
+
+_RECORDING: ContextVar[_RecordingScope | None] = ContextVar("squid_reactivity_recording", default=None)
+
+
+def _recording() -> Recording | None:
+    scope = _RECORDING.get()
+    return None if scope is None else scope.current
 
 
 class AsyncBinding[StatusT](Protocol):
