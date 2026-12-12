@@ -234,6 +234,9 @@ def preview_record(
 def preview_metrics(result: ComputedRecordResult, build_id: int) -> dict[str, tuple[int | str, str]]:
     candidate = next(c for c in result.category.candidates if c.build_id == build_id)
     snapshot = metric_snapshot(result, candidate, include_competitor=True)
+    # Completion breaks ties even for titles whose published measurement is size or speed.
+    if candidate.completion_at is not None:
+        snapshot["completion_at"] = candidate.completion_at.isoformat()
     return {
         name: (value, unit.value)
         for name, value, unit in snapshot_values(result.category.identity.kind.value, snapshot)

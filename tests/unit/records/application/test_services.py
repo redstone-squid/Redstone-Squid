@@ -420,6 +420,10 @@ async def test_preview_uses_publication_precedence(volume: int, day: int | None,
     assert row.current_holders[0].build_id == 1
     if day is None:
         assert any(gap.fields == ("completion",) for gap in row.missing)
+    elif outcome == "ties_later":
+        date = next(delta for delta in row.current_holders[0].deltas if delta.metric == "completion_at")
+        assert date.unit == "seconds"
+        assert date.difference == 86400
 
 
 async def test_build_standings_follow_the_holder_for_each_release() -> None:
