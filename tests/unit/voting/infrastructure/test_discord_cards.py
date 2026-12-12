@@ -63,6 +63,7 @@ class StubVoteCardHTTPClient:
     def __init__(self, message: Any, users: dict[str, list[dict[str, Any]]]) -> None:
         self.message = message
         self.users = users
+        self.page_error: HTTPException | None = None
         self.pages: list[tuple[str, int | None]] = []
         self.removed: list[tuple[str, int]] = []
         self.added: list[str] = []
@@ -76,6 +77,8 @@ class StubVoteCardHTTPClient:
         self, channel_id: int, message_id: int, emoji: str, limit: int, after: int | None = None, type: Any = None
     ) -> Any:
         self.pages.append((emoji, after))
+        if self.page_error is not None and after is not None:
+            raise self.page_error
         users = self.users[emoji]
         start = 0 if after is None else next(i for i, user in enumerate(users) if int(user["id"]) == after) + 1
         return users[start : start + limit]
@@ -121,3 +124,14 @@ async def test_an_unreadable_vote_card_reads_as_none(kind: type[HTTPException], 
     cards = cards_for(StubVoteCardHTTPClient(discord_error(kind, status), {}))
 
     assert await cards.read(VoteMessage(100, 200, 10), ("1️⃣",)) is None
+
+
+@pytest.mark.parametrize(("kind", "status"), [(Forbidden, 403), (NotFound, 404)])
+async def test_losing_access_between_pages_discards_partial_votes(kind: type[HTTPException], status: int) -> None:
+    card = VoteMessage(100, 200, 10)
+    message = message_payload(card, [{"emoji": {"id": None, "name": "1️⃣"}, "me": False, "count": 101}])
+    http = StubVoteCardHTTPClient(message, {"1️⃣": [user_payload(i) for i in range(1, 102)]})
+    http.page_error = discord_error(kind, status)
+
+    assert await cards_for(http).read(card, ("1️⃣",)) is None
+    assert http.pages == [("1️⃣", None), ("1️⃣", 100)]

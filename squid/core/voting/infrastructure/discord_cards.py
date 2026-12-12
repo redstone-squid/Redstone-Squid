@@ -28,14 +28,14 @@ class DiscordVoteCards:
     async def read(self, card: VoteMessage, emojis: Sequence[str]) -> CardReactions | None:
         try:
             message = await self._message(card).fetch()
+            reactions = {str(reaction.emoji): reaction for reaction in message.reactions}
+            voters: dict[str, list[int]] = {}
+            for emoji in emojis:
+                reaction = reactions.get(emoji)
+                if reaction is not None:
+                    voters[emoji] = [user.id async for user in reaction.users(limit=None) if not user.bot]
         except discord.NotFound, discord.Forbidden:
             return None
-        reactions = {str(reaction.emoji): reaction for reaction in message.reactions}
-        voters: dict[str, list[int]] = {}
-        for emoji in emojis:
-            reaction = reactions.get(emoji)
-            if reaction is not None:
-                voters[emoji] = [user.id async for user in reaction.users(limit=None) if not user.bot]
         own = frozenset(emoji for emoji in emojis if (reaction := reactions.get(emoji)) is not None and reaction.me)
         return CardReactions(voters, own)
 
