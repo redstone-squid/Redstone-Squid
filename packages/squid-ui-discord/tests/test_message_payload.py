@@ -274,11 +274,23 @@ class TestDestinations:
         ctx = _Replyable()
         embed = discord.Embed(title="hi")
 
-        await delivery.reply_to(ctx)(MessagePayload.classic(content="body", embeds=(embed,)))
+        view = a_classic_view()
+        await delivery.reply_to(ctx)(MessagePayload.classic(content="body", embeds=(embed,), view=view))
 
         assert ctx.sent["content"] == "body"
         assert ctx.sent["embeds"] == [embed]
-        assert ctx.sent["view"] is None
+        assert ctx.sent["view"] is view
+
+    async def test_classic_interaction_sends_omit_absent_views(self) -> None:
+        interaction = interaction_harness()
+        send = delivery.respond_to(interaction)
+        payload = MessagePayload.classic(content="body")
+
+        await send(payload)
+        await send(payload)
+
+        assert "view" not in interaction.response.send_message.await_args.kwargs
+        assert "view" not in interaction.followup.send.await_args.kwargs
 
     async def test_host_files_come_before_the_presentations_own(self) -> None:
         ctx = _Replyable()

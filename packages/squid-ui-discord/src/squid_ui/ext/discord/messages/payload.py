@@ -132,7 +132,11 @@ class MessagePayload:
             # Content and embeds are not merely empty here, they are forbidden: naming them
             # at all beside the V2 flag is a payload Discord is entitled to reject.
             return {"view": self.view}
-        return {"content": self.content, "embeds": list(self.embeds), "view": self.view}
+        # Interaction and webhook sends expect a view object whenever the key is present.
+        fields: dict[str, Any] = {"content": self.content, "embeds": list(self.embeds)}
+        if self.view is not None:
+            fields["view"] = self.view
+        return fields
 
     def _edit_fields(self, previous: MessageMode) -> dict[str, Any]:
         """The discord.py edit kwargs that move a message in `previous` mode to this one.
