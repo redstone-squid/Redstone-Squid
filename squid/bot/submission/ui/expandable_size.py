@@ -643,7 +643,7 @@ def _largest(raw: str | None) -> tuple[Literal["unknown", "finite", "unbounded"]
         return "unknown", None
     if text in _NO_LIMIT:
         return "unbounded", None
-    if text.isdigit():
+    if text.isdecimal():
         return "finite", int(text)
     message = Text.resolve(tr(t"expansion-largest-invalid = Write a number of blocks, no limit, or leave it blank."))
     raise ValueError(message)
@@ -703,7 +703,7 @@ def _build_axis(value: object) -> int | str | None:
     text = _blank(value)
     if text is None:
         return None
-    return int(text) if text.isdigit() and int(text) > 0 else text
+    return int(text) if text.isdecimal() and int(text) > 0 else text
 
 
 def _first_error(error: ValidationError | ValueError) -> str:

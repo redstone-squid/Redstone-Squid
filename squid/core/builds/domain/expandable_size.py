@@ -9,7 +9,7 @@ import re
 from dataclasses import dataclass
 from typing import Literal, Self
 
-from pydantic import Field, model_validator
+from pydantic import Field, ValidationError, model_validator
 from pydantic_core import PydanticCustomError
 
 from squid.core.builds.domain.expansion import DoorParameterization, ExpansionBranch, ExpansionFact, ExpansionParameter
@@ -150,18 +150,27 @@ def read_axis(expansion: DoorParameterization | None, axis: OpeningAxis) -> Axis
     if formula is None:
         return FixedAxis(None)
     text = formula.strip()
-    if text.isdigit() and int(text) > 0:
-        return FixedAxis(int(text))
+    if text.isdecimal():
+        try:
+            value = int(text)
+        except ValueError:
+            return FormulaAxis(formula)
+        if value > 0:
+            return FixedAxis(value)
     parameter = next((item for item in expansion.parameters if item.name == text), None)
     if parameter is None or not _even_steps(parameter) or parameter.minimum == 0:
         return FormulaAxis(formula)
-    return AdjustableAxis(
-        parameter=parameter.name,
-        minimum=parameter.minimum,
-        maximum_kind=parameter.maximum_kind,
-        maximum=parameter.maximum,
-        step=parameter.repeating_steps[0] if parameter.repeating_steps else None,
-    )
+    try:
+        return AdjustableAxis(
+            parameter=parameter.name,
+            minimum=parameter.minimum,
+            maximum_kind=parameter.maximum_kind,
+            maximum=parameter.maximum,
+            step=parameter.repeating_steps[0] if parameter.repeating_steps else None,
+        )
+    except ValidationError:
+        # Source facts allow parameter names and bounds the simple editor cannot represent.
+        return FormulaAxis(formula)
 
 
 def with_axis(
@@ -204,13 +213,15 @@ def with_axis(
         formula: str | None = name
     else:
         formula = str(size.size) if size.size is not None else None
+    previously_used = {name for branch in branches for name in _names(branch)}
     branches = tuple(branch.model_copy(update={f"opening_{axis}": formula}) for branch in branches)
     if isinstance(size, AdjustableAxis):
         for other, value in zip(OPENING_AXES, measured, strict=True):
             if other != axis and value is not None and read_axis(current, other) == FixedAxis(None):
                 branches = tuple(branch.model_copy(update={f"opening_{other}": str(value)}) for branch in branches)
     used = {name for branch in branches for name in _names(branch)}
-    parameters = [item for item in parameters if item.name in used or item.name == formula]
+    removed = previously_used - used
+    parameters = [item for item in parameters if item.name not in removed]
     edited = DoorParameterization.model_validate(
         current.model_copy(update={"parameters": tuple(parameters), "branches": branches}).model_dump()
     )
@@ -238,6 +249,7 @@ def _names(branch: ExpansionBranch) -> set[str]:
         branch.opening_height,
         branch.opening_depth,
         branch.domain,
+        branch.claimed_record_domain,
         branch.volume,
         *(timing.expression for timing in branch.timings),
     ]
@@ -253,5 +265,6 @@ def _states_nothing(expansion: DoorParameterization) -> bool:
         not expansion.parameters
         and not expansion.evidence
         and expansion.raw_description is None
+        and all(isinstance(read_axis(expansion, axis), FixedAxis) for axis in OPENING_AXES)
         and all(branch.model_copy(update=sizes) == ExpansionBranch() for branch in expansion.branches)
     )

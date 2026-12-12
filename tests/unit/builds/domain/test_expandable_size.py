@@ -142,3 +142,39 @@ def test_review_reports_formulas_squid_cannot_calculate_but_not_absent_optional_
     review = NormalizedExpansion.from_source(expansion).review((3, 3, None))
 
     assert [(issue.path, issue.code) for issue in review.diagnostics] == [("branches[0].domain", "unsupported")]
+
+
+@pytest.mark.parametrize(
+    "parameter",
+    [
+        ExpansionParameter(name="\N{GREEK SMALL LETTER ALPHA}"),
+        ExpansionParameter(name="n", maximum_kind="finite", maximum=0),
+        ExpansionParameter(name="n", minimum=1, maximum_kind="finite", maximum=4, repeating_steps=(2,)),
+    ],
+)
+def test_source_ranges_outside_the_simple_editor_remain_formulas(parameter: ExpansionParameter) -> None:
+    source = DoorParameterization(parameters=(parameter,), branches=(ExpansionBranch(opening_width=parameter.name),))
+
+    assert read_axis(source, "width") == FormulaAxis(parameter.name)
+
+
+@pytest.mark.parametrize("formula", ["²", "9" * 5000, "2n+1"])
+def test_editing_an_axis_keeps_unresolved_formulas_on_other_axes(formula: str) -> None:
+    source = DoorParameterization(branches=(ExpansionBranch(opening_height=formula),))
+
+    edited = with_axis(source, "width", FixedAxis(3))
+
+    assert edited is not None
+    assert read_axis(edited, "height") == FormulaAxis(formula)
+
+
+def test_fixing_an_axis_keeps_parameters_awaiting_formulas_and_record_claims() -> None:
+    source = DoorParameterization(
+        parameters=(ExpansionParameter(name="n"), ExpansionParameter(name="m")),
+        branches=(ExpansionBranch(opening_width="n", claimed_record_domain="n > 5"),),
+    )
+
+    edited = with_axis(source, "width", FixedAxis(4))
+
+    assert edited is not None
+    assert edited.parameters == source.parameters
