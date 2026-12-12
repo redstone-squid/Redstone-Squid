@@ -12,7 +12,6 @@ from squid_reactivity._access import (
     _CURRENT_TRANSACTION,
     _active,
     _checkpoint,
-    _current_task,
     _current_transaction,
 )
 from squid_reactivity._errors import (
@@ -231,7 +230,7 @@ def apply_conditional_patches(patches: Sequence[ConditionalCellPatch]) -> None:
 @contextmanager
 def _run_transaction(context: TransactionContext, *, readonly: bool = False) -> Generator[Transaction]:
     """Install the transaction scope and hand its success or failure to the engine."""
-    current = _TransactionEngine(Transaction(context, readonly=readonly), owner_task=_current_task())
+    current = _TransactionEngine(Transaction(context, readonly=readonly))
     with causal_scope(context.causal_ref(), context.root_transaction_id):
         try:
             with _CURRENT_TRANSACTION.set(current):

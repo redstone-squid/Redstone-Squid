@@ -13,7 +13,6 @@ from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
-from enum import Enum, auto
 from threading import Thread, current_thread
 from typing import TYPE_CHECKING, Any, override
 
@@ -90,15 +89,6 @@ class _Staged[ValueT]:
     reversible: bool
 
 
-class _Phase(Enum):
-    """Publication is terminal even if participant apply or later notifications fail."""
-
-    STAGING = auto()
-    PREPARING = auto()
-    COMMITTED = auto()
-    ABORTED = auto()
-
-
 @dataclass(slots=True)
 class _TransactionEngine:
     """Own an overlay until it is discarded or its patch plan is published.
@@ -109,9 +99,9 @@ class _TransactionEngine:
     """
 
     handle: Transaction
-    phase: _Phase = _Phase.STAGING
+    closed: bool = False
     owner_thread: Thread = field(default_factory=current_thread)
-    owner_task: object | None = None
+    owner_task: object | None = field(default_factory=_current_task)
     """The task that opened this transaction, or `None` outside a running loop."""
     computed_caches: dict[tuple[_ComputedNode, _ReadConsistency], _ComputedCache] = field(default_factory=dict)
     """Computed results for this overlay, released when it closes."""
@@ -136,8 +126,6 @@ class _TransactionEngine:
     participants: _Participants = field(default_factory=_Participants)
     write_block: str | None = None
     """Why state may not be written right now, while the transaction itself stays open."""
-    cleanup_errors: list[ExceptionReport] = field(default_factory=list)
-    commit_record: TransactionCommit | None = None
     validation_snapshot: TransactionValidationSnapshot | None = None
 
     @property
@@ -147,11 +135,6 @@ class _TransactionEngine:
     @property
     def readonly(self) -> bool:
         return self.handle.readonly
-
-    @property
-    def closed(self) -> bool:
-        """Terminal transactions no longer expose their overlay, including during notifications."""
-        return self.phase in (_Phase.COMMITTED, _Phase.ABORTED)
 
     def writable(self) -> bool:
         """Whether this transaction is open and the caller owns it.
@@ -279,27 +262,33 @@ class _TransactionEngine:
         """Publish staged work and deliver its outcome, preserving the commit on later failure."""
         try:
             _checkpoint("transaction.close_staging")
-            commit = self.commit()
+            commit = self.prepare()
+            _checkpoint("commit.before_publication")
+            self.publish(commit.patches)
         except BaseException as error:
-            if self.phase is _Phase.COMMITTED:
-                # Publication is the commit point. An apply failure is an adapter integrity
-                # defect, not a user rollback; retain the commit truth and fail loudly.
-                assert self.commit_record is not None
-                integrity_commit = replace(
-                    self.commit_record,
-                    tags=frozenset({RollbackReason.FRAMEWORK_INTEGRITY_FAILURE.value}),
-                )
-                self.handle._result = integrity_commit
-                self._deliver_result(integrity_commit)
-                message = f"an infallible transaction adapter failed after the commit point: {error}"
-                raise FrameworkIntegrityError(message) from error
             self.rollback(error, during_commit=True)
             raise
+
+        # Cells are published. A failed participant can damage the commit, but
+        # rolling back here would misrepresent changes that are already visible.
+        self.closed = True
+        try:
+            self.computed_caches.clear()
+            if commit.patches:
+                _runtime.bump_epoch()
+            _checkpoint("commit.after_cell_publication")
+            self.participants.apply()
+        except BaseException as error:
+            damaged = replace(commit, tags=frozenset({RollbackReason.FRAMEWORK_INTEGRITY_FAILURE.value}))
+            self._deliver_result(damaged)
+            message = f"an infallible transaction adapter failed after the commit point: {error}"
+            raise FrameworkIntegrityError(message) from error
         try:
             _checkpoint("commit.before_notifications")
-            self.finalize_commit()
+            self.finalize_commit(commit)
         finally:
-            self._emit_commit(commit)
+            self._deliver_result(commit)
+            self._run_hooks(commit)
 
     def check_preconditions(self) -> None:
         """Check required versions before publishing writes or participant changes.
@@ -380,9 +369,8 @@ class _TransactionEngine:
             )
         )
 
-    def commit(self) -> TransactionCommit:
-        """Prepare everything, publish synchronously, and return the immutable commit."""
-        self.phase = _Phase.PREPARING
+    def prepare(self) -> TransactionCommit:
+        """Validate the overlay and freeze the changes to publish."""
         self.check_preconditions()
         if self.participants:
             with self.preparing():
@@ -390,7 +378,7 @@ class _TransactionEngine:
         else:
             changes = ()
         committed_at = datetime.now(UTC)
-        commit = TransactionCommit(
+        return TransactionCommit(
             self.context,
             _next_commit_sequence(),
             committed_at,
@@ -398,26 +386,15 @@ class _TransactionEngine:
             self.patches(),
             changes,
         )
-        self.commit_record = commit
-        _checkpoint("commit.before_publication")
-        self.publish(commit.patches)
-        _checkpoint("commit.after_cell_publication")
-        self.participants.apply()
-        return commit
 
     def publish(self, patches: CellPatchSet) -> None:
         """Install exactly the values and versions recorded in the publication plan."""
         for entry, patch in zip(self.writes.values(), patches, strict=True):
             entry.cell.value = patch.after.raw()
             entry.cell.version = patch.after_version
-        self.phase = _Phase.COMMITTED
-        self.computed_caches.clear()
-        if patches:
-            _runtime.bump_epoch()
 
-    def finalize_commit(self) -> None:
+    def finalize_commit(self, commit: TransactionCommit) -> None:
         """Notify reactive consumers after publication, isolating continuation failures."""
-        assert self.commit_record is not None
         if not self.changed and not self.participants:
             return
         _checkpoint("continuation.before_notification")
@@ -427,14 +404,14 @@ class _TransactionEngine:
             except Exception as error:
                 _log.exception("a reactive owner failed to process its committed state")
                 emit_continuation_failure(
-                    self.commit_record,
+                    commit,
                     "notification",
                     f"{type(owner).__qualname__}._state_changed",
                     error,
                 )
-        self.participants.finalize(self.commit_record)
+        self.participants.finalize(commit)
 
-    def rollback(self, error: BaseException, *, during_commit: bool = False) -> TransactionRollback:
+    def rollback(self, error: BaseException, *, during_commit: bool = False) -> None:
         """Discard staged work, record the failure, and deliver rollback callbacks."""
         cleanup_errors = self.abort(error)
         rolled_back_at = datetime.now(UTC)
@@ -448,35 +425,25 @@ class _TransactionEngine:
             ChangeReport(len(self.writes), len(self.participants)),
             cleanup_errors,
         )
-        self.handle._result = rollback
         self._deliver_result(rollback)
         self._run_hooks(rollback)
-        return rollback
 
     def abort(self, cause: BaseException) -> tuple[ExceptionReport, ...]:
         """Discard the overlay and abort each participant once, before publication only."""
-        assert self.phase is not _Phase.COMMITTED
-        if self.phase is _Phase.ABORTED:
-            return tuple(self.cleanup_errors)
-        self.phase = _Phase.ABORTED
+        assert not self.closed
+        self.closed = True
         self.computed_caches.clear()
         _checkpoint("rollback.before_abort")
-        self.cleanup_errors.extend(self.participants.abort(cause))
-        for owner, _ in reversed(tuple(self.changed.values())):
+        errors = self.participants.abort(cause)
+        for owner, _ in reversed(self.changed.values()):
             try:
                 owner._state_rolled_back()
             except Exception as error:
-                report = ExceptionReport.capture(error)
-                self.cleanup_errors.append(report)
+                errors.append(ExceptionReport.capture(error))
                 _log.exception("a reactive owner failed to process its rolled-back state")
         if self.writes:
             _runtime.bump_epoch()
-        return tuple(self.cleanup_errors)
-
-    def _emit_commit(self, commit: TransactionCommit) -> None:
-        self.handle._result = commit
-        self._deliver_result(commit)
-        self._run_hooks(commit)
+        return tuple(errors)
 
     def _run_hooks(self, result: TransactionResult) -> None:
         # Hooks for this outcome run before those for either outcome, each in registration order.
@@ -504,6 +471,7 @@ class _TransactionEngine:
                     )
 
     def _deliver_result(self, result: TransactionResult) -> None:
+        self.handle._result = result
         emit_causal_event(result)
         # Sinks may run application code, so validation diagnostics are delivered
         # only once the outcome is fixed, never between validation and publication.
