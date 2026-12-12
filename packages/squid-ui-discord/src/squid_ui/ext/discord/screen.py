@@ -223,7 +223,7 @@ class Screen[ResultT = None, OwnerT = Any, ClientT: discord.Client = discord.Cli
 
     async def _screen_opening_failed(self) -> None:
         state = self._screen_flow
-        if state.done.done:
+        if state.root is not None or state.done.done:
             return
         scope = state.scope
         host = None if scope is None else scope.runtime.execution_host
@@ -388,19 +388,9 @@ class Screen[ResultT = None, OwnerT = Any, ClientT: discord.Client = discord.Cli
 
         if request._transaction is not None:
             request._transaction.after_rollback(lambda *_args: host.start_cleanup(rollback_child))
-        try:
-            result = await request._respond_in_scope(scope, child, **overrides)
-        except BaseException as error:
-            try:
-                with anyio.CancelScope(shield=True):
-                    await child._screen_opening_failed()
-            except BaseException as cleanup_error:
-                message = "child opening and cleanup failed"
-                raise BaseExceptionGroup(message, [error, cleanup_error]) from None
-            raise
+        result = await request._respond_in_scope(scope, child, **overrides)
         if isinstance(result, Presented):
             return cast(Presented[Screen[ChildResultT, OwnerT, ClientT]], result)
-        await child._screen_opening_failed()
         assert isinstance(result, Rejected | Abandoned)
         return result
 

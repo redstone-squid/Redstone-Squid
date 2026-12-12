@@ -7,16 +7,16 @@ not leave interactive panels calling back into it.
 """
 
 from collections.abc import Hashable, Sequence
-from typing import TYPE_CHECKING, Any, Unpack
+from types import TracebackType
+from typing import TYPE_CHECKING, Any, Self, Unpack
 
 import anyio
 
 import discord
-from squid_reactivity.transactions import Transaction
 from squid_ui import paragraph
 from squid_ui.content.text import Localization
 from squid_ui.ext.discord._shutdown import cleanup_outside_action
-from squid_ui.ext.discord.contracts import Audience, FacadeContent, RequestSource, SendDestination
+from squid_ui.ext.discord.contracts import Audience, FacadeContent, SendDestination
 from squid_ui.ext.discord.delivery import MessageDestination, edit_to, no_mentions, send_to
 from squid_ui.ext.discord.lifetime import CloseReason, Lifetime
 from squid_ui.ext.discord.messages.contracts import MessageRootBehaviorOptions, PauseUpdates, RenewEphemeral
@@ -149,14 +149,14 @@ class Scope[OwnerT = Any, ClientT: discord.Client = discord.Client]:
             message = "out-of-band send requires a concrete destination and public audience policy"
             raise TypeError(message)
         localization = self._runtime.defaults.localization if locale is None else Localization(locale=locale)
-        return await self._present(
-            content,
-            destination=send_to(destination, files=files, allowed_mentions=policy.allowed_mentions or no_mentions()),
-            policy=policy,
-            localization=localization,
-            source=None,
-            actor_id=None,
-        )
+        async with _Opening(self, content) as opening:
+            return await opening.deliver(
+                destination=send_to(
+                    destination, files=files, allowed_mentions=policy.allowed_mentions or no_mentions()
+                ),
+                policy=policy,
+                localization=localization,
+            )
 
     async def edit(
         self,
@@ -172,14 +172,12 @@ class Scope[OwnerT = Any, ClientT: discord.Client = discord.Client]:
             message = "editing an existing message cannot change its audience"
             raise TypeError(message)
         policy = self._policy(content, overrides)
-        return await self._present(
-            content,
-            destination=edit_to(target, files=files, allowed_mentions=policy.allowed_mentions or no_mentions()),
-            policy=policy,
-            localization=self._runtime.defaults.localization,
-            source=None,
-            actor_id=None,
-        )
+        async with _Opening(self, content) as opening:
+            return await opening.deliver(
+                destination=edit_to(target, files=files, allowed_mentions=policy.allowed_mentions or no_mentions()),
+                policy=policy,
+                localization=self._runtime.defaults.localization,
+            )
 
     async def _respond_resolved(
         self,
@@ -191,167 +189,25 @@ class Scope[OwnerT = Any, ClientT: discord.Client = discord.Client]:
         parent: MessageRoot | None = None,
         session_key: Hashable | None = None,
     ) -> ResponseResult:
-        self._require_live()
-        policy = self._policy(content, overrides, request.user.id)
-        audience: Audience = policy.audience
-        destination = request.destination(
-            audience, files=files, allowed_mentions=policy.allowed_mentions or no_mentions()
-        )
-        localization = request.localization
-        personal = self._runtime.config.personal_localization
-        if personal is not None and audience != "public" and request.interaction is not None:
-            localization = await personal(request)
-        return await self._present(
-            content,
-            destination=destination,
-            policy=policy,
-            localization=localization,
-            source=request.source,
-            actor_id=request.user.id,
-            parent=parent,
-            session_key=session_key,
-            opening=request,
-        )
-
-    async def _present(
-        self,
-        content: FacadeContent[ClientT],
-        *,
-        destination: MessageDestination,
-        policy: ResolvedResponse,
-        localization: Localization,
-        source: RequestSource | None,
-        actor_id: int | None,
-        parent: MessageRoot | None = None,
-        session_key: Hashable | None = None,
-        opening: Request[Any, Any] | None = None,
-    ) -> ResponseResult:
-        screen = content if isinstance(content, Screen) else None
-        if screen is not None:
-            screen._screen_claim(self, opening)
-            if session_key is None:
-                session_key = screen.session_key
-        try:
-            result = await self._deliver(
-                content,
+        async with _Opening(self, content, request) as opening:
+            overrides = request._response_overrides(overrides)
+            self._require_live()
+            policy = self._policy(content, overrides, request.user.id)
+            audience: Audience = policy.audience
+            destination = request.destination(
+                audience, files=files, allowed_mentions=policy.allowed_mentions or no_mentions()
+            )
+            localization = request.localization
+            personal = self._runtime.config.personal_localization
+            if personal is not None and audience != "public" and request.interaction is not None:
+                localization = await personal(request)
+            return await opening.deliver(
                 destination=destination,
                 policy=policy,
                 localization=localization,
-                source=source,
-                actor_id=actor_id,
                 parent=parent,
                 session_key=session_key,
-                transaction=None if opening is None else opening._transaction,
             )
-            if screen is not None:
-                if isinstance(result, Presented):
-                    screen._screen_opened()
-                else:
-                    await screen._screen_opening_failed()
-        except BaseException as error:
-            if screen is not None:
-                with anyio.CancelScope(shield=True):
-                    try:
-                        await screen._screen_opening_failed()
-                    except BaseException as cleanup_error:
-                        message = "screen presentation and cleanup failed"
-                        raise BaseExceptionGroup(message, [error, cleanup_error]) from None
-            raise
-        return result
-
-    async def _deliver(
-        self,
-        content: FacadeContent[ClientT],
-        *,
-        destination: MessageDestination,
-        policy: ResolvedResponse,
-        localization: Localization,
-        source: RequestSource | None,
-        actor_id: int | None,
-        parent: MessageRoot | None = None,
-        session_key: Hashable | None = None,
-        transaction: Transaction | None = None,
-    ) -> ResponseResult:
-        if parent is not None and session_key is not None:
-            message = "parent= attaches to an existing session and cannot be combined with session_key="
-            raise TypeError(message)
-        if not isinstance(content, Component):
-            if parent is not None or session_key is not None:
-                message = "session attachment and keys require live component content"
-                raise TypeError(message)
-            return Sent(await destination(self.render(content, localization=localization)))
-        access = policy.access
-        if access is None:
-            message = "live delivery without an identifiable actor requires explicit access"
-            raise TypeError(message)
-        session_spec = policy.session
-        open_context = None
-        if session_spec is None:
-            if parent is not None or session_key is not None:
-                message = "parent= and session_key= require a response session policy"
-                raise TypeError(message)
-        else:
-            if source is None:
-                message = "session delivery requires a source identifying its actor and guild"
-                raise TypeError(message)
-            open_context = OpenContext.of(source)
-            if parent is None and session_key is None:
-                session_key = session_spec.key(open_context)
-        parent_session = self._runtime.sessions.session_for(parent) if parent is not None else None
-        if parent is not None:
-            if parent_session is None:
-                return Rejected(SessionRejected((), RejectionReason.SESSION_FINISHED))
-            self._runtime._track(self, parent)
-        root = self._runtime.mount(content, access=access, **self._root_options(policy, localization))
-        opened = False
-        opening_error: BaseException | None = None
-        try:
-            self._runtime._track(self, root)
-            if isinstance(content, Screen):
-                content._screen_bind(root)
-            if session_spec is None:
-                result = await root.send(destination)
-                if isinstance(result, Abandoned):
-                    return result
-                opened = True
-                return Presented(content, root, None, result.result)
-            if parent is None:
-                result = await self._runtime.sessions.open(
-                    root,
-                    destination,
-                    key=session_key,
-                    admission=session_spec.admission,
-                    transaction=transaction,
-                    actor_id=actor_id,
-                    capacity=session_spec.capacity,
-                    quota=session_spec.quota,
-                    domain=session_spec.domain,
-                )
-            else:
-                assert parent_session is not None
-                result = await parent_session.attach(root, destination, actor_id=actor_id, parent=parent)
-            if isinstance(result, SessionRejected):
-                notice = None
-                if result.notice is not None:
-                    notice = await destination(self.render(paragraph(result.notice), localization=localization))
-                return Rejected(result, notice)
-            if isinstance(result, Abandoned):
-                return result
-            opened = True
-            return Presented(content, root, result.session, result.delivered.result)
-        except BaseException as error:
-            opening_error = error
-            raise
-        finally:
-            if not opened:
-                with anyio.CancelScope(shield=True):
-                    try:
-                        await cleanup_outside_action(root.finish, root.config.execution_host)
-                    except BaseException as cleanup_error:
-                        if opening_error is not None:
-                            message = "presentation and cleanup failed"
-                            raise BaseExceptionGroup(message, [opening_error, cleanup_error]) from None
-                        raise
 
     def _root_options(self, policy: ResolvedResponse, localization: Localization) -> MessageRootBehaviorOptions:
         options: MessageRootBehaviorOptions = {}
@@ -382,3 +238,124 @@ class Scope[OwnerT = Any, ClientT: discord.Client = discord.Client]:
 
 
 __all__ = ["Scope"]
+
+
+class _Opening[ClientT: discord.Client]:
+    """Own a claimed screen and its mount until delivery and admission succeed."""
+
+    def __init__(
+        self, scope: Scope[Any, ClientT], content: FacadeContent[ClientT], request: Request[Any, Any] | None = None
+    ) -> None:
+        self.scope = scope
+        self.content = content
+        self.request = request
+        self.screen = content if isinstance(content, Screen) else None
+        self.root: MessageRoot | None = None
+        self.committed = False
+
+    async def __aenter__(self) -> Self:
+        if self.screen is not None:
+            self.screen._screen_claim(self.scope, self.request)
+        return self
+
+    async def __aexit__(
+        self, exc_type: type[BaseException] | None, error: BaseException | None, tb: TracebackType | None
+    ) -> None:
+        if self.committed:
+            return
+        with anyio.CancelScope(shield=True):
+            try:
+                if self.root is not None:
+                    await cleanup_outside_action(self.root.finish, self.root.config.execution_host)
+                if self.screen is not None:
+                    await self.screen._screen_opening_failed()
+            except BaseException as cleanup_error:
+                if error is not None:
+                    message = "presentation and cleanup failed"
+                    raise BaseExceptionGroup(message, [error, cleanup_error]) from None
+                raise
+
+    def commit(self) -> None:
+        if self.screen is not None:
+            self.screen._screen_opened()
+        self.committed = True
+
+    async def deliver(
+        self,
+        *,
+        destination: MessageDestination,
+        policy: ResolvedResponse,
+        localization: Localization,
+        parent: MessageRoot | None = None,
+        session_key: Hashable | None = None,
+    ) -> ResponseResult:
+        scope, content = self.scope, self.content
+        source = None if self.request is None else self.request.source
+        actor_id = None if self.request is None else self.request.user.id
+        if self.screen is not None and session_key is None:
+            session_key = self.screen.session_key
+        if parent is not None and session_key is not None:
+            message = "parent= attaches to an existing session and cannot be combined with session_key="
+            raise TypeError(message)
+        if not isinstance(content, Component):
+            if parent is not None or session_key is not None:
+                message = "session attachment and keys require live component content"
+                raise TypeError(message)
+            return Sent(await destination(scope.render(content, localization=localization)))
+        access = policy.access
+        if access is None:
+            message = "live delivery without an identifiable actor requires explicit access"
+            raise TypeError(message)
+        session_spec = policy.session
+        open_context = None
+        if session_spec is None:
+            if parent is not None or session_key is not None:
+                message = "parent= and session_key= require a response session policy"
+                raise TypeError(message)
+        else:
+            if source is None:
+                message = "session delivery requires a source identifying its actor and guild"
+                raise TypeError(message)
+            open_context = OpenContext.of(source)
+            if parent is None and session_key is None:
+                session_key = session_spec.key(open_context)
+        parent_session = scope.runtime.sessions.session_for(parent) if parent is not None else None
+        if parent is not None:
+            if parent_session is None:
+                return Rejected(SessionRejected((), RejectionReason.SESSION_FINISHED))
+            scope.runtime._track(scope, parent)
+        root = scope.runtime.mount(content, access=access, **scope._root_options(policy, localization))
+        self.root = root
+        scope.runtime._track(scope, root)
+        if isinstance(content, Screen):
+            content._screen_bind(root)
+        if session_spec is None:
+            result = await root.send(destination)
+            if isinstance(result, Abandoned):
+                return result
+            self.commit()
+            return Presented(content, root, None, result.result)
+        if parent is None:
+            result = await scope.runtime.sessions.open(
+                root,
+                destination,
+                key=session_key,
+                admission=session_spec.admission,
+                transaction=None if self.request is None else self.request._transaction,
+                actor_id=actor_id,
+                capacity=session_spec.capacity,
+                quota=session_spec.quota,
+                domain=session_spec.domain,
+            )
+        else:
+            assert parent_session is not None
+            result = await parent_session.attach(root, destination, actor_id=actor_id, parent=parent)
+        if isinstance(result, SessionRejected):
+            notice = None
+            if result.notice is not None:
+                notice = await destination(scope.render(paragraph(result.notice), localization=localization))
+            return Rejected(result, notice)
+        if isinstance(result, Abandoned):
+            return result
+        self.commit()
+        return Presented(content, root, result.session, result.delivered.result)

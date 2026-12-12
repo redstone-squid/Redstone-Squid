@@ -427,15 +427,25 @@ class Request(Generic[OwnerT, ClientT]):
         session_key: Hashable | None = None,
         **overrides: Unpack[ResponseOverrides],
     ) -> ResponseResult:
-        if self._form_opened:
-            message = "a form response cannot be followed by message content in the same dispatch"
-            raise RuntimeError(message)
         resolved: FacadeContent[ClientT]
         if isinstance(content, Response):
             overrides = {**content._options, **overrides}
             resolved = content.content
         else:
             resolved = content
+        return await scope._respond_resolved(
+            self,
+            resolved,
+            overrides=overrides,
+            files=files,
+            parent=parent,
+            session_key=session_key,
+        )
+
+    def _response_overrides(self, overrides: ResponseOverrides) -> ResponseOverrides:
+        if self._form_opened:
+            message = "a form response cannot be followed by message content in the same dispatch"
+            raise RuntimeError(message)
         explicit = overrides.get("audience")
         if self._deferred is not None:
             compatible = explicit in (None, "personal") or isinstance(explicit, Private)
@@ -452,14 +462,7 @@ class Request(Generic[OwnerT, ClientT]):
             if self._deferred is None and response_type is discord.InteractionResponseType.deferred_channel_message:
                 message = "the interaction was deferred outside this request ledger"
                 raise RuntimeError(message)
-        return await scope._respond_resolved(
-            self,
-            resolved,
-            overrides=overrides,
-            files=files,
-            parent=parent,
-            session_key=session_key,
-        )
+        return overrides
 
     async def defer(self, policy: Deferral = "private") -> None:
         """Acknowledge an interaction so the first later response completes it.

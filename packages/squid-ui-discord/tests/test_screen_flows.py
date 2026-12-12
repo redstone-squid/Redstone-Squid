@@ -464,3 +464,15 @@ async def test_screen_children_and_session_attachments_both_finish_before_parent
         scope = parent._screen_flow.scope
         assert scope is not None
         await scope.close()
+
+
+async def test_child_closes_if_request_rejects_it_before_mount() -> None:
+    parent = Parent()
+    async with sd.testing.stage(parent):
+        request = parent.opening
+        assert request is not None
+        request._form_opened = True
+        with pytest.raises(RuntimeError, match="form response"):
+            await parent.present_child(request, parent.child, on_result=parent.accept, on_cancel=parent.cancelled_child)
+        assert parent.child.closed == [Cancelled(ScreenCancelReason.CLOSED)]
+        assert parent.cancelled == []
