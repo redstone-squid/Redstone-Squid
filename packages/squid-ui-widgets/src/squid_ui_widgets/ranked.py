@@ -7,6 +7,7 @@ from squid_ui.authoring.semantic import DocumentLike, LayoutNode, List, ListItem
 from squid_ui.content.text import Text, TextLike, md
 from squid_ui.factories import heading, paragraph, stack
 from squid_ui.target_types import RenderTarget
+from squid_ui_widgets._actions import page_index
 from squid_ui_widgets._content import ContentLike, normalize_content, require_key
 from squid_ui_widgets.drivers import ComponentDriver, FormValues, MachineControls
 
@@ -134,7 +135,6 @@ class RankedList[EntryT, RenderTargetT: RenderTarget = RenderTarget, ContextT = 
             message = "RankedList.top_n must be at least 1"
             raise ValueError(message)
         self.entries = tuple(entries)
-        # The planner pager fingerprints the rendered lines, so rows need no separate identity.
         self.rows = RankedRows(label, value, None)
         self.title = title
         self.header = header
@@ -167,13 +167,9 @@ class RankedList[EntryT, RenderTargetT: RenderTarget = RenderTarget, ContextT = 
     ) -> RankedListState:
         """Store the page a pager asked for; the pager clamps it to the pages that exist."""
         del submitted
-        if action != "page" or len(values) != 1 or not values[0].isdecimal():
-            return state
-        try:
-            return RankedListState(int(values[0]))
-        except ValueError:
-            # Python limits the length of decimal integer inputs.
-            return state
+        if action == "page" and (page := page_index(values)) is not None:
+            return RankedListState(page)
+        return state
 
     def _hook(
         self,
@@ -196,16 +192,17 @@ class RankedList[EntryT, RenderTargetT: RenderTarget = RenderTarget, ContextT = 
         lines = self.rows.lines(displayed, 0)
         if not displayed:
             body = controls.content(self.empty) if self.empty is not None else (paragraph(controls.chrome.no_entries),)
-        elif self.page_size is None:
-            body = (
-                List(
-                    tuple(ListItem(str(index), line) for index, line in enumerate(lines)),
-                    key=f"{self.key}.rows",
-                    markers=False,
-                ),
-            )
         else:
-            body = controls.paged_lines(lines, "page", key=self.key, page=state.page, per=self.page_size)
+            listing = List(
+                tuple(
+                    ListItem(entry.key if isinstance(entry, RankedEntry) and entry.key else str(index), lines[index])
+                    for index, entry in enumerate(displayed)
+                ),
+                key=self.key if self.page_size is not None else f"{self.key}.rows",
+                markers=False,
+                page_size=self.page_size,
+            )
+            body = (controls.paged(listing, "page", page=state.page) if self.page_size is not None else listing,)
         return stack(
             heading(self.title) if self.title is not None else None,
             *(self._hook(self.header, total, controls, name="header") if self.header is not None else ()),

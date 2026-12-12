@@ -118,6 +118,7 @@ def test_top_n_caps_the_listing_and_explicit_entries_keep_their_keys() -> None:
         ).build_component()
     )
 
+    assert [item.key for item in engine.find(harness.nodes, List).items] == ["ada", "grace"]
     assert _listing(harness.nodes) == ["1\\. **Ada** — 30", "2\\. **Grace** — 20"]
 
 

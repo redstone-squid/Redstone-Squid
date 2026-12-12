@@ -1,7 +1,7 @@
 """Bind a child machine to the controls of a parent machine."""
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Self
 
 from squid_ui.authoring.semantic import (
@@ -12,6 +12,8 @@ from squid_ui.authoring.semantic import (
     Emphasis,
     FormTrigger,
     LayoutNode,
+    List,
+    Paginated,
     RoutedAction,
     RoutedChoices,
     Tone,
@@ -139,11 +141,9 @@ class ScopedDriver[StateT, RenderTargetT: RenderTarget, ContextT = object]:
             available=available,
         )
 
-    def paged_lines(
-        self, lines: Sequence[TextLike], action_name: str, *, key: str, page: int, per: int
-    ) -> tuple[LayoutNode[RenderTarget, ContextT], ...]:
-        """Delegate child paging through namespaced action and control keys."""
-        return self.parent.paged_lines(lines, self._action(action_name), key=self._key(key), page=page, per=per)
+    def paged[NodeT: List | Paginated[Any, Any]](self, node: NodeT, action_name: str, *, page: int) -> NodeT:
+        scoped = replace(node, key=self._key(node.key))
+        return self.parent.paged(scoped, self._action(action_name), page=page)
 
     def form(
         self,

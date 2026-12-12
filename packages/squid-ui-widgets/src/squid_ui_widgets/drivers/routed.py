@@ -1,7 +1,7 @@
 """Render a state machine using host-encoded routes."""
 
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from squid_ui.authoring.semantic import (
@@ -10,7 +10,7 @@ from squid_ui.authoring.semantic import (
     Emphasis,
     LayoutNode,
     List,
-    ListItem,
+    Paginated,
     RoutedAction,
     RoutedChoices,
     Tone,
@@ -159,11 +159,7 @@ class _RoutedControls[StateT, RenderTargetT: RenderTarget, ContextT = object]:
         route_id = self.route(TransitionRoute(action_name, self.current, "input"))
         return routed_action(label, route_id, key=key, tone=tone, emphasis=emphasis)
 
-    def paged_lines(
-        self, lines: Sequence[TextLike], action_name: str, *, key: str, page: int, per: int
-    ) -> tuple[LayoutNode[RenderTarget, ContextT], ...]:
-        """Let the planner resolve page boundaries and encode persistent navigation."""
-
+    def paged[NodeT: List | Paginated[Any, Any]](self, node: NodeT, action_name: str, *, page: int) -> NodeT:
         def turn(target: int) -> str:
             next_state = self.machine.transition(self.current, action_name, values=(str(target),))
             return self.route(TransitionRoute(action_name, next_state, "next"))
@@ -178,12 +174,4 @@ class _RoutedControls[StateT, RenderTargetT: RenderTarget, ContextT = object]:
             return jump_route(TransitionRoute(action_name, self.current, "input"), current_page, pages)
 
         owner = RoutedPage(page, turn, seek, jump if jump_route is not None else None)
-        return (
-            List(
-                tuple(ListItem(str(index), line) for index, line in enumerate(lines)),
-                key,
-                page_size=per,
-                page=owner,
-                markers=False,
-            ),
-        )
+        return replace(node, page=owner)

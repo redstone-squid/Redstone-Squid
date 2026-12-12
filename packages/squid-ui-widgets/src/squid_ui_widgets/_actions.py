@@ -57,6 +57,17 @@ class PageAction:
                 return None
 
 
+def page_index(values: tuple[str, ...]) -> int | None:
+    """Parse the single zero-based page index sent by a driver pager."""
+    if len(values) != 1 or not values[0].isdecimal():
+        return None
+    try:
+        return int(values[0])
+    except ValueError:
+        # Python limits the length of decimal integer inputs.
+        return None
+
+
 def destination_key(action: str, verb: str, values: tuple[str, ...]) -> str | None:
     """Read a single destination from either a picker or a button."""
     if action == verb:

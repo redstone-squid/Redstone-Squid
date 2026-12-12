@@ -1,6 +1,7 @@
 """Mount a state machine and bind controls to its reactive state."""
 
 from collections.abc import Collection, Mapping, Sequence
+from dataclasses import replace
 from typing import Any, overload, override
 
 from squid_reactivity import state
@@ -13,7 +14,7 @@ from squid_ui.authoring.semantic import (
     FormTrigger,
     LayoutNode,
     List,
-    ListItem,
+    Paginated,
     Tone,
 )
 from squid_ui.chrome import CHROME_CONTEXT, DEFAULT_CHROME, Chrome
@@ -203,20 +204,8 @@ class _ComponentControls[StateT, RenderTargetT: RenderTarget, ContextT = object]
 
         return form_trigger(label, resolved, key=key, on_submit=submitted, tone=tone, emphasis=emphasis)
 
-    def paged_lines(
-        self, lines: Sequence[TextLike], action_name: str, *, key: str, page: int, per: int
-    ) -> tuple[LayoutNode[RenderTarget, ContextT], ...]:
-        """Page the lines with a planner pager whose page the machine state controls."""
-
+    def paged[NodeT: List | Paginated[Any, Any]](self, node: NodeT, action_name: str, *, page: int) -> NodeT:
         async def turn(event: PageEvent) -> None:
             await self.owner._dispatch(event, action_name, values=(str(event.page),))
 
-        return (
-            List(
-                tuple(ListItem(str(index), line) for index, line in enumerate(lines)),
-                key,
-                page_size=per,
-                page=Controlled(page, turn),
-                markers=False,
-            ),
-        )
+        return replace(node, page=Controlled(page, turn))

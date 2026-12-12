@@ -12,6 +12,8 @@ from squid_ui.authoring.semantic import (
     Emphasis,
     FormTrigger,
     LayoutNode,
+    List,
+    Paginated,
     RoutedAction,
     RoutedChoices,
     Tone,
@@ -156,16 +158,11 @@ class MachineControls[RenderTargetT: RenderTarget = RenderTarget, ContextT = obj
         emphasis: Emphasis = Emphasis.NORMAL,
     ) -> FormTrigger[ContextT] | RoutedAction: ...
 
-    def paged_lines(
-        self, lines: Sequence[TextLike], action_name: str, *, key: str, page: int, per: int
-    ) -> tuple[LayoutNode[RenderTarget, ContextT], ...]:
-        """Show ``lines`` ``per`` at a time, starting at the zero-based ``page`` from machine state.
+    def paged[NodeT: List | Paginated[Any, Any]](self, node: NodeT, action_name: str, *, page: int) -> NodeT:
+        """Bind an authored list or region to a zero-based page in machine state.
 
-        A page turn dispatches ``action_name`` with the target page as its only value, so
-        the transition should store ``int(values[0])``. The mounted driver hands paging to
-        the planner, which draws the host's navigation and may split a page further when it
-        does not fit the message. The routed driver uses the same planner boundaries,
-        with route IDs instead of callbacks. Route encoders must be safe to call repeatedly
-        while planning candidates that may be discarded.
+        The planner chooses the page boundaries. Page turns dispatch `action_name`
+        with the requested index as the only value. A routed host must be able to
+        encode these transitions during planning, including discarded candidates.
         """
         ...
