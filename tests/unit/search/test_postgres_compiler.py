@@ -5,7 +5,9 @@ from sqlalchemy.dialects import postgresql
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from squid.core.search.application import SearchQueryParser
+from squid.core.search.application.fields import FieldRegistry
 from squid.core.search.domain import SearchRequest, SearchScope
+from squid.core.search.domain.fields import FieldDefinition, FieldType
 from squid.core.search.domain.text import TermExpansion
 from squid.core.search.infrastructure.compiler import compile_query
 from squid.core.search.infrastructure.repository import PostgresSearchBackend
@@ -128,3 +130,14 @@ def test_door_dimensions_compile_to_numeric_filters(field: str, predicate: str) 
     assert "search_values.numeric_value" in sql
     assert field in parameters.values()
     assert "3" in {str(value) for value in parameters.values()}
+
+
+@pytest.mark.parametrize("value", ["true", "false"])
+def test_boolean_tag_equality_compiles_without_ordering_comparisons(value: str) -> None:
+    field = FieldDefinition("flush", FieldType.BOOLEAN, storage_name="tag:42")
+    query = SearchQueryParser(FieldRegistry([field])).parse(f"flush:{value}")
+
+    compiled = compile_query(query, _EXACT).compile(dialect=postgresql.dialect())
+
+    assert f"search_values.boolean_value = {value}" in str(compiled)
+    assert "tag:42" in compiled.params.values()

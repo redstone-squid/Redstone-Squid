@@ -265,10 +265,16 @@ def _comparison(
         return column.between(lower, upper)
     assert isinstance(target, str | int | float | Decimal | bool)
     value = typed_value(target, field_type)
-    return {
-        ComparisonOperator.EQUAL: column == value,
-        ComparisonOperator.LESS_THAN: column < value,
-        ComparisonOperator.LESS_THAN_OR_EQUAL: column <= value,
-        ComparisonOperator.GREATER_THAN: column > value,
-        ComparisonOperator.GREATER_THAN_OR_EQUAL: column >= value,
-    }[expression.operator]
+    # SQLAlchemy rejects ordering comparisons against a boolean even if we
+    # only use the equality result.
+    match expression.operator:
+        case ComparisonOperator.EQUAL:
+            return column == value
+        case ComparisonOperator.LESS_THAN:
+            return column < value
+        case ComparisonOperator.LESS_THAN_OR_EQUAL:
+            return column <= value
+        case ComparisonOperator.GREATER_THAN:
+            return column > value
+        case ComparisonOperator.GREATER_THAN_OR_EQUAL:
+            return column >= value
