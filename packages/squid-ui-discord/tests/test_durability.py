@@ -48,7 +48,7 @@ class DurableRoot(Component[ComponentsV2Target]):
 
 def _registry(*, version: int = 1, migrations=None) -> ComponentRegistry:
     registry = ComponentRegistry()
-    registry.register("counter", version=version, factory=DurableRoot, migrations=migrations)
+    registry.register_component("counter", version=version, factory=DurableRoot, migrations=migrations)
     return registry
 
 
@@ -145,7 +145,7 @@ def test_non_json_persistent_state_fails_at_capture_boundary() -> None:
             return Text("invalid")
 
     registry = ComponentRegistry()
-    registry.register("invalid", version=1, factory=Invalid)
+    registry.register_component("invalid", version=1, factory=Invalid)
     message_root = MessageRoot(Invalid(), access=Everyone(), timeout=None)
     commit_render(message_root)
 
@@ -288,7 +288,7 @@ def _shared_snapshot(*, shared: bool = True) -> MessageRootState:
     commit_render(message_root)
     message_root.presentation.move_cursor("left.items", PagePosition(page=1))
     registry = ComponentRegistry()
-    registry.register("shared", version=1, factory=SharedDurableRoot)
+    registry.register_component("shared", version=1, factory=SharedDurableRoot)
     snapshot = registry.capture(message_root, "shared")
     message_root.runtime.finish()
     return MessageRootStateCodec.loads(MessageRootStateCodec.dumps(snapshot))
@@ -302,7 +302,7 @@ def test_shared_state_and_independent_cursors_round_trip() -> None:
     assert aliases[0].shared_with == "left"
     assert aliases[0].state == {}
     registry = ComponentRegistry()
-    registry.register("shared", version=1, factory=SharedDurableRoot)
+    registry.register_component("shared", version=1, factory=SharedDurableRoot)
     restored = registry.restore(snapshot, access=Everyone(), timeout=None)
     commit_render(restored)
     assert isinstance(restored.component, SharedDurableRoot)
@@ -316,7 +316,7 @@ def test_shared_state_and_independent_cursors_round_trip() -> None:
 @pytest.mark.parametrize("saved_shared", [False, True])
 def test_restore_rejects_changed_instance_sharing(saved_shared: bool) -> None:
     registry = ComponentRegistry()
-    registry.register("shared", version=1, factory=lambda: SharedDurableRoot(shared=not saved_shared))
+    registry.register_component("shared", version=1, factory=lambda: SharedDurableRoot(shared=not saved_shared))
     with pytest.raises(MessageRootStateError, match="shar"):
         registry.restore(_shared_snapshot(shared=saved_shared), access=Everyone(), timeout=None)
 

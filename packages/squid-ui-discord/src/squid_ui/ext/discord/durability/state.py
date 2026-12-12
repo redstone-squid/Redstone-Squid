@@ -371,51 +371,62 @@ type MessageRootStateMigration = Callable[[MessageRootState], MessageRootState]
 @dataclass(frozen=True, slots=True)
 class _Registration:
     version: int
-    factory: Callable[[], AnyComponent] | None
-    restore: Callable[[RestoreContext], MessageRoot] | None
     migrations: Mapping[int, MessageRootStateMigration]
+
+
+@dataclass(frozen=True, slots=True)
+class _ComponentRegistration(_Registration):
+    factory: Callable[[], AnyComponent]
+
+
+@dataclass(frozen=True, slots=True)
+class _RootRegistration(_Registration):
+    restore: Callable[[RestoreContext], MessageRoot]
 
 
 class ComponentRegistry:
     """Host registry that restores known root components without dynamic imports."""
 
     def __init__(self) -> None:
-        self._registrations: dict[str, _Registration] = {}
+        self._registrations: dict[str, _RootRegistration | _ComponentRegistration] = {}
 
     def has(self, key: str) -> bool:
         """Whether a restore recipe is registered under `key`."""
         return key in self._registrations
 
-    def register(
+    def register_root(
         self,
         key: str,
+        restore: Callable[[RestoreContext], MessageRoot],
         *,
         version: int,
-        restore: Callable[[RestoreContext], MessageRoot] | None = None,
         migrations: Mapping[int, MessageRootStateMigration] | None = None,
-        factory: Callable[[], AnyComponent] | None = None,
     ) -> None:
-        """Register a root recipe and migrations indexed by their source version.
+        """Register a durable root that restores its access policy and dependencies from context."""
+        self._register(key, _RootRegistration(version, dict(migrations or {}), restore))
 
-        Use ``restore`` for durable sessions: it builds the complete message root with its
-        access policy and host dependencies from RestoreContext. ``factory`` builds only a
-        component, for callers that supply message-root options separately. Supply one of
-        these recipes. Missing migration steps fail when an older snapshot needs them.
-        """
-        if not key or version < 1:
+    def register_component(
+        self,
+        key: str,
+        factory: Callable[[], AnyComponent],
+        *,
+        version: int,
+        migrations: Mapping[int, MessageRootStateMigration] | None = None,
+    ) -> None:
+        """Register a component whose message-root options are supplied at restoration."""
+        self._register(key, _ComponentRegistration(version, dict(migrations or {}), factory))
+
+    def _register(self, key: str, registration: _RootRegistration | _ComponentRegistration) -> None:
+        if not key or registration.version < 1:
             message = "durable component keys must be non-empty and versions positive"
-            raise ValueError(message)
-        if (restore is None) == (factory is None):
-            message = "register exactly one of restore or factory"
             raise ValueError(message)
         if key in self._registrations:
             message = f"durable component {key!r} is already registered"
             raise ValueError(message)
-        migration_map = {} if migrations is None else dict(migrations)
-        if any(source < 1 or source >= version for source in migration_map):
+        if any(source < 1 or source >= registration.version for source in registration.migrations):
             message = "snapshot migration sources must be positive versions below the registered version"
             raise ValueError(message)
-        self._registrations[key] = _Registration(version, factory, restore, migration_map)
+        self._registrations[key] = registration
 
     def capture(self, message_root: AnyMessageRoot, component_key: str) -> MessageRootState:
         registration = self._registrations.get(component_key)
@@ -481,18 +492,14 @@ class ComponentRegistry:
         state = self._migrate(state, registration)
         _validate_component_aliases(state.components)
         by_path = {component.path: component for component in state.components}
-        if registration.restore is not None:
+        if isinstance(registration, _RootRegistration):
             if context is None:
                 message = f"durable component {state.component_key!r} requires a restore context"
                 raise MessageRootStateError(message)
             message_root = registration.restore(context)
             root = message_root.component
         else:
-            factory = registration.factory
-            if factory is None:
-                message = f"durable component {state.component_key!r} has no restore recipe"
-                raise MessageRootStateError(message)
-            root = factory()
+            root = registration.factory()
             message_root = MessageRoot(root, **message_root_options)
         root_snapshot = by_path.get("$")
         if root_snapshot is None:

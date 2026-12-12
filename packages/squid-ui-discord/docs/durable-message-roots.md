@@ -38,7 +38,7 @@ def restore_review(context: RestoreContext) -> sd.MessageRoot:
     )
 
 
-components.register("review", version=1, restore=restore_review)
+components.register_root("review", version=1, restore=restore_review)
 sessions = sd.SessionManager(defaults)
 runtime = DurableSessionRuntime(
     sessions=sessions,

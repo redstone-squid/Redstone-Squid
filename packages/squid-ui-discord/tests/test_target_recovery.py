@@ -30,7 +30,7 @@ class Screen(sl.Component[sl.RenderTarget]):
 
 def registry() -> ComponentRegistry:
     components = ComponentRegistry()
-    components.register("screen", version=1, factory=Screen)
+    components.register_component("screen", version=1, factory=Screen)
     return components
 
 
@@ -222,7 +222,7 @@ class TestRecovery:
             return screen
 
         components = ComponentRegistry()
-        components.register("screen", version=1, factory=factory)
+        components.register_component("screen", version=1, factory=factory)
         message_root = MessageRoot(Screen(), target=DISCORD_V1_DPY27, access=Everyone())
         commit(DISCORD_V1_DPY27, message_root)
         snapshot = components.capture(message_root, "screen")

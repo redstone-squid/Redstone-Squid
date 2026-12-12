@@ -115,12 +115,12 @@ class FakeFrontend:
 
 def components() -> ComponentRegistry:
     registry = ComponentRegistry()
-    registry.register(
+    registry.register_root(
         "counter",
         version=1,
         restore=lambda context: squid_ui.ext.discord.MessageRoot(Counter(), access=Everyone(), timeout=None),
     )
-    registry.register(
+    registry.register_root(
         "hidden-draft",
         version=1,
         restore=lambda context: squid_ui.ext.discord.MessageRoot(HiddenDraft(), access=Everyone(), timeout=None),
