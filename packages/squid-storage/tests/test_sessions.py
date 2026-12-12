@@ -290,3 +290,23 @@ async def test_cancelled_sqlite_save_cannot_overwrite_its_successor(
             release.set()
     record = await store.load("key")
     assert record is not None and record.snapshot_payload == "new"
+
+
+async def test_inspection_never_shows_the_session_that_consumed_its_reservation(backend: StorageBackend) -> None:
+    store = backend.sessions
+    await backend.publish("before")
+    reservation = await store.reserve("scope", "writer", 30)
+    assert reservation is not None
+    original = await store.list()
+    assert await store.inspect(reservation) == original
+
+    async def replace() -> None:
+        token = await store.commit(
+            reservation, key="after", snapshot_payload="", record_payload="", victims=("before",), lease_seconds=30
+        )
+        assert token is not None
+
+    async with anyio.create_task_group() as tasks:
+        tasks.start_soon(replace)
+        assert await store.inspect(reservation) in (original, None)
+    assert await store.inspect(reservation) is None

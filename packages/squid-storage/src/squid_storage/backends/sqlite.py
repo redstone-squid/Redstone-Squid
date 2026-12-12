@@ -323,6 +323,8 @@ class SQLiteSessionStore(_SQLiteStore):
 
     def _inspect(self, reservation: AdmissionToken) -> tuple[SessionRecord, ...] | None:
         with self._connection() as connection:
+            # A concurrent admission must not replace the records between these reads.
+            connection.execute("BEGIN")
             valid = connection.execute(
                 f"""
                 SELECT TRUE FROM {self._admissions_table}

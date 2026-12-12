@@ -220,7 +220,11 @@ class PostgresSessionStore(_PostgresStore):
 
     async def inspect(self, reservation: AdmissionToken) -> tuple[SessionRecord, ...] | None:
         await self._initialize()
-        async with self.pool.acquire() as connection, connection.transaction():
+        # Read both the fence and its sessions from one snapshot.
+        async with (
+            self.pool.acquire() as connection,
+            connection.transaction(isolation="repeatable_read", readonly=True),
+        ):
             valid = await connection.fetchval(
                 f"""
                 SELECT TRUE FROM {self._admissions_table}
