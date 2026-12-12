@@ -26,6 +26,7 @@ from squid_ui.planning.composition import (
     PlanningContext,
     RealizationOffer,
     SemanticOccurrence,
+    TextFlowRules,
 )
 from squid_ui.planning.fragments import FragmentTree, fragment_tree
 from squid_ui.planning.resources import EMPTY_COST, ResourceCost, ResourceIdentity
@@ -56,6 +57,7 @@ class PartitionTask[RenderTargetT, PayloadT]:
     probe: bool = False
     expand_only: bool = False
     repair: bool = False
+    repeated_text: int = 0
 
 
 class PartitionExplorer[RenderTargetT, PayloadT]:
@@ -70,6 +72,7 @@ class PartitionExplorer[RenderTargetT, PayloadT]:
         fixed_cuts: Mapping[OccurrenceId, tuple[int, ...]],
         partition_hint: PartitionHintSource | None,
         violations: list[CandidateViolation],
+        text_rules: TextFlowRules[RenderTargetT, PayloadT] | None,
     ) -> None:
         self.root = root
         self.context = context
@@ -78,6 +81,7 @@ class PartitionExplorer[RenderTargetT, PayloadT]:
         self.fixed_cuts = fixed_cuts
         self._hint = partition_hint
         self.violations = violations
+        self.text_rules = text_rules
         self.seen_regions: set[OccurrenceId] = set()
         self.seen_partitions: set[tuple[int, tuple[tuple[int, ...], ...], bool]] = set()
         self.assignment_ids = count()
@@ -164,8 +168,11 @@ class PartitionExplorer[RenderTargetT, PayloadT]:
             units = contract.max_units
             weights = contract.weights
             capacity = self.context.capacities.get(weights.axis) if weights is not None else None
-            if weights is not None and weights.axis == Axis.DISPLAY_TEXT and contract.chars is not None:
-                capacity = min(capacity, contract.chars) if capacity is not None else contract.chars
+            if weights is not None and weights.axis == Axis.DISPLAY_TEXT:
+                if capacity is not None:
+                    capacity = max(0, capacity - task.repeated_text)
+                if contract.chars is not None:
+                    capacity = min(capacity, contract.chars) if capacity is not None else contract.chars
             if units is None and capacity is None:
                 continue
             self.context.work.consume(len(ends))
@@ -249,6 +256,25 @@ class PartitionExplorer[RenderTargetT, PayloadT]:
                 expand_only=False,
             )
 
+    def _repeated_text(self, task: PartitionTask[RenderTargetT, PayloadT]) -> int:
+        """Text outside one paged leaf that the target charges on every page."""
+        if self.text_rules is None or len(task.regions) != 1 or task.regions[0].children:
+            return 0
+        region = task.regions[0].candidate.offer.region
+        assert region is not None
+        if region.weights is None or region.weights.axis != Axis.DISPLAY_TEXT:
+            return 0
+        self.context.work.consume(len(task.choices))
+        total = 0
+        for offer, _ in task.choices:
+            if offer.region is not None:
+                continue
+            cost = self.text_rules.text_flow_cost(offer, self.context)
+            if cost is None:
+                return 0
+            total += cost[0]
+        return total
+
     def seed(
         self,
         choices: tuple[tuple[RealizationOffer[RenderTargetT, PayloadT], int], ...],
@@ -323,7 +349,9 @@ class PartitionExplorer[RenderTargetT, PayloadT]:
                     raise LayoutInvariantError(message)
             initial.append(ends)
         cuts = tuple(initial)
-        assignment = next(self.assignment_ids)
+        task = PartitionTask(next(self.assignment_ids), candidate, choices, regions, cuts, probe=True, repair=repair)
+        if repeated := self._repeated_text(task):
+            task = replace(task, repeated_text=repeated)
         if regions and (hint := self.partition_hint):
             hinted: list[tuple[int, ...]] = []
             for node, required in zip(regions, cuts, strict=True):
@@ -341,8 +369,8 @@ class PartitionExplorer[RenderTargetT, PayloadT]:
                 ):
                     ends = required
                 hinted.append(ends)
-            yield PartitionTask(assignment, candidate, choices, regions, tuple(hinted), probe=True)
-        yield PartitionTask(assignment, candidate, choices, regions, cuts, probe=True, repair=repair)
+            yield replace(task, cuts=tuple(hinted), repair=False)
+        yield task
         # With no page weights to guide refinement, try splitting one region
         # at a time in case two pagers' controls cannot coexist.
         if len(regions) > 1 and not any(
@@ -352,7 +380,7 @@ class PartitionExplorer[RenderTargetT, PayloadT]:
             for index, node in enumerate(regions):
                 if node.candidate.offer.occurrence.identity not in self.fixed_cuts and len(node.legal_ends) <= 64:
                     unilateral = (*cuts[:index], node.legal_ends or (0,), *cuts[index + 1 :])
-                    yield PartitionTask(assignment, candidate, choices, regions, unilateral, probe=True)
+                    yield replace(task, cuts=unilateral, repair=False)
 
     def refine_probe(
         self, task: PartitionTask[RenderTargetT, PayloadT], violations: tuple[CandidateViolation, ...]

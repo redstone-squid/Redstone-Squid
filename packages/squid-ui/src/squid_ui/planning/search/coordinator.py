@@ -97,7 +97,14 @@ class _CompositionSearch[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT
         self.violations: list[CandidateViolation] = []
         self.offers = OfferExplorer(root, rules, context, self.selected, self.violations, self.unsupported, excluded)
         self.partitions = PartitionExplorer(
-            root, context, self.selected, self.policy, partitions or {}, partition_hint, self.violations
+            root,
+            context,
+            self.selected,
+            self.policy,
+            partitions or {},
+            partition_hint,
+            self.violations,
+            rules if isinstance(rules, TextFlowRules) else None,
         )
         self.text_flow_widths: tuple[int, ...] = ()
         self.generated = 0
