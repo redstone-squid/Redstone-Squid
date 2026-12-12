@@ -126,7 +126,7 @@ def test_delivery_renderer_uses_configured_public_site_link() -> None:
     )
 
     assert render_delivery(delivery, "https://example.test") == (
-        "Build #42 gained 2 records.\n• Fastest\n• Smallest\nhttps://example.test/builds/42\n\n"
+        "Build #42 is now a record holder.\n• Fastest\n• Smallest\nhttps://example.test/builds/42\n\n"
         "View your inbox and manage updates with `/notifications`."
     )
 
@@ -292,9 +292,9 @@ def test_record_details_bound_large_groups_and_escape_markdown() -> None:
         escape=discord.utils.escape_markdown,
     )
 
-    assert rendered.startswith("Build #42 gained 20 records.")
+    assert rendered.startswith("Build #42 is now a record holder.")
     assert rendered.count("• ") == 5
-    assert "…and 15 more records." in rendered
+    assert "15 more records" not in rendered
     assert "\\*\\*Fastest\\*\\*" in rendered
     assert len(rendered) < 1000
 

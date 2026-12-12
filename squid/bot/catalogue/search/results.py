@@ -764,8 +764,7 @@ def _result_description(
         if request.group_by_build and request.scope is SearchScope.RECORDS and hit.records:
             # The matching-records detail lists every title held by this build.
             record = _record_line(hit.records[0])
-            extra = len(hit.records) - 1
-            return record + f" (+{extra}) · #{hit.source_id}" if extra else record + f" · #{hit.source_id}"
+            return record + f" · #{hit.source_id}"
         build = build_row(hit.source_id, _title(hit), hit.dimensions)
         if subtitle := build_subtitle(hit, render_name=_title_highlighter(hit)):
             build = Text.join("\n", (build, subtitle))
@@ -781,8 +780,7 @@ def _result_description(
             lines.append(note)
         lines.extend(_record_line(record) for record in others[:2])
         if len(others) + hit.remaining_records > 2:
-            count = len(others) + hit.remaining_records - 2
-            lines.append(tr(t"search-grouped-more-records = +{count} more records"))
+            lines.append(Text("…"))
         return Text.join("\n", lines)
     note = _match_note(hit, shared_filters)
     if isinstance(hit, RecordSearchHit):

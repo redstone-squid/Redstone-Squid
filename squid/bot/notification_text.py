@@ -15,7 +15,6 @@ def notification_summary(message: NotificationMessage) -> Text:
         build = tr(t"notifications-build-number = Build #{build_id!s}")
         if message.build.catalogue_name is not None:
             build = Text(t"{build} · {build_label(message.build)}")
-    count = len(message.records)
     match message.kind:
         case NotificationKind.BUILD_CONFIRMED:
             return tr(t"notifications-confirmed-summary = {build} was approved.")
@@ -35,19 +34,9 @@ def notification_summary(message: NotificationMessage) -> Text:
         case NotificationKind.RECORD_GAINED:
             if any(record.frontier_gains for record in message.records):
                 return tr(t"notifications-frontier-summary = Record results changed for {build}.")
-            return tr(t"""
-                notifications-record-summary = {{ $count ->
-                    [one] {build} gained {count} record.
-                   *[other] {build} gained {count} records.
-                }}
-            """)
+            return tr(t"notifications-record-holder = {build} is now a record holder.")
         case NotificationKind.RECORD_RETIRED:
-            return tr(t"""
-                notifications-retired-summary = {{ $count ->
-                    [one] A record you follow no longer has any eligible builds.
-                   *[other] {count} records you follow no longer have any eligible builds.
-                }}
-            """)
+            return tr(t"notifications-retired-titles = No eligible builds remain for the following titles.")
 
 
 def _performance_text(point: PublishedPerformance) -> Text:
@@ -85,6 +74,6 @@ def notification_details(message: NotificationMessage) -> Text:
                 lines.append(tr(t"notifications-frontier-displaced = Displaced {displaced}"))
         if (extra := len(record.frontier_gains) - 2) > 0:
             lines.append(tr(t"notifications-more-points = …and {extra} more frontier points."))
-    if (remaining := len(message.records) - 5) > 0:
-        lines.append(tr(t"notifications-more-records = …and {remaining} more records."))
+    if len(message.records) > 5:
+        lines.append(Text("…"))
     return Text.join("\n", lines)

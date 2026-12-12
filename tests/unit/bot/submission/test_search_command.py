@@ -537,7 +537,7 @@ def test_grouped_result_titles_follow_the_scope_and_do_not_repeat_the_heading() 
         return SearchRequest("2x2", scope=scope, group_by_build=True)
 
     records = source_text(_result_description(hit, grouped()), format="plain")
-    assert records == "Smallest 2x2 Door (Java Edition) (+1) · #42"
+    assert records == "Smallest 2x2 Door (Java Edition) · #42"
     for scope in (SearchScope.BUILDS, SearchScope.ALL):
         description = source_text(_result_description(hit, grouped(scope)), format="plain")
         assert description.splitlines() == [
@@ -660,7 +660,8 @@ async def test_many_grouped_records_and_ties_remain_browsable_within_discord_lim
             SearchPage((replace(hit, records=hit.records[:2], remaining_records=10),), total=1, next=None, prev=None),
         )
         async with stage(screen) as ui:
-            assert any("+10 more records" in text for text in ui.texts())
+            assert any("…" in text for text in ui.texts())
+            assert all("more records" not in text for text in ui.texts())
             await ui.select("search.open", ["build:42"])
             load.assert_not_awaited()
             await ui.press("search-show-records")
