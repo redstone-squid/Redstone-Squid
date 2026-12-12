@@ -15,17 +15,62 @@ from squid_ui.planning.result import PlanResult
 from squid_ui.planning.target import AssetResolver
 
 DEFAULT_CSS = """
-:root{color-scheme:light dark;font:16px/1.5 system-ui,sans-serif}
-body{margin:0;background:Canvas;color:CanvasText}.squid-document{box-sizing:border-box;max-width:72rem;margin:auto;padding:1rem}
-.squid-document *{box-sizing:border-box}.squid-stack,.squid-group,.squid-form,.squid-fields{display:grid;gap:.75rem}
-.squid-action-row{display:flex;gap:.5rem;overflow:auto}.squid-action-row>*{flex:none}.squid-actions>.squid-action-row{flex-basis:100%}
-.squid-cluster,.squid-actions{display:flex;flex-wrap:wrap;gap:.5rem}.squid-section,.squid-article,.squid-block,.squid-aside{
-padding:1rem;border-inline-start:.25rem solid var(--squid-accent,GrayText);border-radius:.25rem;background:color-mix(in srgb,Canvas 92%,CanvasText)}
-.squid-gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(10rem,1fr));gap:.75rem}
-.squid-gallery img,figure img{display:block;max-width:100%;height:auto}table{width:100%;border-collapse:collapse}th,td{padding:.5rem;
-border:1px solid color-mix(in srgb,CanvasText 25%,transparent);text-align:start}input,textarea,select,button{font:inherit}
-textarea,select,input:not([type=checkbox]){width:100%;max-width:36rem;padding:.5rem}.squid-field{display:grid;gap:.25rem}
-.squid-spoiler{filter:blur(.5rem)}.squid-spoiler:focus,.squid-spoiler:hover{filter:none}
+:root { color-scheme: light dark; font: 1rem/1.5 system-ui, sans-serif }
+body { margin: 0; background: Canvas; color: CanvasText }
+.squid-document {
+  box-sizing: border-box;
+  max-inline-size: 72rem;
+  margin-inline: auto;
+  padding: clamp(.75rem, 3vw, 2rem);
+  overflow-wrap: anywhere;
+}
+.squid-document * { box-sizing: border-box; min-inline-size: 0 }
+.squid-stack, .squid-group, .squid-form fieldset, .squid-fields, .squid-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+.squid-stack > :is(p, h1, h2, h3, h4, h5, h6), .squid-form p, figure { margin: 0 }
+.squid-action-row, .squid-cluster, .squid-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+}
+.squid-actions > .squid-action-row, .squid-form { flex: 1 1 100% }
+.squid-section, .squid-article, .squid-block, .squid-aside {
+  padding: 1rem;
+  border-inline-start: .25rem solid var(--squid-accent, GrayText);
+  border-radius: .25rem;
+  background: color-mix(in srgb, Canvas 92%, CanvasText);
+}
+.squid-gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr)); gap: .75rem }
+img { display: block; max-inline-size: 100%; block-size: auto }
+pre { overflow: auto }
+table { inline-size: 100%; border-collapse: collapse }
+th, td { padding: .5rem; border: 1px solid color-mix(in srgb, CanvasText 25%, transparent); text-align: start }
+.squid-form { max-inline-size: 36rem }
+.squid-form fieldset { margin: 0; padding: 1rem; border: 1px solid GrayText; border-radius: .5rem }
+.squid-form legend { font-weight: 650; font-size: 1.125rem; padding-inline: .375rem }
+.squid-field { gap: .25rem }
+.squid-field label { font-weight: 550 }
+.squid-field:has(input[type=checkbox]) { grid-template-columns: auto 1fr; align-items: center }
+.squid-field small { grid-column: 1 / -1 }
+input, textarea, select, button { font: inherit; font-size: max(1rem, 1em) }
+textarea, select, input:not([type=checkbox]) { inline-size: 100%; max-inline-size: 36rem; padding: .5rem }
+textarea { min-block-size: 6rem; resize: vertical }
+input[type=checkbox] { inline-size: 1.25rem; block-size: 1.25rem }
+input[type=checkbox] + label, .squid-action-row > a, .squid-actions > a {
+  display: flex;
+  align-items: center;
+  padding-inline: .5rem;
+  min-block-size: 3rem;
+}
+button, textarea, select, input:not([type=checkbox]) { min-block-size: 3rem; border-radius: .375rem }
+button { padding: .5rem 1rem; min-inline-size: 3rem; max-inline-size: 100% }
+:focus-visible { outline: .1875rem solid Highlight; outline-offset: .125rem }
+.squid-spoiler { filter: blur(.5rem) }
+.squid-spoiler:is(:focus, :hover, :focus-within) { filter: none }
 """.strip()
 
 _BOOLEAN_ATTRIBUTES = frozenset(
@@ -166,6 +211,9 @@ class Renderer:
                 raise DrawInvariantError(message)
             return f"<{tag}{suffix}>"
         children = "".join(self._node(child, assets) for child in element.children)
+        # HTML strips the first line break after a textarea start tag.
+        if element.tag is scene.HtmlTag.TEXTAREA and children.startswith(("\n", "\r")):
+            children = "\n" + children
         return f"<{tag}{suffix}>{children}</{tag}>"
 
     def _element_attributes(self, element: scene.HtmlElement) -> list[str]:

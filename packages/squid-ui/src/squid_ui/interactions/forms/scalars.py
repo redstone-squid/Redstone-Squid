@@ -112,9 +112,9 @@ class ScaleField[RequiredT: (Literal[True], Literal[False]) = Literal[True]](For
             raise ValueError(message)
 
     @property
-    def points(self) -> tuple[int, ...]:
+    def points(self) -> range:
         """Every value on the scale, low to high."""
-        return tuple(range(self.minimum, self.maximum + 1))
+        return range(self.minimum, self.maximum + 1)
 
     def label_for(self, value: int) -> TextLike:
         """The reader-facing text for one point."""

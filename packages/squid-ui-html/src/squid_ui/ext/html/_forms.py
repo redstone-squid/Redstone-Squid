@@ -1,13 +1,20 @@
 """Render adapted portable form fields as native HTML controls."""
 
+import math
+import re
 from dataclasses import dataclass
 from datetime import date, datetime, time
 from typing import Any, cast
+from urllib.parse import quote
 
 from squid_ui.content.text import Localization, TextLike, resolve_text
 from squid_ui.ext.html import scene
 from squid_ui.ext.html._text import html_text
 from squid_ui.interactions import forms as form_types
+
+# Keep percentage scales selectable. Larger ranges use a bounded number input.
+_MAX_SCALE_OPTIONS = 101
+_NATIVE_NUMBER = re.compile(r"-?(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?")
 
 
 def _attributes(
@@ -44,9 +51,9 @@ def _native_temporal_value(kind: str, value: str) -> str | None:
 class HtmlFormRenderer:
     localization: Localization
 
-    def render[ContextT](self, binding: form_types.FormBinding[ContextT]) -> scene.HtmlElement:
+    def render[ContextT](self, binding: form_types.FormBinding[ContextT], *, disabled: bool) -> scene.HtmlElement:
         spec = binding.spec
-        children: list[scene.HtmlNode] = [self.element(scene.HtmlTag.H3, self.text(spec.title))]
+        children: list[scene.HtmlNode] = [self.element(scene.HtmlTag.LEGEND, self.text(spec.title))]
         for item in spec.items:
             if isinstance(item, form_types.FormText):
                 children.append(self.element(scene.HtmlTag.P, self.text(item.content)))
@@ -64,7 +71,11 @@ class HtmlFormRenderer:
         )
         return self.element(
             scene.HtmlTag.FORM,
-            *children,
+            self.element(
+                scene.HtmlTag.FIELDSET,
+                *children,
+                attributes=_attributes((scene.HtmlAttributeName.DISABLED, disabled or None)),
+            ),
             attributes=_attributes((scene.HtmlAttributeName.CLASS, "squid-form")),
             action=action,
             form=scene.HtmlFormRef(binding.key),
@@ -89,8 +100,9 @@ class HtmlFormRenderer:
     def _form_field[ContextT](
         self, form_key: str, spec: form_types.FormSpec[ContextT], field: form_types.FormField[Any, Any]
     ) -> scene.HtmlElement:
-        control_id = f"squid-{form_key}-{field.key}"
-        description_id = f"{control_id}-description"
+        # Escape each segment separately so user keys cannot collide with separators or suffixes.
+        control_id = f"squid:{quote(form_key, safe='')}:{quote(field.key, safe='')}"
+        description_id = f"{control_id}:description"
         common = _attributes(
             (scene.HtmlAttributeName.ID, control_id),
             (scene.HtmlAttributeName.NAME, field.key),
@@ -111,7 +123,9 @@ class HtmlFormRenderer:
                 + _attributes((scene.HtmlAttributeName.PLACEHOLDER, self._optional_text(field.placeholder))),
                 form=scene.HtmlFormRef(form_key, field.key),
             )
-        elif isinstance(field, form_types.ChoiceField | form_types.MultiChoiceField | form_types.ScaleField):
+        elif isinstance(field, form_types.ChoiceField | form_types.MultiChoiceField) or (
+            isinstance(field, form_types.ScaleField) and field.maximum - field.minimum < _MAX_SCALE_OPTIONS
+        ):
             if isinstance(field, form_types.ScaleField):
                 options = tuple((str(point), field.label_for(point)) for point in field.points)
                 selected = {_scalar(prefill)}
@@ -142,7 +156,7 @@ class HtmlFormRenderer:
         else:
             input_type = "text"
             extra: tuple[scene.HtmlAttribute, ...] = ()
-            if isinstance(field, form_types.IntField):
+            if isinstance(field, form_types.IntField | form_types.ScaleField):
                 input_type = "number"
                 extra = _attributes(
                     (scene.HtmlAttributeName.MIN, field.minimum),
@@ -175,6 +189,14 @@ class HtmlFormRenderer:
             elif isinstance(field, form_types.BoolField):
                 input_type = "checkbox"
                 extra = _attributes((scene.HtmlAttributeName.CHECKED, True if prefill else None))
+            # Browsers silently clear a number input with an invalid value on retry.
+            if (
+                input_type == "number"
+                and (number := _scalar(prefill))
+                and (not _NATIVE_NUMBER.fullmatch(number) or not math.isfinite(float(number)))
+            ):
+                input_type = "text"
+                extra = ()
             if input_type in {"date", "time", "datetime-local"}:
                 native = _native_temporal_value(input_type, _scalar(prefill))
                 if native is None:
@@ -199,14 +221,14 @@ class HtmlFormRenderer:
                 + extra,
                 form=scene.HtmlFormRef(form_key, field.key),
             )
-        children: list[scene.HtmlNode] = [
-            self.element(
-                scene.HtmlTag.LABEL,
-                self.text(cast(TextLike, field.label)),
-                attributes=_attributes((scene.HtmlAttributeName.FOR, control_id)),
-            ),
-            control,
-        ]
+        label = self.element(
+            scene.HtmlTag.LABEL,
+            self.text(cast(TextLike, field.label)),
+            attributes=_attributes((scene.HtmlAttributeName.FOR, control_id)),
+        )
+        children: list[scene.HtmlNode] = (
+            [control, label] if isinstance(field, form_types.BoolField) else [label, control]
+        )
         if field.description is not None:
             children.append(
                 self.element(
