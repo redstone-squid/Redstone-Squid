@@ -56,7 +56,7 @@ def door_opening_filter(
         ),
     ] = None,
 ) -> DoorOpeningFilter:
-    """Read the door opening expression. Any opening keeps only doors."""
+    """Read the opening expression shared by doors and entrances."""
     return DoorOpeningFilter.parse(opening or "")
 
 

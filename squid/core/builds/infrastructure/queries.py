@@ -703,7 +703,7 @@ class PostgresBuildQueries:
             )
             .select_from(Build)
             .join(entrance, entrance.c.build_id == Build.id)
-            .join(door, door.c.build_id == Build.id),
+            .outerjoin(door, door.c.build_id == Build.id),
             statuses=frozenset({BuildStatus.APPROVED}),
             submitter_account_id=None,
             filters=replace(filters, door_opening=ANY_DOOR_OPENING),

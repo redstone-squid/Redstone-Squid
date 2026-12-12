@@ -1091,7 +1091,10 @@ async def test_an_unknown_door_size_stays_unknown_through_save_and_reload(
 async def test_listing_filters_doors_and_entrances_by_opening(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    """Doors and entrances match by opening. Trapdoors also match flipped."""
+    """An opening expression keeps doors and entrances whose opening matches; trapdoors also match flipped.
+
+    An unknown opening or another kind never matches.
+    """
     account_id = await _seed_catalogue(migrated_session_factory)
     repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     builds: dict[str, Build] = {}
@@ -1115,8 +1118,8 @@ async def test_listing_filters_doors_and_entrances_by_opening(
         await _resolve_and_save(migrated_session_factory, repository, build)
     names = {build.id: name for name, build in builds.items()}
 
-    async def listed(expression: str) -> set[str]:
-        filters = BuildListFilters(door_opening=DoorOpeningFilter.parse(expression))
+    async def listed(expression: str, categories: tuple[BuildCategory, ...] = ()) -> set[str]:
+        filters = BuildListFilters(categories=categories, door_opening=DoorOpeningFilter.parse(expression))
         async with repository() as uow:
             page = await uow.build_queries.list_page(
                 statuses=frozenset({BuildStatus.APPROVED}), filters=filters, page_size=10
@@ -1125,6 +1128,7 @@ async def test_listing_filters_doors_and_entrances_by_opening(
 
     assert await listed("") == set(builds)
     assert await listed("3x3") == {"square", "deep", "entrance"}
+    assert await listed("3x3", (BuildCategory.DOOR,)) == {"square", "deep"}
     assert await listed("3x3x1") == {"square", "entrance"}
     assert await listed("any x any x 2+") == {"deep"}
     assert await listed("wide") == {"wide", "trapdoor"}
@@ -1139,10 +1143,10 @@ async def test_listing_filters_doors_and_entrances_by_opening(
         choices = await uow.build_queries.opening_choices(BuildListFilters())
     # The trapdoor's 3x4 is also 4x3, so it counts toward n-1 and wide as well.
     assert choices == (
-        OpeningChoice("3x3", 2),
+        OpeningChoice("3x3", 3),
         OpeningChoice("3x4", 1),
         OpeningChoice("4x2", 1),
-        OpeningChoice("nxn", 2),
+        OpeningChoice("nxn", 3),
         OpeningChoice("nx(n+1)", 1),
         OpeningChoice("nx(n-1)", 1),
         OpeningChoice("wide", 2),
