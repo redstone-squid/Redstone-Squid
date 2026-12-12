@@ -1,3 +1,4 @@
+import { getLocale, type Locale } from "@/locales/locale";
 import * as m from "@/locales/messages.gen";
 import { buildDetailScenarios } from "./fixtures";
 import type {
@@ -360,7 +361,7 @@ const timing = (id: string, label: string, detail: boolean) =>
 const approximately = (id: string, label: string) => field(id, label, "boolean", { detail: true });
 
 /** A door form like the server's, trimmed to one field of each kind. */
-export function doorManifest(): FormManifestResponse {
+export function doorManifest(locale: Locale): FormManifestResponse {
   return {
     schema_id: "squid.build-submission",
     revision: 13,
@@ -369,58 +370,58 @@ export function doorManifest(): FormManifestResponse {
     common_sections: [
       {
         id: "identity",
-        title: m.storyDraftIdentity(),
+        title: m.storyDraftIdentity(locale),
         fields: [
-          field("display_name", m.storyDraftDisplayName(), "text", {
-            help_text: m.storyDraftDisplayNameHelp(),
+          field("display_name", m.storyDraftDisplayName(locale), "text", {
+            help_text: m.storyDraftDisplayNameHelp(locale),
             constraints: constraints({ max_length: 120 }),
           }),
-          field("description", m.collectionDescription(), "text", {
+          field("description", m.collectionDescription(locale), "text", {
             constraints: constraints({ max_length: 4000 }),
           }),
-          field("credits", m.settingsCredits(), "credits", {
+          field("credits", m.settingsCredits(locale), "credits", {
             required: true,
             constraints: constraints({ min_items: 1, max_items: 20 }),
           }),
-          field("completion_date", m.storyDraftCompletionDate(), "text", {
+          field("completion_date", m.storyDraftCompletionDate(locale), "text", {
             value_kind: "partial_date",
-            help_text: m.storyDraftCompletionDateHelp(),
+            help_text: m.storyDraftCompletionDateHelp(locale),
           }),
-          field("completion_evidence", m.storyDraftCompletionEvidence(), "text", {
-            help_text: m.storyDraftCompletionEvidenceHelp(),
+          field("completion_evidence", m.storyDraftCompletionEvidence(locale), "text", {
+            help_text: m.storyDraftCompletionEvidenceHelp(locale),
             constraints: constraints({ max_length: 200 }),
           }),
         ],
       },
       {
         id: "build_size",
-        title: m.storyDraftBuildSize(),
+        title: m.storyDraftBuildSize(locale),
         fields: [
-          blocks("capture_width", m.storyDraftBuildWidth(), false),
-          blocks("capture_height", m.storyDraftBuildHeight(), false),
-          blocks("capture_depth", m.storyDraftBuildDepth(), false),
+          blocks("capture_width", m.storyDraftBuildWidth(locale), false),
+          blocks("capture_height", m.storyDraftBuildHeight(locale), false),
+          blocks("capture_depth", m.storyDraftBuildDepth(locale), false),
         ],
       },
       {
         id: "versions",
-        title: m.workbenchMinecraftVersion(),
+        title: m.workbenchMinecraftVersion(locale),
         fields: [
-          field("version_compatibility", m.storyDraftWorksIn(), "choice", {
+          field("version_compatibility", m.storyDraftWorksIn(locale), "choice", {
             required: true,
-            help_text: m.storyDraftWorksInHelp(),
+            help_text: m.storyDraftWorksInHelp(locale),
             option_source: "build_compatibility_versions",
           }),
         ],
       },
       {
         id: "tags",
-        title: m.storyDraftTags(),
+        title: m.storyDraftTags(locale),
         fields: [
-          field("restrictions", m.tagsRestrictions(), "multi_choice", {
+          field("restrictions", m.tagsRestrictions(locale), "multi_choice", {
             option_source: "approved_restrictions",
             proposals_field: "restriction_proposals",
           }),
-          field("restriction_proposals", m.storyDraftOtherRestrictions(), "text", {
+          field("restriction_proposals", m.storyDraftOtherRestrictions(locale), "text", {
             value_kind: "string_list",
             repeatable: true,
           }),
@@ -428,27 +429,27 @@ export function doorManifest(): FormManifestResponse {
       },
       {
         id: "links_location",
-        title: m.storyDraftExternalLinks(),
+        title: m.storyDraftExternalLinks(locale),
         fields: [
-          field("links", m.settingsProfileLinks(), "links", {
-            help_text: m.storyDraftLinksHelp(),
+          field("links", m.settingsProfileLinks(locale), "links", {
+            help_text: m.storyDraftLinksHelp(locale),
             constraints: constraints({ max_items: 100 }),
           }),
         ],
       },
       {
         id: "publishing",
-        title: m.storyDraftPublishing(),
+        title: m.storyDraftPublishing(locale),
         fields: [
-          field("schematic_visibility", m.storyDraftVisibility(), "choice", {
+          field("schematic_visibility", m.storyDraftVisibility(locale), "choice", {
             required: true,
-            help_text: m.storyDraftVisibilityHelp(),
+            help_text: m.storyDraftVisibilityHelp(locale),
             options: [
-              { value: "reviewer_only", label: m.storyDraftReviewers(), value_type: null },
-              { value: "public_download", label: m.storyDraftAnyone(), value_type: null },
+              { value: "reviewer_only", label: m.storyDraftReviewers(locale), value_type: null },
+              { value: "public_download", label: m.storyDraftAnyone(locale), value_type: null },
             ],
           }),
-          field("schematic_license", m.storyDraftLicense(), "choice", {
+          field("schematic_license", m.storyDraftLicense(locale), "choice", {
             required: true,
             options: [
               { value: "cc0_1_0", label: "CC0 1.0", value_type: null },
@@ -460,7 +461,7 @@ export function doorManifest(): FormManifestResponse {
               value: "public_download",
             },
           }),
-          field("rights_attestation", m.storyDraftRights(), "boolean", {
+          field("rights_attestation", m.storyDraftRights(locale), "boolean", {
             required: true,
             visible_when: {
               field_id: "schematic_visibility",
@@ -474,7 +475,7 @@ export function doorManifest(): FormManifestResponse {
     categories: [
       {
         code: "door",
-        label: m.storyDoorCategory(),
+        label: m.storyDoorCategory(locale),
         section_order: [
           "door_geometry",
           "build_size",
@@ -488,35 +489,35 @@ export function doorManifest(): FormManifestResponse {
         sections: [
           {
             id: "door_geometry",
-            title: m.storyDraftGeometry(),
+            title: m.storyDraftGeometry(locale),
             fields: [
-              field("door_orientation", m.recordsFilterDoorType(), "choice", {
+              field("door_orientation", m.recordsFilterDoorType(locale), "choice", {
                 required: true,
                 options: [
-                  { value: "door", label: m.storyDoorCategory(), value_type: null },
-                  { value: "skydoor", label: m.storyDraftSkydoor(), value_type: null },
-                  { value: "trapdoor", label: m.storyDraftTrapdoor(), value_type: null },
+                  { value: "door", label: m.storyDoorCategory(locale), value_type: null },
+                  { value: "skydoor", label: m.storyDraftSkydoor(locale), value_type: null },
+                  { value: "trapdoor", label: m.storyDraftTrapdoor(locale), value_type: null },
                 ],
               }),
-              blocks("opening_width", m.storyDraftOpeningWidth(), true),
-              blocks("opening_height", m.storyDraftOpeningHeight(), true),
-              field("door_expansion", m.storyDraftExpansion(), "door_expansion", {
-                help_text: m.storyDraftExpansionHelp(),
+              blocks("opening_width", m.storyDraftOpeningWidth(locale), true),
+              blocks("opening_height", m.storyDraftOpeningHeight(locale), true),
+              field("door_expansion", m.storyDraftExpansion(locale), "door_expansion", {
+                help_text: m.storyDraftExpansionHelp(locale),
               }),
             ],
           },
           {
             id: "door_timing",
-            title: m.draftExpansionTimings(),
+            title: m.draftExpansionTimings(locale),
             fields: [
-              timing("opening_time", m.storyOpeningTime(), false),
-              approximately("opening_time_approximate", m.storyDraftOpeningApproximate()),
-              timing("closing_time", m.buildClosing(), false),
-              approximately("closing_time_approximate", m.storyDraftClosingApproximate()),
-              timing("visible_opening_time", m.buildVisibleOpening(), true),
+              timing("opening_time", m.storyOpeningTime(locale), false),
+              approximately("opening_time_approximate", m.storyDraftOpeningApproximate(locale)),
+              timing("closing_time", m.buildClosing(locale), false),
+              approximately("closing_time_approximate", m.storyDraftClosingApproximate(locale)),
+              timing("visible_opening_time", m.buildVisibleOpening(locale), true),
               approximately(
                 "visible_opening_time_approximate",
-                m.storyDraftVisibleOpeningApproximate(),
+                m.storyDraftVisibleOpeningApproximate(locale),
               ),
             ],
           },
@@ -578,7 +579,7 @@ function storedDraft(overrides: Partial<StoredDraftResponse> = {}): StoredDraftR
 
 /** The draft editor as a new submission, an edit of a published build, and a shared read-only draft. */
 export function draftEditorScenarios() {
-  const manifest = doorManifest();
+  const manifest = doorManifest(getLocale());
   const options = {
     build_compatibility_versions: [
       { value: "java-1.21.4", label: "Java 1.21.4", value_type: null },

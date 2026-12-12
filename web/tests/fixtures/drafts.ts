@@ -15,7 +15,7 @@ import { doorManifest } from "@/workbench/submission-fixtures";
  * the way the server does.
  */
 const drafts = new Map<string, Map<string, StoredDraftResponse>>();
-const manifest = doorManifest();
+const manifest = doorManifest("en");
 const door = manifest.categories.find((category) => category.code === "door");
 const sections = [...manifest.common_sections, ...(door?.sections ?? [])];
 const fields = (door?.section_order ?? [])
