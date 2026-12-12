@@ -5,7 +5,7 @@ import secrets
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager, suppress
 from pathlib import Path
-from typing import cast, override
+from typing import Any, cast, override
 
 import anyio
 from aiohttp import web
@@ -44,7 +44,9 @@ def reviewer_panel() -> ReviewerPanel:
     return ReviewerPanel(room, alice, simulated=True)
 
 
-SCREENS: dict[str, Callable[[], sd.Screen]] = {
+type PreviewScreen = sd.Screen[None, Any, Any]
+
+SCREENS: dict[str, Callable[[], PreviewScreen]] = {
     "counter": Counter,
     "catalogue": CataloguePreview,
     "review": reviewer_panel,
@@ -52,7 +54,7 @@ SCREENS: dict[str, Callable[[], sd.Screen]] = {
 
 
 class PreviewSession:
-    def __init__(self, ui: StagedUI[sd.Screen]) -> None:
+    def __init__(self, ui: StagedUI[PreviewScreen]) -> None:
         self.ui = ui
         self.lock = asyncio.Lock()
         self.last_access = anyio.current_time()
@@ -85,7 +87,7 @@ class PreviewSession:
 
 @asynccontextmanager
 async def preview_app(
-    factory: Callable[[], sd.Screen] | None = None, *, idle_seconds: float = 600
+    factory: Callable[[], PreviewScreen] | None = None, *, idle_seconds: float = 600
 ) -> AsyncIterator[web.Application]:
     screens = SCREENS if factory is None else {"custom": factory}
     sessions: dict[str, PreviewSession] = {}
@@ -93,7 +95,7 @@ async def preview_app(
     script = Path(__file__).with_suffix(".js").read_text()
 
     async def own_session(
-        token: str, factory: Callable[[], sd.Screen], *, task_status: TaskStatus[PreviewSession]
+        token: str, factory: Callable[[], PreviewScreen], *, task_status: TaskStatus[PreviewSession]
     ) -> None:
         async with stage(factory()) as ui:
             session = sessions[token] = PreviewSession(ui)
