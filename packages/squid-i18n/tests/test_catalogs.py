@@ -18,6 +18,13 @@ def test_extraction_never_evaluates_python() -> None:
     assert found[0].declaration.slots[0].name == "name"
 
 
+def test_interpolation_whitespace_does_not_change_the_binding() -> None:
+    name = "World"
+    runtime = tr(t"hello = Hello {name}")
+    found = extract('tr(t"hello = Hello { name }")')
+    assert found[0].declaration == runtime.declaration
+
+
 def test_catalog_json_contract_rejects_wrong_field_types() -> None:
     with pytest.raises(ValidationError):
         CATALOG_MANIFEST.validate_json(

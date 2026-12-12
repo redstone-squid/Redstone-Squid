@@ -69,7 +69,8 @@ def _leaf(node: py_ast.expr) -> str:
 
 
 def expression_slot(expression: str) -> Slot:
-    node = py_ast.parse(expression, mode="eval").body
+    # Interpolations retain whitespace and allow implicit line continuation.
+    node = py_ast.parse(f"({expression}\n)", mode="eval").body
     alias = None
     if isinstance(node, py_ast.NamedExpr):
         alias = _leaf(node)
