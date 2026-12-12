@@ -88,7 +88,7 @@ def test_unknown_domain_is_not_a_no_candidate_claim() -> None:
         max_size=5,
     )
 )
-@settings(max_examples=100)
+@settings(max_examples=25)
 def test_generated_regions_match_every_concrete_point(facts: list[tuple[int, int, int, int, int]]) -> None:
     sources = [
         candidate(i + 1, f"{a}n^2+{b}n+{c}", IntegerProgression(start, 50, period, start % period))

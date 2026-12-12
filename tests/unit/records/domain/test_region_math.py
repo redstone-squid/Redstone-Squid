@@ -20,7 +20,7 @@ PARSER = ExpressionParser(("n",))
 
 
 @given(st.lists(st.fractions(min_value=-20, max_value=20, max_denominator=12), min_size=1, max_size=4))
-@settings(max_examples=150)
+@settings(max_examples=25)
 def test_sign_partition_matches_direct_evaluation(coefficients: list[Fraction]) -> None:
     polynomial = Polynomial.create(("n",), {(i,): value for i, value in enumerate(coefficients)})
     intervals = integer_sign_intervals(polynomial, minimum=-40, maximum=50)

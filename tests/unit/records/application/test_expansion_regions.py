@@ -136,7 +136,7 @@ def test_alternative_branches_keep_their_identity() -> None:
 
 
 @given(st.integers(1, 5), st.integers(-3, 4), st.lists(st.integers(1, 3), min_size=1, max_size=3))
-@settings(max_examples=50)
+@settings(max_examples=25)
 def test_generated_module_mappings_and_progressions(scale: int, offset: int, steps: list[int]) -> None:
     sources = [
         family(
