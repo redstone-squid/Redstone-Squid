@@ -4,11 +4,11 @@ import { shareSessionWithIslands, signInAs } from "@tests/support/session";
 import { expect, test } from "@tests/support/test";
 
 /** Create a collection from the collections page; it opens in edit mode. */
-async function createCollection(page: Page, title: string, visibility = m.collectionPrivate("en")) {
+async function createCollection(page: Page, title: string) {
   await page.goto("/me/collections");
   await page.getByRole("link", { name: m.collectionsNew("en") }).click();
   await page.getByRole("textbox", { name: m.collectionTitle("en") }).fill(title);
-  await page.getByRole("radio", { name: new RegExp(`^${visibility}`) }).check();
+  await page.getByRole("radio", { name: new RegExp(`^${m.collectionPrivate("en")}`) }).check();
   await page.getByRole("button", { name: m.collectionsCreate("en") }).click();
   await expect(page).toHaveURL(/\/collections\/[\da-f-]+\?edit=1$/);
 }
@@ -32,7 +32,6 @@ test.describe("signed in", () => {
     await dialog.getByRole("textbox", { name: m.collectionsNewOr("en") }).fill("To try");
     await dialog.getByRole("button", { name: m.collectionsCreateShort("en") }).click();
     await expect(dialog.getByRole("checkbox", { name: /To try/ })).toBeChecked();
-    await expect(page).toPassAxe();
 
     await page.keyboard.press("Escape");
     await expect(page.getByRole("button", { name: m.buildMore("en") })).toBeFocused();

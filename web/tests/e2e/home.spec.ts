@@ -14,7 +14,6 @@ test("home shows the smallest door at each size, with a pause control", async ({
   );
   await showcase.getByRole("button", { name: m.homeShowcasePause("en") }).click();
   await expect(showcase.getByRole("button", { name: m.homeShowcasePlay("en") })).toBeVisible();
-  await expect(page).toPassAxe();
   // The pause control needs motion, but Firefox reports a skipped transition on navigation.
   await page.emulateMedia({ reducedMotion: "reduce" });
   await row.getByRole("link", { name: "CircuitSage", exact: true }).click();

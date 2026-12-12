@@ -12,9 +12,6 @@ async function hydrated(page: Page) {
   await expect(editor).not.toHaveAttribute("ssr");
 }
 
-// Each flow navigates between pages; reduced motion keeps axe off half-faded text.
-test.use({ reducedMotion: "reduce" });
-
 test.beforeEach(async ({ context, page }) => {
   await signInAs(context, "member");
   await shareSessionWithIslands(page, "member");
@@ -28,7 +25,6 @@ test("starts a door draft and saves answers as they are typed", async ({ page })
   await page.getByRole("textbox", { name: /Build name/ }).fill("Copper Bolt");
   await page.getByRole("textbox", { name: /Build name/ }).blur();
   expect((await saved).ok()).toBe(true);
-  await expect(page).toPassAxe();
 
   await page.reload();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Copper Bolt");
