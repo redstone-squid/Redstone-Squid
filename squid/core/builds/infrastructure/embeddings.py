@@ -4,9 +4,9 @@ import logging
 from collections.abc import Callable
 from typing import Self
 
-from openai import AsyncOpenAI, OpenAIError
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
+lazy from openai import AsyncOpenAI, OpenAIError
 
 from squid.config import EMBEDDING_DIMENSION, OPENAI_MAX_RETRIES, OPENAI_REQUEST_TIMEOUT_SECONDS, EmbeddingConfig
 from squid.core.builds.models import Build

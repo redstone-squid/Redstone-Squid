@@ -9,9 +9,9 @@ import tempfile
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-import boto3.session
-from botocore.config import Config
-from botocore.exceptions import ClientError
+lazy import boto3.session
+lazy from botocore.config import Config
+lazy from botocore.exceptions import ClientError
 
 from squid.config import ObjectStorageConfig
 from squid.core.artifacts.application import ArtifactMetadata

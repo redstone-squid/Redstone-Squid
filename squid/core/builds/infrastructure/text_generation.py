@@ -6,10 +6,10 @@ import re
 from collections.abc import Sequence
 from typing import Any, cast
 
-import openai
-from openai import AsyncOpenAI
-from openai.types.chat import ChatCompletion
 from pydantic import BaseModel
+lazy import openai
+lazy from openai import AsyncOpenAI
+lazy from openai.types.chat import ChatCompletion
 
 from squid.config import OPENAI_MAX_RETRIES, OPENAI_REQUEST_TIMEOUT_SECONDS, OpenAIConfig
 from squid.core.builds.application.inference import InlineImage
