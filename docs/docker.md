@@ -120,7 +120,9 @@ The `observability` profile also runs Tempo (traces, 14 days), Prometheus
 (metrics, 30 days) and Grafana with both as data sources. Grafana listens on
 `127.0.0.1:3000`; reach it through an SSH tunnel or a reverse proxy with its own
 authentication. Set `GRAFANA_ADMIN_PASSWORD`, or change the `admin` password at
-first login.
+first login. To find a sampled API request by the `Request-Id` a caller received,
+open Tempo in Grafana Explore and run
+`{ span.squid.request_id = "my-request.id_01" }` with the actual ID.
 
 Worker readiness checks dependencies and the critical scheduler loops. Record
 refresh health uses the pending queue age, retry count, and active rebuild

@@ -4,6 +4,7 @@ import re
 
 import httpx
 from litestar.datastructures import Headers
+from pytest_mock import MockerFixture
 
 from squid.api.request_context import _traceparent_trace_id, resolve_request_id
 
@@ -29,6 +30,14 @@ def test_valid_inbound_request_id_is_echoed(client: httpx.Client) -> None:
     response = client.get("/livez", headers={"Request-Id": "my-request.id_01"})
 
     assert response.headers["Request-Id"] == "my-request.id_01"
+
+
+def test_echoed_request_id_is_searchable_on_active_span(client: httpx.Client, mocker: MockerFixture) -> None:
+    telemetry = mocker.patch("squid.api.request_context.active_telemetry").return_value
+    response = client.get("/livez", headers={"Request-Id": "my-request.id_01"})
+    telemetry.current_span.return_value.set_attribute.assert_called_once_with(
+        "squid.request_id", response.headers["Request-Id"]
+    )
 
 
 def test_invalid_inbound_request_id_is_replaced(client: httpx.Client) -> None:

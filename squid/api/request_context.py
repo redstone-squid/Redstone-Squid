@@ -6,7 +6,7 @@ from uuid import uuid4
 from litestar.datastructures import Headers, MutableScopeHeaders
 from litestar.types import ASGIApp, Message, Receive, Scope, Send
 
-from squid.core.observability import active_trace_id, bind_correlation_id, unbind_correlation_id
+from squid.core.observability import active_telemetry, active_trace_id, bind_correlation_id, unbind_correlation_id
 
 REQUEST_ID_HEADER = "Request-Id"
 
@@ -59,6 +59,8 @@ class RequestContextMiddleware:
             return
 
         request_id = resolve_request_id(Headers.from_scope(scope))
+        if telemetry := active_telemetry():
+            telemetry.current_span().set_attribute("squid.request_id", request_id)
         token = bind_correlation_id(request_id)
 
         async def send_with_request_id(message: Message) -> None:
