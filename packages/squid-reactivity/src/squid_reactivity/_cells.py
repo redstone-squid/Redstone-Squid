@@ -12,7 +12,6 @@ from squid_reactivity._access import _READ_CONSISTENCY, _active, _ReadConsistenc
 from squid_reactivity._addresses import CellAddress, SubscriberRegistry, SubscriptionSource
 from squid_reactivity._delivery import hold
 from squid_reactivity._frame import FRAME
-from squid_reactivity._read_capture import record_cell_read, record_version
 from squid_reactivity._runtime import _bump_epoch
 from squid_reactivity._tracking import _ReactiveSource
 
@@ -67,13 +66,11 @@ class _Cell[ValueT](_ReactiveSource):
             if entry is not None:
                 # A staged read does not observe committed state, so it adds no
                 # commit-time version precondition.
-                record_cell_read(self, entry.version, staged=True)
                 self.track(entry.version)
                 return entry.value
             policy = _READ_CONSISTENCY.get()
             if self.address is not None and policy is not _ReadConsistency.RELAXED:
                 current.observe(self, strong=policy is _ReadConsistency.STRONG)
-        record_cell_read(self, self.version)
         self.track(self.version)
         return self.value
 
@@ -136,7 +133,6 @@ class _Version(_ReactiveSource):
 
     def track(self) -> None:
         """Record this version as a dependency of the active computation."""
-        record_version(self, self.version)
         consumer = FRAME.get().collector
         if consumer is not None:
             consumer.sources[self] = self.version

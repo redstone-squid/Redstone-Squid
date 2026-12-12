@@ -59,11 +59,9 @@ computed can read it directly. Discord keeps the current message visible until t
 values are ready. Async derivations run read-only and can be retried. Use `@resource`
 when the caller needs loading status, refresh, or replacement.
 
-Synchronous computed values keep separate caches for committed state and each transaction/read policy.
-By default, the first read in each view evaluates the function. Use `@computed(reuse=True)`
-to allow expensive committed results to be reused after checking inputs and replaying conflict
-reads. Opt in only for functions of captured reactive inputs with no required evaluation side
-effects. Resource and transaction-context reads prevent reuse. Closing a transaction discards its caches.
+Synchronous computed values cache the first evaluation in each transaction and read policy.
+Subsequent reads in that view use the cached result while its dependencies are current.
+Closing a transaction discards its caches. Reads outside transactions use the committed cache.
 
 ## Transactions
 

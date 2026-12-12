@@ -10,7 +10,6 @@ import functools
 from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from collections.abc import Set as AbstractSet
 from dataclasses import dataclass, field
-from time import perf_counter_ns
 from typing import Any, ClassVar, Self, overload, override
 
 from squid_reactivity._access import (
@@ -19,22 +18,12 @@ from squid_reactivity._access import (
     _active,
     _check_write,
     _current_transaction,
-    _ReadConsistency,
 )
 from squid_reactivity._addresses import CellAddress, SubscriberRegistry
-from squid_reactivity._cells import _MISSING, _Cell, _Missing, _Version
+from squid_reactivity._cells import _MISSING, _Cell, _Missing
 from squid_reactivity._errors import _AtomicResourcePending
 from squid_reactivity._evaluation import entering
-from squid_reactivity._frame import FRAME, EvaluationFrame
-from squid_reactivity._read_capture import (
-    ReadCapture,
-    ReadFootprint,
-    ReadRule,
-    capture_active,
-    merge_computed,
-    record_cell_guard,
-    unsupported_read,
-)
+from squid_reactivity._frame import FRAME
 from squid_reactivity._runtime import _runtime
 from squid_reactivity._tracking import _DependencyCollector, _ReactiveSource, untracked
 from squid_reactivity.transactions import transaction
@@ -377,21 +366,6 @@ def state(
     return _State(default, factory=factory, persist=persist, opaque=opaque)
 
 
-_MIN_REUSE_NS = 50_000
-_MAX_REUSE_MISSES = 3
-
-
-@dataclass(frozen=True, slots=True)
-class _ReusableResult:
-    """An evaluation snapshot whose reads can be validated and replayed in another view."""
-
-    value: Any
-    version: int
-    sources: tuple[tuple[_ReactiveSource, int], ...]
-    footprint: ReadFootprint
-    elapsed_ns: int
-
-
 @dataclass(slots=True)
 class _ComputedCache(_DependencyCollector):
     """A computed result and its dependencies in one transaction/read-policy view."""
@@ -401,23 +375,19 @@ class _ComputedCache(_DependencyCollector):
     version: int = 0
     settled: bool = False
     epoch: int = -1
-    reusable: _ReusableResult | None = None
 
 
 class _Derived(_ReactiveSource):
-    """Expose one model's computed value as a dependency-tracked reactive source.
+    """Track one model's computed value in committed and transaction-local views."""
 
-    The node has a stable identity across read views. Its memo owns cached values,
-    while transactions own the temporary entries for their overlays.
-    """
+    __slots__ = ("_committed", "_function", "_label", "_version", "owner")
 
-    __slots__ = ("_function", "_label", "_memo", "owner")
-
-    def __init__(self, function: Callable[[Any], Any], owner: ReactiveStateOwner, label: str, *, reuse: bool) -> None:
+    def __init__(self, function: Callable[[Any], Any], owner: ReactiveStateOwner, label: str) -> None:
         self._function = function
         self._label = label
         self.owner = owner
-        self._memo = _ComputedMemo(reuse=reuse)
+        self._committed = _ComputedCache()
+        self._version = 0
 
     @override
     def __str__(self) -> str:
@@ -429,8 +399,7 @@ class _Derived(_ReactiveSource):
         return None
 
     def read(self) -> Any:
-        cache = self._memo.validated(self)
-        merge_computed(self, cache.reusable)
+        cache = self._validated_cache()
         consumer = FRAME.get().collector
         if consumer is not None:
             consumer.sources[self] = cache.version
@@ -438,50 +407,29 @@ class _Derived(_ReactiveSource):
 
     @override
     def dependencies(self) -> Iterable[_ReactiveSource]:
-        return self._memo.current(self).sources
+        return self.current_cache().sources
 
     @override
     def validated_version(self) -> int:
         try:
-            return self._memo.validated(self).version
+            return self._validated_cache().version
         except _AtomicResourcePending:
             # Cache validation only asks whether the last successful read is current.
             # A subsequent read will pass the pending dependency to the renderer.
             return -1
 
-
-class _ComputedMemo:
-    """Manage a computed's view caches and admission to cross-transaction reuse.
-
-    A reusable result carries an immutable read footprint and dependency graph.
-    Guard checks must succeed without evaluating user code before any observations
-    are replayed or transaction caches installed. Failed checks fall back to evaluation.
-    """
-
-    __slots__ = ("_capture_next", "_committed", "_reuse", "_reuse_misses", "_version")
-
-    def __init__(self, *, reuse: bool) -> None:
-        self._committed = _ComputedCache()
-        self._version = 0
-        self._reuse = reuse
-        self._reuse_misses = 0
-        self._capture_next = True
-
-    def current(self, node: _Derived) -> _ComputedCache:
+    def current_cache(self) -> _ComputedCache:
         current = _active()
         if current is None:
             return self._committed
-        key = (node, _READ_CONSISTENCY.get())
+        key = (self, _READ_CONSISTENCY.get())
         cache = current.computed_caches.get(key)
         if cache is None:
-            # This view must either run the body or replay a validated read footprint.
             cache = current.computed_caches[key] = _ComputedCache()
         return cache
 
-    def validated(self, node: _Derived) -> _ComputedCache:
-        cache = self.current(node)
-        if cache.version == 0 and cache is not self._committed and self._try_reuse(node):
-            return self.current(node)
+    def _validated_cache(self) -> _ComputedCache:
+        cache = self.current_cache()
         if cache.epoch == _runtime.epoch:
             return cache
         if cache.settled:
@@ -496,34 +444,8 @@ class _ComputedMemo:
         cache.settled = False
         cache.epoch = -1
         cache.sources = {}
-        cache.reusable = None
-        eligible = self._reuse and cache is self._committed
-        capture_enabled = eligible and (self._capture_next or capture_active())
-        started = perf_counter_ns() if eligible else 0
-        try:
-            outer = FRAME.get()
-            capture = ReadCapture() if capture_enabled else None
-            if capture is None:
-                unsupported_read()
-            with FRAME.set(
-                EvaluationFrame(
-                    collector=cache,
-                    capture=(capture, ReadRule.INHERIT) if capture is not None else outer.capture,
-                    bindings=outer.bindings,
-                    stack=entering(node),
-                    read_only=object(),
-                )
-            ):
-                value = node._function(node.owner)
-        except BaseException:
-            # A parent that catches this failure must not reuse a partial read history.
-            unsupported_read()
-            raise
-        elapsed = perf_counter_ns() - started if eligible else 0
-        if eligible:
-            # Cheap evaluations skip footprint collection next time. Timing the body
-            # still lets a computation become eligible if its workload later grows.
-            self._capture_next = elapsed >= _MIN_REUSE_NS
+        with FRAME.set(FRAME.get()._replace(collector=cache, stack=entering(self), read_only=object())):
+            value = self._function(self.owner)
         cache.settled = True
         # Recomputing is not a write, so the epoch stays put: nothing downstream can be stale
         # from it, and bumping would make every settled node on the thread walk its sources.
@@ -534,76 +456,17 @@ class _ComputedMemo:
             # at version 1 could otherwise make different results appear identical.
             self._version += 1
             cache.version = self._version
-        if capture is not None and all(isinstance(source, (_Cell, _Version, _Derived)) for source in cache.sources):
-            footprint = capture.finish()
-            if footprint is not None:
-                cache.reusable = _ReusableResult(
-                    cache.value, cache.version, tuple(cache.sources.items()), footprint, elapsed
-                )
-        if cache is self._committed:
-            self._reuse_misses = 0
         return cache
-
-    def _try_reuse(self, root: _Derived) -> bool:
-        result = self._committed.reusable
-        if result is None or result.elapsed_ns < _MIN_REUSE_NS * (1 + len(result.footprint.cells) / 16):
-            return False
-        current = _active()
-        assert current is not None
-        policy = _READ_CONSISTENCY.get()
-        plan: dict[tuple[_Derived, _ReadConsistency], _ReusableResult] = {}
-
-        def collect(node: _Derived, candidate: _ReusableResult, policy: _ReadConsistency) -> bool:
-            key = (node, policy)
-            previous = plan.get(key)
-            if previous is not None:
-                return previous is candidate
-            existing = current.computed_caches.get(key)
-            if existing is not None and existing.version not in (0, candidate.version):
-                return False
-            plan[key] = candidate
-            for child, rule, child_result in candidate.footprint.children:
-                child_policy = policy
-                if rule is ReadRule.RELAXED:
-                    child_policy = _ReadConsistency.RELAXED
-                elif rule is ReadRule.STRONG and policy is not _ReadConsistency.RELAXED:
-                    child_policy = _ReadConsistency.STRONG
-                if not collect(child, child_result, child_policy):
-                    return False
-            return True
-
-        # Eligibility is side-effect free. In particular, do not validate by running
-        # nested computeds under the caller's policy before replaying their own scopes.
-        if not result.footprint.current(current) or not collect(root, result, policy):
-            self._reuse_misses += 1
-            if self._reuse_misses >= _MAX_REUSE_MISSES:
-                self._committed.reusable = None
-            return False
-        result.footprint.replay(
-            current, strong=policy is _ReadConsistency.STRONG, relaxed=policy is _ReadConsistency.RELAXED
-        )
-        for key, candidate in plan.items():
-            current.computed_caches[key] = _ComputedCache(
-                sources=dict(candidate.sources),
-                value=candidate.value,
-                version=candidate.version,
-                settled=True,
-                epoch=_runtime.epoch,
-                reusable=candidate,
-            )
-        self._reuse_misses = 0
-        return True
 
 
 class _Computed:
     """Bind a computed function to a separate cache on each model instance."""
 
-    def __init__(self, function: Callable[[Any], Any], *, reuse: bool = False) -> None:
+    def __init__(self, function: Callable[[Any], Any]) -> None:
         self._function = function
         self.public_name = function.__name__
         self._name = f"__computed_{function.__name__}"
         self._label = function.__name__
-        self._reuse = reuse
 
     def __set_name__(self, owner: type, name: str) -> None:
         self.public_name = name
@@ -619,7 +482,7 @@ class _Computed:
         """Return this computed's node on `instance`, unevaluated until something reads it."""
         node = instance.__dict__.get(self._name)
         if node is None:
-            node = instance.__dict__[self._name] = _Derived(self._function, instance, self._label, reuse=self._reuse)
+            node = instance.__dict__[self._name] = _Derived(self._function, instance, self._label)
         return node
 
 
@@ -649,7 +512,6 @@ class ComputedReport:
 
 def inspect_cells(owner: ReactiveStateOwner) -> dict[str, CellReport]:
     """Report every declared state field on `owner`, by public name."""
-    unsupported_read()
     reports: dict[str, CellReport] = {}
     for name, descriptor in _descriptors(type(owner), _State):
         cell = descriptor.cell(owner)
@@ -659,11 +521,10 @@ def inspect_cells(owner: ReactiveStateOwner) -> dict[str, CellReport]:
 
 def inspect_computed(owner: ReactiveStateOwner) -> dict[str, ComputedReport]:
     """Report every computed's cache in the current view without evaluating it."""
-    unsupported_read()
     reports: dict[str, ComputedReport] = {}
     for name, descriptor in _descriptors(type(owner), _Computed):
         node = descriptor.node(owner)
-        cache = node._memo.current(node)
+        cache = node.current_cache()
         reports[name] = ComputedReport(id(node), cache.settled, cache.version, tuple(map(id, cache.sources)))
     return reports
 
@@ -695,9 +556,7 @@ def export_state(owner: ReactiveStateOwner) -> dict[str, Any]:
             exported[name] = getattr(owner, name)
         else:
             cell = descriptor.cell(owner)
-            version = cell.validated_version()
-            record_cell_guard(cell, version)
-            cell.track(version)
+            cell.track(cell.validated_version())
     return exported
 
 

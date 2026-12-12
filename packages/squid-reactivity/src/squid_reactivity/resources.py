@@ -40,7 +40,6 @@ from squid_reactivity._errors import ReactiveCycleError, _AtomicResourcePending
 from squid_reactivity._errors import ResourceNotReadyError as ResourceNotReadyError
 from squid_reactivity._evaluation import cycle_path, settling
 from squid_reactivity._frame import FRAME
-from squid_reactivity._read_capture import unsupported_read
 from squid_reactivity._runtime import _bump_epoch
 from squid_reactivity._tracking import _DependencyCollector, _ReactiveSource
 from squid_reactivity.completion import Completion
@@ -313,7 +312,6 @@ class Resource[ValueT](AsyncBinding[ResourceStatus[ValueT]], _ReactiveSource, Su
 
     def track(self) -> None:
         """Record this resource and its version as a dependency of the current reader."""
-        unsupported_read()
         consumer = FRAME.get().collector
         if consumer is None or consumer is self:
             return

@@ -9,7 +9,6 @@ from contextlib import contextmanager
 from typing import Protocol
 
 from squid_reactivity._frame import FRAME
-from squid_reactivity._read_capture import unsupported_read
 
 
 class AsyncBinding[StatusT](Protocol):
@@ -42,7 +41,6 @@ def observe_async_bindings() -> Generator[list[AsyncBinding[object]]]:
 
 def _observe(binding: AsyncBinding[object]) -> None:
     # Reuse would skip discovery in the next async-observation scope.
-    unsupported_read()
     observed = FRAME.get().bindings
     if observed is not None:
         observed.append(binding)

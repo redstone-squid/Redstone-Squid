@@ -44,35 +44,30 @@ class _ComputedDecorator(Protocol):
 
 
 @overload
-def computed[T](function: Callable[[Any], Coroutine[Any, Any, T]], *, reuse: bool = False) -> T: ...
+def computed[T](function: Callable[[Any], Coroutine[Any, Any, T]]) -> T: ...
 
 
 @overload
-def computed[T](function: Callable[[Any], T], *, reuse: bool = False) -> T: ...
+def computed[T](function: Callable[[Any], T]) -> T: ...
 
 
 @overload
-def computed(function: None = None, *, reuse: bool = False) -> _ComputedDecorator: ...
+def computed(function: None = None) -> _ComputedDecorator: ...
 
 
-def computed(function: Callable[[Any], Any] | None = None, *, reuse: bool = False) -> Any:
+def computed(function: Callable[[Any], Any] | None = None) -> Any:
     """Cache a read-only derivation and track the reactive inputs it reads.
 
     An async def exposes its resolved value. Rendering waits for pending inputs
     and retries the derivation. A failed read raises the loader's exception.
     Async bodies may run again when a dependency needs loading.
 
-    Synchronous results are cached per transaction and read policy. Use
-    reuse=True for expensive synchronous derivations that can safely replay
-    their input observations across transactions.
+    Synchronous results are cached per transaction and read policy.
     """
 
     def decorate(body: Callable[[Any], Any]) -> Any:
         if iscoroutinefunction(body):
-            if reuse:
-                message = "reuse=True requires a synchronous computed"
-                raise TypeError(message)
             return _AsyncComputed(body)
-        return _Computed(body, reuse=reuse)
+        return _Computed(body)
 
     return decorate if function is None else decorate(function)

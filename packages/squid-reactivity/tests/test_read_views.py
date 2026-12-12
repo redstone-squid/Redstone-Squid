@@ -129,7 +129,7 @@ def test_empty_transactions_preserve_the_committed_cache_but_evaluate_their_own(
     calls: list[int] = []
 
     class Counted(Model):
-        @computed(reuse=False)
+        @computed
         def counted(self) -> int:
             calls.append(self.value)
             return self.value
@@ -198,7 +198,7 @@ def test_switching_read_policies_reuses_each_cache_and_preserves_strong_reads() 
     calls: list[int] = []
 
     class Counted(Model):
-        @computed(reuse=False)
+        @computed
         def counted(self) -> int:
             calls.append(self.value)
             return self.value
@@ -286,3 +286,29 @@ def test_closed_transactions_release_cached_values_even_in_copied_contexts(rollb
             raise ValueError("abort")
     assert reference() is None
     assert inherited.run(lambda: owner.box) is owner.box
+
+
+def test_default_decorators_keep_ambient_results_local_to_each_view() -> None:
+    ambient = [0]
+    calls: list[str] = []
+
+    class Owner(Reactive):
+        @computed
+        def bare(self) -> int:
+            calls.append("bare")
+            return ambient[0]
+
+        @computed()
+        def configured(self) -> int:
+            calls.append("configured")
+            return ambient[0]
+
+    owner = Owner()
+    assert owner.bare == owner.configured == 0
+    for value in (1, 2):
+        ambient[0] = value
+        with transaction():
+            assert owner.bare == owner.configured == value
+            assert owner.bare == owner.configured == value
+        assert owner.bare == owner.configured == 0
+    assert calls == ["bare", "configured"] * 3
