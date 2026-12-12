@@ -5,9 +5,10 @@ from dataclasses import dataclass, replace
 from squid_i18n import tree
 from squid_ui.authoring.presentations import FidelityEffect, SemanticRef
 from squid_ui.content.assets import Asset
+from squid_ui.content.text import resolve_text
 from squid_ui.errors import DrawInvariantError
 from squid_ui.ext.html import scene
-from squid_ui.ext.html._forms import HtmlFormRenderer
+from squid_ui.ext.html._forms import HtmlFormRenderer, _attributes
 from squid_ui.ext.html._text import html_text
 from squid_ui.planning import controls
 from squid_ui.planning.composition import (
@@ -159,68 +160,11 @@ class HtmlCompositionRules[RenderTargetT]:
                             url=url,
                         ),
                     )
-                case EntityRealization(node=control, choices=choices):
-                    metadata = (
-                        scene.HtmlAttribute(scene.HtmlAttributeName.NAME, control.action),
-                        scene.HtmlAttribute(scene.HtmlAttributeName.ENTITY_TYPE, control.entity_type.value),
-                        scene.HtmlAttribute(
-                            scene.HtmlAttributeName.CONVERSATION_TYPES,
-                            ",".join(value.value for value in control.conversation_types),
-                        ),
-                        scene.HtmlAttribute(scene.HtmlAttributeName.SELECTION_MIN, control.min_values),
-                        scene.HtmlAttribute(scene.HtmlAttributeName.SELECTION_MAX, control.max_values),
-                        scene.HtmlAttribute(scene.HtmlAttributeName.ARIA_LABEL, control.placeholder or control.action),
-                    )
-                    children = tuple(
-                        scene.HtmlElement(
-                            scene.HtmlTag.OPTION,
-                            (text((tree.literal(option.label),)),),
-                            attributes=(
-                                scene.HtmlAttribute(scene.HtmlAttributeName.VALUE, option.value),
-                                *(
-                                    (scene.HtmlAttribute(scene.HtmlAttributeName.SELECTED, value=True),)
-                                    if option.default
-                                    else ()
-                                ),
-                                *(
-                                    (scene.HtmlAttribute(scene.HtmlAttributeName.TITLE, option.description),)
-                                    if option.description is not None
-                                    else ()
-                                ),
-                            ),
-                        )
-                        for option in choices
-                    )
-                    attributes = (
-                        (
-                            (scene.HtmlAttribute(scene.HtmlAttributeName.MULTIPLE, value=True),)
-                            if control.max_values > 1
-                            else ()
-                        )
-                        if choices
-                        else (
-                            scene.HtmlAttribute(scene.HtmlAttributeName.TYPE, "text"),
-                            scene.HtmlAttribute(
-                                scene.HtmlAttributeName.VALUE,
-                                ",".join(value.encode() for value in control.default_values),
-                            ),
-                            *(
-                                (scene.HtmlAttribute(scene.HtmlAttributeName.PLACEHOLDER, control.placeholder),)
-                                if control.placeholder is not None
-                                else ()
-                            ),
-                        )
-                    )
-                    return (
-                        scene.HtmlElement(
-                            scene.HtmlTag.SELECT if choices else scene.HtmlTag.INPUT,
-                            children,
-                            attributes=metadata + attributes,
-                            action=scene.HtmlActionRef(control.action, control.mode),
-                            form=scene.HtmlFormRef(control.action, control.action),
-                        ),
-                    )
-                case SelectRealization(node=control, navigation=navigation, summaries=summaries):
+                case EntityRealization() as entity:
+                    picker = _picker(entity, context)
+                    texts.extend(_text_leaves(picker))
+                    return (picker,)
+                case SelectRealization(navigation=navigation, summaries=summaries) as select:
                     overview = (
                         (
                             scene.HtmlElement(
@@ -233,56 +177,9 @@ class HtmlCompositionRules[RenderTargetT]:
                         if summaries is not None
                         else ()
                     )
-                    destination = control.destination
-                    name = destination.key if isinstance(destination, controls.Action) else destination.route_id
-                    action, route, _ = _references(destination)
-                    texts.extend(option.label for option in control.options)
-                    options = tuple(
-                        scene.HtmlElement(
-                            scene.HtmlTag.OPTION,
-                            (scene.HtmlText(option.label),),
-                            attributes=(
-                                scene.HtmlAttribute(scene.HtmlAttributeName.VALUE, option.value),
-                                *(
-                                    (scene.HtmlAttribute(scene.HtmlAttributeName.TITLE, option.description),)
-                                    if option.description is not None
-                                    else ()
-                                ),
-                                *(
-                                    (scene.HtmlAttribute(scene.HtmlAttributeName.SELECTED, value=True),)
-                                    if option.default
-                                    else ()
-                                ),
-                            ),
-                        )
-                        for option in control.options
-                    )
-                    result = (
-                        *overview,
-                        scene.HtmlElement(
-                            scene.HtmlTag.SELECT,
-                            options,
-                            attributes=(
-                                scene.HtmlAttribute(scene.HtmlAttributeName.NAME, name),
-                                *(
-                                    (scene.HtmlAttribute(scene.HtmlAttributeName.MULTIPLE, value=True),)
-                                    if control.max_values > 1
-                                    else ()
-                                ),
-                                *(
-                                    (scene.HtmlAttribute(scene.HtmlAttributeName.DISABLED, "disabled"),)
-                                    if control.disabled
-                                    else ()
-                                ),
-                                scene.HtmlAttribute(scene.HtmlAttributeName.SELECTION_MIN, control.min_values),
-                                scene.HtmlAttribute(scene.HtmlAttributeName.SELECTION_MAX, control.max_values),
-                                scene.HtmlAttribute(scene.HtmlAttributeName.ARIA_LABEL, control.placeholder or name),
-                            ),
-                            action=action,
-                            route=route,
-                            form=scene.HtmlFormRef(name, name) if action is not None else None,
-                        ),
-                    )
+                    picker = _picker(select, context)
+                    texts.extend(_text_leaves(picker))
+                    result = (*overview, picker)
                     result += tuple(node for child in part.children for node in visit(child))
                     return (scene.HtmlElement(scene.HtmlTag.NAV, result),) if navigation else result
                 case TextSequenceRealization() as sequence:
@@ -593,3 +490,73 @@ def _references(
             return None, scene.HtmlRouteRef(route_id), None
         case controls.Url(url):
             return None, None, scene.HtmlUrlRef(url)
+
+
+def _picker(realization: EntityRealization | SelectRealization, context: PlanningContext) -> scene.HtmlElement:
+    """Render a choice or entity picker with its authored selection and limits."""
+    attr = scene.HtmlAttributeName
+    control = realization.node
+    extra: tuple[scene.HtmlAttribute, ...] = ()
+    if isinstance(realization, EntityRealization):
+        entity = realization.node
+        options = realization.choices
+        name = entity.action
+        action, route = scene.HtmlActionRef(name, entity.mode), None
+        extra = _attributes(
+            (attr.ENTITY_TYPE, entity.entity_type.value),
+            (attr.CONVERSATION_TYPES, ",".join(value.value for value in entity.conversation_types)),
+        )
+        if not options:
+            extra += _attributes(
+                (attr.TYPE, "text"),
+                (attr.VALUE, ",".join(value.encode() for value in entity.default_values)),
+                (attr.PLACEHOLDER, entity.placeholder),
+            )
+    else:
+        options = realization.node.options
+        destination = realization.node.destination
+        name = destination.key if isinstance(destination, controls.Action) else destination.route_id
+        action, route, _ = _references(destination)
+
+    children: list[scene.HtmlNode] = []
+    selected = any(option.default for option in options)
+    if options and control.max_values == 1 and (not control.min_values or not selected):
+        # Without a blank option the browser silently selects the first command.
+        placeholder = control.placeholder or resolve_text(context.chrome.unanswered, context.localization).plain()
+        children.append(
+            scene.HtmlElement(
+                scene.HtmlTag.OPTION,
+                (scene.HtmlText(placeholder),),
+                attributes=_attributes(
+                    (attr.VALUE, ""), (attr.DISABLED, control.min_values > 0), (attr.SELECTED, not selected)
+                ),
+            )
+        )
+    children.extend(
+        scene.HtmlElement(
+            scene.HtmlTag.OPTION,
+            (scene.HtmlText(option.label),),
+            attributes=_attributes(
+                (attr.VALUE, option.value),
+                (attr.TITLE, option.description),
+                (attr.SELECTED, option.default or None),
+            ),
+        )
+        for option in options
+    )
+    return scene.HtmlElement(
+        scene.HtmlTag.SELECT if options else scene.HtmlTag.INPUT,
+        tuple(children),
+        attributes=_attributes(
+            (attr.NAME, name),
+            (attr.MULTIPLE, True if options and control.max_values > 1 else None),
+            (attr.DISABLED, control.disabled or None),
+            (attr.SELECTION_MIN, control.min_values),
+            (attr.SELECTION_MAX, control.max_values),
+            (attr.ARIA_LABEL, control.placeholder or name),
+        )
+        + extra,
+        action=action,
+        route=route,
+        form=scene.HtmlFormRef(name, name) if action is not None else None,
+    )
