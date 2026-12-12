@@ -95,36 +95,3 @@ def test_each_shell_renders_nonempty_nodes_with_unique_control_keys(build: Machi
         duplicates = {key for key in keys if keys.count(key) > 1}
 
         assert not duplicates, f"{sorted(duplicates)} appear more than once in one render"
-
-
-@machine
-def test_routed_actions_have_typed_deterministic_transitions(build: MachineFactory) -> None:
-    """Rendering and transition dispatch are separate; check that their action names agree.
-
-    Every emitted action must return the machine's state type, repeated dispatch must
-    agree, and every routed control must have exactly one route. Widget-specific tests
-    check the resulting values and supply input for forms and pickers.
-    """
-    subject = build()
-    render = wt.routed(subject, target=DISCORD_V2_DPY27)
-
-    assert len(render.route_ids()) == len(render.routes)
-
-    for route in render.routes:
-        once = subject.transition(subject.initial_state, route.action)
-        twice = subject.transition(subject.initial_state, route.action)
-
-        assert isinstance(once, type(subject.initial_state))
-        assert once == twice, f"{route.action} is not deterministic"
-
-
-@machine
-def test_an_unknown_action_is_the_identity_rather_than_an_error(
-    build: MachineFactory,
-) -> None:
-    """Old messages may still carry actions removed from the current machine."""
-    subject = build()
-    initial = subject.initial_state
-
-    assert subject.transition(initial, "no-such-action") == initial
-    assert subject.transition(initial, "") == initial

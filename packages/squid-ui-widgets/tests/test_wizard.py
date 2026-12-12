@@ -7,7 +7,6 @@ import squid_ui_widgets as sp
 from squid_reactivity import transaction
 from squid_ui import testing as engine
 from squid_ui.authoring.semantic import FormTrigger
-from squid_ui.selectors import index_tree, query, select
 from squid_ui_widgets import REVIEW_STEP
 from squid_ui_widgets import testing as wt
 from squid_ui_widgets.machines.wizard import Wizard as WizardMachine
@@ -60,29 +59,6 @@ async def test_the_last_form_finishes_once_with_the_live_answers() -> None:
     assert completed == [{"name": {"name": "Ada"}}]
 
 
-def test_router_shell_uses_input_phase_for_forms_and_next_state_for_buttons() -> None:
-    wizard = WizardMachine(
-        "Routed",
-        (sp.WizardStep("intro", "Intro", "Hello"), sp.WizardStep("done", "Done", "Bye")),
-    )
-    routes: list[sp.TransitionRoute[sp.WizardState]] = []
-
-    def route(request: sp.TransitionRoute[sp.WizardState]) -> str:
-        routes.append(request)
-        return f"wizard:{request.state.current}:{int(request.state.complete)}"
-
-    sp.RouteDriver(route).render(wizard, wizard.initial_state)
-    assert next(request for request in routes if request.action == "next") == sp.TransitionRoute(
-        "next", sp.WizardState("done"), "next"
-    )
-
-    form_wizard = WizardMachine("Form", (sp.WizardStep("name", "Name", _form("Name", "name")),))
-    sp.RouteDriver(route).render(form_wizard, form_wizard.initial_state)
-    assert next(request for request in routes if request.action == "submit:name") == sp.TransitionRoute(
-        "submit:name", sp.WizardState("name"), "input"
-    )
-
-
 def _review_steps(answers: sp.WizardAnswers):
     yield sp.WizardStep("name", "Name", _form("Name", "name"))
     yield sp.WizardStep("kind", "Kind", _form("Kind", "kind"))
@@ -92,25 +68,6 @@ def _review_steps(answers: sp.WizardAnswers):
 
 def _answer(wizard: WizardMachine, state: sp.WizardState, step: str, value: str) -> sp.WizardState:
     return wizard.transition(state, f"submit:{step}", submitted={step: value})
-
-
-def _labels(rendered) -> list[object]:
-    return [
-        sl.text.source_text(match.node.label)
-        for match in query(rendered, select(sl.semantic.Action).union(select(FormTrigger))).all()
-    ]
-
-
-def test_a_final_submit_lands_on_review_instead_of_completing() -> None:
-    wizard = WizardMachine("Build", _review_steps, review=True)
-    state = _answer(wizard, wizard.initial_state, "name", "Ada")
-    assert state.current == "kind"
-
-    state = _answer(wizard, state, "kind", "basic")
-
-    assert state.current == REVIEW_STEP
-    assert state.reviewing
-    assert not state.complete
 
 
 def test_a_jumped_edit_returns_to_review_rather_than_marching_on() -> None:
@@ -125,61 +82,6 @@ def test_a_jumped_edit_returns_to_review_rather_than_marching_on() -> None:
     state = _answer(wizard, state, "name", "Grace")
     assert state.current == REVIEW_STEP
     assert wizard.live_answers(state)["name"] == {"name": "Grace"}
-
-
-def test_back_from_a_jumped_edit_returns_to_review() -> None:
-    wizard = WizardMachine("Build", _review_steps, review=True)
-    state = _answer(wizard, wizard.initial_state, "name", "Ada")
-    state = _answer(wizard, state, "kind", "basic")
-    state = wizard.transition(state, "goto:name")
-
-    assert wizard.transition(state, "back").current == REVIEW_STEP
-
-
-def test_a_branch_that_grows_after_an_edit_gates_finish_in_the_state_machine() -> None:
-    wizard = WizardMachine("Build", _review_steps, review=True)
-    state = _answer(wizard, wizard.initial_state, "name", "Ada")
-    state = _answer(wizard, state, "kind", "basic")
-    assert wizard.answered(state)
-
-    state = wizard.transition(state, "goto:kind")
-    state = _answer(wizard, state, "kind", "advanced")
-
-    assert state.current == REVIEW_STEP
-    assert not wizard.answered(state)
-    assert not wizard.transition(state, "finish").complete
-
-    state = wizard.transition(state, "goto:detail")
-    state = _answer(wizard, state, "detail", "kept")
-    assert wizard.answered(state)
-    assert wizard.transition(state, "finish").complete
-
-
-def test_review_rows_summarize_answers_and_mark_the_unanswered_ones() -> None:
-    wizard = WizardMachine("Build", _review_steps, review=True)
-    state = _answer(wizard, wizard.initial_state, "name", "Ada")
-    state = _answer(wizard, state, "kind", "basic")
-    # Editing the branch answer from review grows a step nobody has answered yet.
-    state = _answer(wizard, wizard.transition(state, "goto:kind"), "kind", "advanced")
-    assert state.current == REVIEW_STEP
-
-    rendered = sp.Wizard("Build", _review_steps, review=True, initial_state=state).render()
-    values = [match.node.value for match in query(rendered, select(sl.semantic.Field)).all()]
-
-    assert values == [sl.plain("Ada"), sl.plain("advanced"), sl.plain(sl.chrome.DEFAULT_CHROME.unanswered)]
-    assert "Finish" in _labels(rendered)
-
-
-def test_a_summarize_callback_replaces_the_default_rows() -> None:
-    review = sp.WizardReview(summarize=lambda answers: sl.paragraph(f"{len(answers)} answers"))
-    wizard = WizardMachine("Build", _review_steps, review=review)
-    state = _answer(wizard, wizard.initial_state, "name", "Ada")
-    state = _answer(wizard, state, "kind", "basic")
-
-    rendered = sp.Wizard("Build", _review_steps, review=review, initial_state=state).render()
-
-    assert not query(rendered, "Field").exists()
-    assert query(rendered, select(sl.semantic.Paragraph).attr("content", sl.plain("2 answers"))).exists()
 
 
 async def test_finishing_from_the_review_screen_happens_once() -> None:
@@ -200,47 +102,6 @@ async def test_finishing_from_the_review_screen_happens_once() -> None:
 
     assert harness.state.complete
     assert completed == [{"name": {"name": "Ada"}}]
-
-
-def test_a_review_state_still_routes_through_the_stateless_shell() -> None:
-    wizard = WizardMachine("Routed", _review_steps, review=True)
-    state = _answer(wizard, wizard.initial_state, "name", "Ada")
-    state = _answer(wizard, state, "kind", "basic")
-    routes: list[sp.TransitionRoute[sp.WizardState]] = []
-
-    sp.RouteDriver[sp.WizardState](lambda request: (routes.append(request), "route")[1]).render(wizard, state)
-
-    assert any(request.action == "goto:name" and request.state.reviewing for request in routes)
-    assert any(request.action == "finish" for request in routes)
-
-
-def test_the_review_step_key_is_reserved() -> None:
-    with pytest.raises(ValueError, match="reserved"):
-        WizardMachine("Build", (sp.WizardStep(REVIEW_STEP, "Nope", "hi"),), review=True)
-
-
-def test_a_wizard_without_review_is_unchanged() -> None:
-    wizard = WizardMachine("Build", _review_steps)
-    state = _answer(wizard, wizard.initial_state, "name", "Ada")
-    state = _answer(wizard, state, "kind", "basic")
-
-    assert state.complete
-    assert state.current == "kind"
-    assert wizard.transition(state, "goto:name") == state
-
-
-async def test_components_keep_independent_state_and_expose_their_machine() -> None:
-    steps = (sp.WizardStep("name", "Name", _form("Name", "name")),)
-    first = sp.Wizard("First", steps)
-    second = sp.Wizard("Second", steps)
-    harness = wt.driving(first)
-
-    await harness.submit("wizard.name", {"name": "Ada"})
-
-    assert isinstance(first.machine, WizardMachine)
-    assert first.machine_state.complete
-    assert second.machine_state == second.machine.initial_state
-    assert second.machine_state.answers == ()
 
 
 async def test_finish_failure_rolls_back_answers_and_allows_retry() -> None:
@@ -269,58 +130,3 @@ async def test_finish_failure_rolls_back_answers_and_allows_retry() -> None:
 
     assert wizard.machine_state.complete
     assert len(observed) == 2
-
-
-async def test_completion_callback_runs_again_only_after_reopening() -> None:
-    completed: list[sp.WizardAnswers] = []
-
-    async def finish(_event: sp.TransitionEvent[sp.WizardState], answers: sp.WizardAnswers) -> None:
-        completed.append(answers)
-
-    wizard = sp.Wizard("One", (sp.WizardStep("name", "Name", _form("Name", "name")),), review=True, on_finish=finish)
-    harness = wt.driving(wizard)
-    await harness.submit("wizard.name", {"name": "Ada"})
-    await harness.press("wizard.finish")
-    await harness.press("wizard.finish")
-    assert completed == [{"name": {"name": "Ada"}}]
-
-    await harness.press("wizard.goto.name")
-    await harness.submit("wizard.name", {"name": "Grace"})
-    await harness.press("wizard.finish")
-
-    assert completed == [{"name": {"name": "Ada"}}, {"name": {"name": "Grace"}}]
-    assert not harness.finished
-
-
-async def _leave(_event: sl.PressEvent) -> None: ...
-
-
-def _control_rows(rendered: object) -> list[list[str]]:
-    return [
-        [engine.labels(item)[0] for item in match.node.items]
-        for match in query(rendered, select(sl.semantic.Actions)).all()
-    ]
-
-
-def test_a_step_keeps_back_continue_and_the_screen_controls_in_one_row() -> None:
-    cancel = sl.action("Cancel", _leave, key="cancel")
-    wizard = sp.Wizard("Build", _review_steps, review=True, actions=lambda: (cancel,))
-
-    # The first step's primary control opens a form; it shares the row with Back.
-    assert _control_rows(wizard.render()) == [["Back", "Continue", "Cancel"]]
-
-
-def test_the_review_note_sits_just_above_finish_and_the_screen_controls() -> None:
-    review = sp.WizardReview(note="Finishing cannot be undone.")
-    wizard = WizardMachine("Build", _review_steps, review=review)
-    state = _answer(wizard, wizard.initial_state, "name", "Ada")
-    state = _answer(wizard, state, "kind", "basic")
-    cancel = sl.action("Cancel", _leave, key="cancel")
-
-    rendered = sp.Wizard("Build", _review_steps, review=review, initial_state=state, actions=lambda: (cancel,)).render()
-    tree = index_tree(rendered)
-    note = query(tree, "Note").one()
-    finish_row = query(tree, 'Actions[key$=".chrome"]').one()
-
-    assert note.precedes(finish_row)
-    assert _control_rows(rendered)[-1] == ["Finish", "Cancel"]

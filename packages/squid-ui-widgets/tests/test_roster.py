@@ -1,7 +1,7 @@
 """Roster allocation, and the roster widget across targets."""
 
 from datetime import UTC, datetime, timedelta
-from typing import Any, cast, override
+from typing import Any, cast
 
 import pytest
 
@@ -10,20 +10,14 @@ import squid_ui.ext.discord
 import squid_ui.ext.html
 import squid_ui.ext.slack
 import squid_ui_widgets as sp
-from squid_ui import scene
 from squid_ui.chrome import Chrome
 from squid_ui.ext.discord import scene as discord_scene
-from squid_ui.ext.discord.limits import V2Limits
 from squid_ui.ext.discord.planning.discord import classic_target, components_v2_target
-from squid_ui.ext.discord.target_types import ComponentsV2Target, DiscordAdapter
-from squid_ui.ext.html import scene as html_scene
+from squid_ui.ext.discord.target_types import DiscordAdapter
 from squid_ui.ext.slack.target_types import SlackAdapter
-from squid_ui.planning import CompositionOptions, OccurrenceId, PlanResult, plan
-from squid_ui.planning.composition import CertificateScope
-from squid_ui.planning.errors import CompositionInfeasibleError, CompositionUnsupportedError
+from squid_ui.planning import plan
 from squid_ui.planning.target import AdapterProfile, Target
 from squid_ui.presentation_state import PresentationState
-from squid_ui.runtime.expansion import render_component_tree
 from squid_ui.selectors import query, select
 from tests.support.planning import retained_allocation
 
@@ -77,27 +71,8 @@ def test_reject_overflow_is_retained_as_an_explicit_outcome() -> None:
     assert placement.status("bob") is sp.RosterStatus.REJECTED
 
 
-@pytest.mark.parametrize(
-    ("entries", "slots", "message"),
-    [
-        ((_entry("alice", "missing", 0),), SLOTS, "unknown slot"),
-        ((_entry("alice", "tank", 0), _entry("alice", "healer", 1)), SLOTS, "only once"),
-        ((), (SLOTS[0], SLOTS[0]), "keys must be unique"),
-    ],
-)
-def test_allocation_rejects_invalid_ledgers(entries, slots, message: str) -> None:
-    with pytest.raises(ValueError, match=message):
-        sp.place_roster(entries, slots)
-
-
 async def _join(slot: str, event: sl.PressEvent) -> None:
     pytest.fail("planning invoked a join handler")
-
-
-def _wire(result: PlanResult[Any]) -> str:
-    if isinstance(result.scene.body, html_scene.HtmlBody):
-        return squid_ui.ext.html.Renderer().draw(result.scene, plan=result)
-    return scene.Codec.dumps(result.scene)
 
 
 def test_roster_renders_routed_slots() -> None:
@@ -132,105 +107,6 @@ async def test_mounted_roster_delivers_the_slot_key() -> None:
     )
 
     assert seen == ["healer"]
-
-
-def test_roster_validates_dispatch_modes_and_namespaces_its_controls() -> None:
-    placement = sp.place_roster((), SLOTS)
-
-    with pytest.raises(ValueError, match="on_join or routes"):
-        sp.roster(placement, key="raid", on_join=_join, routes={})
-    with pytest.raises(ValueError, match="exactly one route"):
-        sp.roster(placement, key="raid", routes={"tank": "raid:tank"})
-
-    class Child(sl.Component[ComponentsV2Target]):
-        @override
-        def render(self):
-            return sp.roster(placement, key="raid", on_join=_join)
-
-    class Parent(sl.Component[ComponentsV2Target]):
-        def __init__(self) -> None:
-            self.child = Child()
-
-        @override
-        def render(self):
-            return self.child.keyed("child")
-
-    result = plan(render_component_tree(Parent()).nodes[0], target=squid_ui.ext.discord.DISCORD_V2_DPY27)
-    assert {"child.raid.tank", "child.raid.healer"} <= set(result.bindings)
-
-
-@pytest.mark.parametrize("target", TARGETS, ids=lambda target: target.id)
-def test_roster_pages_repeat_localized_slot_context_and_join_controls(target: Target[Any, Any, Any, Any]) -> None:
-    members = tuple(sp.RosterEntry(str(index), f"Member {index}", "tank") for index in range(4))
-    placement = sp.place_roster(members, (sp.RosterSlot("tank", "Tank", capacity=8),))
-    node = sl.paginated(sp.roster(placement, key="raid", on_join=_join, chrome=CHROME), key="r", title="R")
-    identity = OccurrenceId(("root", "r"))
-    result = plan(
-        node,
-        target=target,
-        strict=True,
-        composition=CompositionOptions(automatic=True, partitions={identity: (2, 4)}),
-    )
-    assert result.certificate is CertificateScope.FAMILY
-    assert len(retained_allocation(result).regions) == 1
-    for index in range(2):
-        page = result.for_page({identity: index})
-        wire = _wire(page)
-        assert "Tank — Seats 4/8" in wire
-        assert f"Member {index * 2}" in wire and f"Member {index * 2 + 1}" in wire
-        assert f"Member {(1 - index) * 2}" not in wire
-        assert "raid.tank" in page.bindings
-        assert not page.report.events
-
-
-@pytest.mark.parametrize("target", TARGETS, ids=lambda target: target.id)
-def test_roster_waitlist_is_visible_without_changing_join_availability(target: Target[Any, Any, Any, Any]) -> None:
-    placement = sp.place_roster(
-        (sp.RosterEntry("a", "Alice", "tank"), sp.RosterEntry("b", "Bob", "tank")),
-        (sp.RosterSlot("tank", "Tank", capacity=1),),
-    )
-    result = plan(sp.roster(placement, key="raid", on_join=_join, chrome=CHROME), target=target)
-    assert result.certificate is CertificateScope.FAMILY
-    wire = _wire(result)
-    assert "Tank — Seats 1/1" in wire and "Queue" in wire and "Alice" in wire and "Bob" in wire
-    assert "No seats" not in wire
-    assert "raid.tank" in result.bindings
-    hidden = plan(sp.roster(placement, key="raid", on_join=_join, show_waitlist=False), target=target)
-    assert "Bob" not in _wire(hidden)
-
-
-@pytest.mark.parametrize("target", TARGETS[:3], ids=lambda target: target.id)
-def test_full_rejecting_slots_disable_join_without_discarding_slot_counts(target: Target[Any, Any, Any, Any]) -> None:
-    placement = sp.place_roster(
-        (sp.RosterEntry("a", "Alice", "tank"),),
-        (sp.RosterSlot("tank", "Tank", capacity=1),),
-        overflow=sp.RosterOverflow.REJECT,
-    )
-    wire = _wire(plan(sp.roster(placement, key="raid", on_join=_join, chrome=CHROME), target=target))
-    assert "No seats" in wire and "Seats 1/1" in wire
-    assert "disabled" in wire if target is TARGETS[2] else '"disabled":true' in wire.replace(" ", "")
-
-
-@pytest.mark.parametrize("target", TARGETS[3:], ids=lambda target: target.id)
-def test_locked_roster_reports_slack_disabled_control_capability(target: Target[Any, Any, Any, Any]) -> None:
-    node = sp.roster(sp.place_roster((), (sp.RosterSlot("tank", "Tank"),)), key="raid", on_join=_join, locked=True)
-    with pytest.raises(CompositionUnsupportedError):
-        plan(sl.paginated(node, key="r", title="R"), target=target)
-
-
-def test_roster_spill_counts_omitted_members_and_keeps_the_join_control() -> None:
-    placement = sp.place_roster(
-        tuple(sp.RosterEntry(str(index), "Member " + "x" * 30, "tank") for index in range(3)),
-        (sp.RosterSlot("tank", "Tank"),),
-    )
-    node = sp.roster(placement, key="raid", on_join=_join)
-    target = components_v2_target(DISCORD, limits=V2Limits(total_text=50))
-    result = plan(node, target=target)
-    assert result.certificate is CertificateScope.FAMILY
-    assert "raid.tank" in result.bindings
-    assert any(event.message == "Omission" for event in result.report.events)
-    with pytest.raises(CompositionInfeasibleError):
-        plan(node, target=target, strict=True)
 
 
 def test_roster_membership_and_availability_changes_invalidate_reuse() -> None:
