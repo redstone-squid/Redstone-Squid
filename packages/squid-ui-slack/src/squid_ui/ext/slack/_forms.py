@@ -2,6 +2,7 @@
 
 import hashlib
 from dataclasses import dataclass
+from datetime import date, time
 from string.templatelib import Template
 from typing import Any
 
@@ -123,10 +124,20 @@ class SlackFormRenderer:
                 minimum=None if field.minimum is None else str(field.minimum),
                 maximum=None if field.maximum is None else str(field.maximum),
             )
-        if isinstance(field, forms.DateField):
-            return scene.SlackDatePicker(field.key, initial, placeholder)
-        if isinstance(field, forms.TimeField):
-            return scene.SlackTimePicker(field.key, initial, placeholder)
+        if isinstance(field, forms.DateField | forms.TimeField):
+            # Keep attempted answers editable when a native picker cannot represent them.
+            try:
+                if isinstance(field, forms.DateField):
+                    day = date.fromisoformat(initial).isoformat() if initial else None
+                    return scene.SlackDatePicker(field.key, day, placeholder)
+                if not initial:
+                    return scene.SlackTimePicker(field.key, None, placeholder)
+                clock = time.fromisoformat(initial)
+            except ValueError:
+                return scene.SlackTextInput(field.key, initial, placeholder)
+            if clock.second or clock.microsecond or clock.tzinfo is not None:
+                return scene.SlackTextInput(field.key, initial, placeholder)
+            return scene.SlackTimePicker(field.key, clock.isoformat(timespec="minutes"), placeholder)
         if isinstance(field, forms.BoolField):
             option = scene.SlackOption(self.plain("Yes"), "true")
             selected = ("true",) if bool(prefill) else ()

@@ -1,7 +1,7 @@
 """Slack SDK drawing for message, modal, and App Home scenes."""
 
 from dataclasses import replace
-from datetime import date
+from datetime import date, time
 from typing import Any, cast
 
 import pytest
@@ -136,6 +136,28 @@ def test_modal_renderer_maps_every_portable_field_family() -> None:
         RadioButtonsElement,
     ]
     assert view.to_dict()["submit"]["text"] == "Save"
+
+
+def test_modal_pickers_keep_precise_and_invalid_prefills_editable() -> None:
+    spec = forms.FormSpec(
+        "Schedule",
+        (
+            forms.TimeField("Start", "start", default=time(8, 5)),
+            forms.TimeField("End", "end", default=time(9, 0, 3)),
+            forms.DateField("Day", "day"),
+        ),
+        prefill={"day": "tomorrow"},
+    )
+    result = sl.planning.plan(
+        sl.form_trigger("Save", spec, key="schedule", on_submit=_submitted),
+        target=ss.SLACK_MODAL_SDK343,
+    )
+
+    blocks = ss.ModalRenderer().draw(result.scene, plan=result).to_dict()["blocks"]
+
+    assert blocks[0]["element"]["initial_time"] == "08:05"
+    assert blocks[1]["element"]["initial_value"] == "09:00:03"
+    assert blocks[2]["element"]["initial_value"] == "tomorrow"
 
 
 def test_native_entity_selectors_draw_to_sdk_models() -> None:
