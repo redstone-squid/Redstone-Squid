@@ -401,8 +401,7 @@ class PostgresBuildRepository:
     ) -> None:
         """Rebuild creator, version, and tag relationships from the prepared build."""
         sql_build.build_versions = []
-        names = {fold_creator_name(credit.name): credit.name for credit in build.credits}
-        aliases = dict(zip(names, await self._get_or_create_aliases(session, list(names.values())), strict=True))
+        aliases = await self._get_or_create_aliases(session, build.credits)
         proposed_ids = {
             credit.proposed_account_id for credit in build.credits if credit.proposed_account_id is not None
         }
@@ -531,7 +530,13 @@ class PostgresBuildRepository:
             msg = f"Unknown tag definition IDs: {missing}"
             raise InvalidBuildError(msg, context={"build_id": build.id, "tag_ids": missing})
 
-        units = {unit.key: unit for unit in await session.scalars(select(UnitDefinition))}
+        requested = {item.display_unit for item in assignments if item.display_unit is not None}
+        dimensions = {}
+        if requested:
+            rows = await session.execute(
+                select(UnitDefinition.key, UnitDefinition.dimension).where(UnitDefinition.key.in_(requested))
+            )
+            dimensions = dict(rows.all())
 
         for assignment in assignments:
             definition = definitions[assignment.definition.id]
@@ -544,9 +549,9 @@ class PostgresBuildRepository:
                     value=assignment.value,
                     display_unit=(
                         assignment.display_unit
-                        if assignment.display_unit in units
+                        if assignment.display_unit is not None
                         and definition.canonical_unit_definition is not None
-                        and units[assignment.display_unit].dimension == definition.canonical_unit_definition.dimension
+                        and dimensions.get(assignment.display_unit) == definition.canonical_unit_definition.dimension
                         else None
                     ),
                     display_order=assignment.display_order,
@@ -557,40 +562,26 @@ class PostgresBuildRepository:
             )
 
     @staticmethod
-    async def _get_or_create_aliases(session: AsyncSession, igns: list[str]) -> list[int]:
-        """Resolve creator credits, creating names not already known.
-
-        Trim names, skip blanks, and deduplicate by normalized spelling while
-        preserving input order. The unique constraint and conflict handling let
-        concurrent submissions reuse the same alias. The column default derives
-        normalized_name from name.
-        """
-        alias_ids: list[int] = []
-        seen: set[str] = set()
-        for ign in igns:
-            name = ign.strip()
-            folded = fold_creator_name(name)
-            if not folded or folded in seen:
-                continue
-            seen.add(folded)
-
-            alias_id = await session.scalar(select(CreatorAlias.id).where(CreatorAlias.normalized_name == folded))
-            if alias_id is None:
-                result = await session.execute(
-                    pg_insert(CreatorAlias)
-                    .values(name=name)
-                    .on_conflict_do_nothing(index_elements=[CreatorAlias.normalized_name])
-                    .returning(CreatorAlias.id)
-                )
-                alias_id = result.scalar_one_or_none()
-            if alias_id is None:
-                # Lost the insert race against a concurrent submission naming the same creator.
-                alias_id = (
-                    await session.execute(select(CreatorAlias.id).where(CreatorAlias.normalized_name == folded))
-                ).scalar_one()
-            alias_ids.append(alias_id)
-
-        return alias_ids
+    async def _get_or_create_aliases(session: AsyncSession, credits: Sequence[Credit]) -> dict[str, int]:
+        """Resolve distinct spellings together, inserting new names in a consistent lock order."""
+        names = {fold_creator_name(credit.name): credit.name for credit in credits}
+        if not names:
+            return {}
+        lookup = select(CreatorAlias.normalized_name, CreatorAlias.id)
+        aliases = dict((await session.execute(lookup.where(CreatorAlias.normalized_name.in_(names.keys())))).all())
+        missing = names.keys() - aliases.keys()
+        if missing:
+            inserted = await session.execute(
+                pg_insert(CreatorAlias)
+                .values([{"name": names[key], "normalized_name": key} for key in sorted(missing)])
+                .on_conflict_do_nothing(index_elements=[CreatorAlias.normalized_name])
+                .returning(CreatorAlias.normalized_name, CreatorAlias.id)
+            )
+            aliases.update(inserted.all())
+            # Concurrent inserts skipped by ON CONFLICT become visible on the next statement.
+            if raced := missing - aliases.keys():
+                aliases.update((await session.execute(lookup.where(CreatorAlias.normalized_name.in_(raced)))).all())
+        return aliases
 
     @staticmethod
     async def _store_source_snapshots(build: Build, session: AsyncSession) -> None:
