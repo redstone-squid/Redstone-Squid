@@ -51,6 +51,7 @@ from squid_ui.ext.discord.messages.dispatch import (
     _SubmitDispatch,
 )
 from squid_ui.ext.discord.messages.presenter import _DiscordBinding, _Presenter
+from squid_ui.ext.discord.messages.reconciliation import _Send
 from squid_ui.ext.discord.messages.wiring import AnyMountedView, _SelectionValues
 from squid_ui.ext.discord.target_types import ComponentsV2Target, DiscordPy27Adapter, DiscordPyAdapter, DiscordTarget
 from squid_ui.interactions import ActionEvent, ActionMode
@@ -535,21 +536,17 @@ class MessageRoot[
                 # Component on_load and atomic resources settle first. Visible resources
                 # deliberately make this the pending paint and settle after it commits.
                 candidate = await presenter.stage_loaded(profile=profile)
-                # The idle timeout counts from delivery, and the commit gives the view its timeout.
-                presenter.touch()
-                async with presenter.prepare_delivery_reads(candidate):
-                    presented = await presenter.present(candidate, destination=message_destination, profile=profile)
-                    if presented.sent is None:
-                        profile.set_result(
-                            TraceResult(TraceStatus.ABANDONED, presentation=PresentationStatus.ABANDONED)
-                        )
-                        return deliver.Abandoned()
-                    if self._unwatch_expiry is None and self.scheduler is not None:
-                        self._unwatch_expiry = self.scheduler.watch(self)
-                    await presenter.settle_visible(candidate, profile=profile)
-                    profile.set_result(TraceResult(TraceStatus.COMPLETED, presentation=PresentationStatus.WRITTEN))
-                    settled = all(not binding.pending for binding in candidate.tree.async_bindings)
-                    return deliver.Delivered(presented.sent, settled=settled)
+                presented = await presenter.present_live(candidate, _Send(message_destination), profile=profile)
+                if presented.sent is None:
+                    profile.set_result(TraceResult(TraceStatus.ABANDONED, presentation=PresentationStatus.ABANDONED))
+                    return deliver.Abandoned()
+                profile.set_result(TraceResult(TraceStatus.COMPLETED, presentation=PresentationStatus.WRITTEN))
+                settled = all(not binding.pending for binding in candidate.tree.async_bindings)
+                return deliver.Delivered(presented.sent, settled=settled)
+
+    def _watch_expiry(self) -> None:
+        if self._unwatch_expiry is None and self.scheduler is not None:
+            self._unwatch_expiry = self.scheduler.watch(self)
 
     async def dispatch(
         self,

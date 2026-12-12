@@ -41,6 +41,28 @@ async def _acknowledge(
 
 
 @dataclass(frozen=True, slots=True)
+class _Send:
+    destination: deliver.MessageDestination
+
+
+@dataclass(frozen=True, slots=True)
+class _Update:
+    through: deliver.EditHandle | None = None
+    source: int = 0
+    interaction: discord.Interaction | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class _Terminal:
+    interaction: discord.Interaction | None
+    source: int
+
+
+class _Renewal:
+    """Replace controls while preserving attachments until authority is renewed."""
+
+
+@dataclass(frozen=True, slots=True)
 class _DeliveryReport:
     """Which messages delivery wrote or missed, and whether it answered the press.
 
@@ -100,15 +122,19 @@ class _MessageReconciliation[RenderTargetT: DiscordTarget]:
 
     async def update(
         self,
+        intent: _Update | _Terminal | _Renewal,
         *,
-        through: deliver.EditHandle | None,
-        source: int,
-        interaction: discord.Interaction | None,
         ephemeral: bool,
         max_messages: int,
-        keep_attachments: bool,
-        force: bool,
     ) -> _DeliveryReport:
+        match intent:
+            case _Update(through, source, interaction):
+                pass
+            case _Terminal(interaction, source):
+                through = None if interaction is None else deliver.handle_from(interaction)
+            case _Renewal():
+                through, source, interaction = None, 0, None
+        keep_attachments = isinstance(intent, _Terminal | _Renewal)
         if not self.publication.needs_spread_delivery(self.candidate, max_messages=max_messages):
             self.writing = 0
             handle = await self.publication.first.write(
@@ -122,7 +148,9 @@ class _MessageReconciliation[RenderTargetT: DiscordTarget]:
             )
 
         # Answer the press before editing siblings. Follow-ups require an acknowledged interaction.
-        needed = (True,) * len(self.drawn) if force else self.publication.needs_write(self.candidate)
+        needed = (
+            (True,) * len(self.drawn) if isinstance(intent, _Terminal) else self.publication.needs_write(self.candidate)
+        )
         answered = False
         for index in sorted(range(len(needed)), key=lambda index: index != source):
             if not needed[index] or index >= len(self.publication.messages):

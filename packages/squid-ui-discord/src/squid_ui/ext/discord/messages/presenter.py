@@ -40,7 +40,14 @@ from squid_ui.ext.discord.messages.candidates import (
 from squid_ui.ext.discord.messages.contracts import MessageAddress, MessageRootStatus, RenewEphemeral
 from squid_ui.ext.discord.messages.payload import MessageMode
 from squid_ui.ext.discord.messages.publication import _MessagePublication
-from squid_ui.ext.discord.messages.reconciliation import _acknowledge, _DeliveryReport
+from squid_ui.ext.discord.messages.reconciliation import (
+    _acknowledge,
+    _DeliveryReport,
+    _Renewal,
+    _Send,
+    _Terminal,
+    _Update,
+)
 from squid_ui.ext.discord.messages.wiring import (
     AnyMountedView,
     ClassicMountedView,
@@ -342,7 +349,7 @@ class _Presenter[RenderTargetT: DiscordTarget]:
             return None
         if isinstance(self.root.expiry, RenewEphemeral):
             candidate = self.draw(self.plan_renewal(), profile=profile)
-            presented = await self.present(candidate, files=False, profile=profile)
+            presented = await self.present(candidate, _Renewal(), profile=profile)
             if presented.status is PresentationStatus.ABANDONED:
                 logger.debug("mount %s could not arm renewal before its edit handle expired", self.root.id)
             return presented.status
@@ -808,7 +815,7 @@ class _Presenter[RenderTargetT: DiscordTarget]:
         """Present the latest coalesced status of async bindings, if it changed the scene."""
         try:
             candidate = await self.stage_loaded(profile=profile, preflight=True)
-            presented = await self.present(candidate, through=through, source=source, profile=profile)
+            presented = await self.present(candidate, _Update(through, source), profile=profile)
         except Exception:
             logger.exception("mount %s could not deliver an async binding update", self.root.id)
             return None
@@ -817,25 +824,11 @@ class _Presenter[RenderTargetT: DiscordTarget]:
     async def present(
         self,
         candidate: _Candidate[RenderTargetT],
+        intent: _Send | _Update | _Terminal | _Renewal,
         *,
         profile: OperationRecorder,
-        destination: deliver.MessageDestination | None = None,
-        through: deliver.EditHandle | None = None,
-        source: int = 0,
-        interaction: discord.Interaction | None = None,
-        files: bool = True,
-        everything: bool = False,
-        commit: bool = True,
     ) -> _Presentation:
-        """Show a candidate on Discord, then commit it or discard it.
-
-        Every presentation goes through here: a first send through `destination`, redraws
-        through `through` or standing authority, the renewal screen, and the terminal edit,
-        which passes `commit=False` because a finished root adopts nothing. An undrawn
-        candidate needs no write and only commits application state. A destination that
-        abandons, or a write that no authority could make, discards the candidate and
-        reports ABANDONED; any other failure discards it and propagates.
-        """
+        """Publish after delivery. Terminal edits leave the closing root unmodified."""
         with self.publication.attempt(candidate):
             if candidate.drawn is None:
                 with profile.span("suppress"):
@@ -843,17 +836,11 @@ class _Presenter[RenderTargetT: DiscordTarget]:
                 return _Presentation(PresentationStatus.UNCHANGED)
             try:
                 with self.publication.delivery(candidate, profile) as reconciliation:
-                    if destination is not None:
-                        report = await reconciliation.send(destination, self._sent)
+                    if isinstance(intent, _Send):
+                        report = await reconciliation.send(intent.destination, self._sent)
                     else:
                         report = await reconciliation.update(
-                            through=through,
-                            source=source,
-                            interaction=interaction,
-                            ephemeral=bool(self.ephemeral),
-                            max_messages=self.root.max_messages,
-                            keep_attachments=not files,
-                            force=everything,
+                            intent, ephemeral=bool(self.ephemeral), max_messages=self.root.max_messages
                         )
             except deliver.DeliveryAbandoned:
                 logger.debug("mount %s was not delivered: the message_destination abandoned it", self.root.id)
@@ -866,26 +853,30 @@ class _Presenter[RenderTargetT: DiscordTarget]:
                 with profile.span("rollback"):
                     self.publication.discard(candidate)
                 return _Presentation(PresentationStatus.ABANDONED)
-            if commit:
+            if not isinstance(intent, _Terminal):
                 with profile.span("commit"):
                     self.publication.commit(candidate, report)
             return _Presentation(PresentationStatus.WRITTEN, report.interaction_written, report.sent)
 
-    async def present_update(
+    async def present_live(
         self,
         candidate: _Candidate[RenderTargetT],
+        intent: _Send | _Update,
         *,
-        through: deliver.EditHandle | None = None,
-        source: int = 0,
-        interaction: discord.Interaction | None = None,
         profile: OperationRecorder,
     ) -> _Presentation:
+        """Overlap reads with delivery, then settle visible resources after commit."""
+        if isinstance(intent, _Send):
+            # Start the idle timeout at delivery, after loading the initial tree.
+            self.touch()
         async with self.prepare_delivery_reads(candidate):
-            presented = await self.present(
-                candidate, through=through, source=source, interaction=interaction, profile=profile
-            )
-            if presented.status is not PresentationStatus.ABANDONED:
-                await self.settle_visible(candidate, through=through, source=source, profile=profile)
+            presented = await self.present(candidate, intent, profile=profile)
+            if presented.status is PresentationStatus.ABANDONED:
+                return presented
+            if isinstance(intent, _Send):
+                self.root._watch_expiry()
+                intent = _Update()
+            await self.settle_visible(candidate, through=intent.through, source=intent.source, profile=profile)
             return presented
 
     async def restore(
@@ -893,7 +884,7 @@ class _Presenter[RenderTargetT: DiscordTarget]:
     ) -> _Presentation:
         """Replace the renewal screen with the application's latest render through fresh authority."""
         candidate = await self.stage_loaded(profile=profile)
-        return await self.present_update(candidate, through=through, source=source, profile=profile)
+        return await self.present_live(candidate, _Update(through, source), profile=profile)
 
     def _sent(self, result: deliver.DeliveryResult) -> None:
         self.ephemeral = result.ephemeral
@@ -922,16 +913,8 @@ class _Presenter[RenderTargetT: DiscordTarget]:
                                 target = item.item if isinstance(item, discord.ui.DynamicItem) else item
                                 if isinstance(target, RoutedItem | RoutedSelectItem):
                                     target.disabled = False
-                    through = None if interaction is None else deliver.handle_from(interaction)
-                    presented = await self.present(
-                        candidate,
-                        through=through,
-                        source=0 if interaction is None else self.message_index(interaction),
-                        files=False,
-                        everything=True,
-                        commit=False,
-                        profile=NOOP_OPERATION,
-                    )
+                    source = 0 if interaction is None else self.message_index(interaction)
+                    presented = await self.present(candidate, _Terminal(interaction, source), profile=NOOP_OPERATION)
                     if interaction is not None and not presented.interaction_written:
                         await _acknowledge(interaction)
             except discord.NotFound:
@@ -984,9 +967,7 @@ class _Presenter[RenderTargetT: DiscordTarget]:
                 candidate = await self.stage_loaded(profile=operation, preflight=True)
                 through = self.source(interaction, resumed=dispatch is not None and dispatch.resumed)
                 source = self.message_index(interaction)
-                presented = await self.present_update(
-                    candidate, through=through, source=source, interaction=interaction, profile=operation
-                )
+                presented = await self.present_live(candidate, _Update(through, source, interaction), profile=operation)
                 presentation = presented.status
                 if dispatch is not None and presented.interaction_written:
                     dispatch.acknowledge("interaction_write")
@@ -1034,7 +1015,7 @@ class _Presenter[RenderTargetT: DiscordTarget]:
                     reuse_committed=reuse_committed,
                 )
                 try:
-                    presented = await self.present_update(candidate, profile=profile)
+                    presented = await self.present_live(candidate, _Update(), profile=profile)
                 except Exception:
                     profile.set_result(TraceResult(TraceStatus.FAILED, presentation=PresentationStatus.FAILED))
                     raise
