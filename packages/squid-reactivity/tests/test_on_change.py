@@ -230,3 +230,23 @@ def test_listeners_that_keep_retriggering_each_other_are_stopped(caplog: pytest.
         caplog.clear()
         cart.pears = 0
         assert cart.apples > 100
+
+
+def test_failed_computed_validation_does_not_interrupt_delivery(caplog: pytest.LogCaptureFixture) -> None:
+    class Model(Reactive):
+        divisor: int = state(1)
+
+        @computed
+        def quotient(self) -> int:
+            return 10 // self.divisor
+
+    model = Model()
+    results: list[int] = []
+    writes: list[int] = []
+    with on_change(lambda: model.quotient, results.append), on_change(lambda: model.divisor, writes.append):
+        model.divisor = 0
+        assert writes == [0]
+        assert "ZeroDivisionError" in caplog.text
+        model.divisor = 2
+        assert results == [5]
+        assert writes == [0, 2]

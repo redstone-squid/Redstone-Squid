@@ -211,3 +211,34 @@ def test_closing_or_dropping_the_effect_stops_it() -> None:
     cart.apples = 2
 
     assert seen == [0, 1]
+
+
+def test_an_effect_can_close_itself_and_release_each_cleanup_once() -> None:
+    cart = Cart()
+    cleaned: list[int] = []
+
+    def run() -> Callable[[], None]:
+        count = cart.apples
+        if count:
+            running.close()
+        return lambda: cleaned.append(count)
+
+    running = effect(run)
+    cart.apples = 1
+    cart.apples = 2
+    assert cleaned == [0, 1]
+    running.close()
+    assert cleaned == [0, 1]
+
+
+def test_cleanup_can_close_the_effect_before_it_reruns() -> None:
+    cart = Cart()
+    seen: list[int] = []
+
+    def run() -> Callable[[], None]:
+        seen.append(cart.apples)
+        return lambda: running.close()
+
+    running = effect(run)
+    cart.apples = 1
+    assert seen == [0]

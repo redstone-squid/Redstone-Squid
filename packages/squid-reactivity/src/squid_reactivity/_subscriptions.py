@@ -155,6 +155,8 @@ class _QueuedConsumer:
         self.close()
 
     def _subscribe(self, dependencies: Dependencies) -> None:
+        if self._closed:
+            return
         self._dependencies = dependencies
         addresses = dependencies.addresses()
         if addresses == self._subscriptions.committed:
@@ -168,11 +170,15 @@ class _QueuedConsumer:
     def _deliver(self) -> None:
         if self._closed:
             return
-        if self._dependencies is not None and self._dependencies.current():
-            # Validation can switch a computed to new inputs without changing its value.
-            self._subscribe(self._dependencies)
-        else:
-            self._rerun()
+        try:
+            if self._dependencies is not None and self._dependencies.current():
+                # Validation can switch a computed to new inputs without changing its value.
+                self._subscribe(self._dependencies)
+            elif not self._closed:
+                self._rerun()
+        except Exception:
+            # Validation can execute user code too. Keep the last subscriptions for retry.
+            _log.exception("%s failed", self.describe())
 
     def _rerun(self) -> None:
         raise NotImplementedError
@@ -204,22 +210,16 @@ class ChangeListener[ValueT](_QueuedConsumer):
 
     @override
     def _rerun(self) -> None:
-        try:
-            with observe_reads() as dependencies:
-                value = self._read()
-        except Exception:
-            # The old dependencies stay subscribed and out of date, so the next change retries.
-            _log.exception("an on_change read function failed")
+        with observe_reads() as dependencies:
+            value = self._read()
+        if self._closed:
             return
         self._subscribe(dependencies)
         if _equal(self._value, value):
             return
         self._value = value
         with continuation_callback():
-            try:
-                self._callback(value)
-            except Exception:
-                _log.exception("an on_change callback failed")
+            self._callback(value)
 
 
 class Effect(_QueuedConsumer):
@@ -248,6 +248,8 @@ class Effect(_QueuedConsumer):
     @override
     def _rerun(self) -> None:
         self._clean_up()
+        if self._closed:
+            return
         with capture_reads() as dependencies:
             try:
                 cleanup = self._run()
@@ -260,6 +262,10 @@ class Effect(_QueuedConsumer):
             except Exception:
                 # What the run read before failing is still subscribed, so a change retries.
                 _log.exception("an effect failed")
+        if self._closed:
+            # close() ran before the body returned its cleanup.
+            self._clean_up()
+            return
         # A run that assigned something it had already read is out of date as it ends. Its
         # first run was not subscribed yet to hear that, so check instead of relying on it.
         try:

@@ -22,6 +22,10 @@ class _AsyncComputed:
     def __set_name__(self, owner: type, name: str) -> None:
         self.binding.__set_name__(owner, name)
 
+    def __set__(self, instance: ReactiveStateOwner, value: object) -> None:
+        message = "computed properties are read-only"
+        raise AttributeError(message)
+
     def __get__(self, instance: ReactiveStateOwner | None, owner: type | None = None) -> Any:
         if instance is None:
             return self

@@ -473,6 +473,10 @@ class _Computed:
         self._name = f"__computed_{name}"
         self._label = f"{owner.__name__}.{name}"
 
+    def __set__(self, instance: ReactiveStateOwner, value: object) -> None:
+        message = "computed properties are read-only"
+        raise AttributeError(message)
+
     def __get__(self, instance: ReactiveStateOwner | None, owner: type | None = None) -> Any:
         if instance is None:
             return self

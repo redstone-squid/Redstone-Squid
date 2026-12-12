@@ -260,3 +260,18 @@ def test_restore_returns_tuples_for_sequences_nested_in_mappings() -> None:
     model = Model()
     restore_state(model, {"groups": {"first": [1, 2]}})
     assert model.groups == {"first": (1, 2)}
+
+
+def test_computed_properties_cannot_be_shadowed() -> None:
+    class Model(Counter):
+        @computed
+        async def loaded(self) -> int:
+            return self.value
+
+    model = Model()
+    with pytest.raises(AttributeError, match="read-only"):
+        model.doubled = 10
+    with pytest.raises(AttributeError, match="read-only"):
+        model.loaded = 10
+    model.value = 3
+    assert model.doubled == 6
