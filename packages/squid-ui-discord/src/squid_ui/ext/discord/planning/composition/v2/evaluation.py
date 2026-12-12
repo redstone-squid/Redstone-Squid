@@ -211,7 +211,7 @@ class CandidateEvaluator[RenderTargetT]:
                 overview = (
                     self.rendered_text(
                         "\n".join(
-                            tree.markdown(item.nodes, discord=True, escape=self.context.escape_text)
+                            item.prefix + tree.markdown(item.nodes, discord=True, escape=self.context.escape_text)
                             for item in summaries
                         )
                     )

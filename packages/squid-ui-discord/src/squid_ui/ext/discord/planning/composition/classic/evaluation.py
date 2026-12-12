@@ -317,7 +317,7 @@ def evaluate_candidate[RenderTargetT](
             case SelectRealization(node=node, summaries=summaries):
                 resolved = resolve_select(node)
                 if summaries is not None:
-                    text("\n".join(markdown(item.nodes) for item in summaries))
+                    text("\n".join(item.prefix + markdown(item.nodes) for item in summaries))
                 violations.extend(select_violations(resolved, limits.components, identity))
                 rows.append(scene.ClassicRow((resolved,)))
                 for child in part.children:
