@@ -1,4 +1,4 @@
-"""Refresh door titles and results after changing expansion rules."""
+"""Refresh door titles and standings after changing expansion rules."""
 
 from alembic import op
 

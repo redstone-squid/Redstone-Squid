@@ -22,7 +22,7 @@ def upgrade() -> None:
         sa.Column(
             "tied", sa.Boolean(), nullable=False, comment="Whether the build ties the holders rather than holding."
         ),
-        comment="A build that holds or ties an outcome, so a build's results can be found.",
+        comment="A build that holds or ties an outcome, so a build's standings can be found.",
     )
     op.create_index("record_timeline_outcome_builds_build_idx", "record_timeline_outcome_builds", ["build_id"])
     op.execute(

@@ -1,4 +1,4 @@
-"""Store all-time results in the timeline tables, with null releases."""
+"""Store all-time standings in the timeline tables, with null releases."""
 
 from alembic import op
 

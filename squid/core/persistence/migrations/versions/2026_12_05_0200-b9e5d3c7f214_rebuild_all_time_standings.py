@@ -1,4 +1,4 @@
-"""Rebuild all-time results omitted when the per-version tables were dropped."""
+"""Rebuild all-time standings omitted when the per-version tables were dropped."""
 
 from alembic import op
 

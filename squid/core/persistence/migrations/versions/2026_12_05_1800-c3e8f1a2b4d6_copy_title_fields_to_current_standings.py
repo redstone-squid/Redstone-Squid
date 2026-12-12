@@ -1,6 +1,6 @@
-"""Copy each title's category and criterion onto its current results.
+"""Copy each title's category and criterion onto its current standings.
 
-Listings and filter choices read every live result. Joining all titles to reach
+Listings and filter choices read every live standing. Joining all titles to reach
 their category and criterion was most of their cost, so current rows carry both.
 Titles never change either, so the copies cannot drift.
 """

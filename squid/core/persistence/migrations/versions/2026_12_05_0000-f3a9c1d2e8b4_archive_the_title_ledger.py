@@ -53,18 +53,18 @@ ORDER BY t.id, l.published_at, l.run_id, l.id
 
 
 def _payload(holders: list[dict], frontier: dict | None) -> dict[str, object]:
-    """Match `RecordOutcome.payload()` for what the ledger kept: holders and frontier points."""
-    results = frontier["standings"] if frontier else None
+    """Match `StandingOutcome.payload()` for what the ledger kept: holders and frontier points."""
+    standings = frontier["standings"] if frontier else None
     payload: dict[str, object] = {
         "holders": [{"build_id": h["build_id"], "measurements": [h["metric_snapshot"]]} for h in holders],
         "ties": [],
-        "gaps": sorted([gap["build_id"], gap["field"]] for gap in results["gaps"]) if results else [],
+        "gaps": sorted([gap["build_id"], gap["field"]] for gap in standings["gaps"]) if standings else [],
         "history_complete": True,
     }
-    if results is not None:
+    if standings is not None:
         payload["points"] = [
             {"volume": p["volume"], "timings": p["timings"], "holders": p["holder_ids"], "ties": p["tied_ids"]}
-            for p in results["points"]
+            for p in standings["points"]
         ]
     return payload
 
