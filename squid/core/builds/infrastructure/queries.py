@@ -7,6 +7,7 @@ from dataclasses import replace
 from typing import Any, cast
 
 from sqlalchemy import (
+    ColumnElement,
     Select,
     String,
     case,
@@ -203,6 +204,61 @@ class PostgresBuildQueries:
         return filter_build_listing(
             statement, statuses=statuses, submitter_account_id=submitter_account_id, filters=filters
         )
+
+    async def pick(self, query: str, day: str | None) -> int | None:
+        listing = await self._listing(
+            select(Build.id),
+            statuses=frozenset({BuildStatus.APPROVED}),
+            submitter_account_id=None,
+            filters=BuildListFilters(query=query),
+        )
+        if day is None:
+            listing = listing.order_by(func.random())
+        else:
+            illustrated = (
+                select(BuildLink.url)
+                .where(BuildLink.build_id == Build.id, BuildLink.media_type.in_(("image", "render")))
+                .exists()
+            )
+            listing = listing.order_by(illustrated.desc(), func.md5(day + Build.id.cast(String)), Build.id)
+        return await self._active_session().scalar(listing.limit(1))
+
+    async def similar(self, source: Build) -> Sequence[PublicBuildSummary]:
+        """Prefer the same opening, then shared tags and nearby dimensions."""
+        listing = select(Build.id).where(
+            Build.submission_status == BuildStatus.APPROVED,
+            Build.category == source.category,
+            Build.id != source.id,
+        )
+        if isinstance(source, Entrance) and source.door_width and source.door_height:
+            entrance = Entrance.__table__.c
+            same_opening = (
+                select(entrance.build_id)
+                .where(
+                    entrance.build_id == Build.id,
+                    entrance.door_width == source.door_width,
+                    entrance.door_height == source.door_height,
+                    func.coalesce(entrance.door_depth, 1) == (source.door_depth or 1),
+                )
+                .exists()
+            )
+            listing = listing.order_by(same_opening.desc())
+        if source.tags:
+            shared = (
+                select(func.count())
+                .where(
+                    TagAssignment.build_id == Build.id,
+                    TagAssignment.tag_id.in_([tag.tag_id for tag in source.tags]),
+                )
+                .scalar_subquery()
+            )
+            listing = listing.order_by(shared.desc())
+        distance: ColumnElement[int] = literal(0)
+        for column, value in ((Build.width, source.width), (Build.height, source.height), (Build.depth, source.depth)):
+            if value is not None:
+                distance = distance + case((column.is_(None), value + 1), else_=func.abs(column - value))
+        ids = await self._active_session().scalars(listing.order_by(distance, Build.id.desc()).limit(5))
+        return await self.get_public_summaries(tuple(ids))
 
     async def _with_door_families(self, filters: BuildListFilters) -> BuildListFilters:
         """`filters` with the families that compete at its exact opening, if it names one."""
@@ -669,7 +725,7 @@ class PostgresBuildQueries:
         public = attributed_credits()
         alias = case((Account.id.is_(None), BuildCredit.alias_id))
         count = func.count(func.distinct(BuildCredit.build_id))
-        name = func.min(BuildCredit.name)
+        name = func.min(func.coalesce(CreatorAlias.name, BuildCredit.name))
         query = (
             select(name, Account.public_account_id, alias, count)
             .select_from(BuildCredit)
@@ -677,6 +733,7 @@ class PostgresBuildQueries:
                 public, (public.c.build_id == BuildCredit.build_id) & (public.c.position == BuildCredit.position)
             )
             .outerjoin(Account, Account.id == public.c.account_id)
+            .outerjoin(CreatorAlias, CreatorAlias.id == BuildCredit.alias_id)
             .where(
                 BuildCredit.build_id.in_(candidates),
                 BuildCredit.role.in_((CreditRole.CREATOR, CreditRole.DESIGNER)),
