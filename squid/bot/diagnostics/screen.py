@@ -175,8 +175,10 @@ class ErrorReportScreen(sd.Screen[int]):
     )
 
     work_lost_only: bool = sl.state(False)
-    confirming_clear: bool = sl.state(False)
     cleared_count: int | None = sl.state(None)
+    _clear_decision: sp.ComponentDriver[sp.DecisionState, ComponentsV2Target, sd.Request] | None = sl.state(
+        None, opaque=True
+    )
     _reports: tuple[ErrorReport, ...] = sl.state((), opaque=True)
     _updates: _ReportUpdates | None = sl.state(None, opaque=True)
     _browser: sp.Browser[ErrorReport, ComponentsV2Target, sd.Request] | None = sl.state(None, opaque=True)
@@ -195,18 +197,6 @@ class ErrorReportScreen(sd.Screen[int]):
         self._authorize_clear = authorize_clear
         self._detail: ErrorReport | None = None
         self._matches = 1
-        self._clear_decision = sp.confirm(
-            sl.section(
-                sl.paragraph(
-                    tr(t"diagnostics-delete-warning = This permanently deletes reports that have not expired yet.")
-                ),
-                title=sl.heading(tr(t"diagnostics-view-clear-every-error-report = Clear every error report?")),
-            ),
-            key="clear-errors",
-            on_confirm=self._clear,
-            on_cancel=self._cancel_clear,
-            confirm_label=tr(t"diagnostics-view-delete-reports = Delete reports"),
-        )
 
     @override
     async def on_load(self) -> None:
@@ -265,7 +255,7 @@ class ErrorReportScreen(sd.Screen[int]):
                     ),
                 )
             )
-        if self.confirming_clear:
+        if self._clear_decision is not None:
             return sl.Document((self._clear_decision,))
         if self._detail is not None:
             return sl.Document((self._render_report(self._detail, self._matches),))
@@ -325,22 +315,33 @@ class ErrorReportScreen(sd.Screen[int]):
         await self._load_recent()
 
     async def _confirm_clear(self, _event: sl.PressEvent) -> None:
-        self.confirming_clear = True
+        self._clear_decision = sp.confirm(
+            sl.section(
+                sl.paragraph(
+                    tr(t"diagnostics-delete-warning = This permanently deletes reports that have not expired yet.")
+                ),
+                title=sl.heading(tr(t"diagnostics-view-clear-every-error-report = Clear every error report?")),
+            ),
+            key="clear-errors",
+            on_confirm=self._clear,
+            on_cancel=self._cancel_clear,
+            confirm_label=tr(t"diagnostics-view-delete-reports = Delete reports"),
+        )
 
     async def _clear(self, event: sp.TransitionEvent[sp.DecisionState]) -> None:
         if self._authorize_clear is None or not await self._authorize_clear():
-            self.confirming_clear = False
+            self._clear_decision = None
             await event.source.notice(
                 tr(t"diagnostics-clear-forbidden = You are no longer allowed to clear error reports.")
             )
             return
         reports = await self._open_reports()
         self.cleared_count = await reports.clear_all()
-        self.confirming_clear = False
+        self._clear_decision = None
         self.complete(cast(sd.ActionEvent, event.source), self.cleared_count)
 
     async def _cancel_clear(self, _event: sp.TransitionEvent[sp.DecisionState]) -> None:
-        self.confirming_clear = False
+        self._clear_decision = None
 
 
 def report_attachment(report: ErrorReport) -> discord.File:
