@@ -43,18 +43,17 @@ class DraftListing(ActorBound, SubmissionDraftService):
         self.staff: list[Actor] = []
 
     @override
-    async def list_active(self, *, limit: int = 10) -> tuple[StoredDraft, ...]:
+    async def list_active(self, *, selector: PageSelector = FIRST_PAGE, page_size: int = 20) -> Page[StoredDraft]:
         actor = self.acting_actor()
         account_id = actor.require_account_id()
         self.owners.append(account_id)
-        return self.drafts[:limit]
+        return offset_page(self.drafts, offset=selector.offset, page_size=page_size)
 
     @override
     async def attention_inbox(self, *, selector: PageSelector = FIRST_PAGE, page_size: int = 20) -> Page[StoredDraft]:
         actor = self.acting_actor()
         self.staff.append(actor)
-        # A small upstream page exercises the inbox cursor independently of Discord page breaks.
-        return offset_page(self.drafts, offset=selector.offset, page_size=min(page_size, 5))
+        return offset_page(self.drafts, offset=selector.offset, page_size=page_size)
 
 
 class InferenceListing(ActorBound, SubmissionInferenceRuns):
@@ -63,10 +62,12 @@ class InferenceListing(ActorBound, SubmissionInferenceRuns):
         self.requests: list[tuple[Actor, bool]] = []
 
     @override
-    async def list_active(self, *, inbox: bool = False) -> tuple[UUID, ...]:
+    async def list_active(
+        self, *, inbox: bool = False, selector: PageSelector = FIRST_PAGE, page_size: int = 10
+    ) -> Page[UUID]:
         actor = self.acting_actor()
         self.requests.append((actor, inbox))
-        return self.runs
+        return offset_page(self.runs, offset=selector.offset, page_size=page_size)
 
 
 class Drafts(FollowsOpener, SubmissionDraftService):
@@ -112,7 +113,7 @@ async def test_saved_drafts_preserves_bot_owner_authority(inbox: bool) -> None:
         assert result.response.ephemeral
 
 
-@pytest.mark.parametrize(("inbox", "draft_count", "run_count"), [(True, 20, 0), (True, 0, 20), (False, 10, 10)])
+@pytest.mark.parametrize(("inbox", "draft_count", "run_count"), [(True, 20, 0), (True, 0, 20), (False, 13, 12)])
 async def test_saved_drafts_paginate_all_entries(inbox: bool, draft_count: int, run_count: int) -> None:
     drafts = DraftListing(tuple(saved_draft(i + 1) for i in range(draft_count)))
     runs = InferenceListing(tuple(UUID(int=i + 100) for i in range(run_count)))
@@ -134,21 +135,55 @@ async def test_saved_drafts_paginate_all_entries(inbox: bool, draft_count: int, 
         assert result.response is not None
         assert result.response.ephemeral
         message = result.response.message
-        seen: list[str] = []
-        for page_index in range(len(expected)):
+        # Opening reads just one page of each collection, even for the staff inbox.
+        assert len(drafts.staff if inbox else drafts.owners) == 1
+        assert len(runs.requests) == 1
+
+        def visible_ids() -> list[str]:
             view = discord.ui.LayoutView.from_message(message)
-            buttons = [child for child in view.walk_children() if isinstance(child, discord.ui.Button)]
-            seen.extend(button.custom_id for button in buttons if button.custom_id in expected)
-            (forward,) = (button for button in buttons if button.label == "Next")
-            if forward.disabled:
-                assert page_index > 0
-                break
-            assert len(seen) < len(expected)
-            assert forward.custom_id is not None
-            await author.click(message, custom_id=forward.custom_id)
+            return [
+                item.custom_id
+                for item in view.walk_children()
+                if isinstance(item, discord.ui.Button) and item.custom_id is not None and item.custom_id in expected
+            ]
+
+        async def click(label: str) -> None:
+            nonlocal message
+            await author.click(message, label=label)
             message = next(item for item in channel.history(viewer=author) if item.id == message.id)
-        assert len(seen) == len(expected)
+
+        seen: list[str] = []
+        last_drafts = []
+        for count in (draft_count, run_count):
+            if not count:
+                continue
+            if seen:
+                last_drafts = visible_ids()
+                await click("Build-log posts")
+            group: list[str] = []
+            while len(group) < count:
+                page_ids = visible_ids()
+                assert page_ids
+                assert not set(group).intersection(page_ids)
+                group.extend(page_ids)
+                if len(group) < count:
+                    await click("Next")
+            seen.extend(group)
+            assert len(group) == count
         assert set(seen) == expected
+        if last_drafts:
+            await click("Saved drafts")
+            assert visible_ids() == last_drafts
+            await click("Previous")
+            assert visible_ids()
+            assert set(visible_ids()).isdisjoint(last_drafts)
+
+            # Both queues changed while this page was on screen. Recheck before showing either one.
+            drafts.drafts = ()
+            runs.runs = ()
+            await click("Build-log posts")
+            assert "no drafts in progress" in " ".join(displayed_text(message))
+            assert not visible_ids()
 
 
 @pytest.mark.parametrize("bot_owner", [True, False], ids=["bot-owner", "discord-role"])

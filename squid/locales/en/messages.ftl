@@ -1944,37 +1944,46 @@ build-credit-open-page = Open creator page
 # squid/bot/catalogue/browse.py:1147
 build-credit-search-name = Builds credited to this name
 
-# squid/bot/submission/ui/saved_drafts.py:83
+# squid/bot/submission/ui/saved_drafts.py:87
+build-drafts-account-changed = Your linked account changed. Reopen this list with /build drafts.
+
+# squid/bot/submission/ui/saved_drafts.py:124
+build-drafts-build-log = Build-log posts
+
+# squid/bot/submission/ui/saved_drafts.py:181
 build-drafts-detected = **Builds found in your build-log posts**
 
-# squid/bot/submission/ui/saved_drafts.py:125
+# squid/bot/submission/ui/saved_drafts.py:212
 build-drafts-edited = Edited { $updated }
 
-# squid/bot/submission/ui/saved_drafts.py:100
+# squid/bot/submission/ui/saved_drafts.py:68
 build-drafts-empty = You have no drafts in progress. Start one with `/build submit`.
 
-# squid/bot/submission/ui/saved_drafts.py:98
+# squid/bot/submission/ui/saved_drafts.py:67
 build-drafts-inbox-empty = No drafts are waiting for staff correction.
 
-# squid/bot/submission/ui/saved_drafts.py:54
+# squid/bot/submission/ui/saved_drafts.py:123
+build-drafts-list = Saved drafts
+
+# squid/bot/submission/ui/saved_drafts.py:150
 build-drafts-open = Open
 
-# squid/bot/submission/ui/saved_drafts.py:87
+# squid/bot/submission/ui/saved_drafts.py:185
 build-drafts-review = Review
 
-# squid/bot/submission/ui/saved_drafts.py:117
+# squid/bot/submission/ui/saved_drafts.py:204
 build-drafts-state-creating = Creating the build
 
-# squid/bot/submission/ui/saved_drafts.py:123
+# squid/bot/submission/ui/saved_drafts.py:210
 build-drafts-state-editing = In progress
 
-# squid/bot/submission/ui/saved_drafts.py:121
+# squid/bot/submission/ui/saved_drafts.py:208
 build-drafts-state-needs-changes = Needs changes
 
-# squid/bot/submission/ui/saved_drafts.py:119
+# squid/bot/submission/ui/saved_drafts.py:206
 build-drafts-state-waiting = Waiting for files
 
-# squid/bot/submission/ui/saved_drafts.py:81
+# squid/bot/submission/ui/saved_drafts.py:179
 build-drafts-uncategorized = **Build-log post with a build that needs a build kind**
 
 # squid/core/builds/application/durations.py:32
@@ -3951,7 +3960,7 @@ draft-recovery-community = Open community Discord
 # squid/bot/submission/ui/drafts.py:576
 draft-recovery-confirm = Permanently delete the answers and files in { $name }?
 
-# squid/bot/submission/ui/drafts.py:573, squid/bot/submission/ui/saved_drafts.py:66
+# squid/bot/submission/ui/drafts.py:573, squid/bot/submission/ui/saved_drafts.py:162
 draft-recovery-delete = Delete draft
 
 # squid/bot/submission/ui/drafts.py:619
@@ -3966,7 +3975,7 @@ draft-recovery-failed = Could not open { $name }.
 # squid/bot/submission/ui/drafts.py:584
 draft-recovery-final = This cannot be undone.
 
-# squid/bot/submission/ui/drafts.py:558, squid/bot/submission/ui/saved_drafts.py:59
+# squid/bot/submission/ui/drafts.py:558, squid/bot/submission/ui/saved_drafts.py:155
 draft-recovery-help = Get help
 
 # squid/bot/submission/ui/drafts.py:586
@@ -7117,10 +7126,7 @@ submissions-draft-change-keys = draft change keys must be 8-255 visible ASCII ch
 # squid/core/submissions/domain/drafts.py:145
 submissions-draft-changes-exceed = draft changes cannot exceed { $limit } operations
 
-# squid/core/submissions/application/drafts.py:501
-submissions-draft-discovery-limit = draft discovery limit must be between 1 and { $maximum }
-
-# squid/core/submissions/application/drafts.py:642
+# squid/core/submissions/application/drafts.py:639
 submissions-draft-expiry-limit = draft expiry limit must be between 1 and 1000
 
 # squid/core/submissions/domain/drafts.py:306, squid/core/submissions/domain/drafts.py:314
@@ -7149,6 +7155,9 @@ submissions-draft-operation-required = draft changes require at least one operat
 
 # squid/core/submissions/errors.py:40
 submissions-draft-owner-required = Only the account that owns this draft can perform this action.
+
+# squid/core/submissions/application/drafts.py:498
+submissions-draft-page-size = Draft page size must be between 1 and 50.
 
 # squid/core/submissions/application/drafts.py:402
 submissions-draft-retention-positive = draft retention must be positive
@@ -7297,7 +7306,7 @@ submissions-paper-installation-only = Only Paper submissions may retain an insta
 # squid/core/submissions/application/drafts.py:439
 submissions-paper-installation-origin-required = Paper drafts require server-derived installation identity.
 
-# squid/core/submissions/application/drafts.py:134
+# squid/core/submissions/application/drafts.py:133
 submissions-paper-may-retain = Only Paper drafts may retain an installation ID.
 
 # squid/core/builds/form/manifest.py:335
