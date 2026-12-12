@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from typing import override
 
 import discord
+import pytest
 
 import squid_ui as sl
 import squid_ui.ext.html
@@ -317,19 +318,25 @@ async def test_long_summaries_can_page_within_a_menu_window() -> None:
         assert "Summary 25:" in "\n".join(ui.texts())
 
 
-async def test_every_picked_result_can_be_removed_after_a_full_menu_submission() -> None:
+@pytest.mark.parametrize("maximum", [25, 40])
+async def test_every_picked_result_can_be_removed_after_a_full_menu_submission(maximum: int) -> None:
     entries = tuple(str(i) for i in range(60))
     source = sl.sources.list_source(entries)
 
     async def picked(_event: sl.ActionEvent, _entries: tuple[str, ...]) -> None: ...
 
-    picker = sp.SearchPicker(lambda _query: source, identity=str, label=str, maximum=25, on_pick=picked, fetch_size=60)
+    picker = sp.SearchPicker(
+        lambda _query: source, identity=str, label=str, maximum=maximum, on_pick=picked, fetch_size=60
+    )
     async with stage(picker) as ui:
         form = await ui.press_for_form("lookup.search")
         await form.submit({"query": "entries"})
         await ui.select("lookup.results", entries[:25])
         assert picker.picked == entries[:25]
-        assert "lookup.results" not in ui.root.snapshot().handler_keys
+        if maximum == 25:
+            assert "lookup.results" not in ui.root.snapshot().handler_keys
+        else:
+            assert ui.control("lookup.results").payload["max_values"] == maximum - 25
 
         seen: set[str] = set()
         while True:
@@ -339,8 +346,8 @@ async def test_every_picked_result_can_be_removed_after_a_full_menu_submission()
             seen.update(window)
             if "24" in window:
                 break
-            await ui.press(selector='Button[label="Next"]')
+            await ui.press(next(key for key in keys if key.startswith("__cursor_next.") and "lookup.picked" in key))
         assert seen == set(entries[:25])
         await ui.press("lookup.remove.24")
         assert picker.picked == entries[:24]
-        assert ui.control("lookup.results").payload["max_values"] == 1
+        assert ui.control("lookup.results").payload["max_values"] == maximum - 24
