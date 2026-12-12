@@ -12,7 +12,7 @@ from squid_ui.ext.discord.target_types import DiscordAdapter
 from squid_ui.interactions.handlers import FrontendHandler, HandlerSet
 from squid_ui.interactions.ownership import Controlled
 from squid_ui.planning import CompositionOptions, OccurrenceId, plan
-from squid_ui.planning.caches import PartitionHintCache
+from squid_ui.planning.caches import ExactPlanCache, PartitionHintCache
 from squid_ui.planning.composition import CertificateScope
 from squid_ui.planning.identity import stable_fingerprint
 from squid_ui.planning.pagination.materialized import TurnPage
@@ -283,7 +283,7 @@ async def test_rebound_controls_match_a_cold_plan_on_every_page() -> None:
     session.apply_updates(first.session_updates)
     document = make("new")
     current = plan(document, target=V2, session=session, composition=OPTIONS)
-    cold = plan(document, target=V2, composition=OPTIONS)
+    cold = plan(document, target=V2, composition=OPTIONS, session=session, snapshot=ExactPlanCache(reuse=False))
     assert current.metrics.reuse == PlanReuse.ALLOCATION
     assert current.metrics.target_evaluations == 0
     for page in (0, 1):

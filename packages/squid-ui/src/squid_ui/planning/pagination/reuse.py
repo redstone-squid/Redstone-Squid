@@ -80,15 +80,17 @@ class AllocationMatch:
                     self.rebind.add(id(right))
                     return replace(left, on_trigger=right.on_trigger) == right
                 return left == right
-            case sem.Toggle(), sem.Toggle():
-                if left.on.on_change is not right.on.on_change:
+            case (
+                (sem.Toggle(on=before), sem.Toggle(on=after))
+                | (sem.Choices(selection=before), sem.Choices(selection=after))
+                | (sem.EntityPicker(selection=before), sem.EntityPicker(selection=after))
+            ):
+                if before.on_change is not after.on_change:
                     self.rebind.add(id(right))
-                return left.on.value == right.on.value and replace(left, on=right.on) == right
-            case (sem.Choices(), sem.Choices()) | (sem.EntityPicker(), sem.EntityPicker()):
-                if left.selection.on_change is not right.selection.on_change:
-                    self.rebind.add(id(right))
-                return (
-                    left.selection.value == right.selection.value and replace(left, selection=right.selection) == right
+                return before.value == after.value and all(
+                    getattr(left, item.name) == getattr(right, item.name)
+                    for item in fields(left)
+                    if item.compare and item.name not in ("on", "selection")
                 )
             case sem.FormTrigger(), sem.FormTrigger():
                 # Specs exclude validators and invalid-submit callbacks from equality.
