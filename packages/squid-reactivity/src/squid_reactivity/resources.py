@@ -25,10 +25,8 @@ from squid_reactivity._cells import _MISSING, CellAddress, SubscriberRegistry, _
 from squid_reactivity._errors import AtomicResourcePending as AtomicResourcePending
 from squid_reactivity._errors import ReactiveCycleError
 from squid_reactivity._errors import ResourceNotReadyError as ResourceNotReadyError
-from squid_reactivity._events import emit_async_event
 from squid_reactivity._model import declared_cells
 from squid_reactivity._runtime import _runtime
-from squid_reactivity._snapshots import ResourceEventSnapshot
 from squid_reactivity._tracking import (
     FRAME,
     Dependencies,
@@ -46,6 +44,8 @@ from squid_reactivity.transactions._context import (
     Causality,
     current_causality,
 )
+from squid_reactivity.transactions._events import emit_async_event
+from squid_reactivity.transactions._snapshots import ResourceEventSnapshot
 
 
 @dataclass(frozen=True, slots=True)

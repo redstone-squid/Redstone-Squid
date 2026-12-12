@@ -35,18 +35,17 @@ from squid_reactivity._errors import (
     TransactionValidationError,
     UndeclaredStateError,
 )
-from squid_reactivity._events import (
-    emit_causal_event,
-    emit_continuation_failure,
-    has_validation_observers,
-)
 from squid_reactivity._runtime import _runtime
-from squid_reactivity._snapshots import Validation
 from squid_reactivity.transactions._context import (
     ExceptionReport,
     TransactionContext,
     continuation_callback,
     in_continuation,
+)
+from squid_reactivity.transactions._events import (
+    emit_causal_event,
+    emit_continuation_failure,
+    has_validation_observers,
 )
 from squid_reactivity.transactions._participants import TransactionParticipant, TransactionView, _Participants
 from squid_reactivity.transactions._results import (
@@ -62,6 +61,7 @@ from squid_reactivity.transactions._results import (
     TransactionResult,
     TransactionRollback,
 )
+from squid_reactivity.transactions._snapshots import Validation
 
 if TYPE_CHECKING:
     from squid_reactivity._access import _ReadConsistency

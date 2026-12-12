@@ -5,8 +5,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, Protocol, cast
 
-from squid_reactivity._events import emit_continuation_failure
 from squid_reactivity.transactions._context import ExceptionReport, TransactionContext
+from squid_reactivity.transactions._events import emit_continuation_failure
 from squid_reactivity.transactions._results import CellTarget, SlotValue, TransactionCommit, TransactionContribution
 
 _log = logging.getLogger(__name__)

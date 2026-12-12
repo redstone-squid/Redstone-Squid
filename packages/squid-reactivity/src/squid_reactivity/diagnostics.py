@@ -8,7 +8,10 @@ from typing import Literal
 
 from squid_reactivity._access import ReactiveStateOwner
 from squid_reactivity._computed import _Computed, _ComputedNode
-from squid_reactivity._events import (
+from squid_reactivity._model import _descriptors, _state_fields
+from squid_reactivity._tracking import _RECORDING, Dependencies, _ReactiveSource, _RecordingScope
+from squid_reactivity.subscriptions import _QueuedConsumer
+from squid_reactivity.transactions._events import (
     EventLedger,
     EventSink,
     copy_event_observers,
@@ -17,8 +20,7 @@ from squid_reactivity._events import (
     has_event_observers,
     observe_events,
 )
-from squid_reactivity._model import _descriptors, _state_fields
-from squid_reactivity._snapshots import (
+from squid_reactivity.transactions._snapshots import (
     DEFAULT_REDACTION,
     CausalEventSnapshot,
     ContinuationFailureSnapshot,
@@ -29,8 +31,6 @@ from squid_reactivity._snapshots import (
     TransactionResultSnapshot,
     Validation,
 )
-from squid_reactivity._tracking import _RECORDING, Dependencies, _ReactiveSource, _RecordingScope
-from squid_reactivity.subscriptions import _QueuedConsumer
 
 __all__ = [
     "DEFAULT_REDACTION",

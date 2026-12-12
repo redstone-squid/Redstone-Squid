@@ -16,7 +16,9 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Protocol
 
-from squid_reactivity._snapshots import (
+from squid_reactivity.transactions._context import CausalRef, ExceptionReport
+from squid_reactivity.transactions._results import TransactionCommit, TransactionResult, TransactionRollback
+from squid_reactivity.transactions._snapshots import (
     DEFAULT_REDACTION,
     CausalEventSnapshot,
     ContinuationFailureSnapshot,
@@ -26,8 +28,6 @@ from squid_reactivity._snapshots import (
     TransactionResultSnapshot,
     Validation,
 )
-from squid_reactivity.transactions._context import CausalRef, ExceptionReport
-from squid_reactivity.transactions._results import TransactionCommit, TransactionResult, TransactionRollback
 
 _log = logging.getLogger(__name__)
 

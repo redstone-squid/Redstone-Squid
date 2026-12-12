@@ -14,8 +14,6 @@ from dataclasses import dataclass
 from typing import Any, overload, override
 
 from squid_reactivity._cells import Signal
-from squid_reactivity._events import emit_async_event
-from squid_reactivity._snapshots import OperationEventSnapshot
 from squid_reactivity._tracking import FRAME, AsyncBinding, untracked
 from squid_reactivity.completion import Completion
 from squid_reactivity.transactions import fresh_transaction
@@ -26,6 +24,8 @@ from squid_reactivity.transactions._context import (
     TransactionPurpose,
     causal_scope,
 )
+from squid_reactivity.transactions._events import emit_async_event
+from squid_reactivity.transactions._snapshots import OperationEventSnapshot
 
 
 @dataclass(frozen=True, slots=True)
