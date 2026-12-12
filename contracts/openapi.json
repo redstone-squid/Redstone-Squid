@@ -78551,17 +78551,6 @@
             },
             "type": "array"
           },
-          "holder_since": {
-            "oneOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "door_opening": {
             "oneOf": [
               {
@@ -78595,7 +78584,6 @@
           "catalogue_name",
           "criterion",
           "door_opening",
-          "holder_since",
           "holders",
           "length",
           "metrics",

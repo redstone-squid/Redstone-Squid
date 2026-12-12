@@ -5137,7 +5137,6 @@ export type SeriesRecord = {
         [key: string]: RecordMetric;
     };
     holders: Array<PublicBuildMention>;
-    holder_since: string | null;
     door_opening: DoorOpeningSize | null;
     length: number | null;
     frontier?: Array<SeriesFrontierPoint>;

@@ -115,11 +115,6 @@
                   {:else}
                     <Text size="sm" tone="muted">{m.recordNoneYet()}</Text>
                   {/if}
-                  {#if record.holder_since !== null}
-                    <Text size="xs" tone="muted"
-                      >{m.recordSince({ date: record.holder_since })}</Text
-                    >
-                  {/if}
                 {/if}
               </Card>
             {/each}

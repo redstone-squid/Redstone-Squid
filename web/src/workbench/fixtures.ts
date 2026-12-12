@@ -225,7 +225,6 @@ export function recordSeriesFixtures(): RecordSeries[] {
     criterion: "smallest",
     metrics: { volume: blocksMetric(volume) },
     holders,
-    holder_since: holders.length > 0 ? "2026-01-12T00:00:00Z" : null,
     ...size,
   });
   const door = (width: number) => ({
@@ -291,7 +290,6 @@ function frontier(
     criterion: "frontier",
     metrics: {},
     holders: [...new Set(points.flatMap(([, , holders]) => holders))],
-    holder_since: null,
     ...size,
     frontier: points.map(([volume, timings, holders]) => ({ volume, timings, holders })),
   };

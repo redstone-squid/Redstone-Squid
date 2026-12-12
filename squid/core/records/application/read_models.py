@@ -337,7 +337,6 @@ class SeriesRecord:
     criterion: RecordCriterion
     metrics: Mapping[str, RecordMetric]
     holders: tuple[PublicBuildMention, ...]
-    holder_since: datetime | None
     door_opening: DoorOpeningSize | None
     length: int | None
     frontier: tuple[SeriesFrontierPoint, ...] = ()
@@ -379,7 +378,6 @@ class RecordSeries:
                     standing.criterion,
                     {} if standing.criterion is RecordCriterion.FRONTIER else standing.metrics,
                     tuple(mentions[id] for id in standing.holder_build_ids if id in mentions),
-                    standing.holder_since,
                     record.door_opening,
                     standing.category.length,
                     tuple(
