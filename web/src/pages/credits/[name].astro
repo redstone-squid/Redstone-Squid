@@ -1,10 +1,13 @@
 ---
 import { creditedNameRoute, UNATTRIBUTED } from "@/navigation/accounts";
 import { ApiError } from "@/api-client/api-error";
+import BuildFilters from "@/features/catalogue/BuildFilters.svelte";
+import { buildsQuery, readBuildsState } from "@/features/catalogue/builds-route";
 import { creatorShareDescription } from "@/features/catalogue/presentation";
 import CreditedName from "@/features/catalogue/CreditedName.svelte";
 
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
+import { readPreference } from "@/server/cookies";
 import { loadCreditPage } from "@/server/creators";
 
 // Astro's route normalization preserves encoded commas but can unwrap literal percent escapes.
@@ -17,13 +20,22 @@ try {
 } catch {
   throw new ApiError(400);
 }
+const clean = creditedNameRoute({ name }).withoutEmptyFields(Astro.url);
+if (clean !== undefined) return Astro.redirect(clean, 301);
 const { owner = null, view = "cards" } = creditedNameRoute.read(Astro.url);
 const unattributed = owner === UNATTRIBUTED;
-const page = await loadCreditPage(Astro, name, {
-  owner: unattributed ? null : owner,
-  unattributed,
-});
+// The name already picks the credits, and the owner filter whose they are.
+const state = { ...readBuildsState(Astro.url.searchParams), creators: [] };
+const page = await loadCreditPage(
+  Astro,
+  name,
+  { owner: unattributed ? null : owner, unattributed },
+  buildsQuery(state),
+);
 if (page instanceof Response) return page;
+if (page.builds.lastPage !== null) Astro.response.status = 404;
+// Links to this page start from the name's encoded path rather than the normalized one.
+const url = new URL(page.canonicalPath + Astro.url.search, Astro.url);
 ---
 
 <CatalogueLayout
@@ -33,13 +45,26 @@ if (page instanceof Response) return page;
   noindex={page.noindex}
 >
   <CreditedName
-    url={Astro.url}
+    {url}
     summary={page.summary}
-    builds={page.builds}
+    builds={page.builds.listing}
+    {state}
     {owner}
     {view}
-    pagination={page.pagination}
+    pagination={page.builds.pagination}
+    lastPage={page.builds.lastPage}
     signInHref={page.signInHref}
     claiming={page.claiming}
-  />
+  >
+    <BuildFilters
+      slot="filters"
+      client:load
+      {url}
+      choices={page.builds.choices}
+      openings={page.builds.openings}
+      moreOpen={readPreference(Astro, "filters_more") === "1"}
+      openingError={page.builds.openingError}
+      creatorFilter={false}
+    />
+  </CreditedName>
 </CatalogueLayout>

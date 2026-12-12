@@ -61,6 +61,7 @@
     searchLabel?: string;
     openingError?: string;
     builds?: boolean;
+    creatorFilter?: boolean;
     /** Whether the secondary filters start unfolded, as the visitor last left them. */
     moreOpen?: boolean;
   };
@@ -74,6 +75,7 @@
     searchLabel,
     openingError,
     builds = false,
+    creatorFilter = true,
     moreOpen = false,
   }: Props = $props();
   type NameOptions = { match?: SetMatchMode; name?: (value: string) => string };
@@ -405,22 +407,24 @@
   labels={{ more: m.recordsFilterMore(), fewer: m.recordsFilterFewer() }}
   ontoggle={remember}
 />
-<FilterButton
-  folded
-  label={m.recordsFilterCreator()}
-  value={filters.creators.length === 0
-    ? m.recordsFilterAny()
-    : named(filters.creators, (count) => m.recordsFilterCreatorCount({ count }), {
-        match: filters.creatorMatch,
-        name: (value) => creatorNames.get(value) ?? unknownCreator,
-      })}
-  active={filters.creators.length > 0}
-  muted={empty.creator}
-  clearHref={go({ creator: null, creator_match: null })}
-  labels={{ clear: m.recordsFilterClear({ filter: m.recordsFilterCreator() }) }}
->
-  {@render panel(["creator", "creator_match"], m.recordsFilterCreator(), creatorFields)}
-</FilterButton>
+{#if creatorFilter}
+  <FilterButton
+    folded
+    label={m.recordsFilterCreator()}
+    value={filters.creators.length === 0
+      ? m.recordsFilterAny()
+      : named(filters.creators, (count) => m.recordsFilterCreatorCount({ count }), {
+          match: filters.creatorMatch,
+          name: (value) => creatorNames.get(value) ?? unknownCreator,
+        })}
+    active={filters.creators.length > 0}
+    muted={empty.creator}
+    clearHref={go({ creator: null, creator_match: null })}
+    labels={{ clear: m.recordsFilterClear({ filter: m.recordsFilterCreator() }) }}
+  >
+    {@render panel(["creator", "creator_match"], m.recordsFilterCreator(), creatorFields)}
+  </FilterButton>
+{/if}
 <FilterButton
   folded
   label={m.recordsTags()}

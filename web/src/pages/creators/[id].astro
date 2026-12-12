@@ -1,17 +1,25 @@
 ---
 import { addToCollectionRoute, creatorRoute } from "@/navigation/accounts";
 import { ApiError } from "@/api-client/api-error";
+import BuildFilters from "@/features/catalogue/BuildFilters.svelte";
+import { buildsQuery, readBuildsState } from "@/features/catalogue/builds-route";
 import { creatorShareDescription, previewUrl } from "@/features/catalogue/presentation";
 import CreatorProfile from "@/features/catalogue/CreatorProfile.svelte";
 import CollectionAction from "@/layouts/CollectionAction.astro";
 
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
+import { readPreference } from "@/server/cookies";
 import { isAccountId, loadAccountPage } from "@/server/creators";
 
 const id = Astro.params.id ?? "";
 if (!isAccountId(id)) throw new ApiError(404);
-const page = await loadAccountPage(Astro, id);
+const clean = creatorRoute({ id }).withoutEmptyFields(Astro.url);
+if (clean !== undefined) return Astro.redirect(clean, 301);
+// The page is already one creator's, and a creator filter here would match the same credit.
+const state = { ...readBuildsState(Astro.url.searchParams), creators: [] };
+const page = await loadAccountPage(Astro, id, buildsQuery(state));
 if (page instanceof Response) return page;
+if (page.builds?.lastPage != null) Astro.response.status = 404;
 const { view = "cards" } = creatorRoute.read(Astro.url);
 const avatar = page.stats && previewUrl({ url: page.profile.avatar_url ?? "" });
 ---
@@ -27,9 +35,11 @@ const avatar = page.stats && previewUrl({ url: page.profile.avatar_url ?? "" });
     url={Astro.url}
     profile={page.profile}
     stats={page.stats}
-    builds={page.builds}
+    builds={page.builds?.listing ?? null}
+    {state}
     {view}
-    pagination={page.pagination}
+    pagination={page.builds?.pagination ?? null}
+    lastPage={page.builds?.lastPage}
     signInHref={page.signInHref}
     moderation={page.moderation}
     publicCollections={page.collections}
@@ -41,5 +51,17 @@ const avatar = page.stats && previewUrl({ url: page.profile.avatar_url ?? "" });
         query: { creator: page.profile.id, return: page.canonicalPath },
       })}
     />
+    {page.builds && (
+      <BuildFilters
+        slot="filters"
+        client:load
+        url={Astro.url}
+        choices={page.builds.choices}
+        openings={page.builds.openings}
+        moreOpen={readPreference(Astro, "filters_more") === "1"}
+        openingError={page.builds.openingError}
+        creatorFilter={false}
+      />
+    )}
   </CreatorProfile>
 </CatalogueLayout>

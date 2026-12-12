@@ -8,7 +8,8 @@
   import FilterBar from "@/ui/patterns/FilterBar.svelte";
   import FilterButton from "@/ui/patterns/FilterButton.svelte";
   import FilterPanel from "@/ui/patterns/FilterPanel.svelte";
-  import { buildsRoute, readBuildsState } from "./builds-route";
+  import { defineRoute } from "@/navigation/route";
+  import { buildsFields, readBuildsState } from "./builds-route";
   import { hasFilters, NO_FILTERS } from "./records-route";
   import CatalogueFilterFields from "./CatalogueFilterFields.svelte";
 
@@ -21,6 +22,8 @@
     openingError?: string;
     /** Whether the secondary filters start unfolded. */
     moreOpen?: boolean;
+    /** False when the page already lists one creator's builds. */
+    creatorFilter?: boolean;
   };
   let props: Props = $props();
 
@@ -39,7 +42,7 @@
     filters.kind === "door" || filters.kind === "extender" ? filters.kind : null,
   );
 
-  const nav = $derived(buildsRoute.at(url));
+  const nav = $derived(defineRoute(url.pathname, buildsFields).at(url));
   // Changing what is listed starts again from the first page.
   const go = (changes: Parameters<typeof nav.update>[0]) => nav.update({ ...changes, page: null });
   const tagForm = $derived(nav.form(["tag"], { page: null }));
@@ -68,6 +71,7 @@
       {filters}
       kind={catalogueKind}
       builds
+      creatorFilter={props.creatorFilter}
       choices={{
         ...data.choices,
         tags: data.choices.tags.filter(

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { creditedNameRoute, settingRoute, UNATTRIBUTED } from "@/navigation/accounts";
   import UserCheck from "@lucide/svelte/icons/user-check";
-  import type { ComponentProps } from "svelte";
+  import type { ComponentProps, Snippet } from "svelte";
   import type { CreditedNameSummary, PublicBuildSummary } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
   import Button from "@/ui/actions/Button.svelte";
@@ -18,7 +18,7 @@
   import Section from "@/ui/patterns/Section.svelte";
   import CreatorBuilds from "./CreatorBuilds.svelte";
   import CreatorRecords from "./CreatorRecords.svelte";
-  import type { CreatorView } from "./creator-route";
+  import type { BuildsState, BuildView } from "./builds-route";
   import { creatorHref } from "./presentation";
 
   /**
@@ -35,14 +35,34 @@
   type Props = {
     url: URL;
     summary: CreditedNameSummary;
-    builds: { items: PublicBuildSummary[] };
+    builds: { items: PublicBuildSummary[]; total: number };
+    /** The kind, filters and order the builds are listed by. */
+    state: BuildsState;
     owner: string | null;
-    view: CreatorView;
+    view: BuildView;
     pagination: Omit<ComponentProps<typeof Pagination>, "labels">;
+    lastPage?: { page: number; href: string } | null;
     signInHref: string;
     claiming: boolean;
+    /** The builds' filter bar, `BuildFilters`. */
+    filters?: Snippet;
+    /** Astro's slot typing includes the named island child. */
+    children?: Snippet;
   };
-  let { url, summary, builds, owner, view, pagination, signInHref, claiming }: Props = $props();
+  // eslint-disable-next-line svelte/no-unused-props -- `children` exists only for Astro's type check.
+  let {
+    url,
+    summary,
+    builds,
+    state,
+    owner,
+    view,
+    pagination,
+    lastPage = null,
+    signInHref,
+    claiming,
+    filters,
+  }: Props = $props();
 
   const nav = $derived(creditedNameRoute({ name: summary.name }).at(url));
   const pending = $derived(new Set(summary.viewer?.pending_credit_ids ?? []));
@@ -54,7 +74,7 @@
     summary.owners.length === 1 && summary.unattributed_builds === 0 ? summary.owners : [],
   );
   const selected = $derived(summary.owners.find((candidate) => candidate.account_id === owner));
-  const ownerFilter = (value: string | null) => nav.update({ owner: value, page: null });
+  const ownerHref = (value: string | null) => nav.update({ owner: value, page: null });
 </script>
 
 {#snippet meta()}
@@ -86,6 +106,11 @@
 {/snippet}
 
 {#snippet owners()}
+  <!-- Its links keep the other filters, so it is swapped with them. -->
+  <div data-swap="credit-owners">{@render ownerFilter()}</div>
+{/snippet}
+
+{#snippet ownerFilter()}
   {#if summary.owners.length === 0}
     <Text tone="muted">{m.creditedNameNoOwner()}</Text>
   {:else if soleOwner !== undefined}
@@ -106,7 +131,7 @@
               label: m.creditedNameFilterAll(),
               count: summary.stats.build_count,
             }),
-            href: ownerFilter(null),
+            href: ownerHref(null),
             current: owner === null,
           },
           ...summary.owners.map((candidate) => ({
@@ -114,7 +139,7 @@
               label: candidate.name,
               count: candidate.build_count,
             }),
-            href: ownerFilter(candidate.account_id),
+            href: ownerHref(candidate.account_id),
             current: owner === candidate.account_id,
           })),
           ...(summary.unattributed_builds > 0
@@ -124,7 +149,7 @@
                     label: m.creditedNameUnattributed(),
                     count: summary.unattributed_builds,
                   }),
-                  href: ownerFilter(UNATTRIBUTED),
+                  href: ownerHref(UNATTRIBUTED),
                   current: owner === UNATTRIBUTED,
                 },
               ]
@@ -177,11 +202,14 @@
     <CreatorRecords stats={summary.stats} />
   {/if}
   <CreatorBuilds
-    viewLinks={{ cards: nav.update({ view: null }), table: nav.update({ view: "table" }) }}
+    {url}
     name={summary.name}
-    {builds}
+    {state}
+    listing={builds}
     {view}
     {pagination}
-    filters={owners}
+    {lastPage}
+    {filters}
+    {owners}
   />
 </Layout>

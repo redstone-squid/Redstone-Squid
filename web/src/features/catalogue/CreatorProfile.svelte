@@ -35,7 +35,7 @@
   import SplitLayout from "@/ui/patterns/SplitLayout.svelte";
   import CreatorBuilds from "./CreatorBuilds.svelte";
   import CreatorRecords from "./CreatorRecords.svelte";
-  import type { CreatorView } from "./creator-route";
+  import type { BuildsState, BuildView } from "./builds-route";
   import { creatorHref, creditedNameHref } from "./presentation";
 
   /**
@@ -52,25 +52,36 @@
     profile: PublicAccountDetail;
     stats: CreatorStats | null;
     builds: { items: PublicBuildSummary[]; total: number } | null;
-    view: CreatorView;
+    /** The kind, filters and order the builds are listed by. */
+    state: BuildsState;
+    view: BuildView;
     pagination: Omit<ComponentProps<typeof Pagination>, "labels"> | null;
+    lastPage?: { page: number; href: string } | null;
     signInHref: string;
     moderation: { etag: string; confirming: boolean } | null;
     publicCollections?: { items: CollectionSummary[]; total: number } | null;
     /** The Add to collection picker, beside the follow button. */
     collections?: Snippet;
+    /** The builds' filter bar, `BuildFilters`. */
+    filters?: Snippet;
+    /** Astro's slot typing includes the named island children. */
+    children?: Snippet;
   };
+  // eslint-disable-next-line svelte/no-unused-props -- `children` exists only for Astro's type check.
   let {
     url,
     profile,
     stats,
     builds,
+    state,
     view,
     pagination,
+    lastPage = null,
     signInHref,
     moderation,
     publicCollections = null,
     collections,
+    filters,
   }: Props = $props();
 
   const nav = $derived(creatorRoute({ id: profile.id }).at(url));
@@ -91,8 +102,6 @@
   const pastRecords = $derived(
     Math.max((stats?.records_ever ?? 0) - (stats?.records_held.length ?? 0), 0),
   );
-  // The chart summarizes every build, so later pages leave it out.
-  const firstPage = $derived((creatorRoute.read(url).page ?? 1) <= 1);
   const years = $derived((stats?.builds_by_year ?? []).toSorted((a, b) => a.year - b.year));
 
   // Every year from the first to the last, so a quiet year shows as a gap instead of vanishing.
@@ -359,12 +368,15 @@
       <Layout pattern="stack" gap="xl">
         <CreatorRecords {stats} />
         <CreatorBuilds
-          viewLinks={{ cards: nav.update({ view: null }), table: nav.update({ view: "table" }) }}
+          {url}
           {name}
-          {builds}
+          {state}
+          listing={builds}
           {view}
           {pagination}
-          lead={firstPage && years.length > 1 ? chart : undefined}
+          {lastPage}
+          {filters}
+          lead={years.length > 1 ? chart : undefined}
         />
       </Layout>
     </SplitLayout>

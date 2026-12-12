@@ -7,7 +7,6 @@ import {
   accountProfileGet,
   accountPublicCollections,
   accountPublicGet,
-  buildsList,
   creatorCreditClaim,
   creatorNameSummary,
   notificationSubscriptionCreate,
@@ -15,14 +14,15 @@ import {
 } from "@/generated/sdk.gen";
 import * as m from "@/locales/messages.gen";
 import { load } from "./api";
+import { loadBuildListing, type BuildsQuery } from "./builds";
 import { apiSessionCookie } from "./cookies";
-import { pageLinks, readPageAddress } from "./pagination";
 import { signInHref, writeHeaders } from "./session";
 
 /**
  * Loading for `/creators/[id]`, a person's page by public account ID, and `/credits/[name]`,
  * the builds credited under a name whoever owns them. Each loader answers the page's POST
- * forms and its redirects with a `Response`, or returns what the page renders.
+ * forms and its redirects with a `Response`, or returns what the page renders, with its
+ * builds narrowed by `builds` as on the builds page.
  */
 
 const ACCOUNT_ID = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i;
@@ -31,22 +31,7 @@ export const isAccountId = (key: string): boolean => ACCOUNT_ID.test(key);
 
 type Context = Pick<APIContext, "cookies" | "locals" | "request" | "url" | "redirect">;
 
-/** One page of builds, numbered, or a 404 for a page past the end. */
-async function buildPage(
-  context: Context,
-  query: { account_id?: string[]; creator_name_id?: number[]; unattributed?: boolean },
-) {
-  const address = readPageAddress(context.url.searchParams);
-  const builds = await load(
-    buildsList({ client: context.locals.api, query: { ...address, ...query } }),
-  );
-  const { last, ...pagination } = pageLinks(context.url, address, builds);
-  // An old link, or a listing that shrank, can ask for a page past the end.
-  if (builds.items.length === 0 && last !== null) throw new ApiError(404);
-  return { builds, pagination };
-}
-
-export async function loadAccountPage(context: Context, id: string) {
+export async function loadAccountPage(context: Context, id: string, builds: BuildsQuery) {
   const client = context.locals.api;
   const cookie = apiSessionCookie(context);
   const viewerHeaders = cookie === undefined ? {} : { Cookie: cookie };
@@ -118,7 +103,6 @@ export async function loadAccountPage(context: Context, id: string) {
       ...page,
       stats: null,
       builds: null,
-      pagination: null,
       moderation: null,
       collections: null,
     };
@@ -132,7 +116,7 @@ export async function loadAccountPage(context: Context, id: string) {
         query: { page_size: 50 },
       }),
     ),
-    buildPage(context, { account_id: [profile.id] }),
+    loadBuildListing(context, { ...builds, account_id: [profile.id] }),
     // Clearing sends the revision staff saw, so a later edit by the owner is not lost.
     canModerate
       ? accountProfileGet({ client, path: { account_id: profile.id }, headers: viewerHeaders })
@@ -142,7 +126,7 @@ export async function loadAccountPage(context: Context, id: string) {
   const etag = editor?.data === undefined ? null : editor.response?.headers.get("ETag");
   const moderation =
     etag == null ? null : { etag, confirming: creatorRoute.read(context.url).confirm === "clear" };
-  return { ...page, stats, ...listing, collections, moderation };
+  return { ...page, stats, builds: listing, collections, moderation };
 }
 
 /**
@@ -153,6 +137,7 @@ export async function loadCreditPage(
   context: Context,
   name: string,
   filter: { owner: string | null; unattributed: boolean },
+  builds: BuildsQuery,
 ) {
   const client = context.locals.api;
   const cookie = apiSessionCookie(context);
@@ -179,17 +164,17 @@ export async function loadCreditPage(
   const { owner, unattributed } = filter;
   if (owner !== null && !summary.owners.some((candidate) => candidate.account_id === owner))
     throw new ApiError(404);
-  const listing = await buildPage(context, {
-    creator_name_id: [summary.id],
-    ...(unattributed ? { unattributed } : {}),
-    ...(owner === null ? {} : { account_id: [owner] }),
-  });
   return {
     title: summary.name,
     canonicalPath: route.path,
     noindex: context.url.searchParams.size > 0,
     summary,
-    ...listing,
+    builds: await loadBuildListing(context, {
+      ...builds,
+      creator_name_id: [summary.id],
+      ...(unattributed ? { unattributed } : {}),
+      ...(owner === null ? {} : { account_id: [owner] }),
+    }),
     signInHref: signInHref(route.href({ query: { claim: "1" } })),
     claiming: summary.viewer !== null && route.read(context.url).claim === "1",
   };

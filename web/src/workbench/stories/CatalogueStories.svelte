@@ -9,6 +9,7 @@
   import BuildPreview from "@/features/catalogue/BuildPreview.svelte";
   import BuildRow from "@/features/catalogue/BuildRow.svelte";
   import BuildTable from "@/features/catalogue/BuildTable.svelte";
+  import { readBuildsState } from "@/features/catalogue/builds-route";
   import CreditedName from "@/features/catalogue/CreditedName.svelte";
   import FeaturedBuild from "@/features/catalogue/FeaturedBuild.svelte";
   import HolderTimeline from "@/features/catalogue/HolderTimeline.svelte";
@@ -433,7 +434,11 @@
     <CreditedName
       url={new URL("https://squid.test/credits/CircuitSage")}
       {summary}
-      builds={{ items: summary.stats.build_count === 0 ? [] : creator.builds }}
+      builds={{
+        items: summary.stats.build_count === 0 ? [] : creator.builds,
+        total: summary.stats.build_count,
+      }}
+      state={readBuildsState(new URLSearchParams())}
       owner={null}
       view="cards"
       pagination={{}}

@@ -16,7 +16,7 @@
   import { buildsRoute } from "./builds-route";
   import BuildCard from "./BuildCard.svelte";
   import BuildTable from "./BuildTable.svelte";
-  import type { CreatorView } from "./creator-route";
+  import type { BuildView } from "./builds-route";
   import { buildName } from "./presentation";
 
   /**
@@ -25,8 +25,8 @@
    */
   type Props = {
     builds: { items: PublicBuildSummary[]; total: number };
-    view: CreatorView;
-    viewLinks: Record<CreatorView, string>;
+    view: BuildView;
+    viewLinks: Record<BuildView, string>;
     pagination: Omit<ComponentProps<typeof Pagination>, "labels">;
     undo: BuildDetail | null;
   };

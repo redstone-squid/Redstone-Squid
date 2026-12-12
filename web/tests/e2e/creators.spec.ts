@@ -44,3 +44,19 @@ test.describe("asking to be credited with JavaScript disabled", () => {
     ).toHaveText(["CircuitSage"]);
   });
 });
+
+test("narrows a creator's builds in place, staying on their page", async ({ page }) => {
+  await page.goto(creator);
+  const main = page.getByRole("main");
+  await main
+    .getByRole("navigation", { name: m.buildsKind("en") })
+    .getByRole("link", { name: "Door" })
+    .click();
+  await expect(page).toHaveURL(`${creator}?kind=door`);
+
+  const search = main.getByRole("searchbox", { name: m.navSearchBuilds("en") });
+  await search.fill("piston");
+  await search.press("Enter");
+  await expect(page).toHaveURL(`${creator}?kind=door&q=piston`);
+  await expect(search).toBeFocused();
+});

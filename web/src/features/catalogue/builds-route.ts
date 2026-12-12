@@ -27,14 +27,20 @@ export type BuildsState = CatalogueFilters & {
   sort: BuildSort;
 };
 
-export const buildsRoute = defineRoute("/builds", {
+/** How a list of builds shows them. Cards are the default and leave `view` out of the URL. */
+export type BuildView = "cards" | "table";
+
+/** The query of a build listing, on `/builds` or a creator's page. */
+export const buildsFields = {
   kind: oneOf(BUILD_KINDS),
   ...filterFields,
   version: integer,
   edition: oneOf(["Java", "Bedrock"]),
   sort: oneOf(BUILD_SORTS),
   page: integer,
-});
+};
+
+export const buildsRoute = defineRoute("/builds", buildsFields);
 
 const CATEGORIES = {
   door: "Door",
@@ -63,15 +69,12 @@ export function readBuildsState(params: URLSearchParams): BuildsState {
 
 /** The `/v1/builds` filters and order for `state`. */
 export function buildsQuery(state: BuildsState) {
-  return { ...buildsFilterQuery(state), sort: state.sort };
-}
-
-export function buildsFilterQuery(state: BuildsState) {
   return {
     category: state.kind === null ? undefined : [CATEGORIES[state.kind]],
     ...catalogueFilterQuery(state),
     q: state.q === "" ? undefined : state.q,
     edition: state.edition,
     version_id: state.version === undefined ? undefined : [state.version],
+    sort: state.sort,
   };
 }

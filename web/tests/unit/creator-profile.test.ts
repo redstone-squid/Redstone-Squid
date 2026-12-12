@@ -1,5 +1,6 @@
 import { render, screen, within } from "@testing-library/svelte";
 import { expect, it } from "vitest";
+import { readBuildsState } from "@/features/catalogue/builds-route";
 import CreatorProfile from "@/features/catalogue/CreatorProfile.svelte";
 import * as m from "@/locales/messages.gen";
 
@@ -16,6 +17,7 @@ const props = {
     collaborators: [],
   },
   builds: { items: [], total: 0 },
+  state: readBuildsState(new URLSearchParams()),
   view: "cards" as const,
   pagination: {},
   signInHref: "/sign-in",
