@@ -16,8 +16,6 @@ from squid_ui.authoring.semantic import Document, DocumentLike
 from squid_ui.content.text import TextLike, resolve_text
 from squid_ui.errors import LayoutInvariantError
 from squid_ui.factories.containers import context as contextual
-from squid_ui.interactions import ActionBinding
-from squid_ui.interactions.forms import FormBinding
 from squid_ui.layout import Known, LayoutContext
 from squid_ui.native import NativeValue
 from squid_ui.planning import controls
@@ -32,7 +30,7 @@ from squid_ui.planning.composition import (
     SemanticOccurrence,
 )
 from squid_ui.planning.composition_input import RootRegion
-from squid_ui.planning.interaction_handlers import PresentForm
+from squid_ui.planning.control_bindings import action_binding, form_binding
 from squid_ui.planning.interaction_semantics import DisclosureToggle, ItemBack, NavigationChoice
 from squid_ui.planning.offers.choices import choice_select
 from squid_ui.planning.pagination.navigation import NavFactory, NavigationActions, default_nav
@@ -162,30 +160,14 @@ def navigation_candidate[R](
             disabled=not node.available,
         )
         if isinstance(node, sem.Action):
-            binding = ActionBinding(
-                node.key,
-                node.on_trigger,
-                node.mode,
-                guard=node.guard,
-                busy=node.busy,
-                label=node.label,
-                record=node.record,
-            )
+            binding = action_binding(node.key, node)
     elif isinstance(node, sem.FormTrigger):
-        spec = node.spec.adapt(context.capabilities)
-        form = FormBinding(node.key, spec, node.label, node.record, unavailable=node.unavailable)
+        binding, form = form_binding(node.key, node, context.capabilities)
         payload = ControlRealization(
             resolve_text(node.label, context.localization).plain(),
             controls.Action(node.key, node.mode),
             style=controls.button_style(node.tone, node.emphasis),
             disabled=not node.available,
-        )
-        binding = ActionBinding(
-            node.key,
-            PresentForm(spec, node.key, node.label, node.record),
-            node.mode,
-            guard=node.guard,
-            label=node.label,
         )
     elif isinstance(node, sem.Choices | sem.RoutedChoices):
         payload, binding = choice_select(node, node.key, context, navigation=True)

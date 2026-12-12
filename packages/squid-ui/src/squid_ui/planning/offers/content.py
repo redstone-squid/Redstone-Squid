@@ -31,6 +31,7 @@ from squid_ui.planning.composition import (
     SemanticOccurrence,
 )
 from squid_ui.planning.composition_input import RootRegion
+from squid_ui.planning.control_bindings import action_binding
 from squid_ui.planning.interaction_handlers import (
     RouteSelection,
 )
@@ -871,18 +872,7 @@ def container_offers[RenderTargetT](
         )
         if eligible and (len(eligible) > 1 or value.overflow == sem.ControlOverflow.MENU_FIRST):
             key = grouped_control_key(occurrence)
-            routes = {
-                item.key: ActionBinding(
-                    item.key,
-                    item.on_trigger,
-                    item.mode,
-                    guard=item.guard,
-                    busy=item.busy,
-                    label=item.label,
-                    record=item.record,
-                )
-                for item in eligible
-            }
+            routes = {item.key: action_binding(item.key, item) for item in eligible}
             options = tuple(
                 controls.Option(
                     "".join(tree.plain(node) for node in resolve_text(item.label, context.localization).nodes),

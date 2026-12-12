@@ -7,7 +7,7 @@ from squid_ui.content.text import resolve_text
 from squid_ui.interactions import ActionBinding
 from squid_ui.planning import controls
 from squid_ui.planning.composition import PlanningContext
-from squid_ui.planning.interaction_handlers import ChoiceCommit, SelectChoices
+from squid_ui.planning.control_bindings import choice_binding
 from squid_ui.planning.realizations import SelectRealization
 
 
@@ -21,7 +21,7 @@ def choice_select(
     else:
         selected = value.selection.value
         destination = controls.Action(key)
-        binding = ActionBinding(key, SelectChoices(ChoiceCommit(value.selection)))
+        binding = choice_binding(key, value)
 
     options = tuple(
         controls.Option(

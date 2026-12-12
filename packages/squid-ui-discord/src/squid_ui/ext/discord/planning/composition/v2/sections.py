@@ -22,8 +22,9 @@ from squid_ui.planning.composition import (
     RealizationOffer,
     SemanticOccurrence,
 )
+from squid_ui.planning.control_bindings import action_binding
 from squid_ui.planning.offers.content import paragraph_offers
-from squid_ui.planning.offers.interactions import action_binding, action_display
+from squid_ui.planning.offers.interactions import action_display
 from squid_ui.planning.offers.navigation import control_key
 from squid_ui.planning.offers.policy import OfferScope
 from squid_ui.planning.realizations import (

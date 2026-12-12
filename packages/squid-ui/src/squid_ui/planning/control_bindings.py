@@ -1,0 +1,66 @@
+"""Construct portable bindings for both fresh offers and retained pages."""
+
+from typing import Any
+
+from squid_ui.authoring import semantic as sem
+from squid_ui.content.text import TextLike
+from squid_ui.interactions import ActionBinding
+from squid_ui.interactions.forms import FormBinding
+from squid_ui.interactions.ownership import Controlled
+from squid_ui.planning.interaction_handlers import (
+    ChoiceCommit,
+    EntityCommit,
+    FlipToggle,
+    PresentForm,
+    SelectChoices,
+    SelectEntities,
+    SelectEntityFallback,
+)
+
+type ProjectedControl = (
+    sem.Action[Any] | sem.Choices[Any] | sem.Toggle[Any] | sem.FormTrigger[Any] | sem.EntityPicker[Any]
+)
+
+
+def action_binding(key: str, action: sem.Action[Any]) -> ActionBinding:
+    return ActionBinding(
+        key,
+        action.on_trigger,
+        action.mode,
+        guard=action.guard,
+        busy=action.busy,
+        label=action.label,
+        record=action.record,
+    )
+
+
+def form_binding(
+    key: str, control: sem.FormTrigger[Any], capabilities: frozenset[str]
+) -> tuple[ActionBinding, FormBinding[Any]]:
+    spec = control.spec.adapt(capabilities)
+    form = FormBinding(key, spec, control.label, control.record, unavailable=control.unavailable)
+    trigger = ActionBinding(
+        key,
+        PresentForm(spec, key, control.label, control.record),
+        control.mode,
+        guard=control.guard,
+        label=control.label,
+    )
+    return trigger, form
+
+
+def toggle_binding(key: str, control: sem.Toggle[Any], label: TextLike) -> ActionBinding:
+    return ActionBinding(key, FlipToggle(control, control.on.value), label=label)
+
+
+def choice_binding(key: str, control: sem.Choices[Any]) -> ActionBinding:
+    return ActionBinding(key, SelectChoices(ChoiceCommit(control.selection)))
+
+
+def entity_binding(key: str, control: sem.EntityPicker[Any], *, fallback: bool) -> ActionBinding:
+    commit = EntityCommit(control.selection)
+    if not fallback:
+        return ActionBinding(key, SelectEntities(commit))
+    by_key = {choice.ref.encode(): choice.ref for choice in control.choices if choice.available}
+    selected = tuple(ref.encode() for ref in control.selection.value if ref.encode() in by_key)
+    return ActionBinding(key, SelectChoices(ChoiceCommit(Controlled(selected, SelectEntityFallback(commit, by_key)))))

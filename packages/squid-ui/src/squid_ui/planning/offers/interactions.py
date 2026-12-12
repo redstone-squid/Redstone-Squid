@@ -12,9 +12,8 @@ from squid_ui.authoring.presentations import (
     SemanticRef,
 )
 from squid_ui.content.text import resolve_text
-from squid_ui.interactions import ActionBinding, ActionMode
+from squid_ui.interactions import ActionBinding
 from squid_ui.interactions.forms import FormBinding
-from squid_ui.interactions.ownership import Controlled
 from squid_ui.pages import Continuation
 from squid_ui.palette import ActionStyle
 from squid_ui.planning import controls
@@ -27,20 +26,20 @@ from squid_ui.planning.composition import (
     RegionContract,
     SemanticOccurrence,
 )
+from squid_ui.planning.control_bindings import (
+    action_binding,
+    choice_binding,
+    entity_binding,
+    form_binding,
+    toggle_binding,
+)
 from squid_ui.planning.interaction_handlers import (
-    ChoiceCommit,
     CloseItem,
-    EntityCommit,
-    FlipToggle,
     FocusItem,
     GoToDestination,
     ItemCommit,
     NavigationCommit,
-    PresentForm,
-    SelectChoices,
     SelectDestination,
-    SelectEntities,
-    SelectEntityFallback,
     ToggleDetails,
 )
 from squid_ui.planning.interaction_semantics import DisclosureToggle, ItemBack, ItemSummary, NavigationChoice
@@ -545,7 +544,7 @@ def _choice_rows_offers[RenderTargetT](
         for index in available
     )
     action = control_key(occurrence, consume=context.work.consume)
-    commit = SelectChoices(ChoiceCommit(value.selection))
+    binding = choice_binding(action, value)
     if value.maximum != 1:
         # Splitting a multiple choice across pages would drop the choices made elsewhere.
         return (
@@ -566,7 +565,7 @@ def _choice_rows_offers[RenderTargetT](
                 preference=1,
                 preference_priority=int(value.flexibility),
                 interaction=True,
-                binding=ActionBinding(action, commit, ActionMode.EXCLUSIVE),
+                binding=binding,
             ),
         )
     # Attach unavailable choices to a neighbouring available one. Every menu
@@ -594,7 +593,7 @@ def _choice_rows_offers[RenderTargetT](
         region=replace(contract, max_units=scope.policy.select_options_per_page),
         preference_priority=int(value.flexibility),
         interaction=True,
-        binding=ActionBinding(action, commit, ActionMode.EXCLUSIVE),
+        binding=binding,
     )
     return (*button_offers, select)
 
@@ -606,7 +605,6 @@ def _entity_picker_offers[RenderTargetT](
     context = scope.context
     previous = value.selection.value
     key = control_key(occurrence, consume=context.work.consume)
-    commit = EntityCommit(value.selection)
     options = tuple(
         controls.Option(
             resolve_text(choice.label, context.localization).plain(),
@@ -636,23 +634,17 @@ def _entity_picker_offers[RenderTargetT](
             options,
         ),
         interaction=True,
-        binding=ActionBinding(key, SelectEntities(commit), ActionMode.EXCLUSIVE),
+        binding=entity_binding(key, value, fallback=False),
     )
     if not value.choices:
         return (native,)
-    by_key = {choice.ref.encode(): choice.ref for choice in value.choices if choice.available}
-    selected = tuple(ref.encode() for ref in previous if ref.encode() in by_key)
     fallback = RealizationOffer[RenderTargetT, Realization](
         occurrence,
         "entity-choices",
         SelectRealization(controls.Select(options, controls.Action(key), placeholder, value.minimum, value.maximum)),
         preference=1,
         interaction=True,
-        binding=ActionBinding(
-            key,
-            SelectChoices(ChoiceCommit(Controlled(selected, SelectEntityFallback(commit, by_key)))),
-            ActionMode.EXCLUSIVE,
-        ),
+        binding=entity_binding(key, value, fallback=True),
     )
     return (native, fallback)
 
@@ -697,18 +689,6 @@ def action_display(key: str, action: sem.Action[Any], label: str) -> ControlReal
     )
 
 
-def action_binding(key: str, action: sem.Action[Any]) -> ActionBinding:
-    return ActionBinding(
-        key,
-        action.on_trigger,
-        action.mode,
-        guard=action.guard,
-        busy=action.busy,
-        label=action.label,
-        record=action.record,
-    )
-
-
 def action_control_offers[RenderTargetT](
     occurrence: SemanticOccurrence[RenderTargetT],
     context: PlanningContext,
@@ -732,22 +712,14 @@ def action_control_offers[RenderTargetT](
                 style=controls.button_style(value.tone, sem.Emphasis.NORMAL),
                 disabled=not value.available,
             )
-            binding = ActionBinding(key, FlipToggle(value, on), ActionMode.EXCLUSIVE, label=label)
+            binding = toggle_binding(key, value, label)
         case sem.Action():
             payload = action_display(key, value, label)
             binding = action_binding(key, value)
         case sem.FormTrigger():
             if not {Capability.FORMS_MODAL, Capability.FORMS_INLINE}.intersection(context.capabilities):
                 return ()
-            spec = value.spec.adapt(context.capabilities)
-            form = FormBinding(key, spec, value.label, value.record, unavailable=value.unavailable)
-            binding = ActionBinding(
-                key,
-                PresentForm(spec, key, value.label, value.record),
-                value.mode,
-                guard=value.guard,
-                label=value.label,
-            )
+            binding, form = form_binding(key, value, context.capabilities)
             payload = ControlRealization(
                 label,
                 controls.Action(key, value.mode),
