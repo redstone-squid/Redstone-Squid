@@ -66,7 +66,7 @@ from squid_reactivity.transactions._results import (
 
 if TYPE_CHECKING:
     from squid_reactivity._access import _ReadConsistency
-    from squid_reactivity._core import _ComputedCache, _Derived
+    from squid_reactivity._derived import _ComputedCache, _Derived
     from squid_reactivity.transactions._scope import Transaction
 
 _log = logging.getLogger(__name__)

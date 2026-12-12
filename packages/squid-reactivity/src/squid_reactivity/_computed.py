@@ -5,12 +5,12 @@ from inspect import iscoroutinefunction
 from typing import Any, Protocol, overload
 
 from squid_reactivity._access import ReactiveStateOwner, read_only
-from squid_reactivity._core import _Computed
+from squid_reactivity._derived import _Computed, _ComputedProperty
 from squid_reactivity._errors import _AtomicResourcePending
 from squid_reactivity.resources import Failed, _AtomicResourceDescriptor
 
 
-class _AsyncComputed:
+class _AsyncComputed(_ComputedProperty):
     def __init__(self, function: Callable[[Any], Coroutine[Any, Any, Any]]) -> None:
         async def load(owner: ReactiveStateOwner) -> Any:
             with read_only():
@@ -21,10 +21,6 @@ class _AsyncComputed:
 
     def __set_name__(self, owner: type, name: str) -> None:
         self.binding.__set_name__(owner, name)
-
-    def __set__(self, instance: ReactiveStateOwner, value: object) -> None:
-        message = "computed properties are read-only"
-        raise AttributeError(message)
 
     def __get__(self, instance: ReactiveStateOwner | None, owner: type | None = None) -> Any:
         if instance is None:

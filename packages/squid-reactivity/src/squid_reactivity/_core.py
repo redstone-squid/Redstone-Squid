@@ -7,13 +7,12 @@ Inspection and export helpers expose model state to tools and storage.
 """
 
 import functools
-from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from collections.abc import Set as AbstractSet
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any, ClassVar, Self, overload, override
 
 from squid_reactivity._access import (
-    _READ_CONSISTENCY,
     ReactiveStateOwner,
     _active,
     _check_write,
@@ -21,11 +20,10 @@ from squid_reactivity._access import (
 )
 from squid_reactivity._addresses import CellAddress, SubscriberRegistry
 from squid_reactivity._cells import _MISSING, _Cell, _Missing
-from squid_reactivity._errors import _AtomicResourcePending
-from squid_reactivity._evaluation import entering
+from squid_reactivity._derived import _Computed
+from squid_reactivity._evaluation import _equal
 from squid_reactivity._frame import FRAME
-from squid_reactivity._runtime import _runtime
-from squid_reactivity._tracking import _DependencyCollector, _ReactiveSource, untracked
+from squid_reactivity._tracking import untracked
 from squid_reactivity.transactions import transaction
 from squid_reactivity.transactions._engine import _write, report_undeclared_write
 
@@ -49,7 +47,6 @@ class Reactive(ReactiveStateOwner):
     _state_descriptors: ClassVar[dict[str, _State[Any]]] = {}
     _field_order: ClassVar[dict[str, int]] = {}
     _opaque_state: ClassVar[tuple[tuple[str, _State[Any]], ...]] = ()
-    _computed_descriptors: ClassVar[dict[str, _Computed]] = {}
     _reactive_internal_attributes: ClassVar[frozenset[str]] = frozenset()
     _reactive_require_state: ClassVar[bool] = True
 
@@ -69,7 +66,6 @@ class Reactive(ReactiveStateOwner):
         cls._state_descriptors = declared
         cls._field_order = {name: index for index, name in enumerate(declared)}
         cls._opaque_state = tuple((name, descriptor) for name, descriptor in declared.items() if descriptor.opaque)
-        cls._computed_descriptors = dict(_descriptors(cls, _Computed))
         required = tuple((name, descriptor) for name, descriptor in declared.items() if not descriptor.has_initial)
         cls.__init__ = _checked_init(cls.__init__, required if cls._reactive_require_state else ())
 
@@ -366,130 +362,6 @@ def state(
     return _State(default, factory=factory, persist=persist, opaque=opaque)
 
 
-@dataclass(slots=True)
-class _ComputedCache(_DependencyCollector):
-    """A computed result and its dependencies in one transaction/read-policy view."""
-
-    sources: dict[_ReactiveSource, int] = field(default_factory=dict)
-    value: Any = None
-    version: int = 0
-    settled: bool = False
-    epoch: int = -1
-
-
-class _Derived(_ReactiveSource):
-    """Track one model's computed value in committed and transaction-local views."""
-
-    __slots__ = ("_committed", "_function", "_label", "_version", "owner")
-
-    def __init__(self, function: Callable[[Any], Any], owner: ReactiveStateOwner, label: str) -> None:
-        self._function = function
-        self._label = label
-        self.owner = owner
-        self._committed = _ComputedCache()
-        self._version = 0
-
-    @override
-    def __str__(self) -> str:
-        return self._label
-
-    @property
-    @override
-    def address(self) -> None:
-        return None
-
-    def read(self) -> Any:
-        cache = self._validated_cache()
-        consumer = FRAME.get().collector
-        if consumer is not None:
-            consumer.sources[self] = cache.version
-        return cache.value
-
-    @override
-    def dependencies(self) -> Iterable[_ReactiveSource]:
-        return self.current_cache().sources
-
-    @override
-    def validated_version(self) -> int:
-        try:
-            return self._validated_cache().version
-        except _AtomicResourcePending:
-            # Cache validation only asks whether the last successful read is current.
-            # A subsequent read will pass the pending dependency to the renderer.
-            return -1
-
-    def current_cache(self) -> _ComputedCache:
-        current = _active()
-        if current is None:
-            return self._committed
-        key = (self, _READ_CONSISTENCY.get())
-        cache = current.computed_caches.get(key)
-        if cache is None:
-            cache = current.computed_caches[key] = _ComputedCache()
-        return cache
-
-    def _validated_cache(self) -> _ComputedCache:
-        cache = self.current_cache()
-        if cache.epoch == _runtime.epoch:
-            return cache
-        if cache.settled:
-            for source, seen in cache.sources.items():
-                if source.validated_version() != seen:
-                    break
-            else:
-                cache.epoch = _runtime.epoch
-                return cache
-        # Cleared before the run, not after: a body that raises must leave the node asking to
-        # be recomputed rather than holding a value nothing verified.
-        cache.settled = False
-        cache.epoch = -1
-        cache.sources = {}
-        with FRAME.set(FRAME.get()._replace(collector=cache, stack=entering(self), read_only=object())):
-            value = self._function(self.owner)
-        cache.settled = True
-        # Recomputing is not a write, so the epoch stays put: nothing downstream can be stale
-        # from it, and bumping would make every settled node on the thread walk its sources.
-        cache.epoch = _runtime.epoch
-        if cache.version == 0 or not _equal(cache.value, value):
-            cache.value = value
-            # Versions are unique across this node's views. Separate caches starting
-            # at version 1 could otherwise make different results appear identical.
-            self._version += 1
-            cache.version = self._version
-        return cache
-
-
-class _Computed:
-    """Bind a computed function to a separate cache on each model instance."""
-
-    def __init__(self, function: Callable[[Any], Any]) -> None:
-        self._function = function
-        self.public_name = function.__name__
-        self._name = f"__computed_{function.__name__}"
-        self._label = function.__name__
-
-    def __set_name__(self, owner: type, name: str) -> None:
-        self.public_name = name
-        self._name = f"__computed_{name}"
-        self._label = f"{owner.__name__}.{name}"
-
-    def __set__(self, instance: ReactiveStateOwner, value: object) -> None:
-        message = "computed properties are read-only"
-        raise AttributeError(message)
-
-    def __get__(self, instance: ReactiveStateOwner | None, owner: type | None = None) -> Any:
-        if instance is None:
-            return self
-        return self.node(instance).read()
-
-    def node(self, instance: ReactiveStateOwner) -> _Derived:
-        """Return this computed's node on `instance`, unevaluated until something reads it."""
-        node = instance.__dict__.get(self._name)
-        if node is None:
-            node = instance.__dict__[self._name] = _Derived(self._function, instance, self._label)
-        return node
-
-
 @dataclass(frozen=True, slots=True)
 class CellReport:
     """Describe the storage and assignment status of one declared field."""
@@ -626,13 +498,3 @@ def _frozen(value: Any) -> Any:
     if isinstance(value, dict):
         return {key: _frozen(item) for key, item in value.items()}
     return value
-
-
-def _equal(left: object, right: object) -> bool:
-    """Compare values, treating an equality-check failure as a difference."""
-    if left is right:
-        return True
-    try:
-        return bool(left == right)
-    except Exception:
-        return False

@@ -35,3 +35,13 @@ def settling(node: object) -> Generator[None]:
     """
     with FRAME.set(FRAME.get()._replace(stack=entering(node))):
         yield
+
+
+def _equal(left: object, right: object) -> bool:
+    """Compare values, treating an equality-check failure as a difference."""
+    if left is right:
+        return True
+    try:
+        return bool(left == right)
+    except Exception:
+        return False

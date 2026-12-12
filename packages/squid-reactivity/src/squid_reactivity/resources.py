@@ -436,27 +436,25 @@ class Resource[ValueT](AsyncBinding[ResourceStatus[ValueT]], _ReactiveSource, Su
                 self._emit_generation("cancelled", generation, error)
                 raise
             except Exception as error:
-                if token == self._request_token:
-                    self.sources = load.sources
-                    self._status = Failed(error, _previous(self._status))
-                    self._moved()
-                    self._notify()
-                    self._emit_generation("failed", generation, error)
-                else:
-                    self._emit_generation("superseded", generation)
+                result: Ready[ValueT] | Failed[ValueT] = Failed(error, _previous(self._status))
             else:
                 if isinstance(value, _Missing):
-                    # The scope cancelled this loader before it returned. Keep the newer
-                    # generation's state, which may already have finished loading.
                     self._emit_generation("abandoned", generation)
-                elif token == self._request_token:
-                    self.sources = load.sources
-                    self._status = Ready(value)
-                    self._moved()
-                    self._notify()
-                    self._emit_generation("ready", generation)
+                    return self._status
+                result = Ready(value)
+
+            # A replacement or invalidation wins over either outcome of an older load.
+            if token != self._request_token:
+                self._emit_generation("superseded", generation)
+            else:
+                self.sources = load.sources
+                self._status = result
+                self._moved()
+                self._notify()
+                if isinstance(result, Failed):
+                    self._emit_generation("failed", generation, result.error)
                 else:
-                    self._emit_generation("superseded", generation)
+                    self._emit_generation("ready", generation)
         finally:
             FRAME.reset(consumer)
             if self._loading is load:
