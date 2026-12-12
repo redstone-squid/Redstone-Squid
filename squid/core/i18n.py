@@ -1,7 +1,7 @@
 """Negotiate application locales and load immutable Fluent resource snapshots."""
 
 from collections.abc import Sequence
-from functools import cache
+from functools import cache, lru_cache
 from pathlib import Path
 
 from babel import Locale, UnknownLocaleError
@@ -24,65 +24,50 @@ def _resources(locale: str) -> tuple[str, ...]:
     return tuple(path.read_text() for path in sorted((locales_dir() / locale).glob("*.ftl")))
 
 
-@cache
 def localization_for(locale: str | None) -> Localization:
     """Build a reader's catalog snapshot with the application's English fallback."""
-    resolved = negotiate_locale(locale)
+    return _snapshot(negotiate_locale(locale))
+
+
+@cache
+def _snapshot(resolved: str) -> Localization:
     return Localization(resolved, _resources(resolved), _resources("en"))
 
 
-def _parse(tag: str) -> Locale | None:
+_SUPPORTED = tuple((tag, Locale.parse(tag, sep="-")) for tag in sorted(SUPPORTED_LOCALES))
+
+
+# Request headers can contain arbitrary tags. Retain only recent matches.
+@lru_cache(maxsize=256)
+def _matches(tag: str) -> tuple[str | None, str | None]:
     try:
-        return Locale.parse(tag, sep="-")
+        candidate = Locale.parse(tag, sep="-")
     except UnknownLocaleError, ValueError:
-        return None
+        return None, None
 
-
-def _exact_match(requested: str) -> str | None:
-    candidate = _parse(requested)
-    if candidate is None:
-        return None
-    for supported in sorted(SUPPORTED_LOCALES):
-        if Locale.parse(supported, sep="-") == candidate:
-            return supported
-    return None
-
-
-def _language_match(requested: str) -> str | None:
-    """Match by language only, e.g. "zh-TW" negotiates to "zh-CN"."""
-    candidate = _parse(requested)
-    if candidate is None:
-        return None
-    for supported in sorted(SUPPORTED_LOCALES):
-        if Locale.parse(supported, sep="-").language == candidate.language:
-            return supported
-    return None
+    language = None
+    for supported, locale in _SUPPORTED:
+        if candidate == locale:
+            return supported, supported
+        if language is None and candidate.language == locale.language:
+            language = supported
+    return None, language
 
 
 def negotiate_locale(requested: str | None) -> str:
-    """Choose a supported locale by exact match, then language, then the default.
-
-    For example, zh-TW falls back to zh-CN. Missing and unrecognized tags use en.
-    """
+    """Match a supported locale, falling back by language and then to English."""
     if requested is None:
         return DEFAULT_LOCALE
-    return _exact_match(requested) or _language_match(requested) or DEFAULT_LOCALE
+    exact, language = _matches(requested)
+    return exact or language or DEFAULT_LOCALE
 
 
 def negotiate_locale_candidates(requested: Sequence[str]) -> str:
-    """Resolve the best of several locale tags, in preference order.
-
-    Exact matches outrank language-only fallback matches regardless of
-    position, so an exact match later in `requested` isn't shadowed by a
-    looser match earlier in the list; within each tier, earlier (higher
-    priority) tags win.
-    """
+    """Prefer any exact match over the first language match, then fall back to English."""
+    fallback = None
     for tag in requested:
-        match = _exact_match(tag)
-        if match is not None:
-            return match
-    for tag in requested:
-        match = _language_match(tag)
-        if match is not None:
-            return match
-    return DEFAULT_LOCALE
+        exact, language = _matches(tag)
+        if exact is not None:
+            return exact
+        fallback = fallback or language
+    return fallback or DEFAULT_LOCALE

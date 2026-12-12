@@ -16,8 +16,12 @@ def test_tr_uses_and_restores_ambient_localization() -> None:
 
 def test_unknown_and_missing_locales_load_the_english_snapshot() -> None:
     english = localization_for("en")
-    assert localization_for("xx-XX") == english
-    assert localization_for(None) == english
+    assert localization_for("xx-XX") is english
+    assert localization_for(None) is english
+
+
+def test_regional_variants_share_the_supported_snapshot() -> None:
+    assert localization_for("zh-TW") is localization_for("zh-CN")
 
 
 def test_tr_falls_back_to_source_string_for_missing_key() -> None:
