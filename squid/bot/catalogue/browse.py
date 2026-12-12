@@ -223,7 +223,7 @@ class _BuildDetail(sl.Component[ComponentsV2Target, AppRequest]):
     @sl.resource(pending=sl.resources.PendingMode.ATOMIC)
     async def projection(
         self,
-    ) -> tuple[Build, AppNode, bool, Mapping[int, UUID], bool] | None:
+    ) -> tuple[Build, AppNode, bool, Mapping[int, UUID]] | None:
         self._changes.watch()
         build, self._seed = self._seed, None
         application = self._client.current_application()
@@ -231,17 +231,27 @@ class _BuildDetail(sl.Component[ComponentsV2Target, AppRequest]):
             build = await application.build_queries.get(self._build_id)
         if build is None or build.submission_status not in self._statuses:
             return None
-        has_schematic = (
-            application.schematics.available
-            and await application.schematics.featured_for_build(self._build_id) is not None
-        )
-        owners = await application.accounts.credit_owners(self._build_id) if build.credits else {}
-        card = self._render_build(build)
-        has_lineage = False
-        if build.submission_status is BuildStatus.APPROVED:
-            successors, _ = await application.build_queries.iterations(build)
-            has_lineage = bool(build.predecessor_id or successors)
-        return build, card, has_schematic, owners, has_lineage
+        async with task_group() as tasks:
+            schematic = (
+                tasks.start_soon(application.schematics.featured_for_build, self._build_id)
+                if application.schematics.available
+                else None
+            )
+            owners = await application.accounts.credit_owners(self._build_id) if build.credits else {}
+        has_schematic = schematic is not None and schematic.return_value is not None
+        return build, self._render_build(build), has_schematic, owners
+
+    @sl.resource(pending=sl.resources.PendingMode.ATOMIC)
+    async def has_lineage(self) -> bool:
+        """Only the expanded actions need to know about successors."""
+        projection = await self.projection
+        if projection is None:
+            return False
+        build = projection[0]
+        if build.predecessor_id is not None:
+            return True
+        successors, _ = await self._client.current_application().build_queries.iterations(build)
+        return bool(successors)
 
     @override
     def render(self) -> sl.DocumentLike[ComponentsV2Target, AppRequest]:
@@ -250,13 +260,13 @@ class _BuildDetail(sl.Component[ComponentsV2Target, AppRequest]):
             return (sl.note(tr(t"search-build-load-failed = Could not load this build.")),)
         if projection.value is None:
             return (sl.note(tr(t"build-search-build-unavailable = That build is no longer available.")),)
-        build, node, has_schematic, owners, has_lineage = projection.value
+        build, node, has_schematic, owners = projection.value
         if self._decision is not None:
             return (node, self._decision)
         nodes: list[AppNode] = [node]
         if build.credits:
             nodes.append(credit_choices(build.credits, owners))
-        if actions := self._detail_actions(build, has_schematic=has_schematic, has_lineage=has_lineage):
+        if actions := self._detail_actions(build, has_schematic=has_schematic):
             nodes.append(actions)
         nodes.extend(self.controller.controls())
         if has_schematic and self._personal:
@@ -273,7 +283,7 @@ class _BuildDetail(sl.Component[ComponentsV2Target, AppRequest]):
             return
         self._show_schematics = not self._show_schematics
 
-    def _detail_actions(self, build: Build, *, has_schematic: bool, has_lineage: bool) -> AppNode | None:
+    def _detail_actions(self, build: Build, *, has_schematic: bool) -> AppNode | None:
         actions: list[sl.semantic.Action[AppRequest] | sl.semantic.RoutedAction | sl.semantic.Link] = []
         assert build.id is not None
         if build.submission_status is BuildStatus.APPROVED:
@@ -316,7 +326,7 @@ class _BuildDetail(sl.Component[ComponentsV2Target, AppRequest]):
             )
             if not self._more_actions:
                 return sl.actions(*actions, key="build-actions", overflow=sl.semantic.ControlOverflow.WRAP)
-            if has_lineage:
+            if (lineage := self.has_lineage.latest_ready) is not None and lineage.value:
                 actions.append(
                     sl.routed_action(
                         tr(t"build-lineage-action = Design lineage"),
@@ -690,10 +700,13 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
     @classmethod
     async def open_detail(cls, request: AppRequest, build_id: int) -> Self:
         """Open one build, unless it does not exist or the opener may not see it while pending."""
-        screen = await cls.create(request, restore_preferences=False)
-        screen._initial_build = await screen._visible_build(build_id)
-        if screen._initial_build is None:
+        async with task_group() as tasks:
+            loaded = tasks.start_soon(request.client.current_application().build_queries.get, build_id)
+            screen = await cls.create(request, restore_preferences=False)
+        build = loaded.return_value
+        if build is None or build.submission_status not in screen._statuses:
             raise ScreenUnavailable(tr(t"navigation-build-unavailable = That build is unavailable."))
+        screen._initial_build = build
         return screen
 
     @override
@@ -958,15 +971,9 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
             refresh_posts=self._refresh_posts,
         )
 
-    async def _visible_build(self, build_id: int) -> Build | None:
+    async def _select(self, build_id: int) -> bool:
         build = await self._client.current_application().build_queries.get(build_id)
         if build is None or build.submission_status not in self._statuses:
-            return None
-        return build
-
-    async def _select(self, build_id: int) -> bool:
-        build = await self._visible_build(build_id)
-        if build is None:
             return False
         await self._show_build(build)
         return True
