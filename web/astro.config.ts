@@ -25,15 +25,9 @@ export default defineConfig({
         revision,
       })),
       manifest: false, // The locale-aware endpoint serves the install metadata.
-      // The offline page uses the shared catalogue shell.
       buildSW: {
         swSrc: "src/sw.ts",
-        globPatterns: [
-          "_astro/*.css",
-          "_astro/favicon.*.svg",
-          "_astro/CatalogueLayout.*.js",
-          "_astro/preload-helper.*.js",
-        ],
+        globPatterns: ["_astro/*.css"],
       },
     }),
   ],

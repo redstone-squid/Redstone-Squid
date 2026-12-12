@@ -199,4 +199,28 @@ const DENIED_FEATURES = [
   "usb",
 ];
 
-export const onRequest = sequence(securityHeaders, traceRequest, catalogueRequest);
+// The standalone server streams HTML without compression. Keep private responses out
+// of the compressor so user input never shares a compression context with session data.
+const publicHtml = defineMiddleware(async (context, next) => {
+  const response = await next();
+  const { headers, body } = response;
+  if (
+    context.request.method !== "GET" ||
+    response.status !== 200 ||
+    !body ||
+    !headers.get("Content-Type")?.startsWith("text/html") ||
+    headers.has("Content-Encoding") ||
+    headers.has("Set-Cookie") ||
+    headers.get("Cache-Control")?.match(/private|no-store|no-transform/i)
+  )
+    return response;
+
+  headers.append("Vary", "Accept-Encoding");
+  const accepts = context.request.headers.get("Accept-Encoding")?.split(",");
+  if (!accepts?.some((encoding) => encoding.trim().toLowerCase() === "gzip")) return response;
+  headers.delete("Content-Length");
+  headers.set("Content-Encoding", "gzip");
+  return new Response(body.pipeThrough(new CompressionStream("gzip")), { headers });
+});
+
+export const onRequest = sequence(securityHeaders, traceRequest, publicHtml, catalogueRequest);

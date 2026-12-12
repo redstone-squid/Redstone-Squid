@@ -184,3 +184,14 @@ test("security.txt names a contact and expires within a year", async ({ request 
   expect(expires).toBeGreaterThan(Date.now());
   expect(expires).toBeLessThan(Date.now() + 365 * 24 * 60 * 60 * 1000);
 });
+
+test("public HTML varies by accepted compression", async ({ request }) => {
+  for (const encoding of ["gzip", "gzip;q=0"]) {
+    const response = await request.get("/zh-cn/about", {
+      headers: { "Accept-Encoding": encoding },
+    });
+    expect(response.headers().vary).toContain("Accept-Encoding");
+    expect(response.headers()["content-encoding"]).toBe(encoding === "gzip" ? "gzip" : undefined);
+    expect(await response.text()).toContain('lang="zh-CN"');
+  }
+});
