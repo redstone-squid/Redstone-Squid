@@ -31827,6 +31827,21 @@
       "squid/core/voting/errors.py:10"
     ]
   },
+  "welcome-relay-greeting": {
+    "fingerprint": "9ad7eb7a79d113895747369225c08034dc297d4b0b60a3472c58bcf04c892eec",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [
+      {
+        "name": "member",
+        "function": null,
+        "options": []
+      }
+    ],
+    "locations": [
+      "squid/bot/welcome_relay_cog.py:80"
+    ]
+  },
   "widgets-agreement-participant": {
     "fingerprint": "c3508def8cd42b11f0cb7c79dbd56b9fe01b3940314fa964e3d4df2849f14e95",
     "attributes": [],

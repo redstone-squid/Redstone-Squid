@@ -9479,6 +9479,9 @@ voting-vote-configuration-invalid = Vote configuration is invalid.
 # squid/core/voting/errors.py:10
 voting-vote-session-not-found = Vote session not found.
 
+# squid/bot/welcome_relay_cog.py:80
+welcome-relay-greeting = Welcome, { $member }!
+
 # squid/bot/chrome.py:120
 widgets-agreement-participant = { $mark } { $display }
 
