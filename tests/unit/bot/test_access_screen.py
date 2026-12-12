@@ -338,7 +338,7 @@ async def test_check_uses_selected_membership_or_only_the_selected_role(role_id:
     else:
         guild.fetch_member.assert_awaited_once_with(123)
         application.permissions.check.assert_awaited_once_with(actor, *(n.name for n in CATALOGUE.values()))
-        assert "No. The default" in rendered
+        assert "Denied by default." in rendered
 
 
 async def test_revoked_grant_cannot_confirm_review() -> None:
