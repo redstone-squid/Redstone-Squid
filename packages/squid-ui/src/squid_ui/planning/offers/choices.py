@@ -15,11 +15,11 @@ def choice_select(
     value: sem.Choices[Any] | sem.RoutedChoices, key: str, context: PlanningContext, *, navigation: bool = False
 ) -> tuple[SelectRealization, ActionBinding | None]:
     if isinstance(value, sem.RoutedChoices):
-        selected = value.selected
+        selected = set(value.selected)
         destination = controls.Route(value.route_id)
         binding = None
     else:
-        selected = value.selection.value
+        selected = set(value.selection.value)
         destination = controls.Action(key)
         binding = choice_binding(key, value)
 

@@ -391,13 +391,11 @@ class _MenuRows:
 def _choice_window_offers[R](scope: OfferScope[R], window: sem.ChoiceWindow[Any]) -> Offers[R]:
     menu = window.children[-1]
     capacity = scope.policy.select_options_per_page or len(menu.choices)
-    rows = window.children[0]
-    listing_node = rows.node if isinstance(rows, adaptations.Truncated) else rows
     if (
-        not menu.retained
+        len(window.children) == 1
+        and not menu.retained
         and window.continuation is None
         and not window.needs_pages(capacity)
-        and not (isinstance(listing_node, sem.List) and isinstance(listing_node.page, Continuation))
     ):
         return container_offers(scope, window)
 
