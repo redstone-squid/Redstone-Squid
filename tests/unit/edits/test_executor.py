@@ -284,3 +284,16 @@ async def test_replay_preserves_the_credential_and_impersonation_boundary() -> N
         with pytest.raises(OperationReuseError):
             await executor(context=changed).execute(edit)
     assert state.value.revision == 2
+
+
+async def test_a_receipt_cannot_replay_its_values_onto_another_target() -> None:
+    state = CommittedState(Store())
+    executor = EditExecutor(partial(Work, state, context=ActingContext.direct(ACTOR)), {"example": Handler()})
+    receipt = (await executor.execute(command())).receipt
+    assert receipt is not None
+    other = Revision(EditTarget("example", "2"), 2)
+
+    with pytest.raises(ValidationError, match="original edit targets"):
+        receipt.undo((other,))
+    with pytest.raises(ValidationError, match="original edit targets"):
+        receipt.redo((*receipt.revisions, other))

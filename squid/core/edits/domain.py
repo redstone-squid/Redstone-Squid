@@ -162,6 +162,9 @@ class EditReceipt:
     ) -> EditCommand:
         if self.final:
             raise InvalidStateError(tr(t"edits-final = This operation cannot be undone."))
+        if {revision.target for revision in expected} != {revision.target for revision in self.revisions}:
+            message = "Undo and redo require the original edit targets"
+            raise ValidationError(message)
         return EditCommand(self.command.kind, expected, values, purpose=purpose, cause=self.command.operation_id)
 
 
