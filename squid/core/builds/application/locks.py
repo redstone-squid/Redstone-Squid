@@ -194,7 +194,7 @@ class BuildLockService:
                 await self.release(build_id)
 
     async def clean_stale(self) -> None:
-        """Reclaim leases whose persisted expiry has passed according to the database clock."""
+        """Reclaim leases whose persisted expiry has passed on the database clock."""
         async with self._uow_factory() as uow:
             reclaimed = await uow.build_locks.clean_stale()
             await uow.commit()
