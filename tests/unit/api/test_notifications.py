@@ -187,6 +187,14 @@ async def test_record_filter_subscription_preserves_presence_and_exact_predicate
     ]
 
 
+def test_opening_subscription_preserves_shape() -> None:
+    target = NotificationSubscriptionCreate.model_validate(
+        {"kind": "record_filter", "filter": {"opening": "square"}}
+    ).to_target()
+    assert target.record_filter is not None
+    assert target.record_filter.as_dict()["opening"] == "square"
+
+
 def test_empty_record_filter_is_rejected_at_the_api_boundary() -> None:
     with pytest.raises(PydanticValidationError):
         NotificationSubscriptionCreate.model_validate({"kind": "record_filter", "filter": {}})

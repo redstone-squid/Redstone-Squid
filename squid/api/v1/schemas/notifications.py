@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from squid.api.pagination import PageAnchor
 from squid.core.builds.domain.models import PublicBuildStatus
+from squid.core.builds.domain.opening_filter import MAX_EXPRESSION_LENGTH, DoorOpeningFilter
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.errors import ValidationError
 from squid.core.filters import MatchMode
@@ -79,6 +80,7 @@ class RecordFilterInput(BaseModel):
     door_sizes: set[Annotated[str, Field(pattern=DOOR_SIZE_PATTERN, examples=["3x3", "3x3x2"])]] = Field(
         default_factory=set, max_length=16, description="Door openings, as `GET /v1/records/categories` names them."
     )
+    opening: str = Field(default="", max_length=MAX_EXPRESSION_LENGTH, examples=["square", "3+x3+"])
     tag_match: MatchMode = MatchMode.ALL
     tags: list[TagPredicateInput] = Field(default_factory=list, max_length=8)
 
@@ -88,6 +90,7 @@ class RecordFilterInput(BaseModel):
             criteria=frozenset(self.criteria),
             version_scopes=frozenset(self.version_scopes),
             door_sizes=frozenset(self.door_sizes),
+            opening=DoorOpeningFilter.parse(self.opening),
             tag_match=self.tag_match,
             tags=tuple(tag.to_domain() for tag in self.tags),
         )

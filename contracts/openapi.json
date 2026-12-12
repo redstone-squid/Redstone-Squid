@@ -68953,6 +68953,9 @@
                 "$ref": "#/components/schemas/BuildOutcomeNotification"
               },
               {
+                "$ref": "#/components/schemas/SearchMatchNotification"
+              },
+              {
                 "$ref": "#/components/schemas/CreatorBuildNotification"
               },
               {
@@ -69993,6 +69996,16 @@
                 "type": "null"
               }
             ]
+          },
+          "search_query": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -70031,6 +70044,16 @@
             ]
           },
           "record_scope": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "search_query": {
             "oneOf": [
               {
                 "type": "string"
@@ -74404,7 +74427,9 @@
             "type": "array",
             "default": [
               "door",
-              "extender"
+              "entrance",
+              "extender",
+              "utility"
             ]
           }
         },
@@ -74806,6 +74831,15 @@
             "maxItems": 16,
             "uniqueItems": true,
             "description": "Door openings, as `GET /v1/records/categories` names them."
+          },
+          "opening": {
+            "type": "string",
+            "maxLength": 128,
+            "default": "",
+            "examples": [
+              "square",
+              "3+x3+"
+            ]
           },
           "tag_match": {
             "$ref": "#/components/schemas/MatchMode"
@@ -78169,6 +78203,23 @@
         ],
         "title": "SearchMatch"
       },
+      "SearchMatchNotification": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "search_match"
+          },
+          "build": {
+            "$ref": "#/components/schemas/NotifiedBuildDetail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "build",
+          "kind"
+        ],
+        "title": "SearchMatchNotification"
+      },
       "SearchNegation": {
         "properties": {
           "kind": {
@@ -79752,7 +79803,8 @@
         "enum": [
           "creator",
           "record",
-          "record_filter"
+          "record_filter",
+          "build_search"
         ],
         "title": "SubscriptionKind",
         "description": "Durable subject types an account may follow."
