@@ -3,12 +3,17 @@
 import gc
 import weakref
 from contextvars import Context
-from typing import override
 
 import pytest
 
 from squid_reactivity import Reactive, ReactiveConflictError, state, transaction
-from squid_reactivity.diagnostics import CausalEventSnapshot, EventLedger, TransactionValidationSnapshot, observe_events
+from squid_reactivity.diagnostics import (
+    CausalEventSnapshot,
+    EventLedger,
+    TransactionValidationSnapshot,
+    copy_event_observers,
+    observe_events,
+)
 from squid_reactivity.transactions import (
     ConditionalCellPatch,
     SlotValue,
@@ -108,23 +113,37 @@ def test_body_failure_has_no_validation_event() -> None:
     assert not validations(ledger)
 
 
-def test_innermost_observer_options_win_and_failures_cannot_undo_commit() -> None:
-    class Sink(EventLedger):
-        @override
+def test_copied_observers_fall_back_to_the_outer_registration_when_the_inner_expires() -> None:
+    ledger, other = EventLedger(), EventLedger()
+
+    def commit(name: str) -> None:
+        with transaction(name):
+            pass
+
+    with observe_events(ledger, include_validation=True), observe_events(other, include_validation=True):
+        with observe_events(ledger):
+            worker = copy_event_observers(Context())
+            worker.run(commit, "inner")
+        worker.run(commit, "outer")
+    worker.run(commit, "expired")
+
+    assert [result.name for result in ledger.results] == ["inner", "outer"]
+    inner, outer = ledger.results
+    assert [event.transaction_id for event in validations(ledger)] == [outer.transaction_id]
+    assert [event.transaction_id for event in validations(other)] == [inner.transaction_id, outer.transaction_id]
+
+
+def test_failing_validation_sink_sees_the_published_value_and_cannot_undo_commit() -> None:
+    published: list[int] = []
+
+    class Sink:
         def accept(self, result: CausalEventSnapshot) -> None:
-            super().accept(result)
             if isinstance(result, TransactionValidationSnapshot):
-                assert model.value == 2  # Never called before publication.
+                published.append(model.value)
                 raise RuntimeError("diagnostic failure")  # noqa: TRY004
 
-    ledger = Sink()
     model = Model()
-    with observe_events(ledger, include_validation=True):
-        with observe_events(ledger), transaction():
-            model.value += 1
-        assert not validations(ledger)
-        with transaction() as tx:
-            model.value += 1
+    with observe_events(Sink(), include_validation=True), transaction() as tx:
+        model.value = 2
     assert isinstance(tx.result, TransactionCommit)
-    assert len(validations(ledger)) == 1
-    assert len(ledger.results) == 2
+    assert published == [2]
