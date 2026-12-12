@@ -237,6 +237,11 @@ class SourceBindings[ItemT]:
             chrome=chrome,
             chronology=chronology,
         )
+        adjustable = (
+            session.pagination.adjustable
+            and session.pagination.maximum != 1
+            and not (state.count is CountPrecision.EXACT and state.total in (0, 1))
+        )
         size = (
             fetch_size_button(
                 self.key,
@@ -245,7 +250,7 @@ class SourceBindings[ItemT]:
                 maximum=session.pagination.maximum,
                 chrome=chrome,
             )
-            if session.pagination.adjustable
+            if adjustable
             else None
         )
         context = NavigationContext(
