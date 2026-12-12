@@ -28,6 +28,7 @@ from squid_ui.ext.discord.testing import (
     http_error,
     interaction_harness,
     message_harness,
+    stage,
 )
 from squid_ui.testing import RecordingResponder, choose, keys, press_event, render_tree
 from tests.support.acting import ActorBound
@@ -124,6 +125,38 @@ async def test_selecting_a_claim_enables_decisions() -> None:
     assert component.selected_id == 7
     assert component.selected is not None
     assert component.reassign_armed is None
+
+
+async def test_queue_pages_keep_claim_entries_and_review_controls_together(monkeypatch: pytest.MonkeyPatch) -> None:
+    async def consented(event: sd.ActionEvent, work: Callable[[sd.ActionEvent, int], Awaitable[None]]) -> None:
+        await work(event, AUTHOR_ID)
+
+    monkeypatch.setattr(claims_view, "with_account", consented)
+    claims = tuple(make_claim(i) for i in range(1, 27))
+    harness = make_component(claims, conflict=True)
+    async with stage(harness.component) as ui:
+        await ui.select("claim", ["1"])
+        await ui.press("approve")
+        assert ui.control("approve").payload["label"] == "Reassign credits"
+        for start in range(1, 27, 5):
+            if start != 1:
+                await ui.press("claims-next")
+                assert ui.control("approve").payload["disabled"]
+                assert harness.component.reassign_armed is None
+            options = [option["value"] for option in ui.control("claim").payload["options"]]
+            expected = [str(i) for i in range(start, min(start + 5, 27))]
+            assert options == expected
+            text = "\n".join(ui.texts())
+            for claim in claims:
+                assert (f"Claim #{claim.id} —" in text) == (str(claim.id) in expected)
+        assert ui.control("claims-next").payload["disabled"]
+        await ui.select("claim", ["26"])
+        monkeypatch.setattr(harness.accounts, "pending_alias_claims", AsyncMock(return_value=claims[:-1]))
+        await ui.press("reject")
+        assert harness.accounts.decisions[-1] == ("reject", 26, AUTHOR_ID, False)
+        assert "Page 5 of 5" in "\n".join(ui.texts())
+        await ui.press("claims-previous")
+        assert "Page 4 of 5" in "\n".join(ui.texts())
 
 
 async def test_selecting_a_page_of_credits_keeps_other_pages_selected() -> None:

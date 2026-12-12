@@ -3,6 +3,7 @@
 from collections.abc import Awaitable, Callable, Sequence
 from functools import partial
 from itertools import batched
+from math import ceil
 from typing import TYPE_CHECKING, Any, override
 from uuid import UUID
 
@@ -10,7 +11,7 @@ import squid_ui as sl
 import squid_ui.ext.discord as sd
 from squid.bot.accounts.identity import with_account
 from squid.bot.accounts.profile_render import present_claimant
-from squid.bot.ui import tr
+from squid.bot.ui import CHROME, tr
 from squid.bot.utils.permissions import Grants
 from squid.core.accounts.errors import AliasAlreadyClaimedError
 from squid.core.accounts.models import AliasClaim
@@ -34,6 +35,7 @@ class ClaimReviewComponent(sl.Component[ComponentsV2Target, sd.Request]):
     that claim. Changing selection clears that confirmation state.
     """
 
+    _page: int = sl.state(1)
     selected_id: int | None = sl.state(None)
     included: tuple[str, ...] | None = sl.state(None)
     reassign_armed: int | None = sl.state(None)
@@ -68,43 +70,50 @@ class ClaimReviewComponent(sl.Component[ComponentsV2Target, sd.Request]):
 
     @override
     def render(self) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request], ...]:
-        total = len(self._claims)
-
-        def page_footer(ctx: sl.LayoutContext) -> sl.TextLike:
-            region = ctx.region()
-            selection = region.selection.require()
-            assert selection is not None
-            page, pages = selection.number.require(), region.page_count.require()
-            return md_tr(t"claims-view-page-of-in-total = Page {page} of {pages} — {total} in total")
-
-        entries = tuple(sl.paragraph(_claim_entry(claim), key=str(claim.id)) for claim in self._claims)
-        body: sl.LayoutNode[ComponentsV2Target, sd.Request] = (
-            sl.lines(*entries, separator="\n\n").paged(key="claims", footer=page_footer)
-            if entries
-            else sl.paragraph(tr(t"claims-review-empty = No creator credit claims are awaiting review."))
-        )
-        choices: sl.LayoutNode[ComponentsV2Target, sd.Request] | None = None
-        if self._claims:
-            choices = sl.choices(
-                *(
-                    sl.choice(
-                        _claim_label(claim),
-                        key=str(claim.id),
-                        description=present_claimant(claim, mention=False),
-                    )
-                    for claim in self._claims
+        heading = sl.heading(tr(t"claims-review-heading = Creator credit claims awaiting review"))
+        if not self._claims:
+            return (
+                sl.section(
+                    heading,
+                    sl.paragraph(tr(t"claims-review-empty = No creator credit claims are awaiting review.")),
+                    accent=sl.AccentRole.BRAND,
                 ),
-                key="claim",
-                selection=(str(self.selected_id),) if self.selected_id is not None else (),
-                on_change=self._select_claim,
-                minimum=1,
-                maximum=1,
+            )
+        total = len(self._claims)
+        page = self._page
+        pages = ceil(total / CLAIMS_PER_PAGE)
+        start = (page - 1) * CLAIMS_PER_PAGE
+        shown = self._claims[start : start + CLAIMS_PER_PAGE]
+        entries = sl.lines(*(sl.paragraph(_claim_entry(claim), key=str(claim.id)) for claim in shown), separator="\n\n")
+        choices = sl.choices(
+            *(
+                sl.choice(_claim_label(claim), key=str(claim.id), description=present_claimant(claim, mention=False))
+                for claim in shown
+            ),
+            key="claim",
+            selection=(str(self.selected_id),) if self.selected_id is not None else (),
+            on_change=self._select_claim,
+            minimum=1,
+            maximum=1,
+        )
+        navigation = ()
+        if pages > 1:
+            navigation = (
+                sl.note(md_tr(t"claims-view-page-of-in-total = Page {page} of {pages} — {total} in total")),
+                sl.action_row(
+                    sl.action(
+                        CHROME.previous, partial(self._show_page, page - 1), key="claims-previous", available=page > 1
+                    ),
+                    sl.action(
+                        CHROME.next, partial(self._show_page, page + 1), key="claims-next", available=page < pages
+                    ),
+                ),
             )
         credits = None
         if self.selected is not None and self.selected.selected_credits:
             targets = self.selected.selected_credits
             included = set(targets if self.included is None else self.included)
-            pages = [
+            credit_pages = [
                 sl.choices(
                     *(sl.choice(f"Build #{targets[key]['build_id']}", key=key, description=key) for key in page),
                     key=f"selected-credits-{index}",
@@ -115,7 +124,7 @@ class ClaimReviewComponent(sl.Component[ComponentsV2Target, sd.Request]):
                 )
                 for index, page in enumerate(batched(targets, 25, strict=False))
             ]
-            credits = sl.paginated(*pages, key="credit-pages", title="", page_size=1)
+            credits = sl.paginated(*credit_pages, key="credit-pages", title="", page_size=1)
         buttons: list[sl.semantic.Action[sd.Request]] = []
         if ACCOUNT_CLAIM_APPROVE in self.grants:
             buttons.append(
@@ -139,16 +148,20 @@ class ClaimReviewComponent(sl.Component[ComponentsV2Target, sd.Request]):
                 )
             )
         panel = sl.section(
-            sl.heading(tr(t"claims-review-heading = Creator credit claims awaiting review")),
-            body,
+            heading,
+            entries,
             choices,
+            *navigation,
             credits,
             accent=sl.AccentRole.BRAND,
         )
-        if not self._claims:
-            # With no claims there is nothing to select, so the actions could never be used.
-            return (panel,)
         return (panel, sl.actions(*buttons, key="claim-actions", overflow="menu"))
+
+    async def _show_page(self, page: int, _event: sd.PressEvent) -> None:
+        self._page = page
+        self.included = None
+        self.selected_id = None
+        self.reassign_armed = None
 
     async def _select_claim(self, event: sd.ChoiceEvent) -> None:
         self.included = None
@@ -223,6 +236,7 @@ class ClaimReviewComponent(sl.Component[ComponentsV2Target, sd.Request]):
         self._claims = tuple(
             await self._client.application_for(await self._actor()).accounts.pending_alias_claims(with_claimants=True)
         )
+        self._page = min(self._page, max(1, ceil(len(self._claims) / CLAIMS_PER_PAGE)))
         self.included = None
         self.selected_id = None
         self.reassign_armed = None
