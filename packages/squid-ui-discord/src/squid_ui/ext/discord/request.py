@@ -37,7 +37,7 @@ from squid_ui.ext.discord.delivery import (
 )
 from squid_ui.ext.discord.lifetime import Lifetime
 from squid_ui.ext.discord.messages.payload import MessagePayload
-from squid_ui.ext.discord.modal import ModalSpec, build_form_modal, build_modal
+from squid_ui.ext.discord.modal import build_form_modal
 from squid_ui.ext.discord.response import Response, ResponseOverrides, ResponseResult
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.interactions import ActionEvent
@@ -247,7 +247,7 @@ class Request(Generic[OwnerT, ClientT]):
     @property
     def responded(self) -> bool:
         """Whether this request has produced a response through the facade."""
-        return self._responses > 0
+        return self._form_opened or self._responses > 0
 
     @property
     def deferred(self) -> Deferral | None:
@@ -500,34 +500,34 @@ class Request(Generic[OwnerT, ClientT]):
     ) -> None: ...
 
     @overload
+    async def form(self, form: discord.ui.Modal) -> None: ...
+
+    @overload
     async def form(
         self,
-        form: FormSpec | ModalSpec | discord.ui.Modal,
+        form: FormSpec[Any],
         *,
         on_submit: Callable[[discord.Interaction[discord.Client], dict[str, object]], Awaitable[None]] | None = None,
     ) -> None: ...
 
     async def form(
         self,
-        form: Form[Any] | FormSpec | ModalSpec | discord.ui.Modal,
+        form: Form[Any] | FormSpec[Any] | discord.ui.Modal,
         *,
         on_submit: Callable[[discord.Interaction[discord.Client], Any], Awaitable[None]] | None = None,
         on_invalid: Callable[[discord.Interaction[discord.Client], FormResult], Awaitable[None]] | None = None,
     ) -> None:
         """Open a modal as the initial acknowledgement, before deferring or responding.
 
-        A Form instance parses and validates before passing its typed fields to
-        on_submit. on_invalid receives parsed values, attempted input, and errors
-        so the caller can present a correction or retry. For a FormSpec, on_submit
-        receives raw values read from the native controls;
-        callers own schema evaluation and validation. ModalSpec and native Modal callbacks
-        remain responsible for their own submission handling.
+        A typed Form needs both success and validation callbacks. For a FormSpec,
+        supply on_submit to receive raw values, or use the spec's own SubmitEvent
+        handler on a mounted request. Native modals handle their own submissions.
         """
         interaction = self.interaction
         if interaction is None:
             message = "forms require an interaction request"
             raise TypeError(message)
-        if interaction.response.is_done() or self._responses:
+        if interaction.response.is_done() or self.responded:
             message = "a form must be the interaction's initial response"
             raise RuntimeError(message)
         if isinstance(form, Form):
@@ -546,16 +546,29 @@ class Request(Generic[OwnerT, ClientT]):
                         await on_submit(current, form)
 
             modal = build_form_modal(spec, on_submit=submit_typed, localization=self.localization)
+        elif on_invalid is not None:
+            message = "on_invalid requires a typed Form"
+            raise TypeError(message)
         elif isinstance(form, discord.ui.Modal):
+            if on_submit is not None:
+                message = "native modals handle submission in Modal.on_submit"
+                raise TypeError(message)
             modal = form
-        elif isinstance(form, ModalSpec):
-            modal = build_modal(form)
+        elif not isinstance(form, FormSpec):
+            message = "expected a Form, FormSpec or native Modal"
+            raise TypeError(message)
+        elif on_submit is None:
+            if self.root is None:
+                message = "a command FormSpec requires on_submit to receive the raw submission"
+                raise TypeError(message)
+            await ActionResponder(interaction, self.root).present_form(form)
+            self._form_opened = True
+            return
         else:
 
             async def submit(current: discord.Interaction[discord.Client], values: dict[str, object]) -> None:
                 async with watch_acknowledgement(current):
-                    if on_submit is not None:
-                        await on_submit(current, values)
+                    await on_submit(current, values)
 
             modal = build_form_modal(form, on_submit=submit, localization=self.localization)
         await interaction.response.send_modal(modal)
@@ -654,7 +667,7 @@ async def _resolve_request[ContextT](
     if found is not None:
         found.scope._require_live()
         if selected is not None and found.scope is not selected:
-            if found.scope is not runtime.app or found.responded or found._form_opened:
+            if found.scope is not runtime.app or found.responded:
                 message = "the request already belongs to a different UI scope"
                 raise ValueError(message)
             found._scope = selected

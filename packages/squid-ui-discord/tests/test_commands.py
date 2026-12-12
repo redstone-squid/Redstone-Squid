@@ -96,11 +96,15 @@ async def test_autocomplete_normalizes_and_limits_choices() -> None:
 
 class Forms(sd.Cog[commands.Bot]):
     @sd.command()
-    async def open(self, request: sd.Request[Self]) -> FormSpec:
-        return FormSpec("Edit", (TextField(key="name", label="Name"),))
+    async def open(self, request: sd.Request[Self]) -> None:
+        async def submit(current: discord.Interaction, values: dict[str, object]) -> None:
+            await current.response.send_message(str(values["name"]))
+
+        spec = FormSpec("Edit", (TextField(key="name", label="Name", default="Ada"),))
+        await request.form(spec, on_submit=submit)
 
 
-async def test_a_returned_form_opens_as_the_initial_response() -> None:
+async def test_command_form_delivers_the_submission() -> None:
     bot = installed_bot()
     cog = Forms(bot)
     interaction = interaction_for(bot)
@@ -109,6 +113,11 @@ async def test_a_returned_form_opens_as_the_initial_response() -> None:
 
     assert len(interaction.modals) == 1
     assert not interaction.sends
+    submission = interaction_for(bot)
+    modal = interaction.modals[0].args[0]
+    assert isinstance(modal, discord.ui.Modal)
+    await modal.on_submit(submission.source)
+    submission.response.send_message.assert_awaited_once_with("Ada")
 
 
 class Grouped(sd.Cog[commands.Bot]):

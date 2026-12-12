@@ -58,6 +58,11 @@ to infer the command's cog; component callbacks use typed events such as `sd.Pre
 command binding use `await self.ui.request(source)`. Both resolvers share one request and ledger;
 a missing or closed command-owner scope raises instead of extending the panel's lifetime.
 
+A command can return a native Discord modal. For a portable form, call
+`await request.form(spec, on_submit=callback)` before deferring. The callback receives
+the submission interaction and raw values. In a mounted action, `await event.present_form(spec)`
+uses the spec's own handler, validation, and retry policy.
+
 Slash commands and `sd.Group.command` accept parameter metadata together in `options`, keyed by
 Python parameter name. Types and defaults stay in the handler signature:
 

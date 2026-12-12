@@ -94,9 +94,7 @@ def apply_options(callback: Callable[..., object], options: Mapping[str, Option]
             app_commands.autocomplete(**{name: option.autocomplete})(callback)
 
 
-type CommandResult = (
-    FacadeContent[Any] | Response[Any] | FormSpec | ModalSpec | discord.ui.Modal | ResponseResult | None
-)
+type CommandResult = FacadeContent[Any] | Response[Any] | discord.ui.Modal | ResponseResult | None
 
 
 type ChoiceValue = str | int | float
@@ -334,7 +332,10 @@ async def present_return(req: Request[Any, Any], result: CommandResult) -> Respo
     if req.responded:
         message = "a handler explicitly responded and also returned response content"
         raise RuntimeError(message)
-    if isinstance(result, FormSpec | ModalSpec | discord.ui.Modal):
+    if isinstance(result, FormSpec | ModalSpec):
+        message = "command forms need a submission handler. Use request.form(spec, on_submit=...) or return a Modal"
+        raise TypeError(message)
+    if isinstance(result, discord.ui.Modal):
         await req.form(result)
         return None
     return await req.respond(result)

@@ -18,7 +18,7 @@ from squid_ui.content.text import TextLike, resolve_text
 from squid_ui.ext.discord import delivery as deliver
 from squid_ui.ext.discord.acknowledgement import defer_once
 from squid_ui.ext.discord.form_planning import DiscordFormPlan
-from squid_ui.ext.discord.modal import ModalSpec, build_form_modal, build_modal, render_form_modal
+from squid_ui.ext.discord.modal import build_form_modal, render_form_modal
 from squid_ui.interactions import ActionEvent, ActionMode, Visibility
 from squid_ui.interactions.forms import FieldError, FormField, FormIssue, FormLike, FormSpec, SubmitHandler
 from squid_ui.runtime.continuations import PostCommitOperation
@@ -55,13 +55,12 @@ class ActionResponder:
         resolved = resolve_text(text, self.message_root.localization).content
         await deliver.respond_text(self.interaction, resolved, ephemeral=visibility is Visibility.PRIVATE)
 
-    async def send_modal(self, form: ModalSpec | discord.ui.Modal) -> None:
+    async def send_modal(self, modal: discord.ui.Modal) -> None:
         """Present a form, stated in Discord's own types.
 
         Not part of `sl.ActionResponder`: a form's payload is a frontend object, so no
         portable protocol can type it. Application handlers use `await event.context.form(...)`.
         """
-        modal = build_modal(form, limits=self.message_root.limits.components) if isinstance(form, ModalSpec) else form
         if self.interaction.response.is_done():
             message = "Discord modals must be the interaction's initial response"
             raise RuntimeError(message)

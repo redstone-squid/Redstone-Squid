@@ -69,7 +69,7 @@ class ModalSpec:
 
 
 class _SpecModal(discord.ui.Modal):
-    def __init__(self, spec: ModalSpec, on_submit: SubmitHandler | None, timeout: float | None) -> None:
+    def __init__(self, spec: ModalSpec, on_submit: SubmitHandler, timeout: float | None) -> None:
         super().__init__(title=_resolve(spec.title, NEUTRAL), timeout=timeout)
         self._handler = on_submit
         self._inputs: dict[str, discord.ui.TextInput] = {}
@@ -80,7 +80,6 @@ class _SpecModal(discord.ui.Modal):
             field = label.input
             style = discord.TextStyle.paragraph if field.long else discord.TextStyle.short
             text_input: discord.ui.TextInput = discord.ui.TextInput(
-                label=field.label,
                 style=style,
                 default=field.default,
                 placeholder=field.placeholder,
@@ -88,7 +87,11 @@ class _SpecModal(discord.ui.Modal):
                 min_length=field.min_length,
                 max_length=field.max_length,
             )
-            self._inputs[field.key or field.label] = text_input
+            key = field.key or field.label
+            if key in self._inputs:
+                message = f"duplicate modal input key {key!r}"
+                raise ValueError(message)
+            self._inputs[key] = text_input
             description = _resolve(label.description, NEUTRAL) if label.description is not None else None
             self.add_item(
                 discord.ui.Label(text=_resolve(label.text, NEUTRAL), description=description, component=text_input)
@@ -96,8 +99,6 @@ class _SpecModal(discord.ui.Modal):
 
     @override
     async def on_submit(self, interaction: discord.Interaction) -> None:
-        if self._handler is None:
-            return
         values = {key: text_input.value for key, text_input in self._inputs.items()}
         await self._handler(interaction, values)
 
@@ -233,7 +234,7 @@ def _uploaded_file(attachment: discord.Attachment) -> UploadedFile:
 def build_modal(
     spec: ModalSpec,
     *,
-    on_submit: SubmitHandler | None = None,
+    on_submit: SubmitHandler,
     timeout: float | None = None,
     limits: ComponentLimits = COMPONENT_LIMITS,
     strict: bool = False,
@@ -241,8 +242,7 @@ def build_modal(
 ) -> discord.ui.Modal:
     """Build a modal, truncating supported text fields to their Discord limits.
 
-    Strict mode rejects repairs instead. Use unique effective input keys: an omitted key
-    uses the input label, and duplicate keys overwrite entries in the submission mapping.
+    Strict mode rejects repairs. Input keys default to their labels and must be unique.
     """
     require_discord_py_capability(adapter, DiscordAdapterCapability.MODAL_FORMS, "build a modal form")
     modal = _SpecModal(spec, on_submit, timeout)
