@@ -23,22 +23,23 @@
   };
   let { trigger, align = "start", panel = false, children }: Props = $props();
   const id = $props.id();
+  const isPanel = $derived(panel !== false);
 </script>
 
-<svelte:element this={panel ? "div" : "span"} class="inline-flex">
+<svelte:element this={isPanel ? "div" : "span"} class="inline-flex">
   <Button {...triggerButtonProps(trigger)} popovertarget={id}>{trigger.label}</Button>
   <!-- The panel follows its button, so reading order needs no aria-details. -->
   <svelte:element
-    this={panel ? "div" : "span"}
+    this={isPanel ? "div" : "span"}
     {id}
     popover="auto"
     data-align={align}
     class={cn(
       floatingPanelClass,
       "font-normal not-open:opacity-0",
-      panel ? "max-h-[70dvh] overflow-auto p-2" : "w-max max-w-[min(22rem,calc(100vw-2rem))] p-3",
+      isPanel ? "max-h-[70dvh] overflow-auto p-2" : "w-max max-w-[min(22rem,calc(100vw-2rem))] p-3",
       align === "start" ? "dropdown-start" : "dropdown-end",
-      panel && (panel === "compact" ? "w-64" : "w-96"),
+      isPanel && (panel === "compact" ? "w-64" : "w-96"),
     )}>{@render children()}</svelte:element
   >
 </svelte:element>
