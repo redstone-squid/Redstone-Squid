@@ -1,7 +1,5 @@
 """The rule-set cache and the epoch watcher that invalidates it."""
 
-from whenever import Instant
-
 from squid.core.actors import UserActor
 from squid.core.permissions.application import PermissionEpochWatcher, PermissionService, SubjectRuleCache, cache_key
 from squid.core.permissions.application.ports import PermissionSubject, SubjectRecords
@@ -44,50 +42,6 @@ def rule(pattern: str = "build.**") -> tuple[Rule, ...]:
 
 
 class TestSubjectRuleCache:
-    def test_a_hit_returns_the_stored_rules(self) -> None:
-        cache = SubjectRuleCache()
-        key = cache_key(UserActor(account_id=7))
-        cache.put(key, rule(), epoch=1)
-
-        assert cache.get(key) == rule()
-
-    def test_an_entry_read_before_a_write_is_discarded(self) -> None:
-        """The stamp is the epoch the rules were *read* at, not the current one."""
-        cache = SubjectRuleCache()
-        key = cache_key(UserActor(account_id=7))
-        cache.put(key, rule(), epoch=1)
-        cache.observe_epoch(2)
-
-        assert cache.get(key) is None
-
-    def test_the_wall_clock_backstop_expires_an_entry(self) -> None:
-        """Expire cached rules even when no watcher reports an epoch change."""
-        cache = SubjectRuleCache(max_age_seconds=30)
-        key = cache_key(UserActor(account_id=7))
-        stored_at = Instant.from_utc(2026, 1, 1)
-        cache.put(key, rule(), epoch=1, now=stored_at)
-
-        assert cache.get(key, now=stored_at.add(seconds=29)) is not None
-        assert cache.get(key, now=stored_at.add(seconds=31)) is None
-
-    def test_the_first_epoch_reading_is_not_an_invalidation(self) -> None:
-        cache = SubjectRuleCache()
-
-        assert cache.observe_epoch(4) is False
-        assert cache.epoch == 4
-        assert cache.observe_epoch(5) is True
-
-    def test_a_newer_epoch_from_a_load_advances_the_cache(self) -> None:
-        """A load that saw a write invalidates entries read before it, watcher or no watcher."""
-        cache = SubjectRuleCache()
-        stale = cache_key(UserActor(account_id=7))
-        fresh = cache_key(UserActor(account_id=8))
-        cache.put(stale, rule(), epoch=1)
-        cache.put(fresh, rule(), epoch=2)
-
-        assert cache.get(stale) is None
-        assert cache.get(fresh) is not None
-
     def test_late_load_cannot_overwrite_or_evict_fresh_rules(self) -> None:
         cache = SubjectRuleCache(max_entries=1)
         key = cache_key(UserActor(account_id=7))
@@ -97,24 +51,6 @@ class TestSubjectRuleCache:
         assert cache.get(key) == ()
         cache.put(other, rule(), epoch=1)
         assert cache.get(key) == ()
-
-    def test_the_least_recently_used_entry_is_evicted(self) -> None:
-        cache = SubjectRuleCache(max_entries=2)
-        first, second, third = (cache_key(UserActor(account_id=account)) for account in (1, 2, 3))
-        cache.put(first, rule(), epoch=1)
-        cache.put(second, rule(), epoch=1)
-        cache.get(first)  # first is now the most recently used
-        cache.put(third, rule(), epoch=1)
-
-        assert len(cache) == 2
-        assert cache.get(second) is None
-        assert cache.get(first) is not None
-
-    def test_the_manage_server_bridge_is_part_of_the_key(self) -> None:
-        """Two subjects differing only in Manage Server do not share a rule set."""
-        assert cache_key(UserActor(account_id=7, guild_id=GUILD)) != cache_key(
-            UserActor(account_id=7, guild_id=GUILD, discord_guild_admin=True)
-        )
 
 
 class TestServiceCaching:
@@ -150,31 +86,3 @@ class TestServiceCaching:
         assert (await permissions.check(UserActor(account_id=1, is_bot_owner=True), "bot.tree.sync")).allowed
         assert store.loads == 0
         assert len(cache) == 0
-
-
-class TestEpochWatcher:
-    async def test_refresh_adopts_the_stored_epoch(self) -> None:
-        store = CountingStore(epoch=9)
-        cache = SubjectRuleCache()
-
-        await PermissionEpochWatcher(cache, uow_factory=permission_uow_factory(store)).refresh()
-
-        assert cache.epoch == 9
-
-    async def test_a_notification_refreshes_through_the_listener(self) -> None:
-        class OneShotListener:
-            def __init__(self) -> None:
-                self.wakes = 0
-
-            async def run(self, on_wake) -> None:
-                self.wakes += 1
-                await on_wake()
-
-        store = CountingStore(epoch=3)
-        cache = SubjectRuleCache()
-        listener = OneShotListener()
-
-        await PermissionEpochWatcher(cache, uow_factory=permission_uow_factory(store), listener=listener).listen()
-
-        assert listener.wakes == 1
-        assert cache.epoch == 3

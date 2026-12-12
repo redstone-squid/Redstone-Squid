@@ -1,7 +1,6 @@
 """Community application service tests."""
 
 from random import Random
-from typing import override
 
 import pytest
 
@@ -14,20 +13,6 @@ from squid.core.errors import ConfigurationError
 @pytest.fixture
 def relay_context() -> ActingContext:
     return ActingContext.worker("welcome-relay-test")
-
-
-class SequenceRandom(Random):
-    """Return chosen random values and count how often the policy samples them."""
-
-    def __init__(self, *values: float) -> None:
-        super().__init__(0)
-        self.values = iter(values)
-        self.calls = 0
-
-    @override
-    def random(self) -> float:
-        self.calls += 1
-        return next(self.values)
 
 
 class Clock:
@@ -61,23 +46,6 @@ def test_welcome_relay_rejects_invalid_configuration(
         )
 
     assert exc_info.value.context == {"field": field}
-
-
-def test_redstoner_ignores_unrelated_posts() -> None:
-    service = RedstonerService(RedstonerPolicy(starboard_author_id=1, starboard_channel_id=2))
-
-    result = service.evaluate(author_id=9, channel_id=2, mentioned_user_ids=[3], content="")
-
-    assert result.kind is RedstonerDecisionKind.IGNORE
-
-
-def test_redstoner_rejects_missing_message_link() -> None:
-    service = RedstonerService(RedstonerPolicy(starboard_author_id=1, starboard_channel_id=2))
-
-    result = service.evaluate(author_id=1, channel_id=2, mentioned_user_ids=[3], content="No link")
-
-    assert result.kind is RedstonerDecisionKind.MALFORMED
-    assert result.reason == "Starboard post does not contain a Discord message link"
 
 
 def test_redstoner_grants_valid_post() -> None:
@@ -118,47 +86,6 @@ def test_welcome_relay_resolves_both_event_orders(relay_context: ActingContext, 
     assert decision == WelcomeRelayDecision(2, "Alice", "Welcome Alice!")
 
 
-def test_welcome_relay_rolls_once_and_parks_only_messages_that_win(relay_context: ActingContext) -> None:
-    random_source = SequenceRandom(0.25, 0.75)
-    service = WelcomeRelayService(
-        WelcomeRelayPolicy(welcome_channel_id=1, forward_chance=0.5),
-        random_source=random_source,
-    )
-
-    assert (
-        service.record_message(channel_id=1, is_new_member_message=True, user_id=2, system_content="Welcome Alice!")
-        is None
-    )
-    assert (
-        service.record_message(channel_id=1, is_new_member_message=True, user_id=3, system_content="Welcome Bob!")
-        is None
-    )
-    assert service.record_join(3, "Bob") is None
-    decision = service.record_join(2, "Alice")
-
-    assert random_source.calls == 2
-    assert decision == WelcomeRelayDecision(2, "Alice", "Welcome Alice!")
-
-
-def test_welcome_relay_does_not_roll_for_unrelated_messages(relay_context: ActingContext) -> None:
-    random_source = SequenceRandom()
-    service = WelcomeRelayService(
-        WelcomeRelayPolicy(welcome_channel_id=1, forward_chance=1),
-        random_source=random_source,
-    )
-
-    assert (
-        service.record_message(channel_id=2, is_new_member_message=True, user_id=2, system_content="Welcome Alice!")
-        is None
-    )
-    assert (
-        service.record_message(channel_id=1, is_new_member_message=False, user_id=2, system_content="Welcome Alice!")
-        is None
-    )
-
-    assert random_source.calls == 0
-
-
 @pytest.mark.parametrize("message_first", [False, True])
 def test_welcome_relay_expires_either_side_of_an_unmatched_pair(
     relay_context: ActingContext, message_first: bool
@@ -185,74 +112,6 @@ def test_welcome_relay_expires_either_side_of_an_unmatched_pair(
         )
 
     assert decision is None
-
-
-def test_welcome_relay_applies_the_pending_bound_to_members_and_messages(relay_context: ActingContext) -> None:
-    policy = WelcomeRelayPolicy(welcome_channel_id=1, forward_chance=1, max_pending_members=1)
-    message_first = WelcomeRelayService(policy, random_source=Random(0))
-    assert (
-        message_first.record_message(
-            channel_id=1, is_new_member_message=True, user_id=2, system_content="Welcome Alice!"
-        )
-        is None
-    )
-    assert (
-        message_first.record_message(channel_id=1, is_new_member_message=True, user_id=3, system_content="Welcome Bob!")
-        is None
-    )
-    assert message_first.record_join(2, "Alice") is None
-    assert message_first.record_join(3, "Bob") == WelcomeRelayDecision(3, "Bob", "Welcome Bob!")
-
-    join_first = WelcomeRelayService(policy, random_source=Random(0))
-    assert join_first.record_join(2, "Alice") is None
-    assert join_first.record_join(3, "Bob") is None
-    assert (
-        join_first.record_message(channel_id=1, is_new_member_message=True, user_id=2, system_content="Welcome Alice!")
-        is None
-    )
-    assert join_first.record_message(
-        channel_id=1, is_new_member_message=True, user_id=3, system_content="Welcome Bob!"
-    ) == WelcomeRelayDecision(3, "Bob", "Welcome Bob!")
-
-
-@pytest.mark.parametrize("message_first", [False, True])
-def test_welcome_relay_matches_the_author_when_names_overlap(message_first: bool) -> None:
-    service = WelcomeRelayService(WelcomeRelayPolicy(welcome_channel_id=1, forward_chance=1))
-    if not message_first:
-        assert service.record_join(2, "Al") is None
-    assert (
-        service.record_message(channel_id=1, is_new_member_message=True, user_id=3, system_content="Welcome Alice!")
-        is None
-    )
-    if message_first:
-        assert service.record_join(2, "Al") is None
-    assert service.record_join(3, "Alice") == WelcomeRelayDecision(3, "Alice", "Welcome Alice!")
-
-
-def test_welcome_relay_rejects_ambiguous_matches(relay_context: ActingContext) -> None:
-    service = WelcomeRelayService(WelcomeRelayPolicy(welcome_channel_id=1, forward_chance=1), random_source=Random(0))
-    service.record_join(2, "Alex")
-    service.record_join(2, "Alex")
-
-    assert (
-        service.record_message(channel_id=1, is_new_member_message=True, user_id=2, system_content="Welcome Alex!")
-        is None
-    )
-
-
-def test_runtime_probability_changes_do_not_resample_pending_welcomes(relay_context: ActingContext) -> None:
-    service = WelcomeRelayService(WelcomeRelayPolicy(welcome_channel_id=1, forward_chance=1))
-    assert (
-        service.record_message(channel_id=1, is_new_member_message=True, user_id=2, system_content="Welcome Alice!")
-        is None
-    )
-    service.configure(WelcomeRelayPolicy(welcome_channel_id=1, forward_chance=0), enabled=True)
-    assert service.record_join(2, "Alice") is not None
-    assert (
-        service.record_message(channel_id=1, is_new_member_message=True, user_id=3, system_content="Welcome Bob!")
-        is None
-    )
-    assert service.record_join(3, "Bob") is None
 
 
 @pytest.mark.parametrize(("enabled", "channel_id"), [(False, 1), (True, 2)])

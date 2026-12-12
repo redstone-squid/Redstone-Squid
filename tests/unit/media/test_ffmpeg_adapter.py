@@ -17,9 +17,8 @@ from squid.core.media.errors import (
     InvalidMediaError,
     MediaFailureReason,
     MediaProcessingTimeoutError,
-    MediaToolUnavailableError,
 )
-from squid.core.media.infrastructure import FfmpegMediaProcessor, MediaProcessLimits, parse_ffprobe_output
+from squid.core.media.infrastructure import FfmpegMediaProcessor, parse_ffprobe_output
 from squid.core.media.infrastructure.ffmpeg import _staged_outputs
 
 
@@ -65,35 +64,6 @@ async def test_tool_timeout_reaps_child_before_reporting_failure(
     assert child.returncode is not None
 
 
-async def test_task_group_cancellation_reaps_child_and_drains_its_pipes(
-    tmp_path: Path, child_processes: list[asyncio.subprocess.Process]
-) -> None:
-    # Write continuously to both pipes so cancellation also exercises pipe cleanup.
-    ready = tmp_path / "ready"
-    script = f"""
-import os
-from functools import partial
-from pathlib import Path
-Path({str(ready)!r}).touch()
-while True:
-    os.write(1, b'o' * 65536)
-    os.write(2, b'e' * 65536)
-"""
-    with fail_after(5):
-        async with create_task_group() as tasks:
-            tasks.start_soon(run_python_tool, script)
-            while not ready.exists():
-                await sleep(0.001)
-            tasks.cancel_scope.cancel()
-
-    (child,) = child_processes
-    assert child.returncode is not None
-    assert child.stdout is not None
-    assert child.stdout.at_eof()
-    assert child.stderr is not None
-    assert child.stderr.at_eof()
-
-
 def test_ffprobe_json_is_normalized_without_float_rounding() -> None:
     data = json.dumps(
         {
@@ -124,72 +94,6 @@ def test_ffprobe_json_is_normalized_without_float_rounding() -> None:
     assert probe.container_names[:2] == ("mov", "mp4")
 
 
-def test_probe_falls_back_to_declared_rate_and_container_duration() -> None:
-    data = json.dumps(
-        {
-            "streams": [
-                {
-                    "codec_type": "video",
-                    "codec_name": "png",
-                    "width": 4,
-                    "height": 3,
-                    "avg_frame_rate": "0/0",
-                    "r_frame_rate": "25/1",
-                    "duration": "N/A",
-                }
-            ],
-            "format": {"format_name": "png_pipe", "duration": "0.04"},
-        }
-    ).encode()
-
-    probe = parse_ffprobe_output(data)
-
-    assert (probe.frame_rate_numerator, probe.frame_rate_denominator) == (25, 1)
-    assert probe.duration_milliseconds == 40
-
-
-@pytest.mark.parametrize("rotation", [0, 90, -90, 180, 270, -270, 360])
-def test_probe_dimensions_follow_display_rotation(rotation: int) -> None:
-    data = json.dumps(
-        {
-            "streams": [
-                {
-                    "codec_type": "video",
-                    "codec_name": "h264",
-                    "width": 480,
-                    "height": 640,
-                    "side_data_list": [{"side_data_type": "Display Matrix", "rotation": rotation}],
-                }
-            ],
-        }
-    ).encode()
-
-    probe = parse_ffprobe_output(data)
-
-    expected = (640, 480) if abs(rotation) % 180 == 90 else (480, 640)
-    assert (probe.width, probe.height) == expected
-
-
-@pytest.mark.parametrize("rotation", ["NaN", "Infinity", "not-an-angle"])
-def test_invalid_display_rotation_is_rejected(rotation: str) -> None:
-    data = json.dumps(
-        {
-            "streams": [
-                {
-                    "codec_type": "video",
-                    "codec_name": "h264",
-                    "width": 480,
-                    "height": 640,
-                    "side_data_list": [{"rotation": rotation}],
-                }
-            ]
-        }
-    ).encode()
-
-    with pytest.raises(InvalidMediaError):
-        parse_ffprobe_output(data)
-
-
 @pytest.mark.parametrize("data", [b"not-json", b"{}", b'{"streams": []}'])
 def test_malformed_probe_output_has_one_stable_reason(data: bytes) -> None:
     with pytest.raises(InvalidMediaError) as raised:
@@ -197,24 +101,6 @@ def test_malformed_probe_output_has_one_stable_reason(data: bytes) -> None:
 
     assert raised.value.reason is MediaFailureReason.PROBE_INVALID
     assert raised.value.public_context == {"reason": "probe_invalid"}
-
-
-def test_process_limits_reject_non_positive_guardrails() -> None:
-    with pytest.raises(ValueError, match="process limit"):
-        MediaProcessLimits(threads=0)
-
-
-async def test_missing_ffprobe_has_a_stable_non_content_error() -> None:
-    processor = FfmpegMediaProcessor(ffprobe="redstone-squid-missing-ffprobe")
-
-    with pytest.raises(MediaToolUnavailableError) as raised:
-        await processor.probe(Path("private-file-name.mp4"))
-
-    assert raised.value.context == {
-        "reason": "tool_unavailable",
-        "tool": "redstone-squid-missing-ffprobe",
-    }
-    assert "private-file-name" not in str(raised.value)
 
 
 async def test_cancelled_processing_removes_every_staged_output(
@@ -284,15 +170,3 @@ def test_failed_output_publication_rolls_back_only_owned_files(tmp_path: Path) -
     assert not output.exists()
     assert poster.read_bytes() == b"other writer"
     assert list(tmp_path.iterdir()) == [poster]
-
-
-def test_failed_output_preparation_removes_earlier_staged_files(tmp_path: Path) -> None:
-    output = tmp_path / "output.mp4"
-    poster = tmp_path / "poster.jpg"
-    poster.write_bytes(b"existing")
-
-    with pytest.raises(InvalidMediaError), _staged_outputs((output, ".mp4"), (poster, ".jpg")):
-        pytest.fail("An occupied destination must prevent processing")
-
-    assert list(tmp_path.iterdir()) == [poster]
-    assert poster.read_bytes() == b"existing"

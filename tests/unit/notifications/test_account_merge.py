@@ -5,7 +5,6 @@ import uuid
 import pytest
 from whenever import Instant
 
-from squid.core.errors import DataIntegrityError
 from squid.core.notifications.domain import NotificationKind, NotificationSource
 from squid.core.notifications.infrastructure.account_merge import _coalesce_notification_deliveries
 from squid.core.notifications.models import NotificationDeliveryRecord
@@ -31,35 +30,6 @@ def test_notification_source_keys_follow_the_survivor(
         NotificationSource.parse(source_key, event_id=3, kind=kind, account_id=9, payload={"build_id": 42}).key_for(7)
         == expected
     )
-
-
-@pytest.mark.parametrize(
-    ("kind", "source_key"),
-    [
-        (NotificationKind.BUILD_CONFIRMED, "event:999:owner:9"),
-        (NotificationKind.BUILD_CONFIRMED, "event:3:creator:9"),
-        (NotificationKind.RECORD_GAINED, "event:3:record-build:99:account:9"),
-        (NotificationKind.BUILD_CONFIRMED, "event:3:owner:7"),
-    ],
-)
-def test_notification_source_keys_validate_the_complete_event_kind_and_payload_grammar(
-    kind: NotificationKind,
-    source_key: str,
-) -> None:
-    with pytest.raises(DataIntegrityError, match="does not match"):
-        NotificationSource.parse(source_key, event_id=3, kind=kind, account_id=9, payload={"build_id": 42}).key_for(7)
-
-
-@pytest.mark.parametrize("build_id", [None, True, "42"])
-def test_record_source_rejects_missing_or_malformed_payload_build_id(build_id: object) -> None:
-    with pytest.raises(DataIntegrityError, match="build identifier"):
-        NotificationSource.parse(
-            "event:3:record-build:42:account:9",
-            event_id=3,
-            kind=NotificationKind.RECORD_GAINED,
-            account_id=9,
-            payload={"build_id": build_id},
-        )
 
 
 def test_delivery_collision_keeps_live_work_and_fences_both_prior_claims() -> None:

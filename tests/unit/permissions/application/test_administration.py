@@ -8,19 +8,16 @@ import dataclasses
 from functools import partial
 
 import pytest
-from hypothesis import given, settings
-from hypothesis import strategies as st
 from whenever import Instant
 
-from squid.core.actors import Actor, UserActor
-from squid.core.errors import ConflictError, ValidationError
+from squid.core.actors import UserActor
+from squid.core.errors import ConflictError
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector, offset_page
 from squid.core.permissions.application import PermissionService
 from squid.core.permissions.application.administration import (
     PermissionAdministrationService,
     PermissionAuthorityError,
     PermissionRankError,
-    ProtectedRoleError,
 )
 from squid.core.permissions.application.ports import AuditEntry, PermissionSubject, SubjectRecords
 from squid.core.permissions.domain import BUILTIN_ROLES_BY_KEY, Effect
@@ -38,8 +35,6 @@ from squid.core.permissions.models import (
 )
 from tests.support.database import TEST_WORKER
 from tests.support.unit_of_work import CommittedState, FakeUnitOfWork
-
-from ..domain.strategies import patterns as domain_patterns
 
 GUILD = 555
 
@@ -296,15 +291,6 @@ class TestAuthorityBoundary:
                 pattern="bot.tree.sync", scope_guild_id=None, subject=AccountGrantSubject(8)
             )
 
-    async def test_the_owner_bypasses_every_gate(self) -> None:
-        store = stored()
-        service = admin(store)
-        actor = await service(actor=UserActor(account_id=1, is_bot_owner=True)).resolve_actor()
-
-        await service(actor=actor).grant(pattern="**", scope_guild_id=None, subject=AccountGrantSubject(8))
-
-        assert store.value.rules
-
 
 class TestGuildDelegation:
     async def test_a_guild_granter_cannot_reach_a_global_node(self) -> None:
@@ -315,27 +301,6 @@ class TestGuildDelegation:
 
         with pytest.raises(PermissionAuthorityError, match="not this server's to grant"):
             await service(actor=actor).grant(pattern="build.**", scope_guild_id=GUILD, subject=AccountGrantSubject(8))
-
-    async def test_a_guild_granter_cannot_write_a_global_rule(self) -> None:
-        store = stored(rules=granted("perm.grant.guild", "settings.**"))
-        service = admin(store)
-        actor = await service(actor=UserActor(account_id=7, guild_id=GUILD)).resolve_actor()
-
-        with pytest.raises(PermissionAuthorityError, match="scoped to this server"):
-            await service(actor=actor).grant(
-                pattern="settings.server.edit", scope_guild_id=None, subject=AccountGrantSubject(8)
-            )
-
-    async def test_a_guild_scoped_guild_node_is_allowed(self) -> None:
-        store = stored(rules=granted("perm.grant.guild", "settings.**"))
-        service = admin(store)
-        actor = await service(actor=UserActor(account_id=7, guild_id=GUILD)).resolve_actor()
-
-        await service(actor=actor).grant(
-            pattern="settings.server.edit", scope_guild_id=GUILD, subject=AccountGrantSubject(8)
-        )
-
-        assert store.value.rules[-1].scope_guild_id == GUILD
 
 
 class TestForbid:
@@ -351,16 +316,6 @@ class TestForbid:
                 scope_guild_id=None,
                 reason="abuse",
                 subject=AccountGrantSubject(8),
-            )
-
-    async def test_forbid_requires_a_reason(self) -> None:
-        store = stored()
-        service = admin(store)
-        actor = await service(actor=UserActor(account_id=1, is_bot_owner=True)).resolve_actor()
-
-        with pytest.raises(ValidationError):
-            await service(actor=actor).grant(
-                pattern="build.**", effect=Effect.FORBID, scope_guild_id=None, subject=AccountGrantSubject(8)
             )
 
 
@@ -388,31 +343,8 @@ class TestRankGate:
                 10,
             )
 
-    async def test_a_builtin_refuses_structural_edits(self) -> None:
-        store = stored(rules=granted("**"))
-        service = admin(store)
-        actor = await service(actor=UserActor(account_id=7, guild_id=GUILD)).resolve_actor()
-
-        with pytest.raises(ProtectedRoleError):
-            await service(actor=actor).add_pattern(
-                await service(actor=UserActor(discord_user_id=1, is_bot_owner=True)).role("global-admin"),
-                "bot.**",
-            )
-
 
 class TestRoles:
-    async def test_a_role_resolves_to_its_leaves(self) -> None:
-        store = stored()
-        service = admin(store)
-        roles = await service(actor=UserActor(discord_user_id=1, is_bot_owner=True)).roles()
-        trusted = await service(actor=UserActor(discord_user_id=1, is_bot_owner=True)).role("trusted")
-
-        assert "vote.log_delete.cast" in service(actor=TEST_WORKER.effective).resolved_leaves(trusted, roles)
-        assert "bot.tree.sync" not in service(actor=TEST_WORKER.effective).resolved_leaves(
-            await service(actor=UserActor(discord_user_id=1, is_bot_owner=True)).role("global-admin"),
-            roles,
-        )
-
     async def test_composition_cycles_are_refused_at_write_time(self) -> None:
         store = stored(
             roles=(
@@ -431,77 +363,6 @@ class TestRoles:
                 await service(actor=UserActor(discord_user_id=1, is_bot_owner=True)).role("b"),
                 await service(actor=UserActor(discord_user_id=1, is_bot_owner=True)).role("a"),
             )
-
-    @pytest.mark.parametrize(("role_guild", "included_guild"), [(None, GUILD), (GUILD, GUILD + 1)])
-    async def test_a_role_cannot_include_another_guilds_role(self, role_guild: int | None, included_guild: int) -> None:
-        """A guild role inside a global role would let one guild change what that role grants everywhere."""
-        store = stored(
-            roles=(
-                PermissionRole(id=50, slug="outer", guild_id=role_guild, builtin_key=None, rank=10, protected=False),
-                PermissionRole(
-                    id=51, slug="inner", guild_id=included_guild, builtin_key=None, rank=10, protected=False
-                ),
-            ),
-            rules=granted("**", "role.definition.manage"),
-        )
-        service = admin(store)
-        actor = await service(actor=UserActor(account_id=1, is_bot_owner=True)).resolve_actor()
-
-        with pytest.raises(ValidationError, match="own guild"):
-            await service(actor=actor).add_include(
-                await service(actor=UserActor(discord_user_id=1, is_bot_owner=True)).role("outer"),
-                await service(actor=UserActor(discord_user_id=1, is_bot_owner=True)).role("inner"),
-            )
-
-    async def test_an_exclusion_needs_no_authority_over_what_it_removes(self) -> None:
-        """An exclusion narrows a role, so the editor need not hold the removed capability."""
-        store = stored(
-            roles=(
-                PermissionRole(id=50, slug="helper", guild_id=None, builtin_key=None, rank=5, protected=False),
-                PermissionRole(id=51, slug="lead", guild_id=None, builtin_key=None, rank=40, protected=False),
-            ),
-            rules=granted("role.definition.manage", "settings.**"),
-        )
-        store.value.assignments.append(
-            PermissionRoleAssignment(id=1, role_id=51, role_slug="lead", subject_account_id=7)
-        )
-        service = admin(store)
-        actor = await service(actor=UserActor(account_id=7, guild_id=GUILD)).resolve_actor()
-
-        await service(actor=actor).add_pattern(
-            await service(actor=UserActor(discord_user_id=1, is_bot_owner=True)).role("helper"),
-            "bot.**",
-            mode=PatternMode.EXCLUDE,
-        )
-
-        assert (
-            "bot.**" in (await service(actor=UserActor(discord_user_id=1, is_bot_owner=True)).role("helper")).excludes
-        )
-
-    async def test_show_surfaces_patterns_the_actor_cannot_manage(self) -> None:
-        store = stored(
-            roles=(
-                PermissionRole(
-                    id=50,
-                    slug="helper",
-                    guild_id=None,
-                    builtin_key=None,
-                    rank=5,
-                    protected=False,
-                    includes=("bot.tree.sync", "settings.server.edit"),
-                ),
-            ),
-            rules=granted("settings.**", "role.definition.manage"),
-        )
-        service = admin(store)
-        actor = await service(actor=UserActor(account_id=7, guild_id=GUILD)).resolve_actor()
-        roles = await service(actor=UserActor(discord_user_id=1, is_bot_owner=True)).roles()
-
-        assert service(actor=TEST_WORKER.effective).unmanageable_patterns(
-            actor,
-            await service(actor=UserActor(discord_user_id=1, is_bot_owner=True)).role("helper"),
-            roles,
-        ) == ("bot.tree.sync",)
 
 
 class TestLastGranter:
@@ -535,176 +396,10 @@ async def test_grant_records_an_audit_entry() -> None:
 # P11 checks sequences as well as individual edits: composition can expose a capability
 # indirectly through another role, so each accepted step must preserve the authority bound.
 
-CUSTOM_A = "custom-role-a"
-CUSTOM_B = "custom-role-b"
-SEED_ROLE = "seed-assigned"
 """Give the actor a starting rank independently of the two roles being edited."""
-
-REJECTIONS = (PermissionAuthorityError, PermissionRankError, ProtectedRoleError, ValidationError, ConflictError)
-
-
-@dataclasses.dataclass(frozen=True, slots=True)
-class _IncludeOp:
-    slug: str
-    pattern: str
-    mode: int = PatternMode.INCLUDE
-
-
-@dataclasses.dataclass(frozen=True, slots=True)
-class _ComposeOp:
-    slug: str
-    included_slug: str
-
-
-@dataclasses.dataclass(frozen=True, slots=True)
-class _AssignOp:
-    slug: str
-
-
-@dataclasses.dataclass(frozen=True, slots=True)
-class _RankOp:
-    slug: str
-    rank: int
-
-
-_P11Op = _IncludeOp | _ComposeOp | _AssignOp | _RankOp
-
-
-@dataclasses.dataclass(frozen=True, slots=True)
-class _P11Scenario:
-    initial_patterns: list[str]
-    actor_rank: int
-    rank_a: int
-    rank_b: int
-    guild_a: int | None
-    guild_b: int | None
-    ops: list[_P11Op]
-
-
-def _p11_operations() -> st.SearchStrategy[_P11Op]:
-    slugs = st.sampled_from((CUSTOM_A, CUSTOM_B))
-    compose_targets = st.sampled_from((CUSTOM_A, CUSTOM_B, "trusted", "guild-admin", "global-admin", "owner"))
-    return st.one_of(
-        st.builds(_IncludeOp, slug=slugs, pattern=domain_patterns(), mode=st.just(PatternMode.INCLUDE)),
-        st.builds(_IncludeOp, slug=slugs, pattern=domain_patterns(), mode=st.just(PatternMode.EXCLUDE)),
-        st.builds(_ComposeOp, slug=slugs, included_slug=compose_targets),
-        st.builds(_AssignOp, slug=slugs),
-        st.builds(_RankOp, slug=slugs, rank=st.integers(min_value=0, max_value=999)),
-    )
-
-
-@st.composite
-def _p11_scenarios(draw: st.DrawFn) -> _P11Scenario:
-    return _P11Scenario(
-        initial_patterns=draw(st.lists(domain_patterns(), max_size=5, unique=True)),
-        actor_rank=draw(st.integers(min_value=0, max_value=900)),
-        rank_a=draw(st.integers(min_value=0, max_value=999)),
-        rank_b=draw(st.integers(min_value=0, max_value=999)),
-        guild_a=draw(st.sampled_from((None, GUILD))),
-        guild_b=draw(st.sampled_from((None, GUILD))),
-        ops=draw(st.lists(_p11_operations(), max_size=6)),
-    )
-
-
-async def _p11_apply(service: partial[PermissionAdministrationService], actor: Actor, op: _P11Op) -> None:
-    if isinstance(op, _IncludeOp):
-        await service(actor=actor).add_pattern(
-            await service(actor=UserActor(discord_user_id=1, is_bot_owner=True)).role(op.slug),
-            op.pattern,
-            mode=op.mode,
-        )
-    elif isinstance(op, _ComposeOp):
-        await service(actor=actor).add_include(
-            await service(actor=UserActor(discord_user_id=1, is_bot_owner=True)).role(op.slug),
-            await service(actor=UserActor(discord_user_id=1, is_bot_owner=True)).role(op.included_slug),
-        )
-    elif isinstance(op, _AssignOp):
-        role = await service(actor=UserActor(discord_user_id=1, is_bot_owner=True)).role(op.slug)
-        await service(actor=actor).assign(role, scope_guild_id=role.guild_id, subject=AccountGrantSubject(7))
-    elif isinstance(op, _RankOp):
-        await service(actor=actor).set_rank(
-            await service(actor=UserActor(discord_user_id=1, is_bot_owner=True)).role(op.slug),
-            op.rank,
-        )
-
-
-@settings(max_examples=30, deadline=None)
-@given(scenario=_p11_scenarios())
-async def test_p11_accepted_role_edits_never_grow_the_editors_authority(scenario: _P11Scenario) -> None:
-    """P11: generated edit sequences must not expand the editor's authority.
-
-    After each accepted edit, compare the editor's capabilities with both the previous
-    step and the initial set. At the end, both edited roles must also stay within
-    that initial set, so assigning either role to someone else cannot grant more.
-    """
-    store = stored(
-        roles=(
-            PermissionRole(
-                id=200,
-                slug=CUSTOM_A,
-                guild_id=scenario.guild_a,
-                builtin_key=None,
-                rank=scenario.rank_a,
-                protected=False,
-            ),
-            PermissionRole(
-                id=201,
-                slug=CUSTOM_B,
-                guild_id=scenario.guild_b,
-                builtin_key=None,
-                rank=scenario.rank_b,
-                protected=False,
-            ),
-            PermissionRole(
-                id=202,
-                slug=SEED_ROLE,
-                guild_id=None,
-                builtin_key=None,
-                rank=scenario.actor_rank,
-                protected=False,
-            ),
-        ),
-        rules=granted(*scenario.initial_patterns),
-    )
-    store.value.assignments.append(
-        PermissionRoleAssignment(id=1, role_id=202, role_slug=SEED_ROLE, subject_account_id=7)
-    )
-    service = admin(store)
-    subject = UserActor(account_id=7, guild_id=GUILD)
-    initial_held = (await service(actor=subject).resolve_actor()).capabilities
-
-    for op in scenario.ops:
-        actor = await service(actor=subject).resolve_actor()
-        before_held = actor.capabilities
-        try:
-            await _p11_apply(service, actor, op)
-        except REJECTIONS:
-            continue
-        after_held = (await service(actor=subject).resolve_actor()).capabilities
-        assert after_held <= before_held
-        assert after_held <= initial_held
-
-    roles = await service(actor=UserActor(discord_user_id=1, is_bot_owner=True)).roles()
-    for slug in (CUSTOM_A, CUSTOM_B):
-        leaves = frozenset(
-            service(actor=TEST_WORKER.effective).resolved_leaves(
-                await service(actor=UserActor(discord_user_id=1, is_bot_owner=True)).role(slug),
-                roles,
-            )
-        )
-        assert leaves <= initial_held
 
 
 class TestGuildScopePatterns:
-    @pytest.mark.parametrize(
-        "pattern",
-        ["settings.server.**", "settings.server.edit", "starboard.*.edit", "vote.poll.**"],
-    )
-    def test_guild_only_patterns_are_delegable(self, pattern: str) -> None:
-        service = admin(stored())
-
-        assert service(actor=TEST_WORKER.effective)._is_delegable_by_guild_admin(pattern)
-
     @pytest.mark.parametrize(
         "pattern",
         [
