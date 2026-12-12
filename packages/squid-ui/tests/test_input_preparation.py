@@ -40,7 +40,9 @@ def test_native_lowering_inherits_portable_shortening_and_work_estimates() -> No
 
 
 def test_target_without_native_visitor_checks_the_extension_fallback() -> None:
-    fallback = primitive.Variants.of(primitive.Text("Portable"), primitive.Text("Short"))
+    fallback: primitive.Variants[Any] = primitive.Variants.of(
+        sem.Paragraph(plain("Portable")), sem.Paragraph(plain("Short"))
+    )
     node = primitive.Extension(ExtensionKind[str, object]("test.label"), 1, "Native", fallback)
     preparation = InputPreparation(InputPolicy(), NEUTRAL, frozenset(), {})
     assert preparation.visit(node) is node

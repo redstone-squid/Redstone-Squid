@@ -13,6 +13,7 @@ import squid_ui as sl
 from squid.bot.catalogue.browse import BuildBrowseScreen
 from squid.bot.catalogue.search.entry import SearchTarget
 from squid.bot.catalogue.search.results import SearchScreen, _highlighted, _result_description, _result_label
+from squid.bot.submission import cog as submission_cog
 from squid.bot.submission.cog import BuildCommands, SearchModeChoice
 from squid.core.builds.application import BuildQueryService
 from squid.core.builds.application.queries import PublicBuildCreator
@@ -182,7 +183,8 @@ async def test_search_chooses_audience_before_loading(
         defer=AsyncMock(),
         client=SimpleNamespace(contextual_searches=SimpleNamespace(handle_command=AsyncMock(return_value=False))),
     )
-    with patch("squid.bot.submission.cog.open_search", new_callable=AsyncMock):
+    # SimCord can reload the extension after this test module imports BuildCommands.
+    with patch.object(submission_cog, "open_search", new_callable=AsyncMock):
         await unwrap(cast(Any, BuildCommands).search_records.callback)(
             _cog(RecordingSearch()), request, query="doors", private=private
         )
