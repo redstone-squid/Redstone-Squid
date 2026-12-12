@@ -95,6 +95,7 @@ EXTENSIONS: tuple[Extension, ...] = (
     domain_events_extension,
     "squid.bot.notifications_cog",
     "squid.bot.accounts.cog",
+    "squid.bot.moderation",
     "squid.bot.admin_cog",
     "squid.bot.diagnostics.cog",
     "squid.bot.permissions_cog",
