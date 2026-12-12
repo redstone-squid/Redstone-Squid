@@ -167,3 +167,36 @@ def test_full_checkerboard_requires_quartz_like_backing() -> None:
         names = {m.arrangement for m in candidate.patterns}
         assert ("checkerboard" in names) == (not extra)
         assert ("full_checkerboard" in names) == full
+
+
+@pytest.mark.parametrize("size", [3, 4, 5, 6])
+def test_onion_and_plain_iris_can_coincide(size: int) -> None:
+    profile = {(x, y) for x in range(size) for y in range(size)}
+    opened = framed(profile, 1)
+    ring = {(x, y, 0): STONE for x, y in profile if min(x, y, size - 1 - x, size - 1 - y) == 0}
+    (candidate,) = detect_cycle(opened, opened | ring, opened, FULL).candidates
+    matches = {(m.arrangement, m.modifiers) for m in candidate.patterns}
+    assert ("onion", ()) in matches
+    assert (("flat", ("iris",)) in matches) == (size <= 4)
+
+
+def test_iris_funnel_can_lose_its_deepest_layer() -> None:
+    profile = {(x, y) for x in range(5) for y in range(5)}
+    opened = framed(profile, 2)
+    funnel = {(x, y, min(x, y, 4 - x, 4 - y)): GLASS for x, y in profile if (x, y) != (2, 2)}
+    (candidate,) = detect_cycle(opened, opened | funnel, opened, FULL).candidates
+    (match,) = candidate.patterns
+    assert match.arrangement == "stepped_funnel"
+    assert match.modifiers == ("iris",)
+    assert match.compositions == ("glass",)
+    assert set(match.blocks) == set(funnel)
+
+
+def test_iris_must_stay_clear_beyond_the_panel() -> None:
+    profile = {(x, y) for x in range(5) for y in range(5)}
+    opened = framed(profile, 2)
+    panel = {(x, y, z): STONE for x, y in profile if (x, y) != (2, 2) for z in (0, 1)}
+    (candidate,) = detect_cycle(opened, opened | panel, opened, FULL).candidates
+    assert any(m.arrangement == "layered" and m.modifiers == ("iris",) for m in candidate.patterns)
+    (blocked,) = detect_cycle(opened, opened | panel | {(2, 2, 1): STONE}, opened, FULL).candidates
+    assert all(not m.modifiers for m in blocked.patterns)

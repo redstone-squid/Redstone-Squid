@@ -37,6 +37,7 @@ class PatternMatch:
     compositions: tuple[str, ...]
     blocks: tuple[Vector3, ...]
     hallway_patterns: tuple[str, ...] = ()
+    modifiers: tuple[str, ...] = ()
 
 
 def material_of(state: str) -> str:
@@ -56,7 +57,13 @@ def material_of(state: str) -> str:
 
 
 def arrangement_matches(
-    opening: Opening, origin: Point, hallway: Hallway, depth: int, opened: World, closed: World
+    opening: Opening,
+    origin: Point,
+    hallway: Hallway,
+    depth: int,
+    opened: World,
+    closed: World,
+    occupied_columns: set[Point],
 ) -> Iterator[PatternMatch]:
     """Bind the shared patterns to this slice and inspect both endpoints."""
     left, bottom = origin
@@ -77,11 +84,25 @@ def arrangement_matches(
             return pos in world and material_of(world[pos]) != "rail"
         return material_of(world.get(pos, "")) == material
 
+    center = opening.center
+    clear_center = bool(center) and all((left + x, bottom + y) not in occupied_columns for x, y in center)
     for name, facing, pattern in arrangements(opening):
         template = pattern.template_for(opening, {})
+        # Only apply Iris when it changes the base shape. Onion and some
+        # perforated patterns already have an empty center.
+        iris = clear_center and any(cell[:2] in center for cell in template.door_blocks)
+        if iris:
+            template = pattern.iris().template_for(opening, {})
         if template.door_blocks and template.match(observe).supported:
             occupied = tuple(sorted(position(cell) for cell in template.door_blocks))
-            yield PatternMatch(name, depth, facing, compositions(closed, occupied, axis, opening, origin), occupied)
+            yield PatternMatch(
+                name,
+                depth,
+                facing,
+                compositions(closed, occupied, axis, opening, origin),
+                occupied,
+                modifiers=("iris",) if iris else (),
+            )
 
 
 def compositions(
@@ -123,7 +144,7 @@ def matches(hallway: Hallway, observed: World, opened: World, closed: World) -> 
     for cell in hallway.interior:
         outlines[cell[axis.travel]].add(axis.face(cell))
 
-    layers: dict[int, tuple[Vector3, ...]] = {}
+    layers: dict[int, PatternMatch] = {}
     openings: dict[int, tuple[Opening, Point]] = {}
     sections: dict[int, HallwaySlice] = {}
     for depth, outline in outlines.items():
@@ -160,15 +181,15 @@ def matches(hallway: Hallway, observed: World, opened: World, closed: World) -> 
     profile = HallwayPatterns.measure(list(sections.values()))
     for depth in sorted({cell[axis.travel] for cell in observed}):
         opening, origin = openings[depth]
-        for match in arrangement_matches(opening, origin, hallway, depth, opened, observed):
-            # A single layer of Bar or Full Checkerboard can resemble a
-            # perforated door. Its gaps must stay open along the passage.
-            if match.arrangement in {"sissy_bar", "checkerboard"}:
+        for match in arrangement_matches(opening, origin, hallway, depth, opened, observed, occupied_columns):
+            # A single layer of a solid door can resemble a perforated
+            # one. Its gaps must stay open along the passage.
+            if match.arrangement in {"sissy_bar", "checkerboard", "onion"}:
                 filled = {axis.face(pos) for pos in match.blocks}
                 if occupied_columns.intersection(outlines[depth] - filled):
                     continue
             if match.arrangement == "flat":
-                layers[depth] = match.blocks
+                layers[depth] = match
             yield replace(
                 match,
                 hallway_patterns=profile.for_door(
@@ -179,10 +200,10 @@ def matches(hallway: Hallway, observed: World, opened: World, closed: World) -> 
     # Grow one plug from each possible front sheet. Starting from every sheet
     # retains the distinction between a thick door and a shallow door with extras.
     for front, layer in layers.items():
-        thick = list(layer)
+        thick = list(layer.blocks)
         back = front + 1
-        while back in layers and outlines[back] == outlines[front]:
-            thick.extend(layers[back])
+        while back in layers and outlines[back] == outlines[front] and layers[back].modifiers == layer.modifiers:
+            thick.extend(layers[back].blocks)
             materials = compositions(observed, thick, axis, *openings[front])
             yield PatternMatch(
                 "layered",
@@ -191,5 +212,6 @@ def matches(hallway: Hallway, observed: World, opened: World, closed: World) -> 
                 materials,
                 tuple(sorted(thick)),
                 profile.for_door(sections[front], materials, flat=False),
+                layer.modifiers,
             )
             back += 1
