@@ -25,6 +25,7 @@ from squid.core.permissions.domain.catalogue import (
     BUILD_SCHEMATIC_DOWNLOAD_PRIVATE,
     BUILD_SUBMISSION_CREATE,
     BUILD_SUBMISSION_EDIT,
+    BUILD_SUBMISSION_RECLASSIFY,
 )
 from squid.core.records.application.metrics import PatternExample
 from squid.core.records.application.queries import PublicRecordQueryService
@@ -188,7 +189,11 @@ class BrowserViews:
         if self.account_id is not None:
             follows, ballot = await self.application.viewer_queries.build_state(build)
             permissions = await self.application.permissions.check(
-                self.caller.to_actor(), BUILD_SUBMISSION_CREATE, BUILD_SUBMISSION_EDIT, BUILD_SCHEMATIC_DOWNLOAD_PRIVATE
+                self.caller.to_actor(),
+                BUILD_SUBMISSION_CREATE,
+                BUILD_SUBMISSION_EDIT,
+                BUILD_SUBMISSION_RECLASSIFY,
+                BUILD_SCHEMATIC_DOWNLOAD_PRIVATE,
             )
             allowed = permissions.allowed_nodes
             edit_mode = BuildEditMode.for_build(
@@ -203,6 +208,7 @@ class BrowserViews:
                 viewer=BuildViewer(
                     can_edit=edit_mode in {BuildEditMode.DIRECT, BuildEditMode.FIELD_DEPENDENT},
                     edit_mode=edit_mode,
+                    can_change_category=BUILD_SUBMISSION_RECLASSIFY.name in allowed,
                     can_review=False,
                     can_download_private_schematics=BUILD_SCHEMATIC_DOWNLOAD_PRIVATE.name in allowed,
                     followed_account_subscription_ids=follows,

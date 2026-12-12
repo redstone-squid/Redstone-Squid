@@ -284,6 +284,7 @@ def _details(build: Build) -> BuildDetails:
 class BuildViewer:
     edit_mode: BuildEditMode
     can_edit: bool
+    can_change_category: bool
     can_review: bool
     can_download_private_schematics: bool
     followed_account_subscription_ids: dict[UUID, int]

@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Annotated, Literal
 from uuid import UUID
 
-from litestar import Request, Response, Router, get, patch, post
+from litestar import Request, Response, Router, get, patch, post, put
 from litestar.datastructures import ResponseHeader
 from litestar.di import NamedDependency, Provide
 from litestar.exceptions import ValidationException
@@ -59,6 +59,7 @@ from squid.core.builds.application import (
     BuildListSort,
     PublicBuildSummary,
 )
+from squid.core.builds.application.category_edits import BUILD_CATEGORY_EDIT, BuildCategoryChange
 from squid.core.builds.application.edit_answers import BuildAnswers
 from squid.core.builds.application.edits import BUILD_EDIT, build_target
 from squid.core.builds.application.queries import BuildTagChoices
@@ -85,6 +86,7 @@ from squid.core.permissions.application import PermissionService
 from squid.core.permissions.domain.catalogue import (
     BUILD_SUBMISSION_CREATE,
     BUILD_SUBMISSION_EDIT,
+    BUILD_SUBMISSION_RECLASSIFY,
     BUILD_SUBMISSION_VIEW_PENDING,
     REPORT_SUBMIT,
 )
@@ -140,6 +142,46 @@ async def edit_build(
         headers["Build-Edit-Vote"] = str(result.outcome.review_vote_id)
         return Response(detail, status_code=202, headers=headers)
     return Response(detail, headers=headers)
+
+
+@put(
+    "/{build_id:int}/category",
+    responses=responses(400, 401, 403, 404, 409, 412, 422, 503),
+    before_request=reserve_edit_before_request,
+    guards=[requires(BUILD_SUBMISSION_RECLASSIFY)],
+    dependencies={"operation_id": Provide(edit_operation_id, sync_to_thread=False)},
+    operation_id="builds_change_category",
+    security=[WEB_WRITE],
+    opt=contract(cli=browser_only()),
+    status_code=200,
+)
+async def change_build_category(
+    build_id: FromPath[int],
+    data: JSONBody[BuildCategoryChange],
+    application: Application,
+    caller: UserWriter,
+    operation_id: NamedDependency[UUID],
+    if_match: Annotated[str | None, HeaderParameter(name="If-Match")] = None,
+) -> Response[BuildDetail]:
+    """Move a build to another category, keeping its ID and shared facts. Requires If-Match.
+
+    Facts particular to the new category start empty unless given; edit the build to add them.
+    Facts particular to the old one stay in its history.
+    """
+    caller.require_account_id()
+    await application.edits.execute(
+        EditCommand(
+            BUILD_CATEGORY_EDIT,
+            (Revision(build_target(build_id), _expected_revision(build_id, if_match)),),
+            EditValues.of(data.model_dump(mode="json", exclude_none=True)),
+            operation_id,
+        )
+    )
+    build = await application.builds.get(build_id)
+    if build is None:
+        raise BuildNotFoundError(build_id)
+    detail = BuildDetail.from_domain(build, await application.public_records.build_titles(build_id))
+    return Response(detail, headers={"ETag": build_etag(build)})
 
 
 BuildFilters = NamedDependency[SkipValidation[BuildListFilters]]
@@ -712,6 +754,7 @@ router = Router(
         compare_builds,
         export_builds,
         edit_build,
+        change_build_category,
         get_build,
         get_build_form,
         get_build_history,
