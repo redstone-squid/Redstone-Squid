@@ -47,6 +47,7 @@ from squid.core.schematics.domain.models import (
     AutostackLattice,
     FingerprintPreset,
     SchematicAnalysis,
+    SchematicComparison,
     SchematicFormat,
     SchematicLimits,
     SimulationResult,
@@ -328,6 +329,10 @@ class SchematicService:
         for stored in file_matches:
             _retain_better(found, _duplicate_candidate(stored, tier="identical", distance=0.0))
 
+        # No fingerprint or metric match can displace an identical file.
+        if len(found) >= self._duplicates.result_limit:
+            return _rank_duplicates(found.values(), self._duplicates.result_limit)
+
         shape_matches = await self._store.find_fingerprint_matches(
             analysis.fingerprints.shape,
             preset=FingerprintPreset.SHAPE,
@@ -370,34 +375,15 @@ class SchematicService:
             if left is None:
                 return _rank_duplicates(found.values(), self._duplicates.result_limit)
 
+            # Several builds can attach the same file. Compare the bytes only once.
+            comparisons: dict[str, SchematicComparison] = {}
             for stored in fuzzy[: self._duplicates.max_comparisons]:
-                right = await self._store.get_file(stored.file_sha256)
-                if right is None:
-                    continue
-                remaining = budget.deadline - anyio.current_time()
-                if remaining <= 0:
-                    break
-                try:
-                    comparison = await self._analyzer.compare(
-                        left,
-                        right,
-                        preset=FingerprintPreset.SHAPE,
-                        timeout_seconds=remaining,
-                    )
-                except SquidError:
-                    logger.warning(
-                        "Could not compare schematic %s with candidate %s; returning partial duplicate results.",
-                        ingested.sha256,
-                        stored.file_sha256,
-                        exc_info=True,
-                        extra={
-                            "squid.build.id": stored.build_id,
-                            "squid.schematic.format": ingested.analysis.metrics.source_format.value,
-                            "squid.schematic.operation": "compare",
-                        },
-                    )
-                    continue
-
+                comparison = comparisons.get(stored.file_sha256)
+                if comparison is None:
+                    comparison = await self._compare_candidate(ingested, left, stored, budget.deadline)
+                    if comparison is None:
+                        continue
+                    comparisons[stored.file_sha256] = comparison
                 if comparison.identical:
                     tier: DuplicateTier = "structural-match"
                 elif comparison.footprint_distance <= self._duplicates.near_distance:
@@ -415,6 +401,36 @@ class SchematicService:
                 )
 
         return _rank_duplicates(found.values(), self._duplicates.result_limit)
+
+    async def _compare_candidate(
+        self, ingested: IngestedSchematic, left: bytes, stored: StoredSchematic, deadline: float
+    ) -> SchematicComparison | None:
+        right = await self._store.get_file(stored.file_sha256)
+        if right is None:
+            return None
+        remaining = deadline - anyio.current_time()
+        if remaining <= 0:
+            return None
+        try:
+            return await self._analyzer.compare(
+                left,
+                right,
+                preset=FingerprintPreset.SHAPE,
+                timeout_seconds=remaining,
+            )
+        except SquidError:
+            logger.warning(
+                "Could not compare schematic %s with candidate %s; returning partial duplicate results.",
+                ingested.sha256,
+                stored.file_sha256,
+                exc_info=True,
+                extra={
+                    "squid.build.id": stored.build_id,
+                    "squid.schematic.format": ingested.analysis.metrics.source_format.value,
+                    "squid.schematic.operation": "compare",
+                },
+            )
+            return None
 
     async def prepare_render(self, build_id: int) -> RenderPreparation:
         """Prepare a fresh, cached, or skipped preview through the preview service."""
