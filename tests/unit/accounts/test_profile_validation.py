@@ -52,6 +52,10 @@ class TestLinks:
         link = ProfileLink.parse("YouTube", "https://youtube.com/@someone")
         assert link == ProfileLink(label="YouTube", url="https://youtube.com/@someone")
 
+    def test_url_without_scheme_gets_https(self) -> None:
+        link = ProfileLink.parse("YouTube", "youtube.com/@someone")
+        assert link.url == "https://youtube.com/@someone"
+
     @pytest.mark.parametrize(
         "url",
         [

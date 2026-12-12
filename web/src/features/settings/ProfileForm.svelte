@@ -98,10 +98,8 @@
     <TextField
       name="link_url"
       label={m.settingsProfileLinkUrl()}
-      type="url"
       inputmode="url"
       placeholder={m.settingsUrlExample()}
-      pattern="https://.+"
       maxlength={2048}
       class="min-w-0 flex-1"
       error={linkError(index, "url")}
@@ -130,7 +128,6 @@
       <SelectField
         name="avatar"
         label={m.settingsProfilePicture()}
-        hint={m.settingsProfilePictureHint()}
         options={avatarOptions}
         bind:value={current.avatar}
         width="md"
@@ -161,7 +158,6 @@
       name="bio"
       label={m.settingsProfileBio()}
       detail={m.settingsOptional()}
-      hint={m.settingsProfileBioHint()}
       maxlength={500}
       rows={4}
       counter
@@ -172,7 +168,6 @@
     {#if hydrated}
       <ListField
         label={m.settingsProfileLinks()}
-        hint={m.settingsProfileLinksHint()}
         error={fields.links}
         bind:items={links}
         newItem={blank}
@@ -190,11 +185,7 @@
         {#snippet row(link: Link, index: number)}{@render linkRow(link, index)}{/snippet}
       </ListField>
     {:else}
-      <FieldGroup
-        label={m.settingsProfileLinks()}
-        hint={m.settingsProfileLinksHint()}
-        error={fields.links}
-      >
+      <FieldGroup label={m.settingsProfileLinks()} error={fields.links}>
         <Layout pattern="stack" gap="md">
           {#each links as link, index (index)}{@render linkRow(link, index)}{/each}
         </Layout>

@@ -88,7 +88,11 @@ class ProfileLink:
 
     @classmethod
     def parse(cls, label: str, url: str, *, index: int | None = None) -> ProfileLink:
-        """Build a validated link, or raise `ValidationError` explaining which half is wrong."""
+        """Build a validated link, adding `https://` to a URL without a scheme.
+
+        Raises:
+            ValidationError: Names which half is wrong.
+        """
         label_field = "label" if index is None else f"links/{index}/label"
         url_field = "url" if index is None else f"links/{index}/url"
         clean_label = _normalize_text(
@@ -103,6 +107,10 @@ class ProfileLink:
                 issues=(SimpleIssue(field=label_field, code=FieldErrorCode.REQUIRED),),
             )
         clean_url = url.strip()
+        # People paste addresses like "youtube.com/@someone"; a scheme they did type is kept,
+        # so "http://" and "javascript:" are still refused below.
+        if clean_url and "://" not in clean_url and ":" not in clean_url.split("/", 1)[0]:
+            clean_url = f"https://{clean_url}"
         if not clean_url:
             raise ValidationError(
                 tr(t"accounts-link-url-required = Every link needs a URL."),
