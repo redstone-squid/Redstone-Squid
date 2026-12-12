@@ -453,7 +453,6 @@ class SearchScreen(sd.Screen[None, Any, RedstoneSquid]):
             copy=sp.LoadingCopy(
                 loading=tr(t"build-search-loading = Loading search results…"),
                 failed=tr(t"build-search-load-failed = Could not load search results."),
-                retry=tr(t"bot-submission-search-view-retry = Retry"),
             ),
         )
         self._browser.session.replace(self._source.initial_loaded())
