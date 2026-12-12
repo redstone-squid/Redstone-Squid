@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from typing import Protocol
 from uuid import UUID
 
+from squid.core.search.domain.scope import SearchScope
 from squid.core.unit_of_work import ReadUnitOfWork, UnitOfWorkFactory
 from squid.core.versions.domain import Edition
 
@@ -52,7 +53,9 @@ class SuggestionRepository(Protocol):
     async def version_ids(self) -> Sequence[tuple[int, str]]: ...
     async def accounts(self, query: str, *, limit: int) -> Sequence[tuple[UUID, str]]: ...
     async def creator_profiles(self, query: str, *, limit: int) -> Sequence[tuple[str, str]]: ...
-    async def filter_values(self, field_name: str, prefix: str, *, limit: int) -> Sequence[str]: ...
+    async def filter_values(
+        self, field_name: str, prefix: str, *, scope: SearchScope = SearchScope.ALL, limit: int
+    ) -> Sequence[str]: ...
     async def record_titles(self, query: str, *, limit: int) -> Sequence[tuple[str, str]]: ...
     async def creators(self, query: str, *, limit: int) -> Sequence[str]: ...
 
@@ -91,9 +94,11 @@ class SuggestionQueryService:
         async with self._uow_factory() as uow:
             return await uow.suggestions.creator_profiles(query, limit=limit)
 
-    async def filter_values(self, field_name: str, prefix: str, *, limit: int) -> Sequence[str]:
+    async def filter_values(
+        self, field_name: str, prefix: str, *, scope: SearchScope = SearchScope.ALL, limit: int
+    ) -> Sequence[str]:
         async with self._uow_factory() as uow:
-            return await uow.suggestions.filter_values(field_name, prefix, limit=limit)
+            return await uow.suggestions.filter_values(field_name, prefix, scope=scope, limit=limit)
 
     async def record_titles(self, query: str, *, limit: int) -> Sequence[tuple[str, str]]:
         async with self._uow_factory() as uow:

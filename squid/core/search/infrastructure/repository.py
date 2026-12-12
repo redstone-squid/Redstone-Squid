@@ -203,15 +203,11 @@ class PostgresSearchBackend(SearchBackend):
 
         Retired records only match a query that mentions `record_state`.
         """
-        predicate = self._scope_predicate(request.scope) & compile_query(query, expansion or TermExpansion())
-        if request.scope in {SearchScope.RECORDS, SearchScope.ALL} and not mentions_field(query, "record_state"):
-            predicate &= or_(SearchDocument.resource_kind != "record", SearchDocument.status == "current")
-        visible_statuses = request.visible_statuses
-        if visible_statuses is None and request.scope in {SearchScope.BUILDS, SearchScope.ALL}:
-            visible_statuses = _PUBLIC_BUILD_STATUSES
-        if visible_statuses is not None and request.scope in {SearchScope.BUILDS, SearchScope.ALL}:
-            predicate &= _visible_builds(visible_statuses)
-        return predicate
+        return visible_documents(
+            request.scope,
+            statuses=request.visible_statuses,
+            include_retired=mentions_field(query, "record_state"),
+        ) & compile_query(query, expansion or TermExpansion())
 
     @override
     async def suggest(self, query: SearchQuery, *, limit: int) -> tuple[str, ...]:
@@ -368,15 +364,24 @@ class PostgresSearchBackend(SearchBackend):
             RankedCandidate(document_id, -float(distance)) for document_id, distance in await session.execute(statement)
         )
 
-    @staticmethod
-    def _scope_predicate(scope: SearchScope) -> ColumnElement[bool]:
-        if scope is SearchScope.RECORDS:
-            return SearchDocument.resource_kind == "record"
-        if scope is SearchScope.BUILDS:
-            return SearchDocument.resource_kind == "build"
-        if scope is SearchScope.METADATA:
-            return SearchDocument.resource_kind.not_in(("record", "build"))
-        return true()
+
+def visible_documents(
+    scope: SearchScope, *, statuses: frozenset[str] | None = None, include_retired: bool = False
+) -> ColumnElement[bool]:
+    """Restrict results and indexed completions to the same catalogue."""
+    kind = SearchDocument.resource_kind
+    if scope is SearchScope.METADATA:
+        return kind.not_in(("record", "build"))
+    predicate: ColumnElement[bool] = true()
+    if scope is SearchScope.RECORDS:
+        predicate = kind == "record"
+    elif scope is SearchScope.BUILDS:
+        predicate = kind == "build"
+    if scope is not SearchScope.RECORDS:
+        predicate &= _visible_builds(_PUBLIC_BUILD_STATUSES if statuses is None else statuses)
+    if scope is not SearchScope.BUILDS and not include_retired:
+        predicate &= or_(kind != "record", SearchDocument.status == "current")
+    return predicate
 
 
 def _visible_builds(statuses: frozenset[str]) -> ColumnElement[bool]:

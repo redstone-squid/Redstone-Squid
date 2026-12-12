@@ -41,7 +41,9 @@ from squid.core.tags.domain import TagSemanticKind
 class FilterValueReader(TagReader, Protocol):
     """Read indexed values and creator profiles for search completions."""
 
-    async def filter_values(self, field_name: str, prefix: str, *, limit: int) -> Sequence[str]: ...
+    async def filter_values(
+        self, field_name: str, prefix: str, *, scope: SearchScope = SearchScope.ALL, limit: int
+    ) -> Sequence[str]: ...
 
     async def creator_profiles(self, query: str, *, limit: int) -> Sequence[tuple[str, str]]: ...
 
@@ -105,7 +107,7 @@ class SearchQueryProvider:
             prefix = context.prefix.strip().casefold()
             values = sorted(value for value in choices if value.casefold().startswith(prefix))[:limit]
         else:
-            values = await self._filters.filter_values(context.field.name, context.prefix, limit=limit)
+            values = await self._filters.filter_values(context.field.storage, context.prefix, scope=scope, limit=limit)
         # Preserve prefix matching and ordering when quoting the values.
         names = tuple(
             Suggestion(

@@ -7,6 +7,7 @@ import pytest
 from squid.core.actors import ActingContext, AnonymousActor, current_acting_context
 from squid.core.cache import TtlCache
 from squid.core.search.application.fields import DEFAULT_FIELD_REGISTRY, FieldDefinition, FieldRegistry, FieldType
+from squid.core.search.domain.scope import SearchScope
 from squid.core.suggestions.application.queries import TagEntry
 from squid.core.suggestions.domain import SuggestionRequest
 from squid.core.suggestions.infrastructure.providers.search_fields import SearchFieldProvider, SearchSortProvider
@@ -47,7 +48,9 @@ class FakeFilterValues:
         profiles = [("9d10eb8e-3bd0-44d6-a207-a6a4dc564e58", "Bob")]
         return [profile for profile in profiles if profile[1].casefold().startswith(query.casefold())][:limit]
 
-    async def filter_values(self, field_name: str, prefix: str, *, limit: int) -> Sequence[str]:
+    async def filter_values(
+        self, field_name: str, prefix: str, *, scope: SearchScope = SearchScope.ALL, limit: int
+    ) -> Sequence[str]:
         self.calls.append((field_name, prefix, limit))
         return [value for value in self.values.get(field_name, []) if value.casefold().startswith(prefix.casefold())]
 
@@ -224,3 +227,11 @@ async def test_field_and_sort_suggestions_read_as_words() -> None:
     assert (opening.suggestion.label, opening.suggestion.description) == ("Opening time", "opening_time")
     assert "Opening time" in opening.match_terms()
     assert {item.suggestion.value: item.suggestion.label for item in sorts}["-created_at"] == "Submitted, newest first"
+
+
+async def test_dynamic_field_alias_completes_from_the_indexed_tag_key() -> None:
+    field = FieldDefinition("material", FieldType.TEXT, aliases=("block",), storage_name="tag:42")
+    filters = FakeFilterValues({"tag:42": ["Obsidian"]})
+    instance = SearchQueryProvider(StaticFields(FieldRegistry((field,))), filters, cache=TtlCache())
+    result = await instance.suggest(SuggestionRequest(source="search_query", query="block:obs"))
+    assert [(item.kind, item.value) for item in result.items] == [("material", "Obsidian")]

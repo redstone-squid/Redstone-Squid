@@ -19,6 +19,8 @@ from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import Build, BuildCredit
 from squid.core.catalogue.domain.titles import FormattedTitle
 from squid.core.records.infrastructure.reads import RecordDefinition, TimelineTitle
+from squid.core.search.domain.scope import SearchScope
+from squid.core.search.infrastructure.repository import visible_documents
 from squid.core.search.models import SearchDocument, SearchValue
 from squid.core.suggestions.application.queries import DocumentEntry, TagEntry
 from squid.core.tags.domain import TagValueType
@@ -248,19 +250,26 @@ class PostgresSuggestionRepository:
         )
         return [(str(row.public_account_id), row.name) for row in await self._active_session().execute(statement)]
 
-    async def filter_values(self, field_name: str, prefix: str, *, limit: int) -> Sequence[str]:
+    async def filter_values(
+        self, field_name: str, prefix: str, *, scope: SearchScope = SearchScope.ALL, limit: int
+    ) -> Sequence[str]:
         """Return distinct indexed text values for a field, ordered by the database.
 
         Prefix matching uses `lower(text_value)` to match the expression in the
         functional index. The query is stripped and casefolded before matching.
         """
-        statement = select(SearchValue.text_value).where(
-            SearchValue.field_name == field_name,
-            SearchValue.text_value.is_not(None),
+        statement = (
+            select(SearchValue.text_value)
+            .join(SearchDocument)
+            .where(
+                visible_documents(scope),
+                SearchValue.field_name == field_name,
+                SearchValue.text_value.is_not(None),
+            )
         )
         normalized = prefix.strip().casefold()
         if normalized:
-            statement = statement.where(func.lower(SearchValue.text_value).startswith(normalized))
+            statement = statement.where(func.lower(SearchValue.text_value).startswith(normalized, autoescape=True))
         statement = statement.distinct().order_by(SearchValue.text_value).limit(limit)
         session = self._active_session()
         return [value for value in (await session.scalars(statement)).all() if value is not None]

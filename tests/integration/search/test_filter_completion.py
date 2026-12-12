@@ -17,7 +17,7 @@ from squid.core.actors import ActingContext, AnonymousActor, current_acting_cont
 from squid.core.cache import TtlCache
 from squid.core.persistence.base import Base
 from squid.core.search.application.fields import DEFAULT_FIELD_REGISTRY, FieldRegistry
-from squid.core.search.domain import FieldValue
+from squid.core.search.domain import FieldValue, SearchScope
 from squid.core.search.infrastructure.documents import SearchProjection
 from squid.core.search.infrastructure.projection import SearchProjectionRepository
 from squid.core.suggestions.application.queries import SuggestionQueryService
@@ -59,7 +59,13 @@ async def seed(session_factory: async_sessionmaker[AsyncSession]) -> None:
         store = SearchProjectionRepository(session)
         for index, name in enumerate(RESTRICTIONS):
             await store.replace(
-                SearchProjection("build", str(index + 1), f"{name} door", values=(FieldValue("restriction", name),))
+                SearchProjection(
+                    "build",
+                    str(index + 1),
+                    f"{name} door",
+                    status="approved",
+                    values=(FieldValue("restriction", name),),
+                )
             )
         # The first two documents share a creator, so DISTINCT has observable work to do.
         for index in range(7):
@@ -68,6 +74,7 @@ async def seed(session_factory: async_sessionmaker[AsyncSession]) -> None:
                     "build",
                     f"filler-{index}",
                     f"filler {index}",
+                    status="approved",
                     values=(FieldValue("creator", f"Builder {max(0, index - 1)}"),),
                 )
             )
@@ -102,6 +109,32 @@ async def test_filter_values_are_distinct_and_bounded(
     repository = SuggestionQueryService(uow_factory=partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER))
     values = await repository.filter_values("creator", "builder", limit=5)
     assert values == [f"Builder {index}" for index in range(5)]
+
+
+@pytest.mark.usefixtures("search_tables")
+async def test_completions_use_public_documents_in_the_requested_catalogue(
+    async_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    async with async_session_factory() as session, session.begin():
+        store = SearchProjectionRepository(session)
+        for kind, status, value in (
+            ("build", "approved", "A_door"),
+            ("build", "pending", "A_pending"),
+            ("record", "current", "A_record"),
+            ("record", "retired", "A_retired"),
+            ("record", "current", "Another"),
+        ):
+            await store.replace(
+                SearchProjection(kind, value, value, status=status, values=(FieldValue("restriction", value),))
+            )
+    repository = SuggestionQueryService(uow_factory=partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER))
+    assert await repository.filter_values("restriction", "a_", limit=10) == ["A_door", "A_record"]
+    provider = SearchQueryProvider(StaticFields(), repository, cache=TtlCache())
+    for scope, expected in ((SearchScope.BUILDS, "A_door"), (SearchScope.RECORDS, "A_record")):
+        result = await provider.suggest(
+            SuggestionRequest(source="search_query", query="restriction:a_", context={"scope": scope})
+        )
+        assert [item.value for item in result.items] == [expected]
 
 
 @pytest.mark.usefixtures("search_tables")
