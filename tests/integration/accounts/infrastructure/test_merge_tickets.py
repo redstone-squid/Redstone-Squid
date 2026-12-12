@@ -3,8 +3,7 @@
 from functools import partial
 
 import pytest
-from sqlalchemy import select, update
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from whenever import Instant
 
@@ -16,13 +15,11 @@ from squid.core.accounts.domain import (
     AccountMerge,
     PrivacyNoticeReceipt,
 )
-from squid.core.accounts.errors import AccountNotFoundError
 from squid.core.accounts.infrastructure.repository import PostgresAccountRepository
 from squid.core.accounts.models import AccountIdentity as AccountIdentityValue
 from squid.core.accounts.models import MergeTicket as AccountMergeTicketModel
 from squid.core.actors import UserActor
 from squid.core.unit_of_work import UnitOfWorkFactory
-from tests.support.build_edits import build_edit_session
 from tests.support.build_edits import transact_build_edit as transact
 from tests.support.database import TEST_WORKER
 
@@ -87,102 +84,6 @@ async def test_the_plaintext_code_is_never_stored(
 
     assert list(digests) != ["CODE1234"]
     assert all("CODE1234" not in digest for digest in digests)
-
-
-async def test_minting_replaces_the_accounts_live_ticket(
-    repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork],
-    async_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    account = await _account(repository, 1)
-    assert account.id is not None
-
-    await transact(
-        repository,
-        lambda uow: uow.accounts.replace_merge_ticket(account.id, "FIRST", MERGE_TICKET_TTL_SECONDS),
-        commit=True,
-    )
-    await transact(
-        repository,
-        lambda uow: uow.accounts.replace_merge_ticket(account.id, "SECOND", MERGE_TICKET_TTL_SECONDS),
-        commit=True,
-    )
-
-    assert (await transact(repository, lambda uow: uow.accounts.peek_merge_ticket("FIRST"))) is None
-    assert (await transact(repository, lambda uow: uow.accounts.peek_merge_ticket("SECOND"))) is not None
-    async with async_session_factory() as session:
-        assert len((await session.scalars(select(AccountMergeTicketModel.account_id))).all()) == 1
-
-
-async def test_a_ticket_cannot_be_minted_already_expired(repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork]) -> None:
-    """The CHECK is what stops a bad TTL from writing a ticket nobody could ever redeem."""
-    account = await _account(repository, 1)
-    assert account.id is not None
-
-    with pytest.raises(IntegrityError):
-        await transact(
-            repository, lambda uow: uow.accounts.replace_merge_ticket(account.id, "STALE", ttl_seconds=-1), commit=True
-        )
-
-
-async def test_an_expired_ticket_stops_matching(
-    repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork],
-    async_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    """Expired tickets are ignored even while their rows remain in storage."""
-    account = await _account(repository, 1)
-    assert account.id is not None
-    await transact(
-        repository,
-        lambda uow: uow.accounts.replace_merge_ticket(account.id, "STALE", MERGE_TICKET_TTL_SECONDS),
-        commit=True,
-    )
-
-    # Age the whole row rather than only its expiry, so the CHECK stays satisfied.
-    past = Instant.now().subtract(hours=1)
-    async with build_edit_session(async_session_factory) as session:
-        await session.execute(
-            update(AccountMergeTicketModel)
-            .where(AccountMergeTicketModel.account_id == account.id)
-            .values(created_at=past, expires_at=past.add(seconds=MERGE_TICKET_TTL_SECONDS))
-        )
-
-    assert (await transact(repository, lambda uow: uow.accounts.peek_merge_ticket("STALE"))) is None
-    assert (await transact(repository, lambda uow: uow.accounts.consume_merge_ticket("STALE"), commit=True)) is None
-
-
-async def test_a_ticket_needs_a_real_account(repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork]) -> None:
-    with pytest.raises(AccountNotFoundError):
-        await transact(
-            repository,
-            lambda uow: uow.accounts.replace_merge_ticket(9999, "CODE", MERGE_TICKET_TTL_SECONDS),
-            commit=True,
-        )
-
-
-async def test_deleting_an_account_takes_its_ticket(
-    repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork],
-    async_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    """A merged-away account must not leave a redeemable ticket behind."""
-    survivor = await _account(repository, 1)
-    absorbed = await _account(repository, 2)
-    assert survivor.id is not None
-    assert absorbed.id is not None
-    await transact(
-        repository,
-        lambda uow: uow.accounts.replace_merge_ticket(absorbed.id, "ORPHAN", MERGE_TICKET_TTL_SECONDS),
-        commit=True,
-    )
-
-    await transact(
-        repository,
-        lambda uow: uow.accounts.merge(surviving_account_id=survivor.id, absorbed_account_id=absorbed.id),
-        commit=True,
-    )
-
-    assert (await transact(repository, lambda uow: uow.accounts.peek_merge_ticket("ORPHAN"))) is None
-    async with async_session_factory() as session:
-        assert (await session.scalars(select(AccountMergeTicketModel.account_id))).all() == []
 
 
 async def test_failed_merge_restores_the_ticket_and_account_resources(

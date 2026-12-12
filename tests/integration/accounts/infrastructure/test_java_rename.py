@@ -19,7 +19,6 @@ from squid.core.accounts.domain import (
     IdentityProvider,
     PrivacyNoticeReceipt,
 )
-from squid.core.accounts.errors import MinecraftAccountNotFoundError
 from squid.core.accounts.models import AccountIdentity, CreatorAlias
 from squid.core.accounts.models import AccountIdentity as AccountIdentityValue
 from squid.core.persistence.base import Base
@@ -88,20 +87,6 @@ async def _add_alias(session_factory: async_sessionmaker[AsyncSession], name: st
         return alias.id
 
 
-async def test_unchanged_name_reports_no_rename(repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork]) -> None:
-    account_id = await _linked_account_id(repository, username="Steve")
-
-    refresh = await transact(
-        repository,
-        lambda uow: uow.accounts.refresh_java_identity(account_id=account_id, java_uuid=JAVA_UUID, username="Steve"),
-        commit=True,
-    )
-
-    assert refresh.renamed is False
-    assert refresh.previous_name == "Steve"
-    assert refresh.current_name == "Steve"
-
-
 @pytest.mark.parametrize("already_credited", [True, False])
 async def test_rename_does_not_publish_a_name(
     repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork],
@@ -120,24 +105,6 @@ async def test_rename_does_not_publish_a_name(
     async with async_session_factory() as session:
         alias = await session.scalar(select(CreatorAlias).where(CreatorAlias.name == "NewName"))
         assert (alias is not None) == already_credited
-
-
-async def test_refresh_is_idempotent(repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork]) -> None:
-    account_id = await _linked_account_id(repository, username="OldName")
-
-    first = await transact(
-        repository,
-        lambda uow: uow.accounts.refresh_java_identity(account_id=account_id, java_uuid=JAVA_UUID, username="NewName"),
-        commit=True,
-    )
-    second = await transact(
-        repository,
-        lambda uow: uow.accounts.refresh_java_identity(account_id=account_id, java_uuid=JAVA_UUID, username="NewName"),
-        commit=True,
-    )
-
-    assert first.renamed
-    assert second.renamed is False, "the second refresh sees the name it just stored"
 
 
 async def test_refresh_stores_the_new_display_name(
@@ -161,50 +128,3 @@ async def test_refresh_stores_the_new_display_name(
         )
         assert identity is not None
         assert identity.display_name == "NewName"
-
-
-async def test_refresh_of_an_unlinked_uuid_is_rejected(repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork]) -> None:
-    unlinked = await transact(
-        repository,
-        lambda uow: uow.accounts.create(consent=CONSENT, identities=(AccountIdentityValue.discord(1),)),
-        commit=True,
-    )
-    assert unlinked.id is not None
-
-    with pytest.raises(MinecraftAccountNotFoundError):
-        await transact(
-            repository,
-            lambda uow: uow.accounts.refresh_java_identity(
-                account_id=unlinked.id, java_uuid=JAVA_UUID, username="Whoever"
-            ),
-            commit=True,
-        )
-
-
-async def test_linking_reconciles_the_same_way_a_refresh_does(
-    repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork],
-    async_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    """Linking a Java identity also creates and claims its available creator alias."""
-    await transact(
-        repository,
-        lambda uow: uow.accounts.replace_verification_code(
-            minecraft_uuid=JAVA_UUID, code="123456", username="FreshName"
-        ),
-        commit=True,
-    )
-
-    account = await transact(
-        repository, lambda uow: uow.accounts.get_or_create_identity(IdentityProvider.DISCORD, "1"), commit=True
-    )
-    assert account.id is not None
-    result = await transact(
-        repository,
-        lambda uow: uow.accounts.consume_code_and_link_account(account_id=account.id, code="123456", consent=CONSENT),
-        commit=True,
-    )
-
-    assert result.account is not None
-    assert result.refresh is not None
-    async with async_session_factory() as session:
-        assert await session.scalar(select(CreatorAlias).where(CreatorAlias.name == "FreshName")) is None

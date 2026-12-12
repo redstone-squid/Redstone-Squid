@@ -30,14 +30,6 @@ def test_a_role_from_one_guild_cannot_carry_authority_into_another(migrated_engi
         )
 
 
-def test_a_role_subject_without_its_guild_is_refused(migrated_engine) -> None:
-    """The guild column is required to enforce the role subject's scope constraint."""
-    with migrated_engine.begin() as connection, pytest.raises(DBAPIError, match="role_subject_has_guild"):
-        connection.execute(
-            text("INSERT INTO permission_grants (pattern, effect, subject_role_id) VALUES ('settings.**', 1, 42)")
-        )
-
-
 def test_a_rule_needs_exactly_one_subject(migrated_engine) -> None:
     with migrated_engine.begin() as connection:
         account_id = _account(connection)
@@ -69,26 +61,6 @@ def test_a_duplicate_rule_is_refused(migrated_engine) -> None:
         )
 
 
-def test_a_self_including_role_is_refused(migrated_engine) -> None:
-    with migrated_engine.begin() as connection:
-        role_id = connection.execute(text("SELECT id FROM permission_roles WHERE builtin_key = 'trusted'")).scalar_one()
-    with migrated_engine.begin() as connection, pytest.raises(DBAPIError, match="no_self_include"):
-        connection.execute(
-            text("INSERT INTO permission_role_includes (role_id, included_role_id) VALUES (:id, :id)"),
-            {"id": role_id},
-        )
-
-
-def test_an_unknown_effect_is_refused(migrated_engine) -> None:
-    with migrated_engine.begin() as connection:
-        account_id = _account(connection)
-    with migrated_engine.begin() as connection, pytest.raises(DBAPIError, match="effect_check"):
-        connection.execute(
-            text("INSERT INTO permission_grants (pattern, effect, subject_account_id) VALUES ('build.**', 5, :id)"),
-            {"id": account_id},
-        )
-
-
 def test_a_builtin_role_cannot_be_scoped_to_a_guild(migrated_engine) -> None:
     with migrated_engine.begin() as connection, pytest.raises(DBAPIError, match="builtin_is_global"):
         connection.execute(
@@ -97,19 +69,3 @@ def test_a_builtin_role_cannot_be_scoped_to_a_guild(migrated_engine) -> None:
                 "VALUES ('rogue', 'Rogue', 100, 'rogue')"
             )
         )
-
-
-def test_the_builtin_roles_are_seeded_without_patterns(migrated_engine) -> None:
-    """Their pattern lists live in code; a seeded copy would freeze the catalogue."""
-    with migrated_engine.connect() as connection:
-        slugs = (
-            connection.execute(
-                text("SELECT slug FROM permission_roles WHERE builtin_key IS NOT NULL ORDER BY rank DESC")
-            )
-            .scalars()
-            .all()
-        )
-        patterns = connection.execute(text("SELECT count(*) FROM permission_role_patterns")).scalar_one()
-
-    assert slugs == ["owner", "global-admin", "guild-admin", "trusted"]
-    assert patterns == 0

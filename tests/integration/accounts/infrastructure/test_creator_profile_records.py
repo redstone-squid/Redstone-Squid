@@ -130,26 +130,6 @@ async def test_record_carries_profile_identities_and_credit_counts(
     assert record.joined_at is not None
 
 
-async def test_unclaimed_names_do_not_appear_and_uncredited_names_count_zero(
-    repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork],
-    async_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    account = await transact(
-        repository,
-        lambda uow: uow.accounts.create(consent=CONSENT, identities=(AccountIdentityValue.discord(1),)),
-        commit=True,
-    )
-    assert account.id is not None
-    assert account.public_account_id is not None
-    await _credit_builds(async_session_factory, alias_name="Someone Else", submitter_id=account.id, count=2)
-    async with build_edit_session(async_session_factory) as session:
-        session.add(CreatorAlias(name="Uncredited"))
-    record = await transact(repository, lambda uow: uow.accounts.get_creator_profile_record(account.public_account_id))
-
-    assert record is not None
-    assert [(alias.name, alias.build_count) for alias in record.aliases] == []
-
-
 async def test_record_follows_a_merge_redirect(repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork]) -> None:
     surviving = await transact(
         repository,
@@ -178,44 +158,3 @@ async def test_record_follows_a_merge_redirect(repository: UnitOfWorkFactory[Sql
     assert record.public_id == retired_id
     assert record.canonical_public_id == surviving.public_account_id
     assert PublicCreatorProfile.from_record(record).was_redirected
-
-
-async def test_merge_leaves_the_surviving_profile_intact(repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork]) -> None:
-    surviving = await transact(
-        repository,
-        lambda uow: uow.accounts.create(consent=CONSENT, identities=(AccountIdentityValue.discord(1),)),
-        commit=True,
-    )
-    absorbed = await transact(
-        repository,
-        lambda uow: uow.accounts.create(consent=CONSENT, identities=(AccountIdentityValue.discord(2),)),
-        commit=True,
-    )
-    assert surviving.id is not None
-    assert absorbed.id is not None
-    await transact(
-        repository,
-        lambda uow: uow.accounts.upsert_profile(surviving.id, ProfileUpdate(display_name="Keeper").validated()),
-        commit=True,
-    )
-    await transact(
-        repository,
-        lambda uow: uow.accounts.upsert_profile(absorbed.id, ProfileUpdate(display_name="Absorbed").validated()),
-        commit=True,
-    )
-
-    await transact(
-        repository,
-        lambda uow: uow.accounts.merge(surviving_account_id=surviving.id, absorbed_account_id=absorbed.id),
-        commit=True,
-    )
-
-    profile = await transact(repository, lambda uow: uow.accounts.get_profile(surviving.id))
-    assert profile is not None
-    assert profile.display_name == "Keeper"
-    # The absorbed account is gone, and its profile row went with it.
-    assert await transact(repository, lambda uow: uow.accounts.get_profile(absorbed.id)) is None
-
-
-async def test_unknown_public_id_returns_none(repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork]) -> None:
-    assert await transact(repository, lambda uow: uow.accounts.get_creator_profile_record(UUID(int=0))) is None

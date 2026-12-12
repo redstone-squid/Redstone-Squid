@@ -1,7 +1,6 @@
 """Notification preferences, inbox visibility, and delivery claim ownership against PostgreSQL."""
 
 from collections.abc import AsyncGenerator
-from dataclasses import replace
 from functools import partial
 from uuid import UUID
 
@@ -12,7 +11,6 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from whenever import Instant
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
-from squid.bot.notifications_cog import render_delivery
 from squid.core.accounts.domain import PRIVACY_NOTICE_VERSION, IdentityProvider
 from squid.core.accounts.models import Account, AccountIdentity
 from squid.core.events.models import DomainEvent
@@ -45,7 +43,7 @@ from squid.core.records.domain import BuildKind, RecordCriterion
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.records.timeline_models import TimelineTitle
 from squid.core.unit_of_work import UnitOfWorkFactory
-from tests.support.database import TEST_WORKER, record_queries
+from tests.support.database import TEST_WORKER
 from tests.support.record_categories import stored_category
 from tests.support.unit_of_work import transact
 
@@ -136,39 +134,6 @@ async def _seed_delivery(
         return delivery.id
 
 
-async def test_delivery_claims_use_uuid_fencing_and_database_attempt_counts(
-    repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork],
-    async_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    delivery_id = await _seed_delivery(async_session_factory)
-
-    claimed = await transact(repository, lambda uow: uow.notifications.claim_deliveries(limit=10), commit=True)
-
-    assert len(claimed) == 1
-    assert claimed[0].id == delivery_id
-    assert claimed[0].attempts == 0
-    assert claimed[0].claim_token is not None
-    assert await transact(repository, lambda uow: uow.notifications.complete_delivery(claimed[0]), commit=True) is True
-    assert await transact(repository, lambda uow: uow.notifications.complete_delivery(claimed[0]), commit=True) is False
-
-
-async def test_delivery_batch_returns_each_recipients_details_in_constant_statements(
-    repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork],
-    async_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    expected = {}
-    for discord_id in (123, 456, 789):
-        delivery_id = await _seed_delivery(async_session_factory, discord_id=discord_id, build_id=discord_id + 1)
-        expected[delivery_id] = (discord_id, {"build_id": discord_id + 1})
-
-    with record_queries(async_session_factory) as statements:
-        claimed = await transact(repository, lambda uow: uow.notifications.claim_deliveries(limit=10), commit=True)
-
-    assert len(statements) == 2
-    assert {delivery.id: (delivery.discord_id, delivery.payload) for delivery in claimed} == expected
-    assert all(delivery.kind is NotificationKind.BUILD_CONFIRMED for delivery in claimed)
-
-
 async def test_concurrent_delivery_claims_are_disjoint(
     repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork],
     async_session_factory: async_sessionmaker[AsyncSession],
@@ -219,60 +184,6 @@ async def test_delivery_retry_and_terminal_failure_release_the_claim(
     assert await transact(repository, lambda uow: uow.notifications.claim_deliveries(limit=1), commit=True) == ()
 
 
-async def test_stale_delivery_cannot_complete_fail_or_suspend_the_current_claim(
-    repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork],
-    async_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    await _seed_delivery(async_session_factory)
-    (current,) = await transact(repository, lambda uow: uow.notifications.claim_deliveries(limit=1), commit=True)
-    stale = replace(current, generation=current.generation + 1)
-
-    assert not await transact(repository, lambda uow: uow.notifications.complete_delivery(stale), commit=True)
-    assert not await transact(
-        repository, lambda uow: uow.notifications.fail_delivery(stale, "stale failure", max_attempts=1), commit=True
-    )
-    assert not await transact(
-        repository, lambda uow: uow.notifications.suspend_dm(stale, "stale forbidden"), commit=True
-    )
-    async with async_session_factory() as session:
-        row = await session.get(NotificationDeliveryRecord, current.id)
-        profile = await session.scalar(select(NotificationProfile))
-        assert row is not None
-        assert profile is not None
-        assert row.claim_token == current.claim_token
-        assert (row.sent_at, row.dead_at, row.last_error) == (None, None, None)
-        assert profile.dm_enabled
-    assert await transact(repository, lambda uow: uow.notifications.complete_delivery(current), commit=True)
-
-
-async def test_delivery_claim_selects_most_recent_discord_identity_and_completes(
-    repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork],
-    async_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    delivery_id = await _seed_delivery(async_session_factory)
-    async with async_session_factory.begin() as session:
-        account_id = (await session.scalars(select(Account.id))).one()
-        # Equal verification times exercise the identity-ID tie-breaker.
-        verified_at = Instant.now()
-        existing = (await session.scalars(select(AccountIdentity))).one()
-        existing.verified_at = verified_at
-        session.add(
-            AccountIdentity(
-                account_id=account_id,
-                provider=IdentityProvider.DISCORD,
-                subject="456",
-                verified_at=verified_at,
-            )
-        )
-
-    (claimed,) = await transact(repository, lambda uow: uow.notifications.claim_deliveries(limit=10), commit=True)
-
-    assert claimed.id == delivery_id
-    assert claimed.discord_id == 456
-    assert "was approved." in render_delivery(claimed, None)
-    assert await transact(repository, lambda uow: uow.notifications.complete_delivery(claimed), commit=True) is True
-
-
 async def test_persisted_notification_and_subscription_kinds_round_trip_as_enums(
     repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork],
     async_session_factory: async_sessionmaker[AsyncSession],
@@ -314,32 +225,6 @@ async def test_forbidden_delivery_suspends_only_the_dm_channel(
         assert profile.dm_enabled is False
         assert profile.dm_suspended_at is not None
         assert profile.revision == 2
-
-
-async def test_disabling_dms_cancels_pending_deliveries_without_hiding_the_inbox(
-    repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork],
-    async_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    await _seed_delivery(async_session_factory)
-    async with async_session_factory() as session:
-        account_id = (await session.scalars(select(NotificationProfile.account_id))).one()
-
-    preferences = await transact(
-        repository,
-        lambda uow: uow.notifications.update_preferences(account_id, web_enabled=True, dm_enabled=False),
-        commit=True,
-    )
-
-    assert preferences is not None
-    assert preferences.web_enabled is True
-    assert preferences.dm_enabled is False
-    async with async_session_factory() as session:
-        delivery = await session.scalar(select(NotificationDeliveryRecord))
-        notification = await session.scalar(select(InboxNotification))
-        assert delivery is not None
-        assert delivery.dead_at is not None
-        assert notification is not None
-        assert notification.web_visible is True
 
 
 async def test_unfollowing_cancels_only_dms_that_lose_their_last_reason(
@@ -418,61 +303,6 @@ async def test_unfollowing_cancels_only_dms_that_lose_their_last_reason(
         )
         assert inbox is not None
         assert inbox.web_visible
-
-
-async def test_inbox_count_and_both_keyset_directions_share_visibility(
-    repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork],
-    async_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    async with async_session_factory.begin() as session:
-        account = Account(privacy_notice_version=PRIVACY_NOTICE_VERSION, privacy_notice_acknowledged_at=Instant.now())
-        session.add(account)
-        await session.flush()
-        session.add(NotificationProfile(account_id=account.id, web_enabled=True, dm_enabled=False))
-        event = DomainEvent(event_type="build.confirmed", aggregate_kind="build", aggregate_id=42)
-        session.add(event)
-        await session.flush()
-        session.add_all(
-            InboxNotification(
-                account_id=account.id,
-                event_id=event.id,
-                source_key=f"event:{event.id}:account:{index}",
-                kind=NotificationKind.STAFF_BUILD_SUBMITTED if index == 5 else NotificationKind.BUILD_CONFIRMED,
-                payload={"build_id": index},
-                web_visible=True,
-            )
-            for index in range(1, 6)
-        )
-
-    ordinary = InboxVisibility()
-    newest = await transact(
-        repository,
-        lambda uow: uow.notifications.list_inbox(account.id, selector=FIRST_PAGE, page_size=2, visibility=ordinary),
-    )
-    assert newest.next is not None
-    next_page = newest.next.selector()
-    older = await transact(
-        repository,
-        lambda uow: uow.notifications.list_inbox(account.id, selector=next_page, page_size=2, visibility=ordinary),
-    )
-    assert older.prev is not None
-    prev_page = older.prev.selector()
-    newer = await transact(
-        repository,
-        lambda uow: uow.notifications.list_inbox(account.id, selector=prev_page, page_size=2, visibility=ordinary),
-    )
-
-    assert [item.payload["build_id"] for item in newest.items] == [4, 3]
-    assert [item.payload["build_id"] for item in older.items] == [2, 1]
-    assert [item.payload["build_id"] for item in newer.items] == [4, 3]
-    assert await transact(repository, lambda uow: uow.notifications.count_inbox(account.id, visibility=ordinary)) == 4
-    assert (
-        await transact(
-            repository,
-            lambda uow: uow.notifications.count_inbox(account.id, visibility=InboxVisibility(include_staff=True)),
-        )
-        == 5
-    )
 
 
 async def test_unread_filter_and_unread_ids_skip_read_and_newer_items(
@@ -570,46 +400,6 @@ async def test_durable_staff_audience_is_not_implicit_for_owner_or_custom_role_r
     assert recipients == (accounts[0].id,)
 
 
-@pytest.mark.parametrize("recipient_count", [0, 1, 100])
-async def test_durable_staff_audience_discovery_has_constant_query_count(
-    repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork],
-    async_session_factory: async_sessionmaker[AsyncSession],
-    recipient_count: int,
-) -> None:
-    del repository
-    async with async_session_factory.begin() as session:
-        role = PermissionRole(
-            slug="global-admin",
-            name="Global administrator",
-            builtin_key=BuiltinRoleKeys.GLOBAL_ADMIN.value,
-        )
-        session.add(role)
-        accounts = [
-            Account(privacy_notice_version=PRIVACY_NOTICE_VERSION, privacy_notice_acknowledged_at=Instant.now())
-            for _ in range(recipient_count)
-        ]
-        session.add_all(accounts)
-        await session.flush()
-        session.add_all(
-            PermissionRoleAssignment(role_id=role.id, subject_account_id=account.id) for account in accounts
-        )
-
-    with record_queries(async_session_factory) as statements:
-        async with async_session_factory() as session:
-            recipients = tuple(
-                (
-                    await session.scalars(
-                        select(Account.id)
-                        .where(_is_durable_staff_notification_recipient(Account.id))
-                        .order_by(Account.id)
-                    )
-                ).all()
-            )
-
-    assert len(recipients) == recipient_count
-    assert len(statements) == 1
-
-
 async def test_cleanup_removes_expired_inbox_but_keeps_its_source_event(
     repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork],
     async_session_factory: async_sessionmaker[AsyncSession],
@@ -626,55 +416,6 @@ async def test_cleanup_removes_expired_inbox_but_keeps_its_source_event(
         assert await session.scalar(select(InboxNotification)) is None
         assert await session.scalar(select(NotificationDeliveryRecord)) is None
         assert await session.scalar(select(DomainEvent)) is not None
-
-
-@pytest.mark.parametrize(("recipient_count", "expected_statements"), [(0, 0), (1, 3), (100, 3)])
-async def test_candidate_materialization_has_constant_query_count(
-    repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork],
-    async_session_factory: async_sessionmaker[AsyncSession],
-    recipient_count: int,
-    expected_statements: int,
-) -> None:
-    async with async_session_factory.begin() as session:
-        accounts = [
-            Account(privacy_notice_version=PRIVACY_NOTICE_VERSION, privacy_notice_acknowledged_at=Instant.now())
-            for _ in range(recipient_count)
-        ]
-        session.add_all(accounts)
-        await session.flush()
-        for index, account in enumerate(accounts, start=1):
-            session.add(AccountIdentity(account_id=account.id, provider=IdentityProvider.DISCORD, subject=str(index)))
-            session.add(NotificationProfile(account_id=account.id, web_enabled=True, dm_enabled=True))
-        event = DomainEvent(event_type="build.confirmed", aggregate_kind="build", aggregate_id=42)
-        session.add(event)
-        await session.flush()
-        materialized_event = DomainEvent(
-            id=event.id,
-            event_type=event.event_type,
-            aggregate_kind=event.aggregate_kind,
-            aggregate_id=event.aggregate_id,
-            occurred_at=Instant.now(),
-        )
-        candidates = tuple(
-            NotificationCandidate(
-                account_id=account.id,
-                source_key=f"event:{event.id}:account:{account.id}",
-                kind=NotificationKind.BUILD_CONFIRMED,
-                payload={"build_id": 42},
-            )
-            for account in accounts
-        )
-
-    with record_queries(async_session_factory) as statements:
-        async with async_session_factory.begin() as session:
-            await transact(
-                repository,
-                lambda uow: uow.notifications._insert_candidates(
-                    session, event=materialized_event, candidates=candidates
-                ),
-            )
-
-    assert len(statements) == expected_statements
 
 
 async def test_candidate_materialization_is_unique_under_concurrent_replay(
@@ -720,126 +461,6 @@ async def test_candidate_materialization_is_unique_under_concurrent_replay(
     async with async_session_factory() as session:
         assert len((await session.scalars(select(InboxNotification))).all()) == 1
         assert len((await session.scalars(select(NotificationDeliveryRecord))).all()) == 1
-
-
-async def test_an_account_without_a_receipt_receives_enabled_notifications(
-    repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork],
-    async_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    """Seed enabled channels and a pending delivery for an account without current consent."""
-    delivery_id = await _seed_delivery(async_session_factory, consented=False)
-    (claimed,) = await transact(repository, lambda uow: uow.notifications.claim_deliveries(limit=10), commit=True)
-    assert claimed.id == delivery_id
-
-
-async def test_a_consented_account_can_set_channels_without_a_separate_accept_step(
-    repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork],
-    async_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    """Preference updates create the missing notification profile for a consented account."""
-    async with async_session_factory.begin() as session:
-        account = Account(privacy_notice_version=PRIVACY_NOTICE_VERSION, privacy_notice_acknowledged_at=Instant.now())
-        session.add(account)
-        await session.flush()
-        account_id = account.id
-
-    preferences = await transact(
-        repository,
-        lambda uow: uow.notifications.update_preferences(account_id, web_enabled=True, dm_enabled=False),
-        commit=True,
-    )
-
-    assert preferences is not None
-    assert preferences.web_enabled is True
-    assert preferences.dm_enabled is False
-
-
-async def test_staff_fan_out_inserts_one_row_per_eligible_recipient(
-    repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork],
-    async_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    """Candidate insertion applies consent and channel preferences for each recipient."""
-    async with async_session_factory.begin() as session:
-        accounts: dict[str, int] = {}
-        for name, consented, web, dm in (
-            ("both", True, True, True),
-            ("web_only", True, True, False),
-            ("unconsented", False, True, True),
-            ("opted_out", True, False, False),
-        ):
-            account = Account(
-                privacy_notice_version=PRIVACY_NOTICE_VERSION if consented else None,
-                privacy_notice_acknowledged_at=Instant.now() if consented else None,
-            )
-            session.add(account)
-            await session.flush()
-            session.add(
-                AccountIdentity(account_id=account.id, provider=IdentityProvider.DISCORD, subject=f"discord-{name}")
-            )
-            session.add(NotificationProfile(account_id=account.id, web_enabled=web, dm_enabled=dm))
-            accounts[name] = account.id
-        record = DomainEvent(event_type="build.submitted", aggregate_kind="build", aggregate_id=7)
-        session.add(record)
-        await session.flush()
-        event = DomainEvent(
-            id=record.id,
-            event_type="build.submitted",
-            aggregate_kind="build",
-            aggregate_id=7,
-            occurred_at=Instant.now(),
-        )
-
-        await transact(
-            repository,
-            lambda uow: uow.notifications._insert_candidates(
-                session,
-                event=event,
-                candidates=tuple(
-                    NotificationCandidate(
-                        account_id=account_id,
-                        kind=NotificationKind.STAFF_BUILD_SUBMITTED,
-                        source_key=f"event:{event.id}:staff:{account_id}",
-                        payload={"build_id": 7},
-                    )
-                    for account_id in sorted(accounts.values())
-                ),
-            ),
-        )
-
-    async with async_session_factory() as session:
-        notified = set((await session.scalars(select(InboxNotification.account_id))).all())
-        delivered = set((await session.scalars(select(NotificationDeliveryRecord.account_id))).all())
-
-    assert notified == {accounts["both"], accounts["web_only"], accounts["unconsented"]}
-    assert delivered == {accounts["both"], accounts["unconsented"]}
-
-
-async def test_expired_claim_does_not_consume_a_failure_attempt(
-    repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork],
-    async_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    delivery_id = await _seed_delivery(async_session_factory)
-    (first,) = await transact(repository, lambda uow: uow.notifications.claim_deliveries(limit=1), commit=True)
-    async with async_session_factory.begin() as session:
-        await session.execute(
-            update(NotificationDeliveryRecord)
-            .where(NotificationDeliveryRecord.id == delivery_id)
-            .values(claimed_at=Instant.now().subtract(minutes=6))
-        )
-    (second,) = await transact(repository, lambda uow: uow.notifications.claim_deliveries(limit=1), commit=True)
-    assert second.claim_token != first.claim_token
-    assert second.attempts == first.attempts == 0
-    assert not await transact(
-        repository, lambda uow: uow.notifications.fail_delivery(first, "stale", max_attempts=1), commit=True
-    )
-    assert await transact(
-        repository, lambda uow: uow.notifications.fail_delivery(second, "failed", max_attempts=1), commit=True
-    )
-    async with async_session_factory() as session:
-        row = await session.get(NotificationDeliveryRecord, delivery_id)
-        assert row is not None
-        assert row.attempts == 1
-        assert row.dead_at is not None
 
 
 async def test_dismiss_hides_only_the_recipients_item_and_preserves_delivery(

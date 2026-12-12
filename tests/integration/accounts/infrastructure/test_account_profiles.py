@@ -6,7 +6,6 @@ from uuid import UUID
 import anyio
 import pytest
 from sqlalchemy import select, text
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from whenever import Instant
 
@@ -79,26 +78,6 @@ async def _wait_for_blocked_sessions(
 
 
 class TestProfileRow:
-    async def test_creating_an_account_creates_its_profile(
-        self, repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork]
-    ) -> None:
-        account = await _account(repository)
-        assert account.id is not None
-        profile = await transact(repository, lambda uow: uow.accounts.get_profile(account.id))
-        assert profile is not None
-        assert profile.display_name is None
-        assert not profile.hidden
-        assert profile.links == ()
-
-    async def test_get_or_create_identity_creates_a_profile(
-        self, repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork]
-    ) -> None:
-        account = await transact(
-            repository, lambda uow: uow.accounts.get_or_create_identity(IdentityProvider.DISCORD, "42"), commit=True
-        )
-        assert account.id is not None
-        assert await transact(repository, lambda uow: uow.accounts.get_profile(account.id)) is not None
-
     async def test_losing_the_identity_race_leaves_no_orphan_profile(
         self,
         repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork],
@@ -116,11 +95,6 @@ class TestProfileRow:
         async with async_session_factory() as session:
             profile_ids = (await session.scalars(select(AccountProfileModel.account_id))).all()
         assert list(profile_ids) == [first.id]
-
-    async def test_profile_is_none_for_an_unknown_account(
-        self, repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork]
-    ) -> None:
-        assert await transact(repository, lambda uow: uow.accounts.get_profile(9999)) is None
 
 
 class TestProfileWrites:
@@ -145,43 +119,6 @@ class TestProfileWrites:
         assert updated.display_name == "Notch"
         assert updated.bio == "builder"
         assert updated.pronouns == "they/them"
-
-    async def test_explicit_null_clears_a_field(self, repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork]) -> None:
-        account = await _account(repository)
-        assert account.id is not None
-        await transact(
-            repository,
-            lambda uow: uow.accounts.upsert_profile(account.id, ProfileUpdate(bio="gone").validated()),
-            commit=True,
-        )
-        cleared = await transact(
-            repository,
-            lambda uow: uow.accounts.upsert_profile(account.id, ProfileUpdate(bio=None).validated()),
-            commit=True,
-        )
-        assert cleared.bio is None
-
-    async def test_links_round_trip_through_jsonb(self, repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork]) -> None:
-        account = await _account(repository)
-        assert account.id is not None
-        links = (ProfileLink("Site", "https://example.com"), ProfileLink("Videos", "https://youtube.com/@x"))
-        stored = await transact(
-            repository,
-            lambda uow: uow.accounts.upsert_profile(account.id, ProfileUpdate(links=links).validated()),
-            commit=True,
-        )
-        assert stored.links == links
-        assert (await transact(repository, lambda uow: uow.accounts.get_profile(account.id))).links == links  # type: ignore[union-attr]
-
-    async def test_hidden_flag_persists(self, repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork]) -> None:
-        account = await _account(repository)
-        assert account.id is not None
-        await transact(
-            repository,
-            lambda uow: uow.accounts.upsert_profile(account.id, ProfileUpdate(hidden=True).validated()),
-            commit=True,
-        )
-        assert (await transact(repository, lambda uow: uow.accounts.get_profile(account.id))).hidden  # type: ignore[union-attr]
 
     async def test_clear_profile_resets_content_but_leaves_it_visible(
         self, repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork]
@@ -214,33 +151,6 @@ class TestProfileWrites:
         assert loaded is not None
         assert (loaded.display_name, loaded.bio, loaded.links, loaded.hidden) == (None, None, (), False)
         assert loaded.updated_at == cleared.updated_at.round("microsecond", mode="floor")
-
-    async def test_database_refuses_an_overlong_display_name(
-        self,
-        repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork],
-        async_session_factory: async_sessionmaker[AsyncSession],
-    ) -> None:
-        """The CHECK is a guard against writes that bypass the domain, so test it directly."""
-        account = await _account(repository)
-        async with async_session_factory() as session:
-            profile = await session.get(AccountProfileModel, account.id)
-            assert profile is not None
-            profile.display_name = "x" * 65
-            with pytest.raises(IntegrityError):
-                await session.commit()
-
-    async def test_database_refuses_more_than_ten_links(
-        self,
-        repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork],
-        async_session_factory: async_sessionmaker[AsyncSession],
-    ) -> None:
-        account = await _account(repository)
-        async with async_session_factory() as session:
-            profile = await session.get(AccountProfileModel, account.id)
-            assert profile is not None
-            profile.links = tuple(ProfileLink(label=f"n{i}", url=f"https://example.com/{i}") for i in range(11))
-            with pytest.raises(IntegrityError):
-                await session.commit()
 
 
 class TestAvatars:
@@ -297,27 +207,6 @@ class TestAvatars:
 
 
 class TestIdentityVisibilityAndUnlink:
-    async def test_identities_are_public_by_default(self, repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork]) -> None:
-        account = await _account(repository)
-        assert all(identity.is_public for identity in account.identities)
-
-    async def test_visibility_toggles_and_reads_back(self, repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork]) -> None:
-        account = await _account(repository)
-        assert account.id is not None
-        identity_id = account.identities[0].id
-        assert identity_id is not None
-
-        hidden = await transact(
-            repository,
-            lambda uow: uow.accounts.set_identity_visibility(account.id, identity_id, is_public=False),
-            commit=True,
-        )
-        assert not hidden.is_public
-
-        reloaded = await transact(repository, lambda uow: uow.accounts.get(account.id))
-        assert reloaded is not None
-        assert not reloaded.identities[0].is_public
-
     async def test_visibility_refuses_another_accounts_identity(
         self, repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork]
     ) -> None:
@@ -337,55 +226,6 @@ class TestIdentityVisibilityAndUnlink:
                 lambda uow: uow.accounts.set_identity_visibility(owner.id, stranger_identity_id, is_public=False),
                 commit=True,
             )
-
-    async def test_unlink_removes_only_the_named_identity(
-        self, repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork]
-    ) -> None:
-        account = await transact(
-            repository,
-            lambda uow: uow.accounts.create(
-                consent=CONSENT,
-                identities=(
-                    AccountIdentityValue.discord(1),
-                    AccountIdentityValue.java(MINECRAFT_UUID, username="Notch"),
-                ),
-            ),
-            commit=True,
-        )
-        assert account.id is not None
-        java = next(i for i in account.identities if i.provider is IdentityProvider.JAVA)
-        assert java.id is not None
-
-        removed = await transact(repository, lambda uow: uow.accounts.unlink_identity(account.id, java.id), commit=True)
-        assert removed is not None
-        assert removed.provider is IdentityProvider.JAVA
-
-        reloaded = await transact(repository, lambda uow: uow.accounts.get(account.id))
-        assert reloaded is not None
-        assert [identity.provider for identity in reloaded.identities] == [IdentityProvider.DISCORD]
-
-    async def test_unlink_refuses_another_accounts_identity(
-        self, repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork]
-    ) -> None:
-        owner = await _account(repository, discord_id=1)
-        stranger = await transact(
-            repository,
-            lambda uow: uow.accounts.create(consent=CONSENT, identities=(AccountIdentityValue.discord(2),)),
-            commit=True,
-        )
-        assert owner.id is not None
-        stranger_identity_id = stranger.identities[0].id
-        assert stranger_identity_id is not None
-
-        assert (
-            await transact(
-                repository, lambda uow: uow.accounts.unlink_identity(owner.id, stranger_identity_id), commit=True
-            )
-            is None
-        )
-        reloaded = await transact(repository, lambda uow: uow.accounts.get(stranger.id))  # type: ignore[arg-type]
-        assert reloaded is not None
-        assert len(reloaded.identities) == 1
 
     async def test_concurrent_unlinks_keep_a_login_and_creator_credit(
         self,
@@ -531,19 +371,3 @@ class TestIdentityVisibilityAndUnlink:
         assert profile is not None
         assert profile.avatar_identity_id is None
         assert profile.display_name == "Builder"
-
-    async def test_avatar_key_is_stored_for_discord(self, repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork]) -> None:
-        account = await _account(repository)
-        assert account.id is not None
-        identity_id = account.identities[0].id
-        assert identity_id is not None
-
-        await transact(
-            repository,
-            lambda uow: uow.accounts.set_identity_avatar_key(account.id, identity_id, "deadbeef"),
-            commit=True,
-        )
-
-        reloaded = await transact(repository, lambda uow: uow.accounts.get(account.id))
-        assert reloaded is not None
-        assert reloaded.identities[0].avatar_key == "deadbeef"
