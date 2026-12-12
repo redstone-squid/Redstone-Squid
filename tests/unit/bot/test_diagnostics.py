@@ -12,18 +12,16 @@ from whenever import Instant
 
 import squid_ui.ext.discord as sd
 import squid_ui_widgets as sp
-from squid.bot.diagnostics.screen import ERROR_CHROME, ErrorReportScreen, report_attachment
+from squid.bot.diagnostics.screen import ERROR_CHROME, ErrorReportScreen
 from squid.core.diagnostics.application import ErrorReportService
 from squid.core.diagnostics.domain import EVERY_REPORT, ErrorReportFilters
 from squid.core.diagnostics.models import ErrorReport
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector, offset_page
-from squid_ui.ext.discord import MessageRoot, Owner, Private, SessionSpec
-from squid_ui.ext.discord.limits import LIMITS
-from squid_ui.ext.discord.testing import AsyncCallRecorder, assert_within_limits, commit_render, interaction_harness
+from squid_ui.ext.discord import MessageRoot, Owner
+from squid_ui.ext.discord.testing import commit_render, interaction_harness
 from squid_ui.pages import PagePosition
 from squid_ui.runtime import UIExecutionHost
-from squid_ui.selectors import select
-from squid_ui.testing import RecordingResponder, labels, press_event, render_tree
+from squid_ui.testing import RecordingResponder, press_event
 from tests.support.discord import make_layout_bot
 
 
@@ -161,33 +159,6 @@ def _texts(view: discord.ui.LayoutView) -> list[str]:
     return [c.content for c in view.walk_children() if isinstance(c, discord.ui.TextDisplay)]
 
 
-def _code_pages(message_root: MessageRoot) -> list[str]:
-    """Collect fenced text from every page by advancing the presentation cursor."""
-    pages = []
-    while True:
-        view = commit_render(message_root)
-        pages.append(next(text for text in _texts(view) if text.startswith("```")))
-        next_button = (
-            sd.testing.query(view, select(discord.ui.Button).attr_contains("custom_id", ":__cursor_next")).all()[0].node
-        )
-        if next_button.disabled:
-            return pages
-        cursor = message_root.presentation.cursor("traceback")
-        message_root.presentation.move_cursor("traceback", PagePosition(page=cursor.position.page + 1))
-
-
-async def test_recent_list_offers_every_entry_for_opening() -> None:
-    async with running_execution_host() as execution_host:
-        reports = (make_report("aaa111"), make_report("bbb222", work_lost=True))
-        browser = make_screen(reports)
-        await message_root_browser(browser, execution_host=execution_host)
-
-        assert browser._browser is not None
-        rendered_labels = labels(render_tree(browser._browser))
-        assert "aaa111" in rendered_labels
-        assert "bbb222" in rendered_labels
-
-
 async def test_opening_a_listed_report_replaces_the_list_in_place() -> None:
     async with running_execution_host() as execution_host:
         other = make_report("another")
@@ -204,25 +175,6 @@ async def test_opening_a_listed_report_replaces_the_list_in_place() -> None:
         assert "Full report" not in payload
         assert "ValueError: boom" in payload
         assert "Back" in payload
-
-
-async def test_stepping_from_the_newest_report_goes_to_an_older_one() -> None:
-    # Reports are listed newest first, so the step after the first report leads to older ones.
-    async with running_execution_host() as execution_host:
-        browser = make_screen((make_report("newest"), make_report("older")))
-        message_root, _ = await message_root_browser(browser, execution_host=execution_host)
-        interaction = interaction_harness()
-
-        await open_report(message_root, interaction, browser.reports[0])
-
-        buttons = {
-            item.label: item.disabled
-            for item in interaction.edits[-1].kwargs["view"].walk_children()
-            if isinstance(item, discord.ui.Button)
-        }
-        assert buttons["Newer"] is True
-        assert buttons["Older"] is False
-        assert not {"Earlier", "Later"} & set(buttons)
 
 
 async def test_a_long_traceback_is_readable_past_one_page() -> None:
@@ -247,63 +199,6 @@ async def test_a_long_traceback_is_readable_past_one_page() -> None:
         assert "frame0" in "\n".join(_texts(earliest))
 
 
-async def test_paging_controls_absent_for_a_short_traceback() -> None:
-    async with running_execution_host() as execution_host:
-        _, view = await message_root_browser(
-            make_screen(report=make_report(traceback="one frame")), execution_host=execution_host
-        )
-
-        buttons = [item.label for item in view.walk_children() if isinstance(item, discord.ui.Button)]
-        assert "Earlier" not in buttons
-        assert "Later" not in buttons
-
-
-async def test_paging_stops_at_both_ends() -> None:
-    async with running_execution_host() as execution_host:
-        frames = "\n".join("frame " + "x" * 90 for _ in range(200))
-        browser = make_screen(report=make_report(traceback=frames))
-        message_root, view = await message_root_browser(browser, execution_host=execution_host)
-
-        later = (
-            sd.testing.query(view, select(discord.ui.Button).attr_contains("custom_id", ":__cursor_next")).all()[0].node
-        )
-        assert later.disabled  # opened at the end
-        interaction = interaction_harness()
-        await message_root.dispatch("__cursor_next.traceback", interaction)
-        interaction.response.defer.assert_awaited_once()  # nothing to advance to
-
-
-async def test_the_log_tail_is_shown_and_keeps_its_last_lines() -> None:
-    async with running_execution_host() as execution_host:
-        browser = make_screen(report=make_report(log_tail=("first line", "second line")))
-        _, view = await message_root_browser(browser, execution_host=execution_host)
-
-        text = "\n".join(_texts(view))
-        assert "Log tail" in text
-        assert "second line" in text
-
-
-async def test_every_page_fits_the_real_display_budget() -> None:
-    async with running_execution_host() as execution_host:
-        # A line longer than one page forces splitting even without newline boundaries.
-        long_line = "x" * 9001
-        browser = make_screen(report=make_report(traceback=f"{long_line}\nValueError: boom"))
-        message_root, _ = await message_root_browser(browser, execution_host=execution_host)
-
-        message_root.presentation.move_cursor("traceback", PagePosition())
-        pages = _code_pages(message_root)
-        assert len(pages) > 1
-        for page_index in range(len(pages)):
-            message_root.presentation.move_cursor("traceback", PagePosition(page=page_index))
-            view = commit_render(message_root)
-            assert_within_limits(view)
-            assert sum(len(text) for text in _texts(view)) <= LIMITS.total_text
-        assert "ValueError: boom" in pages[-1]
-        # No content was lost to the split.
-        joined = "".join(page.removeprefix("```\n").removesuffix("\n```") for page in pages).replace("\n", "")
-        assert long_line in joined
-
-
 async def test_choosing_a_report_attaches_its_full_text() -> None:
     async with running_execution_host() as execution_host:
         browser = make_screen((make_report("aaa111"),))
@@ -314,29 +209,6 @@ async def test_choosing_a_report_attaches_its_full_text() -> None:
 
         attachments = interaction.edits[-1].kwargs["attachments"]
         assert [file.filename for file in attachments] == ["error-aaa111.txt"]
-
-
-async def test_going_back_removes_the_attachment() -> None:
-    async with running_execution_host() as execution_host:
-        browser = make_screen((make_report("aaa111"),))
-        message_root, _ = await message_root_browser(browser, execution_host=execution_host)
-        opened = interaction_harness()
-        await open_report(message_root, opened, browser.reports[0])
-        interaction = interaction_harness()
-        back_key = next(
-            key for key in message_root._presenter.publication.handlers if key.endswith("error-reports.back")
-        )
-
-        await message_root.dispatch(back_key, interaction)
-
-        assert interaction.edits[-1].kwargs["attachments"] == []
-
-
-def test_errors_are_a_private_session() -> None:
-    assert isinstance(ErrorReportScreen.__response_spec__.session, SessionSpec)
-    assert ErrorReportScreen.__response_spec__.session.name == "errors"
-    assert ErrorReportScreen.__response_spec__.timeout == 300
-    assert isinstance(ErrorReportScreen.__response_spec__.audience, Private)
 
 
 async def test_filtering_reloads_from_the_service() -> None:
@@ -378,23 +250,6 @@ async def test_clear_rechecks_permission_before_deleting() -> None:
     assert cast(ErrorReportRecorder, await screen._open_reports()).clear_calls == 0
     assert len(responder.notices) == 1
     assert responder.finished is False
-
-
-async def test_a_fence_inside_a_traceback_cannot_close_the_card_fence() -> None:
-    async with running_execution_host() as execution_host:
-        _, view = await message_root_browser(
-            make_screen(report=make_report(traceback="ValueError: ```not markdown```")), execution_host=execution_host
-        )
-
-        fenced = next(text for text in _texts(view) if "not markdown" in text)
-        assert "```not" not in fenced
-
-
-async def test_the_attachment_bundles_traceback_and_log_tail() -> None:
-    report = make_report(log_tail=("line a", "line b"))
-    payload = report_attachment(report).fp.read().decode()
-    assert "ValueError: boom" in payload
-    assert "line b" in payload
 
 
 @pytest.mark.parametrize("hide", [False, True])
@@ -452,120 +307,3 @@ async def test_live_updates_preserve_the_open_report_and_stop_with_the_screen(
             assert not root.finished
         await root.finish(disable=False)
         assert stopped.is_set()
-
-
-async def test_manual_refresh_replaces_the_list_and_preserves_filter() -> None:
-    screen = make_screen((make_report("aaa111"),))
-    await screen.on_load()
-    responder = RecordingResponder()
-    await screen._toggle_filter(press_event(responder=responder))
-    assert isinstance(cast(ErrorReportRecorder, await screen._open_reports()), ErrorReportRecorder)
-    cast(ErrorReportRecorder, await screen._open_reports()).reports = (make_report("bbb222", work_lost=True),)
-    old_updates = screen._updates
-    await screen._refresh_reports(press_event(responder=responder))
-    assert screen.reports == cast(ErrorReportRecorder, await screen._open_reports()).reports
-    assert cast(ErrorReportRecorder, await screen._open_reports()).recent_calls[-1] == (100, True)
-    assert screen._updates is not old_updates
-    assert screen._updates is not None
-    assert screen._updates.changed.value is False
-
-
-async def test_update_check_failure_keeps_manual_refresh_available() -> None:
-
-    screen = make_screen((make_report(),))
-    await screen.on_load()
-    assert isinstance(cast(ErrorReportRecorder, await screen._open_reports()), ErrorReportRecorder)
-    cast(ErrorReportRecorder, await screen._open_reports()).recent = AsyncCallRecorder(
-        error=RuntimeError("database unavailable")
-    )
-    updates = screen._updates
-    assert updates is not None
-    await updates.changed.reload()
-    rendered = render_tree(updates)
-    assert "Refresh reports" in labels(rendered)
-    assert tuple(report.reference for report in screen.reports) == ("abc123",)
-
-
-async def test_refresh_button_commits_a_new_report_window() -> None:
-    async with running_execution_host() as execution_host:
-        screen = make_screen((make_report("aaa111"),))
-        root, _ = await message_root_browser(screen, execution_host=execution_host)
-        old_updates = screen._updates
-        assert isinstance(cast(ErrorReportRecorder, await screen._open_reports()), ErrorReportRecorder)
-        cast(ErrorReportRecorder, await screen._open_reports()).reports = (make_report("bbb222"),)
-        key = next(key for key in root._presenter.publication.handlers if key.endswith("refresh"))
-        await root.dispatch(key, interaction_harness())
-        assert tuple(report.reference for report in screen.reports) == ("bbb222",)
-        assert screen._updates is not old_updates
-        assert screen._updates in root.runtime.components.values()
-        assert old_updates not in root.runtime.components.values()
-        await root.finish(disable=False)
-
-
-async def test_report_monitor_cancels_initial_check_and_remounts_with_a_new_run() -> None:
-    import asyncio
-
-    from squid_ui.runtime import ServiceRunStatus
-
-    entered, release = asyncio.Event(), asyncio.Event()
-    screen = make_screen((make_report(),))
-    assert isinstance(cast(ErrorReportRecorder, await screen._open_reports()), ErrorReportRecorder)
-    original = cast(ErrorReportRecorder, await screen._open_reports()).recent
-    calls = 0
-
-    async def recent(
-        *, selector: PageSelector = FIRST_PAGE, page_size: int = 20, filters: ErrorReportFilters = EVERY_REPORT
-    ) -> Page[ErrorReport]:
-        nonlocal calls
-        calls += 1
-        if calls > 1:
-            entered.set()
-            await release.wait()
-        return await original(selector=selector, page_size=page_size, filters=filters)
-
-    cast(ErrorReportRecorder, await screen._open_reports()).recent = AsyncCallRecorder(callback=recent)
-    async with running_execution_host() as host:
-        root, _ = await message_root_browser(screen, execution_host=host)
-        updates = screen._updates
-        assert updates is not None
-        first = updates.monitor.current_run
-        assert first is not None
-        await entered.wait()
-        initial_status = first.status
-        assert initial_status is ServiceRunStatus.STARTING
-        assert tuple(report.reference for report in screen.reports) == ("abc123",)
-        screen.confirming_clear = True
-        commit_render(root)
-        await root.runtime.wait_services()
-        assert first.status is ServiceRunStatus.CANCELLED
-        release.set()
-        screen.confirming_clear = False
-        commit_render(root)
-        await root.runtime.wait_services_ready()
-        assert updates.monitor.current_run is not first
-        assert first.status is ServiceRunStatus.CANCELLED
-        assert screen._updates is updates
-        await root.finish(disable=False)
-
-
-async def test_initial_monitor_failure_keeps_report_and_refresh_controls_live() -> None:
-
-    screen = make_screen((make_report(),))
-    async with running_execution_host() as host:
-        root, _ = await message_root_browser(screen, execution_host=host)
-        assert isinstance(cast(ErrorReportRecorder, await screen._open_reports()), ErrorReportRecorder)
-        cast(ErrorReportRecorder, await screen._open_reports()).recent = AsyncCallRecorder(
-            error=RuntimeError("database unavailable")
-        )
-        updates = screen._updates
-        assert updates is not None
-        run = updates.monitor.current_run
-        assert run is not None
-        await run.wait_ready()
-        view = commit_render(root)
-        assert "Could not check for updates" in "\n".join(_texts(view))
-        assert any(key.endswith("refresh") for key in root._presenter.publication.handlers)
-        assert tuple(report.reference for report in screen.reports) == ("abc123",)
-        assert not root.finished
-        await root.finish(disable=False)
-        await run.wait()

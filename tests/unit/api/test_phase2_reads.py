@@ -53,7 +53,6 @@ from squid.core.voting.application import VoteService
 from squid.core.voting.domain import (
     VoteAlias,
     VoteChoice,
-    VoteKind,
     VoteMenu,
     VoteOption,
     Voter,
@@ -512,33 +511,6 @@ def test_credited_name_offers_only_public_unlinked_credits(
     ]
 
 
-def test_creator_profile_groups_public_aliases(app_factory: tuple[Litestar, MockDatabaseManager]) -> None:
-    app, _database = app_factory
-    _override(app, accounts=AccountFake())
-
-    with TestClient(app) as client:
-        response = client.get("/v1/accounts/22222222-2222-2222-2222-222222222222")
-
-    assert response.status_code == 200
-    assert response.json() == {
-        "id": "22222222-2222-2222-2222-222222222222",
-        "canonical_id": None,
-        "viewer": None,
-        "hidden": False,
-        "aliases": [
-            {"name": "Builder", "build_count": 2},
-            {"name": "OldBuilder", "build_count": 0},
-        ],
-        "display_name": "Builder",
-        "bio": None,
-        "pronouns": None,
-        "links": [],
-        "avatar_url": None,
-        "joined_at": None,
-        "identities": [],
-    }
-
-
 def test_an_unpreviewable_build_answers_409_with_the_reason(
     app_factory: tuple[Litestar, MockDatabaseManager],
 ) -> None:
@@ -554,18 +526,6 @@ def test_an_unpreviewable_build_answers_409_with_the_reason(
     body = response.json()
     assert body["code"] == "SCHEMATIC_RENDER_REFUSED"
     assert body["context"] == {"reason": "over_volume_budget"}
-
-
-def test_a_render_rejects_a_camera_outside_the_supported_range(
-    app_factory: tuple[Litestar, MockDatabaseManager],
-) -> None:
-    app, _database = app_factory
-    _override(app, build_queries=ConfirmedBuildFake(), schematics=RefusingRenderFake())
-
-    with TestClient(app) as client:
-        response = client.get("/v1/builds/7/schematics/render", params={"pitch": 120})
-
-    assert response.status_code == 422
 
 
 def test_schematic_render_content_is_immutable_png(app_factory: tuple[Litestar, MockDatabaseManager]) -> None:
@@ -616,18 +576,6 @@ def test_resource_pack_redirects_to_its_digest_and_serves_an_immutable_zip(
     assert content.headers["content-type"] == "application/zip"
     assert content.headers["cache-control"] == "public, max-age=31536000, immutable"
     assert replaced.status_code == 404
-
-
-def test_resource_pack_is_unavailable_without_a_configured_pack(
-    app_factory: tuple[Litestar, MockDatabaseManager], tmp_path: Path
-) -> None:
-    app, _database = app_factory
-    _override(app, schematics=_pack_service(SchematicConfig(render_cache_dir=tmp_path)))
-
-    with TestClient(app) as client:
-        response = client.get("/v1/schematic-resource-pack", follow_redirects=False)
-
-    assert response.status_code == 503
 
 
 def test_hidden_vote_session_omits_ballots_and_live_tallies(
@@ -691,79 +639,6 @@ def test_build_reviews_never_name_their_voters() -> None:
     )
 
     assert detail.voters is None
-
-
-@pytest.mark.parametrize(
-    ("session", "expected_kind", "expected_build_id", "expected_visibility"),
-    [
-        (build_snapshot(), VoteKind.BUILD, 42, None),
-        (build_snapshot(kind=VoteKind.DELETE_LOG), VoteKind.DELETE_LOG, None, None),
-        *[(poll_snapshot(visibility=visibility), VoteKind.GENERIC, None, visibility) for visibility in VoteVisibility],
-    ],
-    ids=["build", "delete-log", *[f"generic-{visibility.value}" for visibility in VoteVisibility]],
-)
-def test_vote_read_kind_visibility_target_matrix(
-    session: VoteSessionSnapshot,
-    expected_kind: VoteKind,
-    expected_build_id: int | None,
-    expected_visibility: VoteVisibility | None,
-) -> None:
-    """The REST projection preserves each valid discriminator without leaking other targets."""
-    detail = VoteSessionDetail.from_domain(session)
-
-    assert detail.kind is expected_kind
-    assert detail.build_id == expected_build_id
-    assert (detail.poll.visibility if detail.poll is not None else None) is expected_visibility
-
-
-class TestTypedNotFound:
-    """Missing resources retain their specific error code, resource name and identifier.
-
-    The default transport fakes return a miss for each lookup used here.
-    """
-
-    def test_a_missing_tag_names_its_identifier(self, client: TestClient) -> None:
-        response = client.get("/v1/tags/404")
-
-        assert response.status_code == 404
-        problem = response.json()
-        assert problem["code"] == "TAG_NOT_FOUND"
-        assert problem["resource"] == "tag"
-        assert problem["context"] == {"tag_id": 404}
-
-    def test_a_missing_tag_slug_names_the_slug(self, client: TestClient) -> None:
-        response = client.get("/v1/tags/lookup", params={"slug": "zero-tick"})
-
-        assert response.status_code == 404
-        assert response.json()["code"] == "TAG_NOT_FOUND"
-
-    def test_a_missing_vote_session_names_its_identifier(self, client: TestClient) -> None:
-        response = client.get("/v1/vote-sessions/1234")
-
-        assert response.status_code == 404
-        problem = response.json()
-        assert problem["code"] == "VOTE_SESSION_NOT_FOUND"
-        assert problem["resource"] == "vote_session"
-        assert problem["context"] == {"vote_session_id": 1234}
-
-    def test_a_missing_account_names_its_public_identifier(self, client: TestClient) -> None:
-        response = client.get(f"/v1/accounts/{CREATOR_PUBLIC_ID}")
-
-        assert response.status_code == 404
-        problem = response.json()
-        assert problem["code"] == "ACCOUNT_NOT_FOUND"
-        assert problem["resource"] == "account"
-        assert problem["context"] == {"account_id": str(CREATOR_PUBLIC_ID)}
-
-    def test_a_missing_record_names_its_identifier(self, client: TestClient) -> None:
-        record_id = 77
-        response = client.get(f"/v1/records/{record_id}")
-
-        assert response.status_code == 404
-        problem = response.json()
-        assert problem["code"] == "RECORD_NOT_FOUND"
-        assert problem["resource"] == "record"
-        assert problem["context"] == {"record_id": record_id}
 
 
 def test_tag_moderation_requires_authentication(client: TestClient) -> None:

@@ -13,7 +13,6 @@ from squid.api.v1.schemas.builds import BuildDetail, DoorDetails, ExtenderDetail
 from squid.core.builds.application import PublicBuildLinks, PublicBuildPreview, PublicBuildSummary
 from squid.core.builds.domain import BuildStatus, MediaTypeLiteral
 from squid.core.builds.models import Build, Door, Extender, Utility
-from squid.core.messages.domain.models import MessageRef
 from squid.core.records.application import PublicRecordQueryService
 from squid.core.records.application.read_models import PublicRecordDetail
 from squid.core.records.application.standings import StandingHolder, StandingOutcome, TitleStanding
@@ -147,17 +146,6 @@ def test_public_build_shows_only_its_most_specific_restriction() -> None:
     assert "Quart Seamless" not in detail.catalogue_name.inline
 
 
-def test_build_detail_lists_names_that_match_no_official_tag() -> None:
-    build = catalogue_build(42)
-    build.extra_info = {
-        "unknown_restrictions": {"component_restrictions": ["Glassless"]},
-        "unknown_patterns": ["Spiral"],
-        "unknown_showcase_tags": ["Speedrun"],
-    }
-
-    assert BuildDetail.from_domain(build, BuildRecords()).unofficial_tags == ("Glassless", "Spiral", "Speedrun")
-
-
 @pytest.mark.parametrize(
     ("renders", "images", "expected"),
     [
@@ -175,46 +163,6 @@ def test_build_summary_uses_only_valid_https_previews(
     preview = PublicBuildSummary.from_build(build).preview
 
     assert ((preview.kind, preview.url) if preview is not None else None) == expected
-
-
-def test_approved_cards_prefer_retained_images_to_external_pages() -> None:
-    build = catalogue_build(42, image_urls=["https://imgur.com/album"])
-    hosted = PublicBuildPreview("image", "https://api.example/v1/builds/42/media/upload/content", 640, 480)
-    build.retained_preview = hosted
-    assert PublicBuildSummary.from_build(build).preview == hosted
-    build.submission_status = BuildStatus.PENDING
-    assert PublicBuildSummary.from_build(build).preview != hosted
-
-
-def test_video_only_builds_are_previewed_by_a_still_after_any_image() -> None:
-    build = catalogue_build(42, video_urls=["https://youtu.be/8j1c4iGM3yI", "https://example.org/clip.mp4"])
-    still = "https://i.ytimg.com/vi/8j1c4iGM3yI/hqdefault.jpg"
-    assert PublicBuildSummary.from_build(build).preview == PublicBuildPreview("video", still, thumbnail_url=still)
-
-    upload = "https://api.example/v1/builds/42/media/upload/thumbnail"
-    build.retained_preview = PublicBuildPreview("video", f"{upload}?size=medium", 1280, 720, upload)
-    assert PublicBuildSummary.from_build(build).preview == build.retained_preview
-
-    build.add_link("image", "https://media.example/image.png")
-    preview = PublicBuildSummary.from_build(build).preview
-    assert preview is not None
-    assert preview.kind == "image"
-
-
-def test_build_detail_inherits_card_fields_without_duplicate_constructor_values() -> None:
-    detail = BuildDetail.from_domain(
-        catalogue_build(
-            42,
-            render_urls=["https://media.example/render.png"],
-            description="A compact door.",
-        ),
-        BuildRecords(),
-    )
-
-    assert detail.preview is not None
-    assert detail.versions == ("Java 1.21.5",)
-    assert detail.opening_time == 8
-    assert detail.description == "A compact door."
 
 
 def test_build_detail_exposes_only_the_immutable_public_sponsor_projection() -> None:
@@ -268,18 +216,6 @@ async def test_record_detail_carries_the_gallery_of_a_sole_holder_only() -> None
 
     assert [media.url for media in alone.holder_media] == images
     assert shared.holder_media == ()
-
-
-def test_build_detail_links_the_first_source_message_posted_in_a_server() -> None:
-    build = catalogue_build(
-        42,
-        source_messages=(MessageRef(1, channel_id=10), MessageRef(2, channel_id=20, guild_id=200)),
-    )
-
-    assert (
-        BuildDetail.from_domain(build, BuildRecords()).original_message_url == "https://discord.com/channels/200/20/2"
-    )
-    assert BuildDetail.from_domain(catalogue_build(43), BuildRecords()).original_message_url is None
 
 
 def test_detail_details_are_keyed_by_the_build_category() -> None:

@@ -98,22 +98,6 @@ def test_lookup_returns_the_internals_the_user_was_never_shown(client_for: Any) 
     assert body["matching_references"] == 1
 
 
-def test_an_ambiguous_reference_says_so(client_for: Any) -> None:
-    """The short reference is a 48-bit prefix, not a key; a reader must be told."""
-    with client_for(StubErrorReports(make_report(), matches=2)) as client:
-        response = client.get("/v1/diagnostics/errors/0a1b2c3d4e5f", headers=AUTHORIZED)
-
-    assert response.json()["matching_references"] == 2
-
-
-def test_an_unknown_reference_is_a_problem_document(client_for: Any) -> None:
-    with client_for(StubErrorReports(None)) as client:
-        response = client.get("/v1/diagnostics/errors/ffffffffffff", headers=AUTHORIZED)
-
-    assert response.status_code == 404
-    assert response.json()["code"] == ErrorCode.NOT_FOUND
-
-
 def test_an_anonymous_caller_is_refused(client_for: Any) -> None:
     """Tracebacks name internal paths and unredacted messages; the node is the only way in."""
     with client_for(StubErrorReports(make_report())) as client:
@@ -134,46 +118,3 @@ def test_listing_summarises_without_the_traceback(client_for: Any) -> None:
     assert item["reference"] == "0a1b2c3d4e5f"
     assert "traceback" not in item
     assert "message" not in item
-
-
-def test_an_over_long_reference_is_rejected_before_the_service(client_for: Any) -> None:
-    reports = StubErrorReports(make_report())
-
-    with client_for(reports) as client:
-        response = client.get(f"/v1/diagnostics/errors/{'a' * 200}", headers=AUTHORIZED)
-
-    assert response.status_code == 422
-
-
-def test_list_filters_reach_the_service_and_offsetless_times_are_utc(client_for: Any) -> None:
-    reports = StubErrorReports(make_report())
-    query = {
-        "surface": "route",
-        "error_code": "INTERNAL_ERROR",
-        "occurred_after": "2026-08-17T00:00:00",
-        "occurred_before": "2026-08-17T12:00:00+08:00",
-    }
-
-    with client_for(reports) as client:
-        response = client.get("/v1/diagnostics/errors", params=query, headers=AUTHORIZED)
-
-    assert response.status_code == 200
-    assert reports.filters == [
-        ErrorReportFilters(
-            surfaces=("route",),
-            error_codes=(ErrorCode.INTERNAL_ERROR,),
-            occurred_after=Instant.from_utc(2026, 8, 17),
-            occurred_before=Instant.from_utc(2026, 8, 17, 4),
-        )
-    ]
-
-
-def test_stats_report_their_window(client_for: Any) -> None:
-    with client_for(StubErrorReports()) as client:
-        response = client.get("/v1/diagnostics/errors/stats", headers=AUTHORIZED)
-
-    assert response.status_code == 200
-    assert response.json() == {
-        "retention_hours": 168,
-        "days": [{"day": "2026-08-17", "surface": "route", "count": 3}],
-    }

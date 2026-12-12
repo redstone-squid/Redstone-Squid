@@ -67,7 +67,7 @@ class GalleryRecorder:
 
     ``_Presenter.draw`` is the one step every Components V2 render passes through, including the
     test helpers that commit a render without delivering it, so the recorder wraps that private
-    method. ``tests/unit/test_ui_gallery.py`` fails if the hook stops seeing renders.
+    method.
     """
 
     def __init__(self, *, module_prefix: str = "") -> None:

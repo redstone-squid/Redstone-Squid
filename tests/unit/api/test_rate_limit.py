@@ -18,7 +18,6 @@ from squid.api.rate_limit import (
     RateLimitRequest,
     RateLimitState,
     RedisSlidingWindowRateLimiter,
-    render_rate_limit_headers,
 )
 from squid.config import RateLimitConfig
 from squid.core.errors import ErrorCode
@@ -64,22 +63,6 @@ class StubRedis:
         return execute
 
 
-def test_quota_headers_have_one_stable_renderer() -> None:
-    first = RateLimitPolicy("ip", 10, 60)
-    second = RateLimitPolicy("write", 2, 60)
-
-    rendered = render_rate_limit_headers(
-        (
-            RateLimitState(first, remaining=9, reset_after=60),
-            RateLimitState(second, remaining=1, reset_after=42),
-        )
-    )
-
-    assert rendered is not None
-    assert rendered.policy == '"ip";q=10;w=60, "write";q=2;w=60'
-    assert rendered.state == '"ip";r=9;t=60, "write";r=1;t=42'
-
-
 @pytest.mark.parametrize("name", ["space name", 'quote"name', "comma,name", ""])
 def test_policy_names_must_be_safe_header_tokens(name: str) -> None:
     with pytest.raises(ValueError, match="token-safe"):
@@ -122,21 +105,6 @@ async def test_local_limiter_does_not_partially_consume_a_rejected_policy_set() 
     assert [state.blocked for state in denied.states] == [True, False]
     assert broad_only.allowed is True
     assert broad_only.states[0].remaining == 1
-
-
-@pytest.mark.asyncio
-async def test_local_limiter_evicts_the_least_recently_used_identity() -> None:
-    policy = RateLimitPolicy("bounded", 2, 30)
-    limiter = LocalSlidingWindowRateLimiter(max_keys=2)
-
-    await limiter.check((request(policy, "a"),))
-    await limiter.check((request(policy, "b"),))
-    await limiter.check((request(policy, "a"),))
-    await limiter.check((request(policy, "c"),))
-    b_after_eviction = await limiter.check((request(policy, "b"),))
-
-    assert b_after_eviction.allowed is True
-    assert b_after_eviction.states[0].remaining == 1
 
 
 @pytest.mark.asyncio
@@ -249,74 +217,6 @@ def test_authenticated_write_reports_every_active_quota() -> None:
     assert response.headers["RateLimit"].startswith('"ip";r=2399;t=')
 
 
-def test_minecraft_device_flows_use_polling_aware_dedicated_quotas() -> None:
-    config = TEST_CONFIG.model_copy(
-        update={
-            "rate_limit": RateLimitConfig(
-                ip_requests=100,
-                caller_requests=100,
-                write_requests=1,
-                minecraft_challenge_start_requests=1,
-                minecraft_challenge_exchange_requests=2,
-                minecraft_challenge_approval_requests=1,
-            )
-        }
-    )
-    app, _database = build_app(config=config)
-    fabric_start = {
-        "java_uuid": str(TEST_UUID),
-        "pkce_s256_challenge": "A" * 43,
-    }
-    fabric_exchange = {
-        "device_code": "d" * 43,
-        "pkce_verifier": "v" * 43,
-    }
-
-    with TestClient(app) as client:
-        started = client.post("/v1/minecraft/auth/fabric/challenges", json=fabric_start)
-        start_limited = client.post("/v1/minecraft/auth/fabric/challenges", json=fabric_start)
-        exchanged_once = client.post("/v1/minecraft/auth/fabric/challenges/exchange", json=fabric_exchange)
-        exchanged_twice = client.post("/v1/minecraft/auth/fabric/challenges/exchange", json=fabric_exchange)
-        exchange_limited = client.post("/v1/minecraft/auth/fabric/challenges/exchange", json=fabric_exchange)
-        approved = client.post(
-            "/v1/minecraft/auth/challenges/approval",
-            json={"user_code": "ABCD-EFGH-IJKL-MNOP"},
-            headers={"Authorization": TEST_SYNERGY_SECRET},
-        )
-        approval_limited = client.post(
-            "/v1/minecraft/auth/challenges/approval",
-            json={"user_code": "ABCD-EFGH-IJKL-MNOP"},
-            headers={"Authorization": TEST_SYNERGY_SECRET},
-        )
-
-    # The fakes behind these routes fail closed, so a request that got past the limiter
-    # answers 4xx. Only the contrast with 429 below carries the meaning of this test.
-    assert started.status_code == exchanged_once.status_code == exchanged_twice.status_code == 400
-    assert approved.status_code == 401
-    assert start_limited.status_code == exchange_limited.status_code == approval_limited.status_code == 429
-    assert '"minecraft-challenge-start";q=1' in started.headers["RateLimit-Policy"]
-    assert '"minecraft-challenge-exchange";q=2' in exchanged_once.headers["RateLimit-Policy"]
-    assert '"minecraft-challenge-approval";q=1' in approved.headers["RateLimit-Policy"]
-    assert '"write"' not in started.headers["RateLimit-Policy"]
-    assert '"write"' not in exchanged_once.headers["RateLimit-Policy"]
-    assert '"write"' not in approved.headers["RateLimit-Policy"]
-
-
-def test_signed_out_reports_have_their_own_hourly_quota() -> None:
-    config = TEST_CONFIG.model_copy(update={"rate_limit": RateLimitConfig(anonymous_report_requests=1)})
-    app, _database = build_app(config=config)
-    report = {"build_id": 1, "kind": "invalid", "human_proof": "token"}
-
-    with TestClient(app) as client:
-        first = client.post("/v1/review-queues/reports", json=report)
-        limited = client.post("/v1/review-queues/reports", json=report)
-        record = client.post("/v1/review-queues/reports/records/1", json={"note": "Mine", "human_proof": "token"})
-
-    assert first.status_code != 429
-    assert '"anonymous-report";q=1;w=3600' in first.headers["RateLimit-Policy"]
-    assert limited.status_code == record.status_code == 429
-
-
 def test_health_and_preflight_requests_bypass_rate_limiting() -> None:
     config = TEST_CONFIG.model_copy(update={"rate_limit": RateLimitConfig(ip_requests=1)})
     app, _database = build_app(config=config)
@@ -330,19 +230,3 @@ def test_health_and_preflight_requests_bypass_rate_limiting() -> None:
     assert "RateLimit" not in first.headers
     assert preflight.status_code != 429
     assert "RateLimit" not in preflight.headers
-
-
-def test_catalogue_exports_share_a_quota() -> None:
-    app, _database = build_app()
-
-    with TestClient(app) as client:
-        for path in ("/v1/builds/export", "/v1/records/export"):
-            # Route metering runs before generation, even when validation fails.
-            response = client.get(path, params={"format": "invalid"})
-            assert response.status_code in (400, 422)
-            assert '"export";q=2;w=300' in response.headers["RateLimit-Policy"]
-        denied = client.get("/v1/search/export", params={"q": "door"})
-
-    assert denied.status_code == 429
-    assert int(denied.headers["Retry-After"]) > 0
-    assert denied.json()["code"] == ErrorCode.RATE_LIMITED

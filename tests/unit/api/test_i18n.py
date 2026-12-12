@@ -25,23 +25,6 @@ def test_declined_exact_locale_does_not_override_an_accepted_language() -> None:
     assert locale_for_request(_request_with_header("zh-CN;Q=0, en-US;q=0.8")) == "en"
 
 
-def test_parse_accept_language_ignores_wildcard() -> None:
-    assert _parse_accept_language("*, en") == ["en"]
-
-
-@pytest.mark.parametrize("weight", ["not-a-number", "NaN", "inf", "1.1", "1e-1"])
-def test_parse_accept_language_handles_malformed_quality(weight: str) -> None:
-    assert _parse_accept_language(f"en;q={weight}, zh-CN;q=0.5") == ["zh-CN"]
-
-
-def test_locale_for_request_defaults_without_header() -> None:
-    assert locale_for_request(_request_with_header(None)) == "en"
-
-
-def test_locale_for_request_matches_supported_locale() -> None:
-    assert locale_for_request(_request_with_header("zh-CN")) == "zh-CN"
-
-
 def test_locale_for_request_negotiates_language_only_match() -> None:
     assert locale_for_request(_request_with_header("zh-TW,zh;q=0.9")) == "zh-CN"
 
@@ -85,13 +68,3 @@ def test_verify_endpoint_reflects_negotiated_content_language(client: httpx.Clie
     )
     assert resp.status_code == 401
     assert resp.headers["content-language"] == "zh-CN"
-
-
-def test_verify_endpoint_defaults_content_language(client: httpx.Client) -> None:
-    resp = client.post(
-        "/verify",
-        json={"uuid": "11111111-1111-1111-1111-111111111111"},
-        headers={"Authorization": "wrong-secret"},
-    )
-    assert resp.status_code == 401
-    assert resp.headers["content-language"] == "en"

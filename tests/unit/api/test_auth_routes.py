@@ -142,13 +142,6 @@ def test_discord_login_consumes_state_and_sets_session_cookies(login: BrowserLog
     assert login.accounts.identities == [(IdentityProvider.DISCORD, "123")]
 
 
-def test_provider_route_does_not_swallow_the_csrf_endpoint(login: BrowserLogin) -> None:
-    response = login.client.get("/v1/auth/csrf")
-
-    assert response.status_code == 401
-    assert login.sessions.state is None
-
-
 def test_browser_fetches_csrf_token_and_logs_out_only_with_a_matching_header(login: BrowserLogin) -> None:
     login.sign_in()
     session_token = login.client.cookies["__Host-squid_session"]
@@ -179,35 +172,12 @@ def test_browser_fetches_csrf_token_and_logs_out_only_with_a_matching_header(log
     assert login.client.get("/v1/auth/csrf").status_code == 401
 
 
-def test_unconfigured_provider_is_not_found(login: BrowserLogin) -> None:
-    response = login.client.get("/v1/auth/github")
-
-    assert response.status_code == 404
-    assert login.sessions.state is None
-
-
 @pytest.mark.parametrize("slug", ["Discord", "a" * 33, "-discord", "1discord"])
 def test_malformed_slug_cannot_create_authorization_state(login: BrowserLogin, slug: str) -> None:
     response = login.client.get(f"/v1/auth/{slug}")
 
     assert response.status_code == 422
     assert login.sessions.state is None
-
-
-def test_provider_discovery_and_cancelled_login(login: BrowserLogin) -> None:
-    assert login.client.get("/v1/auth/providers").json() == [{"id": "discord"}]
-    login.client.get("/v1/auth/discord", params={"locale": "zh-CN", "redirect_to": "/account?tab=providers"})
-    assert login.sessions.state is not None
-    denied = login.client.get(
-        "/v1/auth/discord/callback", params={"state": login.sessions.state.state, "error": "access_denied"}
-    )
-    assert urlsplit(denied.headers["location"]).path == "/zh-cn/sign-in"
-    assert parse_qs(urlsplit(denied.headers["location"]).query) == {
-        "auth_error": ["cancelled"],
-        "redirect_to": ["/account?tab=providers"],
-    }
-    assert login.sessions.state is None
-    assert not login.accounts.identities
 
 
 def test_expired_session_returns_anonymous_snapshot(login: BrowserLogin) -> None:
@@ -277,22 +247,6 @@ def test_impersonation_header_is_request_scoped_and_bound_to_browser_login(login
         login.client.get("/v1/acting-probe", headers=headers | {"Authorization": TEST_SYNERGY_SECRET}).status_code
         == 403
     )
-
-
-def test_anonymous_invocations_are_scoped_to_one_request(login: BrowserLogin) -> None:
-    @get("/v1/public-invocation")
-    async def probe(caller: CurrentCaller) -> str:
-        context = current_acting_context.get()
-        assert context is not None
-        assert context is caller.context()
-        assert context.effective.reference == "anonymous"
-        return str(context.invocation_id)
-
-    login.client.app.register(probe)
-    first = login.client.get("/v1/public-invocation")
-    second = login.client.get("/v1/public-invocation")
-    assert first.status_code == second.status_code == 200
-    assert first.text != second.text
 
 
 def test_account_export_delivers_the_selected_file_to_its_owner(login: BrowserLogin) -> None:

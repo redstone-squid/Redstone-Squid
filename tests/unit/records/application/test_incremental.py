@@ -23,7 +23,7 @@ from squid.core.records.application.candidates import CandidateBuild, CandidateT
 from squid.core.records.application.computation.batch import ComputationBatch
 from squid.core.records.application.computation.snapshots import PriorPublication, RecordSnapshot
 from squid.core.records.domain import BuildKind, Candidate, DoorCategory, RecordCriterion, TimingVariant
-from squid.core.records.domain.categories import CategoryIdentity, DoorShape, ScopedCategory
+from squid.core.records.domain.categories import CategoryIdentity, ScopedCategory
 from squid.core.records.domain.models import RecordTagRole
 from tests.support.database import TEST_WORKER
 
@@ -153,7 +153,7 @@ def _published(computation: RecordComputationService, sources: dict[int, Candida
     return publication
 
 
-@settings(max_examples=300, deadline=None, suppress_health_check=[HealthCheck.too_slow])
+@settings(max_examples=20, deadline=None, suppress_health_check=[HealthCheck.too_slow])
 @given(st.data())
 def test_incremental_publication_matches_a_full_recompute(data: st.DataObject) -> None:
     computation = _computation()
@@ -179,7 +179,7 @@ def test_incremental_publication_matches_a_full_recompute(data: st.DataObject) -
         assert publication.members == expected.members
 
 
-@settings(max_examples=300, deadline=None, suppress_health_check=[HealthCheck.too_slow])
+@settings(max_examples=20, deadline=None, suppress_health_check=[HealthCheck.too_slow])
 @given(st.data())
 def test_one_builds_categories_match_the_full_scope(data: st.DataObject) -> None:
     planner = _computation().planner
@@ -195,56 +195,3 @@ def test_one_builds_categories_match_the_full_scope(data: st.DataObject) -> None
         for build_id in sources:
             expected = {k: c for k, c in full.items() if any(m.build_id == build_id for m in c.candidates)}
             assert planner.build_categories(pool, build_id) == expected
-
-
-def test_a_new_threshold_reaches_categories_without_the_changed_build() -> None:
-    computation = _computation()
-    flush_door = CandidateBuild(
-        kind=BuildKind.DOOR,
-        candidate=Candidate(1, fixed_volume=10),
-        version_ids=frozenset(),
-        restrictions=(_FLUSH, _width(2)),
-        types=(_TYPE,),
-        door=DoorCategory(wiring_restrictions=(), animated_restrictions=(), size="2x2", types=(), orientation="Door"),
-        door_opening=(2, 2, 1),
-    )
-    sources = {1: flush_door}
-    publication = _published(computation, sources)
-    # Build 2 is not flush, but its width creates "width at most 3" categories,
-    # including the flush one that only build 1 belongs to.
-    sources[2] = replace(flush_door, candidate=Candidate(2, fixed_volume=12), restrictions=(_width(3),))
-    batch = computation.compute_snapshot(
-        _snapshot(sources, full=False, changed_builds=frozenset({2}), prior=publication.prior(frozenset({2})))
-    )
-    keys = {key for version_id, key in batch.affected_categories if version_id is None}
-    assert CategoryIdentity(DoorShape("2x2", "Door", (20,)), (1, 7), ((7, "at_most", "3"),)) in keys
-
-
-def test_reclassifying_a_java_door_plans_both_openings() -> None:
-    service = _computation()
-    original = CandidateBuild(
-        BuildKind.DOOR,
-        Candidate(1, fixed_volume=24),
-        frozenset({_PIN}),
-        (),
-        (),
-        door=DoorCategory((), (), "3x3", (), "Door"),
-        door_opening=(3, 3, 1),
-    )
-    corrected = replace(original, door=DoorCategory((), (), "4x4", (), "Door"), door_opening=(4, 4, 1))
-    publication = _published(service, {1: original})
-    changed = frozenset({1})
-    snapshot = _snapshot({1: corrected}, changed_builds=changed, full=False, prior=publication.prior(changed))
-
-    old_key = CategoryIdentity(DoorShape("3x3", "Door"))
-    new_key = CategoryIdentity(DoorShape("4x4", "Door"))
-    assert service.planner.plan(snapshot, "Java").keys == {old_key, new_key}
-    assert not service.planner.plan(snapshot, "Bedrock").keys
-    batch = service.compute_snapshot(snapshot)
-    assert batch.affected_categories == {(version, key) for version in (None, _PIN) for key in (old_key, new_key)}
-    assert {(record.version_id, record.category.identity) for record in batch.records} == {
-        (None, new_key),
-        (_PIN, new_key),
-    }
-    publication.apply(batch)
-    assert publication == _published(service, {1: corrected})

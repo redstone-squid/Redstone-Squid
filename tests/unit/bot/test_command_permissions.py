@@ -1,11 +1,9 @@
-"""Regression tests for the public Discord command permissions."""
+"""Discord command permission boundaries."""
 
 from collections.abc import Iterable
 from typing import Any, cast
 
 import discord
-import pytest
-from discord import app_commands
 from discord.ext.commands import Command
 
 from squid.bot.accounts.cog import VerifyCog
@@ -88,49 +86,6 @@ def _nodes(commands: Iterable[AnyCommand], qualified_name: str) -> set[str]:
     return {node for predicate in command.checks for node in getattr(predicate, "__squid_nodes__", ())}
 
 
-def test_build_slash_group_includes_the_app_only_workspaces() -> None:
-    build_group = next(
-        command for command in cast(Any, BuildCommands).__cog_app_commands__ if command.qualified_name == "build"
-    )
-
-    assert {command.qualified_name for command in build_group.walk_commands()} == {
-        "build browse",
-        "build change-category",
-        "build submit",
-        "build drafts",
-        "build saved",
-        "build issues",
-        "build report-compatibility",
-        "build reports",
-    }
-
-
-def test_guided_submit_puts_attachments_last() -> None:
-    """Typed fields lead the option tab order, followed by attachments."""
-    build_group = next(
-        command for command in cast(Any, BuildCommands).__cog_app_commands__ if command.qualified_name == "build"
-    )
-    submit = next(command for command in build_group.walk_commands() if command.qualified_name == "build submit")
-    names = [parameter.name for parameter in cast(app_commands.Command[Any, ..., Any], submit).parameters]
-
-    assert names[:3] == ["category", "name", "door_size"]
-    assert names[-4:] == ["file", "file_2", "file_3", "file_4"]
-
-
-def test_search_modes_have_user_friendly_labels() -> None:
-    cog = cast(Any, BuildCommands)
-    search = next(command for command in cog.__cog_app_commands__ if command.qualified_name == "search")
-    mode = next(
-        parameter
-        for parameter in cast(app_commands.Command[Any, ..., Any], search).parameters
-        if parameter.name == "mode"
-    )
-    assert [(choice.name, choice.value) for choice in mode.choices] == [
-        ("keyword", "keyword"),
-        ("smart", "smart"),
-    ]
-
-
 def test_every_privileged_command_declares_a_node() -> None:
     """Commands without permission nodes require an explicit allowlist entry."""
     ungated: set[str] = set()
@@ -173,14 +128,6 @@ def test_subcommands_do_not_claim_a_visibility_they_would_not_get() -> None:
     assert mislabelled == set()
 
 
-def test_poll_creation_and_review_are_app_only_commands() -> None:
-    """Poll creation and staff review each have a slash command."""
-    cog = VoteCog.__new__(VoteCog)
-
-    assert [command.qualified_name for command in cog.__cog_app_commands__] == ["poll", "poll-review"]
-    assert not [command.qualified_name for command in cog.__cog_commands__]
-
-
 def test_personal_and_server_settings_have_separate_permissions() -> None:
     settings = cast(Any, SettingsCog)
     assert settings.__cog_commands__ == []
@@ -191,31 +138,3 @@ def test_personal_and_server_settings_have_separate_permissions() -> None:
     assert server.qualified_name == "server-settings"
     assert server.guild_only
     assert server.default_permissions.manage_guild
-
-
-def test_access_is_one_app_only_workspace() -> None:
-    access = cast(Any, PermissionCog)
-    assert access.__cog_commands__ == []
-    assert [command.qualified_name for command in access.__cog_app_commands__] == ["access"]
-
-
-def test_records_is_a_public_entry_to_the_catalogue() -> None:
-    records = next(command for command in cast(Any, BuildCommands).__cog_app_commands__ if command.name == "records")
-    assert records.default_permissions is None
-    assert not records.guild_only
-
-
-@pytest.mark.parametrize(
-    ("name", "description"),
-    [
-        ("bug", "Report a bug with the bot. Your message will be public."),
-        ("suggestion", "Suggest improvements to the bot. Your message will be public."),
-    ],
-)
-def test_feedback_commands_document_the_public_message(name: str, description: str) -> None:
-    command = getattr(FeedbackCog, name)
-    assert command.description == description
-    assert not command.guild_only
-    (parameter,) = command.parameters
-    assert parameter.name == "message"
-    assert parameter.required

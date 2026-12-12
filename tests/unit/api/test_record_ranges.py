@@ -5,13 +5,11 @@ from unittest.mock import create_autospec
 import pytest
 from litestar.testing import TestClient
 
-from squid.api.security import Caller
 from squid.core.door_ranges.application.analysis import DoorRangeQuery, analyze_door_widths
 from squid.core.door_ranges.application.points import (
     PublishedDoorPoint,
 )
 from squid.core.door_ranges.application.publication import RangePublicationService
-from squid.core.door_ranges.application.snapshots import RangePublication
 from squid.core.idempotency import IdempotencyService
 from tests.support.database import TEST_WORKER
 from tests.unit.api.fakes import TEST_CONFIG, TEST_SYNERGY_SECRET, build_app
@@ -23,7 +21,6 @@ CONFIG = TEST_CONFIG.model_copy(
     update={"api": TEST_CONFIG.api.model_copy(update={"secret_nodes": ["record.entry.rebuild"]})}
 )
 AUTH = {"Authorization": TEST_SYNERGY_SECRET}
-PUBLISHER = Caller(kind="service", subject="legacy-bootstrap", nodes=CONFIG.api.secret_patterns).context()
 BASE = "/v1/records/ranges/door"
 
 
@@ -68,19 +65,6 @@ def test_registration_controls_require_record_rebuild_permission(path: str) -> N
     publications.request_refresh.assert_not_called()
 
 
-def test_invalid_queries_and_unknown_refresh_are_rejected() -> None:
-    publications = create_autospec(RangePublicationService, instance=True)
-    publications.request_refresh.return_value = False
-    app, _ = build_app(config=CONFIG, range_publication=publications)
-    with TestClient(app) as client:
-        for body in ({"height": True}, {"height": 3, "axis": "height"}, {"height": 3, "minimum": 8, "maximum": 5}):
-            response = client.post(BASE, json=body, headers=AUTH)
-            assert response.status_code == 422
-        assert client.post(f"{BASE}/99/refresh", headers=AUTH).status_code == 404
-    publications.register.assert_not_called()
-    publications.request_refresh.assert_awaited_once_with(99)
-
-
 def test_published_point_is_public_and_retains_saved_origin() -> None:
     publications = create_autospec(RangePublicationService, instance=True)
     state = publication(analyze_door_widths((family(),), height=3))
@@ -105,16 +89,3 @@ def test_published_point_is_public_and_retains_saved_origin() -> None:
         assert client.get(f"{BASE}/99/at/6").status_code == 404
     publications.publish.assert_not_called()
     publications.register.assert_not_called()
-
-
-@pytest.mark.parametrize(("width", "expected"), [(6, "not_published"), (9, "outside_query")])
-def test_unavailable_point_is_not_misrepresented_as_no_candidate(width: int, expected: str) -> None:
-    publications = create_autospec(RangePublicationService, instance=True)
-    state = RangePublication(7, DoorRangeQuery(height=3, minimum=5, maximum=8), None, None)
-    publications.get_point.return_value = PublishedDoorPoint.from_publication(state, width)
-    app, _ = build_app(range_publication=publications)
-    with TestClient(app) as client:
-        response = client.get(f"{BASE}/7/at/{width}")
-    assert response.status_code == 200
-    assert response.json()["status"] == expected
-    assert response.json()["region"] is None

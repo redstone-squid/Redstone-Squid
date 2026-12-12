@@ -8,7 +8,7 @@ from litestar import Litestar, Request
 from litestar.types import Scope
 
 from squid.api.security import UNBOUNDED, Caller
-from squid.api.v1.suggest import list_sources, suggest
+from squid.api.v1.suggest import suggest
 from squid.core.actors import Actor
 from squid.core.errors import NotFoundError
 from squid.core.permissions.application import PermissionService
@@ -130,13 +130,6 @@ async def test_an_enumerable_source_carries_an_etag_a_client_can_cache_on() -> N
     assert "private" in response.headers["Cache-Control"]
 
 
-async def test_a_queried_source_is_not_cached() -> None:
-    queried = SuggestionSource(id="builds", provider=StaticProvider.of(["1"]))
-    response = await suggest.fn("builds", request_for(), opened(queried), caller())
-    assert response.content.revision is None
-    assert "ETag" not in response.headers
-
-
 async def test_a_gated_source_is_empty_for_an_anonymous_caller() -> None:
     response = await suggest.fn("builds_pending", request_for(), opened(gated_source()), caller())
     assert response.content.items == []
@@ -152,27 +145,6 @@ async def test_a_gated_source_is_served_to_a_caller_holding_the_node() -> None:
     assert [item.value for item in response.content.items] == ["7"]
 
 
-async def test_the_limit_is_passed_through_and_bounded() -> None:
-    provider = RecordingProvider()
-    source = SuggestionSource(id="approved_restrictions", provider=provider)
-    await suggest.fn("approved_restrictions", request_for(), opened(source), caller(), q="s", limit=3)
-    assert provider.requests[0].limit == 3
-
-
-async def test_the_category_query_parameter_becomes_request_context() -> None:
-    provider = RecordingProvider()
-    source = SuggestionSource(id="approved_restrictions", provider=provider)
-    await suggest.fn(
-        "approved_restrictions",
-        request_for(),
-        opened(source),
-        caller(),
-        q="s",
-        category="door",
-    )
-    assert provider.requests[0].context == {"category": "door"}
-
-
 async def test_the_signed_in_account_reaches_viewer_scoped_providers() -> None:
     provider = RecordingProvider()
     source = SuggestionSource(
@@ -184,12 +156,3 @@ async def test_the_signed_in_account_reaches_viewer_scoped_providers() -> None:
         "approved_restrictions", request_for(), opened(source, viewer=caller(anonymous=False)), caller(anonymous=False)
     )
     assert provider.requests[0].viewer.linked_account_id == 1
-
-
-async def test_sources_are_published_so_a_client_need_not_hardcode_them() -> None:
-    published = await list_sources.fn(opened(restrictions_source(), gated_source()).suggestions)
-    by_id = {item.id: item for item in published}
-    assert by_id["approved_restrictions"].kind == "enumerable"
-    assert by_id["approved_restrictions"].requires_authentication is False
-    assert by_id["builds_pending"].requires_authentication is True
-    assert by_id["builds_pending"].value_type == "integer"

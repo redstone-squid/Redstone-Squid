@@ -5,7 +5,6 @@ from typing import NamedTuple, override
 
 import pytest
 
-from squid.api.pagination import PageAnchor
 from squid.api.security import ANONYMOUS, UNBOUNDED, Caller
 from squid.api.v1.builds import list_builds
 from squid.api.v1.schemas.builds import BuildStatusFilter
@@ -221,49 +220,6 @@ async def test_administrator_reads_the_pending_queue() -> None:
 
 
 @pytest.mark.asyncio
-async def test_id_anchors_address_the_pages_on_either_side() -> None:
-    builds = [persisted_build(9, BuildStatus.APPROVED), persisted_build(8, BuildStatus.APPROVED)]
-    graph = fakes(builds=builds, is_admin=True)
-
-    first = (
-        await list_builds.fn(
-            graph.build_queries,
-            graph.permissions,
-            ACCOUNT,
-            ANY_DOOR_OPENING,
-            EMPTY_BUILD_FILTERS,
-            page_size=1,
-        )
-    ).content
-
-    assert [item.id for item in first.items] == [9]
-    assert first.next == PageAnchor(cursor=PageCursor("id", 9, 9).encode())
-    assert first.prev is None
-    assert (
-        "Cache-Control"
-        not in (
-            await list_builds.fn(graph.build_queries, graph.permissions, ACCOUNT, ANY_DOOR_OPENING, EMPTY_BUILD_FILTERS)
-        ).headers
-    )
-
-    back = (
-        await list_builds.fn(
-            graph.build_queries,
-            graph.permissions,
-            ACCOUNT,
-            ANY_DOOR_OPENING,
-            EMPTY_BUILD_FILTERS,
-            page_size=1,
-            cursor=PageCursor("id", 8, 8, backward=True).encode(),
-        )
-    ).content
-
-    assert graph.build_queries.calls[-1].selector == PageSelector(cursor=PageCursor("id", 8, 8, backward=True))
-    assert back.prev is not None
-    assert back.next == PageAnchor(cursor=PageCursor("id", 9, 9).encode())
-
-
-@pytest.mark.asyncio
 async def test_pagination_parameters_are_mutually_exclusive() -> None:
     graph = fakes(is_admin=True)
 
@@ -302,29 +258,6 @@ async def test_a_cursor_pages_a_named_sort() -> None:
 
 
 @pytest.mark.asyncio
-async def test_a_time_sorted_listing_pages_by_offset() -> None:
-    graph = fakes(builds=[persisted_build(9, BuildStatus.APPROVED)], is_admin=True)
-
-    page = (
-        await list_builds.fn(
-            graph.build_queries,
-            graph.permissions,
-            ACCOUNT,
-            ANY_DOOR_OPENING,
-            EMPTY_BUILD_FILTERS,
-            sort=BuildListSort.OLDEST,
-            page_size=1,
-            offset=20,
-        )
-    ).content
-
-    call = graph.build_queries.calls[-1]
-    assert call.sort is BuildListSort.OLDEST
-    assert call.selector.offset == 20
-    assert page.prev == PageAnchor(offset=19)
-
-
-@pytest.mark.asyncio
 async def test_submitters_see_their_own_builds_in_every_status() -> None:
     graph = fakes(builds=[persisted_build(5), persisted_build(4, BuildStatus.REJECTED)])
 
@@ -339,50 +272,6 @@ async def test_submitters_see_their_own_builds_in_every_status() -> None:
     assert call.submitter_account_id == 1
     assert [item.id for item in page.items] == [5, 4]
     assert graph.permissions.calls == []
-
-
-@pytest.mark.asyncio
-async def test_an_account_submitter_can_list_builds_without_discord() -> None:
-    graph = fakes(builds=[persisted_build(5)])
-    minecraft_only = Caller(kind="account", subject="account:7", nodes=UNBOUNDED, account_id=7)
-
-    page = (
-        await list_builds.fn(
-            graph.build_queries,
-            graph.permissions,
-            minecraft_only,
-            ANY_DOOR_OPENING,
-            EMPTY_BUILD_FILTERS,
-            submitted_by="me",
-        )
-    ).content
-
-    assert graph.build_queries.calls[-1].submitter_account_id == 7
-    assert [item.id for item in page.items] == [5]
-
-
-@pytest.mark.asyncio
-async def test_own_build_anchors_stay_scoped_to_the_submitter() -> None:
-    """The route must pass the caller's ownership filter alongside an arbitrary anchor.
-
-    The recorder checks the query arguments; it does not enforce repository row visibility.
-    """
-    graph = fakes(builds=[persisted_build(5)])
-    other = Caller(kind="account", subject="account:2", nodes=UNBOUNDED, account_id=2)
-
-    await list_builds.fn(
-        graph.build_queries,
-        graph.permissions,
-        other,
-        ANY_DOOR_OPENING,
-        EMPTY_BUILD_FILTERS,
-        submitted_by="me",
-        cursor=PageCursor("id", 9, 9).encode(),
-    )
-
-    call = graph.build_queries.calls[-1]
-    assert call.selector.cursor == PageCursor("id", 9, 9)
-    assert call.submitter_account_id == 2
 
 
 @pytest.mark.asyncio

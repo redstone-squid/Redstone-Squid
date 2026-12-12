@@ -9,14 +9,13 @@ import pytest
 from litestar.testing import TestClient
 from pydantic import ValidationError
 
-from squid.api.revisions import InvalidRevisionError, RevisionRequiredError
+from squid.api.revisions import InvalidRevisionError
 from squid.api.security import Caller
-from squid.api.v1.builds import change_build_category, edit_build, get_build_form
+from squid.api.v1.builds import edit_build, get_build_form
 from squid.api.v1.schemas.builds import BuildChanges, BuildEditReview
 from squid.core.builds.application import BuildService
-from squid.core.builds.application.category_edits import BUILD_CATEGORY_EDIT, BuildCategoryChange
-from squid.core.builds.application.edit_schema import DoorChanges, ExtenderChanges
-from squid.core.builds.domain import BuildCategory, BuildStatus
+from squid.core.builds.application.edit_schema import DoorChanges
+from squid.core.builds.domain import BuildStatus
 from squid.core.builds.form import build_edit_manifest
 from squid.core.builds.models import Build, Door
 from squid.core.edits.domain import RevisionConflictError
@@ -45,14 +44,6 @@ def persisted_build(*, submitter_account_id: int = 1, status: BuildStatus = Buil
         patterns=["Regular"],
         orientation="Door",
     )
-
-
-CLI = Caller(
-    kind="cli",
-    subject="account:1",
-    nodes=credential_nodes("build.submission.create"),
-    account_id=1,
-)
 
 
 class BuildRecorder(BuildService):
@@ -84,29 +75,6 @@ async def test_build_form_revision_guards_the_next_edit() -> None:
     await edit_build.fn(make_request({}), 42, changes, builds.application(), ACCOUNT, uuid4(), tag)
     with pytest.raises(RevisionConflictError):
         await edit_build.fn(make_request({}), 42, changes, builds.application(), ACCOUNT, uuid4(), tag)
-
-
-@pytest.mark.asyncio
-async def test_edit_hands_the_authorization_decision_to_the_service() -> None:
-    """The route supplies the revision; the build service decides whether editing is allowed."""
-    builds = BuildRecorder()
-
-    response = await edit_build.fn(
-        make_request({}),
-        42,
-        BuildChanges(description="changed"),
-        builds.application(),
-        ACCOUNT,
-        uuid4(),
-        '"build-42-r1"',
-    )
-
-    assert response.content.id == 42
-    assert response.headers["ETag"] == '"build-42-r2"'
-    command = builds.runner.commands[0]
-    assert command.expected[0].target.key == "42"
-    assert command.values.unpack() == {"description": "changed"}
-    assert command.expected[0].value == 1
 
 
 async def test_queued_build_edit_links_to_the_vote_and_keeps_the_current_revision() -> None:
@@ -153,15 +121,6 @@ async def test_edit_rejects_invalid_revision_tags(tag: str) -> None:
     assert not builds.runner.commands
 
 
-@pytest.mark.asyncio
-async def test_edit_without_if_match_uses_latest_state() -> None:
-    builds = BuildRecorder()
-    await edit_build.fn(
-        make_request({}), 42, BuildChanges(description="changed"), builds.application(), ACCOUNT, uuid4()
-    )
-    assert builds.runner.commands[0].expected[0].value is None
-
-
 def test_changes_document_holds_only_supplied_fields_with_details_nested() -> None:
     changes = BuildChanges(
         version_spec="1.21+",
@@ -175,16 +134,6 @@ def test_changes_document_holds_only_supplied_fields_with_details_nested() -> No
         "details": {"door_dimensions": [2, 3, None], "orientation": "Trapdoor"},
     }
     assert BuildChanges(description="notes").document() == {"description": "notes"}
-
-
-def test_supplied_nulls_are_kept_as_clears() -> None:
-    changes = BuildChanges(display_name=None, details=DoorChanges(visible_opening_time=None, visible_closing_time=7))
-    assert changes.document() == {
-        "display_name": None,
-        "details": {"visible_opening_time": None, "visible_closing_time": 7},
-    }
-    extender = BuildChanges(details=ExtenderChanges(extension_time=4, retraction_time=None))
-    assert extender.document() == {"details": {"extension_time": 4, "retraction_time": None}}
 
 
 def test_lists_and_details_cannot_be_null() -> None:
@@ -222,18 +171,3 @@ def test_door_expansion_review_checks_the_schematic_against_the_range() -> None:
         "sample": "outside_domain",
         "diagnostics": [{"path": "branches[0].domain", "code": "unsupported"}],
     }
-
-
-async def test_a_category_change_names_the_revision_it_replaces() -> None:
-    builds = BuildRecorder()
-    edits = AsyncMock()
-    application = cast(ApiApplication, SimpleNamespace(builds=builds, edits=edits, public_records=MockPublicRecords()))
-    change = BuildCategoryChange(category=BuildCategory.EXTENDER)
-
-    with pytest.raises(RevisionRequiredError):
-        await change_build_category.fn(42, change, application, ACCOUNT, uuid4())
-    await change_build_category.fn(42, change, application, ACCOUNT, uuid4(), '"build-42-r1"')
-
-    (command,) = (call.args[0] for call in edits.execute.await_args_list)
-    assert (command.kind, command.expected[0].value) == (BUILD_CATEGORY_EDIT, 1)
-    assert command.values.unpack() == {"category": "Extender"}

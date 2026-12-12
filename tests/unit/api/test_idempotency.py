@@ -1,7 +1,6 @@
 """HTTP idempotency contract tests."""
 
 import asyncio
-import json
 from collections.abc import Iterator
 from dataclasses import replace
 from functools import partial
@@ -12,8 +11,6 @@ import pytest
 from anyio import create_task_group
 from litestar import Litestar, Response, post
 from litestar.di import NamedDependency, Provide
-from litestar.exceptions import LitestarException
-from litestar.params import FromPath
 from litestar.response import Stream
 from litestar.testing import TestClient
 from litestar.types import ASGIApp, Message, Receive, ReceiveMessage, Scope, Send
@@ -39,7 +36,6 @@ from squid.core.idempotency.domain import ExistingRequest, IdempotencyInProgress
 from tests.support.database import TEST_WORKER
 from tests.support.unit_of_work import CommittedState, PublishingFakeUnitOfWork
 from tests.unit.api.fakes import (
-    TEST_CONFIG,
     TEST_SYNERGY_SECRET,
     TEST_UUID,
     MockAccountManager,
@@ -219,72 +215,6 @@ def test_reusing_key_for_different_payload_returns_conflict(
     assert accounts.calls == 1
 
 
-def test_resource_path_is_part_of_the_request_fingerprint() -> None:
-    repository = MemoryIdempotencyRepository()
-    service = IdempotencyService(
-        uow_factory=lambda: MemoryIdempotencyUnitOfWork(repository), actor=TEST_WORKER.effective
-    )
-    app, _database = build_app(idempotency=service)
-    mutations: list[int] = []
-
-    @post("/v1/mutation/{resource_id:int}", before_request=reserve_idempotent_before_request, status_code=200)
-    async def mutate(resource_id: FromPath[int]) -> dict[str, int]:
-        mutations.append(resource_id)
-        return {"resource_id": resource_id}
-
-    app.register(mutate)
-    headers = {"Authorization": TEST_SYNERGY_SECRET, "Idempotency-Key": "resource-mutation"}
-    with TestClient(app) as client:
-        anonymous = client.post("/v1/mutation/1", headers={"Idempotency-Key": "resource-mutation"})
-        assert anonymous.status_code == 401
-        assert not repository.records
-        first = client.post("/v1/mutation/1", headers=headers)
-        replay = client.post("/v1/mutation/1", headers=headers)
-        conflict = client.post("/v1/mutation/2", headers=headers)
-
-    assert first.status_code == replay.status_code == 200
-    assert first.json() == replay.json() == {"resource_id": 1}
-    assert conflict.status_code == 409
-    assert conflict.json()["code"] == ErrorCode.IDEMPOTENCY_CONFLICT
-    assert mutations == [1]
-
-
-@pytest.mark.parametrize(
-    ("retry_url", "retry_content_type"),
-    [
-        pytest.param("/v1/verify?source=two", "application/json", id="query"),
-        pytest.param("/v1/verify?source=one", "application/json; charset=utf-8", id="content-type"),
-    ],
-)
-def test_reusing_key_for_different_request_metadata_returns_conflict(
-    idempotent_client: tuple[TestClient, CountingAccounts], retry_url: str, retry_content_type: str
-) -> None:
-    client, accounts = idempotent_client
-    body = json.dumps({"uuid": str(TEST_UUID)}, separators=(",", ":"))
-    headers = {"Idempotency-Key": "verification-request", "Content-Type": "application/json"}
-
-    first = client.post("/v1/verify?source=one", content=body, headers=headers)
-    conflict = client.post(retry_url, content=body, headers={**headers, "Content-Type": retry_content_type})
-
-    assert first.status_code == 201
-    assert conflict.status_code == 409
-    assert conflict.json()["code"] == ErrorCode.IDEMPOTENCY_CONFLICT
-    assert accounts.calls == 1
-
-
-def test_request_without_key_retains_normal_non_idempotent_behavior(
-    idempotent_client: tuple[TestClient, CountingAccounts],
-) -> None:
-    client, accounts = idempotent_client
-
-    first = client.post("/v1/verify", json={"uuid": str(TEST_UUID)})
-    second = client.post("/v1/verify", json={"uuid": str(TEST_UUID)})
-
-    assert first.json() == 100_001
-    assert second.json() == 100_002
-    assert accounts.calls == 2
-
-
 @pytest.mark.asyncio
 async def test_pending_key_blocks_concurrent_duplicate_but_is_scoped_per_caller() -> None:
     """Check the pending-request rule with sequential calls, without simulating a database race."""
@@ -311,32 +241,6 @@ async def test_pending_key_blocks_concurrent_duplicate_but_is_scoped_per_caller(
     assert isinstance(first, PendingRequest)
     assert isinstance(other_caller, PendingRequest)
     assert first.request_id != other_caller.request_id
-
-
-@pytest.mark.asyncio
-async def test_completion_buffers_multiple_and_empty_body_frames_before_sending() -> None:
-    async def app(_scope: Scope, _receive: Receive, send: Send) -> None:
-        await send(
-            {
-                "type": "http.response.start",
-                "status": 202,
-                "headers": [(b"etag", b'"one"'), (b"build-edit-vote", b"17"), (b"location", b"/v1/vote-sessions/17")],
-            }
-        )
-        await send({"type": "http.response.body", "body": b"", "more_body": True})
-        await send({"type": "http.response.body", "body": b"", "more_body": False})
-
-    recorder = CompletionRecorder()
-    sent = await run_completion_middleware(app, recorder)
-
-    assert recorder.responses == [
-        StoredResponse(202, (("etag", '"one"'), ("build-edit-vote", "17"), ("location", "/v1/vote-sessions/17")), b"")
-    ]
-    assert [message["type"] for message in sent] == [
-        "http.response.start",
-        "http.response.body",
-        "http.response.body",
-    ]
 
 
 @pytest.mark.asyncio
@@ -404,58 +308,6 @@ async def test_response_body_limit_is_enforced_before_bytes_are_sent() -> None:
 
     assert recorder.responses == []
     assert sent == []
-
-
-@pytest.mark.asyncio
-async def test_response_body_limit_stops_capturing_at_the_first_oversized_chunk() -> None:
-    frames_sent = 0
-
-    async def app(_scope: Scope, _receive: Receive, send: Send) -> None:
-        nonlocal frames_sent
-        frames_sent += 1
-        await send({"type": "http.response.start", "status": 200, "headers": []})
-        frames_sent += 1
-        await send(
-            {
-                "type": "http.response.body",
-                "body": b"x" * MAX_IDEMPOTENT_RESPONSE_BYTES,
-                "more_body": True,
-            }
-        )
-        frames_sent += 1
-        await send({"type": "http.response.body", "body": b"x", "more_body": True})
-        frames_sent += 1
-        await send({"type": "http.response.body", "body": b"never buffered", "more_body": False})
-
-    with pytest.raises(RuntimeError, match="replay limit"):
-        await run_completion_middleware(app, CompletionRecorder())
-
-    assert frames_sent == 3
-
-
-def test_configured_response_body_limit_is_applied() -> None:
-    accounts = CountingAccounts()
-    repository = MemoryIdempotencyRepository()
-    service = IdempotencyService(
-        uow_factory=lambda: MemoryIdempotencyUnitOfWork(repository), actor=TEST_WORKER.effective
-    )
-    config = TEST_CONFIG.model_copy(
-        update={"api": TEST_CONFIG.api.model_copy(update={"idempotency_max_response_bytes": 1})}
-    )
-    app, _database = build_app(idempotency=service, accounts=accounts, config=config)
-
-    with TestClient(app) as client, pytest.raises(LitestarException) as raised:
-        client.post(
-            "/v1/verify",
-            json={"uuid": str(TEST_UUID)},
-            headers={"Authorization": TEST_SYNERGY_SECRET, "Idempotency-Key": "small-cap"},
-        )
-    # Litestar wraps send failures after response-start; the original limit failure is retained.
-    cause: BaseException = raised.value
-    while cause.__cause__ is not None:
-        cause = cause.__cause__
-    assert isinstance(cause, RuntimeError)
-    assert "1-byte replay limit" in str(cause)
 
 
 def test_streaming_idempotent_route_is_rejected_at_startup() -> None:

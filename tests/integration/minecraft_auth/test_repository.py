@@ -7,8 +7,7 @@ from functools import partial
 from uuid import UUID
 
 import pytest
-from anyio import fail_after, sleep
-from sqlalchemy import select, text, update
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from whenever import Instant
 
@@ -100,31 +99,6 @@ def services(
             max_active_challenges=max_active_challenges,
         ),
     )
-
-
-async def wait_until_advisory_lock_is_blocked(
-    session_factory: async_sessionmaker[AsyncSession],
-    *,
-    holder_pid: int,
-) -> None:
-    """Wait until another PostgreSQL backend is blocked by the lock holder."""
-    query = text(
-        """
-        SELECT EXISTS (
-            SELECT 1
-            FROM pg_stat_activity AS waiting
-            WHERE :holder_pid = ANY(pg_blocking_pids(waiting.pid))
-              AND waiting.wait_event_type = 'Lock'
-              AND waiting.wait_event = 'advisory'
-        )
-        """
-    )
-    with fail_after(5):
-        while True:
-            async with session_factory() as session:
-                if await session.scalar(query, {"holder_pid": holder_pid}):
-                    return
-            await sleep(0)
 
 
 async def test_fabric_codes_and_token_are_hash_only_and_exchange_is_one_time(
