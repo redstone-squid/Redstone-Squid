@@ -437,7 +437,7 @@ class _ResourceView[ValueT](TransactionParticipant[bool]):
             committed.status = self.status
             committed._inputs = self._inputs
             committed.version = self.version
-            self.resource._version_cell.version = self.version
+            self.resource._version_cell.revision = self.version
             _runtime.bump_epoch()
 
     @override
@@ -490,7 +490,7 @@ class _ResourceView[ValueT](TransactionParticipant[bool]):
         self.resource._revision += 1
         self.version = self.resource._revision
         if self is self.resource._committed:
-            self.resource._version_cell.version = self.version
+            self.resource._version_cell.revision = self.version
         _runtime.bump_epoch()
 
     def _notify(self) -> None:

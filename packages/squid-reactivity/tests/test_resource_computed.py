@@ -48,14 +48,15 @@ async def test_validation_leaves_the_error_for_the_loader() -> None:
     assert await report.result == "3"
 
 
-async def test_replacement_during_computed_failure_recovers_on_a_new_input() -> None:
+async def test_invalid_replacement_baseline_aborts_the_whole_transaction() -> None:
     report = Report()
     report.divisor = 2
     assert await report.result == "6"
-    with transaction():
+    with pytest.raises(ZeroDivisionError), transaction():
         report.divisor = 0
         report.result.replace("unknown")
-    assert report.result.status == Ready("unknown")
+    assert report.divisor == 2
+    assert report.result.status == Ready("6")
     report.divisor = 6
     assert await report.result == "2"
 

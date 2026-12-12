@@ -36,6 +36,7 @@ from squid_reactivity._errors import (
     UndeclaredStateError,
 )
 from squid_reactivity._runtime import _runtime
+from squid_reactivity._tracking import _WriteVersion
 from squid_reactivity.transactions._context import (
     ExceptionReport,
     TransactionContext,
@@ -84,16 +85,10 @@ class _Staged[ValueT]:
     name: str
     cell: _Cell[ValueT]
     value: ValueT | _Missing
-    revision: int
+    version: _WriteVersion
     reversible: bool
     default: ValueT | _Missing = _MISSING
     """The declared default this transaction reads while the staged value is empty."""
-
-    @property
-    def version(self) -> int:
-        # A blind write may have been overtaken while the transaction awaited.
-        # Readers must see the revision that publication will actually install.
-        return max(self.revision, self.cell.version + 1)
 
 
 @dataclass(slots=True)
@@ -223,7 +218,7 @@ class _TransactionEngine:
             raise ReactiveWriteError(message)
         entry = self.staged(cell)
         if entry is None:
-            self.writes[cell] = _Staged(owner, name, cell, value, cell.version + 1, cell.reversible)
+            self.writes[cell] = _Staged(owner, name, cell, value, _WriteVersion(cell.version + 1), cell.reversible)
             address = cell.address
             assert isinstance(address, CellAddress)
             changes = self.changed.get(id(owner))
@@ -233,7 +228,7 @@ class _TransactionEngine:
                 changes[1].append(address)
         else:
             entry.value = value
-            entry.revision = entry.version + 1
+            entry.version = _WriteVersion(entry.version.number + 1)
             entry.reversible = entry.reversible and cell.reversible
         # The staged version is what a read inside this transaction reports, so a computed that
         # sampled it has to be told the world moved even though nothing is published yet.
@@ -324,7 +319,7 @@ class _TransactionEngine:
                     del self.resource_views[resource]
                     _runtime.bump_epoch()
                 elif local.loaded and not local.explicit:
-                    self.participants.enlist(resource, resource._view)
+                    self.participants.enlist(resource, lambda local=local: local)
         self.check_preconditions()
         if self.participants:
             # Participants can inspect the overlay. Validation has already run,
@@ -352,7 +347,10 @@ class _TransactionEngine:
         """Install exactly the values and versions recorded in the publication plan."""
         for entry, patch in zip(self.writes.values(), patches, strict=True):
             entry.cell.value = patch.after.raw()
-            entry.cell.version = patch.after_version
+            # Adopt the exact write that readers saw. No cache needs rebasing
+            # when a competing commit advanced the final version number.
+            entry.version.number = patch.after_version
+            entry.cell.revision = entry.version
 
     def finalize_commit(self, commit: TransactionCommit) -> None:
         """Notify reactive consumers after publication, isolating continuation failures."""
@@ -470,7 +468,7 @@ class _TransactionEngine:
                     SlotValue.from_raw(entry.cell.value),
                     SlotValue.from_raw(entry.value),
                     entry.cell.version,
-                    entry.version,
+                    max(entry.version.number, entry.cell.version + 1),
                     reversible=entry.reversible,
                 )
                 for entry in self.writes.values()

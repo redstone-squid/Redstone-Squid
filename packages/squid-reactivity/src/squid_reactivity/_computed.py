@@ -120,7 +120,7 @@ class _ComputedNode(_ReactiveSource):
                 actual = source.validated_version()
                 if actual != seen:
                     if recording is not None:
-                        recording._invalidate(self, self._label, source, seen, actual)
+                        recording._invalidate(self, self._label, source, int(seen), int(actual))
                     break
             else:
                 cache.epoch = _runtime.epoch
@@ -179,17 +179,14 @@ class _ComputedInput(_ReactiveSource):
     def dependencies(self) -> Iterable[_ReactiveSource]:
         return self.node.dependencies()
 
-    def _current_version(self) -> int:
-        try:
-            return self.node.validated_version()
-        except Exception:
-            # Let the loader handle the error on its next run. Merely checking
-            # the resource's status must not raise a newly failing input.
-            return -1
-
     @override
     def validated_version(self) -> int:
-        version = self._current_version()
+        try:
+            version = self.node.validated_version()
+        except Exception:
+            # Rechecking a cache only needs to know that the old result is
+            # stale. An explicit replacement needs a valid baseline below.
+            return -1
         if self.version <= 0 or version <= 0 or version == self.version:
             return version
         if _equal(self.value, self.node.current_cache().value):
@@ -198,7 +195,7 @@ class _ComputedInput(_ReactiveSource):
 
     @override
     def baseline(self) -> tuple[_ReactiveSource, int]:
-        version = self._current_version()
+        version = self.node.validated_version()
         return _ComputedInput(self.node, self.node.current_cache().value, version), version
 
 

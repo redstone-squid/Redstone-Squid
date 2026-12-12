@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, Final, override
 
 from squid_reactivity._access import _READ_CONSISTENCY, SubscriptionSource, _active, _ReadConsistency
 from squid_reactivity._runtime import _runtime
-from squid_reactivity._tracking import FRAME, _ReactiveSource
+from squid_reactivity._tracking import FRAME, _ReactiveSource, _Revision
 
 if TYPE_CHECKING:
     from squid_reactivity.topics import DependencyAddress
@@ -117,14 +117,14 @@ class _Cell[ValueT](_ReactiveSource):
     VersionSource uses an unassigned cell to participate in transaction read checks.
     """
 
-    __slots__ = ("__weakref__", "_address", "identity", "reversible", "value", "version")
+    __slots__ = ("__weakref__", "_address", "identity", "reversible", "revision", "value")
 
     def __init__(
         self, value: ValueT | _Missing = _MISSING, version: int = 0, address: DependencyAddress | None = None
     ) -> None:
         self.identity = uuid.uuid7()
         self.value: ValueT | _Missing = value
-        self.version = version
+        self.revision: _Revision = version
         self.reversible = True
         self._address = address
 
@@ -132,6 +132,11 @@ class _Cell[ValueT](_ReactiveSource):
     @override
     def address(self) -> DependencyAddress | None:
         return self._address
+
+    @property
+    def version(self) -> int:
+        """Committed number for conflict checks and patch history."""
+        return int(self.revision)
 
     @property
     def target_id(self) -> str:
@@ -156,7 +161,7 @@ class _Cell[ValueT](_ReactiveSource):
             policy = _READ_CONSISTENCY.get()
             if self.address is not None and policy is not _ReadConsistency.RELAXED:
                 current.observe(self, strong=policy is _ReadConsistency.STRONG)
-        self.track(self.version)
+        self.track(self.revision)
         return self.value
 
     def staged_value(self) -> ValueT | _Missing:
@@ -173,10 +178,10 @@ class _Cell[ValueT](_ReactiveSource):
 
     def touch(self) -> None:
         """Advance the version without replacing the value."""
-        self.version += 1
+        self.revision = self.version + 1
         _runtime.bump_epoch()
 
-    def track(self, version: int) -> None:
+    def track(self, version: _Revision) -> None:
         """Record a read of this cell at `version` with whatever is consuming it."""
         FRAME.get().record(self, version)
 
@@ -185,14 +190,14 @@ class _Cell[ValueT](_ReactiveSource):
         return ()
 
     @override
-    def validated_version(self) -> int:
+    def validated_version(self) -> _Revision:
         """Return the staged version when present, otherwise the committed version."""
         current = _active()
         if current is not None:
             entry = current.staged(self)
             if entry is not None:
                 return entry.version
-        return self.version
+        return self.revision
 
 
 class VersionSource(SubscriptionSource):

@@ -119,7 +119,7 @@ def inspect_model(owner: ReactiveStateOwner) -> ModelSnapshot:
     for name, descriptor in _state_fields(owner).items():
         cell = descriptor.cell(owner)
         cells[name] = CellReport(
-            id(cell), cell.validated_version(), descriptor.is_set(owner), descriptor.opaque, cell.target_id
+            id(cell), int(cell.validated_version()), descriptor.is_set(owner), descriptor.opaque, cell.target_id
         )
     computed: dict[str, ComputedReport] = {}
     for name, descriptor in _descriptors(type(owner), _Computed):

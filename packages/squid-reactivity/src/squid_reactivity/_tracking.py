@@ -44,6 +44,23 @@ class AsyncBinding[StatusT](Protocol):
         ...
 
 
+@dataclass(slots=True, eq=False)
+class _WriteVersion:
+    """Identify one staged write by identity, even after it publishes.
+
+    The number is provisional until commit. Two transactions can propose the
+    same number for different writes, so graph validation compares tokens.
+    """
+
+    number: int
+
+    def __int__(self) -> int:
+        return self.number
+
+
+type _Revision = int | _WriteVersion
+
+
 class EvaluationFrame(NamedTuple):
     collector: Dependencies | None = None
     loading: object | None = None
@@ -51,7 +68,7 @@ class EvaluationFrame(NamedTuple):
     stack: tuple[object, ...] = ()
     read_only: object | None = None
 
-    def record(self, source: _ReactiveSource, version: int) -> None:
+    def record(self, source: _ReactiveSource, version: _Revision) -> None:
         # A load reading its own status would invalidate itself on installation.
         if self.collector is not None and self.loading is not source:
             self.collector.record(source, version)
@@ -148,11 +165,11 @@ class _ReactiveSource(Protocol):
 
     def dependencies(self) -> Iterable[_ReactiveSource]: ...
 
-    def baseline(self) -> tuple[_ReactiveSource, int]:
+    def baseline(self) -> tuple[_ReactiveSource, _Revision]:
         """Capture a dependency for an authoritative replacement."""
         return self, self.validated_version()
 
-    def validated_version(self) -> int:
+    def validated_version(self) -> _Revision:
         """Validate dependencies synchronously and return the resulting version.
 
         Computed values may recompute; resources may become pending. This method
@@ -171,9 +188,9 @@ class Dependencies:
     sources. watch() adds a topic dependency even though that topic has no stored value.
     """
 
-    sources: dict[_ReactiveSource, int] = field(default_factory=dict)
+    sources: dict[_ReactiveSource, _Revision] = field(default_factory=dict)
 
-    def record(self, source: _ReactiveSource, version: int) -> None:
+    def record(self, source: _ReactiveSource, version: _Revision) -> None:
         """Keep the last version read from each source."""
         self.sources[source] = version
 
@@ -187,7 +204,7 @@ class Dependencies:
             actual = source.validated_version()
             if actual != seen:
                 if recording := _recording():
-                    recording._invalidate(target, name, source, seen, actual)
+                    recording._invalidate(target, name, source, int(seen), int(actual))
                 return False
         return True
 
@@ -225,13 +242,12 @@ class Dependencies:
         return tuple(found)
 
 
+@dataclass(slots=True)
 class _LoadInputs(Dependencies):
     """Keep the first version so a second read after an await cannot hide a change."""
 
-    __slots__ = ()
-
     @override
-    def record(self, source: _ReactiveSource, version: int) -> None:
+    def record(self, source: _ReactiveSource, version: _Revision) -> None:
         self.sources.setdefault(source, version)
 
 

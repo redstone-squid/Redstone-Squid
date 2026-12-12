@@ -293,3 +293,35 @@ def test_computed_keeps_ambient_results_local_to_each_view() -> None:
             assert owner.snapshot == ambient
         assert owner.snapshot == 0
     assert calls == [0, 1, 2]
+
+
+def test_captured_write_survives_renumbering_but_not_another_write() -> None:
+    model = Model()
+    with transaction():
+        model.value = 10
+        with observe_reads() as first:
+            assert model.value == 10
+        model.value = 20
+        assert not first.current()
+        with observe_reads() as final:
+            assert model.value == 20
+        writer = Context()
+        writer.run(setattr, model, "value", 30)
+        writer.run(setattr, model, "value", 40)
+        assert not writer.run(final.current)
+        assert final.current()
+
+    assert final.current()
+    model.value = 50
+    assert not final.current()
+
+
+def test_rolled_back_write_cannot_match_a_future_commit() -> None:
+    model = Model()
+    with pytest.raises(ValueError), transaction():
+        model.value = 10
+        with observe_reads() as abandoned:
+            assert model.value == 10
+        raise ValueError
+    model.value = 20
+    assert not abandoned.current()
