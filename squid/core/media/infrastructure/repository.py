@@ -186,6 +186,7 @@ class PostgresMediaJobRepository(MediaJobRepository):
             },
         )
 
+    @override
     async def stage_source(self, upload: MediaUploadMetadata) -> None:
         """Let the object sweeper recover this attempt if the uploader dies before registration."""
         await self._active_session().execute(
@@ -199,6 +200,7 @@ class PostgresMediaJobRepository(MediaJobRepository):
             )
         )
 
+    @override
     async def finish_source_staging(self, object_key: str) -> None:
         """Transfer cleanup to the upload row in the same commit that makes the job runnable."""
         key = await self._active_session().scalar(

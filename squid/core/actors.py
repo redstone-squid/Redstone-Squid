@@ -4,7 +4,7 @@ from abc import ABC, abstractmethod
 from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
 from enum import StrEnum
-from typing import ClassVar, Literal
+from typing import ClassVar, Literal, override
 from uuid import UUID, uuid4
 
 from squid.core.errors import AuthenticationError, AuthorizationError, InvalidStateError
@@ -83,11 +83,13 @@ class AnonymousActor(_Principal):
     kind: ClassVar[Literal[ActorKind.ANONYMOUS]] = ActorKind.ANONYMOUS
 
     @property
+    @override
     def key(self) -> str:
         message = "An edit requires an identified actor"
         raise ValueError(message)
 
     @property
+    @override
     def reference(self) -> str:
         return "anonymous"
 
@@ -98,6 +100,7 @@ class GuestActor(_Principal):
     guest_session_id: UUID
 
     @property
+    @override
     def key(self) -> str:
         return f"guest:{self.guest_session_id}"
 
@@ -125,6 +128,7 @@ class UserActor(_Principal):
             raise ValueError(message)
 
     @property
+    @override
     def key(self) -> str:
         if self.account_id is not None:
             return f"account:{self.account_id}"
@@ -144,6 +148,7 @@ class ServiceActor(_Principal):
             raise ValueError(message)
 
     @property
+    @override
     def key(self) -> str:
         return f"service:{self.service_id}"
 
@@ -159,6 +164,7 @@ class WorkerActor(_Principal):
             raise ValueError(message)
 
     @property
+    @override
     def key(self) -> str:
         return f"worker:{self.worker_name}"
 

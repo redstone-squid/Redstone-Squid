@@ -1,6 +1,6 @@
 """Record notification transport commands; PostgreSQL tests cover revision enforcement."""
 
-from typing import Protocol
+from typing import Protocol, override
 
 from squid.core.edits.application import EditRunner
 from squid.core.edits.domain import EditCommand, EditOutcome, EditReceipt, EditResult, EditValues, Revision
@@ -38,6 +38,7 @@ class NotificationEditRecorder(ActorBound, EditRunner):
         self.visibility = visibility
         self.commands: list[EditCommand] = []
 
+    @override
     async def execute(self, command: EditCommand) -> EditResult:
         actor = self.acting_actor()
         self.commands.append(command)

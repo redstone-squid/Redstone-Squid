@@ -1,6 +1,7 @@
 """Collection focus and async movement share one accepted revision."""
 
 import asyncio
+from typing import override
 
 import anyio
 import pytest
@@ -281,6 +282,7 @@ async def test_numbered_navigation_retains_the_visible_item_on_resize() -> None:
 
 async def test_window_controls_follow_tokens_and_reject_page_requests() -> None:
     class Events(sl.sources.CursorSource[str]):
+        @override
         async def read(self, cursor: str | None, limit: int) -> sl.sources.Window[str]:
             if cursor == "later":
                 return sl.sources.Window(("b",), previous="start")

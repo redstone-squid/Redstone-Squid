@@ -1,6 +1,12 @@
 """The application's unit of work, with a repository for every feature package."""
 
-from functools import cached_property
+from typing import TYPE_CHECKING, override
+
+if TYPE_CHECKING:
+    # Model repository reads as properties for structural protocol checks.
+    cached_property = property
+else:
+    from functools import cached_property
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm.exc import StaleDataError
@@ -104,6 +110,7 @@ class SqlAlchemyUnitOfWork(SessionUnitOfWork):
     async def emit(self, event: EventFact) -> None:
         await publish_domain_event(self._active_session(), event)
 
+    @override
     async def commit(self) -> None:
         try:
             await super().commit()
@@ -111,6 +118,7 @@ class SqlAlchemyUnitOfWork(SessionUnitOfWork):
             # Only `Revisioned` rows have version counters, so a stale write is a lost edit race.
             raise ConcurrentEditError from error
 
+    @override
     async def _before_commit(self) -> None:
         if self._impersonation_use is not None:
             await self.impersonation.count_commit(self._impersonation_use)

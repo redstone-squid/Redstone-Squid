@@ -1,7 +1,7 @@
 """A transport recorder for account edit commands; database invariants have integration tests."""
 
 from dataclasses import fields
-from typing import Protocol
+from typing import Protocol, override
 
 from squid.core.accounts.application.edits import UNLINK_EDIT, ProfileValues
 from squid.core.accounts.domain import ProfileUpdate
@@ -26,6 +26,7 @@ class AccountEditRecorder(ActorBound, EditRunner):
         self.accounts = accounts
         self.commands: list[EditCommand] = []
 
+    @override
     async def execute(self, command: EditCommand) -> EditResult:
         actor = self.acting_actor()
         self.commands.append(command)

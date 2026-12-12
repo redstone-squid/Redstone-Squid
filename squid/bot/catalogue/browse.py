@@ -87,6 +87,7 @@ class _BuildSource(sl.sources.OffsetSource[ListedBuild]):
         self._client = client
         self._statuses = statuses
 
+    @override
     async def read(self, offset: int, limit: int) -> sl.sources.Slice[ListedBuild]:
         application = (
             self._client.application_for(await self._actor())

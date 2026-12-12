@@ -56,6 +56,7 @@ class VectorScope(PublishingFakeUnitOfWork[FakeVectorIndex]):
         return self.state
 
     @property
+    @override
     def builds(self) -> FakeVectorIndex:
         return self.state
 

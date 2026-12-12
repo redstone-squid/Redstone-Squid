@@ -3,7 +3,7 @@
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from re import fullmatch
-from typing import Literal, Self
+from typing import Literal, Self, override
 
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.errors import DataIntegrityError
@@ -35,6 +35,7 @@ class RecordDocumentKey:
         record_id, version_id = match.groups()
         return cls(int(record_id), int(version_id) if version_id is not None else None)
 
+    @override
     def __str__(self) -> str:
         scope = "" if self.version_id is None else f"@{self.version_id}"
         return f"record:{self.record_id}{scope}"

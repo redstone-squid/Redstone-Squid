@@ -1,4 +1,5 @@
 import asyncio
+from typing import override
 from unittest.mock import AsyncMock
 
 import anyio
@@ -11,6 +12,7 @@ from squid_ui.ext.discord.reactive_view import ReactiveLayoutView, ReactiveView
 class Counter(ReactiveView):
     count: int = state(0)
 
+    @override
     def render(self) -> str:
         return str(self.count)
 
@@ -65,6 +67,7 @@ class Status(ReactiveLayoutView):
         self.label = discord.ui.TextDisplay("Queued")
         self.add_item(discord.ui.Container(self.label))
 
+    @override
     def render(self) -> None:
         self.label.content = self.status
 

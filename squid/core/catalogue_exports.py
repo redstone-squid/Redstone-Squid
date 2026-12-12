@@ -3,7 +3,7 @@
 from collections.abc import AsyncGenerator, AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from dataclasses import asdict, replace
-from typing import Protocol
+from typing import Protocol, override
 
 from squid.core.actors import Actor
 from squid.core.builds.application.queries import (
@@ -76,6 +76,7 @@ def build_row(build: Build) -> dict[str, object]:
 class CatalogueExportUnitOfWork(BuildQueryUnitOfWork, PublicRecordUnitOfWork, SearchUnitOfWork, Protocol):
     # Both bases declare this property; the full repository satisfies each.
     @property
+    @override
     def record_queries(self) -> RecordQueryRepository: ...
 
 

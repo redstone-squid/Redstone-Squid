@@ -2,7 +2,7 @@
 
 from collections.abc import Mapping
 from dataclasses import replace
-from typing import Protocol
+from typing import Protocol, override
 from uuid import UUID
 
 from whenever import Instant
@@ -65,6 +65,7 @@ class EditDraftRepository(DraftRepository, Protocol):
 
 class BuildDraftUnitOfWork(BuildFieldsUnitOfWork, DraftUnitOfWork, Protocol):
     @property
+    @override
     def submission_drafts(self) -> EditDraftRepository: ...
 
 

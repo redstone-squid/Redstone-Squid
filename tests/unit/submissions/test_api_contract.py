@@ -171,6 +171,7 @@ class FakeDrafts(ActorBound, SubmissionDraftCommands):
         assert draft_actor_id(actor) == ACCOUNT_ID
         return self.current
 
+    @override
     async def progress(self, draft: StoredDraft) -> FormProgress | None:
         return None
 

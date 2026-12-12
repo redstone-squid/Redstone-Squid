@@ -79,10 +79,12 @@ class NotificationRecorder(ActorBound, NotificationService, NotificationWrites):
     async def preferences(self) -> NotificationPreferences:
         return self.preferences_result
 
+    @override
     async def set_preferences(self, account_id: int, *, web_enabled: bool, dm_enabled: bool) -> NotificationPreferences:
         self.preference_updates.append((account_id, web_enabled, dm_enabled))
         return self.preferences_result
 
+    @override
     async def subscribe(self, account_id: int, target: SubscriptionTarget) -> NotificationSubscription:
         self.subscription_calls.append((account_id, target))
         assert self.subscription_result is not None
@@ -112,11 +114,13 @@ class NotificationRecorder(ActorBound, NotificationService, NotificationWrites):
             self.subscription_result, filter_summary=None if record_filter is None else record_filter.summary({})
         ), 1
 
+    @override
     async def mark_read(
         self, account_id: int, notification_id: int, *, visibility: InboxVisibility = DEFAULT_INBOX_VISIBILITY
     ) -> None:
         self.read_changes.append((account_id, notification_id, True, visibility))
 
+    @override
     async def mark_unread(
         self, account_id: int, notification_id: int, *, visibility: InboxVisibility = DEFAULT_INBOX_VISIBILITY
     ) -> None:

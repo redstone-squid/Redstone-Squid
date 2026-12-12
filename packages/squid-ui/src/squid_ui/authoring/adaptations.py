@@ -10,11 +10,10 @@ section.
 """
 
 from collections.abc import Awaitable, Callable, Iterable, Mapping
-from dataclasses import Field as DataclassField
 from dataclasses import dataclass, field
 from enum import IntEnum
 from types import MappingProxyType
-from typing import TYPE_CHECKING, Any, ClassVar, Literal
+from typing import TYPE_CHECKING, ClassVar, Literal
 
 from squid_ui.content.text import TextLike
 from squid_ui.pages import FIRST_PAGE, InitialPage, PageEvent, PageOwnership, RoutedPage, page_owner
@@ -116,24 +115,18 @@ class Adaptable[RenderTargetT = RenderTarget, ContextT = object](Renderable[Rend
         return Budgeted(paged, CharacterBudget(min, chars, stretch))
 
 
+@dataclass(frozen=True, slots=True)
 class Wrapper[RenderTargetT = RenderTarget, ContextT = object](Renderable[RenderTargetT, ContextT]):
     """A node that wraps exactly one ``node`` with a layout constraint or permission."""
 
-    __slots__ = ()
-    __dataclass_fields__: ClassVar[dict[str, DataclassField[Any]]]
+    node: Renderable[RenderTargetT, ContextT]
     STRUCTURE: ClassVar[Structure] = Structure(layout=("node",))
-
-    if TYPE_CHECKING:
-
-        @property
-        def node(self) -> Renderable[RenderTargetT, ContextT]: ...
 
 
 @dataclass(frozen=True, slots=True)
 class Truncated[RenderTargetT = RenderTarget, ContextT = object](
     Wrapper[RenderTargetT, ContextT], Adaptable[RenderTargetT, ContextT]
 ):
-    node: Renderable[RenderTargetT, ContextT]
     keep: Literal["head", "tail"] = "head"
 
 
@@ -141,14 +134,14 @@ class Truncated[RenderTargetT = RenderTarget, ContextT = object](
 class Spilled[RenderTargetT = RenderTarget, ContextT = object](
     Wrapper[RenderTargetT, ContextT], Adaptable[RenderTargetT, ContextT]
 ):
-    node: Renderable[RenderTargetT, ContextT]
+    pass
 
 
 @dataclass(frozen=True, slots=True)
 class Intact[RenderTargetT = RenderTarget, ContextT = object](
     Wrapper[RenderTargetT, ContextT], Adaptable[RenderTargetT, ContextT]
 ):
-    node: Renderable[RenderTargetT, ContextT]
+    pass
 
 
 def text_loss_permission(ancestors: Iterable[object]) -> Truncated | Spilled | BestEffort | None:
@@ -168,7 +161,6 @@ def text_loss_permission(ancestors: Iterable[object]) -> Truncated | Spilled | B
 class OptionalContent[RenderTargetT = RenderTarget, ContextT = object](
     Wrapper[RenderTargetT, ContextT], Adaptable[RenderTargetT, ContextT]
 ):
-    node: Renderable[RenderTargetT, ContextT]
     importance: Importance = Importance.LOW
 
 
@@ -176,7 +168,7 @@ class OptionalContent[RenderTargetT = RenderTarget, ContextT = object](
 class BestEffort[RenderTargetT = RenderTarget, ContextT = object](
     Wrapper[RenderTargetT, ContextT], Adaptable[RenderTargetT, ContextT]
 ):
-    node: Renderable[RenderTargetT, ContextT]
+    pass
 
 
 @dataclass(frozen=True, slots=True)
@@ -212,7 +204,6 @@ class Budgeted[RenderTargetT = RenderTarget, ContextT = object](
     the candidate. Text is budgeted only through ``characters``.
     """
 
-    node: Renderable[RenderTargetT, ContextT]
     characters: CharacterBudget | None = None
     limits: Mapping[Axis, int] = field(default_factory=dict, kw_only=True)
 
@@ -235,16 +226,12 @@ class Unbreakable[RenderTargetT = RenderTarget, ContextT = object](
 ):
     """Keep every primitive produced by ``node`` together on a region page."""
 
-    node: Renderable[RenderTargetT, ContextT]
-
 
 @dataclass(frozen=True, slots=True)
 class KeepWithNext[RenderTargetT = RenderTarget, ContextT = object](
     Wrapper[RenderTargetT, ContextT], Adaptable[RenderTargetT, ContextT]
 ):
     """Forbid a region page break immediately after ``node``."""
-
-    node: Renderable[RenderTargetT, ContextT]
 
 
 @dataclass(frozen=True, slots=True)
@@ -256,7 +243,6 @@ class Paged[RenderTargetT = RenderTarget, ContextT = object](
     Without ``chars``, a page takes whatever space the message has left.
     """
 
-    node: Renderable[RenderTargetT, ContextT]
     key: str
     chars: int | None
     min_fill: int = 0

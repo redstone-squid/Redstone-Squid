@@ -7,7 +7,7 @@ import weakref
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, override
 
 import anyio
 
@@ -125,6 +125,7 @@ class MessageRootScheduler(Scheduler):
         self._failed = 0
         self._unchanged = 0
 
+    @override
     def watch(self, message_root: AnyMessageRoot) -> Callable[[], None]:
         """Observe a delivered mount's edit-authority deadline until it finishes."""
         if message_root.finished:
@@ -148,6 +149,7 @@ class MessageRootScheduler(Scheduler):
 
         return unwatch
 
+    @override
     def schedule(self, message_root: AnyMessageRoot) -> None:
         """Enqueue a refresh while coalescing requests for the same mount."""
         if message_root.finished:
@@ -162,6 +164,7 @@ class MessageRootScheduler(Scheduler):
         message_root.runtime.invalidate_address(address)
         self._enqueue(message_root)
 
+    @override
     def schedule_invalidated(self, message_root: AnyMessageRoot, address: DependencyAddress) -> None:
         """Enqueue a root whose runtime already invalidated the observed address."""
         self._enqueue(message_root)

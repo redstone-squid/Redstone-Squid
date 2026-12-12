@@ -72,9 +72,11 @@ class NotificationRecorder(ActorBound, NotificationService, NotificationWrites):
         self.subscription_reads += 1
         return ()
 
+    @override
     async def set_preferences(self, account_id: int, *, web_enabled: bool, dm_enabled: bool) -> NotificationPreferences:
         return NotificationPreferences(account_id, web_enabled=web_enabled, dm_enabled=dm_enabled)
 
+    @override
     async def subscribe(self, account_id: int, target: SubscriptionTarget) -> NotificationSubscription:
         self.subscribe_calls.append((account_id, target))
         return NotificationSubscription(
@@ -113,6 +115,7 @@ class NotificationRecorder(ActorBound, NotificationService, NotificationWrites):
         )
         return Inbox(page, unread_count=sum(item.read_at is None for item in items))
 
+    @override
     async def mark_read(
         self,
         account_id: int,
@@ -122,6 +125,7 @@ class NotificationRecorder(ActorBound, NotificationService, NotificationWrites):
     ) -> None:
         self.read_changes.append((account_id, notification_id, True, visibility))
 
+    @override
     async def mark_unread(
         self,
         account_id: int,

@@ -1,5 +1,7 @@
 """Small in-memory build editor for transport tests; database tests exercise the handler."""
 
+from typing import override
+
 from squid.bot.submission.ui.build_edit import BuildEditWorkspace
 from squid.core.actors import Actor, UserActor
 from squid.core.builds.application.edit_values import BuildState
@@ -27,6 +29,7 @@ class BuildEditRecorder(ActorBound, EditRunner):
         self.error = error
         self.commands: list[EditCommand] = []
 
+    @override
     async def execute(self, command: EditCommand) -> EditResult:
         actor = self.acting_actor()
         self.commands.append(command)

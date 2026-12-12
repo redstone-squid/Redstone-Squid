@@ -2,7 +2,7 @@
 
 from collections import Counter
 from collections.abc import Awaitable, Callable
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, override
 
 from discord.utils import format_dt
 
@@ -39,6 +39,7 @@ class RecordSource(sl.sources.OffsetSource[PublicRecordSummary]):
         )
         return None if offset is None else sl.sources.Position(offset=offset // size * size)
 
+    @override
     async def read(self, offset: int, limit: int) -> sl.sources.Slice[PublicRecordSummary]:
         page = await self._client.current_application().public_records.list_page(
             selector=PageSelector(offset=offset),

@@ -1,7 +1,7 @@
 """Committed record state shared by application test scopes."""
 
 from collections.abc import Sequence
-from typing import Protocol
+from typing import Protocol, override
 
 from squid.core.door_ranges.application.analysis import DoorRangeQuery
 from squid.core.records.application.candidates import CandidateBuild
@@ -72,6 +72,7 @@ class FakeDoorRangeRegistry(DoorRangeRegistry):
     def __init__(self, queries: Sequence[tuple[int, DoorRangeQuery]] = ()) -> None:
         self.queries = tuple(queries)
 
+    @override
     async def list_registered(self) -> Sequence[tuple[int, DoorRangeQuery]]:
         return self.queries
 
@@ -80,12 +81,15 @@ class FakeDoorRegionReader(DoorRegionReader):
     def __init__(self, publications: Sequence[DoorRegionPublication] = ()) -> None:
         self.publications = {publication.query.key: publication for publication in publications}
 
+    @override
     async def registered(self) -> tuple[DoorRecordQuery, ...]:
         return tuple(publication.query for publication in self.publications.values())
 
+    @override
     async def current(self, query: DoorRecordQuery) -> DoorRegionPublication | None:
         return self.publications.get(query.key)
 
+    @override
     async def history(self, query: DoorRecordQuery, opening: tuple[int, int, int]) -> tuple[PointPublication, ...]:
         return ()
 

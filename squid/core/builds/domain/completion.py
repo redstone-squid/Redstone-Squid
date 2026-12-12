@@ -3,6 +3,7 @@
 import re
 from dataclasses import dataclass
 from datetime import date
+from typing import override
 
 from whenever import Instant
 
@@ -34,6 +35,7 @@ class CompletionDate:
             return None
         return cls(year, month, day)
 
+    @override
     def __str__(self) -> str:
         parts = [f"{self.year:04}", *(f"{part:02}" for part in (self.month, self.day) if part is not None)]
         return "-".join(parts)
