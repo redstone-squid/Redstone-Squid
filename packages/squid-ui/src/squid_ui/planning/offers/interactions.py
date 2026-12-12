@@ -360,8 +360,8 @@ class _ChoiceMenu:
     ) -> BoundFragment[Realization]:
         # A single pick always replaces the previous pick, even on a different page.
         selected = self.menu.selection.value if self.menu.retained and self.menu.maximum > 1 else ()
-        window = SelectionWindow.capture((option.value for option in options), selected)
-        low, high = window.bounds(self.menu.minimum, self.menu.maximum)
+        window = SelectionWindow(frozenset(option.value for option in options))
+        low, high = window.bounds(selected, self.menu.minimum, self.menu.maximum)
         blocked = high < max(1, low)
         node = replace(
             self.select.node,

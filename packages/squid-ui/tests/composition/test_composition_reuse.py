@@ -362,9 +362,11 @@ async def test_windowed_selection_rebinds_the_exact_scope_of_each_page() -> None
     await last.bindings["pick"].handler(testing.selection_event("26", "26"))
     await last.bindings["pick"].handler(testing.selection_event("25", "26"))
     assert not changes
+    await last.bindings["pick"].handler(testing.selection_event("25"))
     await last.bindings["pick"].handler(testing.selection_event("26"))
     await current.bindings["pick"].handler(testing.selection_event())
     assert changes == [
+        ("new", ("0", "25", "filtered"), (), ()),
         ("new", ("0", "filtered", "26"), ("26",), ("25",)),
         ("new", ("25", "filtered"), (), ("0",)),
     ]
@@ -385,5 +387,6 @@ async def test_windowed_single_pick_replaces_a_selection_on_another_page() -> No
         ).windowed(initial="25"),
         target=V2,
     )
+    await result.bindings["pick"].handler(testing.selection_event())
     await result.bindings["pick"].handler(testing.selection_event("25"))
     assert [(change.selected, change.removed) for change in changes] == [(("25",), ("0",))]

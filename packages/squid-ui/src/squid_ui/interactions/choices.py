@@ -6,23 +6,20 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True, slots=True)
 class SelectionWindow:
-    """The keys a submission can replace and the selections outside that scope."""
+    """The keys a submission can replace, independent of the current selection."""
 
     visible: frozenset[str]
-    retained: tuple[str, ...]
 
-    @classmethod
-    def capture(cls, visible: Iterable[str], selected: Iterable[str]) -> SelectionWindow:
-        keys = frozenset(visible)
-        return cls(keys, tuple(key for key in selected if key not in keys))
-
-    def bounds(self, minimum: int, maximum: int) -> tuple[int, int]:
+    def bounds(self, selected: Iterable[str], minimum: int, maximum: int) -> tuple[int, int]:
         """Reserve room for selections the menu cannot change."""
-        count = len(self.retained)
+        count = sum(key not in self.visible for key in selected)
         return max(0, minimum - count), min(len(self.visible), maximum - count)
 
-    def replace(self, values: tuple[str, ...]) -> tuple[str, ...] | None:
-        """Reject a submission containing duplicate or out-of-window keys."""
-        if len(set(values)) != len(values) or not self.visible.issuperset(values):
+    def replace(self, previous: tuple[str, ...], values: tuple[str, ...]) -> tuple[str, ...] | None:
+        """Keep existing picks in order and append new ones. Reject invalid submissions."""
+        submitted = set(values)
+        if len(submitted) != len(values) or not self.visible.issuperset(submitted):
             return None
-        return (*self.retained, *values)
+        kept = tuple(key for key in previous if key not in self.visible or key in submitted)
+        added = submitted.difference(previous)
+        return (*kept, *(key for key in values if key in added))

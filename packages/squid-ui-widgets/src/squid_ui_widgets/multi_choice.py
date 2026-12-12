@@ -226,7 +226,7 @@ class MultiChoice:
                 if isinstance(raw, list | tuple)
                 else (() if raw is None else (str(raw),))
             )
-            merged = SelectionWindow.capture(self._available, state.staged).replace(values)
+            merged = SelectionWindow(frozenset(self._available)).replace(state.staged, values)
             if merged is None or self._modal_bounds(state) is None:
                 return state
             return self._commit_valid(MultiChoiceState(self._ordered(merged), state.committed, state.pages))
@@ -255,7 +255,7 @@ class MultiChoice:
             window = OptionWindow.resolve(group.choices, scope.page, self.window_size)
             if not window.matches(scope):
                 return state
-        staged = SelectionWindow.capture(window.keys, state.staged).replace(values)
+        staged = SelectionWindow(window.keys).replace(state.staged, values)
         if staged is None:
             return state
         if values:
@@ -279,7 +279,7 @@ class MultiChoice:
         """Reserve room for picks that the modal cannot change."""
         if not 1 <= len(self._available) <= 25:
             return None
-        minimum, maximum = SelectionWindow.capture(self._available, state.staged).bounds(self.minimum, self.maximum)
+        minimum, maximum = SelectionWindow(frozenset(self._available)).bounds(state.staged, self.minimum, self.maximum)
         return (minimum, maximum) if maximum >= max(1, minimum) else None
 
     def form_for(
@@ -323,7 +323,7 @@ class MultiChoice:
             # A nonempty replacement clears rival groups, so their selections do not
             # consume the capacity offered by this picker.
             relevant = (key for key in staged if self._group_for.get(key) not in rivals)
-            _, allowance = SelectionWindow.capture(visible_keys, relevant).bounds(0, self.maximum)
+            _, allowance = SelectionWindow(visible_keys).bounds(relevant, 0, self.maximum)
             picker = (
                 controls.choices(
                     window.choices,

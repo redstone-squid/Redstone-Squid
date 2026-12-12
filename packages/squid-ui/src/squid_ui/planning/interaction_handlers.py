@@ -114,7 +114,12 @@ class SelectChoices[ContextT = object](_CommitHandler[ChoiceCommit[ContextT]]):
     async def __call__(self, event: SelectionEvent[ContextT]) -> None:
         selected = event.values
         if self.window is not None:
-            merged = self.window.replace(selected)
+            previous = self.commit.ownership.value
+            if self.maximum == 1:
+                if not selected and not self.window.visible.issuperset(previous):
+                    return
+                previous = ()
+            merged = self.window.replace(previous, selected)
             if merged is None or not self.minimum <= len(merged) <= self.maximum:
                 return
             selected = merged
