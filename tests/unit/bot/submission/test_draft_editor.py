@@ -684,6 +684,45 @@ async def test_preview_draws_partial_facts_and_updates_as_they_are_filled() -> N
     assert drawn[-1].id is None
 
 
+async def test_failed_first_projection_can_reopen_by_draft_id(monkeypatch: pytest.MonkeyPatch) -> None:
+    application, drafts = setup()
+    editor = await DraftEditorScreen.load(
+        FakeClient.serving(application),
+        drafts.current.snapshot.id,
+        resolve_actor=AsyncMock(return_value=UserActor(account_id=7)),
+        changes=LocalTopicBus().topic("submission_draft", str(drafts.current.snapshot.id)),
+    )
+    editor.workspace._seed = None
+    monkeypatch.setattr(drafts, "get_accessible", AsyncMock(side_effect=RuntimeError("offline")))
+    async with stage(editor) as ui:
+        assert "Could not load your draft." in " ".join(ui.texts())
+        assert ui.query('Button[label="Reopen draft"][disabled=false]').exists()
+
+
+async def test_preview_distinguishes_empty_failed_and_stale_cards() -> None:
+    application, drafts = setup()
+    editor = await open_editor(application, drafts)
+    preview = BuildPreviewScreen(editor.workspace)
+    assert "Drawing the preview" in rendered_text(preview)
+    await preview.card.reload()
+    assert "No preview is available yet." in rendered_text(preview)
+
+    draw = Mock(side_effect=[RuntimeError("offline"), sl.paragraph("First card"), RuntimeError("offline")])
+    editor.workspace.render_card = draw
+    async with stage(preview) as ui:
+        await preview.card.reload()
+        await ui.root.refresh()
+        assert "The preview could not be drawn." in ui.texts()
+        await preview.card.reload()
+        await ui.root.refresh()
+        assert "First card" in ui.texts()
+        await preview.card.reload()
+        await ui.root.refresh()
+        assert "Showing the previous card." in " ".join(ui.texts())
+        assert "First card" in ui.texts()
+        ui.assert_within_limits()
+
+
 async def test_live_projection_moves_from_creating_to_done() -> None:
     application, drafts = setup()
     finalization = application.submission_finalization

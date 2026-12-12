@@ -244,13 +244,9 @@ class _BuildDetail(sl.Component[ComponentsV2Target, AppRequest]):
 
     @override
     def render(self) -> sl.DocumentLike[ComponentsV2Target, AppRequest]:
-        state = self.projection.status
-        if isinstance(state, sl.resources.Failed) and state.previous is None:
+        projection = self.projection.latest_ready
+        if projection is None:
             return (sl.note(tr(t"search-build-load-failed = Could not load this build.")),)
-        if not isinstance(state, sl.resources.Ready) and state.previous is None:
-            return (sl.status(tr(t"bot-submission-build-browse-loading-build = Loading build.")),)
-        projection = state if isinstance(state, sl.resources.Ready) else state.previous
-        assert projection is not None
         if projection.value is None:
             return (sl.note(tr(t"build-search-build-unavailable = That build is no longer available.")),)
         build, node, has_schematic, owners, has_lineage = projection.value

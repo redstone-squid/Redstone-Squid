@@ -4828,15 +4828,6 @@
       "squid/bot/catalogue/browse.py:354"
     ]
   },
-  "bot-submission-build-browse-loading-build": {
-    "fingerprint": "2230b7f23c1b77323ddefa1b5bd11dd5c085bed33631b4bd5860b0fa38b02ec2",
-    "attributes": [],
-    "has_value": true,
-    "arguments": [],
-    "locations": [
-      "squid/bot/catalogue/browse.py:257"
-    ]
-  },
   "bot-submission-build-browse-open-build": {
     "fingerprint": "c4a46d6fd47482e87e0d6249481e2d5d3fe7a50d97f516afb3d20996041f5edf",
     "attributes": [],
@@ -5396,15 +5387,6 @@
     "arguments": [],
     "locations": [
       "squid/bot/submission/ui/build_edit.py:353"
-    ]
-  },
-  "bot-submission-ui-views-loading-build": {
-    "fingerprint": "9793f6d2301e53d00f39f33c41f85a90cc9dccb01980ff1951f336400021e8df",
-    "attributes": [],
-    "has_value": true,
-    "arguments": [],
-    "locations": [
-      "squid/bot/submission/ui/build_edit.py:317"
     ]
   },
   "bot-submission-ui-views-no-changes-to-review-yet": {
@@ -13769,13 +13751,13 @@
       "squid/bot/submission/ui/drafts.py:1525"
     ]
   },
-  "draft-editor-loading": {
-    "fingerprint": "37a0b681022a1c37c94c87362746da855f16e9f9e8590e2b4413d13f7ca17d11",
+  "draft-editor-load-failed": {
+    "fingerprint": "afde7eb097f9a1ac8c3002244d8023c0426b730404e896e56a78219e7355379a",
     "attributes": [],
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/drafts.py:752"
+      "squid/bot/submission/ui/drafts.py:738"
     ]
   },
   "draft-editor-main-schematic": {
@@ -13888,6 +13870,15 @@
       "squid/bot/submission/ui/drafts.py:857"
     ]
   },
+  "draft-editor-preview-empty": {
+    "fingerprint": "3cb8c2bd68f90770d7418c28f1e32ebe7fb68ac2526848d145813c367f093a97",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/submission/ui/drafts.py:1295"
+    ]
+  },
   "draft-editor-preview-failed": {
     "fingerprint": "74cdd3857aa77d858091c4a53d452e97b019b9b323e4aeb0494c912d9ac1220e",
     "attributes": [],
@@ -13914,6 +13905,15 @@
     "arguments": [],
     "locations": [
       "squid/bot/submission/ui/drafts.py:1290"
+    ]
+  },
+  "draft-editor-preview-stale": {
+    "fingerprint": "386d3d43641c141895080037997aa23b542ce3128520a9488f9d57fcf4cc333d",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/submission/ui/drafts.py:1287"
     ]
   },
   "draft-editor-problem-above-maximum": {

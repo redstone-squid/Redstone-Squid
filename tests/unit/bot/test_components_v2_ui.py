@@ -386,7 +386,7 @@ async def test_build_editor_shows_the_edit_form_sections(display_build: Build) -
     assert "Not in the catalogue" not in rendered
     assert "Open new editor" not in str(component.render())
     assert "build-edit-recovery" not in str(component.render())
-    assert component._current()[0] is display_build
+    assert component.build is display_build
 
 
 def test_build_editor_declares_keyed_topic_following_policy() -> None:
@@ -415,7 +415,7 @@ async def test_expired_build_editor_retains_only_the_fresh_recovery_route(displa
     message_root = result.root
     assert message_root.retain_routed_on_timeout is True
     assert not component.expired
-    active = interaction.response.send_message.await_args.kwargs["view"]
+    (active,) = message_root.delivered_views
     assert not sd.testing.query(active, 'Button[label="Open new editor"]').exists()
 
     await message_root.handle_timeout()

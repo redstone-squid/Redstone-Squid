@@ -164,8 +164,8 @@ class DraftWorkspace(sl.Reactive):
         self.edits = EditController(client, resolve_actor, self.reload)
         self.manifest = manifest
         self.render_card = render_card
-        self._draft_id = draft.snapshot.id
-        self.uploads = draft_intake.DraftUploads(self._draft_id, self.edits)
+        self.draft_id = draft.snapshot.id
+        self.uploads = draft_intake.DraftUploads(self.draft_id, self.edits)
         self._changes = changes
         self._seed: DraftProjection | None = DraftProjection(draft, viewer_account_id)
 
@@ -178,17 +178,13 @@ class DraftWorkspace(sl.Reactive):
 
     @property
     def loaded(self) -> bool:
-        state = self.projection.status
-        return self._seed is not None or isinstance(state, sl.resources.Ready) or state.previous is not None
+        return self.projection.latest_ready is not None or self._seed is not None
 
     def _current(self) -> DraftProjection:
         if self._seed is not None:
             return self._seed
-        state = self.projection.status
-        if isinstance(state, sl.resources.Ready):
-            return state.value
-        if state.previous is not None:
-            return state.previous.value
+        if (projection := self.projection.latest_ready) is not None:
+            return projection.value
         message = "This draft has not loaded yet."
         raise sl.resources.ResourceNotReadyError(message)
 
@@ -317,13 +313,13 @@ class DraftWorkspace(sl.Reactive):
     async def _read(self) -> DraftProjection:
         actor = await self.resolve_actor()
         application = self.client.application_for(actor)
-        draft = await application.submission_drafts.get_accessible(self._draft_id)
-        attachments = await application.submission_intake.list(self._draft_id)
-        result = await application.submission_finalization.status(self._draft_id)
+        draft = await application.submission_drafts.get_accessible(self.draft_id)
+        attachments = await application.submission_intake.list(self.draft_id)
+        result = await application.submission_finalization.status(self.draft_id)
         evidence = DraftEvidence.assess(draft, None, ())
         if any(file.kind == "schematic" and file.status == IntakeStatus.READY for file in attachments):
             try:
-                evidence = await application.submission_schematics.evidence(self._draft_id)
+                evidence = await application.submission_schematics.evidence(self.draft_id)
             except Exception:
                 logging.getLogger(__name__).exception("Could not check the draft schematic")
                 evidence = None
@@ -353,7 +349,7 @@ class DraftWorkspace(sl.Reactive):
         try:
             await self.edits.bind(
                 DRAFT_ANSWERS,
-                draft_target(self._draft_id),
+                draft_target(self.draft_id),
                 self.draft.snapshot.revision if base_revision is None else base_revision,
             ).save(answer_values(values), tr(t"draft-history-answers = Edit submission answers"))
         except SquidError as error:
@@ -363,26 +359,26 @@ class DraftWorkspace(sl.Reactive):
 
     async def may_edit(self) -> bool:
         try:
-            current = await (await self.application()).submission_drafts.get_accessible(self._draft_id)
+            current = await (await self.application()).submission_drafts.get_accessible(self.draft_id)
         except SquidError:
             return False
         return current.snapshot.status in {DraftStatus.EDITING, DraftStatus.PROCESSING, DraftStatus.NEEDS_ATTENTION}
 
     async def submit(self) -> None:
         try:
-            await (await self.application()).submission_finalization.submit(self._draft_id, locale=None)
+            await (await self.application()).submission_finalization.submit(self.draft_id, locale=None)
         except SquidError as error:
             self.notice = error.public_text()
         else:
             self.notice = ""
-            self.edits.forget({draft_target(self._draft_id).identity})
+            self.edits.forget({draft_target(self.draft_id).identity})
         await self.reload()
 
     async def add_editor(self, discord_user_id: int) -> None:
         application = await self.application()
         account_id = await get_or_create_discord_account_id(application.accounts, discord_user_id)
         try:
-            await application.submission_drafts.add_editor(self._draft_id, account_id)
+            await application.submission_drafts.add_editor(self.draft_id, account_id)
         except SquidError as error:
             self.notice = error.public_text()
             return
@@ -393,7 +389,7 @@ class DraftWorkspace(sl.Reactive):
         """Remove an editor. A viewer who removes themselves loses access, so the panel is not reloaded."""
         actor = await self.resolve_actor()
         try:
-            await self.client.application_for(actor).submission_drafts.remove_editor(self._draft_id, account_id)
+            await self.client.application_for(actor).submission_drafts.remove_editor(self.draft_id, account_id)
         except SquidError as error:
             self.notice = error.public_text()
             return
@@ -415,7 +411,7 @@ class DraftWorkspace(sl.Reactive):
 
     async def remove_file(self, file_id: UUID) -> None:
         self.hallway_report = None
-        await self.edits.bind(DRAFT_ATTACHMENTS, draft_target(self._draft_id), self.draft.snapshot.revision).save(
+        await self.edits.bind(DRAFT_ATTACHMENTS, draft_target(self.draft_id), self.draft.snapshot.revision).save(
             AttachmentValues(files=(FileMembership(source_id=file_id, present=False),)).edit_values(),
             tr(t"draft-history-remove-file = Remove submission file"),
         )
@@ -423,7 +419,7 @@ class DraftWorkspace(sl.Reactive):
     async def use_file(self, file_id: UUID) -> None:
         """Download a file found in the build-log post the draft was inferred from."""
         try:
-            await draft_intake.receive_retained_file(await self.application(), self._draft_id, file_id)
+            await draft_intake.receive_retained_file(await self.application(), self.draft_id, file_id)
         except Exception:
             self.notice = tr(
                 t"draft-editor-file-download-failed = The file could not be downloaded. Replace or remove it."
@@ -436,14 +432,14 @@ class DraftWorkspace(sl.Reactive):
         try:
             await self.reload()
             schematics = (await self.application()).submission_schematics
-            sources = tuple(source for source in await schematics.list(self._draft_id) if not source.discarded)
+            sources = tuple(source for source in await schematics.list(self.draft_id) if not source.discarded)
             primary = next((source for source in sources if source.primary or len(sources) == 1), None)
             if primary is None:
                 self.notice = tr(
                     t"draft-inference-choose-source = Add a schematic under Files and choose the main schematic first."
                 )
                 return
-            result = await schematics.suggestions(self._draft_id, primary.id, empty_only=True)
+            result = await schematics.suggestions(self.draft_id, primary.id, empty_only=True)
             if result.state is not DraftSchematicState.READY:
                 self.notice = tr(
                     t"draft-inference-not-ready = The schematic is not ready for inference. "
@@ -495,7 +491,7 @@ class DraftWorkspace(sl.Reactive):
 
     async def make_main_schematic(self, file_id: UUID) -> None:
         self.hallway_report = None
-        await self.edits.bind(DRAFT_ATTACHMENTS, draft_target(self._draft_id), self.draft.snapshot.revision).save(
+        await self.edits.bind(DRAFT_ATTACHMENTS, draft_target(self.draft_id), self.draft.snapshot.revision).save(
             AttachmentValues(primary=file_id, select_primary=True).edit_values(),
             tr(t"draft-history-primary = Choose primary schematic"),
         )
@@ -735,22 +731,24 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
     @override
     def render(self) -> tuple[sd.ScreenNode, ...]:
         ws = self.workspace
-        if self.expired:
-            # The message can no longer be edited, so replace progress that would go stale.
+        if self.expired or not ws.loaded:
+            message = (
+                tr(t"draft-editor-expired = This panel has closed. Your answers are saved.")
+                if self.expired
+                else tr(t"draft-editor-load-failed = Could not load your draft.")
+            )
             return (
-                sl.status(tr(t"draft-editor-expired = This panel has closed. Your answers are saved.")),
+                sl.status(message),
                 sl.actions(
                     sl.routed_action(
                         tr(t"draft-editor-reopen = Reopen draft"),
-                        DraftEditorScreen.open_draft.custom_id(draft_id=ws.draft.snapshot.id, session=self.session_id),
+                        DraftEditorScreen.open_draft.custom_id(draft_id=ws.draft_id, session=self.session_id),
                         key="reopen",
                     ),
                     key="draft-reopen",
                     overflow="menu",
                 ),
             )
-        if not ws.loaded:
-            return (sl.status(tr(t"draft-editor-loading = Loading your draft…")),)
         phase = ws.phase
         children: list[Any] = [_header(ws, phase), sl.divider().keep_with_next()]
         children.extend(self._overview(phase) if phase in EDITABLE_PHASES else self._summary(phase))
@@ -1280,19 +1278,22 @@ class BuildPreviewScreen(sd.Screen[None]):
                 t"It updates as you edit; images and schematics appear after submission.",
             )
         )
-        match self.card.status:
-            case sl.resources.Ready(value=card) if card is not None:
-                return (intro, card)
-            case sl.resources.Ready():
-                return (intro, sl.paragraph(tr(t"draft-editor-preview-failed = The preview could not be drawn.")))
-            case sl.resources.Failed(previous=None):
-                return (intro, sl.paragraph(tr(t"draft-editor-preview-failed = The preview could not be drawn.")))
-            case sl.resources.Pending(previous=None):
-                return (intro, sl.status(tr(t"draft-editor-preview-loading = Drawing the preview…")))
-            case sl.resources.Pending(previous=previous) | sl.resources.Failed(previous=previous):
-                assert previous is not None
-                # Keep the last card on screen while the next one is drawn, or if drawing it failed.
-                return (intro,) if previous.value is None else (intro, previous.value)
+        latest = self.card.latest_ready
+        if isinstance(self.card.status, sl.resources.Failed):
+            if latest is not None and latest.value is not None:
+                return (
+                    intro,
+                    sl.note(
+                        tr(t"draft-editor-preview-stale = Could not refresh the preview. Showing the previous card.")
+                    ),
+                    latest.value,
+                )
+            return (intro, sl.paragraph(tr(t"draft-editor-preview-failed = The preview could not be drawn.")))
+        if latest is None:
+            return (intro, sl.status(tr(t"draft-editor-preview-loading = Drawing the preview…")))
+        if latest.value is None:
+            return (intro, sl.note(tr(t"draft-editor-preview-empty = No preview is available yet.")))
+        return (intro, latest.value)
 
 
 # Text shared by the panel and its editor messages

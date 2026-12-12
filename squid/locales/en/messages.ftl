@@ -1439,9 +1439,6 @@ bot-submission-build-browse-download-schematic = Download
 # squid/bot/catalogue/browse.py:354
 bot-submission-build-browse-edit = Edit
 
-# squid/bot/catalogue/browse.py:257
-bot-submission-build-browse-loading-build = Loading build.
-
 # squid/bot/catalogue/browse.py:1285
 bot-submission-build-browse-open-build = Open build
 
@@ -1607,9 +1604,6 @@ bot-submission-ui-views-cancel = Cancel
 
 # squid/bot/submission/ui/build_edit.py:353
 bot-submission-ui-views-edit-build = Edit build
-
-# squid/bot/submission/ui/build_edit.py:317
-bot-submission-ui-views-loading-build = Loading build.
 
 # squid/bot/submission/ui/build_edit.py:342, squid/bot/submission/ui/recalculation.py:62
 bot-submission-ui-views-no-changes-to-review-yet = No changes to review yet.
@@ -4167,8 +4161,8 @@ draft-editor-issue-sponsor = The Minecraft server credited for this build is no 
 # squid/bot/submission/ui/drafts.py:1525
 draft-editor-issue-target-rejected = The build could not be created from these answers. Review the answers before resubmitting.
 
-# squid/bot/submission/ui/drafts.py:752
-draft-editor-loading = Loading your draft…
+# squid/bot/submission/ui/drafts.py:738
+draft-editor-load-failed = Could not load your draft.
 
 # squid/bot/submission/ui/drafts.py:1074
 draft-editor-main-schematic = Use as main schematic
@@ -4203,6 +4197,9 @@ draft-editor-picker-required = **{ $label }** · Required
 # squid/bot/submission/ui/build_edit.py:468, squid/bot/submission/ui/drafts.py:857
 draft-editor-preview = Preview
 
+# squid/bot/submission/ui/drafts.py:1295
+draft-editor-preview-empty = No preview is available yet.
+
 # squid/bot/submission/ui/drafts.py:1286, squid/bot/submission/ui/drafts.py:1288
 draft-editor-preview-failed = The preview could not be drawn.
 
@@ -4211,6 +4208,9 @@ draft-editor-preview-intro = **Preview** · This is the card others will see onc
 
 # squid/bot/submission/ui/drafts.py:1290
 draft-editor-preview-loading = Drawing the preview…
+
+# squid/bot/submission/ui/drafts.py:1287
+draft-editor-preview-stale = Could not refresh the preview. Showing the previous card.
 
 # squid/bot/submission/ui/sections.py:796
 draft-editor-problem-above-maximum = Too large

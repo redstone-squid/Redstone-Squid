@@ -290,20 +290,14 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
             raise LookupError(message)
         return latest, self._render_build(latest)
 
-    def _current(self) -> tuple[Build, sd.ScreenNode | None]:
-        if self._seed is not None:
-            return self._seed
-        state = self.projection.status
-        if isinstance(state, sl.resources.Ready):
-            return state.value
-        if state.previous is not None:
-            return state.previous.value
-        message = "this editor has not loaded a build yet"
-        raise sl.resources.ResourceNotReadyError(message)
-
     @property
     def build(self) -> Build:
-        return self._current()[0]
+        if self._seed is not None:
+            return self._seed[0]
+        if (projection := self.projection.latest_ready) is not None:
+            return projection.value[0]
+        message = "this editor has not loaded a build yet"
+        raise sl.resources.ResourceNotReadyError(message)
 
     async def may_edit(self) -> bool:
         """Recheck whether the actor may currently edit this build."""
@@ -313,9 +307,8 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
     def render(self) -> sl.DocumentLike[ComponentsV2Target, sd.Request]:
         if self.expired:
             return self._restart(tr(t"build-editor-expired = This editor expired. Unsaved changes were discarded."))
-        state = self.projection.status
-        if self._seed is None and not isinstance(state, sl.resources.Ready) and state.previous is None:
-            return (sl.status(tr(t"bot-submission-ui-views-loading-build = Loading build.")),)
+        if self.projection.latest_ready is None and self._seed is None:
+            return self._restart(tr(t"search-build-load-failed = Could not load this build."))
         ws = self.workspace
         if self.build.category.value.lower() != ws.category:
             return self._restart(_CATEGORY_CHANGED)

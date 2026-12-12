@@ -74,6 +74,15 @@ async def test_every_category_renders_its_form_sections_within_discord_limits(bu
     assert_within_limits(commit_render(root))
 
 
+async def test_missing_initial_build_offers_a_new_editor_instead_of_waiting() -> None:
+    screen = editor(_door())
+    screen._seed = None
+    cast(AsyncMock, screen.controller._client.current_application().builds.get).return_value = None
+    async with stage(screen) as ui:
+        assert "Could not load this build." in " ".join(ui.texts())
+        assert ui.query('Button[label="Open new editor"][disabled=false]').exists()
+
+
 async def test_section_buttons_follow_their_section_across_a_reorder() -> None:
     screen = editor(_door())
     await screen.projection.reload()
