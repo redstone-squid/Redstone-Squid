@@ -109,6 +109,7 @@ class NotificationSubscriptionCreate(BaseModel):
     record_id: int | None = None
     record_scope: str | None = None
     filter: RecordFilterInput | None = None
+    search_query: str | None = None
 
     @model_validator(mode="after")
     def validate_shape(self) -> Self:
@@ -121,7 +122,12 @@ class NotificationSubscriptionCreate(BaseModel):
     def to_target(self) -> SubscriptionTarget:
         scope = self.record_scope or ("all_time" if self.record_id is not None else None)
         return SubscriptionTarget(
-            self.kind, self.creator_id, self.record_id, None if self.filter is None else self.filter.to_domain(), scope
+            self.kind,
+            self.creator_id,
+            self.record_id,
+            None if self.filter is None else self.filter.to_domain(),
+            scope,
+            self.search_query,
         )
 
 
@@ -139,6 +145,7 @@ class NotificationSubscriptionDetail(BaseModel):
     creator_id: UUID | None
     record_id: int | None
     record_scope: str | None
+    search_query: str | None = None
     filter: dict[str, object] | None
     subject_label: str | None
     subject_href: str | None
@@ -158,6 +165,7 @@ class NotificationSubscriptionDetail(BaseModel):
             record_id=subscription.record_id,
             record_scope=subscription.record_scope,
             filter=dict(criteria_filter) if criteria_filter is not None else None,
+            search_query=subscription.search_query,
             subject_label=follow.label,
             subject_href=follow.href,
             filter_summary=None if follow.filter_summary is None else follow.filter_summary.resolve(),
@@ -215,6 +223,11 @@ class BuildOutcomeNotification(BaseModel):
     build: NotifiedBuildDetail
 
 
+class SearchMatchNotification(BaseModel):
+    kind: Literal[NotificationKind.SEARCH_MATCH]
+    build: NotifiedBuildDetail
+
+
 class CreatorBuildNotification(BaseModel):
     """A build by followed creators was approved for the first time."""
 
@@ -265,6 +278,7 @@ class RecordRetiredNotification(BaseModel):
 
 type NotificationPayload = Annotated[
     BuildOutcomeNotification
+    | SearchMatchNotification
     | CreatorBuildNotification
     | DraftSharedNotification
     | StaffSubmissionNotification
@@ -296,6 +310,9 @@ class InboxNotificationDetail(BaseModel):
             case NotificationKind.BUILD_CONFIRMED | NotificationKind.BUILD_DENIED:
                 assert build is not None
                 payload = BuildOutcomeNotification(kind=message.kind, build=build)
+            case NotificationKind.SEARCH_MATCH:
+                assert build is not None
+                payload = SearchMatchNotification(kind=message.kind, build=build)
             case NotificationKind.CREATOR_BUILD_CONFIRMED:
                 assert build is not None
                 payload = CreatorBuildNotification(

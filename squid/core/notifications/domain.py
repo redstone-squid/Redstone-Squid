@@ -50,6 +50,7 @@ class SubscriptionKind(StrEnum):
     CREATOR = "creator"
     RECORD = "record"
     RECORD_FILTER = "record_filter"
+    BUILD_SEARCH = "build_search"
 
 
 class NotificationKind(StrEnum):
@@ -57,6 +58,7 @@ class NotificationKind(StrEnum):
 
     BUILD_CONFIRMED = "build_confirmed"
     BUILD_DENIED = "build_denied"
+    SEARCH_MATCH = "search_match"
     CREATOR_BUILD_CONFIRMED = "creator_build_confirmed"
     DRAFT_SHARED = "draft_shared"
     RECORD_GAINED = "record_gained"
@@ -94,6 +96,7 @@ class NotificationSource:
             NotificationKind.BUILD_CONFIRMED: "owner",
             NotificationKind.BUILD_DENIED: "owner",
             NotificationKind.CREATOR_BUILD_CONFIRMED: "creator",
+            NotificationKind.SEARCH_MATCH: "search",
             NotificationKind.DRAFT_SHARED: "draft-editor",
             NotificationKind.RECORD_RETIRED: "record-retired",
         }[self.kind]
@@ -519,6 +522,7 @@ class SubscriptionTarget:
     record_id: int | None = None
     record_filter: RecordSubscriptionFilter | None = None
     record_scope: str | None = None
+    search_query: str | None = None
 
     def __post_init__(self) -> None:
         if (self.record_id is None) != (self.record_scope is None) or (
@@ -526,14 +530,24 @@ class SubscriptionTarget:
         ):
             message = "A record follow requires a scope: all_time, an alias name or a release ID."
             raise ValidationError(message)
-        present = (self.creator_id is not None, self.record_id is not None, self.record_filter is not None)
+        if self.search_query is not None and (not self.search_query.strip() or len(self.search_query) > 400):
+            raise ValidationError(tr(t"subscription-query-length = Use a search between 1 and 400 characters."))
+        present = (
+            self.creator_id is not None,
+            self.record_id is not None,
+            self.record_filter is not None,
+            self.search_query is not None,
+        )
         expected = (
             self.kind is SubscriptionKind.CREATOR,
             self.kind is SubscriptionKind.RECORD,
             self.kind is SubscriptionKind.RECORD_FILTER,
+            self.kind is SubscriptionKind.BUILD_SEARCH,
         )
         if present != expected:
-            message = "A follow requires exactly its kind's subject: a creator ID, a record ID, or a structured filter."
+            message = (
+                "A follow requires exactly its kind's subject: a creator ID, record ID, record filter or build search."
+            )
             raise ValidationError(message)
 
     @staticmethod

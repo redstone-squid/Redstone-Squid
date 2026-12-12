@@ -166,12 +166,14 @@ class SubscriptionTargetValues(BaseModel):
     record_filter: dict[str, JsonValue] | None = None
     # Revisions saved before record follows had scopes followed all-time.
     record_scope: str | None = None
+    search_query: str | None = None
 
     @classmethod
     def of(cls, target: SubscriptionTarget) -> Self:
         return cls(
             kind=target.kind,
             creator_id=target.creator_id,
+            search_query=target.search_query,
             record_id=target.record_id,
             record_filter=None if target.record_filter is None else target.record_filter.as_dict(),
             record_scope=target.record_scope,
@@ -185,7 +187,7 @@ class SubscriptionTargetValues(BaseModel):
         except DataIntegrityError as error:
             raise ValidationError(str(error)) from error
         scope = self.record_scope or ("all_time" if self.record_id is not None else None)
-        return SubscriptionTarget(self.kind, self.creator_id, self.record_id, record_filter, scope)
+        return SubscriptionTarget(self.kind, self.creator_id, self.record_id, record_filter, scope, self.search_query)
 
 
 class SubscriptionValues(SubscriptionTargetValues):
@@ -198,6 +200,7 @@ class SubscriptionValues(SubscriptionTargetValues):
             id=row.id,
             kind=row.kind,
             creator_id=row.creator_id,
+            search_query=row.search_query,
             record_id=row.record_id,
             record_filter=None if row.record_filter is None else row.record_filter.as_dict(),
             record_scope=row.record_scope,
@@ -242,6 +245,7 @@ class NotificationSubscriptionsEdit(NotificationSettingsEdit):
                     account_id=account_id,
                     kind=target.kind,
                     creator_id=target.creator_id,
+                    search_query=target.search_query,
                     record_id=target.record_id,
                     record_filter=target.record_filter,
                     record_scope=target.record_scope,
@@ -299,6 +303,7 @@ class NotificationSubscriptionsEdit(NotificationSettingsEdit):
                     account_id=account_id,
                     kind=desired.kind,
                     creator_id=desired.creator_id,
+                    search_query=desired.search_query,
                     record_id=desired.record_id,
                     record_filter=desired.to_target().record_filter,
                     record_scope=desired.to_target().record_scope,

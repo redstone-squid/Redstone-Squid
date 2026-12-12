@@ -79,6 +79,7 @@ def _duplicate_subscriptions(*, survivor: int, absorbed: int) -> Select[int, int
                 survivor_row.kind == absorbed_row.kind,
                 survivor_row.creator_id.is_not_distinct_from(absorbed_row.creator_id),
                 survivor_row.record_id.is_not_distinct_from(absorbed_row.record_id),
+                survivor_row.search_query.is_not_distinct_from(absorbed_row.search_query),
                 survivor_row.record_filter.is_not_distinct_from(absorbed_row.record_filter),
                 survivor_row.record_scope.is_not_distinct_from(absorbed_row.record_scope),
                 survivor_row.enabled == absorbed_row.enabled,

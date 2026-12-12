@@ -268,9 +268,10 @@ SECTIONS = (
             "creator_id": "id?",
             "record_id": "id?",
             "filter": "json?",
+            "search_query": "string?",
             "enabled": "boolean",
         },
-        "SELECT id, kind, creator_id, record_id, filter, enabled FROM notification_subscriptions "
+        "SELECT id, kind, creator_id, record_id, filter, search_query, enabled FROM notification_subscriptions "
         "WHERE account_id = :account ORDER BY id",
     ),
     Section(

@@ -20,6 +20,8 @@ def notification_summary(message: NotificationMessage) -> Text:
             return tr(t"notifications-confirmed-summary = {build} was approved.")
         case NotificationKind.BUILD_DENIED:
             return tr(t"notifications-denied-summary = {build} was rejected.")
+        case NotificationKind.SEARCH_MATCH:
+            return tr(t"notifications-match = {build} matches a saved search.")
         case NotificationKind.CREATOR_BUILD_CONFIRMED:
             return tr(t"notifications-creator-summary = {build} by a creator you follow was approved.")
         case NotificationKind.DRAFT_SHARED:

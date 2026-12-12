@@ -219,7 +219,11 @@ class NotificationService:
             FollowedSubject(
                 row,
                 label,
-                None if row.record_filter is None else row.record_filter.summary(tag_names),
+                Text(row.search_query)
+                if row.search_query
+                else None
+                if row.record_filter is None
+                else row.record_filter.summary(tag_names),
                 edition,
             )
             for row in rows

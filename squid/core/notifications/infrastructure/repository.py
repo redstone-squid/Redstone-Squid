@@ -20,6 +20,7 @@ from squid.core.builds.domain import BuildStatus, CreditRole
 from squid.core.builds.infrastructure.repository import PostgresBuildRepository
 from squid.core.builds.models import Build
 from squid.core.catalogue.domain.titles import CatalogueName, FormattedTitle, StoredTitleTerm
+from squid.core.errors import ValidationError
 from squid.core.events.models import DomainEvent
 from squid.core.notifications.domain import (
     ALL_INBOX_ITEMS,
@@ -49,6 +50,10 @@ from squid.core.persistence.queue import ClaimedRowQueue, QueueSpec
 from squid.core.records.domain.events import FrontierGain
 from squid.core.records.domain.models import RecordCriterion, RecordVersionShortcut
 from squid.core.records.infrastructure.reads import RecordCategory, RecordDefinition, RecordVersionAlias, TimelineTitle
+from squid.core.search.domain import SearchRequest, SearchScope
+from squid.core.search.infrastructure.projection import SearchProjectionLoader, SearchProjectionRepository
+from squid.core.search.infrastructure.repository import PostgresSearchBackend
+from squid.core.search.models import SearchDocument
 from squid.core.submissions.application.reviews import SubmissionStatus
 from squid.core.submissions.domain import DraftStatus
 from squid.core.submissions.models.entities import SubmissionDraft, SubmissionDraftEditor
@@ -232,6 +237,7 @@ class PostgresNotificationRepository:
                 NotificationSubscription.kind == target.kind,
                 NotificationSubscription.creator_id.is_not_distinct_from(target.creator_id),
                 NotificationSubscription.record_id.is_not_distinct_from(target.record_id),
+                NotificationSubscription.search_query.is_not_distinct_from(target.search_query),
                 NotificationSubscription.record_filter.is_not_distinct_from(target.record_filter),
                 NotificationSubscription.record_scope.is_not_distinct_from(target.record_scope),
             )
@@ -334,6 +340,11 @@ class PostgresNotificationRepository:
         return _preferences(account_id, profile)
 
     async def subscription_target_exists(self, target: SubscriptionTarget) -> bool:
+        if target.search_query is not None:
+            await PostgresSearchBackend(self._active_session).matching_keys(
+                SearchRequest(target.search_query, scope=SearchScope.BUILDS)
+            )
+            return True
         if target.creator_id is not None:
             credits = attributed_credits()
             statement = select(
@@ -708,6 +719,7 @@ class PostgresNotificationRepository:
         if event.event_type != "build.confirmed" or not await self._is_first_confirmation(session, event):
             await self._insert_candidates(session, event=event, candidates=candidates)
             return
+        candidates.extend(await self._search_matches(session, event, build.id, snapshot))
         # Followers hear about a build's first confirmation, not every later review outcome.
         public_account_ids = tuple(await self._creator_public_ids(session, build.id))
         if public_account_ids:
@@ -739,6 +751,52 @@ class PostgresNotificationRepository:
                 for account_id, follows in follows_by_account.items()
             )
         await self._insert_candidates(session, event=event, candidates=candidates)
+
+    async def _search_matches(
+        self, session: AsyncSession, event: DomainEvent, build_id: int, snapshot: dict[str, object]
+    ) -> list[NotificationCandidate]:
+        subscriptions = await session.execute(
+            select(
+                NotificationSubscription.search_query, NotificationSubscription.account_id, NotificationSubscription.id
+            ).where(
+                NotificationSubscription.enabled,
+                NotificationSubscription.search_query.is_not(None),
+                NotificationSubscription.created_at <= event.occurred_at,
+            )
+        )
+        searches: dict[str, list[tuple[int, int]]] = defaultdict(list)
+        for query, account, subscription in subscriptions:
+            if query:
+                searches[query].append((account, subscription))
+        if not searches:
+            return []
+        # Approval and projection processing are independent jobs. Match the approved snapshot even if indexing is behind.
+        projection = await SearchProjectionLoader(session).load("build", str(build_id))
+        if projection is None:
+            return []
+        await SearchProjectionRepository(session).replace(projection)
+        backend = PostgresSearchBackend(self._active_session)
+        by_account: dict[int, list[int]] = defaultdict(list)
+        for query, followers in searches.items():
+            try:
+                keys = await backend.matching_keys(SearchRequest(query, scope=SearchScope.BUILDS))
+            except ValidationError:
+                # A retired field must not block other readers' deliveries.
+                continue
+            if await session.scalar(keys.where(SearchDocument.source_key == str(build_id))):
+                for account, subscription in followers:
+                    by_account[account].append(subscription)
+        kind = NotificationKind.SEARCH_MATCH
+        return [
+            NotificationCandidate(
+                account_id=account,
+                kind=kind,
+                source_key=NotificationSource(event.id, kind).key_for(account),
+                payload={"build_id": build_id, **snapshot},
+                subscription_ids=tuple(sorted(ids)),
+            )
+            for account, ids in by_account.items()
+        ]
 
     async def _materialize_draft_shared(self, session: AsyncSession, event: DomainEvent) -> None:
         """Tell an invited editor about the draft, unless the invitation no longer stands."""

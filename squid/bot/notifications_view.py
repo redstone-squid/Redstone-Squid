@@ -52,6 +52,8 @@ def _kind_label(kind: SubscriptionKind) -> sl.TextLike:
             return tr(t"bot-notifications-view-creator = Creator")
         case SubscriptionKind.RECORD:
             return tr(t"bot-notifications-view-record = Record")
+        case SubscriptionKind.BUILD_SEARCH:
+            return tr(t"notifications-saved-search = Saved search")
         case SubscriptionKind.RECORD_FILTER:
             return tr(t"bot-notifications-view-record-filter = Record filter")
 

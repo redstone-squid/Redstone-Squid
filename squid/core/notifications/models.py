@@ -78,7 +78,7 @@ class NotificationSubscription(CreatedAtMixin, Base, kw_only=True):
     __tablename__ = "notification_subscriptions"
     __table_args__ = (
         CheckConstraint(
-            "kind IN ('creator', 'record', 'record_filter')",
+            "kind IN ('creator', 'record', 'record_filter', 'build_search')",
             name="notification_subscriptions_kind_check",
         ),
         CheckConstraint(
@@ -93,6 +93,16 @@ class NotificationSubscription(CreatedAtMixin, Base, kw_only=True):
         ),
         CheckConstraint(
             "(record_id IS NULL) = (record_scope IS NULL)", name="notification_subscriptions_record_scope_complete"
+        ),
+        CheckConstraint(
+            "(kind = 'build_search') = (search_query IS NOT NULL)", name="notification_subscriptions_search_complete"
+        ),
+        Index(
+            "notification_subscriptions_search_key",
+            "account_id",
+            "search_query",
+            unique=True,
+            postgresql_where=text("enabled AND search_query IS NOT NULL"),
         ),
         Index("notification_subscriptions_creator_idx", "creator_id"),
         Index("notification_subscriptions_record_idx", "record_id"),
@@ -135,6 +145,7 @@ class NotificationSubscription(CreatedAtMixin, Base, kw_only=True):
         ForeignKey("record_timeline_titles.id", name="notification_subscriptions_record_id_fkey", ondelete="CASCADE"),
         default=None,
     )
+    search_query: Mapped[str | None] = mapped_column(Text, default=None)
     record_filter: Mapped[RecordSubscriptionFilter | None] = mapped_column("filter", RecordFilterJSON(), default=None)
     record_scope: Mapped[str | None] = mapped_column(
         Text, default=None, comment="all_time, an alias name or a release ID; set for record follows."
@@ -143,7 +154,9 @@ class NotificationSubscription(CreatedAtMixin, Base, kw_only=True):
 
     @property
     def target(self) -> SubscriptionTarget:
-        return SubscriptionTarget(self.kind, self.creator_id, self.record_id, self.record_filter, self.record_scope)
+        return SubscriptionTarget(
+            self.kind, self.creator_id, self.record_id, self.record_filter, self.record_scope, self.search_query
+        )
 
 
 class InboxNotification(CreatedAtMixin, Revisioned, Base, kw_only=True):
@@ -154,7 +167,7 @@ class InboxNotification(CreatedAtMixin, Revisioned, Base, kw_only=True):
         CheckConstraint("revision > 0", name="notifications_revision_positive"),
         CheckConstraint(
             "kind IN ('build_confirmed', 'build_denied', 'creator_build_confirmed', 'draft_shared', "
-            "'record_gained', 'record_retired', 'staff_build_submitted')",
+            "'record_gained', 'record_retired', 'staff_build_submitted', 'search_match')",
             name="notifications_kind_check",
         ),
         UniqueConstraint("source_key", name="notifications_source_key_key"),
