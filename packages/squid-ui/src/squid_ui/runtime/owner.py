@@ -230,8 +230,7 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
         if release:
             self.placements.retain(self.components)
             self._release_unused_claims(set(self.components.values()))
-        # Its components may be released, so the tree must not be reused for a later render.
-        self._cache.forget(candidate.tree)
+            self._cache.abandon()
 
     def invalidate(self, component: AnyComponent | None = None, *, check_dependencies: bool = False) -> None:
         """Declare the render inputs moved, so anything rendered before now is stale."""
@@ -306,6 +305,7 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
                 self._validate_execution_host(tree)
             return self._stage(tree, terminal=terminal)
         except BaseException:
+            self._cache.abandon()
             retained = set(self.components.values())
             if self._staged is not None:
                 retained.update(self._staged.tree.components.values())

@@ -76,11 +76,6 @@ class RenderCache[RenderTargetT: RenderTarget]:
         self._latest = tree
         self._latest_revision = revision
 
-    def forget(self, tree: ComponentTree[RenderTargetT]) -> None:
-        """Stop offering ``tree`` for reuse, for example after its candidate was discarded."""
-        if self._latest is tree:
-            self._latest = None
-
     def tree_observations(self) -> set[DependencyAddress]:
         """The addresses read by the committed tree and the latest reusable tree."""
         return {
@@ -310,7 +305,20 @@ class RenderCache[RenderTargetT: RenderTarget]:
     def clear(self) -> None:
         """Release every tree, snapshot, and path when the component runtime finishes."""
         self._committed = None
-        self._latest = None
+        self._reset_snapshots()
+
+    def abandon(self) -> None:
+        """Drop speculative reads when their subscriptions are released.
+
+        Expansion updates snapshots in place, so a failed or discarded render
+        can leave even a cached ancestor observing an unsubscribed model.
+        The delivered tree stays available for inspection and settlement.
+        """
+        if self._uncommitted:
+            self._reset_snapshots()
+
+    def _reset_snapshots(self) -> None:
+        self.require_full_render()
         self._uncommitted = False
         self._renders.clear()
         self._subtrees.clear()
