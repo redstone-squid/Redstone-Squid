@@ -37,7 +37,7 @@ from squid.bot.submission.ui.impact import review_impact
 from squid.bot.submission.ui.lineage import LineageScreen
 from squid.bot.ui import tr, truncate_display_text
 from squid.bot.utils.permissions import Grants
-from squid.core.accounts.application import AccountService
+from squid.core.accounts.models import CataloguePreference
 from squid.core.actors import Actor
 from squid.core.builds.application import BuildListSort
 from squid.core.builds.application.edits import BUILD_STATUS_EDIT, build_target
@@ -45,6 +45,7 @@ from squid.core.builds.application.queries import ListedBuild
 from squid.core.builds.domain import BuildStatus, Credit, CreditRole, EditAccess
 from squid.core.builds.models import Build
 from squid.core.catalogue.domain.baseline import display_baseline
+from squid.core.concurrency import task_group
 from squid.core.edits.domain import EditValues
 from squid.core.notifications.domain import SubscriptionKind, SubscriptionTarget
 from squid.core.pagination import PageCursor, PageSelector
@@ -572,18 +573,26 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
         subject = await request.client.actors.resolve(request)
         application = request.client.application_for(subject)
         personal = request.interaction is not None and request.audience != "public"
-        baseline = await application.settings.effective_baseline(shared=not personal)
-        display_baseline.set(baseline)
-        grants = await Grants.load(
-            request,
-            BUILD_SUBMISSION_VIEW_PENDING,
-            BUILD_SUBMISSION_APPROVE,
-            BUILD_SUBMISSION_CREATE,
-            BUILD_SUBMISSION_REJECT,
-            BUILD_SUBMISSION_EDIT,
-            RECORD_ENTRY_INSPECT,
-            RECORD_ENTRY_REBUILD,
-        )
+        async with task_group() as tasks:
+            baseline = tasks.create_task(application.settings.effective_baseline(shared=not personal))
+            preferences = (
+                tasks.start_soon(application.accounts.catalogue_preferences)
+                if personal and restore_preferences and subject.account_id is not None
+                else None
+            )
+            grants = await Grants.load(
+                request,
+                BUILD_SUBMISSION_VIEW_PENDING,
+                BUILD_SUBMISSION_APPROVE,
+                BUILD_SUBMISSION_CREATE,
+                BUILD_SUBMISSION_REJECT,
+                BUILD_SUBMISSION_EDIT,
+                RECORD_ENTRY_INSPECT,
+                RECORD_ENTRY_REBUILD,
+                subject=subject,
+            )
+        # The screen and its child renders inherit this task's display context.
+        display_baseline.set(baseline.return_value)
 
         async def refresh_posts(build_id: int) -> None:
             await request.client.refresh_posts("build", str(build_id))
@@ -608,14 +617,11 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
             record_tools=record_tools,
             initial_records=initial_records,
         )
-        if personal and restore_preferences:
-            await screen._restore_preferences(application.accounts)
+        if preferences is not None and preferences.return_value:
+            await screen._restore_preferences(preferences.return_value)
         return screen
 
-    async def _restore_preferences(self, accounts: AccountService) -> None:
-        if self._actor_account_id is None:
-            return
-        preferences = await accounts.catalogue_preferences()
+    async def _restore_preferences(self, preferences: Sequence[CataloguePreference]) -> None:
         if any(preference.filters or preference.sort for preference in preferences):
             self._search_fields = await self._client.current_application().search.fields()
         for preference in preferences:
@@ -697,6 +703,12 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
         if self._initial_build is not None:
             await self._show_build(self._initial_build)
             self._initial_build = None
+        elif self._results is None and self._mode == "builds":
+            # The command has already acknowledged the interaction. Send the first page
+            # (or its retry control) without a loading message followed by an edit.
+            operation = self._browser.session.operation
+            if operation is not None:
+                await operation.resolve()
 
     @override
     def render(self) -> tuple[AppNode, ...]:

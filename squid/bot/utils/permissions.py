@@ -16,6 +16,7 @@ from discord.ext.commands import CheckFailure, Context, NoPrivateMessage, check
 
 import squid_ui as sl
 import squid_ui.ext.discord as sd
+from squid.core.actors import UserActor
 from squid.core.i18n import tr
 from squid.core.permissions.domain import CATALOGUE, CheckMode, PermissionNode
 from squid.core.permissions.errors import PermissionDeniedError, require_check
@@ -51,15 +52,21 @@ class Grants:
     check: Callable[[PermissionNode], Awaitable[bool]]
 
     @classmethod
-    async def load(cls, caller: sd.Request[Any, squid.bot.app.RedstoneSquid], *nodes: PermissionNode) -> Self:
-        """Check `nodes` for the user behind `caller`, and recheck through the same request later."""
+    async def load(
+        cls,
+        caller: sd.Request[Any, squid.bot.app.RedstoneSquid],
+        *nodes: PermissionNode,
+        subject: UserActor | None = None,
+    ) -> Self:
+        """Use an actor already resolved for this request only for the opening check."""
 
         async def check(node: PermissionNode) -> bool:
             return await allows(caller, node)
 
         if not nodes:
             return cls(frozenset(), check)
-        subject = await caller.client.actors.resolve(caller)
+        if subject is None:
+            subject = await caller.client.actors.resolve(caller)
         result = await caller.client.current_application().permissions.check(subject, *nodes)
         allowed = result.allowed_nodes
         return cls(frozenset(node for node in nodes if node.name in allowed), check)
