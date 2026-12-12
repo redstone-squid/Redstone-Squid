@@ -123,7 +123,9 @@ class SubmissionDraftCommands(Protocol):
 
     async def capacity(self) -> tuple[int, bool]: ...
 
-    async def list_active(self, *, limit: int = 10) -> tuple[StoredDraft, ...]: ...
+    async def list_active(
+        self, *, selector: PageSelector = FIRST_PAGE, page_size: int = 20
+    ) -> ResultPage[StoredDraft]: ...
 
     async def attention_inbox(
         self, *, selector: PageSelector = FIRST_PAGE, page_size: int = 20
@@ -356,13 +358,15 @@ async def list_correction_inbox(
 @private_response
 async def list_drafts(drafts: Drafts, context: SubmissionContext) -> DraftListResponse:
     """Return at most ten compact active drafts the signed-in account owns or edits."""
-    active = await drafts.list_active()
+    active = await drafts.list_active(page_size=10)
     account_id = context.effective.require_account_id()
     limit, can_create = await drafts.capacity()
     return DraftListResponse(
         limit=limit,
         can_create=can_create,
-        drafts=[DraftSummaryResponse.from_domain(draft, await drafts.progress(draft), account_id) for draft in active],
+        drafts=[
+            DraftSummaryResponse.from_domain(draft, await drafts.progress(draft), account_id) for draft in active.items
+        ],
     )
 
 

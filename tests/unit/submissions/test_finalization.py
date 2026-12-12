@@ -71,20 +71,13 @@ class FakeDraftRepository:
         return offset_page((), offset=selector.offset, page_size=page_size)
 
     async def capacity_used(self, account_id: int, *, now: Instant) -> int:
-        return sum(
-            draft.snapshot.owner_account_id == account_id and not draft.inferred
-            for draft in await self.list_active_for_account(account_id, now=now, limit=100)
-        )
+        return int(self.draft.snapshot.owner_account_id == account_id and not self.draft.inferred)
 
     async def list_active_for_account(
-        self,
-        account_id: int,
-        *,
-        now: Instant,
-        limit: int,
-    ) -> tuple[StoredDraft, ...]:
-        del now, limit
-        return (self.draft,) if self.draft.snapshot.owner_account_id == account_id else ()
+        self, account_id: int, *, now: Instant, selector: PageSelector, page_size: int
+    ) -> Page[StoredDraft]:
+        drafts = (self.draft,) if account_id in self.draft.account_ids and not self.draft.expired_at(now) else ()
+        return offset_page(drafts, offset=selector.offset, page_size=page_size)
 
     async def create(self, draft: StoredDraft, *, capacity: int = 10) -> StoredDraft:
         self.draft = draft

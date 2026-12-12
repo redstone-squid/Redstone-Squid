@@ -18,7 +18,7 @@ from squid.core.media.domain import MediaKind
 from squid.core.media.domain.jobs import MediaJobStatus
 from squid.core.media.models import MediaProcessingJobRecord, MediaUploadRecord
 from squid.core.messages.domain import MessageSnapshot
-from squid.core.pagination import FIRST_PAGE, PageSelector
+from squid.core.pagination import FIRST_PAGE, Page, PageSelector
 from squid.core.submissions.application import StoredDraft
 from squid.core.submissions.domain import (
     DraftChange,
@@ -257,13 +257,83 @@ async def test_active_draft_discovery_is_newest_first_and_excludes_inactive_rows
 
     discovery_time = NOW.add(seconds=2)
     discovered = await transact(
-        repository, lambda uow: uow.submission_drafts.list_active_for_account(account_id, now=discovery_time, limit=10)
+        repository,
+        lambda uow: uow.submission_drafts.list_active_for_account(
+            account_id, now=discovery_time, selector=FIRST_PAGE, page_size=10
+        ),
     )
 
-    assert tuple(draft.snapshot.id for draft in discovered) == (newest.snapshot.id, first.snapshot.id)
-    assert await transact(
-        repository, lambda uow: uow.submission_drafts.list_active_for_account(account_id, now=discovery_time, limit=1)
-    ) == (newest,)
+    assert tuple(draft.snapshot.id for draft in discovered.items) == (newest.snapshot.id, first.snapshot.id)
+    limited = await transact(
+        repository,
+        lambda uow: uow.submission_drafts.list_active_for_account(
+            account_id, now=discovery_time, selector=FIRST_PAGE, page_size=1
+        ),
+    )
+    assert limited.items == (newest,)
+
+
+async def test_active_discovery_pages_owned_shared_and_inferred_drafts(
+    account_id: int,
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    async with migrated_session_factory.begin() as session:
+        other = Account()
+        session.add(other)
+        await session.flush()
+        other_id = other.id
+
+    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
+    owned = _stored(account_id)
+    async with repository() as uow:
+        drafts = uow.submission_drafts
+        # The ten newer drafts fill the owner's creation quota. Equal timestamps exercise the ID tie-breaker.
+        recent = []
+        for i in range(10):
+            snapshot = replace(owned.snapshot, id=UUID(int=1000 + i))
+            recent.append(snapshot.id)
+            await drafts.create(replace(owned, snapshot=snapshot, updated_at=NOW.add(seconds=1)))
+        shared = replace(
+            _stored(other_id),
+            snapshot=replace(
+                owned.snapshot, id=UUID(int=1100), owner_account_id=other_id, status=DraftStatus.PROCESSING
+            ),
+        )
+        await drafts.create(shared)
+        await drafts.add_editor(shared.snapshot.id, account_id, limit=1)
+        inferred = replace(
+            owned,
+            origin=SubmissionOrigin.DISCORD,
+            inferred=True,
+            snapshot=replace(owned.snapshot, id=UUID(int=1200), status=DraftStatus.NEEDS_ATTENTION),
+        )
+        await drafts.create(inferred)
+        await drafts.create(replace(shared, snapshot=replace(shared.snapshot, id=UUID(int=1300))))
+        await uow.commit()
+
+    async def read(selector: PageSelector, size: int) -> Page[StoredDraft]:
+        return await transact(
+            repository,
+            lambda uow: uow.submission_drafts.list_active_for_account(
+                account_id, selector=selector, page_size=size, now=NOW.add(seconds=2)
+            ),
+        )
+
+    first = await read(FIRST_PAGE, 6)
+    assert first.total == 12
+    assert first.prev is None
+    assert first.next is not None
+    second = await read(first.next.selector(), 6)
+    assert second.next is None
+    assert second.prev is not None
+    assert [draft.snapshot.id for draft in (*first.items, *second.items)] == [
+        *reversed(recent),
+        inferred.snapshot.id,
+        shared.snapshot.id,
+    ]
+    assert second.items[-1].editor_account_ids == {account_id}
+    assert (await read(second.prev.selector(), 6)).items == first.items
+    assert len((await read(FIRST_PAGE, 20)).items) == 12
 
 
 @pytest.mark.asyncio
@@ -322,13 +392,12 @@ async def test_expired_drafts_stop_consuming_capacity_and_can_be_marked_expired(
         await transact(repository, lambda uow: uow.submission_drafts.expire_due(now=NOW.add(seconds=2)), commit=True)
         == 1
     )
-    assert (
-        await transact(
-            repository,
-            lambda uow: uow.submission_drafts.list_active_for_account(account_id, now=NOW.add(seconds=2), limit=10),
-        )
-        == ()
-    )
+    assert await transact(
+        repository,
+        lambda uow: uow.submission_drafts.list_active_for_account(
+            account_id, now=NOW.add(seconds=2), selector=FIRST_PAGE, page_size=10
+        ),
+    ) == Page((), 0, None, None)
 
 
 @pytest.mark.asyncio
@@ -646,22 +715,25 @@ async def test_editors_load_with_the_draft_and_see_it_listed(
         await transact(repository, lambda uow: uow.submission_drafts.add_editor(DRAFT_ID, account_id, limit=1))
     loaded = await transact(repository, lambda uow: uow.submission_drafts.get(DRAFT_ID))
     shared = await transact(
-        repository, lambda uow: uow.submission_drafts.list_active_for_account(editor_id, now=NOW, limit=10)
+        repository,
+        lambda uow: uow.submission_drafts.list_active_for_account(
+            editor_id, now=NOW, selector=FIRST_PAGE, page_size=10
+        ),
     )
 
     assert added.editor_account_ids == again.editor_account_ids == {editor_id}
     assert loaded is not None
     assert loaded.editor_account_ids == {editor_id}
-    assert [draft.snapshot.id for draft in shared] == [DRAFT_ID]
-    assert shared[0].editor_account_ids == {editor_id}
+    assert [draft.snapshot.id for draft in shared.items] == [DRAFT_ID]
+    assert shared.items[0].editor_account_ids == {editor_id}
 
     removed = await transact(
         repository, lambda uow: uow.submission_drafts.remove_editor(DRAFT_ID, editor_id), commit=True
     )
     assert removed.editor_account_ids == frozenset()
-    assert (
-        await transact(
-            repository, lambda uow: uow.submission_drafts.list_active_for_account(editor_id, now=NOW, limit=10)
-        )
-        == ()
-    )
+    assert await transact(
+        repository,
+        lambda uow: uow.submission_drafts.list_active_for_account(
+            editor_id, now=NOW, selector=FIRST_PAGE, page_size=10
+        ),
+    ) == Page((), 0, None, None)

@@ -10,7 +10,7 @@ from whenever import Instant
 from squid.core.actors import ActingContext, Actor, AnonymousActor, UserActor, WorkerActor
 from squid.core.builds.form import CheckedInFormManifestRegistry, SubmissionOrigin
 from squid.core.errors import InvalidStateError, JSONValue
-from squid.core.pagination import Page, PageSelector, offset_page
+from squid.core.pagination import ChronologicalSort, Page, PageSelector, offset_page
 from squid.core.permissions.application.ports import PermissionUnitOfWork
 from squid.core.permissions.domain import Decision, PermissionCheck, Reason
 from squid.core.permissions.errors import PermissionDeniedError, require_check
@@ -76,29 +76,28 @@ class FakeDraftRepository:
     async def capacity_used(self, account_id: int, *, now: Instant) -> int:
         return sum(
             draft.snapshot.owner_account_id == account_id and not draft.inferred
-            for draft in await self.list_active_for_account(account_id, now=now, limit=100)
+            for draft in self.active_drafts(account_id, now)
+        )
+
+    def active_drafts(self, account_id: int, now: Instant) -> tuple[StoredDraft, ...]:
+        return tuple(
+            draft
+            for draft in self.drafts.values()
+            if account_id in draft.account_ids
+            and draft.snapshot.status in {DraftStatus.EDITING, DraftStatus.PROCESSING, DraftStatus.NEEDS_ATTENTION}
+            and not draft.expired_at(now)
         )
 
     async def list_active_for_account(
-        self,
-        account_id: int,
-        *,
-        now: Instant,
-        limit: int,
-    ) -> tuple[StoredDraft, ...]:
-        return tuple(
-            sorted(
-                (
-                    draft
-                    for draft in self.drafts.values()
-                    if account_id in draft.account_ids
-                    and draft.snapshot.status
-                    in {DraftStatus.EDITING, DraftStatus.PROCESSING, DraftStatus.NEEDS_ATTENTION}
-                    and (draft.expires_at is None or draft.expires_at > now)
-                ),
-                key=lambda draft: (draft.updated_at, draft.snapshot.id),
-                reverse=True,
-            )[:limit]
+        self, account_id: int, *, now: Instant, selector: PageSelector, page_size: int
+    ) -> Page[StoredDraft]:
+        return (selector.sort or ChronologicalSort.NEWEST).page(
+            self.active_drafts(account_id, now),
+            selector=selector,
+            page_size=page_size,
+            identifier=lambda draft: draft.snapshot.id,
+            created_at=lambda draft: draft.updated_at,
+            id_type=UUID,
         )
 
     async def create(self, draft: StoredDraft, *, capacity: int = 10) -> StoredDraft:
@@ -398,9 +397,9 @@ async def test_active_draft_discovery_is_bounded_owned_and_unexpired() -> None:
 
     discovered = await service(actor=UserActor(account_id=7)).list_active()
 
-    assert discovered == (active,)
-    with pytest.raises(InvalidStateError, match="between 1 and 10"):
-        await service(actor=UserActor(account_id=7)).list_active(limit=11)
+    assert discovered.items == (active,)
+    with pytest.raises(InvalidStateError, match="between 1 and 50"):
+        await service(actor=UserActor(account_id=7)).list_active(page_size=51)
 
 
 @pytest.mark.asyncio
@@ -1019,7 +1018,7 @@ async def test_editors_change_answers_but_only_the_owner_submits_and_discards() 
 
     assert shared.editor_account_ids == {8}
     assert shared.viewer(8) == DraftViewer(DraftRole.EDITOR, can_edit=True, can_discard=False)
-    assert [draft.snapshot.id for draft in await service(actor=_as(8).effective).list_active()] == [DRAFT_ID]
+    assert [draft.snapshot.id for draft in (await service(actor=_as(8).effective).list_active()).items] == [DRAFT_ID]
     changed = await service(actor=_as(8).effective).apply_change(DRAFT_ID, _change(), locale="en")
     assert changed.draft.snapshot.owner_account_id == 7
     assert repository.actors == [8]

@@ -121,33 +121,27 @@ class PostgresDraftRepository(DraftRepository):
         account_id: int,
         *,
         now: Instant,
-        limit: int,
-    ) -> tuple[StoredDraft, ...]:
-        if not 1 <= limit <= 10:
-            msg = "active draft list limit must be between 1 and 10"
-            raise ValueError(msg)
+        selector: PageSelector,
+        page_size: int,
+    ) -> Page[StoredDraft]:
         session = self._active_session()
-        models = tuple(
-            (
-                await session.scalars(
-                    select(SubmissionDraft)
-                    .where(
-                        or_(
-                            SubmissionDraft.owner_account_id == account_id,
-                            exists().where(
-                                SubmissionDraftEditor.draft_id == SubmissionDraft.id,
-                                SubmissionDraftEditor.account_id == account_id,
-                            ),
-                        ),
-                        SubmissionDraft.status.in_(_ACTIVE_STATUSES),
-                        SubmissionDraft.unexpired(now),
-                    )
-                    .order_by(SubmissionDraft.updated_at.desc(), SubmissionDraft.id)
-                    .limit(limit)
-                )
-            ).all()
+        filters = (
+            or_(
+                SubmissionDraft.owner_account_id == account_id,
+                exists().where(
+                    SubmissionDraftEditor.draft_id == SubmissionDraft.id,
+                    SubmissionDraftEditor.account_id == account_id,
+                ),
+            ),
+            SubmissionDraft.status.in_(_ACTIVE_STATUSES),
+            SubmissionDraft.unexpired(now),
         )
-        return await _with_editors(session, models)
+        total = await session.scalar(select(func.count()).select_from(SubmissionDraft).where(*filters))
+        order = KeysetOrder("newest", SubmissionDraft.updated_at, SubmissionDraft.id, descending=True)
+        page = await order.page(
+            session, select(SubmissionDraft).where(*filters), selector, page_size=page_size, total=total or 0
+        )
+        return replace(page, items=await _with_editors(session, page.items))
 
     @override
     async def create(self, draft: StoredDraft, *, capacity: int = 10) -> StoredDraft:

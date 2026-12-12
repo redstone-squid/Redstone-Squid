@@ -16,6 +16,7 @@ from squid.core.builds.form import (
 )
 from squid.core.errors import JSONValue
 from squid.core.messages.domain import MessageSnapshot
+from squid.core.pagination import FIRST_PAGE, Page, PageSelector, offset_page
 from squid.core.schematics.application.services import SchematicService
 from squid.core.submissions.application import (
     AppliedDraftChange,
@@ -129,12 +130,11 @@ class Drafts(ActorBound, SubmissionDraftService):
         return 10, True
 
     @override
-    async def list_active(self, *, limit: int = 10) -> tuple[StoredDraft, ...]:
+    async def list_active(self, *, selector: PageSelector = FIRST_PAGE, page_size: int = 20) -> Page[StoredDraft]:
         actor = self.acting_actor()
         account_id = actor.require_account_id()
-        if self.current and self.current.snapshot.owner_account_id == account_id:
-            return (self.current,)
-        return ()
+        items = (self.current,) if self.current and account_id in self.current.account_ids else ()
+        return offset_page(items, offset=selector.offset, page_size=page_size)
 
 
 class Finalization(SubmissionFinalizationService):

@@ -153,12 +153,12 @@ class FakeDrafts(ActorBound, SubmissionDraftCommands):
         return 10, True
 
     @override
-    async def list_active(self, *, limit: int = 10) -> tuple[StoredDraft, ...]:
+    async def list_active(self, *, selector: PageSelector = FIRST_PAGE, page_size: int = 20) -> Page[StoredDraft]:
         actor = self.acting_actor()
         account_id = actor.require_account_id()
         assert account_id == ACCOUNT_ID
-        assert limit == 10
-        return (self.current,)
+        assert page_size == 10
+        return offset_page((self.current,), offset=selector.offset, page_size=page_size)
 
     @override
     async def open_editor(self, draft_id: UUID) -> StoredDraft:

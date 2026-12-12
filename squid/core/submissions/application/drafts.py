@@ -41,7 +41,6 @@ from squid.core.submissions.errors import (
 from squid.core.unit_of_work import UnitOfWorkFactory
 from squid.core.validation import FieldErrorCode, SimpleIssue
 from squid.core.versions.domain import MinecraftVersion
-from squid_i18n import md_tr
 
 DEFAULT_DRAFT_RETENTION_DAYS = 7
 DEFAULT_ACCOUNT_DRAFT_CAPACITY = 10
@@ -217,8 +216,9 @@ class DraftRepository(Protocol):
         account_id: int,
         *,
         now: Instant,
-        limit: int,
-    ) -> tuple[StoredDraft, ...]: ...
+        selector: PageSelector,
+        page_size: int,
+    ) -> Page[StoredDraft]: ...
 
     async def create(self, draft: StoredDraft, *, capacity: int = DEFAULT_ACCOUNT_DRAFT_CAPACITY) -> StoredDraft: ...
 
@@ -491,18 +491,15 @@ class SubmissionDraftService:
             count = await uow.submission_drafts.capacity_used(account_id, now=self._now())
         return limit, count < limit
 
-    async def list_active(self, *, limit: int = 10) -> tuple[StoredDraft, ...]:
-        """List a bounded newest-first view of the unexpired active drafts an account owns or edits."""
+    async def list_active(self, *, selector: PageSelector = FIRST_PAGE, page_size: int = 20) -> Page[StoredDraft]:
+        """Page active drafts the account owns or edits, most recently updated first."""
         account_id = self._actor.require_account_id()
+        if not 1 <= page_size <= 50:
+            raise InvalidStateError(tr(t"submissions-draft-page-size = Draft page size must be between 1 and 50."))
         async with self._uow_factory() as uow:
-            if not 1 <= limit <= DEFAULT_ACCOUNT_DRAFT_CAPACITY:
-                maximum = DEFAULT_ACCOUNT_DRAFT_CAPACITY
-                raise InvalidStateError(
-                    md_tr(
-                        t"submissions-draft-discovery-limit = draft discovery limit must be between 1 and {maximum}",
-                    )
-                )
-            return await uow.submission_drafts.list_active_for_account(account_id, now=self._now(), limit=limit)
+            return await uow.submission_drafts.list_active_for_account(
+                account_id, selector=selector, page_size=page_size, now=self._now()
+            )
 
     async def attention_inbox(self, *, selector: PageSelector = FIRST_PAGE, page_size: int = 20) -> Page[StoredDraft]:
         """Page correction work oldest first after checking current staff permission."""

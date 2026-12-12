@@ -727,8 +727,8 @@ class MockSubmissionDrafts(SubmissionDraftService):
         return 10, True
 
     @override
-    async def list_active(self, *, limit: int = 10) -> tuple[StoredDraft, ...]:
-        return ()
+    async def list_active(self, *, selector: PageSelector = FIRST_PAGE, page_size: int = 20) -> Page[StoredDraft]:
+        return offset_page((), offset=selector.offset, page_size=page_size)
 
     @override
     async def attention_inbox(self, *, selector: PageSelector = FIRST_PAGE, page_size: int = 20) -> Page[StoredDraft]:
