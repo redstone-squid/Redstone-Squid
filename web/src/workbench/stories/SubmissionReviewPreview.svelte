@@ -6,14 +6,16 @@
   import SubmissionReview from "@/features/submissions/SubmissionReview.svelte";
   import SubmissionStatus from "@/features/submissions/SubmissionStatus.svelte";
   import SubmissionVote from "@/features/submissions/SubmissionVote.svelte";
-  import { submissionScenarios, previewScenarios } from "@/workbench/submission-fixtures";
+  import type { RecordPreview } from "@/generated/types.gen";
+  import type { submissionScenarios } from "@/workbench/submission-fixtures";
   import Story from "./Story.svelte";
 
-  type Props = { scenario: keyof ReturnType<typeof submissionScenarios> };
-  let { scenario }: Props = $props();
-  const scenarios = submissionScenarios();
-  const review = $derived(scenarios[scenario]);
-  const previews = previewScenarios();
+  type Scenarios = ReturnType<typeof submissionScenarios>;
+  type Props = {
+    review: Scenarios[keyof Scenarios];
+    records: RecordPreview;
+  };
+  let { review, records: recordPreview }: Props = $props();
 </script>
 
 <Story
@@ -29,12 +31,12 @@
         vote={review.vote}
         buildHref="#"
       >
-        <SubmissionRecords preview={previews.edit} />
+        <SubmissionRecords preview={recordPreview} />
       </SubmissionEdit>
     {:else if review.detail.build}
       <BuildDetail build={review.detail.build}>
         {#snippet notice()}<SubmissionStatus detail={review.detail} />{/snippet}
-        {#snippet records()}<SubmissionRecords preview={previews.outcomes} />{/snippet}
+        {#snippet records()}<SubmissionRecords preview={recordPreview} />{/snippet}
         <SubmissionVote detail={review.detail} vote={review.vote} />
       </BuildDetail>
     {:else}
@@ -43,7 +45,7 @@
         detail={review.detail}
         vote={review.vote}
       >
-        <SubmissionRecords preview={previews.outcomes} />
+        <SubmissionRecords preview={recordPreview} />
       </SubmissionReview>
     {/if}
   </div>

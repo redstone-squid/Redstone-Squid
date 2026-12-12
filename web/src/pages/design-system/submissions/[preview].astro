@@ -4,6 +4,11 @@ import Notice from "@/ui/feedback/Notice.svelte";
 import SegmentedControl from "@/ui/navigation/SegmentedControl.svelte";
 import PageHeader from "@/ui/patterns/PageHeader.svelte";
 import { workbench } from "@/workbench/appearance";
+import {
+  draftEditorScenarios,
+  previewScenarios,
+  submissionScenarios,
+} from "@/workbench/submission-fixtures";
 import SubmissionPreviewNav from "@/workbench/SubmissionPreviewNav.astro";
 import DraftEditorPreview from "@/workbench/stories/DraftEditorPreview.svelte";
 import SubmissionReviewPreview from "@/workbench/stories/SubmissionReviewPreview.svelte";
@@ -32,6 +37,7 @@ const [editorScenario] = editorScenarios.find(([key]) => key === requested) ?? e
 const [reviewScenario] = reviewScenarios.find(([key]) => key === requested) ?? reviewScenarios[0];
 const scenarios = editor ? editorScenarios : reviewScenarios;
 const scenario = editor ? editorScenario : reviewScenario;
+const review = editor ? null : submissionScenarios()[reviewScenario];
 const { nav } = workbench.at(Astro);
 ---
 
@@ -49,9 +55,21 @@ const { nav } = workbench.at(Astro);
   <noscript>
     <Notice>{m.workbenchNeedsJavascript()}</Notice>
   </noscript>
-  {editor ? (
-    <DraftEditorPreview scenario={editorScenario} client:load />
+  {review ? (
+    <SubmissionReviewPreview
+      {review}
+      records={
+        review.detail.submission.kind === "edit"
+          ? previewScenarios().edit
+          : previewScenarios().outcomes
+      }
+      client:load
+    />
   ) : (
-    <SubmissionReviewPreview scenario={reviewScenario} client:load />
+    <DraftEditorPreview
+      editor={draftEditorScenarios()[editorScenario]}
+      records={editorScenario === "submission" ? previewScenarios().missingFacts : null}
+      client:load
+    />
   )}
 </WorkbenchLayout>
