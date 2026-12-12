@@ -1154,3 +1154,17 @@ BUILD_CLASS_BY_CATEGORY: Mapping[BuildCategory, type[Build]] = {
     BuildCategory.ENTRANCE: Entrance,
     BuildCategory.OTHER: OtherBuild,
 }
+
+
+class BuildLineageConfirmation(Base, kw_only=True):
+    """A credited creator confirmed the source and change note on this build revision."""
+
+    __tablename__ = "build_lineage_confirmations"
+    __table_args__ = (Index("build_lineage_confirmations_account_idx", "account_id"),)
+
+    build_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("builds.id", ondelete="CASCADE"), primary_key=True, autoincrement=False
+    )
+    revision: Mapped[int] = mapped_column(BigInteger)
+    account_id: Mapped[int | None] = mapped_column(Integer, ForeignKey("accounts.id", ondelete="SET NULL"))
+    confirmed_at: Mapped[Instant] = mapped_column(InstantUTC(), default_factory=Instant.now, server_default=func.now())
