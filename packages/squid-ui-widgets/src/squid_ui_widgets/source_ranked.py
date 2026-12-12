@@ -5,9 +5,8 @@ from typing import override
 
 from squid_ui import nav, pages
 from squid_ui.authoring.semantic import DocumentLike, LayoutNode, List, ListItem
-from squid_ui.chrome import CHROME_CONTEXT, DEFAULT_CHROME
 from squid_ui.content.text import Text, TextLike
-from squid_ui.factories import heading, stack
+from squid_ui.factories import heading, paragraph, stack
 from squid_ui.sources import (
     ORIGIN,
     BatchSource,
@@ -20,7 +19,6 @@ from squid_ui_widgets._source_page import (
     DEFAULT_LOADING_COPY,
     LoadingCopy,
     PageOverflow,
-    SourceBindings,
     SourcePage,
 )
 from squid_ui_widgets.browsing import BrowseSession
@@ -53,7 +51,7 @@ class SourceRankedList[EntryT, RenderTargetT: RenderTarget = RenderTarget, Conte
         title: TextLike | None = None,
         header: SourceContentHook[RenderTargetT, ContextT] | None = None,
         footer: SourceContentHook[RenderTargetT, ContextT] | None = None,
-        empty: ContentLike[RenderTargetT, ContextT] = "No entries",
+        empty: ContentLike[RenderTargetT, ContextT] | None = None,
         initial_position: Position = ORIGIN,
         overflow: PageOverflow = PageOverflow.SPLIT,
         copy: LoadingCopy = DEFAULT_LOADING_COPY,
@@ -64,7 +62,7 @@ class SourceRankedList[EntryT, RenderTargetT: RenderTarget = RenderTarget, Conte
         self.title = title
         self.header = header
         self.footer = footer
-        self.empty = normalize_content(empty, name="SourceRankedList.empty")
+        self.empty = None if empty is None else normalize_content(empty, name="SourceRankedList.empty")
         self.session = BrowseSession(
             source,
             pagination=pagination,
@@ -87,40 +85,34 @@ class SourceRankedList[EntryT, RenderTargetT: RenderTarget = RenderTarget, Conte
         """Render ready, pending, or failed ranking state."""
         self.provide(nav.current, self.session)
         current = self.session.snapshot
-        bindings = SourceBindings(self.session, self.key)
+        bindings = self._bindings()
         feedback = bindings.feedback(self.copy)
         title = heading(self.title) if self.title is not None else None
         if current is None:
             return stack(title, *feedback)
         loaded = current.loaded
-        chrome = self.inject(CHROME_CONTEXT, DEFAULT_CHROME)
+        chrome = bindings.chrome
         batch = loaded.batch
         capabilities = self.source.capabilities
         total = batch.item_count if capabilities.count is not CountPrecision.NONE else None
-        body = (
-            (
-                self.overflow.listing(
-                    List(
-                        tuple(
-                            ListItem(self.session.identity(batch.items[index]), line)
-                            for index, line in enumerate(self.rows.lines(batch.items, batch.position.offset))
-                        ),
-                        key=f"{self.key}.rows",
-                        markers=False,
-                        page=self._continuation(loaded),
-                    ),
-                    fetch_size=self.page_size,
-                    chrome=chrome,
+        if batch.items:
+            listing = List(
+                tuple(
+                    ListItem(self.session.identity(batch.items[index]), line)
+                    for index, line in enumerate(self.rows.lines(batch.items, batch.position.offset))
                 ),
+                key=f"{self.key}.rows",
+                markers=False,
+                page=bindings.continuation(self.chronology),
             )
-            if batch.items
-            else self._hook(self.empty, total, name="empty")
-        )
+            body = (self.overflow.listing(listing, fetch_size=self.page_size, chrome=chrome),)
+        else:
+            body = self.empty if self.empty is not None else (paragraph(chrome.no_entries),)
         return stack(
             title,
             *(self._hook(self.header, total, name="header") if self.header is not None else ()),
             *body,
-            *bindings.footer(chrome),
+            *bindings.footer(),
             *(self._hook(self.footer, total, name="footer") if self.footer is not None else ()),
             *feedback,
         )

@@ -5,7 +5,7 @@ from dataclasses import dataclass
 
 from squid_ui.authoring.semantic import DocumentLike, LayoutNode, List, ListItem
 from squid_ui.content.text import Text, TextLike, md
-from squid_ui.factories import heading, stack
+from squid_ui.factories import heading, paragraph, stack
 from squid_ui.target_types import RenderTarget
 from squid_ui_widgets._content import ContentLike, normalize_content, require_key
 from squid_ui_widgets.drivers import ComponentDriver, FormValues, MachineControls
@@ -122,7 +122,7 @@ class RankedList[EntryT, RenderTargetT: RenderTarget = RenderTarget, ContextT = 
         footer: ContentHook[RenderTargetT, ContextT] | None = None,
         page_size: int | None = None,
         top_n: int | None = None,
-        empty: ContentLike[RenderTargetT, ContextT] = "No entries",
+        empty: ContentLike[RenderTargetT, ContextT] | None = None,
         initial_page: int = 0,
     ) -> None:
         title = None if title is None else Text(title)
@@ -141,7 +141,7 @@ class RankedList[EntryT, RenderTargetT: RenderTarget = RenderTarget, ContextT = 
         self.footer = footer
         self.page_size = page_size
         self.top_n = top_n
-        self.empty = normalize_content(empty, name="RankedList.empty")
+        self.empty = None if empty is None else normalize_content(empty, name="RankedList.empty")
         self._initial_state = RankedListState(initial_page)
 
     @property
@@ -195,7 +195,7 @@ class RankedList[EntryT, RenderTargetT: RenderTarget = RenderTarget, ContextT = 
         total = len(displayed)
         lines = self.rows.lines(displayed, 0)
         if not displayed:
-            body = controls.content(self.empty)
+            body = controls.content(self.empty) if self.empty is not None else (paragraph(controls.chrome.no_entries),)
         elif self.page_size is None:
             body = (
                 List(

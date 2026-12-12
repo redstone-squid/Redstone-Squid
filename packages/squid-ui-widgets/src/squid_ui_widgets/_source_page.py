@@ -32,13 +32,13 @@ from squid_ui_widgets.browsing import BrowseSession, Movement
 
 @dataclass(frozen=True, slots=True)
 class LoadingCopy:
-    """Localized loading, failure, and retry text shared by source-backed widgets."""
+    """Override individual messages from the host's Chrome for one collection."""
 
-    loading: TextLike = "Loading…"
-    failed: TextLike = "Could not load entries."
-    retry: TextLike = "Retry"
-    removed: TextLike = "That item is no longer in these results."
-    end: TextLike = "No more entries in this direction."
+    loading: TextLike | None = None
+    failed: TextLike | None = None
+    retry: TextLike | None = None
+    removed: TextLike | None = None
+    end: TextLike | None = None
 
 
 DEFAULT_LOADING_COPY = LoadingCopy()
@@ -140,12 +140,12 @@ class SourcePage[ItemT, RenderTargetT: RenderTarget, ContextT](Component[RenderT
         if self.session.operation is not None:
             await self.session.operation
 
-    def _continuation(self, loaded: LoadedBatch[ItemT]) -> pages.Continuation:
-        return SourceBindings(self.session, self.key).bind(
-            loaded,
+    def _bindings(self) -> SourceBindings[ItemT]:
+        return SourceBindings(
+            self.session,
+            self.key,
             self.inject(CHROME_CONTEXT, DEFAULT_CHROME),
             self.inject(NAV_FACTORY_CONTEXT, nav.auto),
-            self.chronology,
         )
 
 
@@ -155,13 +155,15 @@ class SourceBindings[ItemT]:
 
     session: BrowseSession[ItemT]
     key: str
+    chrome: Chrome
+    inherited: NavFactory
 
-    def footer(self, chrome: Chrome) -> tuple[Note, ...]:
+    def footer(self) -> tuple[Note, ...]:
         """Report counts only when the pagination policy and source support them."""
         session = self.session
         if not session.pagination.footer or session.snapshot is None:
             return ()
-        text = batch_footer(chrome, session.capabilities, session.snapshot.loaded, session.page_size)
+        text = batch_footer(self.chrome, session.capabilities, session.snapshot.loaded, session.page_size)
         return (note(text),) if text is not None else ()
 
     def feedback(self, copy: LoadingCopy, *, quiet_refresh: bool = False) -> tuple[Note | Actions, ...]:
@@ -171,21 +173,25 @@ class SourceBindings[ItemT]:
         current = self.session.snapshot
         if isinstance(status, Failed):
             return (
-                note(copy.failed),
+                note(copy.failed or self.chrome.load_failed),
                 actions(
-                    action(copy.retry, partial(self._retry, self.session.revision), key=f"{self.key}.retry"),
+                    action(
+                        copy.retry or self.chrome.retry,
+                        partial(self._retry, self.session.revision),
+                        key=f"{self.key}.retry",
+                    ),
                     key=f"{self.key}.retry-row",
                     overflow="menu",
                 ),
             )
         if current is None:
-            return (note(copy.loading),)
+            return (note(copy.loading or self.chrome.loading),)
         if isinstance(status, Pending):
-            return () if quiet_refresh else (note(copy.loading),)
+            return () if quiet_refresh else (note(copy.loading or self.chrome.loading),)
         if current.notice == "removed":
-            return (note(copy.removed),)
+            return (note(copy.removed or self.chrome.entry_removed),)
         if current.notice == "end":
-            return (note(copy.end),)
+            return (note(copy.end or self.chrome.end_of_entries),)
         return ()
 
     async def _retry(self, revision: int, _event: ActionEvent) -> None:
@@ -212,11 +218,8 @@ class SourceBindings[ItemT]:
         elif size != session.page_size:
             session.resize(size)
 
-    def bind(
+    def continuation(
         self,
-        loaded: LoadedBatch[ItemT],
-        chrome: Chrome,
-        inherited: NavFactory,
         chronology: Chronology | None = None,
         *,
         item_kind: type[ListItem] | type[Choice] = ListItem,
@@ -224,9 +227,10 @@ class SourceBindings[ItemT]:
         session = self.session
         snapshot = session.snapshot
         assert snapshot is not None
-        factory = session.pagination.controls or inherited
+        chrome = self.chrome
+        factory = session.pagination.controls or self.inherited
         state = source_navigation_state(
-            loaded,
+            snapshot.loaded,
             session.capabilities,
             key=self.key,
             fetch_size=session.page_size,

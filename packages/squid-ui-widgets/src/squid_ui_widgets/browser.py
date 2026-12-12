@@ -8,7 +8,6 @@ from squid_reactivity import untracked
 from squid_reactivity.resources import PendingMode, resource
 from squid_ui import nav, pages
 from squid_ui.authoring.semantic import Action, ControlOverflow, DocumentLike, LayoutNode, Link, RoutedAction
-from squid_ui.chrome import CHROME_CONTEXT, DEFAULT_CHROME
 from squid_ui.content.text import Text, TextLike
 from squid_ui.factories import (
     action,
@@ -17,6 +16,7 @@ from squid_ui.factories import (
     choice,
     choices,
     heading,
+    paragraph,
     stack,
 )
 from squid_ui.factories import (
@@ -86,7 +86,7 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
         overview: BrowserOverview[ItemT, RenderTargetT, ContextT] | None = None,
         pagination: pages.Pagination | None = None,
         title: TextLike | None = None,
-        empty: ContentLike[RenderTargetT, ContextT] = "No entries",
+        empty: ContentLike[RenderTargetT, ContextT] | None = None,
         overflow: PageOverflow = PageOverflow.SPLIT,
         copy: LoadingCopy = DEFAULT_LOADING_COPY,
         chronology: Chronology | None = None,
@@ -114,7 +114,7 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
         self.entry_actions = entry_actions
         self.overview = overview
         self.title = title
-        self.empty = normalize_content(empty, name="Browser.empty")
+        self.empty = None if empty is None else normalize_content(empty, name="Browser.empty")
         self.overflow = overflow
         self.copy = copy
         self.chronology = chronology
@@ -156,7 +156,7 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
     def render(self) -> DocumentLike[RenderTargetT, ContextT]:
         self.provide(nav.current, self.session)
         current = self.session.snapshot
-        bindings = SourceBindings(self.session, self.key)
+        bindings = self._bindings()
         if current is None:
             content = ()
         elif current.focus is not None:
@@ -175,7 +175,7 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
         self, loaded: LoadedBatch[ItemT], bindings: SourceBindings[ItemT]
     ) -> tuple[LayoutNode[RenderTargetT, ContextT], ...]:
         """Render overview content, item selection, and navigation."""
-        chrome = self.inject(CHROME_CONTEXT, DEFAULT_CHROME)
+        chrome = bindings.chrome
         items = loaded.batch.items
         extra = normalize_content(self.overview(loaded), name="Browser.overview") if self.overview is not None else ()
         if items:
@@ -192,7 +192,7 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
                         for item, label in zip(items, labels, strict=True)
                     ),
                     key=f"{self.key}.items",
-                    page=self._continuation(loaded),
+                    page=bindings.continuation(self.chronology),
                 ),
                 fetch_size=self.page_size,
                 chrome=chrome,
@@ -206,14 +206,14 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
             ).windowed(listing)
             content = (picker,)
         else:
-            content = self.empty
-        return *extra, *content, *bindings.footer(chrome)
+            content = self.empty if self.empty is not None else (paragraph(chrome.no_entries),)
+        return *extra, *content, *bindings.footer()
 
     def _render_detail(
         self, loaded: LoadedBatch[ItemT], item: ItemT, bindings: SourceBindings[ItemT]
     ) -> tuple[LayoutNode[RenderTargetT, ContextT], ...]:
         """Render one opened item and its local actions."""
-        chrome = self.inject(CHROME_CONTEXT, DEFAULT_CHROME)
+        chrome = bindings.chrome
         items = loaded.batch.items
         detail_value = self.detail_content.value
         assert detail_value is not None

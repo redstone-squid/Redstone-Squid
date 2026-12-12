@@ -219,6 +219,12 @@ class Chrome:
     unsaved: TextLike = "Unsaved changes"
     search: TextLike = "Search"
     no_results: TextLike = "No results"
+    no_entries: TextLike = "No entries"
+    loading: TextLike = "Loading…"
+    load_failed: TextLike = "Could not load entries."
+    retry: TextLike = "Retry"
+    entry_removed: TextLike = "That item is no longer in these results."
+    end_of_entries: TextLike = "No more entries in this direction."
     decided: Callable[[TextLike], TextLike] = _default_decided
     add: TextLike = "Add"
     edit: TextLike = "Edit"

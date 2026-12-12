@@ -30,15 +30,11 @@ from squid_ui.planning.pagination.navigation import NAV_FACTORY_CONTEXT
 from squid_ui.runtime.definition import Component
 from squid_ui.sources import BatchSource
 from squid_ui_widgets._content import require_key
-from squid_ui_widgets._source_page import LoadingCopy, SourceBindings
+from squid_ui_widgets._source_page import DEFAULT_LOADING_COPY, LoadingCopy, SourceBindings
 from squid_ui_widgets.browsing import BrowseSession, BrowseSnapshot
 
 type SearchProvider[ItemT] = Callable[[str], BatchSource[ItemT]]
 type SearchPickHandler[ItemT] = Callable[[ActionEvent, tuple[ItemT, ...]], Awaitable[None]]
-
-
-SEARCH_LOADING_COPY = LoadingCopy(failed="Could not load results.")
-"""Default copy for a search: what failed to load was results, not entries."""
 
 
 class SearchPicker[ItemT](Component):
@@ -67,7 +63,7 @@ class SearchPicker[ItemT](Component):
         picked: Sequence[ItemT] = (),
         on_pick: SearchPickHandler[ItemT],
         pagination: pages.Pagination | None = None,
-        copy: LoadingCopy = SEARCH_LOADING_COPY,
+        copy: LoadingCopy = DEFAULT_LOADING_COPY,
         show_heading: bool = True,
         search_label: TextLike | None = None,
         show_query: bool = False,
@@ -194,13 +190,13 @@ class SearchPicker[ItemT](Component):
             return stack(header, query, *picked, search_control)
 
         self.provide(nav.current, session)
-        bindings = SourceBindings(session, self.key)
+        bindings = SourceBindings(session, self.key, chrome, self.inject(NAV_FACTORY_CONTEXT, nav.auto))
         body = self._loaded_nodes(current, bindings) if current is not None else ()
         return stack(header, query, *picked, search_control, *body, *bindings.feedback(self.copy))
 
     def _loaded_nodes(self, current: BrowseSnapshot[ItemT], bindings: SourceBindings[ItemT]) -> tuple[ChildLike, ...]:
         """Render one result batch with navigation."""
-        chrome = self.inject(CHROME_CONTEXT, DEFAULT_CHROME)
+        chrome = bindings.chrome
         session = bindings.session
         batch = current.loaded.batch
         entries = tuple(
@@ -218,15 +214,11 @@ class SearchPicker[ItemT](Component):
                 on_change=partial(self._selected, session.revision),
                 minimum=1,
                 maximum=min(len(entries), max(1, self.maximum - len(self.picked))),
-            ).windowed(
-                continuation=bindings.bind(
-                    current.loaded, chrome, self.inject(NAV_FACTORY_CONTEXT, nav.auto), item_kind=Choice
-                )
-            )
+            ).windowed(continuation=bindings.continuation(item_kind=Choice))
             if entries
             else note(chrome.no_results)
         )
-        return picker, *bindings.footer(chrome)
+        return picker, *bindings.footer()
 
 
 __all__ = ["SearchPickHandler", "SearchPicker", "SearchProvider"]
