@@ -258,7 +258,23 @@ class _TransactionEngine:
     def has_hook(self, key: object) -> bool:
         return any(registered is key for registered, _, _ in self.hooks)
 
-    def finish(self) -> None:
+    @contextmanager
+    def run(self) -> Generator[Transaction]:
+        """Keep the origin active through callbacks, but close the write scope at block exit."""
+        with self.context.as_origin().activate():
+            try:
+                with _CURRENT_TRANSACTION.set(self):
+                    yield self.handle
+            except BaseException as error:
+                with _runtime.hold():
+                    self.rollback(error)
+                raise
+
+            # Deliver queued listeners only after notifications and result hooks.
+            with _runtime.hold():
+                self.commit()
+
+    def commit(self) -> None:
         """Publish staged work and deliver its outcome, preserving the commit on later failure."""
         try:
             commit = self.prepare()
@@ -277,86 +293,33 @@ class _TransactionEngine:
             self.participants.apply()
         except BaseException as error:
             damaged = replace(commit, tags=frozenset({RollbackReason.FRAMEWORK_INTEGRITY_FAILURE.value}))
-            self._deliver_result(damaged)
+            self._deliver_result(damaged, run_hooks=False)
             message = f"an infallible transaction adapter failed after the commit point: {error}"
             raise FrameworkIntegrityError(message) from error
         try:
             self.finalize_commit(commit)
         finally:
             self._deliver_result(commit)
-            self._run_hooks(commit)
-
-    def check_preconditions(self) -> None:
-        """Check required versions before publishing writes or participant changes.
-
-        Reads of cells this transaction also writes are checked automatically. Strong
-        reads and explicit patch preconditions are checked even when their cells
-        are not written. Ordinary reads of cells that remain unwritten impose no
-        precondition. Blind writes have no read precondition, so the last commit wins.
-        """
-        required: dict[_Cell[Any], int] = {}
-        if self.writes or self.participants:
-            required = {cell: version for cell, version in self.observed.items() if cell in self.writes}
-            required.update(self.strong)
-            required.update(self.preconditions)
-        if has_validation_observers():
-            self.validation = Validation._capture(required, strong=self.strong, explicit=self.preconditions)
-        for cell, version in required.items():
-            if cell.version == version:
-                continue
-            detail = ConflictDetail(cell.label, version, cell.version)
-            message = (
-                f"{cell.label} changed while this transaction was running: expected version "
-                f"{version}, found {cell.version}. Nothing was published."
-            )
-            raise ReactiveConflictError(detail, message)
-
-    @contextmanager
-    def preparing(self) -> Generator[None]:
-        """Expose staged values to participants while preventing further writes.
-
-        The transaction context has already been removed before commit. Restore it
-        for preparation so participants can read the values they are validating.
-        Block writes and new participants, and skip recording these internal reads
-        because conflict validation has already run.
-        """
-        with (
-            _CURRENT_TRANSACTION.set(self),
-            block_writes("a transaction participant cannot write while preparing"),
-            relaxed_read(),
-        ):
-            yield
-
-    def patches(self) -> CellPatchSet:
-        """Freeze the physical slot lineage written by this transaction."""
-        if not self.writes:
-            return CellPatchSet()
-        return CellPatchSet(
-            tuple(
-                CellPatch(
-                    CellTarget(entry.owner, entry.name, entry.cell),
-                    SlotValue.from_raw(entry.cell.value),
-                    SlotValue.from_raw(entry.value),
-                    entry.cell.version,
-                    max(entry.version, entry.cell.version + 1),
-                    reversible=entry.reversible,
-                )
-                for entry in self.writes.values()
-            )
-        )
 
     def prepare(self) -> TransactionCommit:
         """Validate the overlay and freeze the changes to publish."""
         self.check_preconditions()
         if self.participants:
-            with self.preparing():
+            # Participants can inspect the overlay. Validation has already run,
+            # so freeze writes and exclude these reads from conflict checks.
+            with (
+                _CURRENT_TRANSACTION.set(self),
+                block_writes("a transaction participant cannot write while preparing"),
+                relaxed_read(),
+            ):
                 changes = self.participants.prepare(_FrozenTransactionView(self))
         else:
             changes = ()
+        _runtime.sequence += 1
         committed_at = datetime.now(UTC)
         return TransactionCommit(
             self.context,
-            _next_commit_sequence(),
+            CommitSequence(_runtime.identity, _runtime.sequence),
             committed_at,
             committed_at - self.context.started_at,
             self.patches(),
@@ -388,7 +351,19 @@ class _TransactionEngine:
 
     def rollback(self, error: BaseException, *, during_commit: bool = False) -> None:
         """Discard staged work, record the failure, and deliver rollback callbacks."""
-        cleanup_errors = self.abort(error)
+        assert not self.closed
+        self.closed = True
+        self.computed_caches.clear()
+        errors = self.participants.abort(error)
+        for owner, _ in reversed(self.changed.values()):
+            try:
+                owner._state_rolled_back()
+            except Exception as cleanup_error:
+                errors.append(ExceptionReport.capture(cleanup_error))
+                _log.exception("a reactive owner failed to process its rolled-back state")
+        if self.writes:
+            _runtime.bump_epoch()
+
         rolled_back_at = datetime.now(UTC)
         rollback = TransactionRollback(
             self.context,
@@ -398,28 +373,17 @@ class _TransactionEngine:
             error.detail if isinstance(error, ReactiveConflictError) else None,
             ExceptionReport.capture(error),
             ChangeReport(len(self.writes), len(self.participants)),
-            cleanup_errors,
+            tuple(errors),
         )
         self._deliver_result(rollback)
-        self._run_hooks(rollback)
 
-    def abort(self, cause: BaseException) -> tuple[ExceptionReport, ...]:
-        """Discard the overlay and abort each participant once, before publication only."""
-        assert not self.closed
-        self.closed = True
-        self.computed_caches.clear()
-        errors = self.participants.abort(cause)
-        for owner, _ in reversed(self.changed.values()):
-            try:
-                owner._state_rolled_back()
-            except Exception as error:
-                errors.append(ExceptionReport.capture(error))
-                _log.exception("a reactive owner failed to process its rolled-back state")
-        if self.writes:
-            _runtime.bump_epoch()
-        return tuple(errors)
+    def _deliver_result(self, result: TransactionResult, *, run_hooks: bool = True) -> None:
+        self.handle._result = result
+        emit_causal_event(result, validation=self.validation)
 
-    def _run_hooks(self, result: TransactionResult) -> None:
+        if not run_hooks:
+            return
+
         # Hooks for this outcome run before those for either outcome, each in registration order.
         callbacks = [callback for _, outcome, callback in self.hooks if outcome is type(result)]
         callbacks += [callback for _, outcome, callback in self.hooks if outcome is None]
@@ -443,9 +407,48 @@ class _TransactionEngine:
                         error,
                     )
 
-    def _deliver_result(self, result: TransactionResult) -> None:
-        self.handle._result = result
-        emit_causal_event(result, validation=self.validation)
+    def check_preconditions(self) -> None:
+        """Check required versions before publishing writes or participant changes.
+
+        Reads of cells this transaction also writes are checked automatically. Strong
+        reads and explicit patch preconditions are checked even when their cells
+        are not written. Ordinary reads of cells that remain unwritten impose no
+        precondition. Blind writes have no read precondition, so the last commit wins.
+        """
+        required: dict[_Cell[Any], int] = {}
+        if self.writes or self.participants:
+            required = {cell: version for cell, version in self.observed.items() if cell in self.writes}
+            required.update(self.strong)
+            required.update(self.preconditions)
+        if has_validation_observers():
+            self.validation = Validation._capture(required, strong=self.strong, explicit=self.preconditions)
+        for cell, version in required.items():
+            if cell.version == version:
+                continue
+            detail = ConflictDetail(cell.label, version, cell.version)
+            message = (
+                f"{cell.label} changed while this transaction was running: expected version "
+                f"{version}, found {cell.version}. Nothing was published."
+            )
+            raise ReactiveConflictError(detail, message)
+
+    def patches(self) -> CellPatchSet:
+        """Freeze the physical slot lineage written by this transaction."""
+        if not self.writes:
+            return CellPatchSet()
+        return CellPatchSet(
+            tuple(
+                CellPatch(
+                    CellTarget(entry.owner, entry.name, entry.cell),
+                    SlotValue.from_raw(entry.cell.value),
+                    SlotValue.from_raw(entry.value),
+                    entry.cell.version,
+                    max(entry.version, entry.cell.version + 1),
+                    reversible=entry.reversible,
+                )
+                for entry in self.writes.values()
+            )
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -527,11 +530,6 @@ def report_undeclared_write(owner: object, name: str) -> None:
         f"Declare it with state()."
     )
     raise UndeclaredStateError(message)
-
-
-def _next_commit_sequence() -> CommitSequence:
-    _runtime.sequence += 1
-    return CommitSequence(_runtime.identity, _runtime.sequence)
 
 
 def _rollback_reason(error: BaseException, *, during_commit: bool) -> RollbackReason:

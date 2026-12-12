@@ -1,7 +1,6 @@
 """Open transactions and expose their identity, outcome, and callback registration.
 
-Nested blocks share a handle. The engine owns staged changes and the commit boundary;
-this module installs its scope and exposes the public handle.
+Nested blocks share a handle. The engine runs the outer block through outcome delivery.
 """
 
 from collections.abc import Callable, Generator, Sequence
@@ -17,7 +16,6 @@ from squid_reactivity._errors import (
     FreshTransactionError,
     StaleReactiveContextError,
 )
-from squid_reactivity._runtime import _runtime
 from squid_reactivity.transactions._context import (
     ActorRef,
     TransactionContext,
@@ -146,7 +144,7 @@ def transaction(
         kind=kind,
         origin=current_origin() if caused_by is None else caused_by.as_origin(),
     )
-    with _run_transaction(context) as handle:
+    with _TransactionEngine(Transaction(context)).run() as handle:
         yield handle
 
 
@@ -160,7 +158,7 @@ def readonly_transaction(*, transaction_context: TransactionContext | None = Non
         "read-only transaction",
         origin=current_origin(),
     )
-    with _run_transaction(context, readonly=True) as handle:
+    with _TransactionEngine(Transaction(context, readonly=True)).run() as handle:
         yield handle
 
 
@@ -216,20 +214,3 @@ def apply_conditional_patches(patches: Sequence[ConditionalCellPatch]) -> None:
         current.require_version(cell, patch.expected_version)
     for patch, owner, cell in resolved:
         _write(owner, patch.target.name, cell, patch.value.raw())
-
-
-@contextmanager
-def _run_transaction(context: TransactionContext, *, readonly: bool = False) -> Generator[Transaction]:
-    """Install the transaction scope and hand its success or failure to the engine."""
-    current = _TransactionEngine(Transaction(context, readonly=readonly))
-    with context.as_origin().activate():
-        try:
-            with _CURRENT_TRANSACTION.set(current):
-                yield current.handle
-        except BaseException as error:
-            with _runtime.hold():
-                current.rollback(error)
-            raise
-        # Change listeners wait until subscribers and result callbacks have all run.
-        with _runtime.hold():
-            current.finish()
