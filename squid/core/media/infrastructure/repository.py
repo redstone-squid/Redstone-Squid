@@ -5,7 +5,22 @@ from dataclasses import replace
 from typing import Any, cast, override
 from uuid import UUID, uuid4
 
-from sqlalchemy import Numeric, and_, bindparam, column, delete, exists, func, insert, or_, select, table, text, update
+from sqlalchemy import (
+    Numeric,
+    and_,
+    bindparam,
+    column,
+    delete,
+    exists,
+    func,
+    insert,
+    or_,
+    select,
+    table,
+    text,
+    type_coerce,
+    update,
+)
 from sqlalchemy.engine import CursorResult
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import with_expression
@@ -438,7 +453,7 @@ class PostgresMediaJobRepository(MediaJobRepository):
             return True
         totals = await self._active_totals(target_id)
         outputs = await session.scalar(
-            select(func.coalesce(func.sum(MediaArtifactRecord.byte_size, type_=Numeric()), 0)).where(
+            select(type_coerce(func.coalesce(func.sum(MediaArtifactRecord.byte_size), 0), Numeric())).where(
                 MediaArtifactRecord.upload_id == upload_id,
                 MediaArtifactRecord.role != MediaArtifactRole.REPORT,
             )
@@ -557,7 +572,7 @@ class PostgresMediaJobRepository(MediaJobRepository):
         if not await self.track_artifacts(job, artifacts):
             return False
         existing_output_bytes = await session.scalar(
-            select(func.coalesce(func.sum(MediaArtifactRecord.byte_size, type_=Numeric()), 0))
+            select(type_coerce(func.coalesce(func.sum(MediaArtifactRecord.byte_size), 0), Numeric()))
             .join(MediaUploadRecord, MediaUploadRecord.id == MediaArtifactRecord.upload_id)
             .join(
                 MediaProcessingJobRecord,
@@ -819,7 +834,7 @@ class PostgresMediaJobRepository(MediaJobRepository):
                 select(
                     func.count(MediaUploadRecord.id).filter(MediaUploadRecord.kind == MediaKind.IMAGE),
                     func.count(MediaUploadRecord.id).filter(MediaUploadRecord.kind == MediaKind.VIDEO),
-                    func.coalesce(func.sum(MediaUploadRecord.source_byte_size, type_=Numeric()), 0),
+                    type_coerce(func.coalesce(func.sum(MediaUploadRecord.source_byte_size), 0), Numeric()),
                 )
                 .join(
                     MediaProcessingJobRecord,
@@ -832,7 +847,7 @@ class PostgresMediaJobRepository(MediaJobRepository):
             )
         ).one()
         output_bytes = await session.scalar(
-            select(func.coalesce(func.sum(MediaArtifactRecord.byte_size, type_=Numeric()), 0))
+            select(type_coerce(func.coalesce(func.sum(MediaArtifactRecord.byte_size), 0), Numeric()))
             .join(MediaUploadRecord, MediaUploadRecord.id == MediaArtifactRecord.upload_id)
             .join(MediaProcessingJobRecord, MediaProcessingJobRecord.upload_id == MediaUploadRecord.id)
             .where(
