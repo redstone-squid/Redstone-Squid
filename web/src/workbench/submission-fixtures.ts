@@ -381,7 +381,14 @@ export function doorManifest(): FormManifestResponse {
             required: true,
             constraints: constraints({ min_items: 1, max_items: 20 }),
           }),
-          field("completion", "When it was finished", "text"),
+          field("completion_date", "When it was finished", "text", {
+            value_kind: "partial_date",
+            help_text: "A year, month or day, such as 2019, 2019-03 or 2019-03-14.",
+          }),
+          field("completion_evidence", "How you know", "text", {
+            help_text: "Such as the video or message it was first shown in.",
+            constraints: constraints({ max_length: 200 }),
+          }),
         ],
       },
       {

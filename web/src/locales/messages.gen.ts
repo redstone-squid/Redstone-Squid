@@ -12590,6 +12590,40 @@ export function buildCreditPart(
   }
 }
 
+/** Finished */
+export function buildCompleted(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Finished";
+    case "zh-CN":
+      return "完成时间";
+    case "en-XA":
+      return "[" + "Ƒîñîšĥéđ" + "····]";
+  }
+}
+
+/** { $date } ({ $evidence }) */
+export function buildCompletedEvidence(
+  args: { date: string | number; evidence: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return formatValue(locale, args.date) + " (" + formatValue(locale, args.evidence) + ")";
+    case "zh-CN":
+      return formatValue(locale, args.date) + "（" + formatValue(locale, args.evidence) + "）";
+    case "en-XA":
+      return (
+        "[" +
+        formatValue(locale, args.date) +
+        " (" +
+        formatValue(locale, args.evidence) +
+        ")" +
+        "··]"
+      );
+  }
+}
+
 /** { $name }: { $value } */
 export function buildTagValue(
   args: { name: string | number; value: string | number },
@@ -17969,6 +18003,22 @@ export function draftIssueWrongType(locale: Locale = getLocale()): string {
       return "此值在这里无效。";
     case "en-XA":
       return "[" + "Ţĥîš ṽåļûé îšñ'ţ ṽåļîđ ĥéŕé." + "············]";
+  }
+}
+
+/** Enter a year, month or day, such as 2019, 2019-03 or 2019-03-14. */
+export function draftIssuePartialDate(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Enter a year, month or day, such as 2019, 2019-03 or 2019-03-14.";
+    case "zh-CN":
+      return "请输入年份、月份或日期，例如 2019、2019-03 或 2019-03-14。";
+    case "en-XA":
+      return (
+        "[" +
+        "Éñţéŕ å ýéåŕ, ɱöñţĥ öŕ đåý, šûçĥ åš 2019, 2019-03 öŕ 2019-03-14." +
+        "··························]"
+      );
   }
 }
 

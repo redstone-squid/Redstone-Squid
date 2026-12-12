@@ -338,6 +338,8 @@ export type BuildDetail = {
     };
     unofficial_tags?: Array<string>;
     description: string | null;
+    completed?: string | null;
+    completion_evidence?: string | null;
     links: BuildLinks;
     media: Array<BuildMedia>;
     original_message_url?: string | null;
@@ -490,6 +492,7 @@ export type BuildSpec = {
     credits?: Array<Credit>;
     links?: Array<MediaLink>;
     completion_time?: string | null;
+    completion_evidence?: string | null;
     server_address?: string | null;
     server_coordinates?: string | null;
     server_command?: string | null;
@@ -5757,7 +5760,7 @@ export type ValidationProblemDetail = {
  *
  * Canonical JSON value expected from a field.
  */
-export type ValueKind = 'string' | 'integer' | 'number' | 'boolean' | 'string_list' | 'game_ticks' | 'credit_list' | 'showcase_tag_list' | 'compatibility' | 'link_list' | 'door_expansion';
+export type ValueKind = 'string' | 'integer' | 'number' | 'boolean' | 'string_list' | 'game_ticks' | 'credit_list' | 'showcase_tag_list' | 'compatibility' | 'link_list' | 'door_expansion' | 'partial_date';
 
 /**
  * ValueType

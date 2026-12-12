@@ -16,7 +16,7 @@
   import type { Snippet } from "svelte";
   import type { BuildDetail, CreditRole } from "@/generated/types.gen";
   import { timeUnit } from "@/locales/durations";
-  import { formatList } from "@/locales/format";
+  import { formatList, formatPartialDate } from "@/locales/format";
   import * as m from "@/locales/messages.gen";
   import { creditRoleLabel, recordFactLabel } from "@/locales/vocabulary.gen";
   import Button from "@/ui/actions/Button.svelte";
@@ -214,6 +214,9 @@
     ...("patterns" in details && details.patterns.length > 0
       ? [{ term: m.buildPatterns(), value: formatList(details.patterns) }]
       : []),
+    ...(build.completed != null && build.completed !== ""
+      ? [{ term: m.buildCompleted(), value: completed(build.completed, build.completion_evidence) }]
+      : []),
     // Creators are already named under the title; other roles, and creators' own words for
     // their part, are listed here.
     ...Object.entries(
@@ -252,6 +255,13 @@
     ...(build.records_held ?? []).map((record) => ({ record, former: false })),
     ...(build.records_former ?? []).map((record) => ({ record, former: true })),
   ]);
+  // A date reads as precisely as it was given; older free-text notes read as written.
+  function completed(when: string, evidence: string | null | undefined): string {
+    const date = formatPartialDate(when) ?? when;
+    return evidence != null && evidence !== ""
+      ? m.buildCompletedEvidence({ date, evidence })
+      : date;
+  }
   // Links are untrusted input: only HTTPS ones are offered, named by their file.
   const external = (url: string) =>
     URL.canParse(url) && url.startsWith("https://") ? [new URL(url)] : [];

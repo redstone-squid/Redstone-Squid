@@ -804,3 +804,16 @@ it("lists creators who named their part beside the other roles", () => {
   ).toBeVisible();
   expect(screen.getByText(layout.name, { selector: "dd" })).toBeVisible();
 });
+
+it("says when a build was finished as precisely as it is known, and how", () => {
+  const { door } = buildDetailScenarios();
+  render(BuildDetailPage, {
+    build: { ...door, completed: "2019-03", completion_evidence: "First shown in a video" },
+  });
+
+  expect(
+    screen.getByText(
+      m.buildCompletedEvidence({ date: "March 2019", evidence: "First shown in a video" }),
+    ),
+  ).toBeVisible();
+});

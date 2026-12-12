@@ -91,6 +91,16 @@ describe("DraftForm", () => {
     ).toBeUndefined();
   });
 
+  it("holds back a completion date until it is a real year, month or day", () => {
+    const date = given(form().field("completion_date"));
+    expect(form().check(date, "2019-0")).toBe(
+      "Enter a year, month or day, such as 2019, 2019-03 or 2019-03-14.",
+    );
+    expect(form().check(date, "2019-02-30")).not.toBeNull();
+    expect(form().check(date, "2019-03")).toBeNull();
+    expect(form().display(date, "2019-03")).toBe("March 2019");
+  });
+
   it("reports out-of-bounds values with the field's limits", () => {
     expect(form().check(given(form().field("opening_width")), 600)).toBe("Must be at most 512.");
     expect(form().check(given(form().field("display_name")), "x".repeat(121))).toBe(
@@ -756,7 +766,14 @@ describe("DraftEditor states", () => {
         revision: draft.revision,
         answers: draft.answers,
         inFlight: null,
-        pending: [{ operation_id: "o", field_id: "completion", kind: "set", value: "May 2026" }],
+        pending: [
+          {
+            operation_id: "o",
+            field_id: "completion_evidence",
+            kind: "set",
+            value: "Shown in a video",
+          },
+        ],
       }),
     );
     acceptChanges(draft);
@@ -764,7 +781,7 @@ describe("DraftEditor states", () => {
     expect(
       screen.getByText("Restored changes that hadn't been saved when you left."),
     ).toBeVisible();
-    expect(screen.getByRole("textbox", { name: /When it was finished/ })).toHaveValue("May 2026");
+    expect(screen.getByRole("textbox", { name: /How you know/ })).toHaveValue("Shown in a video");
   });
 
   it("offers to bring a stale edit up to date", async () => {

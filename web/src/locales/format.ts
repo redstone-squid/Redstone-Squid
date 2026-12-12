@@ -37,6 +37,27 @@ export function formatDateTime(
   );
 }
 
+/**
+ * Format an ISO date cut short, such as "2019", "2019-03" or "2019-03-14", as precisely as it
+ * is written: "2019", "March 2019", "14 March 2019". Null for any other text or an impossible day.
+ */
+export function formatPartialDate(text: string, locale: Locale = getLocale()): string | null {
+  const match = /^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?$/.exec(text.trim());
+  if (!match) return null;
+  const [, yearText = "", monthText, dayText] = match;
+  const [year, month, day] = [Number(yearText), Number(monthText ?? 1), Number(dayText ?? 1)];
+  const date = new Date(0);
+  date.setUTCFullYear(year, month - 1, day); // Date.UTC would read years before 100 as 19xx.
+  if (date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
+  const precision: Intl.DateTimeFormatOptions =
+    dayText !== undefined
+      ? { dateStyle: "long" }
+      : monthText !== undefined
+        ? { year: "numeric", month: "long" }
+        : { year: "numeric" };
+  return formatDateTime(locale, date, precision);
+}
+
 /** Join names or other items the way the locale writes a list: "A, B and C", "A、B和C". */
 export function formatList(items: string[], locale: Locale = getLocale()): string {
   return cached(listFormats, locale, () => new Intl.ListFormat(locale)).format(items);

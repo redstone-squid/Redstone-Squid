@@ -9,7 +9,7 @@ import type {
   SubmissionAttentionReason,
 } from "@/generated/types.gen";
 import { durationText } from "@/locales/durations";
-import { formatList } from "@/locales/format";
+import { formatList, formatPartialDate } from "@/locales/format";
 import * as m from "@/locales/messages.gen";
 import { creditRoleLabel } from "@/locales/vocabulary.gen";
 
@@ -229,6 +229,12 @@ export class DraftForm {
       if (c.maximum != null && value > c.maximum)
         return m.draftIssueAboveMaximum({ maximum: c.maximum });
     }
+    if (
+      field.value_kind === "partial_date" &&
+      typeof value === "string" &&
+      formatPartialDate(value) === null
+    )
+      return m.draftIssuePartialDate();
     const texts = typeof value === "string" ? [value] : readStrings(value);
     const maxLength = c.max_length;
     if (maxLength != null && texts.some((text) => text.length > maxLength))
@@ -258,7 +264,12 @@ export class DraftForm {
     if (typeof value === "number")
       return field.control === "duration" ? durationText(value) : String(value);
     const label = (key: string) => this.options(field).find((o) => o.value === key)?.label ?? key;
-    if (typeof value === "string") return field.control === "choice" ? label(value) : value;
+    if (typeof value === "string")
+      return field.control === "choice"
+        ? label(value)
+        : field.value_kind === "partial_date"
+          ? (formatPartialDate(value) ?? value)
+          : value;
     if (field.control === "compatibility") {
       const entries = readCompatibility(value);
       return entries.length > 0 ? entries.map(editionSummary).join("\n") : null;
