@@ -26,7 +26,7 @@ from squid_reactivity._access import (
     block_writes,
     relaxed_read,
 )
-from squid_reactivity._cells import CellAddress, _Cell, _Missing
+from squid_reactivity._cells import _MISSING, CellAddress, _Cell, _Missing
 from squid_reactivity._errors import (
     FrameworkIntegrityError,
     ReactiveConflictError,
@@ -85,6 +85,8 @@ class _Staged[ValueT]:
     value: ValueT | _Missing
     version: int
     reversible: bool
+    default: ValueT | _Missing = _MISSING
+    """The declared default this transaction reads while the staged value is empty."""
 
 
 @dataclass(slots=True)

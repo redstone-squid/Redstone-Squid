@@ -163,17 +163,21 @@ class _State[ValueT]:
             message = f"{type(instance).__name__}.{self.public_name} was never assigned"
             raise AttributeError(message)
         cell = self.cell(instance)
-        if cell.value is _MISSING:
+        current = _active()
+        emptied = None if current is None else current.staged(cell)
+        if emptied is None:
             # Materializing a default is not a write: no version bump, no invalidation.
             cell.value = self._initial(instance)
             value = cell.read()
             assert value is not _MISSING
             return value
-        # The transaction in flight emptied this slot. Empty reads as the declared default, and
-        # that default is not installed over the committed value: outside the transaction the
-        # committed value is still what everyone sees, and the commit is about to remove it
-        # rather than replace it with this.
-        return self._initial(instance)
+        # The transaction in flight emptied this slot. Empty reads as the declared default, kept
+        # with the staged write so every read in the transaction sees the same object. It is not
+        # installed over the committed value: outside the transaction the committed value is
+        # still what everyone sees, and the commit is about to remove it, not replace it.
+        if emptied.default is _MISSING:
+            emptied.default = self._initial(instance)
+        return emptied.default
 
     def __set__(self, instance: ReactiveStateOwner, value: ValueT) -> None:
         _check_write(instance, self.public_name)

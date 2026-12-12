@@ -1,5 +1,6 @@
 """Transaction outcomes remain accessible independently of diagnostic observers."""
 
+from collections.abc import Sequence
 from contextvars import Context, copy_context
 from typing import Literal, override
 
@@ -101,6 +102,23 @@ def test_blind_write_records_the_value_it_replaces_and_can_be_undone() -> None:
     with transaction():
         apply_conditional_patches(tx.result.patches.inverse())
     assert model.value == 2
+
+
+def test_undoing_a_first_assignment_reads_one_factory_default_until_commit() -> None:
+    class Basket(Reactive):
+        items: Sequence[int] = state(factory=list)
+
+    basket = Basket()
+    with transaction() as tx:
+        basket.items = [1]
+    assert isinstance(tx.result, TransactionCommit)
+
+    with transaction():
+        apply_conditional_patches(tx.result.patches.inverse())
+        emptied = basket.items
+        assert emptied == []
+        assert basket.items is emptied
+    assert basket.items == []
 
 
 def test_rollback_notifies_each_owner_once_and_preserves_the_original_error() -> None:
