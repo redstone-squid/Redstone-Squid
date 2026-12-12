@@ -4,7 +4,13 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "@tests/support/test";
 
 /** Wait until the editor's island hydrates; its buttons do nothing before then. */
-const hydrated = (page: Page) => expect(page.locator("astro-island[ssr]")).toHaveCount(0);
+async function hydrated(page: Page) {
+  const editor = page
+    .locator("astro-island")
+    .filter({ has: page.getByRole("button", { name: m.draftSubmit("en") }) });
+  await expect(editor).toHaveCount(1);
+  await expect(editor).not.toHaveAttribute("ssr");
+}
 
 // Each flow navigates between pages; reduced motion keeps axe off half-faded text.
 test.use({ reducedMotion: "reduce" });
