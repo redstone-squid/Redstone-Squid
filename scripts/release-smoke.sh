@@ -4,13 +4,15 @@
 set -Eeuo pipefail
 
 usage() {
-    printf 'Usage: %s APP_IMAGE@sha256:DIGEST WORKER_IMAGE@sha256:DIGEST\n' "$0" >&2
+    printf 'Usage: %s APP_IMAGE@sha256:DIGEST WORKER_IMAGE@sha256:DIGEST WEB_IMAGE@sha256:DIGEST\n' "$0" >&2
     exit 2
 }
 
-[[ $# -eq 2 ]] || usage
+[[ $# -eq 3 ]] || usage
 readonly APP_IMAGE="$1"
 readonly WORKER_IMAGE="$2"
+readonly WEB_IMAGE="$3"
+readonly WEB_CONTAINER="squid-release-web-${GITHUB_RUN_ID:-local}-$$"
 readonly DATABASE_CONTAINER="squid-release-db-${GITHUB_RUN_ID:-local}-$$"
 readonly REDIS_CONTAINER="squid-release-redis-${GITHUB_RUN_ID:-local}-$$"
 readonly API_CONTAINER="squid-release-api-${GITHUB_RUN_ID:-local}-$$"
@@ -27,7 +29,7 @@ readonly -a COMMON_ENV=(
 )
 
 cleanup() {
-    docker rm -f "$API_CONTAINER" "$WORKER_CONTAINER" "$REDIS_CONTAINER" "$DATABASE_CONTAINER" \
+    docker rm -f "$WEB_CONTAINER" "$API_CONTAINER" "$WORKER_CONTAINER" "$REDIS_CONTAINER" "$DATABASE_CONTAINER" \
         >/dev/null 2>&1 || true
 }
 
@@ -76,6 +78,12 @@ if ! grep -qi '^ratelimit:' <<< "$rate_limit_headers"; then
     printf 'API response did not include rate-limit quota headers.\n' >&2
     exit 1
 fi
+
+printf 'Checking catalogue readiness.\n'
+docker run --detach --name "$WEB_CONTAINER" --network host \
+    --env SITE_URL=http://127.0.0.1:4321 --env API_BASE_URL="http://127.0.0.1:$API_PORT" \
+    --env API_INTERNAL_URL="http://127.0.0.1:$API_PORT" "$WEB_IMAGE" >/dev/null
+wait_for_command "catalogue readiness" curl --fail --silent --show-error http://127.0.0.1:4321/about
 
 printf 'Checking worker readiness.\n'
 docker run --detach --name "$WORKER_CONTAINER" --network host "${COMMON_ENV[@]}" \
