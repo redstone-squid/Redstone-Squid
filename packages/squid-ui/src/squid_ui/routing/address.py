@@ -89,10 +89,15 @@ class AddressRoute:
     @staticmethod
     def _decode(value: str, annotation: object) -> object:
         if annotation is int:
-            if not re.fullmatch(r"[0-9]+", value) or int(value) <= 0:
+            try:
+                identifier = int(value) if re.fullmatch(r"[0-9]+", value) else 0
+            except ValueError as error:
+                msg = "ID exceeds the integer digit limit"
+                raise InvalidAddress(msg) from error
+            if identifier <= 0:
                 msg = "IDs must be positive integers"
                 raise InvalidAddress(msg)
-            return int(value)
+            return identifier
         if annotation is UUID:
             try:
                 return UUID(value)
@@ -132,12 +137,24 @@ class AddressRoute:
             if fragment not in self.optional:
                 msg = "Fragment parameter must have an optional type"
                 raise ValueError(msg)
+        self.converters = {
+            name: Converter(name, r"[^/]+", partial(self._decode, annotation=annotation), self._encode)
+            for name, (annotation, _) in types.items()
+        }
         defaults: dict[str, object] = {}
         for name, parameter in declared.items():
             if parameter.kind not in (parameter.POSITIONAL_OR_KEYWORD, parameter.KEYWORD_ONLY):
                 msg = "Route parameters must be named, without *args or **kwargs"
                 raise ValueError(msg)
+            annotation, optional = types[name]
+            literals = get_args(annotation)
+            if name == fragment and "" in literals:
+                msg = f"Fragment {name!r} cannot be empty"
+                raise ValueError(msg)
             if name in parameters:
+                if any(not value or re.search(r"[/#?%\s]", value) for value in literals):
+                    msg = f"Path parameter {name!r} must fit in one unescaped segment"
+                    raise ValueError(msg)
                 if parameter.default is not parameter.empty or name in self.optional:
                     msg = "Path parameters must be required"
                     raise ValueError(msg)
@@ -145,15 +162,17 @@ class AddressRoute:
                 msg = "Query parameters must have defaults"
                 raise ValueError(msg)
             else:
+                # Omission is the only representation of None.
+                if optional and parameter.default is not None:
+                    msg = f"Optional parameter {name!r} must default to None"
+                    raise ValueError(msg)
+                if not optional:
+                    self._validate(name, parameter.default)
                 defaults[name] = parameter.default
         self.signature = signature
         self.fragment = fragment
         self.defaults = defaults
         self.query = tuple(name for name in declared if name not in parameters and name != fragment)
-        self.converters = {
-            name: Converter(name, r"[^/]+", partial(self._decode, annotation=annotation), self._encode)
-            for name, (annotation, _) in types.items()
-        }
         # Broad segment patterns preserve conservative ambiguity rejection: paths
         # cannot depend on conversion failure to choose a different endpoint.
         self.pattern = RoutePattern(
@@ -177,6 +196,16 @@ class AddressRoute:
             values[name] = self.converters[name].parse(value)
         return values
 
+    def _validate(self, name: str, value: object) -> None:
+        converter = self.converters[name]
+        msg = f"Invalid route argument {name!r}"
+        try:
+            parsed = converter.parse(converter.build(value))
+        except ValueError as error:
+            raise InvalidAddress(msg) from error
+        if parsed != value:
+            raise InvalidAddress(msg)
+
     def arguments(self, args: tuple[object, ...], kwargs: dict[str, object]) -> dict[str, Any]:
         """Bind Python arguments, rejecting values that cannot round-trip through the address."""
         bound = self.signature.bind(*args, **kwargs)
@@ -184,10 +213,7 @@ class AddressRoute:
         for name, value in bound.arguments.items():
             if value is None and name in self.optional:
                 continue
-            converter = self.converters[name]
-            if converter.parse(converter.build(value)) != value:
-                msg = "Invalid route argument"
-                raise InvalidAddress(msg)
+            self._validate(name, value)
         return dict(bound.arguments)
 
     def build(self, *args: object, **kwargs: object) -> str:
@@ -202,7 +228,4 @@ class AddressRoute:
         fragment = None
         if self.fragment is not None and values[self.fragment] is not None:
             fragment = self.converters[self.fragment].build(values[self.fragment])
-            if not fragment:
-                msg = "Fragment must not be empty"
-                raise InvalidAddress(msg)
         return AddressParts(path, query, fragment).format()
