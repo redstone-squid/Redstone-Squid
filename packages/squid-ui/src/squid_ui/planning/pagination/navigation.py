@@ -216,10 +216,9 @@ __all__ = [
 ]
 
 
+@dataclass(frozen=True, slots=True)
 class NavigationActions(sem.Actions[Any]):
     """Page controls whose unavailable movements can be omitted on button-limited targets."""
-
-    __slots__ = ()
 
     @staticmethod
     def can_show(item: object, *, disabled_controls: bool) -> bool:

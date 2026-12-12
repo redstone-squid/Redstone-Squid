@@ -719,6 +719,7 @@ def paragraph_offers[RenderTargetT](scope: OfferScope[RenderTargetT], value: sem
 def container_offers[RenderTargetT](
     scope: OfferScope[RenderTargetT],
     value: sem.Group[RenderTargetT, Any]
+    | sem.ChoiceWindow[Any]
     | sem.Stack[RenderTargetT, Any]
     | sem.Section[RenderTargetT, Any]
     | sem.Article[RenderTargetT, Any]
