@@ -817,3 +817,29 @@ it("says when a build was finished as precisely as it is known, and how", () => 
     ),
   ).toBeVisible();
 });
+
+it("offers a build kind change only to viewers who may make one", () => {
+  const { door } = buildDetailScenarios();
+  const viewer = {
+    edit_mode: "direct" as const,
+    can_edit: true,
+    can_change_category: true,
+    can_review: false,
+    can_download_private_schematics: false,
+    followed_account_subscription_ids: {},
+    ballot: null,
+  };
+  const { unmount } = render(BuildDetailPage, {
+    build: { ...door, status: "approved", viewer },
+  });
+  expect(screen.getByRole("link", { name: m.buildCategoryChange(), hidden: true })).toHaveAttribute(
+    "href",
+    `/builds/${door.id}/category`,
+  );
+  unmount();
+
+  render(BuildDetailPage, {
+    build: { ...door, status: "approved", viewer: { ...viewer, can_change_category: false } },
+  });
+  expect(screen.queryByRole("link", { name: m.buildCategoryChange(), hidden: true })).toBeNull();
+});

@@ -4,9 +4,11 @@
     buildIterationRoute,
     buildEditRoute,
     buildReportRoute,
+    buildCategoryRoute,
   } from "@/navigation/builds";
   import BuildLabel from "./BuildLabel.svelte";
   import Flag from "@lucide/svelte/icons/flag";
+  import Shapes from "@lucide/svelte/icons/shapes";
   import GitBranchPlus from "@lucide/svelte/icons/git-branch-plus";
   import Pencil from "@lucide/svelte/icons/pencil";
   import Blocks from "@lucide/svelte/icons/blocks";
@@ -351,6 +353,15 @@
                       label: m.buildIterationSubmit(),
                       href: buildIterationRoute({ id: build.id }).href(),
                       icon: GitBranchPlus,
+                    },
+                  ]
+                : []),
+              ...(build.viewer?.can_change_category === true
+                ? [
+                    {
+                      label: m.buildCategoryChange(),
+                      href: buildCategoryRoute({ id: build.id }).href(),
+                      icon: Shapes,
                     },
                   ]
                 : []),

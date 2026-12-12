@@ -1362,6 +1362,7 @@ async function routeRequest(request: Request): Promise<Response> {
           : {
               edit_mode: "propose",
               can_edit: false,
+              can_change_category: false,
               can_review: false,
               can_download_private_schematics: false,
               followed_account_subscription_ids: {},

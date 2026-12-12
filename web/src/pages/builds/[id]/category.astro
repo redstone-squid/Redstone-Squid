@@ -1,0 +1,98 @@
+---
+import { buildCategoryRoute, buildEditRoute, buildRoute } from "@/navigation/builds";
+import { ApiError } from "@/api-client/api-error";
+import { errorMessage } from "@/api-client/mutation";
+import { buildName, categoryLabel } from "@/features/catalogue/presentation";
+import { buildsChangeCategory, buildsGet } from "@/generated/sdk.gen";
+import type { BuildCategory } from "@/generated/types.gen";
+import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
+import * as m from "@/locales/messages.gen";
+import { load } from "@/server/api";
+import { requireSession, writeHeaders } from "@/server/session";
+import Button from "@/ui/actions/Button.svelte";
+import Notice from "@/ui/feedback/Notice.svelte";
+import ChoiceGroup from "@/ui/forms/ChoiceGroup.svelte";
+import FormActions from "@/ui/forms/FormActions.svelte";
+import Layout from "@/ui/layout/Layout.svelte";
+import PageHeader from "@/ui/patterns/PageHeader.svelte";
+
+// Moderators reach this from the build page's More menu. Only the POST changes the build; it
+// names the revision the form was shown for, so a change made meanwhile is not overwritten.
+const id = Number(Astro.params.id);
+if (!Number.isSafeInteger(id) || id < 1) throw new ApiError(404);
+const client = Astro.locals.api;
+const headers = { Cookie: requireSession(Astro) };
+const build = await load(buildsGet({ client, headers, path: { build_id: id } }));
+if (build.viewer?.can_change_category !== true) throw new ApiError(403);
+const categories = (["Door", "Extender", "Entrance", "Utility", "Other"] as BuildCategory[]).filter(
+  (category) => category !== build.category,
+);
+let failure: string | null = null;
+let chosen = "";
+if (Astro.request.method === "POST") {
+  const writes = writeHeaders(Astro);
+  if (!writes) throw new ApiError(403);
+  const form = await Astro.request.formData();
+  const category = categories.find((item) => item === form.get("category"));
+  const revision = Number(form.get("revision"));
+  if (!category || !Number.isSafeInteger(revision)) return new Response(null, { status: 400 });
+  chosen = category;
+  try {
+    await load(
+      buildsChangeCategory({
+        client,
+        headers: { ...writes, "If-Match": `"build-${id}-r${revision}"` },
+        path: { build_id: id },
+        body: { category },
+      }),
+    );
+    // The new kind's own facts start empty, so offer to fill them in straight away.
+    return Astro.redirect(buildEditRoute({ id }).href(), 303);
+  } catch (caught) {
+    const error = ApiError.from(caught);
+    if (error.status === 401) throw error;
+    failure = errorMessage(error);
+    Astro.response.status = error.status;
+  }
+}
+const title = m.buildCategoryTitle({ build: buildName(build) });
+---
+
+<CatalogueLayout {title} noindex>
+  <Layout pattern="stack" gap="xl">
+    <PageHeader
+      {title}
+      description={m.buildCategoryDescription({ category: categoryLabel(build.category) })}
+    />
+    <form method="post" action={buildCategoryRoute({ id }).href()}>
+      <Layout pattern="stack" gap="lg">
+        {failure && (
+          <Notice tone="danger" role="alert">
+            {failure}
+          </Notice>
+        )}
+        <input type="hidden" name="revision" value={build.revision} />
+        <ChoiceGroup
+          name="category"
+          label={m.buildCategoryNew()}
+          hint={m.buildCategoryKept()}
+          type="radio"
+          required
+          value={chosen}
+          options={categories.map((category) => ({
+            value: category,
+            label: categoryLabel(category),
+          }))}
+        />
+        <FormActions>
+          <Button slot="primary" type="submit" variant="primary">
+            {m.buildCategoryConfirm()}
+          </Button>
+          <Button slot="secondary" href={buildRoute({ id }).href()}>
+            {m.draftCancel()}
+          </Button>
+        </FormActions>
+      </Layout>
+    </form>
+  </Layout>
+</CatalogueLayout>

@@ -11821,6 +11821,102 @@ export function buildReport(locale: Locale = getLocale()): string {
   }
 }
 
+/** Change build kind */
+export function buildCategoryChange(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Change build kind";
+    case "zh-CN":
+      return "更改作品类型";
+    case "en-XA":
+      return "[" + "Çĥåñĝé ƀûîļđ ķîñđ" + "·······]";
+  }
+}
+
+/** Change the build kind of { $build } */
+export function buildCategoryTitle(
+  args: { build: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Change the build kind of " + formatValue(locale, args.build);
+    case "zh-CN":
+      return "更改 " + formatValue(locale, args.build) + " 的作品类型";
+    case "en-XA":
+      return "[" + "Çĥåñĝé ţĥé ƀûîļđ ķîñđ öƒ " + formatValue(locale, args.build) + "··········]";
+  }
+}
+
+/** It's listed as { $category } now. The build keeps its ID, credits, links, overall size and tags. */
+export function buildCategoryDescription(
+  args: { category: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return (
+        "It's listed as " +
+        formatValue(locale, args.category) +
+        " now. The build keeps its ID, credits, links, overall size and tags."
+      );
+    case "zh-CN":
+      return (
+        "目前归为" +
+        formatValue(locale, args.category) +
+        "。作品会保留编号、署名、链接、整体尺寸和标签。"
+      );
+    case "en-XA":
+      return (
+        "[" +
+        "Îţ'š ļîšţéđ åš " +
+        formatValue(locale, args.category) +
+        " ñöŵ. Ţĥé ƀûîļđ ķééþš îţš ÎĐ, çŕéđîţš, ļîñķš, öṽéŕåļļ šîžé åñđ ţåĝš." +
+        "··································]"
+      );
+  }
+}
+
+/** New build kind */
+export function buildCategoryNew(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "New build kind";
+    case "zh-CN":
+      return "新的作品类型";
+    case "en-XA":
+      return "[" + "Ñéŵ ƀûîļđ ķîñđ" + "······]";
+  }
+}
+
+/** Facts only the current kind has, such as a door's opening, stay in the build's history. Next you can edit the build to add the new kind's facts. */
+export function buildCategoryKept(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Facts only the current kind has, such as a door's opening, stay in the build's history. Next you can edit the build to add the new kind's facts.";
+    case "zh-CN":
+      return "只有当前类型才有的信息（例如门的开口）会保留在作品历史中。接下来可以编辑作品，补充新类型的信息。";
+    case "en-XA":
+      return (
+        "[" +
+        "Ƒåçţš öñļý ţĥé çûŕŕéñţ ķîñđ ĥåš, šûçĥ åš å đööŕ'š öþéñîñĝ, šţåý îñ ţĥé ƀûîļđ'š ĥîšţöŕý. Ñéẋţ ýöû çåñ éđîţ ţĥé ƀûîļđ ţö åđđ ţĥé ñéŵ ķîñđ'š ƒåçţš." +
+        "··························································]"
+      );
+  }
+}
+
+/** Change build kind */
+export function buildCategoryConfirm(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Change build kind";
+    case "zh-CN":
+      return "更改作品类型";
+    case "en-XA":
+      return "[" + "Çĥåñĝé ƀûîļđ ķîñđ" + "·······]";
+  }
+}
+
 /** Versions */
 export function buildVersions(locale: Locale = getLocale()): string {
   switch (locale) {

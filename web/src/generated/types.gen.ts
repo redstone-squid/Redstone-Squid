@@ -257,6 +257,15 @@ export type BrowserSession = {
 export type BuildCategory = 'Door' | 'Extender' | 'Utility' | 'Entrance' | 'Other';
 
 /**
+ * BuildCategoryChange
+ */
+export type BuildCategoryChange = {
+    category: BuildCategory;
+    door?: DoorChanges | null;
+    extender?: ExtenderChanges | null;
+};
+
+/**
  * BuildChanges
  */
 export type BuildChanges = {
@@ -562,6 +571,7 @@ export type BuildTitle = {
 export type BuildViewer = {
     edit_mode: BuildEditMode;
     can_edit: boolean;
+    can_change_category: boolean;
     can_review: boolean;
     can_download_private_schematics: boolean;
     followed_account_subscription_ids: {
@@ -8576,6 +8586,72 @@ export type BuildsUpdateResponses = {
 };
 
 export type BuildsUpdateResponse = BuildsUpdateResponses[keyof BuildsUpdateResponses];
+
+export type BuildsChangeCategoryData = {
+    body: BuildCategoryChange;
+    headers?: {
+        'If-Match'?: string | null;
+        /**
+         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path: {
+        build_id: number;
+    };
+    query?: never;
+    url: '/v1/builds/{build_id}/category';
+};
+
+export type BuildsChangeCategoryErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetail;
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetail;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetail;
+    /**
+     * Not Found
+     */
+    404: ProblemDetail;
+    /**
+     * Conflict
+     */
+    409: ProblemDetail;
+    /**
+     * Precondition Failed
+     */
+    412: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type BuildsChangeCategoryError = BuildsChangeCategoryErrors[keyof BuildsChangeCategoryErrors];
+
+export type BuildsChangeCategoryResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: BuildDetail;
+};
+
+export type BuildsChangeCategoryResponse = BuildsChangeCategoryResponses[keyof BuildsChangeCategoryResponses];
 
 export type BuildsEditFormGetData = {
     body?: never;
