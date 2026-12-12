@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Tooltip as Primitive } from "bits-ui";
   import type { Snippet } from "svelte";
+  import { createAttachmentKey, type Attachment } from "svelte/attachments";
   import { cn } from "@/ui/cn";
 
   /**
@@ -14,6 +15,14 @@
     children: Snippet<[Record<string, unknown>]>;
   };
   let { content, placement = "top", children }: Props = $props();
+
+  // A native popover sits in the top layer, above anything portalled to the body, so a tooltip
+  // on a trigger inside one renders into that popover instead.
+  let host = $state<HTMLElement | string>("body");
+  const findHost: Attachment<HTMLElement> = (trigger) => {
+    host = trigger.closest<HTMLElement>("[popover]") ?? "body";
+  };
+  const hostKey = createAttachmentKey();
 </script>
 
 <Primitive.Provider delayDuration={400}>
@@ -23,9 +32,10 @@
       {#snippet child({ props })}{@render children({
           ...props,
           "aria-describedby": undefined,
+          [hostKey]: findHost,
         })}{/snippet}
     </Primitive.Trigger>
-    <Primitive.Portal>
+    <Primitive.Portal to={host}>
       <Primitive.Content
         side={placement}
         sideOffset={6}
