@@ -27,28 +27,20 @@ Each screen lists only the fields that say something: *Goal*, *Layout* (reading 
 
 **P2. Search `/search?q=&scope=&sort=&view=&offset=`**
 - *Goal:* answer a precise question, such as "flush 3x3 doors under 10 ticks", across builds and records.
-- *Layout:* title with a help link; the query box across the full width; filter chips; tabs (All, Builds, Records) with counts. P4 offers most of the Builds tab as controls. In the builds and records scopes a `FilterPanel` sits left of the results and collapses on phones into a "Filters (n)" sheet. The results column holds `ResultsToolbar`, results and `Pagination`. The all scope has no panel.
+- *Layout:* title; the search box across the full width; filter chips; tabs (All, Builds, Records) with counts. P4 offers most of the Builds tab as controls. In the builds and records scopes a `FilterPanel` sits left of the results and collapses on phones into a "Filters (n)" sheet. The results column holds `ResultsToolbar`, results and `Pagination`. The all scope has no panel.
 - *Needs:*
-  - Autocomplete while typing (JS). A rejected query shows its message under the box, marked at `context.position`, with each suggestion as a link that applies it.
+  - The site never teaches the query language. The box sends `lenient=true`, so text the grammar rejects is read as words; syntax still works for those who know it from Discord.
   - Chips come from `filters`; each links to its `without` query.
   - The all scope groups by build (`group_by_build`): a build and its matching records are one card ("Holds 3 matching records"). Tag and creator hits are a "Did you mean" row linking to their tag page (P12, P20 or P21) and the creator's page, not a tab: they are lookups, not results.
-  - A curated panel, not one control per field; rare fields are what the query language is for. Records: kind, criterion, version scope (all-time default), restrictions and types, door size. Controls write query clauses.
+  - A curated panel, not one control per field. Records: kind, criterion, version scope (all-time default), restrictions and types, door size. Controls write query clauses.
   - Sort: relevance when the query has free text, otherwise newest, plus the scope's sortable fields.
   - Records: a table with `metric` columns and the title pinned. No column hiding.
   - Build and tag hits highlight matched text. "Download results" (CSV, JSON) in the toolbar.
-- *States:* a blank query in the all scope shows example queries and a link to P3; in the records scope it lists everything. A tab whose count is null shows no count. No results: echo the query, and offer removing the last chip, the all scope, and P3.
-- *Data:* `/v1/search` (`counts`, `distributions`), `/fields`, `/suggest`, `/export`; `/v1/tags?kind=` for tag pickers; item 61 for tag hits.
-
-**P3. Search help `/search/help`**
-- *Goal:* write a first query, then look up a field.
-- *Needs:*
-  - Recipes first: about eight common questions as runnable queries. Most people edit an example instead of reading grammar.
-  - Syntax: words and `"phrases"`, `field:value`, `<`/`>=` comparisons, `[3 TO 5]` ranges, comma alternatives, `AND`/`OR`/`NOT`, parentheses, and units (`gt`, `s`, blocks).
-  - Field reference by `group`: label, aliases, type and unit, scopes, sortable, and examples as links. Tag-backed fields link to their tag page instead of repeating the definition.
-- *Data:* item 18.
+- *States:* a blank query in the all scope shows example queries; in the records scope it lists everything. A tab whose count is null shows no count. No results: echo the query, and offer removing the last chip and the all scope.
+- *Data:* `/v1/search` (`counts`, `distributions`), `/fields`, `/export`; `/v1/tags?kind=` for tag pickers; item 61 for tag hits.
 
 **P4. Builds `/builds?q=&kind=&opening=&tag=&min_time=&max_time=&min_build_width=&max_build_width=&version=&creator=&sort=&page=`**
-- *Goal:* find builds without learning the query language. P4 covers most of what P2's Builds tab can ask; P2's search bar is a quicker way to ask it.
+- *Goal:* find builds by narrowing filters. P4 covers most of what P2's Builds tab can ask.
 - *Layout:* kind tabs as on P7, then P7's row of filter pills, `ResultsToolbar` with the count and sort, `BuildCard`s and numbered `Pagination`. The header's Builds link goes here.
 - *Needs:*
   - Filters, each a pill with its value: words, opening (doors, P7's opening row), tags (restrictions and types are tags), opening time and build width as ranges over a histogram (chart 6), version, and creator. Tag choices show availability under the other filters (item 102).
@@ -56,7 +48,6 @@ Each screen lists only the fields that say something: *Goal*, *Layout* (reading 
   - A card names its record when the build holds one; most builds don't.
   - Only the unfiltered first page is indexed.
 - *States:* a page past the end links to the last page, as P7 does. No results offer removing the last filter or clearing them all.
-- *Actions:* "Search these", which opens P2 with the filters as query clauses.
 - *Data:* `GET /v1/builds` for kind, door size, tags and sort; the other filters render disabled until item 82.
 
 **P5. Build detail `/builds/[id]`**
@@ -99,7 +90,7 @@ Each screen lists only the fields that say something: *Goal*, *Layout* (reading 
   - Door rows link to P9 ("All widths") when a range query exists.
   - Sorts: catalogue order, which follows the rules, and recently changed.
 - Retired records stay in P2.
-- *Actions:* follow these filters (signed in), and "Search these", which opens P2.
+- *Actions:* follow these filters (signed in).
 - *Data:* `records/categories` or `records/series`, and `records/choices` from the filter bar; items 66 (follow by door size) and 67 (range query link).
 
 **P8. Record detail `/records/[id]-[slug]`**

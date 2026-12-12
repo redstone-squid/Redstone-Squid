@@ -169,7 +169,7 @@ were built here, ahead of their phases.
 
 1. P7 and P8, using existing data, then API 11–14.
 2. P5, needs API 5–6.
-3. P2, P3 and P4, need API 18–20.
+3. P2 and P4, need API 18–20.
 4. P11, P12, P19, P20 and P21, need API 21–22, 65 and 107–112.
 5. P13 and P17, need API 24–25.
 6. A1 and the header, need API 1 and 3.

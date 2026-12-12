@@ -94,7 +94,7 @@ Records, search and ranges share one **record holder summary**, `{build_id, titl
 
 ### Search
 
-18. **Field reference.** Each `/v1/search/fields` entry has a `group` for laying out FieldFilters and P3, the canonical query `unit`, its `scopes`, `choices: [{value, scopes}] | null` for enumerated fields, `examples` (query strings P3 makes clickable) and `metric`, true for the measurements the P2 records table shows as columns. The response is the same in every language. The web labels built-in fields from the `search_field` and `search_field_description` vocabulary groups, and choices from the group the field's `vocabulary` names. Data-tag fields carry their tag's `label` instead. Result metrics carry their own formatted values (see Records), so there is no display unit.
+18. **Field reference.** Each `/v1/search/fields` entry has a `group` for laying out FieldFilters, the canonical query `unit`, its `scopes`, `choices: [{value, scopes}] | null` for enumerated fields, `examples` and `metric`, true for the measurements the P2 records table shows as columns. The response is the same in every language. The web labels built-in fields from the `search_field` and `search_field_description` vocabulary groups, and choices from the group the field's `vocabulary` names. Data-tag fields carry their tag's `label` instead. Result metrics carry their own formatted values (see Records), so there is no display unit.
 19. **Search sort.** `sort` is a sortable field of the scope, `-` prefixed for descending (item 58). P2 offers the item 18 fields with `supports_sort`, named by their label and direction. The `search_sorts` suggestion source spells these out in the request language, the same way the bot does.
 
 ### Tags

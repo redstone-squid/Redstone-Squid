@@ -112,15 +112,15 @@ The `src/ui` primitives and patterns, the feature components built from them, an
 - _Purpose:_ renders sanitized HTML or Markdown output with typographic styles: headings with anchor links, lists, tables, code, blockquotes.
 - _API:_ `html` (already sanitized server-side; the prop is typed as a branded `SafeHtml`), `size`.
 - _A11y:_ headings keep their levels. The anchor links get `aria-label` from `anchorLabel`.
-- _Users:_ P14, P5 (description), P13 (bio), A1 (privacy notice), P3.
+- _Users:_ P14, P5 (description), P13 (bio), A1 (privacy notice).
 
 **`Code`**
 
 - _Purpose:_ inline code or a code block.
 - _API:_ `block?`, `wrap?`, `maxLines?` (collapses into a `Disclosure` with `expandLabel`).
-- _Users:_ P3, X2 (traceback), P5 (expansion expressions).
+- _Users:_ X2 (traceback), P5 (expansion expressions).
 
-**`Kbd`**: merged into `Code` as `variant="key"` (P3 shortcuts).
+**`Kbd`**: merged into `Code` as `variant="key"`.
 
 **`Timestamp`**
 
@@ -316,7 +316,7 @@ The `src/ui` primitives and patterns, the feature components built from them, an
 **`Disclosure`**
 
 - _API:_ `summary`, `children`, `open?`, `variant` (`plain | card`). Built on native `<details>`.
-- _Users:_ P5 expansion, P8 evidence, P3 sections, X2 traceback, FAQ on P14, the `SplitLayout` no-JS fallback.
+- _Users:_ P5 expansion, P8 evidence, X2 traceback, FAQ on P14, the `SplitLayout` no-JS fallback.
 
 **`Tabs`**
 
@@ -350,7 +350,7 @@ The `src/ui` primitives and patterns, the feature components built from them, an
 
 - _Purpose:_ vertical section navigation.
 - _API:_ `items` of `{label, href, icon?, count?, current?}` grouped by `{heading?, items}`, `label`.
-- _Users:_ account sidebar (A2–A7), admin sidebar (X1–X8), the S2 section index (with completeness markers), the P3 table of contents, P14, the workbench.
+- _Users:_ account sidebar (A2–A7), admin sidebar (X1–X8), the S2 section index (with completeness markers), P14, the workbench.
 
 #### Charts (LayerChart 2.x, pinned exactly; imported only in `src/ui/chart/*`)
 
