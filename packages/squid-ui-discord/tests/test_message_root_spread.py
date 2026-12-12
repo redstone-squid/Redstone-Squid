@@ -23,6 +23,7 @@ from squid_ui.ext.discord.delivery import (
     handle_from,
 )
 from squid_ui.ext.discord.messages.payload import MessagePayload
+from squid_ui.ext.discord.messages.reconciliation import _Update
 from squid_ui.ext.discord.primitives import Button, Row
 from squid_ui.ext.discord.target import DISCORD_V2_DPY27
 from squid_ui.ext.discord.target_types import ComponentsV2Target
@@ -130,6 +131,22 @@ async def test_a_single_message_root_still_fails_to_lay_out() -> None:
 
     with pytest.raises(sl.errors.LayoutError):
         await root.send(Delivery().destination)
+
+
+async def test_a_continuation_press_cannot_supply_the_first_message_address() -> None:
+    delivery = Delivery()
+
+    async def unwaited(payload: MessagePayload) -> DeliveryResult:
+        return replace(await delivery.destination(payload), message=None)
+
+    root = MessageRoot(Panel(), access=Everyone(), timeout=None, target=TARGET, max_messages=3)
+    await root.send(unwaited)
+    assert root.address is None
+    await root.dispatch("inc", press_from(delivery, 1))
+    assert root.address is None
+    await root.dispatch("rename", press_from(delivery, 0))
+    assert root.address is not None
+    assert root.address.message_id == delivery.messages[0].id
 
 
 async def test_a_press_edits_only_the_message_it_changed_and_answers_through_it() -> None:
@@ -387,15 +404,7 @@ async def test_unreachable_spread_commits_for_recovery_without_claiming_a_write(
     candidate = root._presenter.stage()
     with root._presenter.publication.attempt(candidate):
         with root._presenter.publication.delivery(candidate, NOOP_OPERATION) as reconciliation:
-            outcome = await reconciliation.update(
-                through=None,
-                source=0,
-                interaction=None,
-                ephemeral=root.ephemeral,
-                max_messages=root.max_messages,
-                keep_attachments=False,
-                force=False,
-            )
+            outcome = await reconciliation.update(_Update(), ephemeral=root.ephemeral, max_messages=root.max_messages)
         assert outcome.committable
         assert outcome.written == frozenset()
         assert outcome.missed == {0, 1}

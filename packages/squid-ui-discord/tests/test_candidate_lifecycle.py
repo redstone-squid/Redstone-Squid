@@ -11,7 +11,7 @@ from squid_ui import Component, LayoutNode, PressEvent, action, state
 from squid_ui import actions as build_actions
 from squid_ui.errors import LayoutInvariantError
 from squid_ui.ext.discord import Everyone, MessageRoot, RenewEphemeral, delivery
-from squid_ui.ext.discord.messages import presenter
+from squid_ui.ext.discord.messages import delivery as message_delivery
 from squid_ui.ext.discord.messages.candidates import _Candidate, _PlannedRender
 from squid_ui.ext.discord.messages.contracts import MessageRootStatus
 from squid_ui.ext.discord.messages.payload import MessagePayload
@@ -277,7 +277,7 @@ async def test_terminal_acknowledgement_error_does_not_settle_twice(monkeypatch:
         raise failure
 
     monkeypatch.setattr(_Message, "write", abandoned)
-    monkeypatch.setattr(presenter, "_acknowledge", fail_acknowledgement)
+    monkeypatch.setattr(message_delivery, "_acknowledge", fail_acknowledgement)
 
     with pytest.raises(ExceptionGroup) as caught:
         await root.finish_via(interaction_harness())
