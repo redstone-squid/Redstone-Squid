@@ -40,6 +40,7 @@ from squid_reactivity.transactions._results import (
     TransactionResult,
     TransactionRollback,
 )
+from squid_reactivity.transactions._reversal import ReversalPlan, ReversalResult
 from squid_reactivity.transactions._scope import (
     Transaction,
     apply_conditional_patches,
@@ -68,6 +69,8 @@ __all__ = [
     "FreshTransactionError",
     "HistoryLease",
     "RetainsHistory",
+    "ReversalPlan",
+    "ReversalResult",
     "RollbackReason",
     "SlotValue",
     "StaleReactiveContextError",

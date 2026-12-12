@@ -5,13 +5,14 @@ from typing import Literal, override
 
 import pytest
 
-from squid_reactivity import Reactive, current_transaction, state, transaction
+from squid_reactivity import Reactive, ReactiveConflictError, current_transaction, state, transaction
 from squid_reactivity.diagnostics import TransactionResultSnapshot
 from squid_reactivity.inspection import inspect_cells
 from squid_reactivity.testing import InterleavingHarness
 from squid_reactivity.transactions import (
     ActorRef,
     FrameworkIntegrityError,
+    ReversalPlan,
     StaleReactiveContextError,
     TransactionCommit,
     TransactionContext,
@@ -197,3 +198,26 @@ def test_copied_context_does_not_expose_a_finished_transaction_as_active() -> No
         inherited = copy_context()
         assert inherited.run(current_transaction) is tx
     assert inherited.run(current_transaction) is None
+
+
+def test_reversal_rebases_only_the_restored_version_and_can_itself_be_reversed() -> None:
+    model = Counter()
+    with transaction() as first:
+        model.value = 1
+    with transaction() as second:
+        model.value = 2
+    assert isinstance(first.result, TransactionCommit)
+    assert isinstance(second.result, TransactionCommit)
+    earlier = ReversalPlan.from_commit(first.result)
+    latest = ReversalPlan.from_commit(second.result)
+    with pytest.raises(ReactiveConflictError):
+        earlier.apply(transaction_context=TransactionContext.create("out of order"))
+    result = latest.apply(transaction_context=TransactionContext.create("undo second"))
+    assert model.value == 1
+    with pytest.raises(ReactiveConflictError):
+        earlier.apply(transaction_context=TransactionContext.create("stale"))
+    restored = result.rebase(earlier).apply(transaction_context=TransactionContext.create("undo first"))
+    assert model.value == 0
+    reapplied = restored.inverse.apply(transaction_context=TransactionContext.create("redo first"))
+    reapplied.rebase(result.inverse).apply(transaction_context=TransactionContext.create("redo second"))
+    assert model.value == 2
