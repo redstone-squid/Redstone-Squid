@@ -69,9 +69,33 @@ def _hit_identity(hit: SearchHit) -> str:
     return f"{hit.resource_kind}:{hit.source_id}"
 
 
-class _SearchSource:
-    """Adapt search pages to browser batches while retaining their warning metadata."""
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _SearchBatch(sl.sources.Batch[SearchHit]):
+    """Publish the request, warnings and counts together with the rows they describe."""
 
+    request: SearchRequest
+    page: SearchPage
+
+    @classmethod
+    def from_page(cls, request: SearchRequest, page: SearchPage) -> _SearchBatch:
+        if page.offset is not None and page.offset != request.offset:
+            request = replace(request, offset=page.offset)
+        return cls(
+            sl.sources.Position(_hit_identity(page.hits[0]) if page.hits else None, request.offset),
+            page.hits,
+            previous=sl.sources.Position(offset=page.prev.offset)
+            if page.prev is not None and page.prev.offset is not None
+            else None,
+            next=sl.sources.Position(offset=page.next.offset)
+            if page.next is not None and page.next.offset is not None
+            else None,
+            item_count=page.total,
+            request=request,
+            page=page,
+        )
+
+
+class _SearchSource:
     capabilities = sl.sources.SourceCapabilities(
         backward=True,
         offsets=True,
@@ -84,51 +108,16 @@ class _SearchSource:
         self._client = client
         self.base_request = request
         self._query = request.parsed_query or initial.query
-        self._initial: SearchPage | None = initial
-        self._metadata: dict[tuple[int, str], SearchPage] = {}
 
-    def request_at(self, offset: int) -> SearchRequest:
-        return replace(self.base_request, offset=offset)
-
-    def _loaded(self, page: SearchPage, offset: int) -> sl.sources.LoadedBatch[SearchHit]:
-        batch = sl.sources.Batch(
-            sl.sources.Position(_hit_identity(page.hits[0]) if page.hits else None, offset),
-            page.hits,
-            previous=sl.sources.Position(offset=page.prev.offset)
-            if page.prev is not None and page.prev.offset is not None
-            else None,
-            next=sl.sources.Position(offset=page.next.offset)
-            if page.next is not None and page.next.offset is not None
-            else None,
-            item_count=page.total,
-        )
-        fingerprint = batch_fingerprint(page.hits, _hit_identity)
-        # Offset alone cannot distinguish an older visible page from a refreshed result set.
-        self._metadata[(offset, fingerprint)] = page
-        return sl.sources.LoadedBatch(batch, fingerprint)
-
-    def initial_loaded(self) -> sl.sources.LoadedBatch[SearchHit]:
-        assert self._initial is not None
-        page = self._initial
-        self._initial = None
-        return self._loaded(page, self.base_request.offset)
-
-    async def fetch(self, position: sl.sources.Position, fetch_size: int) -> sl.sources.Batch[SearchHit]:
+    async def fetch(self, position: sl.sources.Position, fetch_size: int) -> _SearchBatch:
         request = replace(self.base_request, offset=position.offset, page_size=fetch_size)
         page = await self._client.current_application().search.search(request)
-        return self._loaded(page, position.offset).batch
+        return _SearchBatch.from_page(request, page)
 
     async def build_records(self, hit: BuildSearchHit) -> tuple[RecordSearchHit, ...]:
         return await self._client.current_application().search.build_records(
             hit.source_id, self.base_request, self._query
         )
-
-    def page_for(self, loaded: sl.sources.LoadedBatch[SearchHit]) -> SearchPage:
-        page = self._metadata.get((loaded.position.offset, loaded.fingerprint))
-        if page is None:
-            message = "search source has no metadata for the loaded batch"
-            raise sl.errors.LayoutInvariantError(message)
-        return page
 
 
 class _SearchDetail(sl.Component[ComponentsV2Target, AppRequest]):
@@ -455,7 +444,8 @@ class SearchScreen(sd.Screen[None, Any, RedstoneSquid]):
                 failed=tr(t"build-search-load-failed = Could not load search results."),
             ),
         )
-        self._browser.session.replace(self._source.initial_loaded())
+        batch = _SearchBatch.from_page(request, page)
+        self._browser.session.replace(sl.sources.LoadedBatch(batch, batch_fingerprint(batch.items, _hit_identity)))
 
     @property
     def focus(self) -> SearchFocus | None:
@@ -495,35 +485,36 @@ class SearchScreen(sd.Screen[None, Any, RedstoneSquid]):
     @property
     def request(self) -> SearchRequest:
         """Return the request currently displayed by the component."""
-        return self._source.request_at(self._visible_window().position.offset)
+        return self._visible_window().request
 
     @property
     def page(self) -> SearchPage:
         """Return the current result page."""
-        return self._source.page_for(self._visible_window())
+        return self._visible_window().page
 
     @property
     def hits(self) -> tuple[SearchHit, ...]:
         """Return the results currently displayed."""
-        return self._visible_window().batch.items
+        return self._visible_window().items
 
     @property
     def can_go_back(self) -> bool:
         """Return whether an earlier page exists."""
-        return self._visible_window().batch.has_previous
+        return self._visible_window().has_previous
 
     @property
     def can_go_forward(self) -> bool:
         """Return whether a later page exists."""
-        return self._visible_window().batch.has_next
+        return self._visible_window().has_next
 
-    def _visible_window(self) -> sl.sources.LoadedBatch[SearchHit]:
+    def _visible_window(self) -> _SearchBatch:
         """Keep the last loaded page visible while a fetch is pending or has failed."""
         current = self._browser.session.snapshot
         if current is None:
             message = "search browser has no visible batch"
             raise sl.errors.LayoutInvariantError(message)
-        return current.loaded
+        assert isinstance(current.loaded.batch, _SearchBatch)
+        return current.loaded.batch
 
     def _detail(self, hit: SearchHit) -> AppNode:
         if (
@@ -567,20 +558,22 @@ class SearchScreen(sd.Screen[None, Any, RedstoneSquid]):
         )
 
     def _overview(self, loaded: sl.sources.LoadedBatch[SearchHit]) -> AppNode | tuple[()]:
-        page = self._source.page_for(loaded)
+        assert isinstance(loaded.batch, _SearchBatch)
+        page = loaded.batch.page
+        request = loaded.batch.request
         notes: list[sl.TextLike] = []
-        if self.request.scope is not SearchScope.RECORDS and (self.request.group_by_build or page.total_is_bounded):
+        if request.scope is not SearchScope.RECORDS and (request.group_by_build or page.total_is_bounded):
             total = f"{page.total}+" if page.total_is_bounded else str(page.total)
             notes.append(
                 tr(t"search-grouped-build-count = {total} builds")
-                if self.request.group_by_build and self.request.scope in {SearchScope.BUILDS, SearchScope.RECORDS}
+                if request.group_by_build and request.scope in {SearchScope.BUILDS, SearchScope.RECORDS}
                 else tr(t"search-grouped-result-count = {total} results")
             )
         if page.records_indexing:
             notes.append(tr(t"search-records-indexing = Records are still being indexed."))
         elif not page.hits:
             notes.append(tr(t"build-search-no-results = No results match this query."))
-        if self.request.scope is not SearchScope.METADATA and (hint := baseline_search_hint()):
+        if request.scope is not SearchScope.METADATA and (hint := baseline_search_hint()):
             notes.append(hint)
         notes.extend(f"⚠ {item}" for item in page.warnings)
         return sl.note(Text.join("\n", notes)) if notes else ()
