@@ -9,6 +9,7 @@ from squid_ui.authoring import adaptations
 from squid_ui.authoring import semantic as sem
 from squid_ui.authoring.presentations import (
     Alternatives,
+    FidelityEffect,
     Omission,
     Replacement,
     SemanticRef,
@@ -759,9 +760,18 @@ def container_offers[RenderTargetT](
     occurrence = scope.occurrence
     context = scope.context
     refs = occurrence.graph.children.get(occurrence.reference, ())
-    if isinstance(value, NavigationActions) and not scope.policy.disabled_controls:
-        refs = tuple(ref for ref in refs if value.can_show(occurrence.graph.units[ref].value, disabled_controls=False))
     context.work.consume(len(refs))
+    effects: tuple[FidelityEffect, ...] = ()
+    # Generated navigation already omits unavailable movements. Record any
+    # unavailable commands removed from an authored row as fidelity losses.
+    navigation = isinstance(value, NavigationActions) and not scope.policy.disabled_controls
+    if navigation or (scope.adapt_disabled and isinstance(value, sem.Actions | sem.ActionRow)):
+        hidden = tuple(ref for ref in refs if controls.unavailable_command(occurrence.graph.units[ref].value))
+        if hidden:
+            excluded = set(hidden)
+            refs = tuple(ref for ref in refs if ref not in excluded)
+            if not navigation:
+                effects = occurrence.scope_effects(tuple(Omission(ref) for ref in hidden))
     children = tuple(
         SemanticOccurrence(
             OccurrenceId((*occurrence.identity.path, ref.keys[-1])),
@@ -830,6 +840,7 @@ def container_offers[RenderTargetT](
         "container",
         payload,
         children,
+        effects=effects,
         flow=not (isinstance(value, adaptations.Unbreakable | sem.Figure | sem.ActionRow)),
         keep_with_next=isinstance(value, adaptations.KeepWithNext),
         region=region,
@@ -888,11 +899,12 @@ def container_offers[RenderTargetT](
                 children=tuple(child for child in children if child.graph.units[child.reference].value not in eligible),
                 interaction=True,
                 binding=ActionBinding(key, RouteSelection(routes), ActionMode.EXCLUSIVE, routes=routes),
+                effects=effects,
                 preference=0 if value.overflow == sem.ControlOverflow.MENU_FIRST else 1,
                 preference_priority=int(value.flexibility),
             )
             select_limit = scope.policy.select_options_per_page or 25
-            if len(value.items) > select_limit:
+            if len(children) > select_limit:
                 pager = cursor_key(occurrence)
                 contract = RegionContract(
                     pager,
@@ -900,9 +912,9 @@ def container_offers[RenderTargetT](
                     cursor_key=pager,
                 )
                 container = replace(container, region=contract)
-                if len(eligible) > select_limit and len(eligible) != len(value.items):
+                if len(eligible) > select_limit and len(eligible) != len(children):
                     return (container,)
-                if len(eligible) == len(value.items):
+                if len(eligible) == len(children):
                     payload = SelectRealization(controls.Select(options, controls.Action(key)))
                     grouped = replace(
                         grouped,

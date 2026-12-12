@@ -9,6 +9,8 @@ from squid_ui._fingerprints import content_fingerprint
 from squid_ui.authoring import adaptations
 from squid_ui.authoring import semantic as sem
 from squid_ui.authoring.presentations import (
+    InteractionChange,
+    Omission,
     SemanticRef,
 )
 from squid_ui.content.text import resolve_text
@@ -23,7 +25,6 @@ from squid_ui.planning.composition import (
     FragmentContract,
     OccurrenceId,
     Placement,
-    PlanningContext,
     RealizationOffer,
     RegionContract,
     SemanticOccurrence,
@@ -720,10 +721,20 @@ def action_display(key: str, action: sem.Action[Any], label: str) -> ControlReal
 
 
 def action_control_offers[RenderTargetT](
-    occurrence: SemanticOccurrence[RenderTargetT],
-    context: PlanningContext,
+    scope: OfferScope[RenderTargetT],
     value: sem.Action[Any] | sem.RoutedAction | sem.Link | sem.FormTrigger[Any] | sem.Toggle[Any],
 ) -> Offers[RenderTargetT]:
+    occurrence, context = scope.occurrence, scope.context
+    if scope.adapt_disabled and controls.unavailable_command(value):
+        return (
+            RealizationOffer(
+                occurrence,
+                "omit",
+                FlowRealization(),
+                effects=occurrence.scope_effects((Omission(occurrence.reference),)),
+                flow=True,
+            ),
+        )
     # Wire IDs follow semantic ownership, independently of presentation keys.
     key = control_key(occurrence, consume=context.work.consume)
     label = resolve_text(value.label, context.localization).plain()
@@ -736,6 +747,15 @@ def action_control_offers[RenderTargetT](
             if state_label is None:
                 state_label = context.chrome.on if on else context.chrome.off
             label += ": " + resolve_text(state_label, context.localization).plain()
+            if scope.adapt_disabled and not value.available:
+                return (
+                    RealizationOffer(
+                        occurrence,
+                        "readonly",
+                        TextRealization((tree.literal(label),)),
+                        effects=occurrence.scope_effects((InteractionChange(occurrence.reference, "toggle"),)),
+                    ),
+                )
             payload = ControlRealization(
                 label,
                 controls.Action(key),

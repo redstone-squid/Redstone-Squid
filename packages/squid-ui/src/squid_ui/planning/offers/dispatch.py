@@ -153,7 +153,7 @@ def _dispatch[RenderTargetT](
         case sem.Choices() | sem.RoutedChoices():
             return _choices_offers(scope, value)
         case sem.Action() | sem.RoutedAction() | sem.Link() | sem.FormTrigger() | sem.Toggle():
-            return action_control_offers(occurrence, context, value)
+            return action_control_offers(scope, value)
         case sem.Metric():
             return _metric_offers(scope, value)
         case sem.Timestamp() | sem.ZonedTimestamp():

@@ -5,6 +5,7 @@ from typing import Annotated
 
 from pydantic import Field
 
+from squid_ui.authoring import semantic as sem
 from squid_ui.authoring.semantic import Emphasis
 from squid_ui.content.emoji import Emoji
 from squid_ui.content.entity import ConversationType, EntityRef, EntityType
@@ -90,6 +91,11 @@ class EntitySelect:
         if any(not self.entity_type.supports(value.kind) for value in self.default_values):
             problems.append("entity select default kind")
         return tuple(problems)
+
+
+def unavailable_command(item: object) -> bool:
+    """Whether a disabled button can be omitted without losing a displayed value."""
+    return isinstance(item, sem.Action | sem.RoutedAction | sem.FormTrigger) and not item.available
 
 
 def button_style(tone: Tone | Role, emphasis: Emphasis) -> ActionStyle:

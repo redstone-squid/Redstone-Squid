@@ -332,10 +332,6 @@ __all__ = [
 class NavigationActions(sem.Actions[Any]):
     """Page controls whose unavailable movements can be omitted on button-limited targets."""
 
-    @staticmethod
-    def can_show(item: object, *, disabled_controls: bool) -> bool:
-        return disabled_controls or not isinstance(item, sem.Action | sem.RoutedAction) or item.available
-
 
 def _controls(context: NavigationContext, *extra: sem.RoutedAction | sem.FormTrigger[Any]) -> sem.Actions[Any]:
     previous = context.previous()

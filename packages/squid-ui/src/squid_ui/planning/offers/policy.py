@@ -89,6 +89,11 @@ class OfferScope[RenderTargetT]:
     context: PlanningContext
     policy: OfferPolicy
 
+    @property
+    def adapt_disabled(self) -> bool:
+        """In strict mode let the target diagnose the unsupported control."""
+        return not (self.policy.disabled_controls or self.context.strict)
+
     @cached_property
     def _constraints(self) -> _TextConstraints:
         loss = None

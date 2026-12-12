@@ -33,7 +33,7 @@ from squid_ui.planning.composition_input import RootRegion
 from squid_ui.planning.control_bindings import action_binding, form_binding
 from squid_ui.planning.interaction_semantics import DisclosureToggle, ItemBack, NavigationChoice
 from squid_ui.planning.offers.choices import choice_select
-from squid_ui.planning.pagination.navigation import NavFactory, NavigationActions, default_nav
+from squid_ui.planning.pagination.navigation import NavFactory, default_nav
 from squid_ui.planning.realizations import (
     ActionsRealization,
     ControlRealization,
@@ -92,6 +92,11 @@ class _PaginationRealization[R]:
             raise UnsupportedSemanticError(message)
         result: list[CandidateComposition[R, Realization]] = []
         for index, node in enumerate(document.children):
+            if not self.disabled_controls and (
+                controls.unavailable_command(node)
+                or (isinstance(node, sem.Choices | sem.RoutedChoices) and not node.available)
+            ):
+                continue
             identity = OccurrenceId(
                 (
                     *self.occurrence.identity.path,
@@ -148,7 +153,7 @@ def navigation_candidate[R](
                 child, replace(occurrence, identity=OccurrenceId((*occurrence.identity.path, str(index)))), context
             )
             for index, child in enumerate(node.controls if isinstance(node, sem.ActionRow) else node.items)
-            if NavigationActions.can_show(child, disabled_controls=disabled_controls)
+            if (disabled_controls or not controls.unavailable_command(child))
             and (not isinstance(child, sem.FormTrigger) or _FORM_CAPABILITIES.intersection(context.capabilities))
         )
     elif isinstance(node, sem.Action | sem.RoutedAction):
