@@ -214,5 +214,6 @@ class Continuation(InitialPage):
     """Let one logical page own the controls for all its rendered parts."""
 
     revision: int
+    sequence: int
     controls: NavFactory
     displayed: ReadingPosition = field(compare=False, repr=False)

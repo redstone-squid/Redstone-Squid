@@ -6,12 +6,13 @@ observe `operation.status` to let their host schedule work and show progress.
 """
 
 from collections.abc import Callable
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from typing import Literal
 
 from squid_reactivity import Reactive, computed, state, transaction
 from squid_reactivity.operations import OperationDefinition, OperationExecution, Pending, PreparedRead, ProgressReporter
 from squid_ui import nav, pages
+from squid_ui.layout import navigation_sequence
 from squid_ui.planning.pagination.cursors import recover_anchor
 from squid_ui.sources import (
     BatchLoader,
@@ -35,6 +36,7 @@ class BrowseSnapshot[ItemT]:
     anchor: str | None = None
     part: int = 0
     notice: Literal["removed", "end"] | None = None
+    sequence: int = field(default_factory=navigation_sequence.__next__)
 
 
 @dataclass(frozen=True, slots=True)
@@ -45,6 +47,7 @@ class _Request[ItemT]:
     position: Position | None = None
     target: str | None = None
     size: int | None = None
+    sequence: int = field(default_factory=navigation_sequence.__next__, compare=False)
 
 
 class BrowseSession[ItemT](Reactive):
@@ -391,7 +394,13 @@ class BrowseSession[ItemT](Reactive):
             target = recover_anchor(target, previous, keys)
         focus = base.focus if base is not None and movement == "refresh" else None
         removed = focus is not None and not any(self.identity(item) == focus for item in loaded.batch.items)
-        return BrowseSnapshot(loaded, None if removed else focus, anchor=target, notice="removed" if removed else None)
+        return BrowseSnapshot(
+            loaded,
+            None if removed else focus,
+            anchor=target,
+            notice="removed" if removed else None,
+            sequence=request.sequence,
+        )
 
 
 __all__ = ["BrowseSession", "BrowseSnapshot"]

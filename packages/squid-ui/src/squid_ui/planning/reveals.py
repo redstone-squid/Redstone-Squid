@@ -1,7 +1,7 @@
 """Resolve accepted reveal commands against materialized candidate content."""
 
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any, Protocol
 
 from squid_ui.authoring.presentations import SemanticRef
@@ -44,7 +44,6 @@ class PendingReveals:
     """The session's accepted reveal commands, resolved to the pages they demand."""
 
     resolutions: tuple[RevealResolution, ...] = ()
-    destinations: Mapping[OccurrenceId, int] = field(default_factory=dict)
 
     @classmethod
     def resolve(
@@ -54,35 +53,21 @@ class PendingReveals:
         regions: Mapping[OccurrenceId, _Region],
         consume: Callable[[int], None] = lambda _amount: None,
     ) -> PendingReveals:
-        # A navigator retains the requested identity through the fetch. Only the
-        # first delivered layout for this revision should follow that identity.
-        targets = [
-            (region, owner.anchor)
-            for region in regions.values()
-            if isinstance(owner := region.owner, Continuation)
-            and isinstance(owner.anchor, ElementRef)
-            and region.cursor_key not in presentation.cursors
-        ]
-        if not presentation.pending_reveals and not targets:
+        requests = list(presentation.pending_reveals.values())
+        for region in regions.values():
+            owner = region.owner
+            if isinstance(owner, Continuation) and isinstance(owner.anchor, ElementRef):
+                scope = RegionRef(region.source_prefix)
+                if owner.sequence > presentation.delivered_reveals.get(scope, 0):
+                    requests.append(RevealRequest(scope, owner.anchor, owner.sequence))
+        if not requests:
             return cls()
         resolver = RevealResolver(graph, consume)
-        destinations: dict[OccurrenceId, int] = {}
-        for region, reference in targets:
-            matches = resolver.capture.elements(reference, within=RegionRef(region.source_prefix))
-            destinations.update(resolver.coordinates(reference, matches, regions))
-        return cls(
-            resolver.resolve(
-                tuple(presentation.pending_reveals.values()), regions, presentation.pending_position_sequence
-            ),
-            destinations,
-        )
+        return cls(resolver.resolve(requests, regions, presentation.pending_position_sequence))
 
     @property
     def pages(self) -> Mapping[OccurrenceId, int]:
-        return {
-            **self.destinations,
-            **{region: page for resolution in self.resolutions for region, page in resolution.coordinates.items()},
-        }
+        return {region: page for resolution in self.resolutions for region, page in resolution.coordinates.items()}
 
     def consumed(self, visible: Mapping[OccurrenceId, int]) -> RevealsConsumed:
         """Retire the reveals that the displayed view settled."""
@@ -107,7 +92,10 @@ class RevealResolver:
         for request in sorted(requests, key=lambda item: item.sequence):
             scope = request.scope
             coordinates: dict[OccurrenceId, int] = {}
-            if scope.active and scope.placements.for_key(scope.path + ".") is scope:
+            if isinstance(scope, RegionRef):
+                matches = self.capture.elements(request.reference, within=scope)
+                coordinates = self.coordinates(request.reference, matches, regions)
+            elif scope.active and scope.placements.for_key(scope.path + ".") is scope:
                 lineage = sorted(
                     {
                         candidate.path

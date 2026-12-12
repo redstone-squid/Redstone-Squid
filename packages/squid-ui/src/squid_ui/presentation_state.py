@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 from squid_ui._placements import PlacementScope, PlacementScopes
-from squid_ui.layout import ElementRef
+from squid_ui.layout import ElementRef, RegionRef, navigation_sequence
 
 if TYPE_CHECKING:
     from squid_ui.planning.composition_state import RetainedComposition
@@ -31,7 +31,7 @@ class CursorState:
 
 @dataclass(frozen=True, slots=True)
 class RevealRequest:
-    scope: PlacementScope
+    scope: PlacementScope | RegionRef
     reference: ElementRef[object]
     sequence: int
 
@@ -77,7 +77,7 @@ class PresentationState:
     pending_reveals: dict[tuple[PlacementScope, ElementRef[object]], RevealRequest] = field(
         default_factory=dict, kw_only=True, repr=False
     )
-    _navigation_sequence: int = field(default=0, init=False, repr=False, compare=False)
+    delivered_reveals: dict[RegionRef, int] = field(default_factory=dict, init=False, repr=False)
     pending_positions: dict[str, PagePosition] = field(default_factory=dict, kw_only=True)
     pending_position_sequence: dict[str, int] = field(default_factory=dict, kw_only=True, repr=False)
     region_layout: RegionLayoutState | None = field(default=None, kw_only=True)
@@ -117,15 +117,17 @@ class PresentationState:
 
     def request_cursor(self, key: str, position: PagePosition) -> None:
         """Request a page without advancing the position of the committed display."""
-        self._navigation_sequence += 1
         self.pending_positions[key] = position
-        self.pending_position_sequence[key] = self._navigation_sequence
+        self.pending_position_sequence[key] = next(navigation_sequence)
         self._touch()
 
-    def request_reveal(self, scope: PlacementScope, reference: ElementRef[object]) -> None:
+    def request_reveal(self, scope: PlacementScope, reference: ElementRef[object], sequence: int | None = None) -> None:
         """Queue an accepted action's navigation intent without moving delivered cursors."""
-        self._navigation_sequence += 1
-        self.pending_reveals[scope, reference] = RevealRequest(scope, reference, self._navigation_sequence)
+        request = RevealRequest(scope, reference, sequence if sequence is not None else next(navigation_sequence))
+        previous = self.pending_reveals.get((scope, reference))
+        if previous is not None and previous.sequence > request.sequence:
+            return
+        self.pending_reveals[scope, reference] = request
         self._touch()
 
     def reset_cursor(self, key: str | None = None) -> None:
@@ -154,6 +156,11 @@ class PresentationState:
             match update:
                 case RevealsConsumed(requests=requests):
                     for request in requests:
+                        if isinstance(request.scope, RegionRef):
+                            if self.delivered_reveals.get(request.scope, 0) < request.sequence:
+                                self.delivered_reveals[request.scope] = request.sequence
+                                changed = True
+                            continue
                         key = (request.scope, request.reference)
                         if self.pending_reveals.get(key) is request:
                             del self.pending_reveals[key]

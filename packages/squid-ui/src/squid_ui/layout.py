@@ -3,6 +3,7 @@
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
 from enum import StrEnum
+from itertools import count
 from typing import TYPE_CHECKING, Never, Protocol
 
 from squid_ui.content.text import NEUTRAL, Localization
@@ -12,6 +13,11 @@ if TYPE_CHECKING:
     from squid_ui.planning.composition import OccurrenceId
     from squid_ui.planning.pagination.navigation import NavigationContext
     from squid_ui.selectors import Match, Query, Selector
+
+
+# Components may request a destination before they are mounted. Stamp commands at
+# invocation so transaction commit and asynchronous fetches cannot reorder them.
+navigation_sequence = count(1)
 
 
 class UnknownReason(StrEnum):

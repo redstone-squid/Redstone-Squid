@@ -27,11 +27,11 @@ class PlacementScope:
         with _CURRENT.set(self):
             yield
 
-    def reveal(self, reference: ElementRef[object]) -> None:
+    def reveal(self, reference: ElementRef[object], sequence: int) -> None:
         if not self.active or self.placements.on_reveal is None:
             message = "this placement cannot request navigation"
             raise LayoutInvariantError(message)
-        self.placements.on_reveal(self, reference)
+        self.placements.on_reveal(self, reference, sequence)
 
     def bind[EventT](self, callback: Callable[[EventT], Awaitable[None]]) -> Callable[[EventT], Awaitable[None]]:
         """Retain the originating placement for an ad hoc form's later callback."""
@@ -47,7 +47,7 @@ class PlacementScopes:
     """Bind actions to candidate placements and retire scopes removed by delivery."""
 
     def __init__(self) -> None:
-        self.on_reveal: Callable[[PlacementScope, ElementRef[object]], None] | None = None
+        self.on_reveal: Callable[[PlacementScope, ElementRef[object], int], None] | None = None
         self.scopes: dict[tuple[Reactive, str], PlacementScope] = {}
         self._selected: dict[str, PlacementScope] = {}
 

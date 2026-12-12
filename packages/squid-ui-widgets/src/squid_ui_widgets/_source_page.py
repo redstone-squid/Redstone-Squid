@@ -232,6 +232,7 @@ class SourceBindings[ItemT]:
             initial=snapshot.part,
             anchor=element_ref(ListItem, snapshot.anchor) if snapshot.anchor else "",
             revision=session.revision,
+            sequence=snapshot.sequence,
             displayed=session.displayed,
             controls=SourceControls(factory, context),
         )

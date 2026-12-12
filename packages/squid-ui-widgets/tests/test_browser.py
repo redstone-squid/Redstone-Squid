@@ -443,3 +443,30 @@ async def test_delivery_invalidates_readers_of_split_navigation_only_when_positi
         await ui.press("browser.next")
         assert not reader.can_next
         assert browser.session.can_previous
+
+
+@pytest.mark.parametrize("event_last", [False, True])
+async def test_last_reveal_wins_across_event_and_navigator(event_last: bool) -> None:
+    async def reveal(event: sl.PressEvent) -> None:
+        if event_last:
+            browser.session.reveal("29")
+        event.reveal(sl.element_ref(sl.semantic.ListItem, "0"))
+        if not event_last:
+            browser.session.reveal("29")
+
+    browser = sp.Browser(
+        tuple(map(str, range(30))),
+        identity=str,
+        label=str,
+        detail=str,
+        pagination=sl.pages.numbered(size=30),
+        overview=lambda _: sl.actions(sl.action("Reveal", reveal, key="reveal"), key="extra", overflow="menu"),
+    )
+    async with stage(browser) as ui:
+        for _ in range(2):
+            await ui.press("reveal")
+            assert browser.session.displayed.part == (0 if event_last else 1)
+            assert not ui.root.presentation.pending_reveals
+            await ui.root.refresh()
+            assert browser.session.displayed.part == (0 if event_last else 1)
+            await ui.press("browser.next" if event_last else "browser.previous")
