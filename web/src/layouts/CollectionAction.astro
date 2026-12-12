@@ -1,0 +1,21 @@
+---
+import type { CatalogueTarget, CreatorTarget } from "@/generated/types.gen";
+import Picker from "@/features/catalogue/CollectionPicker.svelte";
+
+type Props = { target: CatalogueTarget | CreatorTarget; fallbackHref: string; menuLink?: boolean };
+const props = {
+  ...Astro.props,
+  signedIn: Boolean(Astro.locals.session?.user),
+  apiBaseUrl: Astro.locals.config.apiBaseUrl,
+};
+---
+
+{props.signedIn ? (
+  props.menuLink ? (
+    <Picker client:load {...props} />
+  ) : (
+    <Picker client:idle {...props} />
+  )
+) : (
+  <Picker {...props} />
+)}

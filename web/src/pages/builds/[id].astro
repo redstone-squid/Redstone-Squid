@@ -1,7 +1,7 @@
 ---
 import { buildRoute } from "@/navigation/builds";
 import BuildDetail from "@/features/catalogue/BuildDetail.svelte";
-import CollectionPicker from "@/features/catalogue/CollectionPicker.svelte";
+import CollectionAction from "@/layouts/CollectionAction.astro";
 import { addToCollectionRoute } from "@/navigation/accounts";
 import BuildMedia from "@/features/catalogue/BuildMedia.svelte";
 import BuildVersions from "@/features/catalogue/BuildVersions.svelte";
@@ -122,14 +122,11 @@ const schematic = primary
     {collectionHref}
     favourite={favourite ?? { signInHref: signInHref(Astro.locals.requestedPath) }}
   >
-    <CollectionPicker
+    <CollectionAction
       slot="collections"
-      client:load
       target={{ kind: "build", id }}
       fallbackHref={collectionHref}
       menuLink
-      apiBaseUrl={Astro.locals.config.apiBaseUrl}
-      signedIn={Boolean(Astro.locals.session?.user)}
     />
     <BuildMedia
       slot="media"

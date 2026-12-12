@@ -1,7 +1,7 @@
 ---
 import BuildMedia from "@/features/catalogue/BuildMedia.svelte";
 import RecordDetail from "@/features/catalogue/RecordDetail.svelte";
-import CollectionPicker from "@/features/catalogue/CollectionPicker.svelte";
+import CollectionAction from "@/layouts/CollectionAction.astro";
 import { addToCollectionRoute } from "@/navigation/accounts";
 import RecordFrontierChart from "@/features/catalogue/RecordFrontierChart.svelte";
 import { buildShareImage, galleryItem, recordDestination } from "@/features/catalogue/presentation";
@@ -61,15 +61,12 @@ const mediaBuild =
   {mediaBuild ? (
     <RecordDetail {record} requestedScope={version}>
       {record.frontier && <RecordFrontierChart {record} client:visible slot="frontierChart" />}
-      <CollectionPicker
+      <CollectionAction
         slot="collections"
-        client:idle
         target={{ kind: "record", id: record.record_id }}
         fallbackHref={addToCollectionRoute.href({
           query: { record: record.record_id, return: recordDestination(record).href() },
         })}
-        apiBaseUrl={Astro.locals.config.apiBaseUrl}
-        signedIn={Boolean(Astro.locals.session?.user)}
       />
       <Fragment slot="media">
         {media.length > 1 ? (
@@ -82,15 +79,12 @@ const mediaBuild =
   ) : (
     <RecordDetail {record} requestedScope={version}>
       {record.frontier && <RecordFrontierChart {record} client:visible slot="frontierChart" />}
-      <CollectionPicker
+      <CollectionAction
         slot="collections"
-        client:idle
         target={{ kind: "record", id: record.record_id }}
         fallbackHref={addToCollectionRoute.href({
           query: { record: record.record_id, return: recordDestination(record).href() },
         })}
-        apiBaseUrl={Astro.locals.config.apiBaseUrl}
-        signedIn={Boolean(Astro.locals.session?.user)}
       />
     </RecordDetail>
   )}

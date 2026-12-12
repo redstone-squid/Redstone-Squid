@@ -1,5 +1,5 @@
 ---
-import CollectionPicker from "@/features/catalogue/CollectionPicker.svelte";
+import CollectionAction from "@/layouts/CollectionAction.astro";
 import TagPage from "@/features/catalogue/TagPage.svelte";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import { addToCollectionRoute } from "@/navigation/accounts";
@@ -21,15 +21,12 @@ if (page instanceof Response) return page;
     family={page.family}
     signInHref={page.signInHref}
   >
-    <CollectionPicker
+    <CollectionAction
       slot="collections"
-      client:idle
       target={{ kind: "tag", id: page.tag.id }}
       fallbackHref={addToCollectionRoute.href({
         query: { tag: page.tag.id, return: page.canonicalPath },
       })}
-      apiBaseUrl={Astro.locals.config.apiBaseUrl}
-      signedIn={Boolean(Astro.locals.session?.user)}
     />
   </TagPage>
 </CatalogueLayout>

@@ -3,7 +3,7 @@ import { addToCollectionRoute, creatorRoute } from "@/navigation/accounts";
 import { ApiError } from "@/api-client/api-error";
 import { creatorShareDescription, previewUrl } from "@/features/catalogue/presentation";
 import CreatorProfile from "@/features/catalogue/CreatorProfile.svelte";
-import CollectionPicker from "@/features/catalogue/CollectionPicker.svelte";
+import CollectionAction from "@/layouts/CollectionAction.astro";
 
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import { isAccountId, loadAccountPage } from "@/server/creators";
@@ -34,15 +34,12 @@ const avatar = page.stats && previewUrl({ url: page.profile.avatar_url ?? "" });
     moderation={page.moderation}
     publicCollections={page.collections}
   >
-    <CollectionPicker
+    <CollectionAction
       slot="collections"
-      client:idle
       target={{ kind: "creator", id: page.profile.id }}
       fallbackHref={addToCollectionRoute.href({
         query: { creator: page.profile.id, return: page.canonicalPath },
       })}
-      apiBaseUrl={Astro.locals.config.apiBaseUrl}
-      signedIn={Boolean(Astro.locals.session?.user)}
     />
   </CreatorProfile>
 </CatalogueLayout>
