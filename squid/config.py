@@ -473,12 +473,12 @@ class RateLimitConfig(_FrozenModel):
 
     redis_url: SecretStr | None = None
     window_seconds: int = Field(default=300, ge=1, le=86_400)
-    ip_requests: int = Field(default=600, ge=1)
-    caller_requests: int = Field(default=300, ge=1)
+    ip_requests: int = Field(default=2_400, ge=1)
+    caller_requests: int = Field(default=1_200, ge=1)
     write_requests: int = Field(default=60, ge=1)
     vote_requests: int = Field(default=30, ge=1)
     suggest_requests: int = Field(default=1_200, ge=1)
-    """Typeahead runs per keystroke, so it needs headroom the generic read quota does not give."""
+    """Suggestion requests allowed per window, including typeahead as visitors type."""
     render_requests: int = Field(default=20, ge=1)
     """Render requests allowed per window; rendering has a lower quota than ordinary reads."""
     export_requests: int = Field(default=2, ge=1)

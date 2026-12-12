@@ -245,8 +245,8 @@ def test_authenticated_write_reports_every_active_quota() -> None:
         )
 
     assert response.status_code == 201
-    assert response.headers["RateLimit-Policy"] == ('"ip";q=600;w=300, "principal";q=300;w=300, "write";q=60;w=300')
-    assert response.headers["RateLimit"].startswith('"ip";r=599;t=')
+    assert response.headers["RateLimit-Policy"] == ('"ip";q=2400;w=300, "principal";q=1200;w=300, "write";q=60;w=300')
+    assert response.headers["RateLimit"].startswith('"ip";r=2399;t=')
 
 
 def test_minecraft_device_flows_use_polling_aware_dedicated_quotas() -> None:
