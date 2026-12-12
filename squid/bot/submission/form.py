@@ -3,6 +3,7 @@
 from collections.abc import Sequence
 from dataclasses import replace
 from functools import partial
+from typing import Any, override
 from uuid import uuid4, uuid7
 
 import discord
@@ -10,7 +11,9 @@ import discord
 import squid_ui as sl
 import squid_ui.ext.discord as sd
 from squid.bot.accounts.identity import ensure_account
-from squid.bot.routes import AppRequest
+from squid.bot.app import RedstoneSquid
+from squid.bot.catalogue.build_label import build_label
+from squid.bot.routes import AppRequest, AppRoutes, ScreenUnavailable
 from squid.bot.submission.build_card import BuildCard
 from squid.bot.submission.draft_intake import receive_attachments
 from squid.bot.submission.input import optional_text, split_values
@@ -21,6 +24,7 @@ from squid.core.builds.domain import BuildCategory, BuildSpec, DoorOrientationLi
 from squid.core.builds.domain.models import BuildCategoryLiteral
 from squid.core.builds.domain.release_claims import BuildCompatibility, EditionClaims, ReleaseClaim
 from squid.core.builds.form import FormManifest, SubmissionOrigin, match_choice
+from squid.core.builds.models import Build
 from squid.core.submissions.application.credit_text import parse_credit_lines
 from squid.core.submissions.application.prefill import prefill_submission
 from squid.core.submissions.domain import DraftChange, DraftChangeKey, FieldOperation, FieldOperationKind
@@ -28,6 +32,80 @@ from squid.core.submissions.domain.identity import discord_uuid7
 from squid.core.versions.domain import MinecraftVersion
 from squid_i18n import md_tr, tr
 from squid_ui.ext.discord.target_types import ComponentsV2Target
+
+router = AppRoutes()
+
+
+class VariationScreen(sd.Screen[None, Any, RedstoneSquid]):
+    policy = sd.ResponseSpec(audience="personal", timeout=600)
+    created: bool = sl.state(False)
+
+    def __init__(self, build: Build) -> None:
+        self.build = build
+
+    @override
+    def render(self) -> tuple[sl.LayoutNode[ComponentsV2Target, AppRequest], ...]:
+        if self.created:
+            return (sl.note(tr(t"variation-created = Draft created. Reopen it with /build drafts.")),)
+        label = build_label(self.build)
+        identifier = self.build.id
+        title = tr(t"variation-describe = Describe your changes")
+        return (
+            sl.heading(tr(t"variation-title = Variation of #{identifier!s} · {label}")),
+            sl.paragraph(
+                tr(
+                    t"variation-details = Review the copied measurements and credits in your new draft. Add your own evidence and completion date."
+                )
+            ),
+            sl.action_row(
+                sl.form_trigger(
+                    title,
+                    sl.forms.FormSpec(
+                        title,
+                        (
+                            sl.forms.TextAreaField(
+                                key="changes",
+                                label=tr(t"variation-note = What changed from the original?"),
+                                maximum=500,
+                            ),
+                        ),
+                    ),
+                    key="describe",
+                    on_submit=self._create,
+                )
+            ),
+        )
+
+    async def _create(self, event: sl.SubmitEvent[AppRequest]) -> None:
+        request = event.context
+        await ensure_account(request)
+        actor = await request.client.actors.resolve(request, refresh=True)
+        application = request.client.application_for(actor)
+        editor = application.submission_finalization.editor
+        if editor is None:
+            raise ScreenUnavailable(tr(t"variation-unavailable = Variations are unavailable."))
+        category = self.build.category.value.lower()
+        manifest = await application.submission_forms.manifest(locale=None)
+        capabilities = frozenset(
+            field.required_capability
+            for field in manifest.fields_for(category)
+            if field.required_capability is not None
+        )
+        draft = await editor.create(
+            self.build.id,
+            category,
+            capabilities,
+            None,
+            iteration_note=str(event.values["changes"]),
+            origin=SubmissionOrigin.DISCORD,
+        )
+        self.created = True
+        await DraftEditorScreen.open_draft(request, draft_id=draft.snapshot.id)
+
+
+@router.route("/builds/{build_id}/variation")
+async def start_variation(request: AppRequest, build_id: int) -> VariationScreen:
+    return VariationScreen(await request.client.current_application().build_queries.get_public(build_id))
 
 
 async def open_submission_form(

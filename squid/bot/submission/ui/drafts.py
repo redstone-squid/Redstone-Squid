@@ -104,6 +104,7 @@ class DraftProjection:
     viewer_account_id: int
     attachments: tuple[SuppliedAttachment, ...] = ()
     result: FinalizationJobSnapshot | None = None
+    evidence: DraftEvidence | None = None
 
 
 class Phase(Enum):
@@ -318,11 +319,19 @@ class DraftWorkspace(sl.Reactive):
         draft = await application.submission_drafts.get_accessible(self._draft_id)
         attachments = await application.submission_intake.list(self._draft_id)
         result = await application.submission_finalization.status(self._draft_id)
+        evidence = DraftEvidence.assess(draft, None, ())
+        if any(file.kind == "schematic" and file.status == IntakeStatus.READY for file in attachments):
+            try:
+                evidence = await application.submission_schematics.evidence(self._draft_id)
+            except Exception:
+                logging.getLogger(__name__).exception("Could not check the draft schematic")
+                evidence = None
         return DraftProjection(
             draft,
             draft_actor_id(actor),
             attachments,
             result if isinstance(result, FinalizationJobSnapshot) else None,
+            evidence,
         )
 
     async def load_options(self, fields: Iterable[FormField]) -> None:
@@ -754,14 +763,6 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
         }[phase]
         return (sl.section(*children, accent=accent), *ws.edits.controls())
 
-    @sl.resource
-    async def evidence(self) -> DraftEvidence:
-        ws = self.workspace
-        draft = ws.draft
-        if not any(file.kind == "schematic" and file.status == IntakeStatus.READY for file in ws.attachments):
-            return DraftEvidence.assess(draft, None, ())
-        return await (await ws.application()).submission_schematics.evidence(draft.snapshot.id)
-
     def _checks(self) -> Text:
         ws = self.workspace
         lines: list[TextLike] = []
@@ -771,37 +772,31 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
             )
         if ws.answers.get("completion_date") and not ws.answers.get("completion_evidence"):
             lines.append(tr(t"draft-check-date = Add a source for the completion date."))
-        match self.evidence.status:
-            case sl.resources.Ready(value=evidence):
-                if evidence.matching_builds:
-                    matches = ", ".join(f"#{identifier}" for identifier in evidence.matching_builds)
-                    lines.append(
-                        tr(t"draft-check-duplicates = Possible duplicate · compare the schematic with {matches}.")
+        evidence = ws._current().evidence
+        if evidence is None:
+            lines.append(tr(t"draft-check-failed = Schematic checks unavailable."))
+        else:
+            if evidence.matching_builds:
+                matches = ", ".join(f"#{identifier}" for identifier in evidence.matching_builds)
+                lines.append(tr(t"draft-check-duplicates = Possible duplicate · compare the schematic with {matches}."))
+            lines.extend(
+                tr(t"draft-check-conflict = Check restrictions · {claim} conflicts with {other}.")
+                for claim, other in evidence.conflicts
+            )
+            if metrics := evidence.measurements:
+                size = metrics.dimensions
+                dimensions = f"{size.width} x {size.height} x {size.length}"
+                count = metrics.block_count
+                lines.append(tr(t"draft-check-bounds = Schematic X x Y x Z · {dimensions} · {count} non-air blocks"))
+                if any(
+                    ws.answers.get(key) not in (None, value)
+                    for key, value in (
+                        ("capture_width", size.width),
+                        ("capture_height", size.height),
+                        ("capture_depth", size.length),
                     )
-                lines.extend(
-                    tr(t"draft-check-conflict = Check restrictions · {claim} conflicts with {other}.")
-                    for claim, other in evidence.conflicts
-                )
-                if metrics := evidence.measurements:
-                    size = metrics.dimensions
-                    dimensions = f"{size.width} x {size.height} x {size.length}"
-                    count = metrics.block_count
-                    lines.append(
-                        tr(t"draft-check-bounds = Schematic X x Y x Z · {dimensions} · {count} non-air blocks")
-                    )
-                    if any(
-                        ws.answers.get(key) not in (None, value)
-                        for key, value in (
-                            ("capture_width", size.width),
-                            ("capture_height", size.height),
-                            ("capture_depth", size.length),
-                        )
-                    ):
-                        lines.append(
-                            tr(t"draft-check-size = Build dimensions differ. Check the selection and axis order.")
-                        )
-            case sl.resources.Failed():
-                lines.append(tr(t"draft-check-failed = Schematic checks unavailable."))
+                ):
+                    lines.append(tr(t"draft-check-size = Build dimensions differ. Check the selection and axis order."))
         return Text.join("\n", lines)
 
     def _overview(self, phase: Phase) -> list[Any]:
@@ -846,7 +841,6 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
             )
         children: list[Any] = [
             sl.paginated(*sections, sl.stack(*files).unbreakable(), key="draft-sections", title=""),
-            sl.divider().keep_with_next(),
         ]
         preview = ws.render_card is not None and sl.action(
             tr(t"draft-editor-preview = Preview"), self._preview, key="preview"
@@ -871,8 +865,6 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
                 )
             )
             return children
-        if checks := self._checks():
-            children.append(sl.paragraph(checks))
         missing = ws.missing_required()
         owner_submits = ws.role is DraftRole.EDITOR
         if missing:
@@ -898,7 +890,7 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
             footer = tr(t"draft-editor-ready = Ready to submit.")
         children.extend(
             (
-                sl.paragraph(footer),
+                sl.paragraph(Text.join("\n", (checks, footer)) if (checks := self._checks()) else footer),
                 sl.actions(
                     not owner_submits
                     and sl.action(
@@ -1264,6 +1256,8 @@ class BuildPreviewScreen(sd.Screen[None]):
         build = preview_build(ws.category, answers, definitions, ai_generated=ws.draft.ingested)
         if build is None or ws.render_card is None:
             return None
+        build.predecessor_id = ws.draft.predecessor_id
+        build.iteration_note = ws.draft.iteration_note
         return ws.render_card(build.copy_for_edit(source_messages=ws.draft.source_messages))
 
     @override
@@ -1350,6 +1344,9 @@ def _header(ws: DraftWorkspace, phase: Phase) -> Any:
                 t"Start a new one with `/build submit`; your answers are listed below for reference.",
             )
     lines: list[TextLike] = [title, status]
+    if predecessor := ws.draft.predecessor_id:
+        note = ws.draft.iteration_note or ""
+        lines.append(md_tr(t"variation-draft = Based on #{predecessor!s} · {note}"))
     if ws.role is DraftRole.EDITOR and phase in EDITABLE_PHASES:
         lines.append(tr(t"draft-editor-collaborator = You can edit this draft. The owner submits it."))
     issues = [

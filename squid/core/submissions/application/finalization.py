@@ -15,6 +15,7 @@ from uuid import UUID
 from whenever import Instant
 
 from squid.core.actors import ActingContext, Actor, AnonymousActor, UserActor
+from squid.core.builds.form import SubmissionOrigin
 from squid.core.errors import DataIntegrityError, InvalidStateError, ValidationError
 from squid.core.i18n import tr
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector
@@ -217,6 +218,8 @@ class FinalizationJobRepository(Protocol):
 
 
 class DraftEditor(Protocol):
+    async def lineage_confirmed(self, build_id: int, revision: int) -> bool: ...
+    async def confirm_lineage(self, build_id: int, revision: int) -> None: ...
     async def create(
         self,
         build_id: int,
@@ -225,6 +228,7 @@ class DraftEditor(Protocol):
         locale: str | None,
         *,
         iteration_note: str | None = None,
+        origin: SubmissionOrigin = SubmissionOrigin.WEB,
     ) -> StoredDraft: ...
     async def finish(
         self, draft_id: UUID, locale: str | None, *, comment: str | None = None, files: EditFileSelection | None = None

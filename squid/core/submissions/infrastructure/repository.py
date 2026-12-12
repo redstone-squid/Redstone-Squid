@@ -13,6 +13,8 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from whenever import Instant
 
+from squid.core.builds.domain import BuildStatus
+from squid.core.builds.models import Build, BuildLineageConfirmation
 from squid.core.edits.domain import OperationReuseError
 from squid.core.errors import JSONValue
 from squid.core.media.domain.jobs import MediaJobStatus
@@ -214,6 +216,31 @@ class PostgresDraftRepository(DraftRepository):
             raise DraftCapacityExceededError(capacity)
         session.add(model)
         return _to_stored(model)
+
+    async def lineage_confirmed(self, build_id: int, revision: int) -> bool:
+        confirmation = BuildLineageConfirmation
+        statement = (
+            select(confirmation.build_id)
+            .join(Build, Build.id == confirmation.build_id)
+            .where(
+                Build.id == build_id,
+                Build.submission_status == BuildStatus.APPROVED,
+                Build.revision == revision,
+                confirmation.revision == revision,
+            )
+        )
+        return await self._active_session().scalar(statement) is not None
+
+    async def confirm_lineage(self, build_id: int, revision: int, account_id: int) -> None:
+        confirmation = BuildLineageConfirmation
+        statement = insert(confirmation).values(build_id=build_id, revision=revision, account_id=account_id)
+        await self._active_session().execute(
+            statement.on_conflict_do_update(
+                index_elements=[confirmation.build_id],
+                set_={"revision": revision, "account_id": account_id, "confirmed_at": func.now()},
+                where=confirmation.revision != revision,
+            )
+        )
 
     async def file_edit(
         self, draft_id: UUID, build_id: int, selection: EditFileSelection, *, author_account_id: int

@@ -20,7 +20,7 @@ from squid.core.builds.application.services import BuildService
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.credits import Credit
 from squid.core.builds.domain.edit_policy import BuildEditDecision
-from squid.core.builds.errors import BuildNotFoundError
+from squid.core.builds.errors import BuildNotFoundError, BuildRevisionMismatchError
 from squid.core.builds.form import CURRENT_SUBMISSION_SCHEMA_REVISION, SubmissionOrigin
 from squid.core.builds.form.manifest import LOCATION_FIELDS
 from squid.core.builds.models import Build
@@ -43,6 +43,10 @@ from squid.core.unit_of_work import UnitOfWorkFactory
 
 
 class EditDraftRepository(DraftRepository, Protocol):
+    async def lineage_confirmed(self, build_id: int, revision: int) -> bool: ...
+
+    async def confirm_lineage(self, build_id: int, revision: int, account_id: int) -> None: ...
+
     async def file_edit(
         self, draft_id: UUID, build_id: int, selection: EditFileSelection, *, author_account_id: int
     ) -> DraftFileEdit | None: ...
@@ -105,6 +109,28 @@ class BuildDraftEditor:
                 saved.answers.pop(key, None)
         return saved
 
+    async def lineage_confirmed(self, build_id: int, revision: int) -> bool:
+        async with self.factory() as uow:
+            return await uow.submission_drafts.lineage_confirmed(build_id, revision)
+
+    async def confirm_lineage(self, build_id: int, revision: int) -> None:
+        """Only a credited creator of the variation can attest to its source."""
+        account_id = self._actor.require_account_id()
+        async with self.factory() as uow:
+            build = await uow.builds.get_for_update(build_id)
+            if build is None or build.submission_status is not BuildStatus.APPROVED:
+                raise BuildNotFoundError(build_id)
+            if account_id not in build.credited_creator_account_ids:
+                raise AuthorizationError
+            if build.revision != revision:
+                raise BuildRevisionMismatchError(build_id, expected=revision, current=build.revision)
+            earlier = await uow.builds.get(build.predecessor_id) if build.predecessor_id else None
+            if earlier is None or earlier.submission_status is not BuildStatus.APPROVED:
+                message = "Only a published source can be confirmed."
+                raise ValidationError(message)
+            await uow.submission_drafts.confirm_lineage(build_id, revision, account_id)
+            await uow.commit()
+
     async def create(
         self,
         build_id: int,
@@ -113,6 +139,7 @@ class BuildDraftEditor:
         locale: str | None,
         *,
         iteration_note: str | None = None,
+        origin: SubmissionOrigin = SubmissionOrigin.WEB,
     ) -> StoredDraft:
         actor = self._actor
         await self.permissions.require(actor, BUILD_SUBMISSION_CREATE)
@@ -131,16 +158,18 @@ class BuildDraftEditor:
                 build.spec(),
                 credits=tuple(Credit(name=c.name, role=c.role, display_role=c.display_role) for c in build.credits),
                 completion_time=None,
+                completion_evidence=None,
+                predecessor_id=None,
                 links=(),
                 server_address=None,
                 server_coordinates=None,
                 server_command=None,
             )
-            prefill = await prefill_submission(source, self.forms, origin=SubmissionOrigin.WEB)
+            prefill = await prefill_submission(source, self.forms, origin=origin)
             return await self.drafts.create(
                 owner_account_id=actor.require_account_id(),
                 category=category,
-                origin=SubmissionOrigin.WEB,
+                origin=origin,
                 client_capabilities=capabilities,
                 locale=locale,
                 predecessor_id=build_id,
