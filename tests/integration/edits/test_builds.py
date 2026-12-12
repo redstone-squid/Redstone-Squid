@@ -37,7 +37,7 @@ from squid.core.builds.application.restrictions import RestrictionService
 from squid.core.builds.application.tag_service import BuildTagService
 from squid.core.builds.domain import BuildStatus, UnresolvedTags
 from squid.core.builds.domain.credits import Credit, CreditKind, CreditRole
-from squid.core.builds.errors import BuildNotFoundError
+from squid.core.builds.errors import BuildEditValidationError, BuildNotFoundError
 from squid.core.builds.form import CheckedInFormManifestRegistry
 from squid.core.builds.history_models import BuildHistoryEntry
 from squid.core.builds.models import Build, Door, Entrance, Extender, OtherBuild
@@ -1205,3 +1205,43 @@ async def test_file_only_edit_publishes_and_removes_reviewed_attachments(
             assert not await media.outputs(build.id)
             with pytest.raises(SchematicNotFoundError):
                 await schematics.public_download(build.id, selection.remove_schematics[0])
+
+
+async def test_an_earlier_version_is_a_published_build_that_does_not_loop_back(
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    service, executor, actor, build = await setup(migrated_session_factory)
+    assert build.id is not None
+    assert actor.account_id is not None
+    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
+    earlier, later, unpublished = (
+        OtherBuild(submitter_account_id=actor.account_id, submission_status=status, versions=["Java 1.21.0"])
+        for status in (BuildStatus.APPROVED, BuildStatus.APPROVED, BuildStatus.PENDING)
+    )
+    later.predecessor_id, later.iteration_note = build.id, "Smaller"
+    async with factory() as uow, uow.builds.editing(actor=actor.account_id, source="test"):
+        for item in (earlier, later, unpublished):
+            await uow.builds.save(item)
+        await uow.commit()
+
+    def link(predecessor_id: int | None) -> EditCommand:
+        assert build.id is not None
+        values = {"predecessor_id": predecessor_id, "iteration_note": "Faster pistons"}
+        return EditCommand(BUILD_EDIT, (LatestRevision(build_target(build.id)),), EditValues.of(values))
+
+    with pytest.raises(BuildEditValidationError):
+        await executor(context=ActingContext.direct(actor)).execute(
+            EditCommand(
+                BUILD_EDIT,
+                (LatestRevision(build_target(build.id)),),
+                EditValues.of({"predecessor_id": earlier.id}),
+            )
+        )
+    for refused in (later.id, unpublished.id, build.id):
+        with pytest.raises(BuildEditValidationError):
+            await executor(context=ActingContext.direct(actor)).execute(link(refused))
+    await executor(context=ActingContext.direct(actor)).execute(link(earlier.id))
+
+    saved = await service(actor=actor).get(build.id)
+    assert saved is not None
+    assert (saved.predecessor_id, saved.iteration_note) == (earlier.id, "Faster pistons")

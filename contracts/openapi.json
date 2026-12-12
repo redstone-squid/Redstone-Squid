@@ -48511,6 +48511,38 @@
               }
             ]
           },
+          "completion_evidence": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "maxLength": 200
+          },
+          "predecessor_id": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "iteration_note": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "maxLength": 500
+          },
           "server_address": {
             "oneOf": [
               {
@@ -49532,6 +49564,26 @@
             ]
           },
           "completion_evidence": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "predecessor_id": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "iteration_note": {
             "oneOf": [
               {
                 "type": "string"
@@ -51248,7 +51300,8 @@
           "showcase_tags",
           "links",
           "compatibility",
-          "door_expansion"
+          "door_expansion",
+          "build"
         ],
         "title": "ControlKind",
         "description": "Control types a submission client may render."
@@ -63591,7 +63644,8 @@
                 "showcase_tags",
                 "links",
                 "compatibility",
-                "door_expansion"
+                "door_expansion",
+                "build"
               ]
             },
             "type": "array"

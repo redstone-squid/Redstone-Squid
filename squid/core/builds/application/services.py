@@ -35,6 +35,7 @@ from squid.core.permissions.domain.catalogue import (
     BUILD_SUBMISSION_REJECT,
 )
 from squid.core.unit_of_work import UnitOfWorkFactory
+from squid.core.validation import FieldErrorCode, SimpleIssue
 from squid.core.voting.domain import BuildEditVoteTarget
 
 _edit_manifest = cache(build_edit_manifest)
@@ -421,6 +422,10 @@ class BuildService:
         """Write a state, including the showcase tags the model cannot resolve itself, and prepare derived values."""
         before = BuildAnswers.of(build).answers
         showcase_tags = BuildState.of(build).showcase_tags
+        if state.spec.predecessor_id is not None and not (state.spec.iteration_note or "").strip():
+            raise BuildEditValidationError((SimpleIssue(field="iteration_note", code=FieldErrorCode.REQUIRED),))
+        if state.spec.predecessor_id not in {None, build.predecessor_id}:
+            await self._require_earlier_version(build, state.spec.predecessor_id)
         build.apply_spec(state.spec)
         if state.verified:
             build.ai_generated = False
@@ -432,6 +437,20 @@ class BuildService:
         )
         if problems:
             raise BuildEditValidationError(problems)
+
+    async def _require_earlier_version(self, build: Build, predecessor_id: int | None) -> None:
+        """Require a published build that is not `build` or one of its own later versions."""
+        problem = SimpleIssue(field="earlier_version", code=FieldErrorCode.INVALID_VALUE)
+        async with self._uow_factory() as uow:
+            earlier = await uow.builds.get(predecessor_id) if predecessor_id is not None else None
+            if earlier is None or earlier.submission_status is not BuildStatus.APPROVED:
+                raise BuildEditValidationError((problem,))
+            seen: set[int] = set()
+            while earlier is not None and earlier.id not in seen:
+                if earlier.id == build.id:
+                    raise BuildEditValidationError((problem,))
+                seen.add(earlier.id)
+                earlier = await uow.builds.get(earlier.predecessor_id) if earlier.predecessor_id is not None else None
 
     async def _prepare_for_persistence(self, build: Build) -> None:
         """Resolve application-owned defaults and derived values before a relational write."""

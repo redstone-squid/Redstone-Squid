@@ -35,6 +35,7 @@ from squid.core.builds.form.manifest import (
     DOOR_EXPANSION_REVISION,
     EXTENDER_RESET_TIMES_REVISION,
     GROUPED_CONTROLS_REVISION,
+    ITERATION_LINK_REVISION,
     MEASUREMENT_PRECISION_REVISION,
     RELEASE_CLAIMS_REVISION,
     TIMING_CONVENTION_REVISION,
@@ -63,6 +64,8 @@ SPEC_FIELDS: Mapping[str, tuple[str, ...]] = {
     "timing_convention": ("timing_convention",),
     "completion_time": ("completion_date", "completion"),
     "completion_evidence": ("completion_evidence",),
+    "predecessor_id": ("earlier_version",),
+    "iteration_note": ("iteration_note",),
     "links": ("links", *LINK_FIELDS),
     "server_address": ("server_ip",),
     "server_coordinates": ("coordinates",),
@@ -129,6 +132,8 @@ def answers_from_spec(
         answers["completion_evidence"] = spec.completion_evidence
         if known is not None or spec.completion_time is None:
             del answers["completion"]
+    if revision >= ITERATION_LINK_REVISION:
+        answers |= {"earlier_version": spec.predecessor_id, "iteration_note": spec.iteration_note}
     if revision >= RELEASE_CLAIMS_REVISION:
         declaration = spec.compatibility or BuildCompatibility.from_legacy(
             spec.version_spec,
@@ -253,6 +258,8 @@ def spec_from_answers(category: BuildCategory | None, answers: Mapping[str, JSON
         ),
         completion_time=text("completion_date") or text("completion"),
         completion_evidence=text("completion_evidence"),
+        predecessor_id=integer("earlier_version"),
+        iteration_note=text("iteration_note") if integer("earlier_version") is not None else None,
         server_address=text("server_ip"),
         server_coordinates=text("coordinates"),
         server_command=text("command_to_get_to_build"),

@@ -210,6 +210,10 @@ class BuildSpec:
     """A `CompletionDate`, or an older free-text note on when the build was finished."""
     completion_evidence: str | None = None
     """How anyone knows when the build was finished, such as the video it was first shown in."""
+    predecessor_id: int | None = None
+    """The published build this one is a later version of."""
+    iteration_note: str | None = None
+    """What changed since the earlier version, which a build with one must say."""
     server_address: str | None = None
     server_coordinates: str | None = None
     server_command: str | None = None
@@ -220,6 +224,8 @@ class BuildSpec:
             object.__setattr__(self, "reported_volume_approximate", False)
         if self.dimensions == UNKNOWN_DIMENSIONS:
             object.__setattr__(self, "dimensions_approximate", False)
+        if self.predecessor_id is None:
+            object.__setattr__(self, "iteration_note", None)
         if self.category is None:
             return
         expected = _details_type(self.category)

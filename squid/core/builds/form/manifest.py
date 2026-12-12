@@ -62,7 +62,9 @@ UNOFFICIAL_TAG_EDIT_REVISION = 21
 """Edits list a build's unofficial tag names in the "Other …" fields, from this revision."""
 COMPLETION_DATE_REVISION = 22
 """The completion date is a year, month or day with a note on how it is known, from this revision."""
-CURRENT_SUBMISSION_SCHEMA_REVISION = COMPLETION_DATE_REVISION
+ITERATION_LINK_REVISION = 23
+"""Edits name the build's earlier version and what changed since, from this revision."""
+CURRENT_SUBMISSION_SCHEMA_REVISION = ITERATION_LINK_REVISION
 _CHECKED_IN_REVISIONS = frozenset(range(2, CURRENT_SUBMISSION_SCHEMA_REVISION + 1))
 
 
@@ -459,6 +461,32 @@ def _build_form_manifest(revision: int, *, purpose: FormPurpose) -> FormManifest
                 purposes=_EDIT_ONLY,
             ),
         )
+    # Submissions name their earlier version by starting from it, so only edits ask.
+    iteration: tuple[FormField, ...] = ()
+    if revision >= ITERATION_LINK_REVISION:
+        iteration = (
+            FormField(
+                id="earlier_version",
+                label=localize(tr(t"submissions-earlier-version = Earlier version")),
+                help_text=localize(
+                    tr(t"submissions-earlier-version-help = The published build this one improves on, if any.")
+                ),
+                control=ControlKind.BUILD,
+                value_kind=ValueKind.INTEGER,
+                constraints=FieldConstraints(minimum=1),
+                required_capability="build",
+                purposes=_EDIT_ONLY,
+            ),
+            FormField(
+                id="iteration_note",
+                label=localize(tr(t"submissions-iteration-note = What changed since then")),
+                control=ControlKind.TEXT,
+                value_kind=ValueKind.STRING,
+                constraints=FieldConstraints(max_length=500),
+                visible_when=VisibilityRule("earlier_version", VisibilityOperator.NOT_EQUALS, None),
+                purposes=_EDIT_ONLY,
+            ),
+        )
     legacy_disclosure = (
         FormField(
             id="ai_generated",
@@ -504,7 +532,7 @@ def _build_form_manifest(revision: int, *, purpose: FormPurpose) -> FormManifest
             FormSection(
                 id="identity",
                 title=localize(tr(t"submissions-name-and-credits = Name and credits")),
-                fields=(display_name, description, credits, *completion, *verification),
+                fields=(display_name, description, credits, *completion, *iteration, *verification),
             ),
             FormSection(
                 id="build_size",

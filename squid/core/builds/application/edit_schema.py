@@ -95,6 +95,10 @@ class BuildChanges(_Changes):
     credits: list[Credit] = Field(default_factory=list)
     links: list[MediaLink] = Field(default_factory=list, max_length=500)
     completion_time: str | None = None
+    completion_evidence: str | None = Field(default=None, max_length=200)
+    predecessor_id: int | None = Field(default=None, gt=0)
+    """The published build this one is a later version of."""
+    iteration_note: str | None = Field(default=None, max_length=500)
     server_address: str | None = None
     server_coordinates: str | None = None
     server_command: str | None = None

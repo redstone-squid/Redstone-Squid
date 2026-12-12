@@ -92,6 +92,8 @@ class ControlKind(StrEnum):
     LINKS = "links"
     COMPATIBILITY = "compatibility"
     DOOR_EXPANSION = "door_expansion"
+    BUILD = "build"
+    """A published build, chosen by searching the catalogue. The value is its ID."""
 
 
 class ValueKind(StrEnum):
