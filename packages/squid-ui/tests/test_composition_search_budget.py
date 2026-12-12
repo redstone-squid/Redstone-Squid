@@ -9,10 +9,11 @@ from squid_ui.authoring.semantic import Paragraph
 from squid_ui.errors import DrawInvariantError
 from squid_ui.ext.discord import scene as discord_scene
 from squid_ui.ext.discord.planning.composition.v2 import V2CompositionRules
-from squid_ui.planning.allocation_policy import SearchCompletion
+from squid_ui.planning.allocation_policy import SearchCompletion, SearchDiagnostics
 from squid_ui.planning.composition import (
     BuiltComposition,
     CandidateComposition,
+    CapacityExceeded,
     DiscoveryCompletion,
     Evaluation,
     OccurrenceId,
@@ -29,7 +30,7 @@ from squid_ui.planning.errors import (
 from squid_ui.planning.realizations import Realization
 from squid_ui.planning.search.coordinator import search_composition
 from squid_ui.planning.semantic_index import semantic_graph
-from squid_ui.target_types import RenderTarget
+from squid_ui.target_types import Axis, RenderTarget
 
 
 def occurrence(node: sl.Renderable[RenderTarget, object]) -> SemanticOccurrence[RenderTarget]:
@@ -140,6 +141,17 @@ def test_exhaustion_at_each_stage_never_returns_an_uncertified_output(stage: str
         assert not result.diagnostics.optimal
         assert result.allocation.select().evaluation.text == ("original",)
         assert result.diagnostics.certified_combinations == 1
+
+
+def test_exhaustion_reports_the_rejected_candidate_limit() -> None:
+    violation = CapacityExceeded(OccurrenceId(("root",)), Axis.DISPLAY_TEXT, 5024, 4000)
+    error = CompositionSearchExhaustedError(
+        SearchDiagnostics(
+            SearchCompletion.EXHAUSTED, optimal=False, work_used=49999, work_limit=50000, violations=(violation,)
+        )
+    )
+    assert "candidate exceeded display_text, used 5024 of 4000" in str(error)
+    assert error.context["candidate_overflow"] == {"limit": "display_text", "used": 5024, "capacity": 4000}
 
 
 def test_construction_mismatch_propagates_even_with_a_valid_incumbent() -> None:

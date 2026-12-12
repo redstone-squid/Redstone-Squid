@@ -2,7 +2,7 @@
 
 from squid_ui.errors import LayoutError, LayoutSearchExhaustedError, UnsolvableLayoutError
 from squid_ui.planning.allocation_policy import SearchDiagnostics
-from squid_ui.planning.composition import CandidateViolation, LocalCapacityExceeded
+from squid_ui.planning.composition import CandidateViolation, CapacityExceeded, LocalCapacityExceeded
 
 
 class CompositionRejectedError(LayoutError):
@@ -48,7 +48,18 @@ class CompositionUnsupportedError(LayoutError):
 class CompositionSearchExhaustedError(LayoutSearchExhaustedError):
     def __init__(self, diagnostics: SearchDiagnostics) -> None:
         self.diagnostics = diagnostics
-        super().__init__("composition search exhausted its allowance before certifying a complete page family")
+        message = "composition search exhausted its allowance before certifying a complete page family"
+        # A rejected candidate is evidence about the search, not a proof of infeasibility.
+        overflow = next(
+            (v for v in diagnostics.violations if isinstance(v, CapacityExceeded | LocalCapacityExceeded)), None
+        )
+        if overflow is None:
+            super().__init__(message)
+        else:
+            limit = overflow.axis if isinstance(overflow, CapacityExceeded) else overflow.limit
+            message += f" (candidate exceeded {limit}, used {overflow.used} of {overflow.capacity})"
+            super().__init__(message)
+            self.context["candidate_overflow"] = {"limit": limit, "used": overflow.used, "capacity": overflow.capacity}
         self.context.update(
             work_used=diagnostics.work_used,
             work_limit=diagnostics.work_limit,
