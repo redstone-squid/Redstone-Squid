@@ -51,6 +51,7 @@ This codebase is yours: what it's for and how it's built are your call, and you'
 
 ## Validation
 
+- Catalogue changes can break CI budgets. In `web/`, run `bun run build && bun run check:bundle && bun run test:lighthouse`.
 - Run focused tests after the final edit, don't test during development.
 - Format and lint changed files or affected packages. Let installed commit hooks handle checks they cover.
 - Run `uv run --locked pyrefly check --config pyproject.toml` once for the whole project.
