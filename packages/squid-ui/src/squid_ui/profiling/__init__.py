@@ -36,10 +36,10 @@ from squid_ui.profiling.model import (
     TraceStatus,
     snapshot_json,
 )
-from squid_ui.profiling.profiler import (
+from squid_ui.profiling.profiler import MemoryProfiler
+from squid_ui.profiling.recorders import (
     NOOP_OPERATION,
     DetachedSpanRecorder,
-    MemoryProfiler,
     NoOpProfiler,
     OperationRecorder,
     Profiler,

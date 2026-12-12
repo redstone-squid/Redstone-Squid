@@ -1,12 +1,5 @@
-"""Record UI operation timings, retaining selected traces and aggregate statistics.
+"""Collect active operations and expose consistent in-memory profiling snapshots."""
 
-An operation scope creates a trace. Nested span scopes record steps within it and use
-the current task's context to identify their parent. When the operation ends, the trace
-is frozen for inspection and contributes to timing summaries even if sampling omits
-its individual record. MemoryProfiler owns retention; the scopes only record work.
-"""
-
-import asyncio
 import math
 import secrets
 import threading
@@ -14,12 +7,11 @@ import time
 from collections import Counter, defaultdict, deque
 from collections.abc import Callable, Collection, Mapping, Sequence
 from contextlib import AbstractContextManager
-from contextvars import ContextVar, Token
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from functools import partial
 from itertools import pairwise
-from typing import Protocol, Self, override
+from typing import Self
 
 from squid_ui.profiling.model import (
     ActiveSpanSnapshot,
@@ -45,11 +37,11 @@ from squid_ui.profiling.model import (
     TraceResult,
     TraceStatus,
 )
+from squid_ui.profiling.recorders import SCHEMA_VERSION, OperationRecorder
+from squid_ui.profiling.scopes import MAX_DETAIL_LENGTH, MutableSpan, MutableTrace, OperationScope, current_span
 
-_SCHEMA_VERSION = 1
 _DEFAULT_BOUNDS = (0.001, 0.0025, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0)
 _MAX_NAME_LENGTH = 120
-_MAX_DETAIL_LENGTH = 240
 _MAX_ATTRIBUTE_KEY_LENGTH = 64
 _MAX_ATTRIBUTE_STRING_LENGTH = 256
 _MAX_ATTRIBUTES = 16
@@ -60,120 +52,6 @@ type Clock = Callable[[], float]
 type WallClock = Callable[[], datetime]
 type IdSource = Callable[[int], bytes]
 type SampleSource = Callable[[], float]
-
-
-class SpanRecorder(Protocol):
-    """Controls the status of the current span."""
-
-    def set_status(self, status: TraceStatus) -> None: ...
-
-    def set_attribute(self, key: str, value: AttributeValue) -> None: ...
-
-
-class DetachedSpanRecorder(SpanRecorder, Protocol):
-    """A manually finished span for work that overlaps its lexical caller."""
-
-    def finish(self, status: TraceStatus = TraceStatus.COMPLETED) -> None: ...
-
-
-class OperationRecorder(Protocol):
-    """Record nested timing, results, and counters for one operation scope.
-
-    Span context managers follow the current context's parent. Detached spans must be
-    finished explicitly; any still open when the operation ends become ABANDONED.
-    record_span adds an already-measured duration in seconds without changing context.
-    """
-
-    def span(
-        self,
-        name: str,
-        *,
-        attributes: Mapping[str, AttributeValue] | None = None,
-        links: Sequence[TraceLink] = (),
-    ) -> AbstractContextManager[SpanRecorder]: ...
-
-    def set_result(self, result: TraceResult) -> None: ...
-
-    def mark_deadline_missed(self) -> None: ...
-
-    def increment(self, name: str, amount: int = 1) -> None: ...
-
-    def start_span(
-        self,
-        name: str,
-        *,
-        attributes: Mapping[str, AttributeValue] | None = None,
-        links: Sequence[TraceLink] = (),
-    ) -> DetachedSpanRecorder: ...
-
-    def record_span(
-        self,
-        name: str,
-        duration: float,
-        *,
-        status: TraceStatus = TraceStatus.COMPLETED,
-        attributes: Mapping[str, AttributeValue] | None = None,
-        links: Sequence[TraceLink] = (),
-    ) -> None: ...
-
-
-class Profiler(Protocol):
-    """Runtime tracing seam accepted by framework owners."""
-
-    def operation(
-        self,
-        operation: OperationKind,
-        *,
-        name: str = "",
-        attributes: Mapping[str, AttributeValue] | None = None,
-        links: Sequence[TraceLink] = (),
-        started: float | None = None,
-    ) -> AbstractContextManager[OperationRecorder]: ...
-
-    def capture_link(self) -> TraceLink | None: ...
-
-    def snapshot(self) -> RuntimeSnapshot: ...
-
-    def clear(self) -> None: ...
-
-
-@dataclass(slots=True)
-class _MutableSpan:
-    span_id: SpanId
-    parent_span_id: SpanId | None
-    name: str
-    started: float
-    attributes: tuple[SpanAttribute, ...]
-    links: tuple[TraceLink, ...]
-    omitted_links: int
-    ended: float | None = None
-    status: TraceStatus | None = None
-
-
-@dataclass(slots=True)
-class _MutableTrace:
-    trace_id: TraceId
-    root_span_id: SpanId
-    operation: OperationKind
-    name: str
-    started: float
-    links: tuple[TraceLink, ...]
-    omitted_links: int
-    spans: dict[SpanId, _MutableSpan] = field(default_factory=dict)
-    result: TraceResult | None = None
-    deadline_missed: bool = False
-    closed: bool = False
-    counters: dict[str, int] = field(default_factory=dict)
-
-
-@dataclass(frozen=True, slots=True)
-class _Current:
-    profiler: MemoryProfiler
-    trace: _MutableTrace
-    span_id: SpanId
-
-
-_current: ContextVar[_Current | None] = ContextVar("squid_ui_profile_span", default=None)
 
 
 @dataclass(slots=True)
@@ -242,400 +120,6 @@ class _Aggregates:
 class _WindowSlice:
     index: int
     totals: _Aggregates
-
-
-class _NoOpSpan(AbstractContextManager[SpanRecorder]):
-    @override
-    def __enter__(self) -> SpanRecorder:
-        return self
-
-    @override
-    def __exit__(
-        self,
-        exc_type: type[BaseException] | None,
-        exc: BaseException | None,
-        traceback: object,
-    ) -> None:
-        return None
-
-    def set_status(self, status: TraceStatus) -> None:
-        pass
-
-    def set_attribute(self, key: str, value: AttributeValue) -> None:
-        pass
-
-
-class _NoOpOperation(AbstractContextManager[OperationRecorder], OperationRecorder):
-    """An inert operation recorder with the same context-manager result type as real operations."""
-
-    @override
-    def __enter__(self) -> OperationRecorder:
-        return self
-
-    @override
-    def __exit__(
-        self,
-        exc_type: type[BaseException] | None,
-        exc: BaseException | None,
-        traceback: object,
-    ) -> None:
-        return None
-
-    @override
-    def span(
-        self,
-        name: str,
-        *,
-        attributes: Mapping[str, AttributeValue] | None = None,
-        links: Sequence[TraceLink] = (),
-    ) -> AbstractContextManager[SpanRecorder]:
-        return _NOOP_SPAN
-
-    @override
-    def set_result(self, result: TraceResult) -> None:
-        pass
-
-    @override
-    def mark_deadline_missed(self) -> None:
-        pass
-
-    @override
-    def increment(self, name: str, amount: int = 1) -> None:
-        pass
-
-    @override
-    def start_span(
-        self,
-        name: str,
-        *,
-        attributes: Mapping[str, AttributeValue] | None = None,
-        links: Sequence[TraceLink] = (),
-    ) -> DetachedSpanRecorder:
-        return _NOOP_DETACHED
-
-    @override
-    def record_span(
-        self,
-        name: str,
-        duration: float,
-        *,
-        status: TraceStatus = TraceStatus.COMPLETED,
-        attributes: Mapping[str, AttributeValue] | None = None,
-        links: Sequence[TraceLink] = (),
-    ) -> None:
-        pass
-
-
-class _NoOpDetachedSpan(_NoOpSpan, DetachedSpanRecorder):
-    """A detached no-op span whose inert lifetime ends when ``finish`` is called."""
-
-    @override
-    def finish(self, status: TraceStatus = TraceStatus.COMPLETED) -> None:
-        pass
-
-
-_NOOP_SPAN = _NoOpSpan()
-_NOOP_DETACHED = _NoOpDetachedSpan()
-_NOOP = _NoOpOperation()
-NOOP_OPERATION: OperationRecorder = _NOOP
-"""An inert recorder for code that runs outside any profiled operation."""
-
-
-class NoOpProfiler:
-    """Return inert recorders and a fixed empty snapshot without retaining instrumentation."""
-
-    def operation(
-        self,
-        operation: OperationKind,
-        *,
-        name: str = "",
-        attributes: Mapping[str, AttributeValue] | None = None,
-        links: Sequence[TraceLink] = (),
-        started: float | None = None,
-    ) -> AbstractContextManager[OperationRecorder]:
-        return _NOOP
-
-    def capture_link(self) -> TraceLink | None:
-        return None
-
-    def snapshot(self) -> RuntimeSnapshot:
-        epoch = datetime.fromtimestamp(0, UTC)
-        return RuntimeSnapshot(
-            _SCHEMA_VERSION,
-            "disabled",
-            epoch,
-            epoch,
-            0.0,
-            0.0,
-            (),
-            (),
-            (),
-            (),
-            (),
-            (),
-            (),
-            (),
-            ProfilerHealth(0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
-        )
-
-    def clear(self) -> None:
-        """Discarding disabled diagnostics is already a no-op."""
-
-
-class _SpanScope(AbstractContextManager[SpanRecorder], SpanRecorder):
-    def __init__(
-        self,
-        profiler: MemoryProfiler,
-        trace: _MutableTrace,
-        parent_span_id: SpanId,
-        name: str,
-        attributes: Mapping[str, AttributeValue] | None,
-        links: Sequence[TraceLink],
-    ) -> None:
-        self._profiler = profiler
-        self._trace = trace
-        self._parent_span_id = parent_span_id
-        self._name = name
-        self._attributes = attributes
-        self._links = links
-        self._span: _MutableSpan | None = None
-        self._token: Token[_Current | None] | None = None
-        self._fallback = False
-
-    @override
-    def __enter__(self) -> SpanRecorder:
-        try:
-            self._span = self._profiler._start_span(
-                self._trace,
-                self._parent_span_id,
-                self._name,
-                self._attributes,
-                self._links,
-            )
-            self._token = _current.set(_Current(self._profiler, self._trace, self._span.span_id))
-        except BaseException:
-            self._fallback = True
-            self._profiler._note_internal_failure()
-        return self
-
-    @override
-    def __exit__(
-        self,
-        exc_type: type[BaseException] | None,
-        exc: BaseException | None,
-        traceback: object,
-    ) -> None:
-        if self._fallback or self._span is None:
-            return
-        self._reset_context()
-        status = _status_for_exception(exc) if exc is not None else self._span.status or TraceStatus.COMPLETED
-        self._profiler._finish_span(self._trace, self._span, status)
-        return
-
-    @override
-    def set_status(self, status: TraceStatus) -> None:
-        if self._span is not None:
-            self._span.status = status
-
-    @override
-    def set_attribute(self, key: str, value: AttributeValue) -> None:
-        if self._span is not None:
-            self._profiler._set_span_attribute(self._trace, self._span, key, value)
-
-    def _reset_context(self) -> None:
-        if self._token is None:
-            return
-        try:
-            _current.reset(self._token)
-        except BaseException:
-            self._profiler._note_internal_failure()
-
-
-class _OperationScope(AbstractContextManager[OperationRecorder], OperationRecorder):
-    def __init__(
-        self,
-        profiler: MemoryProfiler,
-        operation: OperationKind,
-        name: str,
-        attributes: Mapping[str, AttributeValue] | None,
-        links: Sequence[TraceLink],
-        started: float | None,
-    ) -> None:
-        self._profiler = profiler
-        self._operation = operation
-        self._name = name
-        self._attributes = attributes
-        self._links = links
-        self._started = started
-        self._trace: _MutableTrace | None = None
-        self._token: Token[_Current | None] | None = None
-        self._fallback = False
-
-    @override
-    def __enter__(self) -> OperationRecorder:
-        try:
-            self._trace = self._profiler._start_trace(
-                self._operation,
-                self._name,
-                self._attributes,
-                self._links,
-                self._started,
-            )
-            self._token = _current.set(_Current(self._profiler, self._trace, self._trace.root_span_id))
-        except BaseException:
-            self._fallback = True
-            self._profiler._note_internal_failure()
-        return self
-
-    @override
-    def __exit__(
-        self,
-        exc_type: type[BaseException] | None,
-        exc: BaseException | None,
-        traceback: object,
-    ) -> None:
-        if self._fallback or self._trace is None:
-            return
-
-        self._reset_context()
-
-        if exc is not None:
-            status = _status_for_exception(exc)
-            detail = (
-                None
-                if status is not TraceStatus.FAILED
-                else f"{type(exc).__module__}.{type(exc).__qualname__}"[:_MAX_DETAIL_LENGTH]
-            )
-            dispatch = None if self._trace.result is None else self._trace.result.dispatch
-            presentation = None if self._trace.result is None else self._trace.result.presentation
-            result = TraceResult(status, detail, dispatch, presentation)
-        else:
-            result = self._trace.result or TraceResult(TraceStatus.COMPLETED)
-        self._profiler._finish_trace(self._trace, result)
-        return
-
-    @override
-    def span(
-        self,
-        name: str,
-        *,
-        attributes: Mapping[str, AttributeValue] | None = None,
-        links: Sequence[TraceLink] = (),
-    ) -> AbstractContextManager[SpanRecorder]:
-        if self._trace is None or self._fallback or self._trace.closed:
-            return _NOOP_SPAN
-        current = _current.get()
-        parent = (
-            current.span_id
-            if current is not None and current.profiler is self._profiler and current.trace is self._trace
-            else self._trace.root_span_id
-        )
-        return _SpanScope(self._profiler, self._trace, parent, name, attributes, links)
-
-    @override
-    def set_result(self, result: TraceResult) -> None:
-        if self._trace is not None and not self._trace.closed:
-            self._trace.result = result
-
-    @override
-    def mark_deadline_missed(self) -> None:
-        if self._trace is not None and not self._trace.closed:
-            self._trace.deadline_missed = True
-
-    @override
-    def increment(self, name: str, amount: int = 1) -> None:
-        if self._trace is not None and not self._fallback and not self._trace.closed:
-            self._profiler._increment_counter(self._trace, name, amount)
-
-    @override
-    def start_span(
-        self,
-        name: str,
-        *,
-        attributes: Mapping[str, AttributeValue] | None = None,
-        links: Sequence[TraceLink] = (),
-    ) -> DetachedSpanRecorder:
-        if self._trace is None or self._fallback or self._trace.closed:
-            return _NOOP_DETACHED
-        current = _current.get()
-        parent = (
-            current.span_id
-            if current is not None and current.profiler is self._profiler and current.trace is self._trace
-            else self._trace.root_span_id
-        )
-        try:
-            span = self._profiler._start_span(self._trace, parent, name, attributes, links)
-        except BaseException:
-            self._profiler._note_internal_failure()
-            return _NOOP_DETACHED
-        return _DetachedSpan(self._profiler, self._trace, span)
-
-    @override
-    def record_span(
-        self,
-        name: str,
-        duration: float,
-        *,
-        status: TraceStatus = TraceStatus.COMPLETED,
-        attributes: Mapping[str, AttributeValue] | None = None,
-        links: Sequence[TraceLink] = (),
-    ) -> None:
-        if self._trace is None or self._fallback or self._trace.closed:
-            return
-        current = _current.get()
-        parent = (
-            current.span_id
-            if current is not None and current.profiler is self._profiler and current.trace is self._trace
-            else self._trace.root_span_id
-        )
-        self._profiler._record_span(self._trace, parent, name, duration, status, attributes, links)
-
-    def _reset_context(self) -> None:
-        if self._token is None:
-            return
-        try:
-            _current.reset(self._token)
-        except BaseException:
-            self._profiler._note_internal_failure()
-
-
-class _DetachedSpan(DetachedSpanRecorder):
-    """A manually recorded span whose lifetime ends when ``finish`` records it."""
-
-    def __init__(self, profiler: MemoryProfiler, trace: _MutableTrace, span: _MutableSpan) -> None:
-        self._profiler = profiler
-        self._trace = trace
-        self._span = span
-        self._finished = False
-
-    @override
-    def set_status(self, status: TraceStatus) -> None:
-        if not self._finished and not self._trace.closed:
-            self._span.status = status
-
-    @override
-    def set_attribute(self, key: str, value: AttributeValue) -> None:
-        if not self._finished:
-            self._profiler._set_span_attribute(self._trace, self._span, key, value)
-
-    @override
-    def finish(self, status: TraceStatus = TraceStatus.COMPLETED) -> None:
-        if self._finished or self._trace.closed:
-            return
-        self._finished = True
-        self._profiler._finish_span(self._trace, self._span, self._span.status or status)
-
-
-def _status_for_exception(error: BaseException | None) -> TraceStatus:
-    if error is None:
-        return TraceStatus.COMPLETED
-    if isinstance(error, asyncio.CancelledError):
-        return TraceStatus.CANCELLED
-    if isinstance(error, BaseExceptionGroup) and any(
-        _status_for_exception(nested) is TraceStatus.CANCELLED for nested in error.exceptions
-    ):
-        return TraceStatus.CANCELLED
-    return TraceStatus.FAILED
 
 
 class MemoryProfiler:
@@ -737,7 +221,7 @@ class MemoryProfiler:
         self._max_links = max_links
         self._bounds = bounds
         self._lock = threading.RLock()
-        self._active: dict[TraceId, _MutableTrace] = {}
+        self._active: dict[TraceId, MutableTrace] = {}
         self._recent: deque[RuntimeTrace] = deque(maxlen=recent)
         self._slow: deque[RuntimeTrace] = deque(maxlen=slow)
         self._failed: deque[RuntimeTrace] = deque(maxlen=failed)
@@ -771,11 +255,11 @@ class MemoryProfiler:
         to the current time. Exiting records failure or cancellation from an escaping
         exception; otherwise it uses the explicit result or COMPLETED.
         """
-        return _OperationScope(self, operation, name, attributes, links, started)
+        return OperationScope(self, operation, name, attributes, links, started)
 
     def capture_link(self) -> TraceLink | None:
         """Return the active span in this context for this profiler, or None outside a live trace."""
-        current = _current.get()
+        current = current_span.get()
         if current is None or current.profiler is not self or current.trace.closed:
             return None
         return TraceLink(current.trace.trace_id, current.span_id)
@@ -822,7 +306,7 @@ class MemoryProfiler:
                 self._internal_failures,
             )
             return RuntimeSnapshot(
-                _SCHEMA_VERSION,
+                SCHEMA_VERSION,
                 self._process_id,
                 self._started_at,
                 captured_at,
@@ -887,7 +371,7 @@ class MemoryProfiler:
         attributes: Mapping[str, AttributeValue] | None,
         links: Sequence[TraceLink],
         requested_start: float | None,
-    ) -> _MutableTrace:
+    ) -> MutableTrace:
         now = self._clock()
         started = now if requested_start is None else min(now, requested_start)
         if not math.isfinite(started):
@@ -899,7 +383,7 @@ class MemoryProfiler:
         root_id = self._new_id(8, SpanId)
         stable_name = self._bounded_text(name or operation.value, _MAX_NAME_LENGTH)
         trace_links, trace_omitted_links = self._bounded_links(links)
-        trace = _MutableTrace(
+        trace = MutableTrace(
             trace_id,
             root_id,
             operation,
@@ -909,7 +393,7 @@ class MemoryProfiler:
             trace_omitted_links,
         )
         root_attributes = self._bounded_attributes(attributes)
-        trace.spans[root_id] = _MutableSpan(
+        trace.spans[root_id] = MutableSpan(
             root_id,
             None,
             stable_name,
@@ -924,12 +408,12 @@ class MemoryProfiler:
 
     def _start_span(
         self,
-        trace: _MutableTrace,
+        trace: MutableTrace,
         parent_span_id: SpanId,
         name: str,
         attributes: Mapping[str, AttributeValue] | None,
         links: Sequence[TraceLink],
-    ) -> _MutableSpan:
+    ) -> MutableSpan:
         with self._lock:
             if trace.closed:
                 message = "cannot add a span to a completed trace"
@@ -937,7 +421,7 @@ class MemoryProfiler:
             used_ids = set(trace.spans)
         span_id = self._new_id(8, SpanId, used_ids)
         span_links, omitted = self._bounded_links(links)
-        span = _MutableSpan(
+        span = MutableSpan(
             span_id,
             parent_span_id,
             self._bounded_text(name, _MAX_NAME_LENGTH),
@@ -950,7 +434,7 @@ class MemoryProfiler:
             trace.spans[span_id] = span
         return span
 
-    def _finish_span(self, trace: _MutableTrace, span: _MutableSpan, status: TraceStatus) -> None:
+    def _finish_span(self, trace: MutableTrace, span: MutableSpan, status: TraceStatus) -> None:
         try:
             ended = self._clock()
             with self._lock:
@@ -963,7 +447,7 @@ class MemoryProfiler:
 
     def _record_span(
         self,
-        trace: _MutableTrace,
+        trace: MutableTrace,
         parent_span_id: SpanId,
         name: str,
         duration: float,
@@ -984,7 +468,7 @@ class MemoryProfiler:
         except BaseException:
             self._note_internal_failure()
 
-    def _increment_counter(self, trace: _MutableTrace, name: str, amount: int) -> None:
+    def _increment_counter(self, trace: MutableTrace, name: str, amount: int) -> None:
         if not isinstance(name, str) or not name or len(name) > _MAX_NAME_LENGTH:
             self._note_internal_failure()
             return
@@ -1000,7 +484,7 @@ class MemoryProfiler:
         except BaseException:
             self._note_internal_failure()
 
-    def _finish_trace(self, trace: _MutableTrace, result: TraceResult) -> None:
+    def _finish_trace(self, trace: MutableTrace, result: TraceResult) -> None:
         try:
             ended = self._clock()
             with self._lock:
@@ -1010,7 +494,7 @@ class MemoryProfiler:
                 trace.closed = True
                 trace.result = TraceResult(
                     result.status,
-                    None if result.detail is None else self._bounded_text(result.detail, _MAX_DETAIL_LENGTH),
+                    None if result.detail is None else self._bounded_text(result.detail, MAX_DETAIL_LENGTH),
                     result.dispatch,
                     result.presentation,
                 )
@@ -1029,7 +513,7 @@ class MemoryProfiler:
                 self._active.pop(trace.trace_id, None)
             self._note_internal_failure()
 
-    def _freeze(self, trace: _MutableTrace, ended: float) -> RuntimeTrace:
+    def _freeze(self, trace: MutableTrace, ended: float) -> RuntimeTrace:
         spans = tuple(
             RuntimeSpan(
                 span.span_id,
@@ -1162,7 +646,7 @@ class MemoryProfiler:
         while self._window and self._window[0].index < earliest:
             self._window.popleft()
 
-    def _active_snapshot(self, trace: _MutableTrace, now: float) -> ActiveTraceSnapshot:
+    def _active_snapshot(self, trace: MutableTrace, now: float) -> ActiveTraceSnapshot:
         current = tuple(
             ActiveSpanSnapshot(
                 span.span_id,
@@ -1217,8 +701,8 @@ class MemoryProfiler:
 
     def _set_span_attribute(
         self,
-        trace: _MutableTrace,
-        span: _MutableSpan,
+        trace: MutableTrace,
+        span: MutableSpan,
         key: str,
         value: AttributeValue,
     ) -> None:
