@@ -140,6 +140,7 @@ class SlackCompositionRules[RenderTargetT, BodyT: scene.SlackBody]:
                 text_limit=components.section_text,
                 heading_limit=components.header_text,
                 row_controls=components.actions_elements,
+                select_options_per_page=components.select_options or None,
             ),
         )
         discovery = OfferDiscovery.of(discovered)

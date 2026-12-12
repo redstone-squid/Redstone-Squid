@@ -88,6 +88,29 @@ def test_cards_are_planned_to_the_sdk_card_text_limits() -> None:
     )
 
 
+def test_slack_picker_pages_at_the_native_option_limit() -> None:
+    limit = MESSAGE.limits.components.select_options
+    keys = [str(i) for i in range(limit + 1)]
+    picker = sl.choices(*(sl.choice(key, key=key) for key in keys), key="pick", on_change=_ignore)
+    result = sl.planning.plan(picker, target=MESSAGE)
+
+    assert result.scene.pagers[0].pages == 2
+    region = sl.planning.OccurrenceId(("root", "pick"))
+    seen = []
+    for index in range(2):
+        page = retained_allocation(result).select({region: index})
+        select = next(
+            element
+            for block in page.scene.body.blocks
+            if isinstance(block, slack_scene.SlackActions)
+            for element in block.elements
+            if isinstance(element, slack_scene.SlackSelect) and element.action and element.action.action == "pick"
+        )
+        assert len(select.options) <= limit
+        seen.extend(option.value for option in select.options)
+    assert seen == keys
+
+
 def test_message_and_home_use_native_slack_entity_selectors() -> None:
     user = sl.entity_picker(
         key="reviewer",
