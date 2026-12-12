@@ -5,6 +5,8 @@ members. A session-key limit controls how many sessions share a key; capacity an
 membership. Attachments here are child message roots, such as dialogs.
 """
 
+from dataclasses import replace
+from datetime import UTC, datetime
 from typing import Any, cast, override
 
 import anyio
@@ -24,11 +26,13 @@ from squid_ui.ext.discord.sessions import (
     Opened,
     OpenResult,
     ProtectCrossUserAttachments,
+    Refuse,
     Reject,
     Rejected,
     RejectionReason,
     Replace,
     Session,
+    SessionSnapshot,
     Unprotected,
 )
 from squid_ui.ext.discord.target_types import ComponentsV2Target
@@ -280,6 +284,18 @@ class TestReplacement:
 
         assert isinstance(first, Opened) and isinstance(result, Opened)
         assert first.session.root.finished
+
+
+async def test_admission_checks_current_participants_for_a_selected_id() -> None:
+    newcomer = SessionSnapshot("new", datetime.now(UTC), KEY, 7)
+    incumbent = replace(newcomer, id="existing", attachment_actors=frozenset({8}))
+
+    class CachedSelection:
+        async def select(self, request: AdmissionRequest, occupants: tuple[SessionSnapshot, ...]) -> Replace:
+            return Replace((replace(incumbent, attachment_actors=frozenset()),))
+
+    policy = AdmissionSpec(collision=CachedSelection())
+    assert await policy.decide(newcomer, (incumbent,)) == Refuse(RejectionReason.PROTECTED)
 
 
 class TestCardinality:

@@ -294,6 +294,29 @@ class AdmissionSpec:
             message = "session limit must be positive or None"
             raise ValueError(message)
 
+    async def decide(self, newcomer: SessionSnapshot, occupants: tuple[SessionSnapshot, ...]) -> CollisionDecision:
+        """Choose replacements from the key's occupants, supplied oldest first."""
+        if newcomer.key is None or self.limit is None or len(occupants) < self.limit:
+            return Replace(())
+        required = len(occupants) + 1 - self.limit
+        request = AdmissionRequest(newcomer.key, newcomer, newcomer.actor_id, required)
+        decision = await self.collision.select(request, occupants)
+        if isinstance(decision, Refuse):
+            return decision
+
+        # A policy selects identities. Check protection against current registry facts
+        # even if the policy returned an older snapshot for the same identity.
+        by_id = {occupant.id: occupant for occupant in occupants}
+        ids = tuple(victim.id for victim in decision.victims)
+        if len(ids) != required or len(set(ids)) != required or any(key not in by_id for key in ids):
+            message = "collision policy must select the exact required occupants"
+            raise ValueError(message)
+        victims = tuple(by_id[key] for key in ids)
+        for victim in victims:
+            if not await self.replacement.permits(request, victim):
+                return Refuse(RejectionReason.PROTECTED)
+        return Replace(victims)
+
 
 DEFAULT_ADMISSION = AdmissionSpec()
 
@@ -651,12 +674,6 @@ class Session:
                 self._attachments.pop(root, None)
 
 
-def _resolve_victims(selected: tuple[SessionSnapshot, ...], occupants: tuple[Session, ...]) -> tuple[Session, ...]:
-    """Resolve snapshot victims back to live sessions by their stable identity."""
-    by_id = {occupant.id: occupant for occupant in occupants}
-    return tuple(by_id[victim.id] for victim in selected if victim.id in by_id)
-
-
 class SessionManager:
     """The live logical sessions owned by this process."""
 
@@ -883,8 +900,8 @@ class SessionManager:
     ) -> OpenResult:
         occupants = () if key is None else self._live_occupants(key)
         local_summaries = tuple(session.snapshot for session in occupants)
-        local_ids = {snapshot.id for snapshot in local_summaries}
-        snapshots = (*local_summaries, *(snapshot for snapshot in remote_occupants if snapshot.id not in local_ids))
+        local_by_id = {session.id: session for session in occupants}
+        snapshots = (*local_summaries, *(snapshot for snapshot in remote_occupants if snapshot.id not in local_by_id))
         snapshots = tuple(sorted(snapshots, key=lambda occupant: (occupant.opened_at, occupant.id)))
         newcomer = session_type(
             self,
@@ -898,27 +915,11 @@ class SessionManager:
             quota=quota,
             domain=domain,
         )
-        victims: tuple[Session, ...] = ()
-        selected: tuple[SessionSnapshot, ...] = ()
-        if key is not None and admission.limit is not None and len(snapshots) >= admission.limit:
-            required = len(snapshots) + 1 - admission.limit
-            request = AdmissionRequest(key, newcomer.snapshot, actor_id, required)
-            decision = await admission.collision.select(request, snapshots)
-            if isinstance(decision, Refuse):
-                return Rejected(snapshots, decision.reason, decision.notice)
-            selected = decision.victims
-            victims = _resolve_victims(selected, occupants)
-            snapshot_ids = {occupant.id for occupant in snapshots}
-            if (
-                len(selected) != required
-                or len({victim.id for victim in selected}) != len(selected)
-                or any(victim.id not in snapshot_ids for victim in selected)
-            ):
-                message = "collision policy must select the exact required occupants"
-                raise ValueError(message)
-            for victim in selected:
-                if not await admission.replacement.permits(request, victim):
-                    return Rejected(snapshots, RejectionReason.PROTECTED)
+        decision = await admission.decide(newcomer.snapshot, snapshots)
+        if isinstance(decision, Refuse):
+            return Rejected(snapshots, decision.reason, decision.notice)
+        # Remote victims participate in durable registration but have no local root to retire.
+        victims = tuple(local_by_id[victim.id] for victim in decision.victims if victim.id in local_by_id)
 
         # Advisory: the authoritative check is under the member lock below, but refusing
         # here means a doomed open costs no Discord message. Counted against the membership
@@ -948,7 +949,7 @@ class SessionManager:
 
                 if before_registration is not None:
                     try:
-                        await before_registration(newcomer, result, selected)
+                        await before_registration(newcomer, result, decision.victims)
                     except BaseException:
                         with anyio.CancelScope(shield=True):
                             await newcomer.finish()
