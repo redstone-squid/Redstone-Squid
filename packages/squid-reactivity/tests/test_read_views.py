@@ -7,7 +7,7 @@ from contextvars import Context, copy_context
 import pytest
 
 from squid_reactivity import Reactive, ReactiveConflictError, computed, observe_reads, state, transaction, untracked
-from squid_reactivity.inspection import inspect_computed
+from squid_reactivity.diagnostics import inspect_model
 from squid_reactivity.transactions import relaxed_read, strong_read
 
 
@@ -237,19 +237,19 @@ def test_dependency_graph_and_inspection_follow_the_current_view() -> None:
     model = Branch()
     with observe_reads() as committed:
         assert model.selected == 0
-    before = inspect_computed(model)["selected"]
+    before = inspect_model(model).computed["selected"]
     assert len(committed.addresses()) == 2
     with transaction():
-        assert not inspect_computed(model)["selected"].evaluated
+        assert not inspect_model(model).computed["selected"].evaluated
         model.result = 1
         with observe_reads() as staged:
             assert model.selected == 42
         assert len(staged.addresses()) == 1
-        assert inspect_computed(model)["selected"].version != before.version
+        assert inspect_model(model).computed["selected"].version != before.version
         assert not committed.current()
         assert len(Context().run(committed.addresses)) == 2
         assert len(staged.addresses()) == 1
-        assert Context().run(inspect_computed, model)["selected"] == before
+        assert Context().run(inspect_model, model).computed["selected"] == before
     assert not committed.current()
     assert model.selected == 42
 

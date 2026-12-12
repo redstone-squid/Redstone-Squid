@@ -6,8 +6,7 @@ from typing import Literal, override
 import pytest
 
 from squid_reactivity import Reactive, ReactiveConflictError, current_transaction, state, transaction
-from squid_reactivity.diagnostics import TransactionResultSnapshot
-from squid_reactivity.inspection import inspect_cells
+from squid_reactivity.diagnostics import TransactionResultSnapshot, inspect_model
 from squid_reactivity.transactions import (
     ActorRef,
     ReversalPlan,
@@ -97,7 +96,7 @@ def test_blind_write_records_the_value_it_replaces_and_can_be_undone() -> None:
     patch = tx.result.patches.patches[0]
     assert patch.before.value == 2
     assert patch.before_version == 1
-    assert patch.after_version == inspect_cells(model)["value"].version == 2
+    assert patch.after_version == inspect_model(model).cells["value"].version == 2
 
     with transaction():
         apply_conditional_patches(tx.result.patches.inverse())

@@ -7,12 +7,11 @@ from contextvars import copy_context
 import pytest
 
 from squid_reactivity import Reactive, computed, effect, state
-from squid_reactivity.inspection import (
+from squid_reactivity.diagnostics import (
     Computation,
     Invalidation,
     ListenerDecision,
-    inspect_cells,
-    inspect_computed,
+    inspect_model,
     trace,
 )
 from squid_reactivity.resources import resource
@@ -46,8 +45,10 @@ def test_trace_links_changed_fields_to_computations_and_listeners() -> None:
     decisions = [event for event in recording.events if isinstance(event, ListenerDecision)]
     assert [event.run for event in decisions] == [False, True]
     assert all(event.identity == id(listener) for event in decisions)
-    fields = inspect_cells(counter)
-    nodes = inspect_computed(counter)
+    snapshot = inspect_model(counter)
+    assert snapshot.inputs("odd") == ("parity",)
+    assert snapshot.inputs("parity") == ("count",)
+    fields, nodes = snapshot.cells, snapshot.computed
     assert [(event.identity, event.source_id) for event in changes] == [
         (nodes["parity"].identity, fields["count"].identity),
         (nodes["parity"].identity, fields["count"].identity),

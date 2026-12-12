@@ -134,9 +134,14 @@ class _Cell[ValueT](_ReactiveSource):
         return self._address
 
     @property
+    def target_id(self) -> str:
+        """Stable slot identifier shared by validation, inspection and undo."""
+        return f"slot:{self.identity}"
+
+    @property
     def label(self) -> str:
         """Return the readable address, or an opaque slot ID for an unaddressed cell."""
-        return f"slot:{self.identity}" if self.address is None else str(self.address)
+        return self.target_id if self.address is None else str(self.address)
 
     def read(self) -> ValueT | _Missing:
         """Return the value this reader should see, staged write included, and record it."""

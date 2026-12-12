@@ -6,7 +6,7 @@ from typing import Any, override
 
 import pytest
 
-from squid_reactivity.inspection import CellReport, inspect_cells
+from squid_reactivity.diagnostics import CellReport, inspect_model
 from squid_ui import Component, state
 from squid_ui.ext.discord.primitives import Text
 from squid_ui.ext.discord.target_types import DiscordTarget
@@ -22,7 +22,7 @@ class Service:
 
 
 def cell_of(component: Component[Any, Any], name: str) -> CellReport:
-    return inspect_cells(component)[name]
+    return inspect_model(component).cells[name]
 
 
 class Panel(Component[DiscordTarget]):

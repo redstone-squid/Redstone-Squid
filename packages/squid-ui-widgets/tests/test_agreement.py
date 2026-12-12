@@ -6,7 +6,7 @@ import pytest
 
 import squid_ui as sl
 import squid_ui_widgets as sp
-from squid_reactivity.inspection import inspect_cells
+from squid_reactivity.diagnostics import inspect_model
 from squid_ui import testing as engine
 from squid_ui.authoring.semantic import Action
 
@@ -33,7 +33,7 @@ def test_it_renders_display_names_a_tally_and_keeps_only_ephemeral_state() -> No
     assert "Alice" in body and "Bob" in body
     assert "Approved: 0/2" in body
     assert set(engine.labels(nodes)) == {"Approve", "Withdraw"}
-    assert set(inspect_cells(agreement)) == {"approved", "resolved"}
+    assert set(inspect_model(agreement).cells) == {"approved", "resolved"}
 
 
 async def test_it_resolves_once_and_reports_participants_in_declared_order() -> None:

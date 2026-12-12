@@ -130,7 +130,7 @@ class Validation:
             datetime.now(UTC),
             tuple(
                 PreconditionSnapshot(
-                    f"slot:{cell.identity}",
+                    cell.target_id,
                     version,
                     cell.version,
                     "explicit" if cell in explicit else "strong_read" if cell in strong else "read_write",

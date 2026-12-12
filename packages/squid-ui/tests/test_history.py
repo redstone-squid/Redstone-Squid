@@ -8,7 +8,7 @@ from typing import override
 import pytest
 
 from squid_reactivity import ReactiveWriteError, transaction
-from squid_reactivity.inspection import inspect_cells
+from squid_reactivity.diagnostics import inspect_model
 from squid_reactivity.transactions import ReversalPlan, TransactionContribution, enlist, readonly_transaction
 from squid_ui import Component, PressEvent, Reactive, history_actions, state
 from squid_ui.authoring.semantic import Action
@@ -409,7 +409,7 @@ async def test_absent_slot_undo_and_redo_use_fresh_versions() -> None:
         subject.value = 7
 
     assert (await subject.history.undo()).applied
-    assert not inspect_cells(subject)["value"].assigned, "back to holding no value of its own"
+    assert not inspect_model(subject).cells["value"].assigned, "back to holding no value of its own"
     assert subject.value == 0, "so the declared default is what reads"
     assert (await subject.history.redo()).applied
     assert subject.value == 7

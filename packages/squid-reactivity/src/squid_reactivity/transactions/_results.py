@@ -166,7 +166,7 @@ class CellTarget:
         object.__setattr__(self, "_owner", weakref.ref(owner))
         object.__setattr__(self, "_cell", weakref.ref(cell))
         object.__setattr__(self, "name", name)
-        object.__setattr__(self, "identity", f"slot:{cell.identity}")
+        object.__setattr__(self, "identity", cell.target_id)
 
     def resolve(self, expected_version: int) -> tuple[ReactiveStateOwner, _Cell[Any]]:
         """Return the live slot or report an expired conditional inverse."""

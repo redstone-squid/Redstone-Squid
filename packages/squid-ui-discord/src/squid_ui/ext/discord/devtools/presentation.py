@@ -15,8 +15,8 @@ from squid_reactivity.diagnostics import (
     OperationEventSnapshot,
     ResourceEventSnapshot,
     TransactionResultSnapshot,
+    inspect_model,
 )
-from squid_reactivity.inspection import inspect_cells, inspect_computed
 from squid_reactivity.topics import CellAddress, TopicBusStats
 from squid_ui.ext.discord.access import AccessPolicy, Check, Everyone, Owner, Users
 from squid_ui.ext.discord.devtools.runtime import OperationalSnapshot, SessionInspection
@@ -274,7 +274,9 @@ def component_state(message_root: MessageRoot) -> dict[str, object]:
     for path, component in message_root.runtime.components.items():
         try:
             states[path] = {
-                name: getattr(component, name) for name, cell in inspect_cells(component).items() if not cell.opaque
+                name: getattr(component, name)
+                for name, cell in inspect_model(component).cells.items()
+                if not cell.opaque
             }
         except Exception as error:
             states[path] = f"<unreadable: {type(error).__name__}: {error}>"
@@ -297,33 +299,26 @@ def reactivity(message_root: MessageRoot) -> list[str]:
         and isinstance(address.owner, sl.Reactive)
         and id(address.owner) not in component_ids
     }
-    labels: dict[int, str] = {}
-    for path, component in components.items():
-        for name, cell in inspect_cells(component).items():
-            labels[cell.identity] = f"{path}.{name}"
-        for name, node in inspect_computed(component).items():
-            labels[node.identity] = f"{path}.{name}"
-    for namespace in namespaces.values():
-        for name, cell in inspect_cells(namespace).items():
-            labels[cell.identity] = f"{namespace!r}.{name}"
+    snapshots = [(path, inspect_model(component), False) for path, component in components.items()]
+    snapshots.extend((repr(model), inspect_model(model), True) for model in namespaces.values())
+    labels = {
+        identity: f"{path}.{name}" for path, snapshot, _ in snapshots for identity, name in snapshot.names.items()
+    }
 
     lines: list[str] = []
-    for path, component in components.items():
-        lines.append(path)
-        for name, cell in inspect_cells(component).items():
+    for path, snapshot, external in snapshots:
+        lines.append(f"{path} (model)" if external else path)
+        for name, cell in snapshot.cells.items():
             marks = " ".join(mark for mark, on in (("opaque", cell.opaque), ("default", not cell.assigned)) if on)
             lines.append(f"  {name} v{cell.version}{f'  [{marks}]' if marks else ''}")
-        for name, node in inspect_computed(component).items():
+        if external:
+            continue
+        for name, node in snapshot.computed.items():
             if not node.evaluated:
                 lines.append(f"  {name} (never evaluated)")
                 continue
             read = ", ".join(labels.get(source, "<external>") for source in node.sources) or "nothing"
             lines.append(f"  {name} v{node.version} <- {read}")
-    for namespace in namespaces.values():
-        lines.append(f"{namespace!r} (model)")
-        for name, cell in inspect_cells(namespace).items():
-            marks = " ".join(mark for mark, on in (("opaque", cell.opaque), ("default", not cell.assigned)) if on)
-            lines.append(f"  {name} v{cell.version}{f'  [{marks}]' if marks else ''}")
     return lines
 
 

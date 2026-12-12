@@ -35,13 +35,13 @@ from squid_reactivity._errors import (
     TransactionValidationError,
     UndeclaredStateError,
 )
-from squid_reactivity._runtime import _runtime
-from squid_reactivity.diagnostics import (
-    Validation,
+from squid_reactivity._events import (
     emit_causal_event,
     emit_continuation_failure,
     has_validation_observers,
 )
+from squid_reactivity._runtime import _runtime
+from squid_reactivity._snapshots import Validation
 from squid_reactivity.transactions._context import (
     ExceptionReport,
     TransactionContext,

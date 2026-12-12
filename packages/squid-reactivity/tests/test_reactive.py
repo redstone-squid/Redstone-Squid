@@ -6,7 +6,7 @@ import weakref
 import pytest
 
 from squid_reactivity import Reactive, addresses, computed, export_state, restore_state, state, transaction
-from squid_reactivity.inspection import inspect_cells
+from squid_reactivity.diagnostics import inspect_model
 from squid_reactivity.subscriptions import Subscriptions
 from squid_reactivity.topics import CellAddress
 
@@ -88,7 +88,7 @@ def test_inherited_fields_use_the_derived_persistence_policy() -> None:
         query: str = state("", persist=True)
 
     session = Session()
-    assert tuple(inspect_cells(session)) == ("theme", "page", "query")
+    assert tuple(inspect_model(session).cells) == ("theme", "page", "query")
     restore_state(session, {"theme": "dark", "query": "door"})
     assert export_state(session) == {"theme": "dark", "query": "door"}
     with pytest.raises(ValueError, match="page"):
