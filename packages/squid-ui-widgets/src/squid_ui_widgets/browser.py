@@ -1,6 +1,6 @@
 """Present a browsing session as an overview or focused detail."""
 
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable, Iterator, Sequence
 from functools import partial
 from typing import override
 
@@ -133,7 +133,11 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
         key = self.session.focus
         with untracked():
             item = self.session.focused_item
-        return self.detail(item) if key is not None and item is not None else None
+        if key is None or item is None:
+            return None
+        content = self.detail(item)
+        # A visit can be rendered many times, even before its first successful delivery.
+        return tuple(content) if isinstance(content, Iterator) else content
 
     async def _selected(self, revision: int, event: ChoiceEvent) -> None:
         if len(event.selected) == 1:
