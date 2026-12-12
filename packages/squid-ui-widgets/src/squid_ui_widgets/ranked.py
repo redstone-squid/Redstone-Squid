@@ -167,9 +167,13 @@ class RankedList[EntryT, RenderTargetT: RenderTarget = RenderTarget, ContextT = 
     ) -> RankedListState:
         """Store the page a pager asked for; the pager clamps it to the pages that exist."""
         del submitted
-        if action == "page" and values and values[0].isdigit():
+        if action != "page" or len(values) != 1 or not values[0].isdecimal():
+            return state
+        try:
             return RankedListState(int(values[0]))
-        return state
+        except ValueError:
+            # Python limits the length of decimal integer inputs.
+            return state
 
     def _hook(
         self,

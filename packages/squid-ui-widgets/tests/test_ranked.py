@@ -83,6 +83,8 @@ def test_a_page_turn_ignores_a_missing_or_malformed_page() -> None:
     assert ranking.transition(state, "page", values=("0",)) == sp.RankedListState(0)
     assert ranking.transition(state, "page") == state
     assert ranking.transition(state, "page", values=("-1",)) == state
+    assert ranking.transition(state, "page", values=("²",)) == state
+    assert ranking.transition(state, "page", values=("0", "1")) == state
 
 
 def test_a_label_and_value_may_be_read_off_an_arbitrary_entry() -> None:
