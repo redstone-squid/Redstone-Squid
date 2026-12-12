@@ -16,6 +16,15 @@ from squid.core.schematics.domain.models import (
 )
 
 
+class SchematicSharing(StrEnum):
+    """Who can download an attachment's original file."""
+
+    PUBLIC = "public"
+    WITHDRAWN = "withdrawn"
+    """Public once; now only reviewers can. Copies already downloaded keep their license."""
+    REVIEWERS = "reviewers"
+
+
 @dataclass(frozen=True, slots=True)
 class SchematicPublication:
     """Rights and withdrawal facts governing an attachment."""
@@ -52,6 +61,12 @@ class SchematicPublication:
             and self.withdrawn_at is None
         )
 
+    @property
+    def sharing(self) -> SchematicSharing:
+        if self.withdrawn_at is not None:
+            return SchematicSharing.WITHDRAWN
+        return SchematicSharing.PUBLIC if self.is_public_downloadable else SchematicSharing.REVIEWERS
+
 
 @dataclass(frozen=True, slots=True)
 class StoredSchematic:
@@ -69,6 +84,14 @@ class StoredSchematic:
     """Account that supplied the file, or None for legacy rows and deleted accounts."""
     attached_at: Instant | None = None
     """When the file was attached to the build, or None before the attachment is stored."""
+
+    def may_license(self, account_id: int | None) -> bool:
+        """Whether this account may publish the file under a license: it supplied the file or
+        granted its current license."""
+        return account_id is not None and account_id in {
+            self.uploaded_by_account_id,
+            self.publication.rights_attested_by_account_id,
+        }
 
 
 @dataclass(frozen=True, slots=True)

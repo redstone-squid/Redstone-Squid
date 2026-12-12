@@ -247,10 +247,7 @@ class SchematicService:
         if isinstance(actor, WorkerActor):
             return rows
         visible = [
-            row
-            for row in rows
-            if row.publication.is_public_downloadable
-            or (actor.linked_account_id is not None and row.uploaded_by_account_id == actor.linked_account_id)
+            row for row in rows if row.publication.is_public_downloadable or row.may_license(actor.linked_account_id)
         ]
         if (
             len(visible) == len(rows)
@@ -321,9 +318,7 @@ class SchematicService:
         if stored is None or stored.publication.is_public_downloadable:
             return stored
         actor = self._actor
-        if isinstance(actor, WorkerActor) or (
-            actor.linked_account_id is not None and stored.uploaded_by_account_id == actor.linked_account_id
-        ):
+        if isinstance(actor, WorkerActor) or stored.may_license(actor.linked_account_id):
             return stored
         access = await self._permissions.check(
             actor, BUILD_SCHEMATIC_VIEW_PRIVATE, BUILD_SCHEMATIC_DOWNLOAD_PRIVATE, mode="any"

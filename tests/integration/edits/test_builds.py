@@ -44,7 +44,7 @@ from squid.core.builds.models import Build, Door, Entrance, Extender, OtherBuild
 from squid.core.cache import TtlCache
 from squid.core.edits.application import EditExecutor
 from squid.core.edits.domain import EditCommand, EditResult, EditValues, LatestRevision, Revision, RevisionConflictError
-from squid.core.errors import AuthorizationError, NotFoundError
+from squid.core.errors import AuthorizationError, NotFoundError, ValidationError
 from squid.core.events import DomainEvent
 from squid.core.media.application.build_media import PublishedBuildMedia
 from squid.core.media.domain import MediaLimits
@@ -57,16 +57,17 @@ from squid.core.permissions.domain.catalogue import (
 )
 from squid.core.permissions.models import PermissionGrant
 from squid.core.schematics.application import IngestedSchematic
+from squid.core.schematics.application.attachments import SchematicPublication, SchematicSharing, StoredSchematic
 from squid.core.schematics.application.services import SchematicService
 from squid.core.schematics.application.storage import SchematicStorageService
-from squid.core.schematics.domain.models import SchematicFormat
+from squid.core.schematics.domain.models import SchematicFormat, SchematicLicense, SchematicVisibility
 from squid.core.schematics.errors import SchematicNotFoundError
 from squid.core.submissions.application.build_drafts import BuildDraftEditor
 from squid.core.submissions.application.decisions import SubmissionReviews
 from squid.core.submissions.application.drafts import SubmissionDraftService
 from squid.core.submissions.application.reviews import SubmissionChange
 from squid.core.submissions.domain import DraftChange, DraftChangeKey, FieldOperation, FieldOperationKind
-from squid.core.submissions.domain.build_edit import EditFileSelection
+from squid.core.submissions.domain.build_edit import EditFileSelection, SchematicSharingChange
 from squid.core.submissions.domain.finalization import (
     SchematicRightsPolicy,
     SubmissionSchematicLicense,
@@ -1245,3 +1246,58 @@ async def test_an_earlier_version_is_a_published_build_that_does_not_loop_back(
     saved = await service(actor=actor).get(build.id)
     assert saved is not None
     assert (saved.predecessor_id, saved.iteration_note) == (earlier.id, "Faster pistons")
+
+
+async def test_editors_withdraw_public_schematics_and_only_their_licensors_republish_them(
+    migrated_session_factory: async_sessionmaker[AsyncSession], tmp_path: Path
+) -> None:
+    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
+    _, _, owner, build = await setup(migrated_session_factory)
+    owner_id, stranger_id = owner.require_account_id(), owner.require_account_id() + 999
+    storage = SchematicStorageService(LocalArtifactStore(tmp_path), uow_factory=factory, actor=owner)
+    digest = await storage.put_file(b"schematic bytes", source_format=SchematicFormat.LITEMATIC)
+    now = Instant.now()
+    async with factory() as uow, uow.builds.editing(actor=owner_id, source="test"):
+        schematic_id = await uow.schematic_metadata.record_analysis(
+            build.id,
+            digest,
+            make_analysis(sha256=digest),
+            primary=False,
+            uploaded_by_account_id=owner_id,
+            publication=SchematicPublication(
+                SchematicVisibility.PUBLIC_DOWNLOAD, SchematicLicense.CC0_1_0, now, owner_id, now
+            ),
+        )
+        await uow.commit()
+
+    async def change(policy: SchematicRightsPolicy, account_id: int) -> StoredSchematic:
+        selection = EditFileSelection(sharing=(SchematicSharingChange(schematic_id, policy),))
+        async with factory() as uow, uow.builds.editing(actor=account_id, source="test"):
+            files = await uow.submission_drafts.file_edit(uuid4(), build.id, selection, author_account_id=account_id)
+            assert files is not None
+            stored = await uow.builds.get_for_update(build.id)
+            assert stored is not None
+            await uow.builds.apply_files(stored, files, account_id)
+            found = await uow.schematic_metadata.get_for_build(build.id, schematic_id)
+            await uow.commit()
+        assert found is not None
+        return found
+
+    private = SchematicRightsPolicy(SubmissionSchematicVisibility.REVIEWER_ONLY, None, rights_attested=False)
+    by = SchematicRightsPolicy(
+        SubmissionSchematicVisibility.PUBLIC_DOWNLOAD, SubmissionSchematicLicense.CC_BY_4_0, rights_attested=True
+    )
+    withdrawn = await change(private, stranger_id)
+    assert (withdrawn.publication.sharing, withdrawn.publication.license) == (
+        SchematicSharing.WITHDRAWN,
+        SchematicLicense.CC0_1_0,
+    )
+    with pytest.raises(ValidationError):
+        await change(private, owner_id)
+    with pytest.raises(AuthorizationError):
+        await change(by, stranger_id)
+    republished = await change(by, owner_id)
+    assert (republished.publication.sharing, republished.publication.license) == (
+        SchematicSharing.PUBLIC,
+        SchematicLicense.CC_BY_4_0,
+    )

@@ -9,14 +9,29 @@ from squid.core.submissions.domain.finalization import SchematicRightsPolicy, Su
 
 
 @dataclass(frozen=True, slots=True)
+class SchematicSharingChange:
+    """A new download policy for a schematic the build already has.
+
+    A reviewer-only policy withdraws public downloads but keeps the file for reviewers. A
+    public one publishes the file, or republishes it under another license, and only the
+    person who supplied the file or granted its current license may give it.
+    """
+
+    schematic_id: int
+    policy: SchematicRightsPolicy
+
+
+@dataclass(frozen=True, slots=True)
 class EditFileSelection:
-    """Published attachments to remove and the distribution grant for newly uploaded schematics."""
+    """Published attachments to remove, sharing changes for kept schematics, and the
+    distribution grant for newly uploaded ones."""
 
     remove_media: tuple[UUID, ...] = ()
     remove_schematics: tuple[int, ...] = ()
     schematic_policy: SchematicRightsPolicy = SchematicRightsPolicy(
         SubmissionSchematicVisibility.REVIEWER_ONLY, None, rights_attested=False
     )
+    sharing: tuple[SchematicSharingChange, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

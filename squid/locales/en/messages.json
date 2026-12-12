@@ -21155,7 +21155,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/schematics/application/attachments.py:37"
+      "squid/core/schematics/application/attachments.py:46"
     ]
   },
   "schematics-resource-pack-bytes": {

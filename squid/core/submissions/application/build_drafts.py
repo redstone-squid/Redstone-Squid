@@ -43,7 +43,9 @@ from squid.core.unit_of_work import UnitOfWorkFactory
 
 
 class EditDraftRepository(DraftRepository, Protocol):
-    async def file_edit(self, draft_id: UUID, build_id: int, selection: EditFileSelection) -> DraftFileEdit | None: ...
+    async def file_edit(
+        self, draft_id: UUID, build_id: int, selection: EditFileSelection, *, author_account_id: int
+    ) -> DraftFileEdit | None: ...
 
     async def lock_edit(self, draft_id: UUID) -> StoredDraft: ...
 
@@ -225,7 +227,10 @@ class BuildDraftEditor:
             answers = current.snapshot.answers
             if answers.keys() - source.answers.keys():
                 raise AuthorizationError
-            file_edit = await uow.submission_drafts.file_edit(draft_id, build.id, files or EditFileSelection())
+            assert actor.linked_account_id is not None
+            file_edit = await uow.submission_drafts.file_edit(
+                draft_id, build.id, files or EditFileSelection(), author_account_id=actor.linked_account_id
+            )
             if answers == source.answers and file_edit is None:
                 result = DraftEditResult(build_id=build.id, revision=build.revision, review_vote_id=None)
                 await uow.submission_drafts.finish_edit(draft_id, result, Instant.now())

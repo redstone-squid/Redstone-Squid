@@ -22,7 +22,12 @@ from squid.api.idempotency import reserve_idempotent_before_request
 from squid.api.links import relative_url_for
 from squid.api.pagination import CursorParam, ListResponse, OffsetParam, Page, PageSizeParam, resolve_selector
 from squid.api.private_responses import private_response
-from squid.api.v1.schemas.schematics import SchematicSummary, VideoCreateRequest, VideoResponse
+from squid.api.v1.schemas.schematics import (
+    SchematicSharingSummary,
+    SchematicSummary,
+    VideoCreateRequest,
+    VideoResponse,
+)
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.errors import BuildNotFoundError
 from squid.core.pagination import ChronologicalSort
@@ -72,6 +77,28 @@ async def list_build_schematics(
             ),
         ),
     )
+
+
+@get(
+    "/builds/{build_id:int}/schematics/sharing",
+    responses=responses(401, 404, 422),
+    operation_id="build_schematic_sharing_list",
+    security=[WEB],
+    opt=contract(cli=transport_only()),
+)
+@private_response
+async def list_schematic_sharing(
+    build_id: FromPath[int], build_queries: BuildQueries, schematics: Schematics, caller: CurrentCaller
+) -> list[SchematicSharingSummary]:
+    """List who can download each of a build's schematics, for its editor.
+
+    Lists public files and those the caller supplied or licensed; staff who may see private
+    schematics get every file.
+    """
+    account_id = caller.require_account_id()
+    if await build_queries.get_access(build_id) is None:
+        raise BuildNotFoundError(build_id)
+    return [SchematicSharingSummary.of(row, account_id) for row in await schematics.list_for_build(build_id)]
 
 
 @get(
@@ -404,6 +431,7 @@ router = Router(
     tags=["schematics"],
     route_handlers=[
         list_build_schematics,
+        list_schematic_sharing,
         get_schematic_content,
         render_build_schematic,
         get_schematic_render_content,

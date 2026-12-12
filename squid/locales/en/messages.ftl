@@ -6364,7 +6364,7 @@ schematics-pick-coordinates-listed = Pick one of the coordinates listed below.
 # squid/core/schematics/application/commands.py:61
 schematics-pixels = Render { $axis } must be between { $minimum } and { $maximum } pixels.
 
-# squid/core/schematics/application/attachments.py:37
+# squid/core/schematics/application/attachments.py:46
 schematics-public-schematic-downloads = public schematic downloads require a license and rights attestation
 
 # squid/core/schematics/domain/values.py:75

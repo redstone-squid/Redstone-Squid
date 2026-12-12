@@ -8,10 +8,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from whenever import Instant
 
 from squid.core.builds.models import Build
-from squid.core.errors import ValidationError
+from squid.core.errors import AuthorizationError, ValidationError
 from squid.core.media.domain import MediaLimits
 from squid.core.media.infrastructure.repository import PostgresMediaJobRepository
-from squid.core.schematics.application.attachments import SchematicPublication
+from squid.core.schematics.application.attachments import SchematicPublication, SchematicSharing
 from squid.core.schematics.domain.models import SchematicLicense, SchematicVisibility
 from squid.core.schematics.infrastructure.preview_publisher import PostgresSchematicPreviewRepository
 from squid.core.schematics.infrastructure.repository import PostgresSchematicRepository
@@ -19,6 +19,7 @@ from squid.core.schematics.infrastructure.wire import decode_analysis
 from squid.core.schematics.models import BuildSchematic
 from squid.core.submissions.application.artifact_readiness import assess_media
 from squid.core.submissions.domain.build_edit import DraftFileEdit, EditFileSelection
+from squid.core.submissions.domain.finalization import SubmissionSchematicVisibility
 from squid.core.submissions.domain.schematics import DraftSchematicState
 from squid.core.submissions.errors import DraftArtifactsChangedError
 from squid.core.submissions.models.schematics import DraftSchematicLink, DraftSchematicSource
@@ -35,7 +36,14 @@ class BuildFileEditor:
             )
         )
 
-    async def capture(self, draft_id: UUID, build_id: int, selection: EditFileSelection) -> DraftFileEdit | None:
+    async def capture(
+        self, draft_id: UUID, build_id: int, selection: EditFileSelection, *, author_account_id: int
+    ) -> DraftFileEdit | None:
+        """Freeze the draft's files and check the selection against the build's attachments.
+
+        `author_account_id` proposes the edit; only someone who supplied a schematic or granted
+        its current license may publish it under a new one.
+        """
         session = self._active_session()
         jobs = await PostgresMediaJobRepository(self._active_session).list_for_draft(draft_id)
         media, issues = assess_media(draft_id, jobs, MediaLimits())
@@ -54,8 +62,9 @@ class BuildFileEditor:
             or len(primary) != (1 if rows else 0)
         ):
             raise DraftArtifactsChangedError
-        if not (media or rows or selection.remove_schematics or selection.remove_media):
+        if not (media or rows or selection.remove_schematics or selection.remove_media or selection.sharing):
             return None
+        await self._check_sharing(build_id, selection, author_account_id)
         current = await self.current_media(build_id)
         available = set(
             await session.scalars(
@@ -80,6 +89,22 @@ class BuildFileEditor:
             draft_id, media, tuple(source.id for source, _ in rows), primary[0] if primary else None, selection
         )
 
+    async def _check_sharing(self, build_id: int, selection: EditFileSelection, author_account_id: int) -> None:
+        repository = PostgresSchematicRepository(self._active_session)
+        attachments = {row.id: row for row in await repository.list_for_build(build_id)}
+        ids = [change.schematic_id for change in selection.sharing]
+        if len(set(ids)) != len(ids) or set(ids) - attachments.keys() or set(ids) & set(selection.remove_schematics):
+            msg = "Choose each of this build's schematics at most once."
+            raise ValidationError(msg)
+        for change in selection.sharing:
+            row = attachments[change.schematic_id]
+            if change.policy.visibility is SubmissionSchematicVisibility.REVIEWER_ONLY:
+                if row.publication.sharing is not SchematicSharing.PUBLIC:
+                    msg = "Only a public schematic can be withdrawn."
+                    raise ValidationError(msg)
+            elif not row.may_license(author_account_id):
+                raise AuthorizationError
+
     async def apply(self, build: Build, files: DraftFileEdit, author_account_id: int) -> None:
         session = self._active_session()
         if files.media or files.selection.remove_media:
@@ -94,8 +119,28 @@ class BuildFileEditor:
             if await session.scalar(select(BuildSchematic.id).where(removing, BuildSchematic.is_primary)):
                 await PostgresSchematicPreviewRepository(self._active_session).featured_attachment_changed(build.id)
             await session.execute(delete(BuildSchematic).where(removing))
-        policy = files.selection.schematic_policy
         now = Instant.now()
+        for change in files.selection.sharing:
+            # Withdrawing keeps the license on record: copies already downloaded stay under it.
+            grant = change.policy.license
+            values = (
+                {"withdrawn_at": now}
+                if grant is None
+                else {
+                    "visibility": SchematicVisibility.PUBLIC_DOWNLOAD.value,
+                    "license_code": grant.value,
+                    "rights_attested_at": now,
+                    "rights_attested_by_account_id": author_account_id,
+                    "published_at": now,
+                    "withdrawn_at": None,
+                }
+            )
+            await session.execute(
+                update(BuildSchematic)
+                .where(BuildSchematic.id == change.schematic_id, BuildSchematic.build_id == build.id)
+                .values(**values)
+            )
+        policy = files.selection.schematic_policy
         publication = SchematicPublication(
             visibility=SchematicVisibility(policy.visibility.value),
             license=SchematicLicense(policy.license.value) if policy.license else None,

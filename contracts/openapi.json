@@ -33161,6 +33161,116 @@
         }
       }
     },
+    "/v1/builds/{build_id}/schematics/sharing": {
+      "get": {
+        "tags": [
+          "schematics"
+        ],
+        "summary": "ListSchematicSharing",
+        "description": "List who can download each of a build's schematics, for its editor.\n\nLists public files and those the caller supplied or licensed; staff who may see private\nschematics get every file.",
+        "operationId": "build_schematic_sharing_list",
+        "parameters": [
+          {
+            "name": "build_id",
+            "in": "path",
+            "schema": {
+              "type": "integer"
+            },
+            "required": true,
+            "deprecated": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Request fulfilled, document follows",
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SchematicSharingSummary"
+                  },
+                  "type": "array"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          }
+        },
+        "deprecated": false,
+        "security": [
+          {
+            "WebSession": []
+          }
+        ],
+        "x-squid-cli": {
+          "classification": "transport-only"
+        }
+      }
+    },
     "/v1/builds/{build_id}/schematics/{schematic_id}/content": {
       "get": {
         "tags": [
@@ -54129,6 +54239,13 @@
           },
           "schematic_policy": {
             "$ref": "#/components/schemas/SchematicRightsPolicy"
+          },
+          "sharing": {
+            "items": {
+              "$ref": "#/components/schemas/SchematicSharingChange"
+            },
+            "type": "array",
+            "default": []
           }
         },
         "type": "object",
@@ -64986,6 +65103,20 @@
         "title": "SchematicFormat",
         "description": "A schematic container format this application can read."
       },
+      "SchematicLicense": {
+        "type": "string",
+        "enum": [
+          "cc0_1_0",
+          "cc_by_4_0",
+          "cc_by_sa_4_0",
+          "cc_by_nd_4_0",
+          "cc_by_nc_4_0",
+          "cc_by_nc_sa_4_0",
+          "cc_by_nc_nd_4_0"
+        ],
+        "title": "SchematicLicense",
+        "description": "Licenses a submitter may grant for a public schematic download."
+      },
       "SchematicMetrics": {
         "properties": {
           "source_format": {
@@ -65117,6 +65248,76 @@
           "visibility": "reviewer_only",
           "rights_attested": false
         }
+      },
+      "SchematicSharing": {
+        "type": "string",
+        "enum": [
+          "public",
+          "withdrawn",
+          "reviewers"
+        ],
+        "title": "SchematicSharing",
+        "description": "Who can download an attachment's original file."
+      },
+      "SchematicSharingChange": {
+        "properties": {
+          "schematic_id": {
+            "type": "integer"
+          },
+          "policy": {
+            "$ref": "#/components/schemas/SchematicRightsPolicy"
+          }
+        },
+        "type": "object",
+        "required": [
+          "policy",
+          "schematic_id"
+        ],
+        "title": "SchematicSharingChange"
+      },
+      "SchematicSharingSummary": {
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "primary": {
+            "type": "boolean"
+          },
+          "attached_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "format": {
+            "type": "string"
+          },
+          "sharing": {
+            "$ref": "#/components/schemas/SchematicSharing"
+          },
+          "license": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SchematicLicense"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "can_license": {
+            "type": "boolean"
+          }
+        },
+        "type": "object",
+        "required": [
+          "attached_at",
+          "can_license",
+          "format",
+          "id",
+          "license",
+          "primary",
+          "sharing"
+        ],
+        "title": "SchematicSharingSummary"
       },
       "SchematicSign": {
         "properties": {

@@ -221,8 +221,12 @@ class PostgresDraftRepository(DraftRepository):
         session.add(model)
         return _to_stored(model)
 
-    async def file_edit(self, draft_id: UUID, build_id: int, selection: EditFileSelection) -> DraftFileEdit | None:
-        return await BuildFileEditor(self._active_session).capture(draft_id, build_id, selection)
+    async def file_edit(
+        self, draft_id: UUID, build_id: int, selection: EditFileSelection, *, author_account_id: int
+    ) -> DraftFileEdit | None:
+        return await BuildFileEditor(self._active_session).capture(
+            draft_id, build_id, selection, author_account_id=author_account_id
+        )
 
     async def lock_edit(self, draft_id: UUID) -> StoredDraft:
         session = self._active_session()

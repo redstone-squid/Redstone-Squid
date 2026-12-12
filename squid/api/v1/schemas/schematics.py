@@ -6,10 +6,11 @@ from typing import Literal, Self, override
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from squid.api.v1.schemas import FromDomain
-from squid.core.schematics.application.attachments import StoredSchematic
+from squid.core.schematics.application.attachments import SchematicSharing, StoredSchematic
 from squid.core.schematics.application.video import VideoInteraction, VideoRenderRequest
 from squid.core.schematics.application.video_service import VideoStatus
 from squid.core.schematics.domain import SchematicDimensions
+from squid.core.schematics.domain.models import SchematicLicense
 
 
 class SchematicSize(FromDomain[SchematicDimensions]):
@@ -46,6 +47,35 @@ class SchematicBlocks(BaseModel):
 
 
 _TOP_BLOCKS = 10
+
+
+class SchematicSharingSummary(BaseModel):
+    """Who can download one of a build's schematics, for someone editing the build."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: int
+    primary: bool
+    attached_at: datetime
+    format: str
+    sharing: SchematicSharing
+    license: SchematicLicense | None
+    """The license it is or was public under, or null if it never was."""
+    can_license: bool
+    """Whether the caller may publish it under a license: they supplied it or granted its current one."""
+
+    @classmethod
+    def of(cls, schematic: StoredSchematic, account_id: int | None) -> Self:
+        assert schematic.attached_at is not None, "a listed schematic has been stored"
+        return cls(
+            id=schematic.id,
+            primary=schematic.is_primary,
+            attached_at=schematic.attached_at.to_stdlib(),
+            format=schematic.analysis.metrics.source_format.value,
+            sharing=schematic.publication.sharing,
+            license=schematic.publication.license,
+            can_license=schematic.may_license(account_id),
+        )
 
 
 class SchematicSummary(FromDomain[StoredSchematic]):
