@@ -10,12 +10,14 @@ from squid_ui.content.assets import Asset
 from squid_ui.errors import LayoutInvariantError
 from squid_ui.ext.discord.limits import V2Limits
 from squid_ui.ext.discord.planning.composition.v2 import V2CompositionRules
+from squid_ui.ext.discord.planning.discord import components_v2_target
+from squid_ui.ext.discord.target_types import DiscordAdapter
 from squid_ui.ext.html.composition import HtmlCompositionRules
 from squid_ui.ext.slack.composition import SlackCompositionRules
 from squid_ui.ext.slack.protocol import SlackComponentLimits, SlackMessageLimits
 from squid_ui.ext.slack.scene import SlackMessage
 from squid_ui.ext.slack.surfaces import MessageSurface
-from squid_ui.planning.allocation_policy import AllocationGoal, RegionPolicy, SearchCompletion
+from squid_ui.planning.allocation_policy import AllocationGoal, RegionPolicy, SearchCompletion, compare_quality
 from squid_ui.planning.composition import (
     BuiltComposition,
     FragmentContract,
@@ -27,6 +29,7 @@ from squid_ui.planning.composition import (
 from squid_ui.planning.errors import CompositionInfeasibleError, CompositionSearchExhaustedError
 from squid_ui.planning.search.coordinator import search_composition
 from squid_ui.planning.semantic_index import semantic_graph
+from squid_ui.planning.target import AdapterProfile
 from squid_ui.target_types import Axis, RenderTarget
 
 
@@ -605,3 +608,107 @@ def test_fitting_sibling_regions_do_not_certify_extra_page_turns() -> None:
     assert result.diagnostics.optimal
     assert [region.cuts for region in result.allocation.regions.values()] == [(8,), (8,)]
     assert result.diagnostics.certified_combinations == 1
+
+
+@pytest.mark.parametrize(("char_limit", "component_limit", "priority"), [(12, 4, 0), (12, 4, 2), (15, 2, 0), (9, 3, 0)])
+def test_text_flow_matches_every_fixed_assignment(char_limit: int, component_limit: int, priority: int) -> None:
+    source = sl.stack(sl.paragraph("aaa", key="a"), sl.paragraph("bbb", key="b"), key="both")
+    # Equivalent and lossy options can have the same size, with different source identities.
+    options = (
+        sl.presentations.alternative(
+            sl.stack(sl.paragraph("aaaa", key="a"), sl.paragraph("bbbbb", key="b"), key="both"),
+            key="full",
+            fidelity=sl.presentations.equivalent(),
+        ),
+        sl.presentations.alternative(source, key="medium", preference=10, fidelity=sl.presentations.equivalent()),
+        *(
+            sl.presentations.alternative(
+                sl.paragraph("xxx", key=keep),
+                key=keep,
+                preference=20,
+                fidelity=sl.presentations.losses(sl.presentations.omit(drop)),
+            )
+            for keep, drop in (("a", "b"), ("b", "a"))
+        ),
+    )
+    left = replace(sl.presentations.alternatives(*options, content=source, key="left"), priority=priority)
+    right = sl.presentations.alternatives(*reversed(options), content=source, key="right")
+    root = occurrence(sl.stack(right, left, key="body"))
+    limits = V2Limits(total_text=char_limit, total_components=component_limit)
+    rules = V2CompositionRules[RenderTarget](limits)
+
+    def context() -> PlanningContext:
+        return PlanningContext(WorkBudget(100_000), strict=False, capacities=limits.capacities)
+
+    actual = search_composition(root, rules, context(), finalize=finish)
+    assert actual.diagnostics.optimal and len(actual.diagnostics.text_flow_widths) == 2
+    candidates = []
+    for a, b in product(options, repeat=2):
+        selections = {OccurrenceId(("root", key)): choice.key for key, choice in (("left", a), ("right", b))}
+        try:
+            fixed = search_composition(root, rules, context(), selections=selections, finalize=finish)
+        except CompositionInfeasibleError:
+            continue
+        candidates.append(fixed)
+    frontier = [
+        candidate
+        for candidate in candidates
+        if not any(
+            compare_quality(other.nondominated[0], candidate.nondominated[0]) == -1
+            or (
+                compare_quality(other.nondominated[0], candidate.nondominated[0]) == 0
+                and other.nondominated[0].tie < candidate.nondominated[0].tie
+            )
+            for other in candidates
+        )
+    ]
+    frontier.sort(key=lambda result: result.nondominated[0].tie)
+    assert actual.nondominated == tuple(result.nondominated[0] for result in frontier)
+    assert actual.allocation.selection == frontier[0].allocation.selection
+    assert actual.allocation.select().body == frontier[0].allocation.select().body
+
+
+def test_text_flow_declines_an_opaque_unselected_branch() -> None:
+    source = sl.paragraph("long text", key="text")
+    group = sl.presentations.alternatives(
+        sl.presentations.alternative(source, key="full", fidelity=sl.presentations.equivalent()),
+        sl.presentations.alternative(
+            sl.paragraph("x", key="text"), key="short", preference=1, fidelity=sl.presentations.equivalent()
+        ),
+        sl.presentations.alternative(
+            sl.section(source, key="section"), key="panel", preference=2, fidelity=sl.presentations.equivalent()
+        ),
+        content=source,
+        key="first",
+    )
+    root = occurrence(sl.stack(group, replace(group, key="second")))
+    limits = V2Limits(total_text=12)
+    result = search_composition(
+        root,
+        V2CompositionRules[RenderTarget](limits),
+        PlanningContext(WorkBudget(100_000), capacities=limits.capacities),
+        finalize=finish,
+    )
+    assert result.diagnostics.optimal
+    assert result.diagnostics.text_flow_widths == ()
+
+
+def test_v2_plan_merges_independent_choices_under_the_default_budget() -> None:
+    target = components_v2_target(AdapterProfile(DiscordAdapter, "test", "1"), limits=V2Limits(total_text=48))
+    source = sl.paragraph("xxx", key="text")
+    alternatives = tuple(
+        sl.presentations.alternative(
+            sl.presentations.present_text(sl.presentations.ref("text"), "x" * (length - 3), key="label"),
+            key=str(length),
+            preference=rank,
+            fidelity=sl.presentations.equivalent(),
+        )
+        for rank, length in enumerate((9, 6, 3))
+    )
+    document = sl.stack(*(sl.presentations.alternatives(*alternatives, content=source, key=str(i)) for i in range(8)))
+    result = sl.planning.plan(document, target=target)
+    search = result.report.search
+    assert search is not None and search.optimal
+    assert search.text_flow_widths == (3, 5, 7, 9, 11, 11, 10, 9)
+    assert search.target_evaluations == 2
+    assert result.cost.get(Axis.DISPLAY_TEXT) == 48

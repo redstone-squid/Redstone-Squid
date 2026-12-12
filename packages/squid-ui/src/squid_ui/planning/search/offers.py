@@ -102,7 +102,7 @@ class OfferExplorer[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT]:
                 indexed[choice].append(choices)
         return indexed
 
-    def _discover(
+    def discover(
         self, occurrence: SemanticOccurrence[RenderTargetT], *, speculative: bool = False
     ) -> OfferDiscovery[RenderTargetT, PayloadT]:
         discovery = self.discoveries.get(id(occurrence))
@@ -136,7 +136,7 @@ class OfferExplorer[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT]:
         while pending is not None:
             occurrence = pending.siblings[pending.index]
             self.context.work.consume()
-            discovery = self._discover(occurrence)
+            discovery = self.discover(occurrence)
             if discovery.completion != DiscoveryCompletion.COMPLETE or len(discovery.offers) != 1:
                 break
             (offer,) = discovery.offers
@@ -199,7 +199,7 @@ class OfferExplorer[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT]:
         if (cached := self.minimums.get(key)) is not None:
             return cached
         self.context.work.consume()
-        discovery = self._discover(occurrence, speculative=True)
+        discovery = self.discover(occurrence, speculative=True)
         if discovery.completion != DiscoveryCompletion.COMPLETE:
             # An undiscovered offer could have a lower cost.
             return EMPTY_COST
@@ -246,7 +246,7 @@ class OfferExplorer[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT]:
         self.context.work.consume()
         fresh = id(occurrence) not in self.explored
         self.explored.add(id(occurrence))
-        discovery = self._discover(occurrence)
+        discovery = self.discover(occurrence)
         offers = discovery.offers
         if discovery.completion == DiscoveryCompletion.EXHAUSTED:
             self.exhausted = True

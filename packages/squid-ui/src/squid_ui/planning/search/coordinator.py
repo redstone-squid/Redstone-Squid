@@ -32,6 +32,7 @@ from squid_ui.planning.composition import (
     PlanningContext,
     SemanticOccurrence,
     TargetRules,
+    TextFlowRules,
     UnsupportedCapability,
 )
 from squid_ui.planning.errors import (
@@ -41,6 +42,7 @@ from squid_ui.planning.errors import (
 )
 from squid_ui.planning.search.offers import AssignmentTask, OfferExplorer, Pending
 from squid_ui.planning.search.partitions import PartitionExplorer, PartitionHintSource, PartitionTask
+from squid_ui.planning.search.text_flow import TextFlow
 
 
 @dataclass(frozen=True, slots=True)
@@ -73,6 +75,7 @@ class _CompositionSearch[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT
         partition_hint: PartitionHintSource | None,
         excluded: tuple[tuple[tuple[OccurrenceId, str], ...], ...],
     ) -> None:
+        self.rules = rules
         self.root = root
         self.context = context
         self.selected = selections or {}
@@ -96,12 +99,14 @@ class _CompositionSearch[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT
         self.partitions = PartitionExplorer(
             root, context, self.selected, self.policy, partitions or {}, partition_hint, self.violations
         )
+        self.text_flow_widths: tuple[int, ...] = ()
         self.generated = 0
         self.initial_evaluations = self.context.work.target_evaluations
         self.exhausted = False
         self.unavoidable_overflow: tuple[CapacityExceeded, ...] = ()
 
     def run(self) -> CompositionSearchResult[OutputT]:
+        tried_flow = False
         satisfied_turns: dict[int, int] = {}
         try:
             self._push(AssignmentTask(Pending((self.root,))))
@@ -130,6 +135,10 @@ class _CompositionSearch[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT
                 feasible, satisfied = self._certify(task)
                 if self.unavoidable_overflow:
                     break
+                if not feasible and not tried_flow:
+                    tried_flow = True
+                    if self._solve_text_flow(task):
+                        break
                 if not feasible and (task.repair or not self.offers.repair_started):
                     self._enqueue(self.offers.repair(task.choices))
                 if feasible and satisfied:
@@ -145,6 +154,37 @@ class _CompositionSearch[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT
         except LayoutSearchExhaustedError:
             self.exhausted = True
         return self._result()
+
+    def _solve_text_flow(self, task: PartitionTask[RenderTargetT, PayloadT]) -> bool:
+        """After a failed first fit, try merging independent choices within the remaining budget."""
+        if (
+            task.regions
+            or self.selected
+            or self.policy
+            or self.partitions.fixed_cuts
+            or self.offers.excluded
+            or not isinstance(self.rules, TextFlowRules)
+            or sum(offer.preference_priority is not None for offer, _ in task.choices) < 2
+        ):
+            return False
+        # Leave room for ordinary probes if a branch is opaque or the frontier grows too large.
+        try:
+            with self.context.work.allowance(self.context.work.remaining // 2):
+                flow = TextFlow[RenderTargetT, PayloadT](self.rules, self.offers.discover, self.context)
+                solutions = flow.solve(self.root)
+        except LayoutSearchExhaustedError:
+            return False
+        if solutions is None:
+            return False
+        self.generated += solutions.generated
+        self.text_flow_widths = solutions.widths
+        for choices in solutions.assignments:
+            for partition in self.partitions.seed(choices, (), repair=False):
+                feasible, _ = self._certify(partition)
+                if not feasible:
+                    message = "additive text measurements admitted a layout rejected by the target"
+                    raise LayoutInvariantError(message)
+        return True
 
     def _enqueue(
         self,
@@ -238,6 +278,7 @@ class _CompositionSearch[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT
             tuple(self.violations),
             tuple(sorted(self.unsupported, key=lambda identity: identity.path)),
             self.unavoidable_overflow,
+            self.text_flow_widths,
         )
         if not self.frontier.has_result:
             if exhausted:

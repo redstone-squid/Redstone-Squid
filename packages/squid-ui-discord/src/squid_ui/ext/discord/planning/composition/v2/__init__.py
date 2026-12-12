@@ -3,7 +3,7 @@
 from dataclasses import dataclass, replace
 
 from squid_ui.authoring import semantic as sem
-from squid_ui.authoring.presentations import Alternatives
+from squid_ui.authoring.presentations import Alternatives, TextPresentation
 from squid_ui.ext.discord import scene
 from squid_ui.ext.discord.limits import V2Limits
 from squid_ui.ext.discord.planning.composition.constraints import constrain_offers
@@ -78,7 +78,10 @@ class V2CompositionRules[RenderTargetT]:
         value = offer.occurrence.graph.units[offer.occurrence.reference].value
         if isinstance(value, sem.Group | sem.Stack | Alternatives) and type(offer.payload) is FlowRealization:
             return (0, 0)
-        if isinstance(value, sem.Paragraph | sem.Heading | sem.Note) and type(offer.payload) is TextRealization:
+        if (
+            isinstance(value, sem.Paragraph | sem.Heading | sem.Note | TextPresentation)
+            and type(offer.payload) is TextRealization
+        ):
             rendered = discord_text(offer.payload, context.escape_text)
             return (len(rendered), int(bool(rendered)))
         return None

@@ -124,3 +124,5 @@ class SearchDiagnostics:
     """Constraints encountered across rejected candidates during the search."""
     unsupported: tuple[OccurrenceId, ...] = ()
     unavoidable_overflow: tuple[CapacityExceeded, ...] = ()
+    text_flow_widths: tuple[int, ...] = ()
+    """Surviving partial layouts after each independent text choice was merged."""
