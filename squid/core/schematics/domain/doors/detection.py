@@ -43,7 +43,7 @@ class DoorCandidate:
     def opening_sizes(self) -> set[tuple[int, int]]:
         """Measure the opening at every plausible door placement.
 
-        For a bar, width includes the empty lanes beside it. For a funnel,
+        For a Sissy Bar, height includes the empty rows. For a funnel,
         measure across the rim. If the pattern is unknown, consider every
         occupied slice. A taper can then leave more than one possible width.
         """
@@ -144,7 +144,7 @@ def detect_cycle(initial: World, actuated: World, returned: World, full_blocks: 
                 # an inconclusive result on overflow. A truncated list would
                 # incorrectly imply agreement among the surviving matches.
                 supported = []
-                for match in matches(hall, observed, opened):
+                for match in matches(hall, observed, opened, closed):
                     remaining_pattern_cells -= len(match.blocks)
                     if remaining_pattern_cells < 0:
                         return DoorDetection(reason="Too many possible pattern placements to compare.")

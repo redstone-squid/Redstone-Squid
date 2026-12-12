@@ -34,7 +34,7 @@ def test_irregular_mixed_panel_and_extra_layer(reverse: bool) -> None:
     assert not candidate.agreed_blocks
     assert set(candidate.disputed_blocks) == set(panel)
     assert {m.depth for m in candidate.patterns if m.arrangement == "flat"} == {1, 2}
-    assert all("checkerboard" in match.compositions for match in candidate.patterns)
+    assert all("checkerboard" not in match.compositions for match in candidate.patterns)
 
 
 def test_partial_panel_keeps_the_whole_hallway_and_reports_no_pattern() -> None:
@@ -57,13 +57,13 @@ def test_funnel_uses_all_depths_and_excludes_remote_sheet() -> None:
     assert set(candidate.agreed_blocks) == set(funnel)
 
 
-def test_bar_pattern_allows_a_passage_and_partial_blocks_cannot_prove_a_seal() -> None:
+def test_sissy_bar_pattern_allows_a_passage_and_partial_blocks_cannot_prove_a_seal() -> None:
     profile = {(x, y) for x in range(3) for y in range(3)}
     opened = framed(profile, 3)
-    bar = {(1, y, 1): STONE for y in range(3)}
+    bar = {(x, 1, 1): STONE for x in range(3)}
     (candidate,) = detect_cycle(opened, opened | bar, opened, FULL).candidates
     assert candidate.seal == "passage_remains"
-    assert [match.arrangement for match in candidate.patterns] == ["center_bar"]
+    assert [match.arrangement for match in candidate.patterns] == ["sissy_bar"]
     partial = {(x, y, 1): "minecraft:oak_slab[type=bottom]" for x, y in profile}
     (candidate,) = detect_cycle(opened, opened | partial, opened, FULL).candidates
     assert candidate.seal == "unknown"
@@ -118,3 +118,52 @@ def test_layered_stripe_requires_the_same_columns_at_every_depth() -> None:
         (2, ()),
     ]
     assert [m.compositions for m in candidate.patterns if m.arrangement == "layered"] == [()]
+
+
+@pytest.mark.parametrize(("layers", "expected"), [({1}, "stargate"), ({0, 1, 2}, "full_stargate")])
+def test_stargate_needs_both_rings_and_a_changed_lining(layers: set[int], expected: str) -> None:
+    profile = {(x, y) for x in range(3) for y in range(3)}
+    frame = framed(profile, 3)
+    outer = framed({(x, y) for x, y, _ in frame} | profile, 3)
+    opened = outer | {p: GLASS if p[2] in layers else STONE for p in frame}
+    closed = outer | frame | {(x, y, 1): GLASS for x, y in profile}
+    (candidate,) = detect_cycle(opened, closed, opened, FULL).candidates
+    (panel,) = candidate.patterns
+    assert panel.hallway_patterns == (expected,)
+    broken = opened | {(-2, 1, 1): GLASS}
+    (candidate,) = detect_cycle(broken, closed, broken, FULL).candidates
+    assert not candidate.patterns[0].hallway_patterns
+
+
+@pytest.mark.parametrize(
+    ("width", "tracks", "expected"),
+    [(4, {1}, "rail"), (4, {2}, "rail"), (5, {1, 3}, "dual_rail"), (4, {1, 2}, "dual_rail")],
+)
+def test_tracks_in_open_hallway(width: int, tracks: set[int], expected: str) -> None:
+    profile = {(x, y) for x in range(width) for y in range(3)}
+    opened = framed(profile, 3) | {(x, 0, z): "minecraft:rail[shape=north_south]" for x in tracks for z in range(3)}
+    closed = opened | {(x, y, 1): "minecraft:sand" for x, y in profile}
+    (candidate,) = detect_cycle(opened, closed, opened, FULL | {"minecraft:sand"}).candidates
+    (panel,) = candidate.patterns
+    assert panel.hallway_patterns == (expected, "hidden_sand")
+
+
+@pytest.mark.parametrize("facing", [-1, 1])
+def test_bar_recedes_from_both_edges(facing: int) -> None:
+    profile = {(x, y) for x in range(3) for y in range(5)}
+    opened = framed(profile, 5)
+    closed = opened | {(x, y, 2 + facing * min(y, 4 - y)): STONE for x, y in profile}
+    (candidate,) = detect_cycle(opened, closed, opened, FULL).candidates
+    assert [(m.arrangement, m.facing) for m in candidate.patterns] == [("bar", facing)]
+
+
+def test_full_checkerboard_requires_quartz_like_backing() -> None:
+    profile = {(x, y) for x in range(5) for y in range(5)}
+    opened = framed(profile, 3)
+    face = {(x, y, 0): STONE for x, y in profile if (x + y) % 2 == 0}
+    backing = {(x, y, 1): STONE for x, y in profile if (x + y) % 2}
+    for extra, full in [({}, False), (backing, True), (dict.fromkeys(backing, GLASS), False)]:
+        (candidate,) = detect_cycle(opened, opened | face | extra, opened, FULL).candidates
+        names = {m.arrangement for m in candidate.patterns}
+        assert ("checkerboard" in names) == (not extra)
+        assert ("full_checkerboard" in names) == full
