@@ -96,7 +96,11 @@ Next reads every rendered part before fetching another group. The position
 button edits the one-based page and optional size together. Use `footer=True`
 for an additional count. The detail factory must be safe to retry.
 
-Call `session.reveal(key)` to show an overview row. For unloaded items a remote
-source must implement `locate`. Back reveals the focused row. Descendants can
-inject `sl.nav.current`. Commands start work in the action transaction. A custom
-presenter should observe `operation.status` so the host schedules pending reads.
+Descendants can read `navigator = self.inject(sl.nav.current)`. Its `page_size`,
+`can_next`, and `can_previous` are reactive. Both `navigator.go_to_page(3)` and
+the `on_seek` callback on custom controls take one-based page numbers.
+
+`navigator.reveal(key)` shows an overview row. Unloaded keys require a source
+with `locate`. For an authored element, use `event.reveal(ref)`. When reveals
+compete for the same region, the last command wins. Delivery settles the request.
+Custom presenters should observe `operation.status` to schedule pending reads.
