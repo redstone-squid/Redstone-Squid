@@ -36,6 +36,7 @@ _EXPANSIONS = [_tag(kind.value, expansion=kind) for kind in Expansion]
 @pytest.mark.parametrize(
     ("tags", "problem"),
     [
+        ([*_EXPANSIONS, _tag("a"), _tag("a", name="Renamed")], "Duplicate official tag key"),
         ([*_EXPANSIONS, _tag("a", name="Same"), _tag("b", name="same")], "share a name"),
         ([*_EXPANSIONS, _tag("a", is_a=("missing",))], "unknown tag"),
         ([*_EXPANSIONS, _tag("a"), _tag("b", is_a=("a",))], "share a family"),

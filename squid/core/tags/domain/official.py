@@ -138,7 +138,12 @@ class OfficialTags:
     """The full set of official tags, checked for consistency when built."""
 
     def __init__(self, tags: Iterable[OfficialTag]) -> None:
-        self._tags = {tag.key: tag for tag in tags}
+        self._tags: dict[str, OfficialTag] = {}
+        for tag in tags:
+            if tag.key in self._tags:
+                msg = f"Duplicate official tag key {tag.key!r}."
+                raise ConfigurationError(msg)
+            self._tags[tag.key] = tag
         self._expansions: dict[Expansion, str] = {}
         names: dict[str, str] = {}
         for tag in self._tags.values():
