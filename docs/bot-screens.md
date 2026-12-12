@@ -122,7 +122,7 @@ async def open_detail(cls, request: AppRequest, build_id: int) -> Self: ...
 Names in `{braces}` are path parameters. Other parameters have defaults and appear
 in the query string when changed. A named optional fragment parameter, such as
 `@router.route("/account", fragment="tab")`, produces `/account#credits`. Integers
-are positive IDs; booleans, UUIDs, string Literals, and optional forms are supported.
+are positive IDs; booleans, UUIDs, string Literals, and optional forms are supported. Optional parameters default to `None`.
 
 The decorated attribute is a typed endpoint handle:
 
@@ -131,7 +131,7 @@ await BuildBrowseScreen.open_detail(request, build_id=12)
 address = BuildBrowseScreen.open_detail.address(build_id=12)  # /builds/12
 custom_id = BuildBrowseScreen.open_detail.custom_id(build_id=12)  # ui:/builds/12
 router = request.client.ui_router
-await router.dispatch(request, router.resolve(address))
+await router.dispatch(request, address)
 ```
 
 Direct calls and address dispatch use the same middleware for authorization guards,

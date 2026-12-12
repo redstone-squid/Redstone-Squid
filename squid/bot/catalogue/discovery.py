@@ -19,8 +19,7 @@ router = AppRoutes()
 
 
 async def open_build(build_id: int, event: sd.PressEvent[RedstoneSquid]) -> None:
-    routes = event.context.client.ui_router
-    await routes.dispatch(event.context, routes.resolve(f"/builds/{build_id}"))
+    await event.context.client.ui_router.dispatch(event.context, f"/builds/{build_id}")
 
 
 def build_entry(build: PublicBuildSummary) -> sd.ScreenNode[RedstoneSquid]:

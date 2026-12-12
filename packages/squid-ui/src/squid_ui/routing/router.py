@@ -147,6 +147,9 @@ class Router[Context](AddressRegistry[Context]):
         self, path: str, handler: Any, fragment: str | None, policy: object | None, group: RouteGroup[Context] | None
     ) -> Endpoint[Context, ...]:
         if endpoint := self._endpoints.get(path):
+            if endpoint.group is not group:
+                message = f"Reloading {path!r} cannot change its middleware group"
+                raise ValueError(message)
             endpoint._bind(handler, fragment, policy)
             return endpoint
         if self._frozen:
@@ -163,7 +166,10 @@ class Router[Context](AddressRegistry[Context]):
     def endpoints(self) -> tuple[Endpoint[Context, ...], ...]:
         return tuple(self._endpoints.values())
 
-    async def dispatch(self, request: Context, match: RouteMatch[Context]) -> Any:
+    async def dispatch(self, request: Context, match: str | RouteMatch[Context]) -> Any:
+        """Invoke an address directly or dispatch a match inspected by the caller."""
+        if isinstance(match, str):
+            match = self.resolve(match)
         endpoint = match.endpoint
         if endpoint.router is not self:
             message = "Endpoint belongs to another router"
@@ -228,6 +234,7 @@ class MountedRouter[Context](AddressRegistry[Context]):
 
     def __init__(self) -> None:
         super().__init__()
+        self._mounted: frozenset[Endpoint[Context, ...]] = frozenset()
         self._extensions: dict[str, tuple[Endpoint[Context, ...], ...]] = {}
 
     def mount(self, extension: str, *endpoints: Endpoint[Context, ...]) -> None:
@@ -246,10 +253,17 @@ class MountedRouter[Context](AddressRegistry[Context]):
             for endpoint in endpoints:
                 table.add(endpoint.address_route.pattern, endpoint)
         self._extensions = extensions
+        self._mounted = frozenset(self.endpoints())
         self._table = table
 
     def endpoints(self) -> tuple[Endpoint[Context, ...], ...]:
         return tuple(endpoint for routes in self._extensions.values() for endpoint in routes)
 
-    async def dispatch(self, request: Context, match: RouteMatch[Context]) -> Any:
+    async def dispatch(self, request: Context, match: str | RouteMatch[Context]) -> Any:
+        """Only dispatch endpoints still mounted on this client."""
+        if isinstance(match, str):
+            match = self.resolve(match)
+        elif match.endpoint not in self._mounted:
+            message = "Endpoint is not mounted on this client"
+            raise InvalidAddress(message)
         return await match.endpoint.router.dispatch(request, match)

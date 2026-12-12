@@ -1213,12 +1213,10 @@ async def _open_credit(
     request = event.context
     if (public_id := owners.get(position)) is not None:
         # Dispatched by address: the creator page module imports this one.
-        router = request.client.ui_router
-        await router.dispatch(request, router.resolve(f"/creators/{public_id}"))
+        await request.client.ui_router.dispatch(request, f"/creators/{public_id}")
         return
     if (alias_id := credits[position].name_id) is not None:
-        router = request.client.ui_router
-        await router.dispatch(request, router.resolve(f"/credits/{alias_id}"))
+        await request.client.ui_router.dispatch(request, f"/credits/{alias_id}")
         return
     query = f"creator:{render_value(credits[position].name, quoted=True)}"
     await request.respond(await BuildBrowseScreen.create_search(request, query=query, typed=False))

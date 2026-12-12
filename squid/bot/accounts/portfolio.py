@@ -56,9 +56,8 @@ class Specialists(sd.Screen[None, Any, RedstoneSquid]):
 
     async def _open(self, event: sd.ChoiceEvent[RedstoneSquid]) -> None:
         person = self.people[int(event.selected[0])]
-        router = event.context.client.ui_router
         address = f"/creators/{person.account_id}" if person.account_id else f"/credits/{person.alias_id}"
-        await router.dispatch(event.context, router.resolve(address))
+        await event.context.client.ui_router.dispatch(event.context, address)
 
     @override
     def render(self) -> tuple[Node, ...]:
@@ -171,8 +170,7 @@ class PortfolioScreen(sd.Screen[None, Any, RedstoneSquid]):
         elif tab == "people":
             person = self.portfolio.builds.collaborators[index]
             if person.account_id:
-                routes = request.client.ui_router
-                await routes.dispatch(request, routes.resolve(f"/creators/{person.account_id}"))
+                await request.client.ui_router.dispatch(request, f"/creators/{person.account_id}")
             elif alias := await request.client.current_application().accounts.get_creator_alias(person.name):
                 await PortfolioScreen.credited(request, alias_id=alias.id)
             else:

@@ -237,8 +237,7 @@ class BuildRecords(sl.Component[ComponentsV2Target, AppRequest]):
         if action == "compare":
             await self._compare(int(identifier), event)
         else:
-            routes = event.context.client.ui_router
-            await routes.dispatch(event.context, routes.resolve(f"/builds/{identifier}"))
+            await event.context.client.ui_router.dispatch(event.context, f"/builds/{identifier}")
 
     async def _submit(self, event: sl.SubmitEvent[AppRequest]) -> None:
         await self._compare(_CompareForm.from_submission(event).id, event)

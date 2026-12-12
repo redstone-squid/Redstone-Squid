@@ -107,8 +107,7 @@ class LineageScreen(sd.Screen[None, Any, RedstoneSquid]):
         return tuple(nodes)
 
     async def _open(self, build_id: int, event: sl.ActionEvent[AppRequest]) -> None:
-        routes = event.context.client.ui_router
-        await routes.dispatch(event.context, routes.resolve(f"/builds/{build_id}"))
+        await event.context.client.ui_router.dispatch(event.context, f"/builds/{build_id}")
 
     async def _confirm(self, event: sl.ActionEvent[AppRequest]) -> None:
         request = event.context
