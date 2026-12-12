@@ -388,7 +388,7 @@ async def test_required_fields_are_counted_until_the_draft_is_ready() -> None:
     editor = await open_editor(application, drafts)
     text = rendered_text(editor)
     assert "4 required fields are empty. Choose **Edit** under **Door type and size**" in text
-    assert "Door size: ⚠️ *Required*" in text
+    assert "Opening size: ⚠️ *Required*" in text
     assert "Build dimensions" not in text
     assert not find(editor.render(), sl.semantic.Action, key="submit").available
 
@@ -505,12 +505,12 @@ async def test_door_size_may_omit_depth_but_not_width() -> None:
         form = await ui.press_for_form("form_door_geometry_0")
         await form.submit({"opening_size": "2 x 3", "door_orientation": "door"})
         assert "opening_depth" not in drafts.current.snapshot.answers
-        assert any("Door size: 2 x 3 x ?" in text for text in ui.texts())
-        assert not any("Door size: 2 x 3 x ? —" in text for text in ui.texts())
+        assert any("Opening size: 2 x 3 x ?" in text for text in ui.texts())
+        assert not any("Opening size: 2 x 3 x ? —" in text for text in ui.texts())
 
         form = await ui.press_for_form("form_door_geometry_0")
         await form.submit({"opening_size": "? x 3", "door_orientation": "door"})
-        assert any("Door size: ? x 3 x ? — ⚠️" in text for text in ui.texts())
+        assert any("Opening size: ? x 3 x ? — ⚠️" in text for text in ui.texts())
 
 
 def test_size_input_rejects_text_that_is_not_a_size() -> None:

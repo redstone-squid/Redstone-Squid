@@ -195,7 +195,9 @@ async def test_checked_in_registry_retains_v2_and_serves_v3_vocabulary() -> None
 
     assert revision_two is not None
     assert revision_three is not None
-    assert current.revision == 23
+    assert current.revision == 24
+    entrance = next(category for category in current.categories if category.code == "entrance")
+    assert [field.id for field in entrance.sections[0].fields] == ["opening_width", "opening_height", "opening_depth"]
     old_context = next(section for section in revision_two.common_sections if section.id == "submission_context")
     new_context = next(section for section in revision_three.common_sections if section.id == "submission_context")
     assert (

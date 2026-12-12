@@ -64,7 +64,8 @@ COMPLETION_DATE_REVISION = 22
 """The completion date is a year, month or day with a note on how it is known, from this revision."""
 ITERATION_LINK_REVISION = 23
 """Edits name the build's earlier version and what changed since, from this revision."""
-CURRENT_SUBMISSION_SCHEMA_REVISION = ITERATION_LINK_REVISION
+ENTRANCE_OPENING_REVISION = 24
+CURRENT_SUBMISSION_SCHEMA_REVISION = ENTRANCE_OPENING_REVISION
 _CHECKED_IN_REVISIONS = frozenset(range(2, CURRENT_SUBMISSION_SCHEMA_REVISION + 1))
 
 
@@ -600,10 +601,22 @@ def _build_form_manifest(revision: int, *, purpose: FormPurpose) -> FormManifest
                 CategoryForm(
                     code,
                     localize(label),
-                    (*patterns, _entrance_timing_section(localize, revision))
+                    (
+                        FormSection(
+                            id="entrance_opening",
+                            title=localize(tr(t"entrance-opening = Entrance opening")),
+                            fields=_opening_fields(localize, revision),
+                        ),
+                        *patterns,
+                        _entrance_timing_section(localize, revision),
+                    )
+                    if code == "entrance" and revision >= ENTRANCE_OPENING_REVISION
+                    else (*patterns, _entrance_timing_section(localize, revision))
                     if code == "entrance" and revision >= MEASUREMENT_PRECISION_REVISION
                     else patterns,
-                    ("build_size", "door_timing", *_SECTIONS_AFTER_BUILD)
+                    ("entrance_opening", "build_size", "door_timing", *_SECTIONS_AFTER_BUILD)
+                    if code == "entrance" and revision >= ENTRANCE_OPENING_REVISION
+                    else ("build_size", "door_timing", *_SECTIONS_AFTER_BUILD)
                     if code == "entrance" and revision >= MEASUREMENT_PRECISION_REVISION
                     else ("build_size", *_SECTIONS_AFTER_BUILD)
                     if revision >= SECTION_ORDER_REVISION
@@ -624,7 +637,7 @@ def _build_form_manifest(revision: int, *, purpose: FormPurpose) -> FormManifest
 _SECTIONS_AFTER_BUILD = ("versions", "patterns", "tags", "identity", "links_location", "publishing")
 
 
-def _door_form(localize: Callable[[Text], str], revision: int) -> CategoryForm:
+def _opening_fields(localize: Callable[[Text], str], revision: int) -> tuple[FormField, ...]:
     opening_width = (
         tr(t"submissions-application-forms-opening-width = Opening width")
         if revision == 2
@@ -640,11 +653,15 @@ def _door_form(localize: Callable[[Text], str], revision: int) -> CategoryForm:
         if revision == 2
         else tr(t"submissions-clear-opening-depth = Clear opening depth")
     )
-    opening = (
+    return (
         _integer_field("opening_width", opening_width, localize, required=True, maximum=512),
         _integer_field("opening_height", opening_height, localize, required=True, maximum=512),
         _integer_field("opening_depth", opening_depth, localize, required=revision < 4, maximum=512),
     )
+
+
+def _door_form(localize: Callable[[Text], str], revision: int) -> CategoryForm:
+    opening = _opening_fields(localize, revision)
     # The door type decides how the opening is read: width by height is ordered only for doors.
     door_type = FormField(
         id="door_orientation",

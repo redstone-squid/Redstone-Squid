@@ -84,7 +84,7 @@ DIMENSION_GROUPS = (
     ),
     DimensionGroup(
         "opening_size",
-        tr(t"draft-editor-door-size = Door size"),
+        tr(t"draft-editor-opening-size = Opening size"),
         ("opening_width", "opening_height", "opening_depth"),
     ),
 )
