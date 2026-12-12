@@ -1,7 +1,4 @@
-# What each file does
-
-
-`pull-release.sh` dispatches to the [gateway or standalone deployment](../docs/docker.md).
+# Maintenance scripts
 
 The scripts in `migrations/` are used to provide additional information accompanying the migrations. For example, to backfill data when a new column is added to a table. These scripts are meant to be run manually before or after the migration is applied (whether before or after depends on the migration itself, see the top docstring of the script). These scripts are only guaranteed to work at the commit they are created in. They may not work in future commits.
 

@@ -46,4 +46,4 @@ Use `/settings` in Discord to configure the server and `/help` to verify
 that commands are available.
 
 For production image rollouts, shared gateway configuration, and optional media
-processing, see the [deployment notes in the repository](https://github.com/redstone-squid/Redstone-Squid/blob/master/docs/docker.md).
+processing, see the [deployment notes in the repository](https://github.com/redstone-squid/Redstone-Squid/blob/master/docs/deployment.md).

@@ -1,0 +1,92 @@
+# Production deployments
+
+Run these in `~/code/Redstone-Squid` on the primary VPS. For a separate instance,
+use the [Compose guide](public/docker.md).
+
+| Command | Result |
+| --- | --- |
+| `just status` | Active and rollback revisions, service health and the last 20 events in UTC |
+| `just logs api` | Follow the serving container. Also accepts `web`, `bot` and `worker` |
+| `just deploy` | Check the production channel now |
+| `just rollback` | Restore the previous pair and singleton images offline |
+| `journalctl --user -u redstone-release.service -n 100` | Inspect the last scheduled run |
+
+## Normal rollout
+
+Push to `master`. CI smoke tests the amd64 app, worker and website, then
+publishes the three digests and Git revision on GHCR's `release:production`.
+The user timer checks every five minutes. Update the VPS checkout separately
+when deployment code, Compose files or host mounts change.
+
+The deployer migrates the shared database, starts a second API and website,
+and checks their health and connectivity. Caddy switches both routes together.
+Public `/readyz` and `/` must return 200 from the new pair before the bot and
+worker restart. The bot reconnects. After 30 seconds the old pair stops.
+Keep enough memory and database connections for both pairs during cutover.
+
+## Recovery
+
+- **Bad release** — Run `just rollback`, then `just status`. Migrations stay
+  applied. Both revisions must support the migrated schema.
+- **Failed deploy** — Check the journal. Staging failures retry on the next
+  poll. A failed cutover restores the serving release. The poller skips the
+  reverted images until a different set is published.
+- **Interrupted deploy** — Run `just deploy`. Recovery runs under the same
+  lock before contacting GHCR. Check the public catalogue and `/readyz`.
+
+Preserve `.deploy/`, the stopped rollback containers and their images. Avoid
+global pruning and Compose up/down on the managed stack. The deployer removes
+retired pairs and releases image references unused by either retained version.
+
+## First installation
+
+Start with the running Compose stack, including Redis, database, API, website,
+bot and worker. Use Linux, Python 3.11+, Docker Compose, curl 7.84+ and just.
+Keep secrets in the host's `.env`. Preserve any resource-pack and attachment
+overlays in the file list before the edge overlay.
+
+```dotenv
+COMPOSE_PROJECT_NAME=redstone-squid
+COMPOSE_FILE=compose.yml:deploy/compose.edge.yml
+SITE_URL=https://redstonesquid.com
+```
+
+The edge overlay uses the external `edge` network. Browser requests use
+`SITE_URL`. Each website calls its paired API directly and forwards client IPs.
+For custom Docker address pools set `SQUID_API_TRUSTED_PROXY_IPS` accordingly.
+
+After CI publishes a labeled release, use `docker login ghcr.io` with
+`read:packages` for private packages. Follow the Redstone section of
+`~/vps-infra/README.md` to install Caddy, the timer and optional ntfy alerts.
+Check `systemctl --user list-timers redstone-release.timer` and `just status`.
+
+## Database backup and restore
+
+Run from the checkout. Store the archive off-host with restricted access.
+Back up local object storage, host configuration and secrets separately.
+
+```sh
+umask 077
+mkdir -p "$HOME/backups"
+dump="$HOME/backups/squid-$(date -u +%Y%m%dT%H%M%SZ).dump"
+docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -Fc "$POSTGRES_DB"' > "$dump"
+docker compose exec -T db pg_restore --list < "$dump" > /dev/null
+```
+
+Rehearse recovery into a **new database** on a compatible pgvector server.
+The following uses the local database service and stops if the name exists.
+
+```sh
+docker compose exec -T db sh -ec '
+  createdb -U "$POSTGRES_USER" squid_recovery
+  pg_restore -U "$POSTGRES_USER" --exit-on-error --no-owner -d squid_recovery
+' < "$dump"
+```
+
+Verify schema revision, record counts and referenced objects. For disaster
+recovery pause the timer and all writers, reconcile writes since the backup
+and bring up a fresh stack against the verified database. Keep the original
+database until the recovered stack passes readiness and catalogue checks.
+
+See [observability](observability.md) and [media processing](media-processing.md)
+for optional services.

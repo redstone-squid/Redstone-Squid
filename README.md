@@ -25,7 +25,7 @@ Before the bot can post any records to your server, you must tell it here to pos
 ## Contributing
 
 See the [contributing guide](.github/CONTRIBUTING.md) for development setup,
-the [deployment notes](docs/docker.md) for operating a production instance,
+the [deployment notes](docs/deployment.md) for operating a production instance,
 and the [code of conduct](.github/CODE_OF_CONDUCT.md).
 
 ### Installing Packages

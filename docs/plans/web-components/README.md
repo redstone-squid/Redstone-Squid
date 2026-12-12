@@ -42,7 +42,7 @@ squid/core, so screens are composed from `web/src/ui` instead of one-off markup.
 
 Islands call the API on the site's own origin; there is no Astro proxy. The gateway already
 routes `/v1` on `SITE_URL` to the API and `API_BASE_URL` defaults to `SITE_URL`
-(`docs/docker.md`), so the session cookie is first-party, and the CSP's `default-src 'self'`
+(`docs/deployment.md`), so the session cookie is first-party, and the CSP's `default-src 'self'`
 already permits the calls. A proxy would add a hop, a second place to forward cookies, locale
 and request ids, and a second failure mode for every write, for no security gain. `BrowserApi`
 takes the base URL from the page (`config.apiBaseUrl`), so development, with the API on
@@ -52,7 +52,7 @@ API ever moves to another site, the CSP needs a `connect-src` and its cookies be
 third-party; revisit this then. Page loads are the exception: the site's server calls the API
 container directly (`API_INTERNAL_URL`) and forwards each visitor's address in
 `X-Forwarded-For`, so the API's per-IP quota counts visitors, not the website
-(`docs/docker.md`).
+(`docs/deployment.md`).
 
 ## Status and resuming
 
