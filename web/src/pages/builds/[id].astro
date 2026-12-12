@@ -100,6 +100,7 @@ const description = [
 ]
   .filter(Boolean)
   .join(" · ");
+const collectionHref = addToCollectionRoute.href({ query: { build: id, return: route.href() } });
 const api = Astro.locals.config.apiBaseUrl;
 const primary = build.schematics?.primary;
 const schematic = primary
@@ -118,13 +119,15 @@ const schematic = primary
 >
   <BuildDetail
     {build}
+    {collectionHref}
     favourite={favourite ?? { signInHref: signInHref(Astro.locals.requestedPath) }}
   >
     <CollectionPicker
       slot="collections"
-      client:idle
+      client:load
       target={{ kind: "build", id }}
-      fallbackHref={addToCollectionRoute.href({ query: { build: id, return: route.href() } })}
+      fallbackHref={collectionHref}
+      menuLink
       apiBaseUrl={Astro.locals.config.apiBaseUrl}
       signedIn={Boolean(Astro.locals.session?.user)}
     />

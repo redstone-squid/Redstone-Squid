@@ -1,6 +1,7 @@
 <script lang="ts">
   import ListPlus from "@lucide/svelte/icons/list-plus";
   import { createQuery } from "@tanstack/svelte-query";
+  import { onMount } from "svelte";
   import { ApiError, unwrap } from "@/api-client/api-error";
   import { BrowserApi, errorMessage } from "@/api-client/mutation";
   import {
@@ -32,11 +33,34 @@
     fallbackHref: string;
     apiBaseUrl: string;
     signedIn: boolean;
+    /** Enhance the existing More menu link instead of rendering a trigger. */
+    menuLink?: boolean;
   };
-  let { target, fallbackHref, apiBaseUrl, signedIn }: Props = $props();
+  let { target, fallbackHref, apiBaseUrl, signedIn, menuLink = false }: Props = $props();
 
   const api = $derived(new BrowserApi(apiBaseUrl));
   let open = $state(false);
+  let menuTrigger: HTMLElement | null = null;
+  onMount(() => {
+    if (!signedIn || !menuLink) return;
+    const link = document.querySelector<HTMLAnchorElement>(
+      `[popover] a[href="${CSS.escape(fallbackHref)}"]`,
+    );
+    const menu = link?.closest<HTMLElement>("[popover]");
+    if (!link || !menu) return;
+    menuTrigger = document.querySelector<HTMLButtonElement>(
+      `button[popovertarget="${CSS.escape(menu.id)}"]`,
+    );
+    function show(event: MouseEvent) {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      menu?.hidePopover();
+      open = true;
+    }
+    link.addEventListener("click", show);
+    return () => link.removeEventListener("click", show);
+  });
+
   let failure = $state<string | null>(null);
   let pending = $state(false);
   let title = $state("");
@@ -135,7 +159,8 @@
     size="lg"
     title={m.collectionsAdd()}
     closeLabel={m.collectionsClose()}
-    trigger={{ label: m.collectionsAddAction(), icon: ListPlus }}
+    trigger={menuLink ? undefined : { label: m.collectionsAddAction(), icon: ListPlus }}
+    returnFocus={() => menuTrigger}
     {fallbackHref}
   >
     <Layout pattern="stack" gap="lg">
@@ -176,6 +201,6 @@
       </form>
     </Layout>
   </Dialog>
-{:else}
+{:else if !menuLink}
   <Button href={fallbackHref} icon={ListPlus}>{m.collectionsAddAction()}</Button>
 {/if}
