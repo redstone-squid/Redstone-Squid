@@ -91,22 +91,18 @@ jobs:
         env:
           IMAGE_REPOSITORY: ${{ github.repository }}
         run: |
-          app_tag="$REGISTRY/${IMAGE_REPOSITORY,,}/app:${GITHUB_SHA}"
-          worker_tag="$REGISTRY/${IMAGE_REPOSITORY,,}/worker:${GITHUB_SHA}"
-          web_tag="$REGISTRY/${IMAGE_REPOSITORY,,}/web:${GITHUB_SHA}"
-          web_digest="sha256:$(docker buildx imagetools inspect "$web_tag" --raw | sha256sum | cut -d' ' -f1)"
-          printf 'web_image=%s@%s\n' "${web_tag%:*}" "$web_digest" >> "$GITHUB_OUTPUT"
-          app_digest="sha256:$(docker buildx imagetools inspect "$app_tag" --raw | sha256sum | cut -d' ' -f1)"
-          worker_digest="sha256:$(docker buildx imagetools inspect "$worker_tag" --raw | sha256sum | cut -d' ' -f1)"
-          printf 'app_image=%s@%s\n' "${app_tag%:*}" "$app_digest" >> "$GITHUB_OUTPUT"
-          printf 'worker_image=%s@%s\n' "${worker_tag%:*}" "$worker_digest" >> "$GITHUB_OUTPUT"
+          for service in app worker web; do
+            repository="$REGISTRY/${IMAGE_REPOSITORY,,}/$service"
+            digest=$(docker buildx imagetools inspect "$repository:$GITHUB_SHA" --raw | sha256sum | cut -d' ' -f1)
+            printf '%s_image=%s@sha256:%s\n' "$service" "$repository" "$digest" >> "$GITHUB_OUTPUT"
+          done
 
       - name: Smoke test the published images
         env:
           WEB_IMAGE: ${{ steps.references.outputs.web_image }}
           APP_IMAGE: ${{ steps.references.outputs.app_image }}
           WORKER_IMAGE: ${{ steps.references.outputs.worker_image }}
-        run: bash scripts/release-smoke.sh "$APP_IMAGE" "$WORKER_IMAGE" "$WEB_IMAGE"
+        run: bash deploy/smoke.sh "$APP_IMAGE" "$WORKER_IMAGE" "$WEB_IMAGE"
 
       - name: Promote the tested release
         if: github.ref == 'refs/heads/master'
@@ -121,4 +117,6 @@ jobs:
           printf '%s\n%s\n' "$APP_IMAGE" "$WORKER_IMAGE" > release
           printf '%s\n' "$WEB_IMAGE" > web
           printf 'FROM scratch\nCOPY web /web\nCOPY release /release\nCMD ["/release"]\n' > Dockerfile
-          docker buildx build --push --tag "$REGISTRY/${IMAGE_REPOSITORY,,}/release:production" .
+          docker buildx build --push --tag "$REGISTRY/${IMAGE_REPOSITORY,,}/release:production" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --label "squid.app=$APP_IMAGE" --label "squid.worker=$WORKER_IMAGE" --label "squid.web=$WEB_IMAGE" .
