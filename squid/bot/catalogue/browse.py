@@ -12,9 +12,10 @@ import squid_ui.ext.discord as sd
 import squid_ui_widgets as sp
 from squid.bot.accounts.identity import with_account
 from squid.bot.app import RedstoneSquid
+from squid.bot.catalogue import CATALOGUE_PAGE_SIZE, MAX_CATALOGUE_PAGE_SIZE
 from squid.bot.catalogue.build_feedback import BuildReportScreen, BuildVersionsScreen
 from squid.bot.catalogue.build_label import build_label, build_subtitle
-from squid.bot.catalogue.record_browser import CATALOGUE_PAGE_SIZE, record_browser
+from squid.bot.catalogue.record_browser import record_browser
 from squid.bot.catalogue.records import RecordsScreen
 from squid.bot.catalogue.rows import build_row
 from squid.bot.catalogue.schematics.tools import SchematicTools
@@ -508,6 +509,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
             detail=self._detail,
             refresh_on_back=True,
             fetch_size=CATALOGUE_PAGE_SIZE,
+            maximum_fetch_size=MAX_CATALOGUE_PAGE_SIZE,
             show_fetch_size=True,
             title=tr(t"bot-submission-build-browse-build-catalogue = Build catalogue"),
             empty=tr(t"build-list-empty = No builds are available."),

@@ -3,8 +3,8 @@
 from enum import StrEnum
 from functools import partial
 
+from squid.bot.catalogue import CATALOGUE_PAGE_SIZE
 from squid.bot.catalogue.browse import BuildBrowseScreen
-from squid.bot.catalogue.record_browser import CATALOGUE_PAGE_SIZE
 from squid.bot.catalogue.search.results import SearchScreen
 from squid.bot.routes import AppRequest
 from squid.bot.submission.build_card import BuildCard

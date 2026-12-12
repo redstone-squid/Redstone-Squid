@@ -20,6 +20,7 @@ async def test_browser_fetch_size_form_validates_and_reloads(target: Target, val
         label=str,
         detail=str,
         fetch_size=10,
+        maximum_fetch_size=25,
         show_fetch_size=True,
     )
     root = MessageRoot(browser, access=Everyone(), timeout=None, target=target, nav=page_jump_nav)

@@ -9,6 +9,7 @@ from discord.utils import format_dt
 import squid_ui as sl
 import squid_ui.ext.discord as sd
 import squid_ui_widgets as sp
+from squid.bot.catalogue import CATALOGUE_PAGE_SIZE, MAX_CATALOGUE_PAGE_SIZE
 from squid.bot.catalogue.record_display import record_result_line, record_standings
 from squid.bot.catalogue.rows import catalogue_row
 from squid.bot.follows import follow_control
@@ -24,9 +25,6 @@ from squid_ui.sources import batch_fingerprint
 
 if TYPE_CHECKING:
     from squid.bot.app import RedstoneSquid
-
-CATALOGUE_PAGE_SIZE = 15
-"""Rows per page in the catalogue's build, record, and search lists; viewers can change it."""
 
 
 class RecordSource:
@@ -138,6 +136,7 @@ def record_browser(
         summary=lambda record: catalogue_row(session.label(record), record_result_line(record)),
         detail=detail,
         overflow=sp.PageOverflow.KEEP,
+        maximum_fetch_size=MAX_CATALOGUE_PAGE_SIZE,
         show_fetch_size=True,
         title=tr(t"record-browse-title = Records"),
         empty=tr(t"record-browse-empty = No published records are available."),

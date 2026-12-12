@@ -87,4 +87,6 @@ the detail on a focus change, while a refresh of the same focus preserves the
 child's local state. Use a separate child screen to open an object outside the
 current collection, keeping the parent's filters and focus intact.
 
-Use `fetch_size` to set how many items a source returns in one batch; each batch is one page.
+`fetch_size` sets how many entries the source loads at once. A picker can page through
+that batch locally when its target limits the number of options. For a Browser with
+`show_fetch_size=True`, set `maximum_fetch_size` to the largest batch your source accepts.

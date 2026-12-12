@@ -8,6 +8,7 @@ import squid_ui as sl
 import squid_ui.ext.discord as sd
 import squid_ui_widgets as sp
 from squid.bot.app import RedstoneSquid
+from squid.bot.catalogue import MAX_CATALOGUE_PAGE_SIZE
 from squid.bot.catalogue.build_label import build_label, build_subtitle
 from squid.bot.catalogue.record_display import record_result_line, record_standings
 from squid.bot.catalogue.rows import DETAIL_INDENT, build_row, catalogue_row
@@ -449,6 +450,7 @@ class SearchScreen(sd.Screen[None, Any, RedstoneSquid]):
             detail=self._detail,
             overview=self._overview,
             fetch_size=request.page_size,
+            maximum_fetch_size=MAX_CATALOGUE_PAGE_SIZE,
             show_fetch_size=True,
             title=title,
             empty=(),
