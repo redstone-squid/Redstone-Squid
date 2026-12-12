@@ -203,10 +203,10 @@ async def test_personal_settings_work_without_an_account_or_server_access(guild_
         await choose("default")
         assert settings.titles is None
         await choose("zh-CN")
-        assert settings.language == "zh-CN"
+        assert await settings.personal_locale() == "zh-CN"
         assert any("目录标题" in line for line in displayed_text(message))
         await choose("-")
-        assert settings.language is None
+        assert await settings.personal_locale() is None
         assert any("Catalogue titles" in line for line in displayed_text(message))
         assert not accounts.accounts
 
