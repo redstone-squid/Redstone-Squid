@@ -7715,16 +7715,10 @@ standing-left = Leaves category
 # squid/bot/catalogue/standings.py:277, squid/bot/catalogue/standings.py:298
 standing-missing = Missing { $fields }
 
-# squid/bot/catalogue/standings.py:397
-standing-next = Next
-
 # squid/bot/catalogue/standings.py:280
 standing-none = No matching record category.
 
-# squid/bot/catalogue/standings.py:389
-standing-previous = Previous
-
-# squid/bot/catalogue/standings.py:305
+# squid/bot/catalogue/standings.py:308
 standing-proposed = Proposed
 
 # squid/bot/catalogue/standings.py:161

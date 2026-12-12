@@ -25859,15 +25859,6 @@
       "squid/bot/catalogue/standings.py:298"
     ]
   },
-  "standing-next": {
-    "fingerprint": "4a17013af7db8b4a37d44cfa4ac661fc0492f3eeeb522e6a58f02f5eb4b48d3e",
-    "attributes": [],
-    "has_value": true,
-    "arguments": [],
-    "locations": [
-      "squid/bot/catalogue/standings.py:397"
-    ]
-  },
   "standing-none": {
     "fingerprint": "177ba5bf855fd0138591d33ec800f79e9f7631bf8b4f63a8176cf29d7218d678",
     "attributes": [],
@@ -25875,15 +25866,6 @@
     "arguments": [],
     "locations": [
       "squid/bot/catalogue/standings.py:280"
-    ]
-  },
-  "standing-previous": {
-    "fingerprint": "63073f9c298a376c05539082b902fd58eec84cf4180699d78dc3fda36140a7fd",
-    "attributes": [],
-    "has_value": true,
-    "arguments": [],
-    "locations": [
-      "squid/bot/catalogue/standings.py:389"
     ]
   },
   "standing-proposed": {
