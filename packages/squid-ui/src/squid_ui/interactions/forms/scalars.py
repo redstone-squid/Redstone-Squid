@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from typing import Literal, override
 
 from squid_ui.content.text import TextLike
-from squid_ui.interactions.forms.fields import FormField, _invalid
+from squid_ui.interactions.forms.fields import FormField, FormValueError, _invalid
 
 
 @dataclass(frozen=True, slots=True)
@@ -159,3 +159,12 @@ class BoolField[RequiredT: (Literal[True], Literal[False]) = Literal[True]](Form
         if normalized in {"0", "false", "no", "off"}:
             return False
         return _invalid(self.chrome.form_invalid_boolean)
+
+    @override
+    def format(self, value: object) -> bool | None:
+        if not isinstance(value, str | int):
+            return None
+        try:
+            return self.parse(value)
+        except FormValueError:
+            return None

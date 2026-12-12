@@ -379,6 +379,14 @@ def test_a_prefill_that_survived_a_json_round_trip_is_kept() -> None:
     assert sl.forms.BoolField().format(value=True) is True
 
 
+@pytest.mark.parametrize(
+    ("stored", "expected"),
+    [("false", False), ("0", False), ("OFF", False), ("yes", True), (1, True), ("invalid", None)],
+)
+def test_boolean_prefill_restores_the_submitted_state(stored: object, expected: bool | None) -> None:
+    assert sl.forms.BoolField().format(stored) is expected
+
+
 def test_temporal_field_prefill_uses_isoformat() -> None:
     instant = datetime(2026, 8, 22, 14, 30, tzinfo=UTC)
 
