@@ -321,9 +321,15 @@ def test_versioned_routes_declare_rate_limits_and_input_validation(document: dic
 def test_readiness_and_build_responses_declare_the_wire_shapes(document: dict[str, Any]) -> None:
     paths = document["paths"]
     for path in ("/readyz", "/health"):
-        failure = paths[path]["get"]["responses"]["503"]
-        assert failure["content"]["application/json"]["schema"] == {"$ref": "#/components/schemas/ReadinessStatus"}
-        assert "RateLimit" not in failure["headers"]
+        responses = paths[path]["get"]["responses"]
+        for status, model, state in (("200", "ReadyResponse", "ready"), ("503", "NotReadyResponse", "not_ready")):
+            response = responses[status]
+            assert response["content"]["application/json"]["schema"] == {"$ref": f"#/components/schemas/{model}"}
+            assert "RateLimit" not in response["headers"]
+            schema = document["components"]["schemas"][model]
+            assert schema["required"] == ["status"]
+            assert schema["additionalProperties"] is False
+            assert schema["properties"]["status"]["const"] == state
     assert paths["/health"]["get"]["deprecated"]
     assert paths["/verify"]["post"]["deprecated"]
 

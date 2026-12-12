@@ -157,7 +157,7 @@ def _postprocess(document: dict[str, Any]) -> None:
     # The HTTP body is the union itself. Its query shapes reject additional fields.
     for name in ("LiveRecordLookup", "PublishedRecordLookup"):
         schemas[name] = schemas[name]["properties"]["root"]
-    for name in ("DoorPointQuery", "DoorRangeQuery", "DoorRecordQuery"):
+    for name in ("DoorPointQuery", "DoorRangeQuery", "DoorRecordQuery", "ReadyResponse", "NotReadyResponse"):
         schemas[name]["additionalProperties"] = False
     # Use the response schema so defaulted discriminators are required on the wire.
     context = ValidationContext.model_json_schema(mode="serialization", ref_template="#/components/schemas/{model}")

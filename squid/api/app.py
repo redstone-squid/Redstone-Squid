@@ -3,7 +3,7 @@
 import atexit
 from collections.abc import Callable
 from contextlib import asynccontextmanager
-from typing import Literal, TypedDict
+from typing import Literal
 from uuid import UUID
 
 from litestar import Litestar, Request, Response, get, post
@@ -14,7 +14,7 @@ from litestar.openapi import OpenAPIConfig
 from litestar.openapi.datastructures import ResponseSpec
 from litestar.openapi.spec import Tag
 from litestar.params import JSONBody
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 from whenever import Instant
 lazy import uvicorn
 
@@ -83,28 +83,35 @@ async def live() -> dict[str, str]:
     return {"status": "ok"}
 
 
-class ReadinessStatus(TypedDict):
-    status: Literal["ready", "not_ready"]
+class ReadyResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    status: Literal["ready"]
+
+
+class NotReadyResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    status: Literal["not_ready"]
 
 
 @get(
     "/readyz",
     responses={
+        200: ResponseSpec(ReadyResponse, description="Required database state is available.", generate_examples=False),
         503: ResponseSpec(
-            ReadinessStatus, description="Required database state is unavailable.", generate_examples=False
-        )
+            NotReadyResponse, description="Required database state is unavailable.", generate_examples=False
+        ),
     },
     operation_id="health_ready",
     security=[ANONYMOUS],
     opt=contract(cli=internal("Deployment readiness probe.")),
 )
-async def ready(request: Request) -> Response[ReadinessStatus]:
+async def ready(request: Request) -> Response[ReadyResponse | NotReadyResponse]:
     """Report whether required database state matches this release."""
     try:
         await request.app.state.runtime.ready()
     except Exception:
-        return Response({"status": "not_ready"}, status_code=503)
-    return Response({"status": "ready"})
+        return Response(NotReadyResponse(status="not_ready"), status_code=503)
+    return Response(ReadyResponse(status="ready"))
 
 
 class User(BaseModel):
