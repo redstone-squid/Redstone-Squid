@@ -21,7 +21,7 @@ test("a moderator opens the review queue on the oldest queue with work and takes
   );
   await queues.getByRole("link", { name: m.reportsTitle("en") }).click();
 
-  const group = page.getByRole("article").filter({ hasText: m.reportsInvalid({ count: 1 }, "en") });
+  const group = page.getByRole("article").filter({ hasText: m.reportsInvalid("en") });
   await expect(group.getByText("Just a meme")).toBeVisible();
   await expect(group.getByText(/squidder/)).toBeVisible();
   await group.getByRole("textbox", { name: m.reportsTakeDownReason("en") }).fill("Not a door");
@@ -40,9 +40,7 @@ test("a moderator compares a record report with the record's holder and marks it
 }) => {
   await signInAs(context, "moderator");
   await page.goto("/review?tab=reports");
-  const group = page
-    .getByRole("article")
-    .filter({ hasText: m.reportsBetterBuild({ count: 1 }, "en") });
+  const group = page.getByRole("article").filter({ hasText: m.reportsBetterBuild("en") });
   await expect(
     group.getByRole("link", {
       name: "Fastest Smallest Observerless 5×5 seamless door (Directional)",

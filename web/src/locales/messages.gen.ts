@@ -3444,18 +3444,6 @@ export function recordsChangeValue(
   }
 }
 
-/** Current record */
-export function recordHolders(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Current record";
-    case "zh-CN":
-      return "当前纪录";
-    case "en-XA":
-      return "[" + "Çûŕŕéñţ ŕéçöŕđ" + "······]";
-  }
-}
-
 /** Builds sharing this record */
 export function recordCoHolders(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -3556,18 +3544,18 @@ export function recordContenders(locale: Locale = getLocale()): string {
   }
 }
 
-/** Each of these builds is missing a fact needed to compare it with the record. If you know it, add it to the build. */
+/** Each is missing a fact needed to compare it with the record. */
 export function recordContendersDescription(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Each of these builds is missing a fact needed to compare it with the record. If you know it, add it to the build.";
+      return "Each is missing a fact needed to compare it with the record.";
     case "zh-CN":
-      return "这些作品缺少与现有纪录比较所需的数据。如果你知道，请补充到作品中。";
+      return "这些作品缺少与纪录比较所需的数据。";
     case "en-XA":
       return (
         "[" +
-        "Éåçĥ öƒ ţĥéšé ƀûîļđš îš ɱîššîñĝ å ƒåçţ ñééđéđ ţö çöɱþåŕé îţ ŵîţĥ ţĥé ŕéçöŕđ. Îƒ ýöû ķñöŵ îţ, åđđ îţ ţö ţĥé ƀûîļđ." +
-        "··············································]"
+        "Éåçĥ îš ɱîššîñĝ å ƒåçţ ñééđéđ ţö çöɱþåŕé îţ ŵîţĥ ţĥé ŕéçöŕđ." +
+        "························]"
       );
   }
 }
@@ -6541,18 +6529,6 @@ export function settingsProfilePublic(locale: Locale = getLocale()): string {
   }
 }
 
-/** What people see on your creator page. */
-export function settingsProfilePublicDescription(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "What people see on your creator page.";
-    case "zh-CN":
-      return "别人在你的创作者页面上看到的内容。";
-    case "en-XA":
-      return "[" + "Ŵĥåţ þéöþļé šéé öñ ýöûŕ çŕéåţöŕ þåĝé." + "···············]";
-  }
-}
-
 /** View public page */
 export function settingsProfileView(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -6574,18 +6550,6 @@ export function settingsProfilePicture(locale: Locale = getLocale()): string {
       return "头像";
     case "en-XA":
       return "[" + "Þîçţûŕé" + "···]";
-  }
-}
-
-/** Pictures come from your linked accounts. */
-export function settingsProfilePictureHint(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Pictures come from your linked accounts.";
-    case "zh-CN":
-      return "头像来自你关联的账号。";
-    case "en-XA":
-      return "[" + "Þîçţûŕéš çöɱé ƒŕöɱ ýöûŕ ļîñķéđ åççöûñţš." + "················]";
   }
 }
 
@@ -6663,18 +6627,6 @@ export function settingsProfileBio(locale: Locale = getLocale()): string {
   }
 }
 
-/** A few lines about you and what you build. */
-export function settingsProfileBioHint(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "A few lines about you and what you build.";
-    case "zh-CN":
-      return "用几句话介绍你和你的作品。";
-    case "en-XA":
-      return "[" + "Å ƒéŵ ļîñéš åƀöûţ ýöû åñđ ŵĥåţ ýöû ƀûîļđ." + "·················]";
-  }
-}
-
 /** Links */
 export function settingsProfileLinks(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -6684,22 +6636,6 @@ export function settingsProfileLinks(locale: Locale = getLocale()): string {
       return "链接";
     case "en-XA":
       return "[" + "Ļîñķš" + "··]";
-  }
-}
-
-/** Up to 10 links, such as your YouTube channel. Each must start with https://. */
-export function settingsProfileLinksHint(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Up to 10 links, such as your YouTube channel. Each must start with https://.";
-    case "zh-CN":
-      return "最多 10 个链接，例如你的 YouTube 频道。每个链接须以 https:// 开头。";
-    case "en-XA":
-      return (
-        "[" +
-        "Ûþ ţö 10 ļîñķš, šûçĥ åš ýöûŕ ÝöûŢûƀé çĥåññéļ. Éåçĥ ɱûšţ šţåŕţ ŵîţĥ ĥţţþš://." +
-        "·······························]"
-      );
   }
 }
 
@@ -6926,22 +6862,6 @@ export function settingsCreditedBuilds(locale: Locale = getLocale()): string {
   }
 }
 
-/** Published builds that name you, including credits under names only you can see. */
-export function settingsCreditedBuildsDescription(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Published builds that name you, including credits under names only you can see.";
-    case "zh-CN":
-      return "署有你名字的已发布作品，包括只有你能看到的署名。";
-    case "en-XA":
-      return (
-        "[" +
-        "Þûƀļîšĥéđ ƀûîļđš ţĥåţ ñåɱé ýöû, îñçļûđîñĝ çŕéđîţš ûñđéŕ ñåɱéš öñļý ýöû çåñ šéé." +
-        "································]"
-      );
-  }
-}
-
 /** No published builds credit you yet. */
 export function settingsCreditedBuildsEmpty(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -6954,18 +6874,18 @@ export function settingsCreditedBuildsEmpty(locale: Locale = getLocale()): strin
   }
 }
 
-/** Names you asked to be credited under. Moderators check each claim before the builds move to your profile. */
+/** Moderators check each claim before the builds move to your profile. */
 export function settingsClaimsDescription(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Names you asked to be credited under. Moderators check each claim before the builds move to your profile.";
+      return "Moderators check each claim before the builds move to your profile.";
     case "zh-CN":
-      return "你申请认领的署名。管理员审核每项申请后，作品才会转到你的资料下。";
+      return "管理员审核每项申请后，作品才会转到你的资料下。";
     case "en-XA":
       return (
         "[" +
-        "Ñåɱéš ýöû åšķéđ ţö ƀé çŕéđîţéđ ûñđéŕ. Ṁöđéŕåţöŕš çĥéçķ éåçĥ çļåîɱ ƀéƒöŕé ţĥé ƀûîļđš ɱöṽé ţö ýöûŕ þŕöƒîļé." +
-        "··········································]"
+        "Ṁöđéŕåţöŕš çĥéçķ éåçĥ çļåîɱ ƀéƒöŕé ţĥé ƀûîļđš ɱöṽé ţö ýöûŕ þŕöƒîļé." +
+        "···························]"
       );
   }
 }
@@ -7511,22 +7431,6 @@ export function settingsLinkedAccounts(locale: Locale = getLocale()): string {
   }
 }
 
-/** Accounts that sign you in or prove which Minecraft player you are. */
-export function settingsLinkedAccountsDescription(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Accounts that sign you in or prove which Minecraft player you are.";
-    case "zh-CN":
-      return "用于登录或证明你是哪个 Minecraft 玩家的账号。";
-    case "en-XA":
-      return (
-        "[" +
-        "Åççöûñţš ţĥåţ šîĝñ ýöû îñ öŕ þŕöṽé ŵĥîçĥ Ṁîñéçŕåƒţ þļåýéŕ ýöû åŕé." +
-        "···························]"
-      );
-  }
-}
-
 /** Link Discord account */
 export function settingsLinkDiscord(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -8023,18 +7927,6 @@ export function settingsBrowsers(locale: Locale = getLocale()): string {
   }
 }
 
-/** Sign out any browser you don’t recognize. */
-export function settingsBrowsersDescription(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Sign out any browser you don’t recognize.";
-    case "zh-CN":
-      return "如有不认识的浏览器，请将其退出登录。";
-    case "en-XA":
-      return "[" + "Šîĝñ öûţ åñý ƀŕöŵšéŕ ýöû đöñ’ţ ŕéçöĝñîžé." + "·················]";
-  }
-}
-
 /** { $browser } on { $platform } */
 export function settingsSessionBrowserOn(
   args: { browser: string | number; platform: string | number },
@@ -8263,18 +8155,6 @@ export function settingsCliDevices(locale: Locale = getLocale()): string {
       return "命令行设备";
     case "en-XA":
       return "[" + "Çöɱɱåñđ-ļîñé đéṽîçéš" + "········]";
-  }
-}
-
-/** Computers where you signed in to the Squid CLI. */
-export function settingsCliDevicesDescription(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Computers where you signed in to the Squid CLI.";
-    case "zh-CN":
-      return "你登录过 Squid CLI 的电脑。";
-    case "en-XA":
-      return "[" + "Çöɱþûţéŕš ŵĥéŕé ýöû šîĝñéđ îñ ţö ţĥé Šǫûîđ ÇĻÎ." + "···················]";
   }
 }
 
@@ -9326,22 +9206,6 @@ export function signInTitle(locale: Locale = getLocale()): string {
   }
 }
 
-/** On your first sign-in, Redstone Squid creates an account linked to your provider ID. */
-export function signInDescription(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "On your first sign-in, Redstone Squid creates an account linked to your provider ID.";
-    case "zh-CN":
-      return "首次登录时，Redstone Squid 会创建一个关联登录服务账户 ID 的账户。";
-    case "en-XA":
-      return (
-        "[" +
-        "Öñ ýöûŕ ƒîŕšţ šîĝñ-îñ, Ŕéđšţöñé Šǫûîđ çŕéåţéš åñ åççöûñţ ļîñķéđ ţö ýöûŕ þŕöṽîđéŕ ÎĐ." +
-        "··································]"
-      );
-  }
-}
-
 /** By continuing, you agree to the */
 export function signInAgreement(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -9775,191 +9639,51 @@ export function reportsTitle(locale: Locale = getLocale()): string {
   }
 }
 
-/** Members' reports about published builds and records, oldest first. A decision closes every report in its group. */
-export function reportsDescription(locale: Locale = getLocale()): string {
+/** Incorrect data */
+export function reportsIncorrectData(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Members' reports about published builds and records, oldest first. A decision closes every report in its group.";
+      return "Incorrect data";
     case "zh-CN":
-      return "成员对已发布作品和纪录的举报，最早的排在前面。处理一组会关闭其中的所有举报。";
+      return "数据有误";
     case "en-XA":
-      return (
-        "[" +
-        "Ṁéɱƀéŕš' ŕéþöŕţš åƀöûţ þûƀļîšĥéđ ƀûîļđš åñđ ŕéçöŕđš, öļđéšţ ƒîŕšţ. Å đéçîšîöñ çļöšéš éṽéŕý ŕéþöŕţ îñ îţš ĝŕöûþ." +
-        "·············································]"
-      );
+      return "[" + "Îñçöŕŕéçţ đåţå" + "······]";
   }
 }
 
-/** { $count -> [one] Incorrect data, reported once *[other] Incorrect data, reported { $count } times } */
-export function reportsIncorrectData(
-  args: { count: number },
-  locale: Locale = getLocale(),
-): string {
+/** Wrong build kind */
+export function reportsWrongCategory(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return select(
-        locale,
-        args.count,
-        {
-          one: "Incorrect data, reported once",
-          other: "Incorrect data, reported " + formatNumber(locale, args.count) + " times",
-        },
-        "other",
-      );
+      return "Wrong build kind";
     case "zh-CN":
-      return select(
-        locale,
-        args.count,
-        {
-          one: "数据有误，被举报 1 次",
-          other: "数据有误，被举报 " + formatNumber(locale, args.count) + " 次",
-        },
-        "other",
-      );
+      return "分类错误";
     case "en-XA":
-      return (
-        "[" +
-        select(
-          locale,
-          args.count,
-          {
-            one: "Îñçöŕŕéçţ đåţå, ŕéþöŕţéđ öñçé",
-            other: "Îñçöŕŕéçţ đåţå, ŕéþöŕţéđ " + formatNumber(locale, args.count) + " ţîɱéš",
-          },
-          "other",
-        ) +
-        "·············]"
-      );
+      return "[" + "Ŵŕöñĝ ƀûîļđ ķîñđ" + "·······]";
   }
 }
 
-/** { $count -> [one] Wrong build kind, reported once *[other] Wrong build kind, reported { $count } times } */
-export function reportsWrongCategory(
-  args: { count: number },
-  locale: Locale = getLocale(),
-): string {
+/** Not a real build */
+export function reportsInvalid(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return select(
-        locale,
-        args.count,
-        {
-          one: "Wrong build kind, reported once",
-          other: "Wrong build kind, reported " + formatNumber(locale, args.count) + " times",
-        },
-        "other",
-      );
+      return "Not a real build";
     case "zh-CN":
-      return select(
-        locale,
-        args.count,
-        {
-          one: "分类错误，被举报 1 次",
-          other: "分类错误，被举报 " + formatNumber(locale, args.count) + " 次",
-        },
-        "other",
-      );
+      return "不是真正的作品";
     case "en-XA":
-      return (
-        "[" +
-        select(
-          locale,
-          args.count,
-          {
-            one: "Ŵŕöñĝ ƀûîļđ ķîñđ, ŕéþöŕţéđ öñçé",
-            other: "Ŵŕöñĝ ƀûîļđ ķîñđ, ŕéþöŕţéđ " + formatNumber(locale, args.count) + " ţîɱéš",
-          },
-          "other",
-        ) +
-        "··············]"
-      );
+      return "[" + "Ñöţ å ŕéåļ ƀûîļđ" + "·······]";
   }
 }
 
-/** { $count -> [one] Not a real build, reported once *[other] Not a real build, reported { $count } times } */
-export function reportsInvalid(args: { count: number }, locale: Locale = getLocale()): string {
+/** Another build should hold this */
+export function reportsBetterBuild(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return select(
-        locale,
-        args.count,
-        {
-          one: "Not a real build, reported once",
-          other: "Not a real build, reported " + formatNumber(locale, args.count) + " times",
-        },
-        "other",
-      );
+      return "Another build should hold this";
     case "zh-CN":
-      return select(
-        locale,
-        args.count,
-        {
-          one: "不是真正的作品，被举报 1 次",
-          other: "不是真正的作品，被举报 " + formatNumber(locale, args.count) + " 次",
-        },
-        "other",
-      );
+      return "应由另一个作品保持";
     case "en-XA":
-      return (
-        "[" +
-        select(
-          locale,
-          args.count,
-          {
-            one: "Ñöţ å ŕéåļ ƀûîļđ, ŕéþöŕţéđ öñçé",
-            other: "Ñöţ å ŕéåļ ƀûîļđ, ŕéþöŕţéđ " + formatNumber(locale, args.count) + " ţîɱéš",
-          },
-          "other",
-        ) +
-        "··············]"
-      );
-  }
-}
-
-/** { $count -> [one] Another build should hold this, reported once *[other] Another build should hold this, reported { $count } times } */
-export function reportsBetterBuild(args: { count: number }, locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return select(
-        locale,
-        args.count,
-        {
-          one: "Another build should hold this, reported once",
-          other:
-            "Another build should hold this, reported " +
-            formatNumber(locale, args.count) +
-            " times",
-        },
-        "other",
-      );
-    case "zh-CN":
-      return select(
-        locale,
-        args.count,
-        {
-          one: "应由另一个作品保持，被举报 1 次",
-          other: "应由另一个作品保持，被举报 " + formatNumber(locale, args.count) + " 次",
-        },
-        "other",
-      );
-    case "en-XA":
-      return (
-        "[" +
-        select(
-          locale,
-          args.count,
-          {
-            one: "Åñöţĥéŕ ƀûîļđ šĥöûļđ ĥöļđ ţĥîš, ŕéþöŕţéđ öñçé",
-            other:
-              "Åñöţĥéŕ ƀûîļđ šĥöûļđ ĥöļđ ţĥîš, ŕéþöŕţéđ " +
-              formatNumber(locale, args.count) +
-              " ţîɱéš",
-          },
-          "other",
-        ) +
-        "···················]"
-      );
+      return "[" + "Åñöţĥéŕ ƀûîļđ šĥöûļđ ĥöļđ ţĥîš" + "············]";
   }
 }
 
@@ -10178,18 +9902,6 @@ export function reportsTakenDown(locale: Locale = getLocale()): string {
   }
 }
 
-/** Everything waiting on moderators, oldest first. */
-export function reviewDescription(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Everything waiting on moderators, oldest first.";
-    case "zh-CN":
-      return "所有等待版主处理的事项，最早的排在前面。";
-    case "en-XA":
-      return "[" + "Éṽéŕýţĥîñĝ ŵåîţîñĝ öñ ɱöđéŕåţöŕš, öļđéšţ ƒîŕšţ." + "···················]";
-  }
-}
-
 /** Queues */
 export function reviewQueues(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -10286,35 +9998,15 @@ export function reviewTabClaims(locale: Locale = getLocale()): string {
   }
 }
 
-/** New builds and edits waiting for votes. Open one to read it in full and vote. */
-export function reviewBuildsDescription(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "New builds and edits waiting for votes. Open one to read it in full and vote.";
-    case "zh-CN":
-      return "等待投票的新作品和编辑。打开一项即可查看全部内容并投票。";
-    case "en-XA":
-      return (
-        "[" +
-        "Ñéŵ ƀûîļđš åñđ éđîţš ŵåîţîñĝ ƒöŕ ṽöţéš. Öþéñ öñé ţö ŕéåđ îţ îñ ƒûļļ åñđ ṽöţé." +
-        "·······························]"
-      );
-  }
-}
-
-/** Drafts stuck on something only staff can fix, mostly from Discord. Open one to correct it. */
+/** Drafts stuck on something only staff can fix. */
 export function reviewAttentionDescription(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Drafts stuck on something only staff can fix, mostly from Discord. Open one to correct it.";
+      return "Drafts stuck on something only staff can fix.";
     case "zh-CN":
-      return "卡在只有工作人员才能修复的问题上的草稿，大多来自 Discord。打开一项进行更正。";
+      return "卡在只有工作人员才能修复的问题上的草稿。";
     case "en-XA":
-      return (
-        "[" +
-        "Đŕåƒţš šţûçķ öñ šöɱéţĥîñĝ öñļý šţåƒƒ çåñ ƒîẋ, ɱöšţļý ƒŕöɱ Đîšçöŕđ. Öþéñ öñé ţö çöŕŕéçţ îţ." +
-        "····································]"
-      );
+      return "[" + "Đŕåƒţš šţûçķ öñ šöɱéţĥîñĝ öñļý šţåƒƒ çåñ ƒîẋ." + "··················]";
   }
 }
 
@@ -10350,51 +10042,43 @@ export function reviewCorrectionsDiscord(locale: Locale = getLocale()): string {
   }
 }
 
-/** Builds whose members disagree on whether they work in a Minecraft version. Open the build to settle it. */
+/** Builds whose members disagree on whether they work in a Minecraft version. */
 export function reviewVersionsDescription(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Builds whose members disagree on whether they work in a Minecraft version. Open the build to settle it.";
+      return "Builds whose members disagree on whether they work in a Minecraft version.";
     case "zh-CN":
-      return "成员对其在某个 Minecraft 版本中能否运行意见不一的作品。打开作品进行裁定。";
+      return "成员对其在某个 Minecraft 版本中能否运行意见不一的作品。";
     case "en-XA":
       return (
         "[" +
-        "Ɓûîļđš ŵĥöšé ɱéɱƀéŕš đîšåĝŕéé öñ ŵĥéţĥéŕ ţĥéý ŵöŕķ îñ å Ṁîñéçŕåƒţ ṽéŕšîöñ. Öþéñ ţĥé ƀûîļđ ţö šéţţļé îţ." +
-        "··········································]"
+        "Ɓûîļđš ŵĥöšé ɱéɱƀéŕš đîšåĝŕéé öñ ŵĥéţĥéŕ ţĥéý ŵöŕķ îñ å Ṁîñéçŕåƒţ ṽéŕšîöñ." +
+        "······························]"
       );
   }
 }
 
-/** Showcase tags members proposed. Approving one lets everyone use it. */
+/** Approving a tag lets everyone use it. */
 export function reviewTagsDescription(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Showcase tags members proposed. Approving one lets everyone use it.";
+      return "Approving a tag lets everyone use it.";
     case "zh-CN":
-      return "成员提议的展示标签。批准后所有人都可以使用。";
+      return "批准后所有人都可以使用该标签。";
     case "en-XA":
-      return (
-        "[" +
-        "Šĥöŵçåšé ţåĝš ɱéɱƀéŕš þŕöþöšéđ. Åþþŕöṽîñĝ öñé ļéţš éṽéŕýöñé ûšé îţ." +
-        "···························]"
-      );
+      return "[" + "Åþþŕöṽîñĝ å ţåĝ ļéţš éṽéŕýöñé ûšé îţ." + "···············]";
   }
 }
 
-/** Members asking for the credits under a name. Check that their identities match before approving. */
+/** Check that the identities match before approving. */
 export function reviewClaimsDescription(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Members asking for the credits under a name. Check that their identities match before approving.";
+      return "Check that the identities match before approving.";
     case "zh-CN":
-      return "成员申请认领某个署名下的作品。批准前请确认其身份是否相符。";
+      return "批准前请确认身份是否相符。";
     case "en-XA":
-      return (
-        "[" +
-        "Ṁéɱƀéŕš åšķîñĝ ƒöŕ ţĥé çŕéđîţš ûñđéŕ å ñåɱé. Çĥéçķ ţĥåţ ţĥéîŕ îđéñţîţîéš ɱåţçĥ ƀéƒöŕé åþþŕöṽîñĝ." +
-        "·······································]"
-      );
+      return "[" + "Çĥéçķ ţĥåţ ţĥé îđéñţîţîéš ɱåţçĥ ƀéƒöŕé åþþŕöṽîñĝ." + "····················]";
   }
 }
 
@@ -11890,35 +11574,6 @@ export function buildCategoryTitle(
   }
 }
 
-/** It's listed as { $category } now. The build keeps its ID, credits, links, overall size and tags. */
-export function buildCategoryDescription(
-  args: { category: string | number },
-  locale: Locale = getLocale(),
-): string {
-  switch (locale) {
-    case "en":
-      return (
-        "It's listed as " +
-        formatValue(locale, args.category) +
-        " now. The build keeps its ID, credits, links, overall size and tags."
-      );
-    case "zh-CN":
-      return (
-        "目前归为" +
-        formatValue(locale, args.category) +
-        "。作品会保留编号、署名、链接、整体尺寸和标签。"
-      );
-    case "en-XA":
-      return (
-        "[" +
-        "Îţ'š ļîšţéđ åš " +
-        formatValue(locale, args.category) +
-        " ñöŵ. Ţĥé ƀûîļđ ķééþš îţš ÎĐ, çŕéđîţš, ļîñķš, öṽéŕåļļ šîžé åñđ ţåĝš." +
-        "··································]"
-      );
-  }
-}
-
 /** New build kind */
 export function buildCategoryNew(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -11928,22 +11583,6 @@ export function buildCategoryNew(locale: Locale = getLocale()): string {
       return "新的作品类型";
     case "en-XA":
       return "[" + "Ñéŵ ƀûîļđ ķîñđ" + "······]";
-  }
-}
-
-/** Facts only the current kind has, such as a door's opening, stay in the build's history. Next you can edit the build to add the new kind's facts. */
-export function buildCategoryKept(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Facts only the current kind has, such as a door's opening, stay in the build's history. Next you can edit the build to add the new kind's facts.";
-    case "zh-CN":
-      return "只有当前类型才有的信息（例如门的开口）会保留在作品历史中。接下来可以编辑作品，补充新类型的信息。";
-    case "en-XA":
-      return (
-        "[" +
-        "Ƒåçţš öñļý ţĥé çûŕŕéñţ ķîñđ ĥåš, šûçĥ åš å đööŕ'š öþéñîñĝ, šţåý îñ ţĥé ƀûîļđ'š ĥîšţöŕý. Ñéẋţ ýöû çåñ éđîţ ţĥé ƀûîļđ ţö åđđ ţĥé ñéŵ ķîñđ'š ƒåçţš." +
-        "··························································]"
-      );
   }
 }
 
@@ -12055,18 +11694,6 @@ export function buildReportTitle(
       return "举报 " + formatValue(locale, args.build);
     case "en-XA":
       return "[" + "Ŕéþöŕţ " + formatValue(locale, args.build) + "···]";
-  }
-}
-
-/** Tell moderators what is wrong with this build. */
-export function buildReportDescription(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Tell moderators what is wrong with this build.";
-    case "zh-CN":
-      return "告诉管理员这个作品有什么问题。";
-    case "en-XA":
-      return "[" + "Ţéļļ ɱöđéŕåţöŕš ŵĥåţ îš ŵŕöñĝ ŵîţĥ ţĥîš ƀûîļđ." + "···················]";
   }
 }
 
@@ -12286,20 +11913,6 @@ export function recordReportTitle(
       return "举报 " + formatValue(locale, args.record);
     case "en-XA":
       return "[" + "Ŕéþöŕţ " + formatValue(locale, args.record) + "···]";
-  }
-}
-
-/** Tell moderators which build should hold this record. */
-export function recordReportDescription(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Tell moderators which build should hold this record.";
-    case "zh-CN":
-      return "告诉管理员应由哪个作品保持这项纪录。";
-    case "en-XA":
-      return (
-        "[" + "Ţéļļ ɱöđéŕåţöŕš ŵĥîçĥ ƀûîļđ šĥöûļđ ĥöļđ ţĥîš ŕéçöŕđ." + "·····················]"
-      );
   }
 }
 
@@ -15180,18 +14793,18 @@ export function draftsStart(locale: Locale = getLocale()): string {
   }
 }
 
-/** Pick what you built. Drafts from Discord, the command line and the Minecraft plugins show up here too. */
+/** Drafts from Discord, the command line and the Minecraft plugins show up here too. */
 export function draftsStartDescription(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Pick what you built. Drafts from Discord, the command line and the Minecraft plugins show up here too.";
+      return "Drafts from Discord, the command line and the Minecraft plugins show up here too.";
     case "zh-CN":
-      return "选择你建造的类型。来自 Discord、命令行和 Minecraft 插件的草稿也会显示在这里。";
+      return "来自 Discord、命令行和 Minecraft 插件的草稿也会显示在这里。";
     case "en-XA":
       return (
         "[" +
-        "Þîçķ ŵĥåţ ýöû ƀûîļţ. Đŕåƒţš ƒŕöɱ Đîšçöŕđ, ţĥé çöɱɱåñđ ļîñé åñđ ţĥé Ṁîñéçŕåƒţ þļûĝîñš šĥöŵ ûþ ĥéŕé ţöö." +
-        "·········································]"
+        "Đŕåƒţš ƒŕöɱ Đîšçöŕđ, ţĥé çöɱɱåñđ ļîñé åñđ ţĥé Ṁîñéçŕåƒţ þļûĝîñš šĥöŵ ûþ ĥéŕé ţöö." +
+        "·································]"
       );
   }
 }

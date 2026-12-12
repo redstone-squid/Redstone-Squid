@@ -25,22 +25,24 @@ if (page instanceof Response) return page;
 if (page.failure) Astro.response.status = page.failure.status;
 const { tab, listing } = page;
 
-const tabs: Record<ReviewTab, { label: () => string; description: () => string }> = {
-  builds: { label: m.reviewTabBuilds, description: m.reviewBuildsDescription },
+// A description says only what the tab's name and items don't.
+const tabs: Record<ReviewTab, { label: () => string; description?: () => string }> = {
+  builds: { label: m.reviewTabBuilds },
   attention: { label: m.reviewTabAttention, description: m.reviewAttentionDescription },
   corrections: { label: m.reviewTabCorrections, description: m.reviewCorrectionsDescription },
-  reports: { label: m.reportsTitle, description: m.reportsDescription },
+  reports: { label: m.reportsTitle },
   versions: { label: m.reviewTabVersions, description: m.reviewVersionsDescription },
   tags: { label: m.reviewTabTags, description: m.reviewTagsDescription },
   claims: { label: m.reviewTabClaims, description: m.reviewClaimsDescription },
 };
+const description = tabs[tab].description?.();
 const label = tabs[tab].label();
 const title = m.submissionReviewQueue();
 ---
 
 <CatalogueLayout {title} noindex>
   <Layout pattern="stack" gap="xl">
-    <PageHeader {title} description={m.reviewDescription()} />
+    <PageHeader {title} />
     {page.notice && (
       <Notice tone="success" role="status">
         {page.notice}
@@ -61,7 +63,7 @@ const title = m.submissionReviewQueue();
       }))}
     />
     <Layout pattern="stack" gap="lg">
-      <p>{tabs[tab].description()}</p>
+      {description && <p>{description}</p>}
       {tab === "builds" && (
         <SegmentedControl
           label={m.reviewFilter()}

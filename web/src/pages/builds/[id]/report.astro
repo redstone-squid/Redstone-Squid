@@ -88,7 +88,7 @@ const buildPath = buildRoute({ id });
 
 <CatalogueLayout {title} noindex>
   <Layout pattern="stack" gap="xl">
-    <PageHeader {title} description={m.buildReportDescription()} />
+    <PageHeader {title} />
     {sent ? (
       <Layout pattern="stack" gap="md">
         <Notice tone="success" role="status">

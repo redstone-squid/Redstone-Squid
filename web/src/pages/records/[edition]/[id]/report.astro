@@ -67,7 +67,7 @@ const back = recordDestination(record).href();
 
 <CatalogueLayout {title} noindex>
   <Layout pattern="stack" gap="xl">
-    <PageHeader {title} description={m.recordReportDescription()} />
+    <PageHeader {title} />
     {sent ? (
       <Layout pattern="stack" gap="md">
         <Notice tone="success" role="status">

@@ -114,11 +114,7 @@
     </Section>
   {/if}
 
-  <Section
-    id="accounts"
-    title={m.settingsLinkedAccounts()}
-    description={m.settingsLinkedAccountsDescription()}
-  >
+  <Section id="accounts" title={m.settingsLinkedAccounts()}>
     {#snippet actions()}
       <form method="post">
         <input type="hidden" name="intent" value="link-discord" />

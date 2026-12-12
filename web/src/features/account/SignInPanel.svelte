@@ -45,9 +45,7 @@
   {#if providers.length === 0}
     <Notice tone="warning">{m.signInUnavailable()}</Notice>
   {:else}
-    <p class="text-sm text-fg-muted">
-      {reauth ? m.signInReauthDescription() : m.signInDescription()}
-    </p>
+    {#if reauth}<p class="text-sm text-fg-muted">{m.signInReauthDescription()}</p>{/if}
     <Layout as="ul" pattern="stack" aria-label={m.signInProviders()}>
       {#each providers as { provider, href } (provider.id)}
         <li>

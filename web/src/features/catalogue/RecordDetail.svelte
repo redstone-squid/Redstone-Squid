@@ -7,7 +7,6 @@
   import { formatList } from "@/locales/format";
   import * as m from "@/locales/messages.gen";
   import {
-    buildKindLabel,
     recordCriterionLabel,
     recordFactLabel,
     versionScopeLabel,
@@ -72,7 +71,6 @@
   };
   // eslint-disable-next-line svelte/no-unused-props -- `children` exists only for Astro's type check.
   let { record, requestedScope, media, frontierChart, collections }: Props = $props();
-  const kind = $derived(buildKindLabel(record.build_kind));
   const gapsByBuild = $derived(groupBy(record.gaps ?? [], (gap) => gap.build_id));
   const missing = (buildId: number): string[] =>
     (gapsByBuild[buildId] ?? []).map((gap) => recordFactLabel(gap.field));
@@ -210,11 +208,13 @@
               : m.recordRetired()}</Text
           >
         {/if}
+        <!-- The title names the kind, and the version picker below names the scope. -->
         <MetaList
           items={[
-            kind,
             editionLabel(record.edition),
-            record.release ? releaseNumber(record.release) : versionScopeLabel("all_time"),
+            ...(versions.length > 1
+              ? []
+              : [record.release ? releaseNumber(record.release) : versionScopeLabel("all_time")]),
           ]}
         />
         {#if record.changed_at != null}
@@ -299,7 +299,6 @@
       </Section>
     {:else if record.holder_builds[0]}
       <FeaturedBuild
-        featureLabel={m.recordHolders()}
         build={record.holder_builds[0]}
         {measurements}
         since={record.holder_since ?? null}

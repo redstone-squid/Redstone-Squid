@@ -19,11 +19,11 @@
    */
   let { groups }: { groups: ReportGroupView[] } = $props();
 
-  const kinds: Record<ReportKind, (count: number) => string> = {
-    incorrect_data: (count) => m.reportsIncorrectData({ count }),
-    wrong_category: (count) => m.reportsWrongCategory({ count }),
-    invalid: (count) => m.reportsInvalid({ count }),
-    better_build: (count) => m.reportsBetterBuild({ count }),
+  const kinds: Record<ReportKind, () => string> = {
+    incorrect_data: m.reportsIncorrectData,
+    wrong_category: m.reportsWrongCategory,
+    invalid: m.reportsInvalid,
+    better_build: m.reportsBetterBuild,
   };
   /** What a group's card names and links to, and the field its decision form posts. */
   function subject({ build, record }: ReportGroupView) {
@@ -56,7 +56,7 @@
 
 <Layout pattern="stack" gap="lg">
   {#each groups.map( (group) => ({ group, ...subject(group) }) ) as { group, title, href, field, id } (`${field}:${String(id)}:${group.kind}`)}
-    <Card {title} headingLevel={2} {href} eyebrow={kinds[group.kind](group.reports.length)}>
+    <Card {title} headingLevel={2} {href} eyebrow={kinds[group.kind]()}>
       <Layout pattern="stack" gap="md">
         {#if group.record && group.record.holder_builds.length > 0}
           <Layout pattern="stack" gap="xs">

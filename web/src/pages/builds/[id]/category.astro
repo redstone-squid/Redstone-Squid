@@ -60,10 +60,7 @@ const title = m.buildCategoryTitle({ build: buildName(build) });
 
 <CatalogueLayout {title} noindex>
   <Layout pattern="stack" gap="xl">
-    <PageHeader
-      {title}
-      description={m.buildCategoryDescription({ category: categoryLabel(build.category) })}
-    />
+    <PageHeader {title} />
     <form method="post" action={buildCategoryRoute({ id }).href()}>
       <Layout pattern="stack" gap="lg">
         {failure && (
@@ -75,7 +72,6 @@ const title = m.buildCategoryTitle({ build: buildName(build) });
         <ChoiceGroup
           name="category"
           label={m.buildCategoryNew()}
-          hint={m.buildCategoryKept()}
           type="radio"
           required
           value={chosen}

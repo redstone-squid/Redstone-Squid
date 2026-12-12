@@ -44,7 +44,7 @@
 {/snippet}
 
 <Layout pattern="stack" gap="xl">
-  <Section id="cli" title={m.settingsCliDevices()} description={m.settingsCliDevicesDescription()}>
+  <Section id="cli" title={m.settingsCliDevices()}>
     {#if devices === null}
       <Notice>{m.settingsCliUnavailable()}</Notice>
     {:else if devices.length === 0}

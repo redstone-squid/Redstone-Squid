@@ -86,12 +86,7 @@ const name = Astro.locals.session?.user?.display_name ?? profile.display_name ??
   }}
   error={failure?.intent === "hidden" ? failure.message : null}
 >
-  <Section
-    id="profile"
-    title={m.settingsProfilePublic()}
-    description={m.settingsProfilePublicDescription()}
-    surface
-  >
+  <Section id="profile" title={m.settingsProfilePublic()} surface>
     <Button
       slot="actions"
       href={creatorRoute({ id: account.id }).href()}

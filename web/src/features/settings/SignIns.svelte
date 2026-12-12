@@ -47,7 +47,7 @@
   });
 </script>
 
-<Section id="browsers" title={m.settingsBrowsers()} description={m.settingsBrowsersDescription()}>
+<Section id="browsers" title={m.settingsBrowsers()}>
   {#snippet actions()}
     {#if others > 0 && confirming !== "others"}<ConfirmAction {...signOutOthers} />{/if}
   {/snippet}

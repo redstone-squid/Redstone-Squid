@@ -51,11 +51,7 @@
 </script>
 
 <Layout pattern="stack" gap="xl">
-  <Section
-    id="builds"
-    title={m.settingsCreditedBuilds()}
-    description={m.settingsCreditedBuildsDescription()}
-  >
+  <Section id="builds" title={m.settingsCreditedBuilds()}>
     {#if builds.length === 0}
       <EmptyState icon={Hammer} title={m.settingsCreditedBuildsEmpty()} />
     {:else}

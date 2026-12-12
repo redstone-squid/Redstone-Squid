@@ -2,6 +2,18 @@
 import { getLocale, type Locale } from "./locale";
 import { formatNumber, formatValue, select } from "./format";
 
+/** Current record */
+export function recordHolders(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Current record";
+    case "zh-CN":
+      return "当前纪录";
+    case "en-XA":
+      return "[" + "Çûŕŕéñţ ŕéçöŕđ" + "······]";
+  }
+}
+
 /** Needs attention */
 export function storyNeedsAttention(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -1813,7 +1825,6 @@ export {
   navSubmit,
   notificationsBadge,
   notificationsBell,
-  recordHolders,
   recordsFilterFewer,
   recordsFilterMore,
   siteName,
