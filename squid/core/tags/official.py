@@ -1170,6 +1170,7 @@ OFFICIAL_TAGS = OfficialTags(
         ),
         OfficialTag(
             key="quart_seamless",
+            incompatible=("glass", "hidden_lamp"),
             family=SEAMLESS,
             name="Quart Seamless",
             kind=TagSemanticKind.RESTRICTION,
@@ -1345,6 +1346,7 @@ OFFICIAL_TAGS = OfficialTags(
         ),
         OfficialTag(
             key="semi_floor_hipster",
+            implies=("semi_flush",),
             family=HIPSTER,
             name="Semi Floor Hipster",
             kind=TagSemanticKind.RESTRICTION,

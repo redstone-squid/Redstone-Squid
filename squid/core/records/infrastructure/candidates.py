@@ -62,11 +62,16 @@ class PostgresRecordCandidateRepository:
         )
         builds = tuple(rows.unique())
         bedrock = await self.bedrock_version_ids()
+        definitions = await self._restriction_definitions(session)
         versions = await self._version_ids(tuple(build.id for build in builds))
         return tuple(
             candidate
             for build in builds
-            if (candidate := pattern_candidate(build, versions=versions.get(build.id, frozenset()), bedrock=bedrock))
+            if (
+                candidate := pattern_candidate(
+                    build, versions=versions.get(build.id, frozenset()), bedrock=bedrock, definitions=definitions
+                )
+            )
             is not None
         )
 
@@ -86,7 +91,7 @@ class PostgresRecordCandidateRepository:
                 door,
                 versions=versions,
                 bedrock=bedrock,
-                expansion_tags=await self._expansion_tags(session),
+                expansion_tags=await self._restriction_definitions(session),
                 size="variable" if door.parameterization is not None else None,
             )
         extender = await session.scalar(
@@ -95,7 +100,9 @@ class PostgresRecordCandidateRepository:
             .options(defer(Extender.embedding), selectinload(Extender.tags).options(*assignment_display_options()))
         )
         if extender is not None:
-            return extender_candidate(extender, versions=versions, bedrock=bedrock)
+            return extender_candidate(
+                extender, versions=versions, bedrock=bedrock, definitions=await self._restriction_definitions(session)
+            )
         build = await session.scalar(
             select(Build)
             .where(
@@ -106,7 +113,9 @@ class PostgresRecordCandidateRepository:
             .options(defer(Build.embedding), selectinload(Build.tags).options(*assignment_display_options()))
         )
         return (
-            pattern_candidate(build, versions=versions, bedrock=bedrock)
+            pattern_candidate(
+                build, versions=versions, bedrock=bedrock, definitions=await self._restriction_definitions(session)
+            )
             if isinstance(build, Entrance | Utility)
             else None
         )
@@ -150,7 +159,7 @@ class PostgresRecordCandidateRepository:
             )
         doors = tuple((await session.execute(statement)).unique().scalars())
         bedrock = await self.bedrock_version_ids()
-        expansion_tags = await self._expansion_tags(session)
+        expansion_tags = await self._restriction_definitions(session)
         versions = await self._version_ids(tuple(door.id for door in doors))
         return tuple(
             door_candidate(
@@ -181,7 +190,7 @@ class PostgresRecordCandidateRepository:
         )
         doors = tuple((await session.execute(statement)).unique().scalars())
         bedrock = await self.bedrock_version_ids()
-        expansion_tags = await self._expansion_tags(session)
+        expansion_tags = await self._restriction_definitions(session)
         versions = await self._version_ids(tuple(door.id for door in doors))
         return tuple(
             door_candidate(
@@ -194,10 +203,14 @@ class PostgresRecordCandidateRepository:
             for door in doors
         )
 
-    async def _expansion_tags(self, session: AsyncSession) -> dict[str, TagDefinition]:
+    async def _restriction_definitions(self, session: AsyncSession) -> dict[str, TagDefinition]:
         statement = (
             select(TagDefinition)
-            .where(TagDefinition.stable_key.in_(OFFICIAL_TAGS.expansion_keys), ~TagDefinition.withdrawn)
+            .where(
+                TagDefinition.semantic_kind == "restriction",
+                TagDefinition.stable_key.is_not(None),
+                ~TagDefinition.withdrawn,
+            )
             .options(*definition_display_options())
         )
         return {tag.stable_key: tag for tag in await session.scalars(statement) if _is_record_tag(tag, "restriction")}
@@ -212,6 +225,7 @@ class PostgresRecordCandidateRepository:
         )
         extenders = tuple((await session.execute(statement)).unique().scalars())
         bedrock = await self.bedrock_version_ids()
+        definitions = await self._restriction_definitions(session)
         versions = await self._version_ids(tuple(extender.id for extender in extenders))
         return tuple(
             candidate
@@ -220,6 +234,7 @@ class PostgresRecordCandidateRepository:
                 candidate := extender_candidate(
                     extender,
                     versions=versions.get(extender.id, frozenset()),
+                    definitions=definitions,
                     bedrock=bedrock,
                 )
             )
@@ -296,7 +311,11 @@ def _entrance_timing(door: Entrance) -> TimingVariant:
 
 
 def pattern_candidate(
-    build: Entrance | Utility, *, versions: frozenset[int], bedrock: frozenset[int]
+    build: Entrance | Utility,
+    *,
+    versions: frozenset[int],
+    bedrock: frozenset[int],
+    definitions: Mapping[str, TagDefinition] | None = None,
 ) -> CandidateBuild | None:
     """Compare only like functions, and only like openings for entrances."""
     patterns = _pattern_tags(build.tags)
@@ -316,7 +335,7 @@ def pattern_candidate(
             return None
         opening = (build.door_width, build.door_height, build.door_depth or 1)
         timings = (_entrance_timing(build),)
-    restrictions = _restriction_tags(build.tags)
+    restrictions = _eligible_restrictions(build, definitions)
     facts = Candidate(
         build.id,
         completion_at=build.completion_at.to_stdlib() if build.completion_at else None,
@@ -347,7 +366,7 @@ def door_candidate(
     assert door.orientation is not None
     assert size is not None or (door.door_width is not None and door.door_height is not None)
     timing = _entrance_timing(door)
-    restrictions = _restriction_tags(door.tags)
+    restrictions = _eligible_restrictions(door, expansion_tags)
     patterns = _pattern_tags(door.tags)
     has_expansion_tag = any(
         tag.stable_key in OFFICIAL_TAGS.expansion_keys and tag.edition is None for tag in restrictions
@@ -434,6 +453,7 @@ def extender_candidate(
     *,
     versions: frozenset[int],
     bedrock: frozenset[int],
+    definitions: Mapping[str, TagDefinition] | None = None,
 ) -> CandidateBuild | None:
     if extender.orientation is None or extender.extension_length is None:
         return None
@@ -445,7 +465,7 @@ def extender_candidate(
             extender.extension_reset_time,
         )
     )
-    restrictions = _restriction_tags(extender.tags)
+    restrictions = _eligible_restrictions(extender, definitions)
     patterns = _pattern_tags(extender.tags)
     is_expandable = any(tag.stable_key == "expandable" and tag.edition is None for tag in restrictions)
     type_names: tuple[TitleTerm, ...] = tuple(pattern.title_tag() for pattern in patterns)
@@ -497,6 +517,63 @@ def _restriction_tags(assignments: Sequence[TagAssignment]) -> tuple[CandidateTa
         for assignment in assignments
         if _is_record_tag(assignment.definition, "restriction")
     )
+
+
+def _eligible_restrictions(build: Build, definitions: Mapping[str, TagDefinition] | None) -> tuple[CandidateTag, ...]:
+    """Project weaker tiers without changing the build's submitted tags."""
+    assignments = build.tags
+    existing = _restriction_tags(assignments)
+    patterns = {
+        a.definition.stable_key
+        for a in assignments
+        if a.definition.semantic_kind == "pattern" and a.definition.stable_key
+    }
+    skydoor = isinstance(build, Door) and build.orientation == "Skydoor"
+    result: list[CandidateTag] = []
+    pending = list(reversed(existing))
+    seen = {tag.stable_key for tag in existing}
+    while pending:
+        tag = pending.pop()
+        official = OFFICIAL_TAGS.get(tag.stable_key)
+        if official is None:
+            result.append(tag)
+            continue
+        if official.conflict(patterns, skydoor=skydoor):
+            continue
+        result.append(tag)
+        parents = (*sorted(OFFICIAL_TAGS.broader_keys([official.key])), *official.implies)
+        # Seamless implies flush only for piston extenders (§2.3).
+        if isinstance(build, Extender) and official.family and official.family.key == "seamless":
+            parents += ("flush",)
+        for key in parents:
+            if key in seen or not definitions:
+                continue
+            parent = OFFICIAL_TAGS.get(key)
+            definition = definitions.get(key)
+            if (
+                not parent
+                or build.category.value not in parent.applies_to
+                or definition is None
+                or definition.value_type != "none"
+                or not _is_record_tag(definition, "restriction")
+                or (definition.edition and tag.edition and definition.edition != tag.edition)
+            ):
+                continue
+            seen.add(key)
+            pending.append(
+                CandidateTag(
+                    id=definition.id,
+                    kind=RecordTagRole.RESTRICTION,
+                    name=definition.display_name,
+                    translations=tuple(sorted((row.locale, row.label) for row in definition.translations)),
+                    title_rank=definition.title_rank,
+                    edition=definition.edition or tag.edition,
+                    restriction_type=definition.restriction_type,
+                    stable_key=key,
+                    record_operator=definition.record_operator,
+                )
+            )
+    return tuple(result)
 
 
 def _pattern_tags(assignments: Sequence[TagAssignment]) -> tuple[CandidateTag, ...]:

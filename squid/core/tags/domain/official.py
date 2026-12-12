@@ -121,6 +121,15 @@ class OfficialTag:
     def normalized_name(self) -> str:
         return " ".join(self.name.casefold().split())
 
+    def conflict(self, patterns: set[str], *, skydoor: bool) -> str | None:
+        """Name the placement or pattern that rules out this restriction."""
+        if skydoor and self.key in {"semi_flush", "semi_deluxe", "semi_floor_hipster", "semi_ceiling_hipster"}:
+            return "Skydoor"
+        for key in self.incompatible:
+            if key in patterns:
+                return key.replace("_", " ").title()
+        return None
+
     def has(self, trait: Trait) -> bool:
         return trait in self.traits
 

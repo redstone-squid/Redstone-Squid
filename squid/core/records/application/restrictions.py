@@ -56,8 +56,13 @@ def restriction_combinations(
     yield ()
     for size in range(1, min(max_size, len(groups)) + 1):
         for selected_groups in combinations(groups, size):
-            if sum(group[0].stable_key in OFFICIAL_TAGS.expansion_keys for group in selected_groups) <= 1:
-                yield from product(*selected_groups)
+            keys = {group[0].stable_key for group in selected_groups}
+            if len(keys & OFFICIAL_TAGS.expansion_keys) > 1:
+                continue
+            # A stronger tier already says everything the weaker one would add.
+            if keys & OFFICIAL_TAGS.broader_keys(keys):
+                continue
+            yield from product(*selected_groups)
 
 
 def _satisfies(tag: CandidateTag, threshold: Decimal | str | bool) -> bool:
