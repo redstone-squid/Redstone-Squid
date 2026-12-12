@@ -356,12 +356,7 @@ async def respond_text(interaction: discord.Interaction[Any], content: str, *, e
     """Minimal text answer used for framework chrome (e.g. author-lock rejections)."""
     view = discord.ui.LayoutView(timeout=None)
     view.add_item(discord.ui.TextDisplay(content))
-    if interaction.response.is_done():
-        await interaction.followup.send(view=view, ephemeral=ephemeral, allowed_mentions=no_mentions())
-        return
-    await interaction.response.send_message(  # pyrefly: ignore[no-matching-overload]
-        view=view, ephemeral=ephemeral, allowed_mentions=no_mentions()
-    )
+    await respond_to(interaction, ephemeral=ephemeral)(MessagePayload.components_v2(view))
 
 
 class Replyable(Protocol):

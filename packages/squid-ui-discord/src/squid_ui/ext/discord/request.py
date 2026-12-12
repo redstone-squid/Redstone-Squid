@@ -12,7 +12,7 @@ callers share the request while it is in use.
 import asyncio
 import weakref
 from collections.abc import Awaitable, Callable, Hashable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any, Generic, Literal, TypeVar, Unpack, cast, overload
 
 import discord
@@ -130,10 +130,21 @@ class _SourceDetails:
 
 
 @dataclass(slots=True)
+class _ResponseLedger:
+    """One response slot shared by an interaction and its hybrid command context."""
+
+    lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+    deferred: Deferral | None = None
+    form_opened: bool = False
+    audience: Visibility | None = None
+
+
+@dataclass(slots=True)
 class _RequestMemo:
     """Serialize initialization while a locale resolver may yield to another handler."""
 
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+    ledger: _ResponseLedger = field(default_factory=_ResponseLedger)
     source_owned: bool = True
     request: Request[Any, Any] | weakref.ReferenceType[Request[Any, Any]] | None = None
 
@@ -175,10 +186,7 @@ class Request(Generic[OwnerT, ClientT]):
     root: MessageRoot | None = None
     """The message root whose control raised this request, when it came from a click."""
     _transaction: Transaction | None = None
-    _responses: int = 0
-    _deferred: Deferral | None = None
-    _form_opened: bool = False
-    _audience: Visibility | None = None
+    _ledger: _ResponseLedger = field(default_factory=_ResponseLedger)
 
     @property
     def source(self) -> RequestSource:
@@ -251,19 +259,19 @@ class Request(Generic[OwnerT, ClientT]):
     @property
     def responded(self) -> bool:
         """Whether this request has produced a response through the facade."""
-        return self._form_opened or self._responses > 0
+        return self._ledger.form_opened or self._ledger.audience is not None
 
     @property
     def deferred(self) -> Deferral | None:
         """How this request was acknowledged, which fixes the audience of what follows."""
-        return self._deferred
+        return self._ledger.deferred
 
     @property
     def audience(self) -> Visibility | None:
         """The audience fixed by deferral or the first delivered response, if any."""
-        if self._deferred is not None:
-            return "personal" if self._deferred == "private" else "public"
-        return self._audience
+        if self.deferred is not None:
+            return "personal" if self.deferred == "private" else "public"
+        return self._ledger.audience
 
     def destination(
         self,
@@ -282,9 +290,10 @@ class Request(Generic[OwnerT, ClientT]):
             if self.interaction is not None and not self.interaction.response.is_done():
                 await self.defer("public" if audience == "public" else "private")
 
-        async def deliver(payload: MessagePayload) -> DeliveryResult:
+        async def send(payload: MessagePayload, files: Sequence[discord.File]) -> DeliveryResult:
             # Loading the screen or the route watchdog can defer after destination creation.
-            if self._responses == 0 and self._deferred is not None:
+            self._response_overrides({"audience": audience})
+            if not self.responded and self._ledger.deferred is not None:
                 interaction = self.interaction
                 assert interaction is not None  # Only interaction deferral sets this ledger state.
                 inner = respond_to(
@@ -302,10 +311,21 @@ class Request(Generic[OwnerT, ClientT]):
                     personal=audience == "personal", files=files, allowed_mentions=mentions
                 )
             result = await inner(payload)
-            if self._responses == 0:
-                self._audience = audience
-            self._responses += 1
+            if not self.responded:
+                self._ledger.audience = audience
             return result
+
+        async def deliver(payload: MessagePayload) -> DeliveryResult:
+            if self.responded or self.interaction is None:
+                return await send(payload, files)
+            # Keep the watchdog free to defer while local files are read.
+            uploads = files
+            if payload.assets:
+                uploads = await payload.prepare_files(additional=files)
+                payload = replace(payload, assets=())
+            # Only the first successful send can complete the deferred original.
+            async with self._ledger.lock:
+                return await send(payload, uploads)
 
         return _InteractionDestination(deliver, defer)
 
@@ -457,23 +477,23 @@ class Request(Generic[OwnerT, ClientT]):
         )
 
     def _response_overrides(self, overrides: ResponseOverrides) -> ResponseOverrides:
-        if self._form_opened:
+        if self._ledger.form_opened:
             message = "a form response cannot be followed by message content in the same dispatch"
             raise RuntimeError(message)
         explicit = overrides.get("audience")
-        if self._deferred is not None:
+        if self.deferred is not None:
             compatible = explicit in (None, "personal") or isinstance(explicit, Private)
-            if self._deferred == "public":
+            if self.deferred == "public":
                 compatible = explicit in (None, "public")
             if not compatible:
                 message = "response audience conflicts with the managed defer"
                 raise RuntimeError(message)
             if explicit is None:
-                overrides = {**overrides, "audience": "personal" if self._deferred == "private" else "public"}
+                overrides = {**overrides, "audience": "personal" if self.deferred == "private" else "public"}
         interaction = self.interaction
-        if interaction is not None and self._responses == 0 and interaction.response.is_done():
+        if interaction is not None and not self.responded and interaction.response.is_done():
             response_type = interaction.response.type
-            if self._deferred is None and response_type is discord.InteractionResponseType.deferred_channel_message:
+            if self.deferred is None and response_type is discord.InteractionResponseType.deferred_channel_message:
                 message = "the interaction was deferred outside this request ledger"
                 raise RuntimeError(message)
         return overrides
@@ -488,12 +508,13 @@ class Request(Generic[OwnerT, ClientT]):
         if interaction is None:
             return
         if interaction.response.is_done():
-            if self._deferred is None:
+            if self.deferred is None:
                 message = "the interaction was already acknowledged outside this request ledger"
                 raise RuntimeError(message)
             return
-        if await defer_once(interaction, ephemeral=policy == "private"):
-            self._deferred = policy
+        async with self._ledger.lock:
+            if await defer_once(interaction, ephemeral=policy == "private"):
+                self._ledger.deferred = policy
 
     @overload
     async def form[FormT: Form[Any]](
@@ -532,52 +553,53 @@ class Request(Generic[OwnerT, ClientT]):
         if interaction is None:
             message = "forms require an interaction request"
             raise TypeError(message)
-        if interaction.response.is_done() or self.responded:
-            message = "a form must be the interaction's initial response"
-            raise RuntimeError(message)
-        if isinstance(form, Form):
-            if on_submit is None or on_invalid is None:
-                message = "typed forms require submission and invalid-input handlers"
+        async with self._ledger.lock:
+            if interaction.response.is_done() or self.responded:
+                message = "a form must be the interaction's initial response"
+                raise RuntimeError(message)
+            if isinstance(form, Form):
+                if on_submit is None or on_invalid is None:
+                    message = "typed forms require submission and invalid-input handlers"
+                    raise TypeError(message)
+                spec = form.spec()
+
+                async def submit_typed(current: discord.Interaction[discord.Client], values: dict[str, object]) -> None:
+                    async with watch_acknowledgement(current):
+                        result = await spec.evaluate(values)
+                        if result.errors:
+                            await on_invalid(current, result)
+                        else:
+                            # spec's validator binds this instance after every field parses.
+                            await on_submit(current, form)
+
+                modal = build_form_modal(spec, on_submit=submit_typed, localization=self.localization)
+            elif on_invalid is not None:
+                message = "on_invalid requires a typed Form"
                 raise TypeError(message)
-            spec = form.spec()
-
-            async def submit_typed(current: discord.Interaction[discord.Client], values: dict[str, object]) -> None:
-                async with watch_acknowledgement(current):
-                    result = await spec.evaluate(values)
-                    if result.errors:
-                        await on_invalid(current, result)
-                    else:
-                        # spec's validator binds this instance after every field parses.
-                        await on_submit(current, form)
-
-            modal = build_form_modal(spec, on_submit=submit_typed, localization=self.localization)
-        elif on_invalid is not None:
-            message = "on_invalid requires a typed Form"
-            raise TypeError(message)
-        elif isinstance(form, discord.ui.Modal):
-            if on_submit is not None:
-                message = "native modals handle submission in Modal.on_submit"
+            elif isinstance(form, discord.ui.Modal):
+                if on_submit is not None:
+                    message = "native modals handle submission in Modal.on_submit"
+                    raise TypeError(message)
+                modal = form
+            elif not isinstance(form, FormSpec):
+                message = "expected a Form, FormSpec or native Modal"
                 raise TypeError(message)
-            modal = form
-        elif not isinstance(form, FormSpec):
-            message = "expected a Form, FormSpec or native Modal"
-            raise TypeError(message)
-        elif on_submit is None:
-            if self.root is None:
-                message = "a command FormSpec requires on_submit to receive the raw submission"
-                raise TypeError(message)
-            await ActionResponder(interaction, self.root).present_form(form)
-            self._form_opened = True
-            return
-        else:
+            elif on_submit is None:
+                if self.root is None:
+                    message = "a command FormSpec requires on_submit to receive the raw submission"
+                    raise TypeError(message)
+                await ActionResponder(interaction, self.root).present_form(form)
+                self._ledger.form_opened = True
+                return
+            else:
 
-            async def submit(current: discord.Interaction[discord.Client], values: dict[str, object]) -> None:
-                async with watch_acknowledgement(current):
-                    await on_submit(current, values)
+                async def submit(current: discord.Interaction[discord.Client], values: dict[str, object]) -> None:
+                    async with watch_acknowledgement(current):
+                        await on_submit(current, values)
 
-            modal = build_form_modal(form, on_submit=submit, localization=self.localization)
-        await interaction.response.send_modal(modal)
-        self._form_opened = True
+                modal = build_form_modal(form, on_submit=submit, localization=self.localization)
+            await interaction.response.send_modal(modal)
+            self._ledger.form_opened = True
 
 
 @overload
@@ -688,7 +710,9 @@ async def _resolve_request[ContextT](
                 localization = await runtime.localization(native)
         selected = runtime.app if selected is None else selected
         selected._require_live()
-        resolved = Request[Any, Any](runtime, selected, details, localization, root)
+        authority = details.interaction
+        ledger = memo.ledger if authority is None or authority is native else _RequestMemo.for_source(authority).ledger
+        resolved = Request[Any, Any](runtime, selected, details, localization, root, _ledger=ledger)
         # A strong request in the weak-key fallback would keep its own source alive.
         memo.request = resolved if memo.source_owned else weakref.ref(resolved)
         return resolved
