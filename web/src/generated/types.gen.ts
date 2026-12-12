@@ -2504,7 +2504,7 @@ export type InboxNotificationDetail = {
     created_at: string;
     read_at: string | null;
     href: string | null;
-    payload: BuildOutcomeNotification | CreatorBuildNotification | DraftSharedNotification | StaffSubmissionNotification | RecordGainedNotification | RecordRetiredNotification;
+    payload: BuildOutcomeNotification | SearchMatchNotification | CreatorBuildNotification | DraftSharedNotification | StaffSubmissionNotification | RecordGainedNotification | RecordRetiredNotification;
 };
 
 /**
@@ -2838,6 +2838,7 @@ export type NotificationSubscriptionCreate = {
     record_id?: number | null;
     record_scope?: string | null;
     filter?: RecordFilterInput | null;
+    search_query?: string | null;
 };
 
 /**
@@ -2849,6 +2850,7 @@ export type NotificationSubscriptionDetail = {
     creator_id: string | null;
     record_id: number | null;
     record_scope: string | null;
+    search_query?: string | null;
     filter: {
         [key: string]: unknown;
     } | null;
@@ -4080,6 +4082,7 @@ export type RecordFilterInput = {
      * Door openings, as `GET /v1/records/categories` names them.
      */
     door_sizes?: Array<string>;
+    opening?: string;
     tag_match?: MatchMode;
     tags?: Array<TagPredicateInput>;
 };
@@ -5035,6 +5038,14 @@ export type SearchMatch = {
 };
 
 /**
+ * SearchMatchNotification
+ */
+export type SearchMatchNotification = {
+    kind: 'search_match';
+    build: NotifiedBuildDetail;
+};
+
+/**
  * SearchNegation
  */
 export type SearchNegation = {
@@ -5443,7 +5454,7 @@ export type SubmissionView = {
  *
  * Durable subject types an account may follow.
  */
-export type SubscriptionKind = 'creator' | 'record' | 'record_filter';
+export type SubscriptionKind = 'creator' | 'record' | 'record_filter' | 'build_search';
 
 /**
  * SuggestionItem
