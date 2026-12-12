@@ -21,7 +21,7 @@ from squid.bot._types import GuildMessageable
 from squid.bot.message_adapter import to_message_snapshot
 from squid.bot.posts.renderer import DesiredPost, PostRenderer
 from squid.core.catalogue.domain.baseline import display_baseline
-from squid.core.concurrency import DISCORD_FANOUT_LIMIT, run_all
+from squid.core.concurrency import DISCORD_FANOUT_LIMIT, TaskFailure, run_all, settle_all
 from squid.core.posts.domain import ResourceKind
 from squid.core.posts.models import DiscordPost, DiscordPostSend
 from squid_ui.ext.discord.delivery import send_to
@@ -78,10 +78,23 @@ class PostReconciler[BotT: squid.bot.app.RedstoneSquid]:
         wanted_channels = {post.channel_id for post in desired}
         suppressed = {post.channel_id for post in existing if not post.is_live}
 
+        # Edits only read the shared layout. Finish them before sending new posts,
+        # since each send temporarily writes a recovery marker into that layout.
+        edits = {
+            want.channel_id: partial(self._edit, post, want, generation)
+            for want in desired
+            if (post := live.get(want.channel_id)) is not None and post.applied_revision < generation
+        }
+        outcomes = await settle_all(edits.values(), limit=DISCORD_FANOUT_LIMIT)
+        edited = dict(zip(edits, outcomes, strict=True))
         for want in desired:
             post = live.get(want.channel_id)
-            if post is not None and await self._edit(post, want, generation):
-                continue
+            if post is not None:
+                result = edited.get(want.channel_id)
+                if isinstance(result, TaskFailure):
+                    raise result.error
+                if result is None or result.value:
+                    continue
             # No live post was recorded, or editing could not fetch its message.
             # The renderer decides whether a previously recorded post may be replaced.
             was_removed = post is not None or want.channel_id in suppressed
@@ -163,13 +176,7 @@ class PostReconciler[BotT: squid.bot.app.RedstoneSquid]:
         return None
 
     async def _edit(self, post: DiscordPost, want: DesiredPost, generation: int) -> bool:
-        """Return whether the post needs no replacement after applying this generation.
-
-        An already-current revision returns `True` without checking Discord.
-        A confirmed deletion returns `False` so the renderer can choose whether to repost.
-        """
-        if post.applied_revision >= generation:
-            return True
+        """Update a stale post, returning False if its message is gone."""
         message = await self._fetch(post)
         if message is None:
             return False
