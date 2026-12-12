@@ -6,12 +6,13 @@ from typing import override
 
 from squid_reactivity import state
 from squid_ui import nav, pages
-from squid_ui.authoring.semantic import Choice, ControlOverflow, DocumentLike, LayoutNode, Tone
+from squid_ui.authoring.semantic import Choice, DocumentLike, LayoutNode, Tone
 from squid_ui.chrome import CHROME_CONTEXT, DEFAULT_CHROME
 from squid_ui.content.text import TextLike
 from squid_ui.factories import (
     ChildLike,
     action,
+    action_row,
     choice,
     choices,
     form_trigger,
@@ -20,9 +21,6 @@ from squid_ui.factories import (
     paginated,
     paragraph,
     stack,
-)
-from squid_ui.factories import (
-    actions as build_actions,
 )
 from squid_ui.interactions import ActionEvent, ChoiceEvent, SubmitEvent
 from squid_ui.interactions.forms import FormSpec, TextField
@@ -50,6 +48,7 @@ class SearchPicker[ItemT](Component):
 
     query: str | None = state(None)
     picked: tuple[ItemT, ...] = state(())
+    _replacing: str | None = state(None)
     session: BrowseSession[ItemT] | None = state(None, opaque=True)
 
     def __init__(
@@ -81,8 +80,8 @@ class SearchPicker[ItemT](Component):
         if len(initial) > maximum:
             message = "SearchPicker.picked exceeds maximum"
             raise ValueError(message)
-        if len(set(identities)) != len(identities):
-            message = "SearchPicker.picked identities must be unique"
+        if not all(identities) or len(set(identities)) != len(identities):
+            message = "SearchPicker.picked identities must be nonempty and unique"
             raise ValueError(message)
         self.search = search
         self.identity = identity
@@ -110,9 +109,9 @@ class SearchPicker[ItemT](Component):
         else:
             self.session.reset(source)
 
-    async def _selected(self, revision: int, event: ChoiceEvent) -> None:
+    async def _selected(self, revision: int, replacing: str | None, event: ChoiceEvent) -> None:
         """Add the selected visible results within configured bounds."""
-        if not 1 <= len(event.selected) <= self.maximum:
+        if replacing != self._replacing or not 1 <= len(event.selected) <= self.maximum:
             return
         if self.session is None or self.session.revision != revision:
             return
@@ -122,15 +121,22 @@ class SearchPicker[ItemT](Component):
         visible = dict(zip(current.loaded.keys, current.loaded.batch.items, strict=True))
         if any(key not in visible for key in event.selected):
             return
-        identities = {self.identity(item) for item in self.picked}
+        identities = tuple(map(self.identity, self.picked))
         additions = tuple(visible[key] for key in dict.fromkeys(event.selected) if key not in identities)
-        updated = additions if self.maximum == 1 else (*self.picked, *additions)
+        if replacing is not None:
+            if replacing not in identities or len(additions) != 1:
+                return
+            index = identities.index(replacing)
+            updated = (*self.picked[:index], *additions, *self.picked[index + 1 :])
+            self._replacing = None
+        else:
+            updated = additions if self.maximum == 1 else (*self.picked, *additions)
         if not additions or len(updated) > self.maximum:
             return
         self.picked = updated
         await self.on_pick(event, updated)
 
-    async def _remove(self, event: ActionEvent, identity: str) -> None:
+    async def _remove(self, identity: str, event: ActionEvent) -> None:
         """Remove one picked identity without crossing the minimum."""
         if len(self.picked) <= self.minimum:
             return
@@ -140,29 +146,39 @@ class SearchPicker[ItemT](Component):
         self.picked = updated
         await self.on_pick(event, updated)
 
+    async def _edit(self, identity: str | None, _event: ActionEvent) -> None:
+        self._replacing = identity
+
     def _picked_nodes(self) -> tuple[LayoutNode, ...]:
-        """Render retained picks with identity-bound removal controls."""
+        """A fixed-size set must allow a swap without publishing a partial selection."""
         chrome = self.inject(CHROME_CONTEXT, DEFAULT_CHROME)
         nodes: list[LayoutNode] = []
         for item in self.picked:
             identity = self.identity(item)
-
-            async def remove(event: ActionEvent, target: str = identity) -> None:
-                await self._remove(event, target)
-
-            removable = len(self.picked) > self.minimum
-            remove_row = build_actions(
-                action(
-                    chrome.remove, remove, key=f"{self.key}.remove.{identity}", tone=Tone.DANGER, available=removable
-                ),
-                key=f"{self.key}.remove-row.{identity}",
-                overflow=ControlOverflow.WRAP,
-            )
+            if self._replacing is not None:
+                if self._replacing != identity:
+                    continue
+                control = action(chrome.cancel, partial(self._edit, None), key=f"{self.key}.cancel.{identity}")
+            elif self.minimum == self.maximum:
+                control = (
+                    action(chrome.edit, partial(self._edit, identity), key=f"{self.key}.edit.{identity}")
+                    if self.maximum > 1 and len(self.picked) == self.maximum
+                    else None
+                )
+            else:
+                control = action(
+                    chrome.remove,
+                    partial(self._remove, identity),
+                    key=f"{self.key}.remove.{identity}",
+                    tone=Tone.DANGER,
+                    available=len(self.picked) > self.minimum,
+                )
+            row = action_row(control, key=f"{self.key}.picked-row.{identity}")
             nodes.append(
                 stack(
                     paragraph(self.label(item)),
                     note(self.description(item)) if self.description is not None else None,
-                    remove_row if removable else remove_row.optional(),
+                    row.optional() if control is not None and not control.available else row,
                     key=f"{self.key}.picked.{identity}",
                 ).unbreakable()
             )
@@ -173,7 +189,7 @@ class SearchPicker[ItemT](Component):
         """Render query input, retained picks, and result status."""
         chrome = self.inject(CHROME_CONTEXT, DEFAULT_CHROME)
         picked = self._picked_nodes()
-        if self.maximum > 1 and len(self.picked) == self.maximum:
+        if self.maximum > 1 and len(self.picked) == self.maximum and self._replacing is None:
             return picked
         label = self.search_label or chrome.search
         field = TextField(key="query", label=label, default=self.query or "", required=not self.query)
@@ -217,7 +233,7 @@ class SearchPicker[ItemT](Component):
             choices(
                 *entries,
                 key=f"{self.key}.results",
-                on_change=partial(self._selected, session.revision),
+                on_change=partial(self._selected, session.revision, self._replacing),
                 minimum=1,
                 maximum=min(len(entries), max(1, self.maximum - len(self.picked))),
             ).windowed(continuation=bindings.continuation(item_kind=Choice))

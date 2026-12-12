@@ -90,8 +90,7 @@ async def test_single_lookup_replaces_and_minimum_gates_removal() -> None:
     assert lookup.picked == (Entry("b", "Beta"),)
     assert commits == [(Entry("b", "Beta"),)]
     rendered = commit_render(message_root)
-    remove = query(rendered, select_node(discord.ui.Button).label("Remove")).one().node
-    assert remove.disabled
+    assert not query(rendered, select_node(discord.ui.Button).label("Remove")).all()
 
 
 async def test_lookup_picks_several_results_in_one_callback() -> None:
