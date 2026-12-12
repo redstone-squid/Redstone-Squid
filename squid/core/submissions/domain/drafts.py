@@ -259,7 +259,7 @@ class DraftSnapshot:
 def _require_json_budget(value: object, *, max_bytes: int, max_depth: int) -> None:
     """Reject oversized or deeply nested JSON before copying or retaining it.
 
-    The first pass bounds traversal and estimates size; JSON encoding then checks
+    The first pass bounds traversal and computes a minimum size. JSON encoding checks
     the exact byte count. Reusing a container is rejected even without a cycle.
     """
     stack: list[tuple[object, int]] = [(value, 0)]
@@ -276,31 +276,31 @@ def _require_json_budget(value: object, *, max_bytes: int, max_depth: int) -> No
             msg = tr(t"submissions-draft-json-nested = draft JSON values are nested too deeply")
             raise ValidationError(msg)
         if item is None or isinstance(item, bool):
-            estimated_bytes += 5
+            estimated_bytes += 4
         elif isinstance(item, str):
-            estimated_bytes += len(item.encode("utf-8")) + 2
+            estimated_bytes += len(item) + 2
         elif isinstance(item, int):
             if item.bit_length() > 256:
                 msg = tr(t"submissions-draft-json-integers = draft JSON integers are too large")
                 raise ValidationError(msg)
-            estimated_bytes += 80
+            estimated_bytes += 1
         elif isinstance(item, float):
             if not math.isfinite(item):
                 msg = tr(t"submissions-draft-json-numbers = draft JSON numbers must be finite")
                 raise ValidationError(msg)
-            estimated_bytes += 32
+            estimated_bytes += 1
         elif isinstance(item, Mapping):
             _require_new_container(item, containers)
-            estimated_bytes += 2 + len(item)
+            estimated_bytes += 2 + max(0, len(item) - 1)
             for key, nested in item.items():
                 if not isinstance(key, str):
                     msg = tr(t"submissions-draft-json-object = draft JSON object keys must be strings")
                     raise ValidationError(msg)
-                estimated_bytes += len(key.encode("utf-8")) + 3
+                estimated_bytes += len(key) + 3
                 stack.append((nested, depth + 1))
         elif isinstance(item, Sequence) and not isinstance(item, str | bytes | bytearray):
             _require_new_container(item, containers)
-            estimated_bytes += 2 + len(item)
+            estimated_bytes += 2 + max(0, len(item) - 1)
             stack.extend((nested, depth + 1) for nested in item)
         else:
             msg = tr(t"submissions-draft-json-compatible = draft values must be JSON-compatible")

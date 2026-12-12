@@ -126,3 +126,17 @@ def test_every_repeatable_manifest_value_has_an_item_length_limit() -> None:
         for field in manifest.fields_for(category.code):
             if field.value_kind is ValueKind.STRING_LIST:
                 assert field.constraints.max_length is not None, field.id
+
+
+def test_operation_byte_budget_uses_the_encoded_size() -> None:
+    numbers = list(range(256))
+    assert operation("numbers", numbers).value == numbers
+    boundary = ["x" * (MAX_DRAFT_OPERATION_VALUE_BYTES - 4)]
+    assert operation("descriptions", boundary).value == boundary
+    with pytest.raises(ValidationError, match="byte limit"):
+        operation("description", "é" * (MAX_DRAFT_OPERATION_VALUE_BYTES // 2))
+
+
+def test_invalid_utf8_in_draft_values_is_a_domain_error() -> None:
+    with pytest.raises(ValidationError, match="JSON-compatible"):
+        operation("description", "\ud800")
