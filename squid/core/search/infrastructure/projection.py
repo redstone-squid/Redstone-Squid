@@ -30,7 +30,6 @@ from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.timing import TimingConvention
 from squid.core.builds.domain.titles import format_build_category
 from squid.core.builds.errors import InvalidBuildError
-from squid.core.builds.infrastructure.loading import BuildLoader
 from squid.core.builds.models import (
     Build,
     BuildCompatibleVersion,
@@ -347,7 +346,6 @@ class SearchProjectionLoader:
 
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
-        self._build_mapper = BuildLoader()
 
     async def load(self, resource_kind: str, source_key: str) -> SearchProjection | None:
         """Load a searchable resource, or return None for missing, ineligible, or invalid keys."""
@@ -372,22 +370,21 @@ class SearchProjectionLoader:
             .options(
                 selectinload(Build.tags).options(*assignment_display_options()),
                 selectinload(Build.tags).joinedload(TagAssignment.definition).selectinload(TagDefinition.aliases),
-                selectinload(Build.links),
             )
         )
         if build is None:
             return None
-        creators = tuple(
+        creator_names = tuple(
             (
                 await self._session.scalars(
-                    select(BuildCredit).where(BuildCredit.build_id == build_id).order_by(BuildCredit.position)
+                    select(BuildCredit.name).where(BuildCredit.build_id == build_id).order_by(BuildCredit.position)
                 )
             ).all()
         )
-        versions = tuple(
+        version_names = tuple(
             (
                 await self._session.scalars(
-                    select(Version)
+                    select(Version.edition + " " + Version.label)
                     .join(BuildCompatibleVersion, BuildCompatibleVersion.version_id == Version.id)
                     .where(BuildCompatibleVersion.build_id == build_id)
                     .order_by(Version.edition, Version.sort_order)
@@ -400,8 +397,7 @@ class SearchProjectionLoader:
         title_diagnostics: list[dict[str, str | list[str]]] = []
         # Keep imperfect builds searchable even when the category formatter cannot describe them.
         try:
-            domain_build = await self._build_mapper.load(self._session, build)
-            formatted = format_build_category(domain_build)
+            formatted = format_build_category(build)
             # The one-line title adds the restrictions the display title leaves out, so they
             # can match and be highlighted, and results read like catalogue rows.
             title_parts = formatted.parts()
@@ -436,9 +432,6 @@ class SearchProjectionLoader:
             for assignment in approved_assignments
             if assignment.definition.authority == "official" and assignment.definition.semantic_kind == "pattern"
         )
-        creator_names = tuple(
-            creator_name for creator in creators if (creator_name := _mapped_text(creator, "name")) is not None
-        )
         attributed = attributed_credits()
         public_ids = public_account_ids()
         account_ids = tuple(
@@ -453,7 +446,6 @@ class SearchProjectionLoader:
                 )
             ).all()
         )
-        version_names = tuple(version.name for version in versions)
         dimensions = {
             name: value
             for name, value in (("width", build.width), ("height", build.height), ("depth", build.depth))
