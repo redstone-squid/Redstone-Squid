@@ -315,16 +315,14 @@ class _BusyPaint:
                 return
             pending = self._busy.pending
             label = presenter.chrome_text(presenter.root.chrome.working if pending is None else pending)
-            source = presenter.source(self._interaction, resumed=self._resumed)
-            wrote = await presenter.repaint(
-                self._key, label, through=source, source=presenter.message_index(self._interaction)
-            )
+            update = presenter.delivery.update_from(self._interaction, resumed=self._resumed)
+            wrote = await presenter.repaint(self._key, label, update)
             if wrote is None:
                 # Nothing could write, so the click is still unanswered: the watchdog goes
                 # on to defer it at the usual deadline.
                 return
             self._shown = True
-            if wrote is source:
+            if wrote is update.through:
                 profile.acknowledge("busy")
 
     async def close(self) -> bool:
@@ -341,8 +339,5 @@ class _BusyPaint:
                 return
             self._shown = False
             await presenter.repaint(
-                None,
-                None,
-                through=presenter.source(self._interaction, resumed=self._resumed),
-                source=presenter.message_index(self._interaction),
+                None, None, presenter.delivery.update_from(self._interaction, resumed=self._resumed)
             )

@@ -175,7 +175,7 @@ async def renewal_root() -> MessageRoot:
     )
     await root.send(delivered_to(message_harness(ephemeral=True), handle=delivery.handle_from(interaction)))
     assert root.handle is not None
-    root._presenter.queue_expiry_arm(root.handle)
+    assert root._presenter.delivery.queue_expiry(now)
     return root
 
 

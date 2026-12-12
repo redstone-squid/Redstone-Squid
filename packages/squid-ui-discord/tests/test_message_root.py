@@ -294,7 +294,7 @@ async def _armed_root(
     )
     await message_root.send(delivered_to(message_harness(ephemeral=True), handle=delivery.handle_from(interaction)))
     assert message_root.handle is not None
-    message_root._presenter.queue_expiry_arm(message_root.handle)
+    assert message_root._presenter.delivery.queue_expiry(now)
     await message_root.refresh()
     return message_root, interaction, scheduler
 
@@ -451,7 +451,7 @@ class TestEphemeralRenewal:
 
         stale = StaleHandle()
         message_root._presenter.publication.first.handle = stale
-        message_root._presenter.queue_expiry_arm(stale)
+        assert message_root._presenter.delivery.queue_expiry(datetime.now(UTC))
         interaction.response.edit_message.records.clear()
 
         await message_root.refresh()

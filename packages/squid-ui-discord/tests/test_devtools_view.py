@@ -137,7 +137,7 @@ class TestDetail:
             )
         )
         assert subject.handle is not None
-        subject._presenter.queue_expiry_arm(subject.handle)
+        assert subject._presenter.delivery.queue_expiry(now)
         await subject.refresh()
         subject.invalidate()
 

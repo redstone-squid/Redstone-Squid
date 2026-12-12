@@ -117,7 +117,6 @@ class MessageRootScheduler(Scheduler):
         self._redelivery_causes: weakref.WeakKeyDictionary[AnyMessageRoot, _Causes] = weakref.WeakKeyDictionary()
         self._followed: weakref.WeakKeyDictionary[AnyMessageRoot, int] = weakref.WeakKeyDictionary()
         self._watched: weakref.WeakSet[AnyMessageRoot] = weakref.WeakSet()
-        self._warned_handles: weakref.WeakKeyDictionary[AnyMessageRoot, object] = weakref.WeakKeyDictionary()
         self._running = False
         self._scheduled = 0
         self._coalesced = 0
@@ -145,7 +144,7 @@ class MessageRootScheduler(Scheduler):
             active = False
             if (current := message_root_ref()) is not None:
                 self._watched.discard(current)
-                self._warned_handles.pop(current, None)
+                current._presenter.delivery.clear_expiry()
 
         return unwatch
 
@@ -353,12 +352,5 @@ class MessageRootScheduler(Scheduler):
         """Schedule the configured expiry notice before the current edit token expires."""
         now = self.clock()
         for message_root in tuple(self._watched):
-            handle = message_root.handle
-            if handle is None or not message_root._presenter.should_arm_expiry(handle, now):
-                self._warned_handles.pop(message_root, None)
-                continue
-            if self._warned_handles.get(message_root) is handle:
-                continue
-            self._warned_handles[message_root] = handle
-            message_root._presenter.queue_expiry_arm(handle)
-            self.schedule(message_root)
+            if message_root._presenter.delivery.queue_expiry(now):
+                self.schedule(message_root)

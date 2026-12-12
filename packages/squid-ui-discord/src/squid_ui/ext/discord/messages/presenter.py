@@ -1,10 +1,6 @@
-"""Present a message root's component tree on its Discord messages.
+"""Load, plan and draw a Discord root under its render lock.
 
-The presenter owns everything that decides what Discord shows: the render lock, the
-publication of each message, and the plan, draw, deliver, and settle steps between them.
-Every presentation passes through `present`, which commits a delivered candidate or
-discards one that could not be shown. Dispatch and the root's lifecycle call in here;
-the presenter reads the root only for its public configuration and the views it wires.
+Delivery settles each candidate before the presenter follows visible resources.
 """
 
 import asyncio
@@ -13,7 +9,6 @@ from collections.abc import AsyncGenerator, Callable, Generator, Sequence
 from contextlib import ExitStack, asynccontextmanager, contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, replace
-from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
 import anyio
@@ -26,7 +21,6 @@ from squid_ui.authoring.semantic import Document, Status
 from squid_ui.content.text import TextLike, resolve_text
 from squid_ui.errors import LayoutInvariantError, LayoutSearchExhaustedError, UnsolvableLayoutError
 from squid_ui.ext.discord import delivery as deliver
-from squid_ui.ext.discord import live
 from squid_ui.ext.discord.capabilities import DiscordAdapterCapability
 from squid_ui.ext.discord.messages.candidates import (
     _Candidate,
@@ -37,15 +31,13 @@ from squid_ui.ext.discord.messages.candidates import (
     _PlannedRender,
     _RenewalBinding,
 )
-from squid_ui.ext.discord.messages.contracts import MessageAddress, MessageRootStatus, RenewEphemeral
+from squid_ui.ext.discord.messages.contracts import MessageRootStatus, RenewEphemeral
+from squid_ui.ext.discord.messages.delivery import _MessageDelivery, _Presentation
 from squid_ui.ext.discord.messages.payload import MessageMode
-from squid_ui.ext.discord.messages.publication import _MessagePublication
 from squid_ui.ext.discord.messages.reconciliation import (
     _acknowledge,
-    _DeliveryReport,
     _Renewal,
     _Send,
-    _Terminal,
     _Update,
 )
 from squid_ui.ext.discord.messages.wiring import (
@@ -163,16 +155,6 @@ _SETTLING: ContextVar[object | None] = ContextVar("squid_ui.ext.discord_settling
 """The presenter whose own resource settlement is running; it redraws what it loads."""
 
 
-@dataclass(frozen=True, slots=True)
-class _Presentation:
-    """What presenting one candidate did: its status, whether the interaction's own edit
-    answered the press, and the result a first send's destination returned."""
-
-    status: PresentationStatus
-    interaction_written: bool = False
-    sent: deliver.DeliveryResult | None = None
-
-
 class _Presenter[RenderTargetT: DiscordTarget]:
     """Show one message root's component tree on Discord, one candidate generation at a time.
 
@@ -190,23 +172,9 @@ class _Presenter[RenderTargetT: DiscordTarget]:
         self._binding = binding
         self._presentation_values = tuple((var, var.get()) for var in root.config.presentation_variables)
         self.lock = asyncio.Lock()
-        self.publication = _MessagePublication[RenderTargetT](
-            root.id,
-            root.runtime,
-            environment=self.plan_environment,
-            remaining_timeout=self.remaining_timeout,
-            committed=root._note_render_commit,
-            presented=lambda: root._hooks.notify_presented(root),
-            track=lambda: live.track(root),
-        )
-        # The initial send and each accepted click move this; unattended refreshes do not.
-        self.active = root._born
-        """When the root was last used, which its idle timeout counts from."""
-        self.ephemeral: bool | None = None
-        """Whether the delivered message is visible only to its recipient; None before delivery."""
-        self.address: MessageAddress | None = None
+        self.delivery = _MessageDelivery[RenderTargetT](root, self.plan_environment)
+        self.publication = self.delivery.publication
         self._settlement_wake: asyncio.Event | None = None
-        self._expiry_arm_requested: deliver.EditHandle | None = None
         self._document_tree: ComponentTree[RenderTargetT, Any] | None = None
         self._document_status: TextLike | None = None
         self._document: Document[RenderTargetT, Any] | None = None
@@ -231,125 +199,13 @@ class _Presenter[RenderTargetT: DiscordTarget]:
     def chrome_text(self, text: TextLike) -> str:
         return resolve_text(text, self.root.localization).content
 
-    # --- Timing and addresses ----------------------------------------------------------
-
-    def remaining_timeout(self) -> float | None:
-        if self.root.timeout is None:
-            return None
-        return max(0.0, self.root.timeout - (self.root.clock() - self.active))
-
-    def touch(self, interaction: discord.Interaction | None = None) -> None:
-        """Restart the idle timeout for a send or an accepted press."""
-        self.active = self.root.clock()
-        if interaction is not None and self.message_index(interaction) and self.publication.view is not None:
-            # discord.py restarts a view's idle timer only for presses on that view, and
-            # the first message's view is the one that times this root out.
-            self.publication.view.timeout = self.remaining_timeout()
-
-    def note_address(self, message: discord.Message | None) -> None:
-        """Remember where the first message is, the first time Discord says.
-
-        Coordinates never change for a given mount, so this is set once and kept. It reads
-        only what a `Message` already carries, and a `None` from an interaction that has no
-        message simply leaves the mount unlocated.
-        """
-        if message is None or self.address is not None:
-            return
-        self.publication.first.message_id = message.id
-        self.address = MessageAddress(
-            message_id=message.id,
-            channel_id=message.channel.id,
-            guild_id=None if message.guild is None else message.guild.id,
-            jump_url=message.jump_url,
-            ephemeral=message.flags.ephemeral,
-        )
-
-    def message_index(self, interaction: discord.Interaction) -> int:
-        """Which of the root's messages a press came from; 0 is the first."""
-        message = interaction.message
-        return self.publication.index_of(None if message is None else message.id)
-
-    @staticmethod
-    def source(interaction: discord.Interaction, *, resumed: bool) -> deliver.EditHandle | None:
-        """The handle a dispatch may write the message it came from through, if any.
-
-        A resumed press has none. Its interaction came from the panel but has already spent
-        its response on the question, so `handle_from` refuses it anyway -- this states the
-        rule as the mount's own rather than leaving it to what the presenter happened to do
-        with the interaction.
-        """
-        return None if resumed else deliver.handle_from(interaction)
-
-    def renew(self, interaction: discord.Interaction, *, resumed: bool = False) -> None:
-        """Trade up to the credentials this click carries, for the message it came from.
-
-        The bot's own never expire, so a message holding them keeps them. Anything else is
-        worth replacing: each interaction resets the clock, so a mount in use stays writable
-        even when its message was only ever writable through the interaction that sent it.
-
-        A resumed press trades nothing: taking the handle would re-address the mount to
-        wherever the question was answered, permanently, and outlive the press that did it.
-        """
-        fresher = self.source(interaction, resumed=resumed)
-        if fresher is not None:
-            self.publication.messages[self.message_index(interaction)].renew(fresher)
-
-    async def adopt(self, handle: deliver.EditHandle) -> None:
-        """Retain fresh edit authority for the first message; see `MessageRoot.adopt_handle`."""
-        async with self.rendering():
-            if self.root.finished:
-                message = f"mount {self.root.id} has already finished"
-                raise RuntimeError(message)
-            if handle.expired():
-                message = "cannot adopt an expired edit handle"
-                raise deliver.StaleHandleError(message)
-            if not self.publication.first.adopt(handle):
-                return
-            if handle.permanent:
-                self.ephemeral = False
-            if self.publication.status is MessageRootStatus.RENEWAL_ARMED:
-                await self.restore(handle)
-
-    # --- Expiry ------------------------------------------------------------------------
-
-    def wall_clock(self) -> datetime:
-        """The scheduler's clock, which tests drive to reach expiry deterministically."""
-        return datetime.now(UTC) if self.root.scheduler is None else self.root.scheduler.clock()
-
-    def queue_expiry_arm(self, handle: deliver.EditHandle) -> None:
-        """Retain the handle identity a scheduler wants rechecked under the render lock."""
-        self._expiry_arm_requested = handle
-
-    def should_arm_expiry(self, handle: deliver.EditHandle, now: datetime) -> bool:
-        """Whether current delivery and timeout facts permit this handle's policy UI."""
-        policy = self.root.expiry
-        if (
-            policy is None
-            or self.root.finished
-            or self.publication.status is not MessageRootStatus.ACTIVE
-            or self.publication.plan is None
-            or handle is not self.publication.first.handle
-            or handle.permanent
-            or handle.expires_at is None
-            or (isinstance(policy, RenewEphemeral) and self.ephemeral is not True)
-        ):
-            return False
-        remaining = (handle.expires_at - now).total_seconds()
-        timeout = self.remaining_timeout()
-        return remaining <= policy.warning and (timeout is None or timeout > remaining)
-
     async def _apply_expiry_arm(self, profile: OperationRecorder) -> PresentationStatus | None:
-        """Apply queued policy UI, returning a status when renewal consumed the refresh."""
-        requested = self._expiry_arm_requested
-        self._expiry_arm_requested = None
-        if requested is None:
+        policy = self.delivery.take_expiry()
+        if policy is None:
             return None
-        now = self.wall_clock()
-        if not self.should_arm_expiry(requested, now) or requested.expired():
-            return None
-        if isinstance(self.root.expiry, RenewEphemeral):
+        if isinstance(policy, RenewEphemeral):
             candidate = self.draw(self.plan_renewal(), profile=profile)
-            presented = await self.present(candidate, _Renewal(), profile=profile)
+            presented = await self.delivery.present(candidate, _Renewal(), profile=profile)
             if presented.status is PresentationStatus.ABANDONED:
                 logger.debug("mount %s could not arm renewal before its edit handle expired", self.root.id)
             return presented.status
@@ -389,12 +245,20 @@ class _Presenter[RenderTargetT: DiscordTarget]:
         self.publication.stage_only(candidate)
         return candidate
 
-    def stage_terminal(self) -> _Candidate[RenderTargetT]:
+    def stage_terminal(self, *, retain_routed: bool) -> _Candidate[RenderTargetT]:
         """Stage the disabled view a closing root leaves behind, replacing any staged render."""
         self.publication.supersede()
         if self.publication.status is MessageRootStatus.RENEWAL_ARMED:
             return self.draw(self.plan_renewal(), disabled=True)
-        return self.stage(disabled=True)
+        candidate = self.stage(disabled=True)
+        if retain_routed:
+            for view in candidate.views:
+                children = view.walk_children() if isinstance(view, discord.ui.LayoutView) else view.children
+                for item in children:
+                    target = item.item if isinstance(item, discord.ui.DynamicItem) else item
+                    if isinstance(target, RoutedItem | RoutedSelectItem):
+                        target.disabled = False
+        return candidate
 
     def _document_for(self, tree: ComponentTree[RenderTargetT, Any]) -> Document[RenderTargetT, Any]:
         """Build the authored document once for an identical runtime tree and status."""
@@ -521,7 +385,7 @@ class _Presenter[RenderTargetT: DiscordTarget]:
             with profile.span("renderer"):
                 for index, message in enumerate(planned.messages):
                     # Only the first message's view owns the root's idle timer.
-                    timeout = self.remaining_timeout() if index == 0 else None
+                    timeout = self.delivery.remaining_timeout() if index == 0 else None
                     presentation = self._renderer(timeout).draw(message.plan.scene, plan=message.plan, wire=wiring)
                     rendered = RenderedMessage(presentation, message.plan)
                     view = rendered.payload.view
@@ -601,26 +465,19 @@ class _Presenter[RenderTargetT: DiscordTarget]:
         self,
         busy_key: str | None,
         pending: str | None,
-        *,
-        through: deliver.EditHandle | None,
-        source: int,
+        update: _Update,
     ) -> deliver.EditHandle | None:
         """Draw the first message's confirmed scene with its existing control IDs.
 
         A busy paint applies `pending` to the pressed button and disables all controls.
         The restore draws the original controls. Both use the confirmed scene because
-        the handler may still have a transaction open. `source` is the message `through`
-        addresses.
+        the handler may still have a transaction open.
         """
         async with self.rendering():
             if self.root.finished:
                 return None
             plan = self.publication.repaint_plan()
             if plan is None:
-                return None
-            if through is not None and source != 0:
-                # The press came from a later message. Painting the first message's scene
-                # through its handle would put that scene on the wrong message.
                 return None
             busy = busy_key is not None
             relabel = (busy_key, pending) if busy_key is not None and pending is not None else None
@@ -632,7 +489,7 @@ class _Presenter[RenderTargetT: DiscordTarget]:
             presentation = self._renderer(None).draw(plan.scene, plan=plan, wire=wiring)
             if busy and presentation.view is not None:
                 _disable_controls(presentation.view)
-            return await self.publication.first.write(presentation, keep_attachments=True, through=through)
+            return await self.delivery.repaint(presentation, update)
 
     # --- Loading and presenting --------------------------------------------------------
 
@@ -743,8 +600,7 @@ class _Presenter[RenderTargetT: DiscordTarget]:
                 return
             wake = asyncio.Event()
             done = asyncio.Event()
-            handle = self.publication.first.handle
-            delivery_open = handle is not None and not handle.expired()
+            delivery_open = self.delivery.writable
             if not delivery_open:
                 bindings = tuple(
                     binding for binding in bindings if async_render_policy(binding).settle_without_delivery
@@ -815,48 +671,11 @@ class _Presenter[RenderTargetT: DiscordTarget]:
         """Present the latest coalesced status of async bindings, if it changed the scene."""
         try:
             candidate = await self.stage_loaded(profile=profile, preflight=True)
-            presented = await self.present(candidate, _Update(through, source), profile=profile)
+            presented = await self.delivery.present(candidate, _Update(through, source), profile=profile)
         except Exception:
             logger.exception("mount %s could not deliver an async binding update", self.root.id)
             return None
         return None if presented.status is PresentationStatus.ABANDONED else candidate
-
-    async def present(
-        self,
-        candidate: _Candidate[RenderTargetT],
-        intent: _Send | _Update | _Terminal | _Renewal,
-        *,
-        profile: OperationRecorder,
-    ) -> _Presentation:
-        """Publish after delivery. Terminal edits leave the closing root unmodified."""
-        with self.publication.attempt(candidate):
-            if candidate.drawn is None:
-                with profile.span("suppress"):
-                    self.publication.suppress(candidate, profile)
-                return _Presentation(PresentationStatus.UNCHANGED)
-            try:
-                with self.publication.delivery(candidate, profile) as reconciliation:
-                    if isinstance(intent, _Send):
-                        report = await reconciliation.send(intent.destination, self._sent)
-                    else:
-                        report = await reconciliation.update(
-                            intent, ephemeral=bool(self.ephemeral), max_messages=self.root.max_messages
-                        )
-            except deliver.DeliveryAbandoned:
-                logger.debug("mount %s was not delivered: the message_destination abandoned it", self.root.id)
-                report = _DeliveryReport(committable=False, written=frozenset(), interaction_written=False)
-            except Exception:
-                with profile.span("rollback"):
-                    self.publication.discard(candidate)
-                raise
-            if not report.committable:
-                with profile.span("rollback"):
-                    self.publication.discard(candidate)
-                return _Presentation(PresentationStatus.ABANDONED)
-            if not isinstance(intent, _Terminal):
-                with profile.span("commit"):
-                    self.publication.commit(candidate, report)
-            return _Presentation(PresentationStatus.WRITTEN, report.interaction_written, report.sent)
 
     async def present_live(
         self,
@@ -868,9 +687,9 @@ class _Presenter[RenderTargetT: DiscordTarget]:
         """Overlap reads with delivery, then settle visible resources after commit."""
         if isinstance(intent, _Send):
             # Start the idle timeout at delivery, after loading the initial tree.
-            self.touch()
+            self.delivery.touch()
         async with self.prepare_delivery_reads(candidate):
-            presented = await self.present(candidate, intent, profile=profile)
+            presented = await self.delivery.present(candidate, intent, profile=profile)
             if presented.status is PresentationStatus.ABANDONED:
                 return presented
             if isinstance(intent, _Send):
@@ -885,45 +704,6 @@ class _Presenter[RenderTargetT: DiscordTarget]:
         """Replace the renewal screen with the application's latest render through fresh authority."""
         candidate = await self.stage_loaded(profile=profile)
         return await self.present_live(candidate, _Update(through, source), profile=profile)
-
-    def _sent(self, result: deliver.DeliveryResult) -> None:
-        self.ephemeral = result.ephemeral
-        self.note_address(result.message)
-
-    async def present_terminal(
-        self,
-        candidate: _Candidate[RenderTargetT] | None,
-        *,
-        delete: bool,
-        retain_routed: bool,
-        interaction: discord.Interaction | None,
-    ) -> None:
-        """Delete the messages, or show the closing root's terminal view without adopting it."""
-        async with self.lock:
-            try:
-                if delete:
-                    await self.publication.trim(0)
-                elif candidate is not None:
-                    if retain_routed:
-                        for view in candidate.views:
-                            children = (
-                                view.walk_children() if isinstance(view, discord.ui.LayoutView) else view.children
-                            )
-                            for item in children:
-                                target = item.item if isinstance(item, discord.ui.DynamicItem) else item
-                                if isinstance(target, RoutedItem | RoutedSelectItem):
-                                    target.disabled = False
-                    source = 0 if interaction is None else self.message_index(interaction)
-                    presented = await self.present(candidate, _Terminal(interaction, source), profile=NOOP_OPERATION)
-                    if interaction is not None and not presented.interaction_written:
-                        await _acknowledge(interaction)
-            except discord.NotFound:
-                pass
-
-    def close(self) -> None:
-        """Forget queued expiry UI and stop every message's view, once the root has closed."""
-        self._expiry_arm_requested = None
-        self.publication.close()
 
     # --- Refreshing --------------------------------------------------------------------
 
@@ -965,9 +745,8 @@ class _Presenter[RenderTargetT: DiscordTarget]:
                 # A component cannot enter the tree without a state write, so a click that
                 # changed nothing never reaches this at all.
                 candidate = await self.stage_loaded(profile=operation, preflight=True)
-                through = self.source(interaction, resumed=dispatch is not None and dispatch.resumed)
-                source = self.message_index(interaction)
-                presented = await self.present_live(candidate, _Update(through, source, interaction), profile=operation)
+                update = self.delivery.update_from(interaction, resumed=dispatch is not None and dispatch.resumed)
+                presented = await self.present_live(candidate, update, profile=operation)
                 presentation = presented.status
                 if dispatch is not None and presented.interaction_written:
                     dispatch.acknowledge("interaction_write")
@@ -1004,8 +783,7 @@ class _Presenter[RenderTargetT: DiscordTarget]:
                 if self.publication.status is MessageRootStatus.RENEWAL_ARMED:
                     profile.set_result(TraceResult(TraceStatus.COMPLETED, presentation=PresentationStatus.NO_CHANGE))
                     return PresentationStatus.NO_CHANGE
-                handle = self.publication.first.handle
-                if handle is None or handle.expired():
+                if not self.delivery.writable:
                     self.publication.mark_dirty()
                     profile.set_result(TraceResult(TraceStatus.ABANDONED, presentation=PresentationStatus.ABANDONED))
                     return PresentationStatus.ABANDONED

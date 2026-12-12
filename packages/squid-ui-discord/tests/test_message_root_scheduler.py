@@ -340,3 +340,24 @@ async def test_follow_cell_refreshes_on_commit_without_a_bus() -> None:
 def test_reactor_rejects_invalid_settings(options: dict[str, Any]) -> None:
     with pytest.raises(ValueError):
         MessageRootScheduler(**options)
+
+
+async def test_replacing_authority_before_refresh_cancels_the_queued_warning() -> None:
+    now = datetime.now(UTC)
+    scheduler = MessageRootScheduler(clock=lambda: now)
+    original = interaction_harness()
+    original.expires_at = now + timedelta(seconds=30)
+    root = MessageRoot(Empty(), access=Everyone(), scheduler=scheduler, expiry=PauseUpdates(warning=60))
+    await root.send(delivered_to(message_harness(ephemeral=True), handle=delivery.handle_from(original)))
+    scheduler._sweep_once()
+    assert scheduler._queue.qsize() == 1
+
+    replacement = interaction_harness()
+    replacement.expires_at = now + timedelta(minutes=10)
+    handle = delivery.handle_from(replacement)
+    assert handle is not None
+    await root.adopt_handle(handle)
+    await sd.drain(scheduler)
+    assert root.status is None
+    assert root.handle is handle
+    assert not original.response.edit_message.records

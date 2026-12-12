@@ -1,11 +1,8 @@
 """Bind a live component tree to one Discord message and dispatch its local actions.
 
-MessageRoot is the Discord frontend for ComponentRuntime and owns its public API and
-lifecycle: configuration, refresh, closure, and cleanup. Its presenter
-(`messages/presenter.py`) loads, plans, draws, and delivers candidates, committing each
-only after Discord shows it. Each interaction becomes a dispatch object
-(`messages/dispatch.py`) that runs access checks, action policy, guards, and the handler
-transaction, then presents the result through the presenter.
+MessageRoot owns configuration, refresh and closure. The presenter stages
+renders, delivery writes them, and publication tracks the live generation.
+Dispatch runs access checks, action policy, guards and the handler transaction.
 """
 
 import logging
@@ -312,7 +309,7 @@ class MessageRoot[
     @property
     def address(self) -> MessageAddress | None:
         """Where this mount's message is, once it has one. Read `handle` to write to it."""
-        return self._presenter.address
+        return self._presenter.delivery.address
 
     async def adopt_handle(self, handle: deliver.EditHandle) -> None:
         """Retain newly established edit authority for this mount's existing message.
@@ -328,7 +325,9 @@ class MessageRoot[
             RuntimeError: The mount has already finished.
             StaleHandleError: The supplied handle is already expired.
         """
-        await self._presenter.adopt(handle)
+        async with self._presenter.rendering():
+            if self._presenter.delivery.adopt(handle):
+                await self._presenter.restore(handle)
 
     @property
     def pending(self) -> bool:
@@ -409,7 +408,7 @@ class MessageRoot[
     @property
     def ephemeral(self) -> bool:
         """Whether the delivered message is visible only to its recipient; False before delivery."""
-        return self._presenter.ephemeral is True
+        return self._presenter.delivery.ephemeral is True
 
     @property
     def close_reason(self) -> CloseReason | None:
@@ -436,13 +435,13 @@ class MessageRoot[
     def snapshot(self) -> MessageRootSnapshot:
         """Describe this mount for a diagnostics surface. See :class:`MessageRootSnapshot`."""
         now = self.clock()
-        idle = now - self._presenter.active
+        idle = now - self._presenter.delivery.active
         component = type(self.component)
         publication = self._presenter.publication
         handle_expires_in = None
         handle = publication.first.handle
         if handle is not None and not handle.permanent and handle.expires_at is not None:
-            handle_expires_in = max(0.0, (handle.expires_at - self._presenter.wall_clock()).total_seconds())
+            handle_expires_in = max(0.0, (handle.expires_at - self._presenter.delivery.wall_clock()).total_seconds())
         return MessageRootSnapshot(
             id=self.id,
             component=f"{component.__module__}.{component.__qualname__}",
@@ -754,7 +753,7 @@ class MessageRoot[
         candidate: _Candidate[RenderTargetT] | None = None
 
         async def work() -> None:
-            await self._finish_work(disable, retain_routed, interaction, delete, candidate)
+            await self._finish_work(disable, interaction, delete, candidate)
 
         # Registration, logical closure and the terminal snapshot contain no checkpoint.
         # Even immediate low-level closure captures the caller's current render state.
@@ -762,7 +761,7 @@ class MessageRoot[
         self._close_reason = reason
         if not delete and disable and (self.handle is not None or interaction is not None):
             try:
-                candidate = self._presenter.stage_terminal()
+                candidate = self._presenter.stage_terminal(retain_routed=retain_routed)
             except Exception as error:
                 self._acceptance_errors.append(error)
         for callback in self._finishing_hooks:
@@ -774,7 +773,6 @@ class MessageRoot[
     async def _finish_work(
         self,
         disable: bool,
-        retain_routed: bool,
         interaction: discord.Interaction | None,
         delete: bool,
         candidate: _Candidate[RenderTargetT] | None,
@@ -785,9 +783,8 @@ class MessageRoot[
                 await self._lifetime.close_children(reason=CloseReason.PARENT_CLOSED, disable=disable)
             except Exception as error:
                 errors.append(error)
-            await self._presenter.present_terminal(
-                candidate, delete=delete, retain_routed=retain_routed, interaction=interaction
-            )
+            async with self._presenter.lock:
+                await self._presenter.delivery.present_terminal(candidate, delete=delete, interaction=interaction)
         except Exception as error:
             errors.append(error)
         finally:
@@ -815,7 +812,7 @@ class MessageRoot[
         if self._unwatch_expiry is not None:
             cleanup.append(self._unwatch_expiry)
             self._unwatch_expiry = None
-        cleanup.append(self._presenter.close)
+        cleanup.append(self._presenter.delivery.close)
         cleanup.extend((self._subscriptions.close, self.runtime.finish))
         errors: list[Exception] = []
         for callback in cleanup:

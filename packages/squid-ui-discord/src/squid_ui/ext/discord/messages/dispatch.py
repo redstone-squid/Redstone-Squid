@@ -308,7 +308,7 @@ class _Dispatch:
         # click is where it finally learns where it lives. A resumed press is not that click:
         # what it carries is where the question was answered.
         if not self.resumed:
-            self.presenter.note_address(self.interaction.message)
+            self.presenter.delivery.note_address(self.interaction.message)
         if root.finished:
             # A finished mount can still be on screen with live controls: its disable-edit
             # may have failed, or a replacement may have taken over the session while this
@@ -335,7 +335,7 @@ class _Dispatch:
             error = TypeError(f"access policy returned unsupported decision {type(decision).__name__}")
             await self._fail(error, "access", DispatchDisposition.ACCESS_FAILED)
             return False
-        self.presenter.touch(self.interaction)
+        self.presenter.delivery.touch(self.interaction)
         if root.status is not None:
             root.status = None
             root.invalidate()
@@ -371,7 +371,9 @@ class _Dispatch:
                 0 if self.control_message is None else self.control_message,
                 self.generation,
                 mode=binding.mode,
-                repair_message=self.presenter.message_index(self.interaction) if self.control_message is None else None,
+                repair_message=self.presenter.delivery.message_index(self.interaction)
+                if self.control_message is None
+                else None,
             )
             self.profile.generation = decision
             if disposition is not _ControlDisposition.RUN:
@@ -642,7 +644,7 @@ class _Dispatch:
     async def complete(self, responder: ActionResponder, busy: _BusyPaint | None = None) -> None:
         """Present a committed action's result and end the dispatch."""
         self.profile.acknowledge("action")
-        self.presenter.renew(self.interaction, resumed=self.resumed)
+        self.presenter.delivery.renew(self.interaction, resumed=self.resumed)
         painted = busy is not None and await busy.close()
         try:
             self.profile.presentation = await self._present_result(responder)
@@ -689,7 +691,7 @@ class _PressDispatch(_Dispatch):
     ) -> None:
         super().__init__(root, interaction, key, generation, selection=selection, resumed=resumed)
         self.kind = InteractionKind.PRESS if selection is None else InteractionKind.SELECTION
-        self.control_message = self.presenter.message_index(interaction)
+        self.control_message = self.presenter.delivery.message_index(interaction)
 
     @override
     def live_generation(self) -> int:
@@ -771,21 +773,13 @@ class _PressDispatch(_Dispatch):
         """Restore the latest application tree through a renewal click's fresh authority."""
         presenter = self.presenter
         profile = self.profile
-        source = deliver.handle_from(self.interaction)
         acknowledge = False
         failure: Exception | None = None
         async with presenter.rendering(profile.operation):
-            if (
-                source is None
-                or source.expired()
-                or self.root.finished
-                or not presenter.publication.can_renew(binding, self.generation)
-            ):
+            source = presenter.delivery.accept_renewal(self.interaction, binding, self.generation)
+            if source is None:
                 acknowledge = True
             else:
-                # Adopt before staging or responding. A failed restore remains armed but now
-                # has the authority needed for another attempt.
-                presenter.publication.first.renew(source)
                 try:
                     presented = await presenter.restore(source, profile=profile.operation)
                 except Exception as error:
