@@ -20,7 +20,8 @@ application already owns:
 import squid_ui as sl
 import squid_ui.ext.slack as ss
 
-result = sl.plan(document, ss.SLACK_MESSAGE_SDK343)
+document = sl.stack(sl.heading("Build review"), sl.paragraph("Ready for review."))
+result = sl.planning.plan(document, target=ss.SLACK_MESSAGE_SDK343)
 payload = ss.MessageRenderer().draw(result.scene, plan=result)
 await client.chat_postMessage(channel=channel_id, **payload.to_kwargs())
 ```
