@@ -278,7 +278,9 @@ class _BuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
     def _detail_actions(
         self, build: Build, *, has_schematic: bool
     ) -> sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]] | None:
-        actions: list[sl.semantic.Action | sl.semantic.RoutedAction | sl.semantic.Link] = []
+        actions: list[
+            sl.semantic.Action[sd.Request[Any, RedstoneSquid]] | sl.semantic.RoutedAction | sl.semantic.Link
+        ] = []
         assert build.id is not None
         if (
             build.edit_access(self._actor_account_id, may_edit_any=BUILD_SUBMISSION_EDIT in self.grants)
