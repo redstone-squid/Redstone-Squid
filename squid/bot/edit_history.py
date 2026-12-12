@@ -2,11 +2,14 @@
 
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from typing import Literal
 
 import squid_ui as sl
 import squid_ui.ext.discord as sd
 import squid_ui_widgets as sp
-from squid.bot.ui import tr
+from squid.bot.ui import CHROME, tr
+from squid.core.edits.domain import EditCommitUncertainError
+from squid.core.errors import DomainError
 from squid_reactivity import ReactiveConflictError
 from squid_reactivity.transactions import ConflictDetail, Transaction
 from squid_ui.ext.discord.target_types import ComponentsV2Target
@@ -47,12 +50,10 @@ def _record_local_edit[ValueT](
         stack.record_operation(transaction, label, _LocalEdit(target, after, before, authorize, replace))
 
 
-async def apply_history(
-    stack: sl.runtime.History, event: sl.interactions.ActionResponder, *, redo: bool = False
-) -> None:
-    """Apply a history control and report failures."""
-    result = await stack.redo() if redo else await stack.undo()
-    if result.status is sl.runtime.HistoryResultStatus.CONFLICT:
+async def _report(event: sd.PressEvent, direction: str, result: sl.runtime.HistoryResult) -> None:
+    if isinstance(result.error, EditCommitUncertainError):
+        await event.notice(result.error.public_text())
+    elif isinstance(result.error, DomainError) or result.status is sl.runtime.HistoryResultStatus.CONFLICT:
         await event.notice(tr(t"edit-history-conflict = This edit changed elsewhere or is no longer permitted."))
     elif result.status is sl.runtime.HistoryResultStatus.NEEDS_RECONCILIATION:
         await event.notice(
@@ -62,27 +63,32 @@ async def apply_history(
         await event.notice(tr(t"edit-history-failed = The edit could not be reversed."))
 
 
-def history_actions(stack: sl.runtime.History) -> tuple[sl.semantic.Action[sd.Request], ...]:
-    """Undo and Redo, each only when it can run, with truthful outcomes for external writes."""
-
-    async def undo(event: sd.PressEvent) -> None:
-        await apply_history(stack, event)
-
-    async def redo(event: sd.PressEvent) -> None:
-        await apply_history(stack, event, redo=True)
-
-    actions: list[sl.semantic.Action[sd.Request]] = []
-    if stack.can_undo:
-        actions.append(sl.action(tr(t"edit-history-undo = Undo"), undo, key="edit-undo"))
-    if stack.can_redo:
-        actions.append(sl.action(tr(t"edit-history-redo = Redo"), redo, key="edit-redo"))
-    return tuple(actions)
+type _Perform = Callable[[Literal["undo", "redo"]], Awaitable[sl.runtime.HistoryResult]]
 
 
-def history_controls(stack: sl.runtime.History) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request], ...]:
-    """Render `history_actions` as their own row, or nothing when neither can run."""
-    actions = history_actions(stack)
-    return (sl.actions(*actions, key="edit-history", overflow="menu"),) if actions else ()
+def history_actions(
+    stack: sl.History, *, perform: _Perform | None = None, describe: bool = False
+) -> tuple[sl.semantic.Action[sd.Request], ...]:
+    """Distinguish local and saved edits when a failed refresh leaves both visible."""
+    prefix = "local" if perform is None else "edit"
+    return sl.history_actions(
+        stack,
+        chrome=CHROME,
+        undo_key=f"{prefix}-undo",
+        redo_key=f"{prefix}-redo",
+        hide_unavailable=True,
+        perform=perform,
+        on_result=_report,
+        describe=(lambda verb, label: tr(t"edit-history-describe = {verb} “{label}”")) if describe else None,
+    )
+
+
+def history_controls(
+    stack: sl.History, *, perform: _Perform | None = None, describe: bool = False
+) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request], ...]:
+    actions = history_actions(stack, perform=perform, describe=describe)
+    key = "edit-history" if perform is None else "saved-edit-history"
+    return (sl.actions(*actions, key=key, overflow="menu"),) if actions else ()
 
 
 def track_local_edits[StateT, ValueT](

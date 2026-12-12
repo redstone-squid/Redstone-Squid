@@ -4479,20 +4479,17 @@ draft-recovery-request = I need help with { $name } on Discord. Draft ID: { $ide
 # squid/bot/submission/ui/drafts.py:567
 draft-recovery-retry = Try again
 
-# squid/bot/edit_controller.py:270, squid/bot/edit_history.py:56
+# squid/bot/edit_history.py:57
 edit-history-conflict = This edit changed elsewhere or is no longer permitted.
 
-# squid/bot/edit_history.py:62
+# squid/bot/edit_history.py:82
+edit-history-describe = { $verb } “{ $label }”
+
+# squid/bot/edit_history.py:63
 edit-history-failed = The edit could not be reversed.
 
-# squid/bot/edit_controller.py:235, squid/bot/edit_history.py:78
-edit-history-redo = Redo
-
-# squid/bot/edit_history.py:59
+# squid/bot/edit_history.py:60
 edit-history-uncertain = The saved result needs checking. Refresh before editing again.
-
-# squid/bot/edit_controller.py:234, squid/bot/edit_history.py:76
-edit-history-undo = Undo
 
 # squid/bot/submission/ui/expandable_size.py:117, squid/bot/submission/ui/sections.py:449
 editor-detail-closed = Done. You can dismiss this message.
@@ -5319,9 +5316,6 @@ layout-workbench-publication = Publication
 # squid/bot/showcase/workbench.py:233
 layout-workbench-publish-sample = Publish sample
 
-# squid/bot/showcase/workbench.py:227
-layout-workbench-redo = Redo
-
 # squid/bot/showcase/workbench.py:327
 layout-workbench-related-sample-records = Related sample records
 
@@ -5336,9 +5330,6 @@ layout-workbench-tags = Tags
 
 # squid/bot/showcase/workbench.py:336
 layout-workbench-toggle-tags = Add or remove tags
-
-# squid/bot/showcase/workbench.py:226
-layout-workbench-undo = Undo
 
 # squid/bot/catalogue/library.py:181
 library-add = Add to { $name }

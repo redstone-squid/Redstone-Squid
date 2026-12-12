@@ -198,19 +198,19 @@ async def test_tag_picker_undo_and_redo_preserve_build_fields(oversized: bool) -
         assert draft.tags.value == {"Flush", "Seamless"}
         with transaction():
             draft.build = replace(draft.build, title="New title")
-        undo = await ui.press("edit-undo")
+        undo = await ui.press("local-undo")
         undo.response.send_message.assert_not_awaited()
         undo.followup.send.assert_not_awaited()
         assert draft.tags.value == {"Flush"}
         assert draft.build.title == "New title"
         assert_within_limits(commit_render(ui.root))
-        redo = await ui.press("edit-redo")
+        redo = await ui.press("local-redo")
         redo.response.send_message.assert_not_awaited()
         redo.followup.send.assert_not_awaited()
         assert draft.tags.value == {"Flush", "Seamless"}
         await ui.press("tag-1")
         assert draft.tags.value == {"Seamless"}
-        await ui.press("edit-undo")
+        await ui.press("local-undo")
         assert draft.tags.value == {"Flush", "Seamless"}
     assert not preview.history.can_undo
     draft.close()
@@ -231,9 +231,9 @@ async def test_tag_undo_preserves_remote_additions(remote_tag: str) -> None:
             update = document.export_since()
             draft.document.import_update(update)
             draft.document.import_update(update)
-            await ui.press("edit-undo")
+            await ui.press("local-undo")
             assert draft.tags.value == {"Flush", remote_tag}
-            await ui.press("edit-redo")
+            await ui.press("local-redo")
             assert draft.tags.value == {"Flush", "Seamless", remote_tag}
             document.import_update(draft.document.export_since())
             assert document.set("tags").value == draft.tags.value
@@ -254,7 +254,7 @@ async def test_tag_undo_does_not_reverse_another_replicas_removal() -> None:
             with transaction():
                 document.set("tags").discard("Flush")
             draft.document.import_update(document.export_since())
-            await ui.press("edit-undo")
+            await ui.press("local-undo")
             assert not draft.tags.value
     finally:
         remote.close()

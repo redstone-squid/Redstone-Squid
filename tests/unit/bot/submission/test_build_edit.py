@@ -107,6 +107,8 @@ async def test_editor_renders_both_histories_when_saved_refresh_fails() -> None:
         assert screen.controller.undoable
         assert screen.workspace.history.can_undo
         ui.control("refresh-saved")
+        assert ui.control("local-undo").payload["label"] == "Undo"
+        assert ui.control("edit-undo").payload["label"] == "Undo “Save build changes”"
 
 
 async def test_import_verification_is_a_one_way_build_edit() -> None:
@@ -416,13 +418,13 @@ async def test_overall_size_can_be_undone_and_redone_across_two_modal_edits() ->
             form = await ui.press_for_form("build_size.edit")
             await form.submit({"capture_size": size})
 
-        await ui.press("edit-undo")
+        await ui.press("local-undo")
         assert any("Build dimensions: 3 x 4 x 5" in text for text in ui.texts())
-        await ui.press("edit-undo")
+        await ui.press("local-undo")
         assert ui.control("review").payload["disabled"]
-        await ui.press("edit-redo")
+        await ui.press("local-redo")
         assert any("Build dimensions: 3 x 4 x 5" in text for text in ui.texts())
-        await ui.press("edit-redo")
+        await ui.press("local-redo")
         assert any("Build dimensions: 5 x 6 x 7" in text for text in ui.texts())
 
 
@@ -440,12 +442,12 @@ async def test_review_actions_follow_undo_and_redo_while_reviewing(description: 
         await ui.press("review")
         assert ui.control("apply").payload["label"] == "Submit for review"
 
-        await ui.press("edit-undo")
+        await ui.press("local-undo")
         assert ui.control("apply").payload["label"] == "Apply changes"
         assert ui.control("apply").payload["disabled"] is (description is None)
         if description is None:
             assert any("No changes to review" in text for text in ui.texts())
-        await ui.press("edit-redo")
+        await ui.press("local-redo")
         assert not ui.control("apply").payload["disabled"]
         assert ui.control("apply").payload["label"] == "Submit for review"
 

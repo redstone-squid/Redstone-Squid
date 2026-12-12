@@ -4,10 +4,11 @@ import asyncio
 import logging
 from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 import squid_ui as sl
 import squid_ui.ext.discord as sd
+from squid.bot.edit_history import history_controls
 from squid.core.actors import Actor
 from squid.core.edits.domain import (
     EditCommand,
@@ -18,7 +19,6 @@ from squid.core.edits.domain import (
     EditValues,
     Revision,
 )
-from squid.core.errors import DomainError
 from squid.core.i18n import tr
 from squid_reactivity import ReactiveWriteError, Signal, current_transaction
 from squid_ui.content.text import TextLike
@@ -166,23 +166,21 @@ class EditController:
             return result
 
     async def undo(self) -> sl.runtime.HistoryEntry | None:
-        return await self._step(redo=False)
+        return (await self._step("undo")).unwrap()
 
     async def redo(self) -> sl.runtime.HistoryEntry | None:
-        return await self._step(redo=True)
+        return (await self._step("redo")).unwrap()
 
-    async def _step(self, *, redo: bool) -> sl.runtime.HistoryEntry | None:
+    async def _step(self, direction: Literal["undo", "redo"]) -> sl.runtime.HistoryResult:
         _require_writable_action()
         async with self._lock:
-            result = await self._history.redo() if redo else await self._history.undo()
+            result = await self._history.redo() if direction == "redo" else await self._history.undo()
             if result.entry is None:
-                return None
+                return result
             if not result.applied:
                 self.forget(result.entry.targets)
             await self.refresh()
-            if result.error is not None:
-                raise result.error
-            return result.entry if result.applied else None
+            return result
 
     def _accept(self, result: EditResult) -> None:
         for version in result.outcome.revisions:
@@ -208,25 +206,10 @@ class EditController:
 
     def controls(self) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request], ...]:
         """Render Undo and Redo for editors, followed by `refresh_controls`."""
-        nodes: list[sl.LayoutNode[ComponentsV2Target, sd.Request]] = []
-        can_undo, can_redo = bool(self.undoable), bool(self.redoable)
-        if can_undo or can_redo:
-
-            async def undo(event: sl.PressEvent) -> None:
-                await self._apply_history(event, self.undo)
-
-            async def redo(event: sl.PressEvent) -> None:
-                await self._apply_history(event, self.redo)
-
-            nodes.append(
-                sl.actions(
-                    can_undo and sl.action(tr(t"edit-history-undo = Undo"), undo, key="edit-undo"),
-                    can_redo and sl.action(tr(t"edit-history-redo = Redo"), redo, key="edit-redo"),
-                    key="saved-edit-history",
-                    overflow="menu",
-                )
-            )
-        return (*nodes, *self.refresh_controls())
+        return (
+            *history_controls(self._history, perform=self._step, describe=self.refresh_failed),
+            *self.refresh_controls(),
+        )
 
     def refresh_controls(self) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request], ...]:
         """Render a refresh button if reloading saved values after a save failed.
@@ -248,17 +231,6 @@ class EditController:
                 overflow="menu",
             ),
         )
-
-    @staticmethod
-    async def _apply_history(
-        event: sl.PressEvent, step: Callable[[], Awaitable[sl.runtime.HistoryEntry | None]]
-    ) -> None:
-        try:
-            await step()
-        except EditCommitUncertainError as error:
-            await event.notice(error.public_text())
-        except DomainError:
-            await event.notice(tr(t"edit-history-conflict = This edit changed elsewhere or is no longer permitted."))
 
 
 def _require_writable_action() -> None:

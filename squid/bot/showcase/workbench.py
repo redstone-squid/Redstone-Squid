@@ -12,7 +12,7 @@ import squid_ui as sl
 import squid_ui.ext.discord as sd
 from squid.bot.edit_history import history_controls
 from squid.bot.showcase.inspector import InspectablePanel
-from squid.bot.ui import tr
+from squid.bot.ui import CHROME, tr
 from squid_i18n import md_tr
 from squid_reactivity import transaction
 from squid_replication import LoroBackend, Replica
@@ -223,8 +223,9 @@ class Workbench(InspectablePanel):
                     key="large",
                     record=self.history,
                 ),
-                sl.action(tr(t"layout-workbench-undo = Undo"), self._undo, key="undo", available=self.history.can_undo),
-                sl.action(tr(t"layout-workbench-redo = Redo"), self._redo, key="redo", available=self.history.can_redo),
+                *sl.history_actions(
+                    self.history, chrome=CHROME, undo_key="undo", redo_key="redo", on_result=self._report
+                ),
                 key="editing",
                 overflow="menu",
             ),
@@ -266,11 +267,8 @@ class Workbench(InspectablePanel):
     async def _large(self, event: sl.PressEvent[sd.Request]) -> None:
         self.draft.build = BuildSample(description=_LONG_DESCRIPTION, oversized=True)
 
-    async def _undo(self, event: sl.PressEvent[sd.Request]) -> None:
-        self.notice = history_outcome("Undo", await self.history.undo())
-
-    async def _redo(self, event: sl.PressEvent[sd.Request]) -> None:
-        self.notice = history_outcome("Redo", await self.history.redo())
+    async def _report(self, event: sl.PressEvent[sd.Request], direction: str, result: sl.runtime.HistoryResult) -> None:
+        self.notice = history_outcome(direction.capitalize(), result)
 
     async def _fail(self, event: sl.PressEvent[sd.Request]) -> None:
         if not self.draft.publishing:

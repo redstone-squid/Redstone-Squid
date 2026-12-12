@@ -193,3 +193,14 @@ async def test_forget_while_undo_commits_does_not_restore_redo() -> None:
     await controller.undo()
     assert not controller.undoable
     assert not controller.redoable
+
+
+async def test_stale_saved_action_reports_a_conflict_and_retires_the_receipt() -> None:
+    state = CommittedState(Store())
+    controller = controller_for(state)
+    await controller.execute(command(), "Edit")
+    state.value.revision += 1
+    responder = RecordingResponder()
+    await control(controller.controls(), "edit-undo").on_trigger(press_event(responder=responder))
+    assert responder.notices[0][0] == "This edit changed elsewhere or is no longer permitted."
+    assert not controller.undoable

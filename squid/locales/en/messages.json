@@ -14819,8 +14819,27 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/edit_controller.py:270",
-      "squid/bot/edit_history.py:56"
+      "squid/bot/edit_history.py:57"
+    ]
+  },
+  "edit-history-describe": {
+    "fingerprint": "542aa76df98cc4d1dc6c4685a7789e556089a217aae8b6510047ff58c82b813c",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [
+      {
+        "name": "verb",
+        "function": null,
+        "options": []
+      },
+      {
+        "name": "label",
+        "function": null,
+        "options": []
+      }
+    ],
+    "locations": [
+      "squid/bot/edit_history.py:82"
     ]
   },
   "edit-history-failed": {
@@ -14829,17 +14848,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/edit_history.py:62"
-    ]
-  },
-  "edit-history-redo": {
-    "fingerprint": "9ddf1110814cdc020fdb860dbc1d33950f60c9e2ed57cc166c1836e9cf5e3a72",
-    "attributes": [],
-    "has_value": true,
-    "arguments": [],
-    "locations": [
-      "squid/bot/edit_controller.py:235",
-      "squid/bot/edit_history.py:78"
+      "squid/bot/edit_history.py:63"
     ]
   },
   "edit-history-uncertain": {
@@ -14848,17 +14857,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/edit_history.py:59"
-    ]
-  },
-  "edit-history-undo": {
-    "fingerprint": "0eaa155258406984511c0afda97b62f11e6e2d8a84e3cf7c6b84822d4e5daa1d",
-    "attributes": [],
-    "has_value": true,
-    "arguments": [],
-    "locations": [
-      "squid/bot/edit_controller.py:234",
-      "squid/bot/edit_history.py:76"
+      "squid/bot/edit_history.py:60"
     ]
   },
   "editor-detail-closed": {
@@ -17587,15 +17586,6 @@
       "squid/bot/showcase/workbench.py:233"
     ]
   },
-  "layout-workbench-redo": {
-    "fingerprint": "b999b9822807151858e648617149fafb886283e12856a5e47b8002da13370d1d",
-    "attributes": [],
-    "has_value": true,
-    "arguments": [],
-    "locations": [
-      "squid/bot/showcase/workbench.py:227"
-    ]
-  },
   "layout-workbench-related-sample-records": {
     "fingerprint": "b4c8f2d62b563e5879dc444536aba42c639af7787cb5a6556355c24cc2d35818",
     "attributes": [],
@@ -17645,15 +17635,6 @@
     "arguments": [],
     "locations": [
       "squid/bot/showcase/workbench.py:336"
-    ]
-  },
-  "layout-workbench-undo": {
-    "fingerprint": "2045eef9702aa50ea6a711a6a46fe2d4c16ff1879fbb5db45aab25751c11dd72",
-    "attributes": [],
-    "has_value": true,
-    "arguments": [],
-    "locations": [
-      "squid/bot/showcase/workbench.py:226"
     ]
   },
   "library-add": {
