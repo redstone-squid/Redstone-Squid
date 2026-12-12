@@ -189,7 +189,6 @@ records-category = 纪录类别
 door-opening-label = 门洞尺寸
 door-opening-placeholder = 3x3、3-5x4、4+x4+、nx(n+1)…
 door-opening-clear = 清除门洞尺寸
-door-opening-help-label = 门洞尺寸格式帮助
 door-opening-hint = 按“宽 x 高”书写，如 3x3。3-5 表示范围，4+ 表示 4 及以上，n 表示一起增长的边，如 nx(n+1), n>=3。
 door-opening-suggestions = 建议的门洞尺寸
 door-opening-any = 任意

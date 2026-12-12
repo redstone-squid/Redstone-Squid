@@ -43,7 +43,7 @@ from squid.core.builds.domain import (
     DoorOpeningFilter,
     RestrictionTypeLiteral,
 )
-from squid.core.builds.domain.opening_filter import suggested_openings
+from squid.core.builds.domain.opening_filter import SUGGESTED_OPENINGS
 from squid.core.builds.infrastructure.listing import door_opening_conditions, filter_measurements
 from squid.core.builds.models import Build, BuildCredit
 from squid.core.filters import MatchMode, SetMatchMode
@@ -492,12 +492,11 @@ class PostgresRecordQueries:
             category.door_height,
             category.door_depth,
         )
-        sizes: dict[tuple[int, int, bool], int] = defaultdict(int)
-        openings: set[tuple[int, int, int, bool]] = set()
+        openings: set[tuple[tuple[int, int, int], bool]] = set()
         criteria: set[str] = set()
         orientations: set[str] = set()
-        for criterion, door_type, w, h, d, frequency in await session.execute(
-            selection.current(broad).with_only_columns(*dimensions, func.count()).group_by(*dimensions)
+        for criterion, door_type, w, h, d in await session.execute(
+            selection.current(broad).with_only_columns(*dimensions).group_by(*dimensions)
         ):
             opening = (w, h, d) if w is not None and h is not None and d is not None else None
             flippable = door_type in FLIPPABLE_ORIENTATIONS
@@ -513,16 +512,16 @@ class PostgresRecordQueries:
             if matches_opening and matches_criterion:
                 orientations.add(door_type)
             if opening is not None and matches_criterion and matches_orientation:
-                w, h, d = opening
-                sizes[w, h, flippable] += frequency
-                openings.add((w, h, d, flippable))
+                openings.add((opening, flippable))
 
-        suggestions = []
-        if openings:
-            for expression in suggested_openings(dict(sorted(sizes.items()))):
-                predicate = DoorOpeningFilter.parse(expression)
-                if any(predicate.contains((w, h, d), flippable=flippable) for w, h, d, flippable in openings):
-                    suggestions.append(expression)
+        suggestions = [
+            expression
+            for expression in SUGGESTED_OPENINGS
+            if any(
+                DoorOpeningFilter.parse(expression).contains(opening, flippable=flippable)
+                for opening, flippable in openings
+            )
+        ]
 
         return RecordCategoryChoices(
             criteria=tuple(criterion for criterion in RecordCriterion if criterion in criteria),

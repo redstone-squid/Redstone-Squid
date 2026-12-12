@@ -52,19 +52,25 @@ test.describe("without JavaScript", () => {
 
 test("applies a typed opening on Enter and shows why the API rejects one", async ({ page }) => {
   await page.goto("/records/java?tag=flush");
+  const pill = page.getByRole("button", { name: new RegExp(`^${m.doorOpeningLabel("en")}`) });
   const field = page.getByRole("textbox", { name: m.doorOpeningLabel("en") });
   // Before the filters hydrate, Enter would load the page instead of swapping the results.
-  await expect(page.locator("astro-island[ssr]").filter({ has: field })).toHaveCount(0);
+  await expect(page.locator("astro-island[ssr]").filter({ has: pill })).toHaveCount(0);
+  await pill.click();
   await field.fill("nxn");
   await field.press("Enter");
   await expect(page).toHaveURL("/records/java?tag=flush&opening=nxn");
   await expect(page.getByText(m.recordsNoMatch("en"))).toBeHidden();
 
-  // The fixture API rejects this one; the field keeps it and says why.
+  // The fixture API rejects this one; the panel closes, so the row says why and the field
+  // keeps the expression.
+  await pill.click();
   await field.fill("3x3x3x3");
   await field.press("Enter");
   await expect(page).toHaveURL("/records/java?tag=flush&opening=3x3x3x3");
-  await expect(page.getByText("Check the search syntax and try again.")).toBeVisible();
+  const error = page.getByText("Check the search syntax and try again.");
+  await expect(error.filter({ visible: true })).toHaveCount(1);
+  await pill.click();
   await expect(field).toHaveValue("3x3x3x3");
   await expect(page).toPassAxe();
 });

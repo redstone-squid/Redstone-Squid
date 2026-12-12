@@ -39,7 +39,8 @@
   import Variant from "./Variant.svelte";
 
   const builds = buildScenarios();
-  // Made-up counts shaped like the catalogue: squares far outnumber every other opening.
+  // Made-up counts shaped like the catalogue: squares far outnumber every other opening. Tall
+  // has no builds, so its pick shows disabled.
   const openingChoices = [
     { expression: "2x2", builds: 640 },
     { expression: "3x3", builds: 1610 },
@@ -49,9 +50,7 @@
     { expression: "7x7", builds: 420 },
     { expression: "nxn", builds: 7020 },
     { expression: "nx(n+1)", builds: 180 },
-    { expression: "nx(n-1)", builds: 95 },
     { expression: "wide", builds: 310 },
-    { expression: "tall", builds: 260 },
   ];
   const records = recordScenarios();
   const details = recordDetailScenarios();

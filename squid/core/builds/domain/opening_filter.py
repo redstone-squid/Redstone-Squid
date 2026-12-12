@@ -1,7 +1,7 @@
 """Door opening filters written as short expressions, such as `3x3`, `3+x3+` or `nx(n+1), n>=3`."""
 
 import re
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator
 from dataclasses import dataclass
 from enum import StrEnum
 from fractions import Fraction
@@ -308,22 +308,7 @@ class OpeningChoice:
     builds: int
 
 
-COMMON_OPENING_LIMIT = 6
-
-
-def suggested_openings(sizes: Mapping[tuple[int, int, bool], int]) -> tuple[str, ...]:
-    """The expressions worth offering for a listing, given its builds by width, height and flippability.
-
-    These are the most common sizes, smallest first, then the patterns doors are built in.
-    Flippable doors count 3x4 and 4x3 as one size. Their wide and n-1 patterns would repeat
-    tall and n+1, so a listing of only flippable doors leaves those out.
-    """
-    by_size: dict[tuple[int, int], int] = {}
-    for (width, height, flippable), builds in sizes.items():
-        key = (min(width, height), max(width, height)) if flippable else (width, height)
-        by_size[key] = by_size.get(key, 0) + builds
-    common = sorted(sorted(by_size, key=lambda size: -by_size[size])[:COMMON_OPENING_LIMIT])
-    patterns = ["nxn", "nx(n+1)"]
-    if not all(flippable for _, _, flippable in sizes):
-        patterns += ["nx(n-1)", "wide", "tall"]
-    return (*(f"{width}x{height}" for width, height in common), *patterns)
+# Fixed so the website can draw them before it knows which ones have builds; keep in step with
+# OPENING_PICKS in web/src/features/catalogue/door-opening.ts.
+SUGGESTED_OPENINGS = ("2x2", "3x3", "4x4", "5x5", "6x6", "7x7", "nxn", "nx(n+1)", "wide", "tall")
+"""The openings listings suggest, in display order. Each listing offers those it has builds for."""

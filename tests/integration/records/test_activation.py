@@ -167,11 +167,7 @@ async def test_retirement_and_revival_keep_the_title(
 
     await transact(records, lambda uow: uow.record_publication.publish(replace(batch, input_generation=3)), commit=True)
     async with records() as uow:
-        assert (await uow.record_queries.record_category_choices()).openings == (
-            "2x3",
-            "nx(n+1)",
-            "tall",
-        )
+        assert (await uow.record_queries.record_category_choices()).openings == ("nx(n+1)", "tall")
         revived = await uow.record_queries.get_title_result(title_id, "all_time")
         prior = await uow.record_publication.prior_publication(BuildKind.DOOR, frozenset(build_ids))
     assert revived is not None

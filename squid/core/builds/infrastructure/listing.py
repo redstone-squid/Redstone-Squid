@@ -18,7 +18,7 @@ from squid.core.builds.domain import (
     BuildStatus,
     DoorOpeningFilter,
 )
-from squid.core.builds.domain.opening_filter import OpeningChoice, suggested_openings
+from squid.core.builds.domain.opening_filter import SUGGESTED_OPENINGS, OpeningChoice
 from squid.core.builds.models import Build, BuildCompatibleVersion, BuildCredit, Door, Entrance, Extender
 from squid.core.filters import MatchMode, MeasurementBounds, SetMatchMode
 from squid.core.tags.domain import TagSemanticKind
@@ -261,14 +261,7 @@ async def count_opening_choices(session: AsyncSession, rows: Subquery) -> tuple[
     `rows` has `width`, `height`, `depth`, `flippable` and `build_id` columns, with every
     filter applied except the opening.
     """
-    known = and_(rows.c.width.is_not(None), rows.c.height.is_not(None))
     builds = func.count(rows.c.build_id.distinct())
-    sizes = await session.execute(
-        select(rows.c.width, rows.c.height, rows.c.flippable, builds)
-        .where(known)
-        .group_by(rows.c.width, rows.c.height, rows.c.flippable)
-    )
-    expressions = suggested_openings({(width, height, flippable): count for width, height, flippable, count in sizes})
     counts = (
         await session.execute(
             select(
@@ -285,13 +278,13 @@ async def count_opening_choices(session: AsyncSession, rows: Subquery) -> tuple[
                             ),
                         )
                     )
-                    for expression in expressions
+                    for expression in SUGGESTED_OPENINGS
                 )
             )
         )
     ).one()
     return tuple(
-        OpeningChoice(expression, count) for expression, count in zip(expressions, counts, strict=True) if count
+        OpeningChoice(expression, count) for expression, count in zip(SUGGESTED_OPENINGS, counts, strict=True) if count
     )
 
 

@@ -1,24 +1,25 @@
 <script lang="ts">
   import type { OpeningChoice } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
+  import Text from "@/ui/content/Text.svelte";
   import TextField from "@/ui/forms/TextField.svelte";
-  import Layout from "@/ui/layout/Layout.svelte";
   import SegmentedControl from "@/ui/navigation/SegmentedControl.svelte";
-  import { openingLabel } from "./door-opening";
+  import FilterButton from "@/ui/patterns/FilterButton.svelte";
+  import FilterPanel from "@/ui/patterns/FilterPanel.svelte";
+  import { OPENING_PICKS, openingLabel } from "./door-opening";
 
   /**
-   * The door opening filter of a listing, on a line of its own above the other filters: an
-   * expression field and the listing's suggested openings, with build counts when supplied.
-   * Picking a suggestion replaces the expression. The field is a GET form that Enter submits
-   * and the suggestions are links, so it works without JavaScript; inside a hydrated
-   * `FilterBar`, typed text also applies on blur.
+   * The door opening filter of a listing: a pill whose panel has an expression field and a
+   * fixed list of common openings. Openings the listing has no builds for are disabled, and
+   * build counts are shown when supplied. Picks are links and Enter submits the field, so it
+   * works without JavaScript; inside a hydrated `FilterBar`, typed text also applies on blur.
    */
   type Props = {
     /** The expression in the URL; empty for any opening. */
     opening: string;
-    /** Suggested openings; undefined while they load. */
+    /** The openings with builds; undefined while they load. */
     choices: (OpeningChoice | string)[] | undefined;
-    /** Why the API rejected `opening`, shown under the field. */
+    /** Why the API rejected `opening`, shown in the panel and under the filters. */
     error?: string;
     form: { action: string; hidden: [string, string][] };
     /** The listing with `opening` in place of the current one; null removes it. */
@@ -26,50 +27,70 @@
   };
   let { opening, choices, error, form, href }: Props = $props();
 
+  const available = $derived(
+    choices === undefined
+      ? undefined
+      : new Map(
+          choices.map((choice) =>
+            typeof choice === "string" ? [choice, undefined] : [choice.expression, choice.builds],
+          ),
+        ),
+  );
   const picks = $derived([
     { label: m.doorOpeningAny(), href: href(null), current: opening === "" },
-    ...(choices ?? []).map((choice) => {
-      const expression = typeof choice === "string" ? choice : choice.expression;
-      const label = openingLabel(expression);
+    ...OPENING_PICKS.map((expression) => {
+      const builds = available?.get(expression);
       return {
         label:
-          typeof choice === "string"
-            ? label
-            : m.doorOpeningChoice({ opening: label, builds: choice.builds }),
+          builds === undefined
+            ? openingLabel(expression)
+            : m.doorOpeningChoice({ opening: openingLabel(expression), builds }),
         href: href(expression),
         current: expression === opening,
+        disabled: available !== undefined && !available.has(expression) && expression !== opening,
       };
     }),
   ]);
+  const label = m.doorOpeningLabel();
 </script>
 
-<!-- A line of its own: the opening is the listing's main axis, not one pill among the others.
-     It is still a filter, so it stays compact rather than a second search bar. -->
-<div class="basis-full">
-  <Layout pattern="cluster" gap="sm" align="start">
-    <form method="get" action={form.action} class="min-w-0">
-      {#each form.hidden as [key, value], index (index)}
-        <input type="hidden" name={key} {value} />
-      {/each}
-      <TextField
-        name="opening"
-        value={opening}
-        label={m.doorOpeningLabel()}
-        labelVisibility="beside"
-        help={{ label: m.doorOpeningHelpLabel(), text: m.doorOpeningHint() }}
-        placeholder={m.doorOpeningPlaceholder()}
-        width="md"
-        size="sm"
-        enterkeyhint="go"
-        autocapitalize="none"
-        autocorrect="off"
-        spellcheck={false}
-        clearable
-        clearLabel={m.doorOpeningClear()}
-        {error}
-      />
-    </form>
-    <!-- Kept with only "Any" when nothing is suggested, so the line doesn't jump. -->
+<FilterButton
+  {label}
+  value={opening === "" ? m.doorOpeningAny() : openingLabel(opening)}
+  active={opening !== ""}
+  muted={available?.size === 0}
+  clearHref={href(null)}
+  labels={{ clear: m.doorOpeningClear() }}
+>
+  <FilterPanel
+    action={form.action}
+    hidden={form.hidden}
+    title={label}
+    applyLabel={m.recordsFilterApply()}
+  >
+    <TextField
+      name="opening"
+      value={opening}
+      {label}
+      labelVisibility="hidden"
+      hint={m.doorOpeningHint()}
+      placeholder={m.doorOpeningPlaceholder()}
+      size="sm"
+      enterkeyhint="go"
+      autocapitalize="none"
+      autocorrect="off"
+      spellcheck={false}
+      clearable
+      clearLabel={m.doorOpeningClear()}
+      {error}
+    />
     <SegmentedControl label={m.doorOpeningSuggestions()} items={picks} />
-  </Layout>
-</div>
+    {#if available?.size === 0}
+      <Text size="sm" tone="muted">{m.recordsFilterNoneLeft()}</Text>
+    {/if}
+  </FilterPanel>
+</FilterButton>
+<!-- The panel closes on submit, so a rejected expression is also explained under the row. -->
+{#if error !== undefined}
+  <Text size="sm" tone="danger" class="order-last basis-full">{error}</Text>
+{/if}

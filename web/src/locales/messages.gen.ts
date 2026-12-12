@@ -2429,18 +2429,6 @@ export function doorOpeningClear(locale: Locale = getLocale()): string {
   }
 }
 
-/** Door size syntax help */
-export function doorOpeningHelpLabel(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Door size syntax help";
-    case "zh-CN":
-      return "门洞尺寸格式帮助";
-    case "en-XA":
-      return "[" + "Đööŕ šîžé šýñţåẋ ĥéļþ" + "·········]";
-  }
-}
-
 /** Write width x height, as in 3x3. Use 3-5 for a range, 4+ for 4 or more, and n for sides that grow together, as in nx(n+1), n>=3. */
 export function doorOpeningHint(locale: Locale = getLocale()): string {
   switch (locale) {

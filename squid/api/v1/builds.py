@@ -658,9 +658,8 @@ async def list_build_openings(
 ) -> list[OpeningChoice]:
     """Suggest door openings for the approved builds these filters list, each with its build count.
 
-    The common sizes come first, smallest first, then patterns such as nxn and nx(n+1). Pass a
-    suggestion's expression as opening to /v1/builds to list it. Suggestions without builds are
-    left out.
+    The suggestions are a fixed list of common sizes and patterns, such as 3x3 and nx(n+1); those
+    without builds are left out. Pass a suggestion's expression as opening to /v1/builds to list it.
     """
     return list(await build_queries.opening_choices(filters))
 

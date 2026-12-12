@@ -7,6 +7,8 @@
     label: string;
     href: string;
     current?: boolean;
+    /** Shown but not followed, for an option that would match nothing. */
+    disabled?: boolean;
     icon?: LucideIcon;
     lang?: string;
   };
@@ -106,13 +108,15 @@
       {#each props.items as item (item.href)}
         <li>
           <a
-            href={item.href}
+            href={item.disabled === true ? undefined : item.href}
+            aria-disabled={item.disabled === true ? "true" : undefined}
             lang={item.lang}
             hreflang={item.lang}
             aria-current={item.current === true ? "true" : undefined}
             class={cn(
               segmentClass,
               "current:forced-highlight current:bg-accent-soft current:text-fg",
+              "aria-disabled:cursor-not-allowed aria-disabled:opacity-60 aria-disabled:hover:text-fg-muted",
             )}>{@render segment(item)}</a
           >
         </li>

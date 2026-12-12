@@ -202,7 +202,6 @@ records-category = Record category
 door-opening-label = Door size
 door-opening-placeholder = 3x3, 3-5x4, 4+x4+, nx(n+1)…
 door-opening-clear = Clear door size
-door-opening-help-label = Door size syntax help
 door-opening-hint = Write width x height, as in 3x3. Use 3-5 for a range, 4+ for 4 or more, and n for sides that grow together, as in nx(n+1), n>=3.
 door-opening-suggestions = Suggested door sizes
 door-opening-any = Any

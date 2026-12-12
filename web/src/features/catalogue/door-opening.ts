@@ -15,6 +15,23 @@ export function doorOpeningName(
 const SHAPES = ["square", "wide", "tall"] as const;
 
 /**
+ * The openings a door listing offers to pick, in order. They match the API's
+ * `SUGGESTED_OPENINGS`, which reports the ones with builds, but are drawn before it answers.
+ */
+export const OPENING_PICKS = [
+  "2x2",
+  "3x3",
+  "4x4",
+  "5x5",
+  "6x6",
+  "7x7",
+  "nxn",
+  "nx(n+1)",
+  "wide",
+  "tall",
+] as const;
+
+/**
  * `expression` as people read it: "n×(n+1)", "4+×4+, n≥3", or a shape's name, such as
  * "Wide". Expressions are written with `x` because the multiplication sign is hard to type.
  */

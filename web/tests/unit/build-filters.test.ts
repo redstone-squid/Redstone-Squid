@@ -16,8 +16,8 @@ it("shows the builds page's opening and tags, each removable on its own", () => 
     openings: [{ expression: "3x3", builds: 4 }],
   });
 
-  expect(screen.getByRole("textbox", { name: m.doorOpeningLabel() })).toHaveValue("3x3");
-  expect(screen.getByRole("link", { name: m.doorOpeningAny() })).toHaveAttribute(
+  expect(screen.getByRole("button", { name: `${m.doorOpeningLabel()} 3×3` })).toBeVisible();
+  expect(screen.getByRole("link", { name: m.doorOpeningClear() })).toHaveAttribute(
     "href",
     "/builds?kind=door&tag=zero-tick",
   );

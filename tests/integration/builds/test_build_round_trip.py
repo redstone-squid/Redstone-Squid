@@ -446,14 +446,11 @@ async def test_listing_filters_doors_and_entrances_by_opening(
 
     async with repository() as uow:
         choices = await uow.build_queries.opening_choices(BuildListFilters())
-    # The trapdoor's 3x4 is also 4x3, so it counts toward n-1 and wide as well.
+    # The trapdoor's 3x4 is also 4x3, so it counts toward wide as well.
     assert choices == (
         OpeningChoice("3x3", 3),
-        OpeningChoice("3x4", 1),
-        OpeningChoice("4x2", 1),
         OpeningChoice("nxn", 3),
         OpeningChoice("nx(n+1)", 1),
-        OpeningChoice("nx(n-1)", 1),
         OpeningChoice("wide", 2),
         OpeningChoice("tall", 1),
     )

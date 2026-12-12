@@ -12037,7 +12037,7 @@
           "builds"
         ],
         "summary": "ListBuildOpenings",
-        "description": "Suggest door openings for the approved builds these filters list, each with its build count.\n\nThe common sizes come first, smallest first, then patterns such as nxn and nx(n+1). Pass a\nsuggestion's expression as opening to /v1/builds to list it. Suggestions without builds are\nleft out.",
+        "description": "Suggest door openings for the approved builds these filters list, each with its build count.\n\nThe suggestions are a fixed list of common sizes and patterns, such as 3x3 and nx(n+1); those\nwithout builds are left out. Pass a suggestion's expression as opening to /v1/builds to list it.",
         "operationId": "builds_openings",
         "parameters": [
           {
