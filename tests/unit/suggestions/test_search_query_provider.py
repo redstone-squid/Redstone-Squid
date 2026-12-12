@@ -68,9 +68,21 @@ async def suggest(query: str, cursor: int | None = None, **values: list[str]):
 
 async def test_freeform_alias_prefers_official_patterns_and_replaces_one_term() -> None:
     result, _ = await suggest("width:3 wove")
-    assert [item.value for item in result.items[:2]] == ['pattern:"Zig Zag"', 'pattern:"Alpha"']
+    assert [item.value for item in result.items[:2]] == ['pattern:"Zig Zag"', 'tag:"Alpha"']
     assert result.replacement is not None
     assert (result.replacement.start, result.replacement.end) == (8, 12)
+
+
+async def test_tag_completions_use_the_fields_indexed_in_each_catalogue() -> None:
+    instance, _ = provider()
+    for scope, expected in (
+        ("records", ['type:"Zig Zag"']),
+        ("builds", ['pattern:"Zig Zag"', 'tag:"Alpha"']),
+    ):
+        result = await instance.suggest(
+            SuggestionRequest(source="search_query", query="wove", context={"scope": scope})
+        )
+        assert [item.value for item in result.items if item.kind != "field"] == expected
 
 
 async def test_a_bare_word_suggests_field_names_ready_for_a_value() -> None:

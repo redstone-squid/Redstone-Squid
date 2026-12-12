@@ -58,7 +58,8 @@ from squid.core.records.infrastructure.reads import (
     title_standing,
 )
 from squid.core.search.application.results import RecordDocumentKey
-from squid.core.search.domain import ACCOUNT_ID_STORAGE, FieldValue
+from squid.core.search.domain import ACCOUNT_ID_STORAGE, FieldValue, SearchScope
+from squid.core.search.domain.fields import tag_name_fields
 from squid.core.search.infrastructure.documents import SearchProjection, index_document
 from squid.core.search.models import (
     SearchDocument,
@@ -668,14 +669,15 @@ class SearchProjectionLoader:
                 .order_by(TagDefinition.id)
             )
             for definition in definitions:
-                if definition.id in pattern_ids and definition.semantic_kind == "pattern":
-                    field_name = "type"
-                elif definition.id in restriction_ids and definition.semantic_kind == "restriction":
-                    field_name = "restriction"
-                else:
+                kind = definition.semantic_kind
+                if not (
+                    (definition.id in pattern_ids and kind == TagSemanticKind.PATTERN)
+                    or (definition.id in restriction_ids and kind == TagSemanticKind.RESTRICTION)
+                ):
                     continue
                 names = {definition.display_name, *(alias.alias for alias in definition.aliases)}
-                values.extend(FieldValue(field_name, name) for name in sorted(names))
+                fields = tag_name_fields(kind, definition.authority, SearchScope.RECORDS)
+                values.extend(FieldValue(field, name) for field in fields for name in sorted(names))
         return tuple(values)
 
     async def _metadata(self, subtype: str, source_id: int) -> SearchProjection | None:
@@ -948,10 +950,8 @@ def build_tag_name_values(assignments: Sequence[TagAssignment]) -> tuple[FieldVa
         definition = assignment.definition
         names = tuple(dict.fromkeys((definition.display_name, *(alias.alias for alias in definition.aliases))))
         tag_names = tuple(dict.fromkeys((assignment.rendered, *names)))
-        values.extend(FieldValue("tag", name) for name in tag_names)
-        if definition.authority == "official":
-            fields = {"restriction": ("restriction",), "pattern": ("type", "pattern")}.get(definition.semantic_kind, ())
-            values.extend(FieldValue(field, name) for field in fields for name in names)
+        for field in tag_name_fields(definition.semantic_kind, definition.authority, SearchScope.BUILDS):
+            values.extend(FieldValue(field, name) for name in (tag_names if field == "tag" else names))
     return tuple(values)
 
 

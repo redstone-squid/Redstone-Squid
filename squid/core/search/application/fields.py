@@ -79,7 +79,6 @@ class FieldRegistry:
                     if all(enum is value_enum for _, enum in field.scoped_enums)
                     else frozenset({scope}),
                     value_enum=value_enum,
-                    suggested_values=tuple(member.value for member in value_enum),
                     scoped_enums=(),
                 )
         return field
@@ -345,7 +344,6 @@ DEFAULT_FIELD_REGISTRY = FieldRegistry(
             FieldType.TEXT,
             aliases=("base_title",),
             storage_name="base_title",
-            suggested_values=tuple(title.value for title in RecordCriterion),
             scopes=_RECORDS,
             value_enum=RecordCriterion,
             free_text=FreeTextWeight.B,
@@ -356,7 +354,6 @@ DEFAULT_FIELD_REGISTRY = FieldRegistry(
         FieldDefinition(
             "version_scope",
             FieldType.TEXT,
-            suggested_values=tuple(scope.value for scope in RecordVersionShortcut),
             scopes=_RECORDS,
             value_enum=RecordVersionShortcut,
             group=FieldGroup.RECORD,
@@ -376,7 +373,6 @@ DEFAULT_FIELD_REGISTRY = FieldRegistry(
             "record_state",
             FieldType.TEXT,
             scopes=_RECORDS,
-            suggested_values=tuple(state.value for state in RecordState),
             value_enum=RecordState,
             group=FieldGroup.RECORD,
             examples=("record_state:retired",),

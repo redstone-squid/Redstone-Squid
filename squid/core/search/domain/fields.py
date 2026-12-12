@@ -5,8 +5,24 @@ from decimal import Decimal
 from enum import StrEnum
 
 from squid.core.search.domain.scope import CATALOGUE_SCOPES, SearchScope
+from squid.core.tags.domain import TagSemanticKind
 from squid.core.vocabulary import SEARCH_FIELDS
 from squid_i18n import Text, plain
+
+
+def tag_name_fields(kind: TagSemanticKind, authority: str | None, scope: SearchScope) -> tuple[str, ...]:
+    """Fields indexing a tag name, with the most specific completion last."""
+    if scope is SearchScope.METADATA:
+        return ()
+    records = scope is SearchScope.RECORDS
+    fields = () if records else ("tag",)
+    if authority != "official":
+        return fields
+    if kind == TagSemanticKind.RESTRICTION:
+        return (*fields, "restriction")
+    if kind == TagSemanticKind.PATTERN:
+        return ("type",) if records else ("tag", "type", "pattern")
+    return fields
 
 
 class FieldType(StrEnum):
@@ -140,9 +156,12 @@ class FieldDefinition:
         )
 
     def choices(self, scope: SearchScope) -> tuple[str, ...] | None:
-        if self.suggested_values is None:
+        """Complete enumerations from the same scope restrictions used for parsing."""
+        if self.suggested_values is not None:
+            return tuple(value for value in self.suggested_values if self.applies_to(scope, value))
+        if (choices := self.value_choices()) is None:
             return None
-        return tuple(value for value in self.suggested_values if self.applies_to(scope, value))
+        return tuple(choice.value for choice in choices if scope not in CATALOGUE_SCOPES or scope in choice.scopes)
 
     def accepts(self, value: object, scope: SearchScope) -> bool:
         """Validate a value on a resolved field when constructing a query tree."""

@@ -4,6 +4,7 @@ Results include the character range to replace, preserving the rest of the query
 """
 
 from collections.abc import Sequence
+from functools import partial
 from typing import Protocol
 
 from squid.core.search.application.completion import (
@@ -15,6 +16,7 @@ from squid.core.search.application.completion import (
     render_value,
 )
 from squid.core.search.application.fields import FieldRegistry
+from squid.core.search.domain.fields import tag_name_fields
 from squid.core.search.domain.scope import SearchScope
 from squid.core.suggestions.application import Candidate, rank
 from squid.core.suggestions.application.ports import SearchFields
@@ -60,21 +62,24 @@ class SearchQueryProvider:
         self._filters = filters
         self._cache = cache
 
-    async def _load_tags(self) -> tuple[Candidate, ...]:
+    async def _load_tags(self, scope: SearchScope) -> tuple[Candidate, ...]:
         candidates = []
         for kind in TagSemanticKind:
-            field = "tag" if kind is TagSemanticKind.SHOWCASE else kind.value
             entries = await self._filters.tag_entries(kind, authority=None)
-            candidates.extend(
-                Candidate.create(
-                    f"{field}:{render_value(entry.display_name, quoted=True)}",
-                    label=entry.display_name,
-                    kind=field,
-                    terms=(entry.display_name, entry.stable_key, *entry.aliases),
-                    priority=-1 if entry.authority == "user" else 0,
+            for entry in entries:
+                fields = tag_name_fields(kind, entry.authority, scope)
+                if not fields:
+                    continue
+                field = fields[-1]
+                candidates.append(
+                    Candidate.create(
+                        f"{field}:{render_value(entry.display_name, quoted=True)}",
+                        label=entry.display_name,
+                        kind=field,
+                        terms=(entry.display_name, entry.stable_key, *entry.aliases),
+                        priority=-1 if entry.authority == "user" else 0,
+                    )
                 )
-                for entry in entries
-            )
         return tuple(candidates)
 
     async def suggest(self, request: SuggestionRequest) -> SuggestionResult:
@@ -92,7 +97,7 @@ class SearchQueryProvider:
                 return SuggestionResult(items=await self._values(context, limit, scope), replacement=span)
             case CompletionKind.TERM:
                 tags = (
-                    await self._cache.get("search-tags", self._load_tags)
+                    await self._cache.get(("search-tags", scope), partial(self._load_tags, scope))
                     if context.prefix and scope != SearchScope.METADATA
                     else ()
                 )
