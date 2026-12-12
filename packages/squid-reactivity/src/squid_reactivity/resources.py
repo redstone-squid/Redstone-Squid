@@ -13,7 +13,7 @@ A caller can discover the resources a synchronous computation read and resolve t
 import asyncio
 import uuid
 from collections.abc import Awaitable, Callable, Generator, Iterable
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from contextvars import ContextVar
 from dataclasses import dataclass
 from enum import StrEnum
@@ -116,31 +116,6 @@ class LoadScope(Protocol):
     def cancel(self) -> None: ...
 
 
-class _NoAbandonment(LoadScope):
-    """Let superseded loaders finish when no cancellation scope is installed."""
-
-    __slots__ = ()
-
-    @override
-    def __enter__(self) -> _NoAbandonment:
-        return self
-
-    @override
-    def __exit__(
-        self,
-        exc_type: type[BaseException] | None,
-        exc_val: BaseException | None,
-        exc_tb: TracebackType | None,
-    ) -> bool:
-        return False
-
-    @override
-    def cancel(self) -> None:
-        """Leave the loader running; its obsolete result will be discarded."""
-
-
-_NO_LOAD_SCOPE_FACTORY = _NoAbandonment()
-
 _LOAD_SCOPE_FACTORY: ContextVar[Callable[[], LoadScope] | None] = ContextVar(
     "squid_reactivity_load_abandonment", default=None
 )
@@ -166,11 +141,6 @@ def abandon_superseded_loads(scope: Callable[[], LoadScope]) -> Generator[None]:
     """
     with _LOAD_SCOPE_FACTORY.set(scope):
         yield
-
-
-def _load_scope() -> LoadScope:
-    factory = _LOAD_SCOPE_FACTORY.get()
-    return _NO_LOAD_SCOPE_FACTORY if factory is None else factory()
 
 
 class Resource[ValueT](AsyncBinding[ResourceStatus[ValueT]], _ReactiveSource, SubscriptionSource):
@@ -397,8 +367,7 @@ class _ResourceView[ValueT](TransactionParticipant[_WriteVersion | None]):
         self._inputs = inputs
         self.base_version = resource._version_cell.version
         self.revision = resource._version_cell.revision
-        self._loading: _Load[ValueT] | None = None
-        self._request_token = 0
+        self._loading: _Load | None = None
         self._generation = (uuid.uuid7(), current_origin())
         self._rechecking = False
         self.explicit = False
@@ -501,21 +470,18 @@ class _ResourceView[ValueT](TransactionParticipant[_WriteVersion | None]):
         if self is self.resource._committed:
             self.resource._notify()
 
-    async def load(self) -> ResourceStatus[ValueT]:
-        token = self._request_token
+    async def load(self) -> None:
+        revision = self.revision
         while self._loading is not None:
             await self._loading.completion.wait()
-            if self._request_token != token or not isinstance(self.status, Pending):
-                return self.status
+            if self.revision != revision:
+                return
             # The owner was cancelled. A remaining waiter may take over.
 
-        completion: Completion[ResourceStatus[ValueT]] = Completion()
-        load = _Load(token, completion, _load_scope())
-        self._loading = load
-        return await completion.run(lambda: self._execute_load(load), lambda: self.status)
+        load = self._loading = _Load()
+        await load.completion.run(lambda: self._execute_load(load), lambda: None)
 
-    async def _execute_load(self, load: _Load[ValueT]) -> ResourceStatus[ValueT]:
-        token = load.token
+    async def _execute_load(self, load: _Load) -> None:
         generation = self._generation
         self._emit_generation("started", generation)
         try:
@@ -530,15 +496,15 @@ class _ResourceView[ValueT](TransactionParticipant[_WriteVersion | None]):
             else:
                 if isinstance(value, _Missing):
                     self._emit_generation("abandoned", generation)
-                    return self.status
+                    return
                 result = Ready(value)
 
             # A dependency may have changed without anyone reading the pending resource.
-            if token == self._request_token:
+            if self._loading is load:
                 self.recheck()
-            if token != self._request_token:
+            if self._loading is not load:
                 self._emit_generation("superseded", generation)
-                return self.status
+                return
 
             self._loading = None
             self._inputs = load.inputs
@@ -553,17 +519,14 @@ class _ResourceView[ValueT](TransactionParticipant[_WriteVersion | None]):
         finally:
             if self._loading is load:
                 self._loading = None
-        return self.status
 
     def _new_generation(self) -> None:
-        self._request_token += 1
         if self._loading is not None:
             # Keep the known inputs for a later replacement, but ignore all
             # further reads by an obsolete loader that is still running.
             load, self._loading = self._loading, None
             self._inputs = Dependencies(load.inputs.sources.copy())
-            load.scope.cancel()
-            load.completion.resolve(self.status)
+            load.supersede()
         self._generation = (uuid.uuid7(), current_origin())
 
     def _emit_generation(
@@ -738,30 +701,24 @@ def resource(
     return decorate if loader is None else decorate(loader)
 
 
-class _Load[ValueT]:
-    """Keep one load's dependencies, cancellation scope, and completion signal.
+class _Load:
+    """One attempt. Only the view's active attempt may install a result."""
 
-    A superseded loader may continue running until cancellation reaches it, or
-    until completion when no cancellation scope exists. Its tracked reads must
-    remain separate from the next load's reads. Only the load whose token is
-    still current installs its dependencies on the resource.
-    """
+    __slots__ = ("completion", "inputs", "scope")
 
-    __slots__ = ("completion", "inputs", "scope", "token")
-
-    def __init__(
-        self,
-        token: int,
-        completion: Completion[ResourceStatus[ValueT]],
-        scope: LoadScope,
-    ) -> None:
-        self.token = token
-        self.completion = completion
-        self.scope = scope
+    def __init__(self) -> None:
+        factory = _LOAD_SCOPE_FACTORY.get()
+        self.scope = factory() if factory is not None else None
+        self.completion = Completion[None]()
         self.inputs = _LoadInputs()
 
-    async def run(self, loader: Callable[[], Awaitable[ValueT]]) -> ValueT | _Missing:
-        with self.scope:
+    def supersede(self) -> None:
+        if self.scope is not None:
+            self.scope.cancel()
+        self.completion.resolve(None)
+
+    async def run[ValueT](self, loader: Callable[[], Awaitable[ValueT]]) -> ValueT | _Missing:
+        with self.scope if self.scope is not None else nullcontext():
             while True:
                 try:
                     return await loader()

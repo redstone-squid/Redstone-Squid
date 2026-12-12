@@ -493,3 +493,49 @@ async def test_superseded_child_leaves_awaiting_parent_retryable() -> None:
         release.set()
     assert model.parent.status == Pending()
     assert await model.parent == 4
+
+
+@pytest.mark.parametrize("replace", [False, True])
+async def test_joiner_observes_supersession_without_waiting_for_the_old_loader(replace: bool) -> None:
+    owner = _Checkpointed()
+    results = []
+
+    async def join() -> None:
+        results.append(await owner.value.resolve())
+
+    async with anyio.create_task_group() as tasks:
+        tasks.start_soon(owner.value.resolve)
+        await anyio.wait_all_tasks_blocked()
+        tasks.start_soon(join)
+        await anyio.wait_all_tasks_blocked()
+        if replace:
+            owner.value.replace("edited")
+        else:
+            owner.value.invalidate()
+        await anyio.wait_all_tasks_blocked()
+        assert results == [Ready("edited") if replace else Pending()]
+        assert owner.attempts == 1
+        owner.released.set()
+
+
+async def test_joiner_takes_over_when_the_owner_is_cancelled() -> None:
+    owner = _Checkpointed()
+    results = []
+    scope = anyio.CancelScope()
+
+    async def start() -> None:
+        with scope:
+            await owner.value
+
+    async def join() -> None:
+        results.append(await owner.value)
+
+    with anyio.fail_after(2):
+        async with anyio.create_task_group() as tasks:
+            tasks.start_soon(start)
+            await anyio.wait_all_tasks_blocked()
+            tasks.start_soon(join)
+            await anyio.wait_all_tasks_blocked()
+            scope.cancel()
+    assert results == ["attempt-2"]
+    assert owner.finished == [2]
