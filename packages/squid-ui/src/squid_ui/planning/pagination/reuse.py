@@ -120,7 +120,7 @@ class AllocationMatch:
                 # Alternate realizations can remap source identities. Until rebinding
                 # carries that correspondence, their handlers remain allocation inputs.
                 comparison = AllocationMatch()
-                return (
+                compatible = (
                     left.key == right.key
                     and left.priority == right.priority
                     and comparison.same_node(left.content, right.content)
@@ -131,16 +131,18 @@ class AllocationMatch:
                         for a, b in zip(left.choices, right.choices, strict=True)
                     )
                     and not comparison.rebind
-                    and not comparison.moved
                 )
+                self.moved |= comparison.moved
+                return compatible
             case sem.FallbackContent(), sem.FallbackContent():
                 comparison = AllocationMatch()
-                return (
+                compatible = (
                     comparison.same_node(left.primary, right.primary)
                     and comparison.same_children(left.alternates, right.alternates)
                     and not comparison.rebind
-                    and not comparison.moved
                 )
+                self.moved |= comparison.moved
+                return compatible
             case _ if sem.is_semantic_leaf(left):
                 return left == right
             case (
