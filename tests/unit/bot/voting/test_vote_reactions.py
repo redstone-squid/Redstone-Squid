@@ -221,6 +221,11 @@ class Votes(ActorBound, VoteService):
         return self.snapshot if vote_session_id == self.snapshot.id else None
 
     @override
+    async def open_session_id_for_message(self, message_id: int) -> int | None:
+        session = await self.get_session_for_message(message_id)
+        return session.id if session and session.is_open else None
+
+    @override
     async def get_session_for_message(self, message_id: int) -> VoteSessionSnapshot | None:
         return self.snapshot if any(message.id == message_id for message in self.snapshot.messages) else None
 

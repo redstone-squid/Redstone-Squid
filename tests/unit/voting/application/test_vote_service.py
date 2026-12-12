@@ -186,6 +186,9 @@ class FakeVoteRepository:
         )
         return 25
 
+    async def open_session_id_for_message(self, message_id: int) -> int | None:
+        return self.session.id if self.session and self.session.is_open else None
+
     async def get_by_message(self, message_id: int) -> VoteSessionSnapshot | None:
         return self.session
 

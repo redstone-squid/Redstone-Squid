@@ -12,6 +12,7 @@ from sqlalchemy import cast as cast_sql
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
+from sqlalchemy.sql.selectable import ScalarSelect
 from whenever import Instant
 
 from squid.core.accounts.domain import IdentityProvider
@@ -416,18 +417,28 @@ class PostgresVoteRepository:
             await session.execute(insert(VoteSessionOptionAlias), aliases)
         return session_id
 
-    async def get_by_message(self, message_id: int) -> VoteSessionSnapshot | None:
-        session = self._active_session()
-        statement = (
-            select(VoteSession)
-            .options(*_LOAD_MENU)
-            .join(DiscordPost, DiscordPost.resource_key == cast_sql(VoteSession.id, Text))
+    @staticmethod
+    def _card_session_id(message_id: int) -> ScalarSelect[int]:
+        # Cast only the live vote card's key so the session lookup uses its numeric primary key.
+        return (
+            select(cast_sql(DiscordPost.resource_key, BigInteger))
             .where(
                 DiscordPost.message_id == message_id,
                 DiscordPost.resource_kind == "vote_session",
                 DiscordPost.suppressed_at.is_(None),
             )
+            .scalar_subquery()
         )
+
+    async def open_session_id_for_message(self, message_id: int) -> int | None:
+        statement = select(VoteSession.id).where(
+            VoteSession.id == self._card_session_id(message_id), VoteSession.status == VoteStatus.OPEN
+        )
+        return await self._active_session().scalar(statement)
+
+    async def get_by_message(self, message_id: int) -> VoteSessionSnapshot | None:
+        session = self._active_session()
+        statement = select(VoteSession).options(*_LOAD_MENU).where(VoteSession.id == self._card_session_id(message_id))
         row = await session.scalar(statement)
         return None if row is None else await self._to_snapshot(session, row)
 

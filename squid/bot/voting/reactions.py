@@ -102,15 +102,15 @@ class VoteReactionHandler:
     async def _open_session_for(self, message_id: int) -> AsyncGenerator[VoteSessionSnapshot | None]:
         """Hold the lock of the session a card belongs to, and yield the session if it is open.
 
-        The session is read again once the lock is held, since a recount or another
-        reaction may have changed it while this one waited.
+        Read ballots under the lock so they include changes from a concurrent recount or reaction.
         """
-        found = await self.bot.current_application().votes.get_session_for_message(message_id)
-        if found is None or not found.is_open:
+        votes = self.bot.current_application().votes
+        session_id = await votes.open_session_id_for_message(message_id)
+        if session_id is None:
             yield None
             return
-        async with self._session_locks.hold(found.id):
-            snapshot = await self.bot.current_application().votes.get_session(found.id)
+        async with self._session_locks.hold(session_id):
+            snapshot = await votes.get_session(session_id)
             yield snapshot if snapshot is not None and snapshot.is_open else None
 
     @reaction_handler("add", recover=True)

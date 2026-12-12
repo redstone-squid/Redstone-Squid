@@ -109,8 +109,8 @@ async def test_public_poll_reaction_casts_and_withdraws_a_ballot(monkeypatch: py
         monkeypatch.setattr(votes, "cast_vote", cast_vote)
         monkeypatch.setattr(
             votes,
-            "get_session_for_message",
-            AsyncCallRecorder(callback=lambda message_id: session if message_id == card.id else None),
+            "open_session_id_for_message",
+            AsyncCallRecorder(callback=lambda message_id: session.id if message_id == card.id else None),
         )
 
         await voter.react(card, "👍")

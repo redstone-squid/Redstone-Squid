@@ -581,13 +581,14 @@ async def test_a_guild_less_poll_becomes_addressable_once_a_card_is_attached(
         guild_id=None,
         attach=False,
     )
-    assert await transact(repository, lambda uow: uow.votes.get_by_message(7_001)) is None
+    assert await transact(repository, lambda uow: uow.votes.open_session_id_for_message(7_001)) is None
 
     async with async_session_factory.begin() as session:
         await record_vote_message(session, message_id=7_001)
     await transact(repository, lambda uow: uow.votes.attach_message(session_id, 7_001), commit=True)
     await transact(repository, lambda uow: uow.votes.attach_message(session_id, 7_001), commit=True)
 
+    assert await transact(repository, lambda uow: uow.votes.open_session_id_for_message(7_001)) == session_id
     snapshot = await transact(repository, lambda uow: uow.votes.get_by_message(7_001))
     assert snapshot is not None
     assert snapshot.id == session_id

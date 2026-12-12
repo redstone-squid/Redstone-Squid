@@ -323,6 +323,11 @@ class VoteService:
         async with self._uow_factory() as uow:
             return await uow.votes.get(vote_session_id)
 
+    async def open_session_id_for_message(self, message_id: int) -> int | None:
+        """Resolve a live card without loading ballots before taking the session lock."""
+        async with self._uow_factory() as uow:
+            return await uow.votes.open_session_id_for_message(message_id)
+
     async def get_session_for_message(self, message_id: int) -> VoteSessionSnapshot | None:
         """Return the session a Discord card displays, so the bot can turn a message into a session."""
         async with self._uow_factory() as uow:
