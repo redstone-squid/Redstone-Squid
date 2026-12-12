@@ -16,6 +16,7 @@ from squid.core.accounts.models import Account, AccountIdentity
 from squid.core.actors import ActingContext, UserActor, current_acting_context
 from squid.core.auth.impersonation import AuthorizedImpersonation
 from squid.core.errors import AuthorizationError
+from tests.support.discord import make_command_interaction
 
 
 @pytest.fixture
@@ -39,6 +40,26 @@ def member() -> Mock:
     user.guild_permissions = discord.Permissions(manage_guild=True)
     guild.fetch_member = AsyncMock(return_value=user)
     return user
+
+
+@pytest.mark.parametrize("guild_install", [True, False])
+async def test_user_install_only_refreshes_authorized_membership(bot: Mock, member: Mock, guild_install: bool) -> None:
+    interaction = make_command_interaction(
+        discord.Client(intents=discord.Intents.none()),
+        name="search",
+        guild_id=100,
+        user_id=7,
+        user_install=True,
+        guild_install=guild_install,
+    )
+    request = Mock(spec=sd.Request, user=member, guild=member.guild, interaction=interaction)
+    for refresh in (False, True):
+        actor = await bot.actors.resolve(request, refresh=refresh)
+        assert actor.account_id == 42
+        assert actor.guild_id == (100 if guild_install else None)
+        assert actor.discord_guild_admin == guild_install
+        assert bool(actor.discord_role_ids) == guild_install
+    assert member.guild.fetch_member.await_count == int(guild_install)
 
 
 @pytest.mark.parametrize("kind", ["request", "context", "member"])

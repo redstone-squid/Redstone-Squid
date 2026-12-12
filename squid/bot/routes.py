@@ -6,6 +6,7 @@ import anyio
 import discord
 
 import squid_ui.ext.discord as sd
+from squid.bot.actors import user_install_only
 from squid.bot.ui import text_node
 from squid.core.actors import ActingContext, UserActor, current_acting_context
 from squid.core.observability import TraceSurface, correlation_scope, trace_span
@@ -65,7 +66,10 @@ async def deliver(request: AppRequest, match: RouteMatch[AppRequest], proceed: P
         or not isinstance(context.operator, UserActor)
         or context.operator.discord_user_id != request.user.id
     ):
-        actor = UserActor(discord_user_id=request.user.id, guild_id=request.guild.id if request.guild else None)
+        actor = UserActor(
+            discord_user_id=request.user.id,
+            guild_id=request.guild.id if request.guild and not user_install_only(request.interaction) else None,
+        )
         context = ActingContext.direct(actor)
     with (
         current_acting_context.set(context),

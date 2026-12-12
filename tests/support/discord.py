@@ -143,6 +143,8 @@ def make_command_interaction(
     options: list[dict[str, Any]] | None = None,
     autocomplete: bool = False,
     guild_id: int | None = None,
+    user_install: bool = False,
+    guild_install: bool = True,
     channel_id: int = 20,
     user_id: int = 987654321098765432,
 ) -> discord.Interaction[discord.Client]:
@@ -159,6 +161,10 @@ def make_command_interaction(
         "application_id": "1",
         "type": 4 if autocomplete else 2,
         "token": "test-interaction-token",
+        "authorizing_integration_owners": {
+            **({"0": str(guild_id or 0)} if guild_install else {}),
+            **({"1": str(user_id)} if user_install else {}),
+        },
         "version": 1,
         "attachment_size_limit": 10 * 1024 * 1024,
         "locale": "en-GB",

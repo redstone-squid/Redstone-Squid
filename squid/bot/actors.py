@@ -60,6 +60,19 @@ class AccountIdCache:
         self._entries.pop(discord_id, None)
 
 
+def user_install_only(interaction: discord.Interaction[Any] | None) -> bool:
+    """A guild in the payload can be partial, even with a synthetic bot member.
+
+    A component clicker can differ from the installing user. In a server, rely
+    on Discord's guild authorization for this interaction, not the clicker's ID.
+    """
+    if not isinstance(interaction, discord.Interaction):
+        return False
+    if interaction.guild_id is not None:
+        return not interaction.is_guild_integration()
+    return interaction.context.private_channel or interaction.is_user_integration()
+
+
 def invocation_context() -> ActingContext:
     """The acting context Discord ingress bound for the invocation this task serves.
 
@@ -126,7 +139,11 @@ class DiscordActorResolver:
             return operator_context
         guild = request.guild
         channel = request.channel
-        if guild is None or not isinstance(channel, discord.abc.GuildChannel | discord.Thread):
+        if (
+            operator.guild_id is None
+            or guild is None
+            or not isinstance(channel, discord.abc.GuildChannel | discord.Thread)
+        ):
             raise AuthorizationError
         resolved = await self._bot.open(operator_context).impersonation.use(
             f"discord:{guild.id}:{operator.discord_user_id}", session_id, operation
@@ -177,6 +194,8 @@ class DiscordActorResolver:
             if memoize and isinstance(memoized := getattr(source, _ACTOR_ATTRIBUTE, None), UserActor):
                 return memoized
 
+        if isinstance(source, (sd.Request, Context)) and user_install_only(source.interaction):
+            guild = None
         member = user if isinstance(user, discord.Member) and guild is not None else None
         if guild is not None and member is not None and member.guild.id != guild.id:
             raise AuthorizationError

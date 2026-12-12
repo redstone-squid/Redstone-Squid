@@ -6,6 +6,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
+from squid.bot.actors import user_install_only
 from squid.bot.chrome import CHROME
 from squid.core.actors import ActingContext, UserActor, current_acting_context
 from squid.core.i18n import DEFAULT_LOCALE, localization_for, negotiate_locale
@@ -30,6 +31,8 @@ async def resolve_locale(
     prefix/text command invocations have no user-locale tier, since neither
     carries the author's Discord client locale.
     """
+    if isinstance(target, discord.Interaction) and user_install_only(target):
+        return negotiate_locale(str(target.locale))
     guild = target.guild
     if guild is not None:
         guild_id = guild.id

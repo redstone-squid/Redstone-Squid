@@ -15,6 +15,7 @@ import discord
 from discord import app_commands
 
 import squid_ui.ext.discord as sd
+from squid.bot.actors import user_install_only
 from squid.bot.utils.permissions import allows
 from squid.core.actors import ActingContext, Actor, UserActor
 from squid.core.observability import trace_span
@@ -52,7 +53,11 @@ type AutocompleteCallback = Callable[[BotInteraction, str], Coroutine[object, ob
 
 def guild_context(interaction: BotInteraction) -> Mapping[str, str]:
     """Scope a source to the guild the command was run in."""
-    return {} if interaction.guild_id is None else {"guild_id": str(interaction.guild_id)}
+    return (
+        {}
+        if interaction.guild_id is None or user_install_only(interaction)
+        else {"guild_id": str(interaction.guild_id)}
+    )
 
 
 def suggests(
@@ -157,10 +162,17 @@ async def _viewer(
 ) -> Actor:
     """Resolve the caller's identity, paying for the account lookup only when a source needs it."""
     if source.visibility is not Visibility.VIEWER_SCOPED:
-        return UserActor(discord_user_id=interaction.user.id, guild_id=interaction.guild_id)
+        return UserActor(
+            discord_user_id=interaction.user.id,
+            guild_id=None if user_install_only(interaction) else interaction.guild_id,
+        )
     bot = interaction.client
     account_id = await bot.account_ids.resolve(lambda: bot.current_application().accounts, interaction.user.id)
-    return UserActor(account_id=account_id, discord_user_id=interaction.user.id, guild_id=interaction.guild_id)
+    return UserActor(
+        account_id=account_id,
+        discord_user_id=interaction.user.id,
+        guild_id=None if user_install_only(interaction) else interaction.guild_id,
+    )
 
 
 def _split(current: str, separator: str | None) -> tuple[str, str]:

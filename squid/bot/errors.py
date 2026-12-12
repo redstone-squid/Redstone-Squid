@@ -17,6 +17,7 @@ from discord.ext import commands
 
 import squid_ui as sl
 import squid_ui.ext.discord as sd
+from squid.bot.actors import user_install_only
 from squid.bot.limits import CommandLimits
 from squid.bot.ui import error_node
 from squid.core.actors import ActingContext, UserActor, current_acting_context
@@ -479,7 +480,10 @@ class SquidCommandTree[ClientT: discord.Client](app_commands.CommandTree[ClientT
 
     @override
     async def _call(self, interaction: discord.Interaction[ClientT]) -> None:
-        actor = UserActor(discord_user_id=interaction.user.id, guild_id=interaction.guild_id)
+        actor = UserActor(
+            discord_user_id=interaction.user.id,
+            guild_id=None if user_install_only(interaction) else interaction.guild_id,
+        )
         with current_acting_context.set(ActingContext.direct(actor)):
             await self._dispatch_command(interaction)
 

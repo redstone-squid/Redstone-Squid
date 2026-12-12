@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any, override
 import squid_ui as sl
 import squid_ui.ext.discord as sd
 import squid_ui_widgets as sp
+from squid.bot.actors import user_install_only
 from squid.bot.ui import tr
 from squid.bot.utils.permissions import allows
 from squid.core.suggestions.application import Candidate, rank
@@ -144,7 +145,7 @@ async def pick(
     assert isinstance(parent, sd.Screen)
     viewer = await request.client.actors.resolve(request)
     source_context = dict(context or {})
-    if request.guild is not None:
+    if request.guild is not None and not user_install_only(request.interaction):
         source_context["guild_id"] = str(request.guild.id)
     child = LookupScreen(
         title,
