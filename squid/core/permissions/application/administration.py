@@ -290,7 +290,6 @@ class PermissionAdministrationService:
         self,
         actor: UserActor,
         *,
-        subject: GrantSubject,
         pattern: str,
         effect: Effect,
         scope_guild_id: int | None,
@@ -376,7 +375,6 @@ class PermissionAdministrationService:
         actor: UserActor,
         role: PermissionRole,
         *,
-        subject: GrantSubject,
         scope_guild_id: int | None,
     ) -> None:
         self._require_rank(actor, role)
@@ -413,9 +411,7 @@ class PermissionAdministrationService:
         guild_id = subject.guild_id
         async with self._write() as uow:
             actor = await self._resolve_actor(uow, self._actor)
-            self.check_grant(
-                actor, pattern=pattern, effect=effect, scope_guild_id=scope_guild_id, reason=reason, subject=subject
-            )
+            self.check_grant(actor, pattern=pattern, effect=effect, scope_guild_id=scope_guild_id, reason=reason)
             await uow.permission_admin.upsert_grant(
                 pattern=pattern,
                 effect=int(effect),
@@ -808,7 +804,7 @@ class PermissionAdministrationService:
         guild_id = subject.guild_id
         async with self._write() as uow:
             actor = await self._resolve_actor(uow, self._actor)
-            await self.check_assignment(uow, actor, role, scope_guild_id=scope_guild_id, subject=subject)
+            await self.check_assignment(uow, actor, role, scope_guild_id=scope_guild_id)
             await uow.permission_admin.assign_role(
                 role.id,
                 subject_account_id=account_id,

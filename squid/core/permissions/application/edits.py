@@ -199,7 +199,6 @@ class PermissionGrantEdit(PermissionFieldCommand[GrantValues]):
             effect=after.effect,
             scope_guild_id=after.scope_guild_id,
             reason=after.reason,
-            subject=after.subject,
         )
         return after
 
@@ -255,9 +254,7 @@ class PermissionAssignmentEdit(PermissionFieldCommand[AssignmentValues]):
     ) -> AssignmentValues:
         role = root.role(after.role_id)
         if after.present:
-            await root.admin.check_assignment(
-                uow, root.current_actor, role, scope_guild_id=after.scope_guild_id, subject=after.subject
-            )
+            await root.admin.check_assignment(uow, root.current_actor, role, scope_guild_id=after.scope_guild_id)
             return after
         await root.admin.check_unassignment(uow, root.current_actor, role, after.scope_guild_id)
         return after.model_copy(update={"reason": None, "expires_at": None})
