@@ -1,8 +1,8 @@
 import { integer, oneOf, text } from "@/navigation/query";
 import { defineRoute } from "@/navigation/route";
 
-/** The queues `/review` can show. */
-const REVIEW_TABS = [
+/** The queues `/review` can show, in tab order. Keys match the API's review queues. */
+export const REVIEW_TABS = [
   "builds",
   "attention",
   "corrections",

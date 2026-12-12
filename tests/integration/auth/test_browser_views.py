@@ -74,7 +74,7 @@ async def test_browser_reads_and_links_are_scoped_to_the_account(
     assert counts == SessionCounts(0, 1, 1, None)
     _, counts, allowed = await views(actor=staff_context.effective).session()
     assert BUILD_SUBMISSION_VIEW_PENDING.name in allowed
-    assert counts == SessionCounts(0, 1, 0, 1)
+    assert counts == SessionCounts(0, 1, 0, None)
     assert (
         await views(actor=owner_context.effective).creator(other.public_account_id)
     ).subscription_id == subscription.id

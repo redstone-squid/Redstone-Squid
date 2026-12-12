@@ -4,12 +4,16 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import Protocol, override
 
+import anyio
+
+from squid.core.accounts.application import AccountService
 from squid.core.actors import Actor
 from squid.core.builds.application import BuildCompatibilityService, BuildQueryService
 from squid.core.builds.application.queries import PublicBuildSummary
-from squid.core.pagination import ChronologicalSort, Page, PageSelector
+from squid.core.pagination import FIRST_PAGE, ChronologicalSort, Page, PageSelector
 from squid.core.permissions.application import PermissionService
 from squid.core.permissions.domain.catalogue import (
+    ACCOUNT_CLAIM_LIST,
     BUILD_SUBMISSION_EDIT,
     BUILD_SUBMISSION_VIEW_PENDING,
     REPORT_LIST,
@@ -18,6 +22,7 @@ from squid.core.permissions.domain.catalogue import (
 )
 from squid.core.permissions.domain.models import PermissionNode
 from squid.core.reports.application import CatalogueReports
+from squid.core.submissions.application.drafts import SubmissionDraftService
 from squid.core.submissions.application.recalculation import RecalculationProposalService
 from squid.core.submissions.application.recalculation_values import (
     RecalculationProposalFilters,
@@ -76,6 +81,10 @@ class QueueSources(Protocol):
     def catalogue_reports(self) -> CatalogueReports: ...
     @property
     def build_compatibility(self) -> BuildCompatibilityService: ...
+    @property
+    def submission_drafts(self) -> SubmissionDraftService: ...
+    @property
+    def accounts(self) -> AccountService: ...
 
 
 class BuildReviewQueue(ReviewQueue):
@@ -111,6 +120,14 @@ class RecalculationQueue(ReviewQueue):
             for row in proposals.items
         )
         return Page(tuple(items), proposals.total, proposals.next, proposals.prev)
+
+
+class DraftAttentionQueue(ReviewQueue):
+    @override
+    async def _pending(self, sources: QueueSources, selector: PageSelector, page_size: int) -> Page[ReviewItem]:
+        drafts = await sources.submission_drafts.attention_inbox(selector=selector, page_size=page_size)
+        items = (ReviewItem(str(draft.snapshot.id), "draft", str(draft.snapshot.id)) for draft in drafts.items)
+        return Page(tuple(items), drafts.total, drafts.next, drafts.prev)
 
 
 class TagProposalQueue(ReviewQueue):
@@ -165,12 +182,41 @@ class VersionResultQueue(ReviewQueue):
         return Page(items, pending_results_page.total, pending_results_page.next, pending_results_page.prev)
 
 
+class CreditClaimQueue(ReviewQueue):
+    @override
+    async def _pending(self, sources: QueueSources, selector: PageSelector, page_size: int) -> Page[ReviewItem]:
+        claims = await sources.accounts.claim_review_page(selector=selector, page_size=page_size)
+        items = (
+            ReviewItem(str(row.claim.id), "claim", str(row.claim.id), row.claimant.display_name) for row in claims.items
+        )
+        return Page(tuple(items), claims.total, claims.next, claims.prev)
+
+
 REVIEW_QUEUES = (
     BuildReviewQueue("builds", "/v1/vote-sessions?status=open&sort=oldest", BUILD_SUBMISSION_VIEW_PENDING),
+    DraftAttentionQueue("attention", "/v1/submissions/inbox?sort=oldest", BUILD_SUBMISSION_EDIT),
     RecalculationQueue("corrections", "/v1/submissions/revisions?status=pending&sort=oldest", BUILD_SUBMISSION_EDIT),
     TagProposalQueue("tags", "/v1/tags/proposals?status=pending", TAG_PROPOSAL_LIST),
     VersionResultQueue("versions", "/v1/review-queues/versions/items", BUILD_SUBMISSION_EDIT),
     CatalogueReportQueue(
         "reports", "/v1/review-queues/reports", REPORT_LIST, REPORT_SUBMIT, "/v1/review-queues/reports"
     ),
+    CreditClaimQueue("claims", "/v1/claims?sort=oldest", ACCOUNT_CLAIM_LIST),
 )
+
+
+async def pending_total(sources: QueueSources, actor: Actor) -> int | None:
+    """Count the items waiting in every queue `actor` can read, or None when they can read none."""
+    allowed = (await sources.permissions.check(actor, *{queue.read for queue in REVIEW_QUEUES})).allowed_nodes
+    readable = [queue for queue in REVIEW_QUEUES if queue.read.name in allowed]
+    if not readable:
+        return None
+    totals: list[int] = []
+
+    async def count(queue: ReviewQueue) -> None:
+        totals.append((await queue.items(sources, FIRST_PAGE, 1, actor=actor)).total)
+
+    async with anyio.create_task_group() as group:
+        for queue in readable:
+            group.start_soon(count, queue)
+    return sum(totals)

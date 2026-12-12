@@ -30,6 +30,7 @@ from squid.core.permissions.domain.catalogue import (
 from squid.core.records.application.metrics import PatternExample
 from squid.core.records.application.queries import PublicRecordQueryService
 from squid.core.records.application.read_models import PublicRecordDetail, RecordViewer
+from squid.core.review_queues import pending_total
 from squid.core.submissions.application.reviews import SubmissionDetail
 from squid.core.tags.domain import PatternGroup, RecordOperator, TagAuthority, TagSemanticKind, TagValueType
 from squid.core.tags.illustrations import PatternIllustration
@@ -156,6 +157,7 @@ class BrowserViews:
                 title_baseline=baseline_search_option(),
             )
         user, counts, permissions = await self.application.viewer_queries.session()
+        counts = replace(counts, review_queue=await pending_total(self.application, self.caller.context().effective))
         return SessionSnapshot(user, permissions, counts, self.caller.browser_signed_in_at, baseline_search_option())
 
     async def build(self, build: Build, request: Request) -> BuildDetail:

@@ -6,7 +6,7 @@ from typing import cast
 from uuid import UUID
 
 from pydantic import JsonValue
-from sqlalchemy import func, literal, null, select, true
+from sqlalchemy import func, null, select, true
 from sqlalchemy.ext.asyncio import AsyncSession
 from whenever import Instant
 
@@ -207,7 +207,6 @@ class PostgresViewerRepository:
                 *inbox_predicates(account_id, InboxVisibility(include_staff=staff)), InboxNotification.read_at.is_(None)
             )
         )
-        queue = select(func.count()).select_from(BuildSubmission).where(BuildSubmission.decision == "pending")
         drafts = select(
             func.count(SubmissionDraft.id).label("active"),
             func.count(SubmissionDraft.id)
@@ -227,7 +226,6 @@ class PostgresViewerRepository:
                 unread.scalar_subquery(),
                 draft_counts.c.active,
                 draft_counts.c.attention,
-                queue.scalar_subquery() if staff else literal(None),
             )
             .select_from(Account)
             .join(draft_counts, true())
@@ -242,9 +240,9 @@ class PostgresViewerRepository:
         row = (await session.execute(query)).one_or_none()
         if row is None:
             raise AccountNotFoundError(account_id)
-        public_id, display_name, avatar, unread_count, active, attention, review = row
+        public_id, display_name, avatar, unread_count, active, attention = row
         user = SessionUser(public_id, display_name, avatar_url_for(avatar) if avatar else None)
-        return user, SessionCounts(unread_count, active, attention, review)
+        return user, SessionCounts(unread_count, active, attention, None)
 
     async def build_state(self, account_id: int, build: Build) -> tuple[dict[UUID, int], ViewerBallot | None]:
         follows = (

@@ -108,6 +108,6 @@ const pagination = pageLinks(Astro.url, address, follows);
     }))}
     total={follows.total}
     {pagination}
-    reviewer={Astro.locals.session?.counts.review_queue != null}
+    reviewer={Astro.locals.session?.permissions.includes("build.submission.view_pending") ?? false}
   />
 </SettingsLayout>

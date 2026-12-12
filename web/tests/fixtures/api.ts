@@ -745,7 +745,8 @@ function session(request: Request): SessionSnapshot {
       unread_notifications: inbox(request).filter((item) => item.read_at === null).length,
       drafts: 0,
       drafts_needing_attention: 0,
-      review_queue: null,
+      // One item in each of the seven queues moderators read.
+      review_queue: name === "moderator" ? 7 : null,
     },
     title_baseline: titleBaselines.get(cookie(request, "__Host-squid_session") ?? "")?.includes(21)
       ? baselineOption
@@ -1273,7 +1274,7 @@ async function routeRequest(request: Request): Promise<Response> {
     const reads = session(request).permissions.includes("catalogue.report.list");
     return json([
       ...(reads
-        ? ["builds", "corrections", "versions", "tags"].map((key) => ({
+        ? ["builds", "attention", "corrections", "versions", "tags", "claims"].map((key) => ({
             key,
             pending_path: `/v1/${key}`,
             submit_path: null,

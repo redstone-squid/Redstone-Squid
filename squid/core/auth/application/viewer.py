@@ -44,6 +44,10 @@ class SessionCounts:
     drafts: int
     drafts_needing_attention: int
     review_queue: int | None
+    """Items waiting in every review queue the viewer can read; None when they can read none.
+
+    `ViewerRepository.session` leaves it None; the review queues fill it in.
+    """
 
 
 @dataclass(frozen=True)

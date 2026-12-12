@@ -1,7 +1,7 @@
 import type { APIContext } from "astro";
 import { ApiError } from "@/api-client/api-error";
 import { errorMessage } from "@/api-client/mutation";
-import { readReviewState, reviewRoute, type ReviewTab } from "@/navigation/review";
+import { readReviewState, REVIEW_TABS, reviewRoute, type ReviewTab } from "@/navigation/review";
 import {
   catalogueReportList,
   catalogueReportResolve,
@@ -111,14 +111,7 @@ export async function loadReviewQueue(context: Context) {
       .filter((queue) => queue.pending_path !== null)
       .map((queue) => queue.key),
   );
-  const visible: ReviewTab[] = [
-    ...(readable.has("builds") ? (["builds"] as const) : []),
-    ...(readable.has("corrections") ? (["attention", "corrections"] as const) : []),
-    ...(readable.has("reports") ? (["reports"] as const) : []),
-    ...(readable.has("versions") ? (["versions"] as const) : []),
-    ...(readable.has("tags") ? (["tags"] as const) : []),
-    ...(permissions.has("account.claim.list") ? (["claims"] as const) : []),
-  ];
+  const visible = REVIEW_TABS.filter((key) => readable.has(key));
   const [first] = visible;
   if (first === undefined) throw new ApiError(403);
 
