@@ -5,7 +5,7 @@ For example, `sea` ranks `Seamless` (a prefix) ahead of `Super Seamless`
 """
 
 import re
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from enum import IntEnum
 from itertools import islice
@@ -89,11 +89,15 @@ def rank(query: str, candidates: Iterable[Candidate], *, limit: int) -> tuple[Su
         return tuple(item.suggestion for item in islice(candidates, limit))
 
     scored: list[tuple[int, float, int, str, Suggestion]] = []
+    literal_count = 0
     for item in candidates:
-        best = _best_match(normalized, item.match_terms())
+        # Once the page is full of literal matches, no fuzzy score can enter it.
+        best = _best_match(normalized, item.match_terms(), fuzzy=literal_count < limit)
         if best is None:
             continue
         tier, score = best
+        if tier != MatchTier.FUZZY:
+            literal_count += 1
         # Negated so a plain ascending sort puts the strongest match first, while the label
         # tie-break stays ascending and keeps equal-scoring results in a stable, readable order.
         scored.append((-tier, -score, -item.priority, item.suggestion.label.casefold(), item.suggestion))
@@ -101,29 +105,30 @@ def rank(query: str, candidates: Iterable[Candidate], *, limit: int) -> tuple[Su
     return tuple(entry[4] for entry in scored[:limit])
 
 
-def _best_match(query: str, terms: Sequence[str]) -> tuple[MatchTier, float] | None:
-    best: tuple[MatchTier, float] | None = None
-    for term in terms:
-        scored = _score(query, _fold(term))
-        if scored is not None and (best is None or scored > best):
-            best = scored
-    return best
-
-
-def _score(query: str, term: str) -> tuple[MatchTier, float] | None:
-    if not term:
-        return None
-    if term == query:
-        return MatchTier.EXACT, 100.0
-    if term.startswith(query):
-        return MatchTier.PREFIX, 100.0
-    if any(word.startswith(query) for word in _WORD_BOUNDARY.split(term) if word):
-        return MatchTier.WORD_PREFIX, 100.0
-    if query in term:
-        return MatchTier.SUBSTRING, 100.0
-    score = fuzz.WRatio(query, term)
+def _best_match(query: str, terms: tuple[str, ...], *, fuzzy: bool) -> tuple[MatchTier, float] | None:
+    best = MatchTier.FUZZY
+    score = 0.0
+    for raw in terms:
+        term = _fold(raw)
+        if term == query:
+            return MatchTier.EXACT, 100.0
+        if best == MatchTier.PREFIX:
+            continue
+        if term.startswith(query):
+            best = MatchTier.PREFIX
+        elif query in term:
+            if best != MatchTier.WORD_PREFIX:
+                best = (
+                    MatchTier.WORD_PREFIX
+                    if any(word.startswith(query) for word in _WORD_BOUNDARY.split(term))
+                    else MatchTier.SUBSTRING
+                )
+        elif fuzzy and best == MatchTier.FUZZY and term:
+            score = max(score, fuzz.WRatio(query, term, score_cutoff=FUZZY_SCORE_CUTOFF))
+    if best != MatchTier.FUZZY:
+        return best, 100.0
     if score >= FUZZY_SCORE_CUTOFF:
-        return MatchTier.FUZZY, score
+        return best, score
     return None
 
 
