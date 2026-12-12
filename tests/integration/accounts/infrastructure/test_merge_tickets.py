@@ -198,8 +198,10 @@ async def test_failed_merge_restores_the_ticket_and_account_resources(
     code, _ticket = await service(actor=UserActor(account_id=absorbed.id)).create_merge_code()
     merge = PostgresAccountRepository.merge
 
-    async def fail_after_merge(self: PostgresAccountRepository, surviving_id: int, absorbed_id: int) -> AccountMerge:
-        await merge(self, surviving_id, absorbed_id)
+    async def fail_after_merge(
+        self: PostgresAccountRepository, *, surviving_account_id: int, absorbed_account_id: int
+    ) -> AccountMerge:
+        await merge(self, surviving_account_id=surviving_account_id, absorbed_account_id=absorbed_account_id)
         raise RuntimeError("fail after transferring account resources")
 
     with monkeypatch.context() as patch:
