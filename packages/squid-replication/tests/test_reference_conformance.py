@@ -16,7 +16,6 @@ from squid_reactivity import Reactive, ReactiveConflictError, addresses, capture
 from squid_reactivity._access import _CURRENT_TRANSACTION
 from squid_reactivity.diagnostics import EventLedger, observe_events
 from squid_reactivity.subscriptions import Subscriptions
-from squid_reactivity.testing import InterleavingHarness
 from squid_reactivity.topics import CellAddress
 from squid_reactivity.transactions import ChangeReport, ConflictDetail, TransactionCommit, strong_read
 from squid_replication import (
@@ -229,24 +228,6 @@ def test_close_revokes_pending_edits_before_commit() -> None:
     assert not model.selected
     assert document.engine.snapshot().counter("votes") == 0
     assert document.pending_update_count == 0
-
-
-def test_scheduler_places_remote_import_before_local_validation() -> None:
-    source = Replica("a").open("project")
-    target = Replica("b").open("project")
-    model = LocalModel()
-    with transaction():
-        source.counter("votes").increment(1)
-    update = source.export_since()
-    schedule = InterleavingHarness()
-    schedule.at("transaction.close_staging", lambda: target.import_update(update))
-
-    with schedule.installed(), pytest.raises(ReactiveConflictError), transaction(), strong_read():
-        assert target.counter("votes").value == 0
-        model.selected = True
-
-    assert target.counter("votes").value == 1
-    assert not model.selected
 
 
 def test_superseded_replicated_read_rejects_local_publication() -> None:

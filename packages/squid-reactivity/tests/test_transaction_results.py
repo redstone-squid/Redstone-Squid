@@ -1,6 +1,6 @@
 """Transaction outcomes remain accessible independently of diagnostic observers."""
 
-from contextvars import copy_context
+from contextvars import Context, copy_context
 from typing import Literal, override
 
 import pytest
@@ -92,10 +92,9 @@ def test_readonly_transactions_expose_their_result() -> None:
 
 def test_blind_write_records_the_value_it_replaces_and_can_be_undone() -> None:
     model = Counter()
-    schedule = InterleavingHarness()
-    schedule.at("transaction.close_staging", lambda: setattr(model, "value", 2))
-    with schedule.installed(), transaction() as tx:
+    with transaction() as tx:
         model.value = 1
+        Context().run(setattr, model, "value", 2)
     assert isinstance(tx.result, TransactionCommit)
     patch = tx.result.patches.patches[0]
     assert patch.before.value == 2

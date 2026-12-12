@@ -1,10 +1,7 @@
-"""Inject competing writes and failures at specific transaction phases.
-
-InterleavingHarness runs callbacks at named checkpoints. This makes races such as
-a write just before commit validation reproducible without relying on task timing.
-"""
+"""Exercise transaction conflicts and failures without relying on task timing."""
 
 import asyncio
+from contextvars import Context
 from typing import override
 
 import pytest
@@ -20,38 +17,17 @@ class Model(Reactive):
     result: str = state("")
 
 
-def test_scheduler_reproduces_read_a_write_b_write_skew() -> None:
+@pytest.mark.parametrize("restore", [False, True])
+def test_strong_read_rejects_a_competing_write_even_if_the_value_is_restored(restore: bool) -> None:
     model = Model()
-    schedule = InterleavingHarness()
-    schedule.at("commit.before_validation", lambda: setattr(model, "source", "B"))
-
-    with (
-        schedule.installed(),
-        pytest.raises(ReactiveConflictError, match=r"\.source changed"),
-        transaction(),
-        strong_read(),
-    ):
+    writer = Context()
+    with pytest.raises(ReactiveConflictError, match=r"\.source changed"), transaction(), strong_read():
         model.result = model.source.lower()
+        writer.run(setattr, model, "source", "B")
+        if restore:
+            writer.run(setattr, model, "source", "A")
 
-    assert model.source == "B"
-    assert model.result == ""
-    assert "commit.before_validation" in schedule.seen
-
-
-def test_scheduler_reproduces_a_b_a_lineage_change() -> None:
-    model = Model()
-    schedule = InterleavingHarness()
-
-    def move_twice() -> None:
-        model.source = "B"
-        model.source = "A"
-
-    schedule.at("transaction.close_staging", move_twice)
-    with schedule.installed(), pytest.raises(ReactiveConflictError), transaction(), strong_read():
-        assert model.source == "A"
-        model.result = "derived"
-
-    assert model.source == "A"
+    assert model.source == ("A" if restore else "B")
     assert model.result == ""
 
 

@@ -8,7 +8,6 @@ import pytest
 
 from squid_reactivity import Reactive, ReactiveConflictError, computed, observe_reads, state, transaction, untracked
 from squid_reactivity.inspection import inspect_computed
-from squid_reactivity.testing import InterleavingHarness
 from squid_reactivity.transactions import relaxed_read, strong_read
 
 
@@ -57,34 +56,31 @@ def test_two_overlays_with_the_same_revision_have_distinct_computed_values() -> 
 def test_cached_computed_reads_become_strong_in_the_callers_scope(warm_inside: bool, relaxed: bool) -> None:
     model = Model()
     assert model.nested == 1
-    schedule = InterleavingHarness()
-    schedule.at("commit.before_validation", lambda: setattr(model, "value", 5))
-    with schedule.installed(), pytest.raises(ReactiveConflictError), transaction():
+    with pytest.raises(ReactiveConflictError), transaction():
         if warm_inside:
             with relaxed_read() if relaxed else untracked():
                 assert model.nested == 1
         with strong_read():
             model.result = model.nested
+        Context().run(setattr, model, "value", 5)
     assert model.result == 0
 
 
 def test_cached_read_then_write_still_detects_a_competing_write() -> None:
     model = Model()
     assert model.doubled == 0
-    schedule = InterleavingHarness()
-    schedule.at("commit.before_validation", lambda: setattr(model, "value", 5))
-    with schedule.installed(), pytest.raises(ReactiveConflictError), transaction():
+    with pytest.raises(ReactiveConflictError), transaction():
         model.value = model.doubled + 1
+        Context().run(setattr, model, "value", 5)
     assert model.value == 5
 
 
 def test_relaxed_computed_read_remains_exempt_from_conflict_validation() -> None:
     model = Model()
     assert model.nested == 1
-    schedule = InterleavingHarness()
-    schedule.at("commit.before_validation", lambda: setattr(model, "value", 5))
-    with schedule.installed(), transaction(), strong_read(), relaxed_read():
+    with transaction(), strong_read(), relaxed_read():
         model.result = model.nested
+        Context().run(setattr, model, "value", 5)
     assert model.result == 1
 
 

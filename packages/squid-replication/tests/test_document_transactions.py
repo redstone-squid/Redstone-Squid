@@ -1,10 +1,11 @@
 """Document transaction guarantees shared by the reference and Loro engines."""
 
+from contextvars import Context
+
 import anyio
 import pytest
 
 from squid_reactivity import ReactiveConflictError, transaction
-from squid_reactivity.testing import InterleavingHarness
 from squid_replication import LoroBackend, ReferenceBackend, Replica, ReplicatedDocument
 
 type Documents = tuple[ReplicatedDocument, ReplicatedDocument]
@@ -106,11 +107,9 @@ def test_remote_commit_invalidates_a_staged_edit_and_allows_retry(documents: Doc
     with transaction():
         source.counter("votes").increment(2)
     update = source.checkpoint()
-    schedule = InterleavingHarness()
-    schedule.at("transaction.close_staging", lambda: target.import_update(update))
-
-    with schedule.installed(), pytest.raises(ReactiveConflictError), transaction():
+    with pytest.raises(ReactiveConflictError), transaction():
         target.counter("votes").increment(3)
+        Context().run(target.import_update, update)
 
     assert target.counter("votes").value == 2
     assert target.pending_update_count == 0

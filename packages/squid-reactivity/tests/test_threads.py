@@ -13,7 +13,6 @@ from squid_reactivity._runtime import _runtime
 from squid_reactivity.diagnostics import EventLedger, observe_events
 from squid_reactivity.resources import Ready, resource
 from squid_reactivity.subscriptions import Subscriptions
-from squid_reactivity.testing import InterleavingHarness
 from squid_reactivity.topics import LocalTopicBus
 from squid_reactivity.transactions import CommitSequence, StaleReactiveContextError, TransactionCommit
 
@@ -62,9 +61,8 @@ def test_independent_event_loops_keep_state_and_outcomes_isolated() -> None:
         subscriptions.stage(dependencies.addresses())
         subscriptions.commit()
         sequences: list[CommitSequence] = []
-        schedule = InterleavingHarness()
         barrier.wait()
-        with observe_events(ledger), schedule.installed():
+        with observe_events(ledger):
             for value in range(1, 101):
                 with transaction() as tx:
                     model.value = value
@@ -78,7 +76,6 @@ def test_independent_event_loops_keep_state_and_outcomes_isolated() -> None:
         subscriptions.close()
         assert len(seen) == 200
         assert len(ledger.results) == 100
-        assert schedule.seen.count("commit.before_validation") == 100
         return sequences
 
     workers = [_start(lambda: asyncio.run(exercise()), context=Context()) for _ in range(4)]
