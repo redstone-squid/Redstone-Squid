@@ -91,9 +91,13 @@ class BoundedRequestBodyMiddleware:
             chunk = message.get("body", b"")
             if len(body) + len(chunk) > self._max_bytes:
                 return None
+            if message.get("more_body", False):
+                body.extend(chunk)
+                continue
+            if not body:
+                return message
             body.extend(chunk)
-            if not message.get("more_body", False):
-                return {"type": "http.request", "body": bytes(body), "more_body": False}
+            return {"type": "http.request", "body": bytes(body), "more_body": False}
 
     async def _reject(self, scope: Scope, receive: Receive, send: Send) -> None:
         error = HTTPException(

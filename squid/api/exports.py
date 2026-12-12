@@ -52,13 +52,10 @@ class ExportMiddleware:
         self.app = app
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] != "http":
+        if scope["type"] != "http" or scope["method"] != "GET" or scope.get("path_template") not in EXPORT_PATHS:
             await self.app(scope, receive, send)
             return
         request = Request(scope)
-        if request.method != "GET" or request.scope.get("path_template") not in EXPORT_PATHS:
-            await self.app(scope, receive, send)
-            return
         caller = await current_caller(request)
         if caller.account_id is not None:
             slot = caller.account_id
