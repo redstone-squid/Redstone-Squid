@@ -217,7 +217,9 @@ class AccountService:
             self._uow_factory() as uow,
             uow.builds.editing(actor=surviving_proof.account_id, operation="account_merge", source="account_merge"),
         ):
-            result = await uow.accounts.merge(surviving_proof.account_id, absorbed_proof.account_id)
+            result = await uow.accounts.merge(
+                surviving_account_id=surviving_proof.account_id, absorbed_account_id=absorbed_proof.account_id
+            )
             await uow.commit()
             return result
 
@@ -319,7 +321,10 @@ class AccountService:
             absorbed_account_id = await uow.accounts.account_id_for_public_id(absorbed_public_id)
             if (
                 absorbed_account_id is None
-                or await uow.accounts.peek_merge_offer(absorbed_account_id, surviving_account_id) is None
+                or await uow.accounts.peek_merge_offer(
+                    surviving_account_id=surviving_account_id, absorbed_account_id=absorbed_account_id
+                )
+                is None
             ):
                 raise MergeOfferNotFoundError
             preview = await self._merge_preview(uow, absorbed_account_id)
@@ -352,7 +357,9 @@ class AccountService:
             ticket = (
                 None
                 if absorbed_account_id is None
-                else await uow.accounts.consume_merge_offer(absorbed_account_id, surviving_account_id)
+                else await uow.accounts.consume_merge_offer(
+                    surviving_account_id=surviving_account_id, absorbed_account_id=absorbed_account_id
+                )
             )
             if ticket is None:
                 raise MergeOfferNotFoundError
@@ -385,7 +392,9 @@ class AccountService:
             ticket.account_id, ticket.created_at
         ).is_recent_at(now):
             raise InvalidMergeProofError
-        return await uow.accounts.merge(surviving_account_id, ticket.account_id)
+        return await uow.accounts.merge(
+            surviving_account_id=surviving_account_id, absorbed_account_id=ticket.account_id
+        )
 
     async def get_creator_alias(self, alias: int | str) -> CreatorAlias | None:
         """Return a creator credit by ID or by name without loading its linked account."""

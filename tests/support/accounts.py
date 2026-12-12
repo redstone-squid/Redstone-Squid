@@ -162,7 +162,9 @@ class FakeAccountRepository:
             del self.merge_tickets[code]
         return ticket
 
-    async def offer_merge(self, absorbed_account_id: int, surviving_account_id: int, ttl_seconds: int) -> MergeTicket:
+    async def offer_merge(
+        self, *, surviving_account_id: int, absorbed_account_id: int, ttl_seconds: int
+    ) -> MergeTicket:
         ticket = MergeTicket(
             account_id=absorbed_account_id,
             offered_to_account_id=surviving_account_id,
@@ -172,14 +174,16 @@ class FakeAccountRepository:
         self.merge_offers[absorbed_account_id] = ticket
         return ticket
 
-    async def peek_merge_offer(self, absorbed_account_id: int, surviving_account_id: int) -> MergeTicket | None:
+    async def peek_merge_offer(self, *, surviving_account_id: int, absorbed_account_id: int) -> MergeTicket | None:
         ticket = self.merge_offers.get(absorbed_account_id)
         if ticket is None or ticket.offered_to_account_id != surviving_account_id or not ticket.is_live_at(NOW):
             return None
         return ticket
 
-    async def consume_merge_offer(self, absorbed_account_id: int, surviving_account_id: int) -> MergeTicket | None:
-        ticket = await self.peek_merge_offer(absorbed_account_id, surviving_account_id)
+    async def consume_merge_offer(self, *, surviving_account_id: int, absorbed_account_id: int) -> MergeTicket | None:
+        ticket = await self.peek_merge_offer(
+            surviving_account_id=surviving_account_id, absorbed_account_id=absorbed_account_id
+        )
         if ticket is not None:
             del self.merge_offers[absorbed_account_id]
         return ticket
@@ -344,7 +348,7 @@ class FakeAccountRepository:
         self.reservations.discard(reservation_token)
         return held
 
-    async def merge(self, surviving_account_id: int, absorbed_account_id: int) -> AccountMerge:
+    async def merge(self, *, surviving_account_id: int, absorbed_account_id: int) -> AccountMerge:
         assert self.merge_result is not None
         return self.merge_result
 

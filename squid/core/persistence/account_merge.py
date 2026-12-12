@@ -13,7 +13,7 @@ from sqlalchemy import column, table, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, kw_only=True)
 class AccountMergeContext:
     """IDs of the account to keep (survivor) and the account whose references move (absorbed)."""
 

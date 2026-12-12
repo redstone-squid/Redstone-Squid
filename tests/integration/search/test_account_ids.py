@@ -154,7 +154,11 @@ async def test_a_merged_accounts_old_id_still_finds_its_builds(
     old_id = absorbed.public_account_id
     build = await _credited_build(migrated_session_factory, absorbed.id, name="absorbed", kind="discord", subject="2")
 
-    await transact(uow_factory, lambda uow: uow.accounts.merge(surviving.id, absorbed.id), commit=True)
+    await transact(
+        uow_factory,
+        lambda uow: uow.accounts.merge(surviving_account_id=surviving.id, absorbed_account_id=absorbed.id),
+        commit=True,
+    )
     await _project(migrated_session_factory)
     service = SearchService(uow_factory=uow_factory, builds=public_builds(uow_factory))
 

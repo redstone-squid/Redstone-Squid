@@ -104,7 +104,11 @@ async def test_late_notification_integrity_failure_rolls_back_earlier_merge_phas
 
     # Notification validation runs after draft ownership moves; failure must undo those earlier writes too.
     with pytest.raises(DataIntegrityError, match=r"source key|incompatible"):
-        await transact(accounts, lambda uow: uow.accounts.merge(survivor.id, absorbed.id), commit=True)
+        await transact(
+            accounts,
+            lambda uow: uow.accounts.merge(surviving_account_id=survivor.id, absorbed_account_id=absorbed.id),
+            commit=True,
+        )
 
     async with migrated_session_factory() as session:
         owner_id = await session.scalar(select(SubmissionDraft.owner_account_id).where(SubmissionDraft.id == draft_id))
@@ -150,7 +154,11 @@ async def test_profile_merge_preserves_realistic_dm_health_states(
             ]
         )
 
-    await transact(accounts, lambda uow: uow.accounts.merge(survivor.id, absorbed.id), commit=True)
+    await transact(
+        accounts,
+        lambda uow: uow.accounts.merge(surviving_account_id=survivor.id, absorbed_account_id=absorbed.id),
+        commit=True,
+    )
 
     async with migrated_session_factory() as session:
         profile = await session.get(NotificationProfile, survivor.id)
@@ -172,7 +180,11 @@ async def test_profile_merge_inserts_an_absorbed_only_profile_for_the_survivor(
     async with build_edit_session(migrated_session_factory) as session:
         session.add(NotificationProfile(account_id=absorbed.id, web_enabled=True, dm_enabled=False))
 
-    await transact(accounts, lambda uow: uow.accounts.merge(survivor.id, absorbed.id), commit=True)
+    await transact(
+        accounts,
+        lambda uow: uow.accounts.merge(surviving_account_id=survivor.id, absorbed_account_id=absorbed.id),
+        commit=True,
+    )
 
     async with migrated_session_factory() as session:
         profile = await session.get(NotificationProfile, survivor.id)
@@ -210,7 +222,11 @@ async def test_no_collision_notification_and_delivery_move_together_at_merge_com
         await session.flush()
         session.add(NotificationDeliveryRecord(notification_id=notification.id, account_id=absorbed.id))
 
-    await transact(accounts, lambda uow: uow.accounts.merge(survivor.id, absorbed.id), commit=True)
+    await transact(
+        accounts,
+        lambda uow: uow.accounts.merge(surviving_account_id=survivor.id, absorbed_account_id=absorbed.id),
+        commit=True,
+    )
 
     async with migrated_session_factory() as session:
         merged_notification = (await session.scalars(select(InboxNotification))).one()
@@ -306,7 +322,11 @@ async def test_record_key_merge_replay_and_stale_delivery_completion_are_idempot
 
     notifications = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     (stale_claim,) = await transact(notifications, lambda uow: uow.notifications.claim_deliveries(limit=1), commit=True)
-    await transact(accounts, lambda uow: uow.accounts.merge(survivor.id, absorbed.id), commit=True)
+    await transact(
+        accounts,
+        lambda uow: uow.accounts.merge(surviving_account_id=survivor.id, absorbed_account_id=absorbed.id),
+        commit=True,
+    )
     assert (
         await transact(notifications, lambda uow: uow.notifications.complete_delivery(stale_claim), commit=True)
         is False
@@ -354,7 +374,11 @@ async def test_simultaneous_reversed_merges_lock_in_one_order_and_choose_one_win
 
     async def merge(survivor_id: int, absorbed_id: int) -> None:
         try:
-            await transact(accounts, lambda uow: uow.accounts.merge(survivor_id, absorbed_id), commit=True)
+            await transact(
+                accounts,
+                lambda uow: uow.accounts.merge(surviving_account_id=survivor_id, absorbed_account_id=absorbed_id),
+                commit=True,
+            )
         except AccountNotFoundError as exc:
             outcomes.append(("missing", -1 if exc.account_id is None else exc.account_id))
         else:
@@ -488,7 +512,11 @@ async def test_core_conflict_statements_collapse_claim_vote_and_subscription_col
             ]
         )
 
-    await transact(accounts, lambda uow: uow.accounts.merge(survivor.id, absorbed.id), commit=True)
+    await transact(
+        accounts,
+        lambda uow: uow.accounts.merge(surviving_account_id=survivor.id, absorbed_account_id=absorbed.id),
+        commit=True,
+    )
 
     async with migrated_session_factory() as session:
         claims = tuple(
@@ -548,7 +576,11 @@ async def test_runtime_settings_audit_follows_the_surviving_account(
             )
         )
         await session.commit()
-    await transact(accounts, lambda uow: uow.accounts.merge(survivor.id, absorbed.id), commit=True)
+    await transact(
+        accounts,
+        lambda uow: uow.accounts.merge(surviving_account_id=survivor.id, absorbed_account_id=absorbed.id),
+        commit=True,
+    )
     async with migrated_session_factory() as session:
         audit = (await session.scalars(select(RuntimeSettingChange))).one()
         assert audit.actor_account_id == survivor.id
@@ -578,7 +610,11 @@ async def test_merge_unions_favourites_at_their_earliest_save_time(
                 BuildFavourite(account_id=absorbed.id, build_id=moved.id, created_at=later),
             )
         )
-    await transact(accounts, lambda uow: uow.accounts.merge(survivor.id, absorbed.id), commit=True)
+    await transact(
+        accounts,
+        lambda uow: uow.accounts.merge(surviving_account_id=survivor.id, absorbed_account_id=absorbed.id),
+        commit=True,
+    )
     async with migrated_session_factory() as session:
         rows = await session.scalars(select(BuildFavourite))
         assert {(row.account_id, row.build_id, row.created_at) for row in rows} == {

@@ -166,7 +166,11 @@ async def test_record_follows_a_merge_redirect(repository: UnitOfWorkFactory[Sql
     retired_id = absorbed.public_account_id
     assert retired_id is not None
 
-    await transact(repository, lambda uow: uow.accounts.merge(surviving.id, absorbed.id), commit=True)
+    await transact(
+        repository,
+        lambda uow: uow.accounts.merge(surviving_account_id=surviving.id, absorbed_account_id=absorbed.id),
+        commit=True,
+    )
     record = await transact(repository, lambda uow: uow.accounts.get_creator_profile_record(retired_id))
 
     assert record is not None
@@ -200,7 +204,11 @@ async def test_merge_leaves_the_surviving_profile_intact(repository: UnitOfWorkF
         commit=True,
     )
 
-    await transact(repository, lambda uow: uow.accounts.merge(surviving.id, absorbed.id), commit=True)
+    await transact(
+        repository,
+        lambda uow: uow.accounts.merge(surviving_account_id=surviving.id, absorbed_account_id=absorbed.id),
+        commit=True,
+    )
 
     profile = await transact(repository, lambda uow: uow.accounts.get_profile(surviving.id))
     assert profile is not None

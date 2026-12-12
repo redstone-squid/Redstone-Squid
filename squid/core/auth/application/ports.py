@@ -100,7 +100,7 @@ class BrowserAccountRepository(Protocol):
     async def get_by_identity(self, provider: IdentityProvider, subject: str) -> Account | None: ...
 
     async def offer_merge(
-        self, absorbed_account_id: int, surviving_account_id: int, ttl_seconds: int
+        self, *, surviving_account_id: int, absorbed_account_id: int, ttl_seconds: int
     ) -> MergeTicket: ...
 
     async def get_or_create_identity(

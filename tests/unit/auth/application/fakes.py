@@ -29,7 +29,9 @@ class AccountServiceRecorder(AccountService):
     async def get_by_identity(self, provider: IdentityProvider, subject: str) -> Account | None:
         return Account(id=self.account_id, public_account_id=HOLDER_PUBLIC_ID)
 
-    async def offer_merge(self, absorbed_account_id: int, surviving_account_id: int, ttl_seconds: int) -> MergeTicket:
+    async def offer_merge(
+        self, *, surviving_account_id: int, absorbed_account_id: int, ttl_seconds: int
+    ) -> MergeTicket:
         self.offers.append((absorbed_account_id, surviving_account_id))
         return MergeTicket(account_id=absorbed_account_id, offered_to_account_id=surviving_account_id)
 

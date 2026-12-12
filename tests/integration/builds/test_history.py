@@ -211,7 +211,7 @@ async def test_merge_and_delete_retain_history(sessions: async_sessionmaker[Asyn
         assert isinstance(absorbed, int)
     context = BuildEditContext(operation="account_merge", source="merge", actor_account_id=survivor_id)
     async with sessions.begin() as session, build_edit_scope(session, context):
-        await merge_accounts(session, AccountMergeContext(survivor_id, absorbed))
+        await merge_accounts(session, AccountMergeContext(survivor=survivor_id, absorbed=absorbed))
     async with sessions.begin() as session, build_edit_scope(session, edit_context()):
         await session.execute(text("DELETE FROM builds WHERE id = :id"), {"id": build_id})
     async with SqlAlchemyUnitOfWork(sessions, TEST_WORKER) as uow:

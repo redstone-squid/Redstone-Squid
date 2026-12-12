@@ -707,7 +707,9 @@ class TestMergeOffers:
         absorbed = repository.seed_account(2, consent=CONSENT)
         stranger = repository.seed_account(3, consent=CONSENT)
         repository.merge_result = AccountMerge(survivor.id, absorbed.id, UUID(int=1), UUID(int=2))
-        await repository.offer_merge(absorbed.id, survivor.id, MERGE_TICKET_TTL_SECONDS)
+        await repository.offer_merge(
+            surviving_account_id=survivor.id, absorbed_account_id=absorbed.id, ttl_seconds=MERGE_TICKET_TTL_SECONDS
+        )
         accounts = partial(InMemoryAccountService, repository)
         context = ActingContext.direct(UserActor(account_id=survivor.id))
         offered = absorbed.public_account_id

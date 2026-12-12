@@ -340,7 +340,11 @@ async def test_merging_a_staff_requester_preserves_owner_and_fences_its_claim(
             .values(submission_actor_account_id=staff.id)
         )
     claim = replace(claim, requested_by_account_id=staff.id)
-    await transact(accounts, lambda uow: uow.accounts.merge(survivor.id, staff.id), commit=True)
+    await transact(
+        accounts,
+        lambda uow: uow.accounts.merge(surviving_account_id=survivor.id, absorbed_account_id=staff.id),
+        commit=True,
+    )
     jobs = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     async with build_edit_session(migrated_session_factory) as session:
         assert (

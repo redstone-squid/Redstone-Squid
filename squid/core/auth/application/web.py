@@ -179,7 +179,11 @@ class WebSessionService:
                     # would, so the holder's account is offered for merging into this one.
                     holder = await uow.accounts.get_by_identity(identity.provider, identity.subject)
                     if holder is not None:
-                        await uow.accounts.offer_merge(holder.id, current_account_id, MERGE_TICKET_TTL_SECONDS)
+                        await uow.accounts.offer_merge(
+                            surviving_account_id=current_account_id,
+                            absorbed_account_id=holder.id,
+                            ttl_seconds=MERGE_TICKET_TTL_SECONDS,
+                        )
                         await uow.commit()
                     msg = "identity_in_use"
                     raise CallbackFailure(

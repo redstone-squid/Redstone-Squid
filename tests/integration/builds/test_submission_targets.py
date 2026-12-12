@@ -587,7 +587,7 @@ async def test_notification_materialize_merge_and_replay_coalesces_recipient_sta
 
     await transact(
         partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER, verification_code_pepper="test-pepper"),
-        lambda uow: uow.accounts.merge(survivor_id, absorbed_id),
+        lambda uow: uow.accounts.merge(surviving_account_id=survivor_id, absorbed_account_id=absorbed_id),
         commit=True,
     )
     assert (
@@ -740,7 +740,11 @@ async def test_account_merge_transfers_submission_and_minecraft_authorization_ow
             )
         )
 
-    await transact(accounts, lambda uow: uow.accounts.merge(survivor.id, absorbed.id), commit=True)
+    await transact(
+        accounts,
+        lambda uow: uow.accounts.merge(surviving_account_id=survivor.id, absorbed_account_id=absorbed.id),
+        commit=True,
+    )
 
     async with migrated_session_factory() as session:
         build_owner = await session.scalar(select(Build.submitter_account_id).where(Build.id == build_id))
@@ -896,7 +900,11 @@ async def test_account_merge_rewrites_pending_payloads_and_fences_claimed_work(
     assert build.id is not None
     build_id = build.id
 
-    await transact(accounts, lambda uow: uow.accounts.merge(survivor.id, absorbed.id), commit=True)
+    await transact(
+        accounts,
+        lambda uow: uow.accounts.merge(surviving_account_id=survivor.id, absorbed_account_id=absorbed.id),
+        commit=True,
+    )
 
     result = FinalizedBuild(build_id)
     async with build_edit_session(migrated_session_factory) as session:
@@ -1022,7 +1030,11 @@ async def test_account_merge_refuses_to_bless_a_conflicting_finalization_digest(
         )
 
     with pytest.raises(DataIntegrityError, match="integrity check"):
-        await transact(accounts, lambda uow: uow.accounts.merge(survivor.id, absorbed.id), commit=True)
+        await transact(
+            accounts,
+            lambda uow: uow.accounts.merge(surviving_account_id=survivor.id, absorbed_account_id=absorbed.id),
+            commit=True,
+        )
 
     assert await transact(accounts, lambda uow: uow.accounts.get(absorbed.id)) is not None
     async with migrated_session_factory() as session:
@@ -1119,7 +1131,11 @@ async def test_account_merge_carries_permission_rules_and_keeps_the_stricter_eff
             ]
         )
 
-    await transact(accounts, lambda uow: uow.accounts.merge(survivor.id, absorbed.id), commit=True)
+    await transact(
+        accounts,
+        lambda uow: uow.accounts.merge(surviving_account_id=survivor.id, absorbed_account_id=absorbed.id),
+        commit=True,
+    )
 
     async with migrated_session_factory() as session:
         grants = (

@@ -469,7 +469,9 @@ class PostgresAccountRepository:
         )
         return MergeTicket(account_id=account_id, created_at=timestamp, expires_at=expires_at)
 
-    async def offer_merge(self, absorbed_account_id: int, surviving_account_id: int, ttl_seconds: int) -> MergeTicket:
+    async def offer_merge(
+        self, *, surviving_account_id: int, absorbed_account_id: int, ttl_seconds: int
+    ) -> MergeTicket:
         """Replace the absorbed account's merge ticket with one only the surviving account may redeem."""
         timestamp = Instant.now()
         expires_at = timestamp.add(seconds=ttl_seconds)
@@ -504,17 +506,21 @@ class PostgresAccountRepository:
             delete(MergeTicket).where(*self._live_code_ticket(code)).returning(MergeTicket)
         )
 
-    async def peek_merge_offer(self, absorbed_account_id: int, surviving_account_id: int) -> MergeTicket | None:
+    async def peek_merge_offer(self, *, surviving_account_id: int, absorbed_account_id: int) -> MergeTicket | None:
         """Return the live ticket the absorbed account offers to the surviving one, without spending it."""
         return await self._active_session().scalar(
-            select(MergeTicket).where(*self._live_offer(absorbed_account_id, surviving_account_id))
+            select(MergeTicket).where(
+                *self._live_offer(surviving_account_id=surviving_account_id, absorbed_account_id=absorbed_account_id)
+            )
         )
 
-    async def consume_merge_offer(self, absorbed_account_id: int, surviving_account_id: int) -> MergeTicket | None:
+    async def consume_merge_offer(self, *, surviving_account_id: int, absorbed_account_id: int) -> MergeTicket | None:
         """Delete and return the live offer between two accounts; the caller must commit."""
         return await self._active_session().scalar(
             delete(MergeTicket)
-            .where(*self._live_offer(absorbed_account_id, surviving_account_id))
+            .where(
+                *self._live_offer(surviving_account_id=surviving_account_id, absorbed_account_id=absorbed_account_id)
+            )
             .returning(MergeTicket)
         )
 
@@ -526,17 +532,19 @@ class PostgresAccountRepository:
         )
 
     @staticmethod
-    def _live_offer(absorbed_account_id: int, surviving_account_id: int) -> tuple[ColumnElement[bool], ...]:
+    def _live_offer(*, surviving_account_id: int, absorbed_account_id: int) -> tuple[ColumnElement[bool], ...]:
         return (
             MergeTicket.account_id == absorbed_account_id,
             MergeTicket.offered_to_account_id == surviving_account_id,
             MergeTicket.expires_at > Instant.now(),
         )
 
-    async def merge(self, surviving_account_id: int, absorbed_account_id: int) -> AccountMerge:
+    async def merge(self, *, surviving_account_id: int, absorbed_account_id: int) -> AccountMerge:
         """Move resources to one account and preserve the absorbed public ID as a redirect."""
         session = self._active_session()
-        return await merge_accounts(session, AccountMergeContext(surviving_account_id, absorbed_account_id))
+        return await merge_accounts(
+            session, AccountMergeContext(survivor=surviving_account_id, absorbed=absorbed_account_id)
+        )
 
     async def delete(self, account_id: int, credits: CreditRetention) -> None:
         """Erase the account and leave its row as a tombstone; see `delete_account`."""
