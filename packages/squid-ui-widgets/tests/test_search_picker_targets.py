@@ -82,16 +82,15 @@ async def test_search_picker_keeps_picks_across_large_source_pages(
     await session.operation
     for start in (0, 60):
         page = render()
-        if isinstance(page.scene.body, slack_scene.SlackMessage):
-            unavailable = "lookup.previous" if start == 0 else "lookup.next"
-            assert unavailable not in page.bindings
         if start:
             assert "lookup.remove.59" in page.bindings
         for offset in range(0, 60, window):
             if offset:
-                advance = next(key for key in page.bindings if key.startswith("__cursor_next."))
-                await page.bindings[advance].handler(testing.press_event())
+                await page.bindings["lookup.next"].handler(testing.press_event())
                 page = render()
+            if isinstance(page.scene.body, slack_scene.SlackMessage):
+                assert ("lookup.previous" in page.bindings) == (start + offset > 0)
+                assert ("lookup.next" in page.bindings) == (start + offset + window < 120)
             key, options = _result_select(page.scene.body)
             assert options == [str(i) for i in range(start + offset, start + offset + window)]
             if offset + window == 60:
