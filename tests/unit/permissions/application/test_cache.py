@@ -88,6 +88,16 @@ class TestSubjectRuleCache:
         assert cache.get(stale) is None
         assert cache.get(fresh) is not None
 
+    def test_late_load_cannot_overwrite_or_evict_fresh_rules(self) -> None:
+        cache = SubjectRuleCache(max_entries=1)
+        key = cache_key(UserActor(account_id=7))
+        other = cache_key(UserActor(account_id=8))
+        cache.put(key, (), epoch=2)
+        cache.put(key, rule(), epoch=1)
+        assert cache.get(key) == ()
+        cache.put(other, rule(), epoch=1)
+        assert cache.get(key) == ()
+
     def test_the_least_recently_used_entry_is_evicted(self) -> None:
         cache = SubjectRuleCache(max_entries=2)
         first, second, third = (cache_key(UserActor(account_id=account)) for account in (1, 2, 3))

@@ -105,8 +105,12 @@ class SubjectRuleCache:
         A newer epoch advances the cache epoch. Older entries are discarded on their
         next lookup, even if the watcher has not yet observed the change.
         """
-        if epoch > self._epoch:
-            self._epoch = epoch
+        # Concurrent loads may finish out of order. An obsolete result must
+        # neither overwrite current rules nor evict another usable entry.
+        if epoch < self._epoch:
+            add_counter("permissions.cache.stale_epoch_discard")
+            return
+        self._epoch = epoch
         self._entries[key] = _Entry(rules=rules, epoch=epoch, fetched_at=now if now is not None else Instant.now())
         self._entries.move_to_end(key)
         while len(self._entries) > self._max_entries:
