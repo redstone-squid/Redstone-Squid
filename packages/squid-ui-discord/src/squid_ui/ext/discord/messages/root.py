@@ -213,7 +213,7 @@ class MessageRoot[
         self.nav = config.nav if config.nav is not None else auto_nav
         self.runtime = ComponentRuntime(
             component,
-            on_invalidate=lambda: self._presenter.mark_dirty(),
+            on_invalidate=lambda: self._presenter.publication.mark_dirty(),
             execution_host=config.execution_host,
             on_service_error=self._service_failed,
             context={
@@ -381,7 +381,7 @@ class MessageRoot[
         origin = current_causality()
         if origin is not None and origin.cause in self._actions.origins:
             return
-        if self._presenter.settling:
+        if self.runtime.settling:
             return
         self._unscheduled_change = (
             f"{type(address.owner).__name__}.{address.name}" if isinstance(address, CellAddress) else str(address)

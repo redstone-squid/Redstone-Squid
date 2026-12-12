@@ -35,7 +35,6 @@ from squid_ui.ext.discord.actions import ActionResponder
 from squid_ui.ext.discord.lifetime import DiscordUIRuntimeMissing
 from squid_ui.ext.discord.messages.candidates import _BusyPaint, _DispatchProfile, _RenewalBinding, _SubmitBinding
 from squid_ui.ext.discord.messages.contracts import ChallengeRequest
-from squid_ui.ext.discord.messages.presenter import _unwrapped
 from squid_ui.ext.discord.messages.publication import _ControlDisposition
 from squid_ui.ext.discord.messages.reconciliation import _acknowledge
 from squid_ui.ext.discord.messages.wiring import _EntityValues, _SelectionValues
@@ -69,6 +68,7 @@ from squid_ui.profiling import (
     TraceResult,
     TraceStatus,
 )
+from squid_ui.runtime.tasks import unwrap_single_error
 
 if TYPE_CHECKING:
     from squid_ui.ext.discord.messages.root import AnyMessageRoot
@@ -258,7 +258,7 @@ class _Dispatch:
                 resumed=self.resumed,
             )
             try:
-                with abandon_superseded_loads(anyio.CancelScope), _unwrapped():
+                with abandon_superseded_loads(anyio.CancelScope), unwrap_single_error():
                     async with anyio.create_task_group() as tasks:
                         self.tasks = tasks
                         if not self.interaction.response.is_done():

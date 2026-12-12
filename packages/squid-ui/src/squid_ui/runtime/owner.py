@@ -1,10 +1,14 @@
 """Frontend-neutral owner of a reactive component tree."""
 
-from collections.abc import Callable, Iterable, Mapping
+import asyncio
+import logging
+from collections.abc import Awaitable, Callable, Iterable, Mapping
+from contextvars import ContextVar
 from dataclasses import dataclass, replace
 from types import MappingProxyType
 from typing import Any
 
+from squid_reactivity.resources import AsyncBinding, PendingMode
 from squid_reactivity.subscriptions import Subscriptions
 from squid_reactivity.topics import DependencyAddress
 from squid_ui._placements import PlacementScopes
@@ -14,17 +18,22 @@ from squid_ui.context_keys import ContextKey
 from squid_ui.errors import LayoutInvariantError
 from squid_ui.presentation_state import PresentationState, RevealsConsumed
 from squid_ui.profiling import NOOP_OPERATION, OperationRecorder
+from squid_ui.runtime.async_bindings import async_render_policy
 from squid_ui.runtime.definition import AnyComponent, Component
 from squid_ui.runtime.expansion import render_component_tree
 from squid_ui.runtime.lifecycle import ComponentLifecycle
-from squid_ui.runtime.loading import load_until_renderable
+from squid_ui.runtime.loading import MAX_LOAD_PASSES, load_until_renderable, settle_bindings
 from squid_ui.runtime.preparation import ComponentPreparation, needs_load
 from squid_ui.runtime.render_cache import RenderCache
 from squid_ui.runtime.services import ServiceFailure, UIExecutionHost
 from squid_ui.runtime.services.lifecycle import ServiceLifecycle
+from squid_ui.runtime.tasks import anyio
 from squid_ui.runtime.tree import ComponentTree
 from squid_ui.selectors.source import QueryRoot
 from squid_ui.target_types import RenderTarget
+
+logger = logging.getLogger(__name__)
+_SETTLING: ContextVar[object | None] = ContextVar("squid_ui_settling_runtime", default=None)
 
 
 @dataclass(slots=True)
@@ -57,6 +66,7 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
       prepare returns one immediately. Both reuse unchanged component results.
     - After delivery, commit the candidate to adopt its tree and run lifecycle hooks,
       or discard it if delivery failed.
+    - After commit, settle_visible can drive redraws for explicit resources.
     - finish unmounts the tree and requests service cancellation; wait_services waits
       for cleanup to finish. Closure is permanent, even if an unmount hook fails.
 
@@ -93,6 +103,7 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
         self._context = dict(context or {})
         self._context_view = MappingProxyType(self._context)
         self._cache = RenderCache[RenderTargetT]()
+        self._settlement_wake: asyncio.Event | None = None
         self._staged: RenderCandidate[RenderTargetT] | None = None
         self.revision = 0
         """Which render inputs the next render would see; a render captures it and `commit`
@@ -262,6 +273,8 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
         self.revision += 1
         self.dirty = True
         self._cache.invalidate(components, force_all=force_all, check_dependencies=check_dependencies)
+        if self._settlement_wake is not None:
+            self._settlement_wake.set()
         if self.on_invalidate is not None:
             self.on_invalidate()
 
@@ -330,6 +343,83 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
             raise
         assert candidate is not None, "a renderable tree comes from a render"
         return candidate
+
+    @property
+    def settling(self) -> bool:
+        """Whether the current task is resolving this runtime's visible bindings."""
+        return _SETTLING.get() is self
+
+    async def settle_visible(
+        self,
+        *,
+        writable: Callable[[], bool],
+        redraw: Callable[[], Awaitable[bool]],
+        profile: OperationRecorder = NOOP_OPERATION,
+    ) -> bool:
+        """Resolve explicit resources after commit while the frontend owns delivery.
+
+        A redraw must commit the latest tree or return False to stop delivery.
+        Return False if the frontend should keep a refresh pending. Changes already
+        pending on entry remain the responsibility of the normal refresh loop.
+        """
+        for pass_index in range(MAX_LOAD_PASSES + 1):
+            tree = self._cache.committed
+            if tree is None or self.dirty:
+                return True
+            bindings = tree.pending_bindings(PendingMode.EXPLICIT)
+            if not bindings:
+                return True
+            if pass_index == MAX_LOAD_PASSES:
+                break
+            can_write = writable()
+            if not can_write:
+                bindings = tuple(
+                    binding for binding in bindings if async_render_policy(binding).settle_without_delivery
+                )
+                if not bindings:
+                    return False
+            with profile.span("resource_settle.visible", attributes={"count": len(bindings), "pass": pass_index}):
+                if not await self._settle_pass(bindings, redraw if can_write else None):
+                    return False
+        logger.error(
+            "%s: explicit async bindings did not settle in %s passes", type(self.root).__name__, MAX_LOAD_PASSES
+        )
+        return False
+
+    async def _settle_pass(
+        self, bindings: tuple[AsyncBinding[object], ...], redraw: Callable[[], Awaitable[bool]] | None
+    ) -> bool:
+        wake = asyncio.Event()
+        done = False
+
+        async def resolve() -> None:
+            nonlocal done
+            try:
+                with _SETTLING.set(self):
+                    await settle_bindings(bindings)
+            finally:
+                done = True
+                wake.set()
+
+        self._settlement_wake = wake
+        try:
+            async with anyio.create_task_group() as tasks:
+                tasks.start_soon(resolve)
+                while redraw is not None:
+                    await wake.wait()
+                    wake.clear()
+                    progress = any(
+                        async_render_policy(binding).reconcile_while_pending and binding.pending for binding in bindings
+                    )
+                    while self.dirty and (done or progress):
+                        if not await redraw():
+                            # Stop painting, but let already requested work finish.
+                            return False
+                    if done:
+                        break
+        finally:
+            self._settlement_wake = None
+        return redraw is not None
 
     def _render(
         self, *, defer: Callable[[AnyComponent], bool] | None, reuse_committed: bool

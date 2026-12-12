@@ -16,7 +16,7 @@ from squid_ui.ext.discord.messages.candidates import _Candidate, _PlannedRender
 from squid_ui.ext.discord.messages.contracts import MessageRootStatus
 from squid_ui.ext.discord.messages.payload import MessagePayload
 from squid_ui.ext.discord.messages.publication import _Message
-from squid_ui.ext.discord.messages.reconciliation import _DeliveryReport
+from squid_ui.ext.discord.messages.reconciliation import _DeliveryReport, _Update
 from squid_ui.ext.discord.messages.scheduler import MessageRootScheduler
 from squid_ui.ext.discord.primitives import Text
 from squid_ui.ext.discord.target_types import ComponentsV2Target
@@ -365,7 +365,7 @@ async def test_suppression_observer_error_does_not_roll_back_committed_state(
     monkeypatch.setattr(root._presenter.publication, "_committed", fail)
 
     with caplog.at_level("ERROR"):
-        assert await root._presenter._present_async_update(through=None, source=0, profile=NOOP_OPERATION) is None
+        assert not await root._presenter._present_async_update(_Update(), NOOP_OPERATION)
 
     assert "suppression observer failed" in caplog.text
     assert "already settled" not in caplog.text

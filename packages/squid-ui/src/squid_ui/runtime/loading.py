@@ -7,23 +7,48 @@ it read, and render again. Each render can uncover the next tier, so a pass limi
 bounds deeply nested loads as well as cycles.
 """
 
-from collections.abc import Callable, Sequence
+from collections.abc import AsyncGenerator, Callable, Sequence
+from contextlib import ExitStack, asynccontextmanager
 from typing import Any
 
+from squid_reactivity.operations import OperationExecution
 from squid_reactivity.resources import AsyncBinding, PendingMode, abandon_superseded_loads
 from squid_ui.errors import LayoutInvariantError
 from squid_ui.profiling import NOOP_OPERATION, AttributeValue, OperationRecorder
 from squid_ui.runtime.definition import AnyComponent
 from squid_ui.runtime.preparation import ComponentPreparation, needs_load
-from squid_ui.runtime.tasks import anyio
+from squid_ui.runtime.tasks import anyio, unwrap_single_error
 from squid_ui.runtime.tree import ComponentTree
 
 MAX_LOAD_PASSES = 16
 """Discovery passes allowed per load. Failed loads are not retried within one load.
 
-Very deep finite trees can exceed this bound as well as recursive loading. Frontends
-also use it to bound their own passes over explicit resources.
+Very deep finite trees can exceed this bound as well as recursive loading. The runtime
+also uses this bound for explicit resources after delivery.
 """
+
+
+@asynccontextmanager
+async def prepare_delivery_reads(bindings: Sequence[AsyncBinding[object]]) -> AsyncGenerator[None]:
+    """Overlap opted-in operation reads with delivery and release reservations on exit."""
+    with ExitStack() as reservations:
+        reads = []
+        for binding in bindings:
+            if isinstance(binding, OperationExecution) and binding.preparation is not None and binding.pending:
+                fetch = reservations.enter_context(binding.preparation.reserve())
+                if fetch is not None:
+                    reads.append(fetch)
+        if not reads:
+            yield
+            return
+        with unwrap_single_error():
+            async with anyio.create_task_group() as tasks:
+                for fetch in reads:
+                    tasks.start_soon(fetch)
+                try:
+                    yield
+                finally:
+                    tasks.cancel_scope.cancel()
 
 
 async def settle_bindings(bindings: Sequence[AsyncBinding[object]]) -> None:

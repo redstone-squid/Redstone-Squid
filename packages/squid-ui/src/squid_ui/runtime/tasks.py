@@ -1,5 +1,7 @@
 """Task ancestry and the optional AnyIO execution backend."""
 
+from collections.abc import Generator
+from contextlib import contextmanager
 from typing import TYPE_CHECKING, Any, cast
 
 if TYPE_CHECKING:
@@ -33,3 +35,17 @@ def task_is_within(runner_ids: set[int]) -> bool:
             return True
         current = parents.get(current)
     return False
+
+
+@contextmanager
+def unwrap_single_error() -> Generator[None]:
+    """Route a task group's lone ordinary exception by type, preserving cancellation and multiple failures."""
+    try:
+        yield
+    except BaseExceptionGroup as group:
+        error: BaseException = group
+        while isinstance(error, BaseExceptionGroup) and len(error.exceptions) == 1:
+            error = error.exceptions[0]
+        if isinstance(error, Exception) and not isinstance(error, BaseExceptionGroup):
+            raise error from None
+        raise

@@ -7,15 +7,13 @@ import asyncio
 import logging
 from collections.abc import AsyncGenerator, Callable, Generator, Sequence
 from contextlib import ExitStack, asynccontextmanager, contextmanager
-from contextvars import ContextVar
 from dataclasses import dataclass, replace
+from functools import partial
 from typing import TYPE_CHECKING, Any
 
 import anyio
 
 import discord
-from squid_reactivity.operations import OperationExecution
-from squid_reactivity.resources import AsyncBinding, PendingMode
 from squid_reactivity.transactions import TransactionCommit
 from squid_ui.authoring.semantic import Document, Status
 from squid_ui.content.text import TextLike, resolve_text
@@ -69,9 +67,9 @@ from squid_ui.profiling import (
     TraceResult,
     TraceStatus,
 )
-from squid_ui.runtime.async_bindings import async_render_policy
-from squid_ui.runtime.loading import MAX_LOAD_PASSES, settle_bindings
+from squid_ui.runtime.loading import prepare_delivery_reads
 from squid_ui.runtime.owner import RenderCandidate
+from squid_ui.runtime.tasks import unwrap_single_error
 from squid_ui.runtime.tree import ComponentTree
 
 if TYPE_CHECKING:
@@ -119,42 +117,6 @@ _BINDINGS: dict[str, _DiscordBinding] = {
 }
 
 
-def _sole_error(group: BaseExceptionGroup[Any]) -> Exception | None:
-    """The one ordinary exception `group` holds, or `None` if it holds anything else."""
-    leaves: list[BaseException] = []
-    stack: list[BaseException] = list(group.exceptions)
-    while stack:
-        error = stack.pop()
-        if isinstance(error, BaseExceptionGroup):
-            stack.extend(error.exceptions)
-        else:
-            leaves.append(error)
-    if len(leaves) == 1 and isinstance(leaves[0], Exception):
-        return leaves[0]
-    return None
-
-
-@contextmanager
-def _unwrapped() -> Generator[None]:
-    """Let a task group's lone failure through as itself.
-
-    anyio wraps even a single exception, and error routing downstream of a mount is
-    `isinstance`-based: a host that answers `AccountNotFoundError` with its own wording would
-    show the generic crash card instead. Several failures at once stay a group, which a caller
-    branching on type should catch with `except*`.
-    """
-    try:
-        yield
-    except BaseExceptionGroup as group:
-        if (sole := _sole_error(group)) is not None:
-            raise sole from None
-        raise
-
-
-_SETTLING: ContextVar[object | None] = ContextVar("squid_ui.ext.discord_settling_presenter", default=None)
-"""The presenter whose own resource settlement is running; it redraws what it loads."""
-
-
 class _Presenter[RenderTargetT: DiscordTarget]:
     """Show one message root's component tree on Discord, one candidate generation at a time.
 
@@ -174,20 +136,9 @@ class _Presenter[RenderTargetT: DiscordTarget]:
         self.lock = asyncio.Lock()
         self.delivery = _MessageDelivery[RenderTargetT](root, self.plan_environment)
         self.publication = self.delivery.publication
-        self._settlement_wake: asyncio.Event | None = None
         self._document_tree: ComponentTree[RenderTargetT, Any] | None = None
         self._document_status: TextLike | None = None
         self._document: Document[RenderTargetT, Any] | None = None
-
-    @property
-    def settling(self) -> bool:
-        """Whether this presenter's own resource settlement is the running code."""
-        return _SETTLING.get() is self
-
-    def mark_dirty(self) -> None:
-        self.publication.mark_dirty()
-        if self._settlement_wake is not None:
-            self._settlement_wake.set()
 
     def note_action_commit(self, commit: TransactionCommit) -> None:
         # Direct subscriptions already invalidate every affected render cache. A write to
@@ -543,7 +494,7 @@ class _Presenter[RenderTargetT: DiscordTarget]:
         runtime = self.root.runtime
         # Error routing downstream of a mount is isinstance-based, so a lone load failure
         # must escape the preparation task group as itself.
-        with _unwrapped():
+        with unwrap_single_error():
             render = await runtime.load(reuse_committed=reuse_committed, profile=profile)
         try:
             if preflight and not disabled:
@@ -556,126 +507,15 @@ class _Presenter[RenderTargetT: DiscordTarget]:
                 runtime.discard(render)
             raise
 
-    @asynccontextmanager
-    async def prepare_delivery_reads(self, candidate: _Candidate[RenderTargetT]) -> AsyncGenerator[None]:
-        """Overlap opted-in reads with a message write. Publication still follows delivery."""
-        if candidate.drawn is None:
-            yield
-            return
-        with ExitStack() as reservations:
-            reads = []
-            for binding in candidate.tree.async_bindings:
-                if isinstance(binding, OperationExecution) and binding.preparation is not None and binding.pending:
-                    fetch = reservations.enter_context(binding.preparation.reserve())
-                    if fetch is not None:
-                        reads.append(fetch)
-            if not reads:
-                yield
-                return
-            with _unwrapped():
-                async with anyio.create_task_group() as tasks:
-                    for fetch in reads:
-                        tasks.start_soon(fetch)
-                    try:
-                        yield
-                    finally:
-                        tasks.cancel_scope.cancel()
-
-    async def settle_visible(
-        self,
-        committed: _Candidate[RenderTargetT],
-        *,
-        through: deliver.EditHandle | None = None,
-        source: int = 0,
-        profile: OperationRecorder = NOOP_OPERATION,
-    ) -> None:
-        """Advance explicit async bindings through progress and terminal paints."""
-        if self.publication.status is MessageRootStatus.RENEWAL_ARMED:
-            return
-        runtime = self.root.runtime
-        candidate = committed
-        for pass_index in range(MAX_LOAD_PASSES):
-            bindings = candidate.tree.pending_bindings(PendingMode.EXPLICIT)
-            if not bindings or runtime.dirty:
-                return
-            wake = asyncio.Event()
-            done = asyncio.Event()
-            delivery_open = self.delivery.writable
-            if not delivery_open:
-                bindings = tuple(
-                    binding for binding in bindings if async_render_policy(binding).settle_without_delivery
-                )
-                if not bindings:
-                    self.publication.mark_dirty()
-                    return
-
-            async def settle(
-                current_bindings: tuple[AsyncBinding[object], ...] = bindings,
-                current_done: asyncio.Event = done,
-                current_wake: asyncio.Event = wake,
-            ) -> None:
-                token = _SETTLING.set(self)
-                try:
-                    await settle_bindings(current_bindings)
-                finally:
-                    _SETTLING.reset(token)
-                    current_done.set()
-                    current_wake.set()
-
-            async def reconcile(
-                current_done: asyncio.Event = done,
-                current_wake: asyncio.Event = wake,
-                current_bindings: tuple[AsyncBinding[object], ...] = bindings,
-            ) -> None:
-                nonlocal candidate, delivery_open
-                while True:
-                    await current_wake.wait()
-                    current_wake.clear()
-                    live_progress = any(
-                        async_render_policy(binding).reconcile_while_pending and binding.pending
-                        for binding in current_bindings
-                    )
-                    while delivery_open and runtime.dirty and (current_done.is_set() or live_progress):
-                        presented = await self._present_async_update(through=through, source=source, profile=profile)
-                        if presented is None:
-                            delivery_open = False
-                            break
-                        candidate = presented
-                    if current_done.is_set():
-                        return
-
-            self._settlement_wake = wake
-            try:
-                with profile.span("resource_settle.visible", attributes={"count": len(bindings), "pass": pass_index}):
-                    async with anyio.create_task_group() as tasks:
-                        tasks.start_soon(settle)
-                        tasks.start_soon(reconcile)
-            finally:
-                self._settlement_wake = None
-            if not delivery_open:
-                return
-        self.publication.mark_dirty()
-        logger.error(
-            "mount %s: explicit async bindings did not settle in %s passes",
-            self.root.id,
-            MAX_LOAD_PASSES,
-        )
-
-    async def _present_async_update(
-        self,
-        *,
-        through: deliver.EditHandle | None,
-        source: int,
-        profile: OperationRecorder,
-    ) -> _Candidate[RenderTargetT] | None:
+    async def _present_async_update(self, update: _Update, profile: OperationRecorder) -> bool:
         """Present the latest coalesced status of async bindings, if it changed the scene."""
         try:
             candidate = await self.stage_loaded(profile=profile, preflight=True)
-            presented = await self.delivery.present(candidate, _Update(through, source), profile=profile)
+            presented = await self.delivery.present(candidate, update, profile=profile)
         except Exception:
             logger.exception("mount %s could not deliver an async binding update", self.root.id)
-            return None
-        return None if presented.status is PresentationStatus.ABANDONED else candidate
+            return False
+        return presented.status is not PresentationStatus.ABANDONED
 
     async def present_live(
         self,
@@ -688,14 +528,22 @@ class _Presenter[RenderTargetT: DiscordTarget]:
         if isinstance(intent, _Send):
             # Start the idle timeout at delivery, after loading the initial tree.
             self.delivery.touch()
-        async with self.prepare_delivery_reads(candidate):
+        reads = () if candidate.drawn is None else candidate.tree.async_bindings
+        async with prepare_delivery_reads(reads):
             presented = await self.delivery.present(candidate, intent, profile=profile)
             if presented.status is PresentationStatus.ABANDONED:
                 return presented
             if isinstance(intent, _Send):
                 self.root._watch_expiry()
                 intent = _Update()
-            await self.settle_visible(candidate, through=intent.through, source=intent.source, profile=profile)
+            if self.publication.status is not MessageRootStatus.RENEWAL_ARMED:
+                settled = await self.root.runtime.settle_visible(
+                    writable=lambda: self.delivery.writable,
+                    redraw=partial(self._present_async_update, _Update(intent.through, intent.source), profile),
+                    profile=profile,
+                )
+                if not settled:
+                    self.publication.mark_dirty()
             return presented
 
     async def restore(
