@@ -2,7 +2,7 @@
 
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
-from datetime import datetime
+from datetime import UTC, datetime
 from decimal import Decimal
 from enum import StrEnum
 from typing import Protocol
@@ -386,6 +386,10 @@ class BuildReader(Protocol):
 class BuildQueries(Protocol):
     """Build persistence queries required by search workflows."""
 
+    async def pick(self, query: str, day: str | None) -> int | None: ...
+
+    async def similar(self, source: Build) -> Sequence[PublicBuildSummary]: ...
+
     async def approved_measurements(self, build_id: int) -> dict[tuple[str, str], int | None] | None: ...
 
     async def approved_successors(self, build_id: int) -> Sequence[int]: ...
@@ -598,6 +602,19 @@ class BuildQueryService:
         async with self._uow_factory() as uow:
             summaries = await uow.build_queries.get_public_summaries(build_ids)
             return await self._with_record_counts(uow, summaries) if include_record_counts else summaries
+
+    async def pick(self, *, query: str = "", daily: bool = False) -> int | None:
+        """Choose among approved matches. Daily picks use a shared UTC date."""
+        day = datetime.now(UTC).date().isoformat() if daily else None
+        async with self._uow_factory() as uow:
+            return await uow.build_queries.pick(query, day)
+
+    async def similar(self, build_id: int) -> Sequence[PublicBuildSummary]:
+        async with self._uow_factory() as uow:
+            source = await uow.builds.get(build_id, approved_only=True)
+            if source is None:
+                raise BuildNotFoundError(build_id)
+            return await uow.build_queries.similar(source)
 
     async def compare(self, build_id: int, other_id: int) -> tuple[PublicBuildSummary, PublicBuildSummary]:
         """Return the two approved builds in link order."""
