@@ -210,5 +210,4 @@ async def test_conversion_paths_keep_access_checks_and_separate_version_inputs(
             convert.assert_not_awaited()
             return
         convert.assert_awaited_once()
-        assert convert.call_args.args[1].target_data_version == (3953 if numeric else None)
-        assert convert.call_args.kwargs["version_label"] == (None if numeric else "Java 1.21")
+        assert convert.call_args.args[1].target_version == (3953 if numeric else "Java 1.21")

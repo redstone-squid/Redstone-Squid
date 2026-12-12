@@ -22,10 +22,10 @@ class IngestRequest:
 
 @dataclass(frozen=True, slots=True)
 class ConvertRequest:
-    """A format and/or data-version conversion of a stored schematic."""
+    """Convert to a format and optionally a numeric data version or a Java release label."""
 
     target_format: SchematicFormat
-    target_data_version: int | None = None
+    target_version: int | str | None = None
 
 
 MIN_RENDER_EXTENT = 64

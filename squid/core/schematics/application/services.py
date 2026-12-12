@@ -535,13 +535,10 @@ class SchematicService:
                 end_user_action="Re-export the schematic and try again.",
             )
 
-    async def convert(
-        self, build_id: int, request: ConvertRequest, *, version_label: str | None = None
-    ) -> tuple[bytes, tuple[VersionLossEntry, ...]]:
+    async def convert(self, build_id: int, request: ConvertRequest) -> tuple[bytes, tuple[VersionLossEntry, ...]]:
         """Re-encode the featured schematic and optionally target a Minecraft data version.
 
-        A supplied data_version takes precedence over version_label. Return the converted bytes and
-        the engine's report of fidelity losses.
+        Return the converted bytes and the engine's report of fidelity losses.
         """
         self._require_available()
         stored = await self._store.get_featured(build_id)
@@ -557,8 +554,9 @@ class SchematicService:
             msg = "The stored schematic file is missing."
             raise SchematicNotFoundError(msg, context={"sha256": stored.file_sha256})
 
-        data_version = request.target_data_version
-        if data_version is None and version_label is not None:
+        data_version = request.target_version
+        if isinstance(data_version, str):
+            version_label = data_version
             data_version = await self._versions.data_version_for(version_label)
             if data_version is None:
                 msg = "That Minecraft version has no known data version."

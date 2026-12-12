@@ -516,7 +516,7 @@ async def test_convert_resolves_a_version_label_to_a_data_version() -> None:
     store.files[store.records[0][1]] = litematic_bytes()
 
     await schematics(actor=WorkerActor(worker_name="test-worker")).convert(
-        3, ConvertRequest(target_format=SchematicFormat.LITEMATIC), version_label="Java 1.16.5"
+        3, ConvertRequest(target_format=SchematicFormat.LITEMATIC, target_version="Java 1.16.5")
     )
 
     assert analyzer.convert_calls == [(SchematicFormat.LITEMATIC, 2586)]
@@ -530,7 +530,7 @@ async def test_convert_refuses_a_version_it_has_no_data_version_for() -> None:
 
     with pytest.raises(InvalidSchematicError):
         await schematics(actor=WorkerActor(worker_name="test-worker")).convert(
-            3, ConvertRequest(target_format=SchematicFormat.LITEMATIC), version_label="Java 1.7.10"
+            3, ConvertRequest(target_format=SchematicFormat.LITEMATIC, target_version="Java 1.7.10")
         )
 
 

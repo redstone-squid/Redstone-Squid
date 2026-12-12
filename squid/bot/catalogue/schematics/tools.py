@@ -330,26 +330,22 @@ class SchematicTools(sl.Component[ComponentsV2Target, SchematicRequest]):
         form = _ConvertForm.from_submission(event)
         await self._convert_output(
             event,
-            ConvertRequest(target_format=form.format),
-            version_label=self._conversion_version.value if self._conversion_version else None,
+            ConvertRequest(
+                target_format=form.format,
+                target_version=self._conversion_version.value if self._conversion_version else None,
+            ),
         )
 
     async def _convert_maintenance(self, event: sl.SubmitEvent) -> None:
         form = _ConversionMaintenanceForm.from_submission(event)
-        await self._convert_output(
-            event, ConvertRequest(target_format=form.format, target_data_version=form.data_version)
-        )
+        await self._convert_output(event, ConvertRequest(target_format=form.format, target_version=form.data_version))
 
-    async def _convert_output(
-        self, event: sl.SubmitEvent, request: ConvertRequest, *, version_label: str | None = None
-    ) -> None:
+    async def _convert_output(self, event: sl.SubmitEvent, request: ConvertRequest) -> None:
         source = cast(SchematicRequest, event.context)
         source.client.command_limits.check(source.user.id, cost=4)
         if await self._primary(event, BUILD_SCHEMATIC_DOWNLOAD_PRIVATE) is None:
             return
-        data, losses = await self._client.current_application().schematics.convert(
-            self._build_id, request, version_label=version_label
-        )
+        data, losses = await self._client.current_application().schematics.convert(self._build_id, request)
         file_format = request.target_format
         self._asset = self._schematic_asset(data, WRITABLE_EXTENSIONS[file_format])
         loss_summary = summarise_losses(losses)
