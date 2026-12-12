@@ -64,6 +64,28 @@ def test_api_never_errors_on_accept_language(client: httpx.Client) -> None:
         assert problem["detail"]
 
 
+@pytest.mark.parametrize(
+    ("method", "previous", "current"),
+    [
+        ("get", "/health", "/readyz"),
+        ("post", "/verify", "/v1/verify"),
+        ("post", "/v1/records/{record_id}/recompute", "/v1/records/{record_id}/recomputations"),
+        ("post", "/v1/records/recomputes", "/v1/records/recomputations"),
+        ("get", "/v1/records/recompute-queue", "/v1/records/recomputations"),
+    ],
+)
+def test_compatibility_aliases(document: dict[str, Any], method: str, previous: str, current: str) -> None:
+    alias = document["paths"][previous][method]
+    canonical = document["paths"][current][method]
+    assert canonical.get("deprecated") is not True
+    assert alias == {
+        **canonical,
+        "deprecated": True,
+        "operationId": canonical["operationId"] + "_compatibility",
+        "x-squid-cli": {"classification": "compatibility-alias", "canonical_operation_id": canonical["operationId"]},
+    }
+
+
 def test_catalogue_extensions_are_registered_in_openapi(document: dict[str, Any]) -> None:
     schemas = document["components"]["schemas"]
 
@@ -294,6 +316,32 @@ def test_versioned_routes_declare_rate_limits_and_input_validation(document: dic
         if operation.get("parameters") or operation.get("requestBody"):
             assert "422" in operation["responses"]
     assert "429" not in document["paths"]["/livez"]["get"]["responses"]
+
+
+def test_readiness_and_build_responses_declare_the_wire_shapes(document: dict[str, Any]) -> None:
+    paths = document["paths"]
+    for path in ("/readyz", "/health"):
+        failure = paths[path]["get"]["responses"]["503"]
+        assert failure["content"]["application/json"]["schema"] == {"$ref": "#/components/schemas/ReadinessStatus"}
+        assert "RateLimit" not in failure["headers"]
+    assert paths["/health"]["get"]["deprecated"]
+    assert paths["/verify"]["post"]["deprecated"]
+
+    edits = paths["/v1/builds/{build_id}"]["patch"]["responses"]
+    for status, model in (("200", "BuildDetail"), ("202", "BuildEditReview")):
+        assert edits[status]["content"]["application/json"]["schema"] == {"$ref": f"#/components/schemas/{model}"}
+        assert "ETag" in edits[status]["headers"]
+    assert {"Build-Edit-Vote", "Location"} <= edits["202"]["headers"].keys()
+    assert edits["202"]["links"]["GetReviewVote"]["operationId"] == "vote_session_get"
+
+
+def test_rate_limited_operations_declare_quota_and_retry_headers(document: dict[str, Any]) -> None:
+    for _path, _method, operation in _document_operations(document):
+        responses = operation["responses"]
+        if "429" in responses:
+            for status, response in responses.items():
+                assert {"RateLimit", "RateLimit-Policy"} <= response["headers"].keys()
+                assert ("Retry-After" in response["headers"]) == (status == "429")
 
 
 def test_domain_value_schemas_preserve_string_constraints_and_recursive_json(document: dict[str, Any]) -> None:

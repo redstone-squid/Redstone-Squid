@@ -412,3 +412,19 @@ class BuildDetail(PublicBuildSummary):
                 )
             ),
         )
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class BuildEditReview(BuildDetail):
+    """Current build detail with the vote that will decide the proposed edit."""
+
+    review_vote_id: int
+    review_url: str
+
+    @classmethod
+    def from_detail(cls, detail: BuildDetail, vote_id: int, review_url: str) -> Self:
+        return cls(
+            **{field.name: getattr(detail, field.name) for field in fields(detail)},
+            review_vote_id=vote_id,
+            review_url=review_url,
+        )

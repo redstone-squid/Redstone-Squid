@@ -12,7 +12,7 @@ from pydantic import ValidationError
 from squid.api.revisions import InvalidRevisionError
 from squid.api.security import Caller
 from squid.api.v1.builds import change_build_category, edit_build, get_build_form
-from squid.api.v1.schemas.builds import BuildChanges
+from squid.api.v1.schemas.builds import BuildChanges, BuildEditReview
 from squid.core.builds.application import BuildService
 from squid.core.builds.application.category_edits import BUILD_CATEGORY_EDIT, BuildCategoryChange
 from squid.core.builds.application.edit_schema import DoorChanges, ExtenderChanges
@@ -25,7 +25,7 @@ from squid.core.errors import AuthorizationError
 from squid.runtime import ApiApplication
 from tests.support.build_edit_runner import BuildEditRecorder
 from tests.support.litestar import make_request
-from tests.unit.api.fakes import MockPublicRecords, build_app, credential_nodes
+from tests.unit.api.fakes import TEST_CONFIG, MockPublicRecords, build_app, credential_nodes
 
 ACCOUNT = Caller(
     kind="account",
@@ -82,9 +82,9 @@ async def test_build_form_revision_guards_the_next_edit() -> None:
     assert tag == f'"build-42-r{form.content.revision}"'
 
     changes = BuildChanges(description="changed")
-    await edit_build.fn(42, changes, builds.application(), ACCOUNT, uuid4(), tag)
+    await edit_build.fn(make_request({}), 42, changes, builds.application(), ACCOUNT, uuid4(), tag)
     with pytest.raises(RevisionConflictError):
-        await edit_build.fn(42, changes, builds.application(), ACCOUNT, uuid4(), tag)
+        await edit_build.fn(make_request({}), 42, changes, builds.application(), ACCOUNT, uuid4(), tag)
 
 
 @pytest.mark.asyncio
@@ -93,6 +93,7 @@ async def test_edit_hands_the_authorization_decision_to_the_service() -> None:
     builds = BuildRecorder()
 
     response = await edit_build.fn(
+        make_request({}),
         42,
         BuildChanges(description="changed"),
         builds.application(),
@@ -109,12 +110,40 @@ async def test_edit_hands_the_authorization_decision_to_the_service() -> None:
     assert command.expected[0].value == 1
 
 
+async def test_queued_build_edit_links_to_the_vote_and_keeps_the_current_revision() -> None:
+    origin = "https://client.example"
+    config = TEST_CONFIG.model_copy(update={"api": TEST_CONFIG.api.model_copy(update={"cors_origins": [origin]})})
+    app, _ = build_app(config=config)
+    builds = BuildRecorder()
+    edits = AsyncMock()
+    edits.execute.return_value.outcome.review_vote_id = 17
+    application = cast(ApiApplication, SimpleNamespace(builds=builds, edits=edits, public_records=MockPublicRecords()))
+    request = make_request({"litestar_app": app, "root_path": "/mounted"})
+
+    result = await edit_build.fn(request, 42, BuildChanges(description="proposed"), application, ACCOUNT, uuid4())
+
+    assert result.status_code == 202
+    assert isinstance(result.content, BuildEditReview)
+    assert result.content.id == 42
+    assert result.content.review_vote_id == 17
+    assert result.content.review_url == result.headers["Location"] == "/mounted/v1/vote-sessions/17"
+    assert result.headers["Build-Edit-Vote"] == "17"
+    assert result.headers["ETag"] == '"build-42-r1"'
+
+    with TestClient(app) as client:
+        response = client.get("/livez", headers={"Origin": origin})
+    exposed = {value.strip().lower() for value in response.headers["Access-Control-Expose-Headers"].split(",")}
+    assert {"etag", "build-edit-vote", "location"} <= exposed
+
+
 @pytest.mark.asyncio
 async def test_edit_surfaces_the_service_authorization_refusal() -> None:
     builds = BuildRecorder(edit_error=AuthorizationError())
 
     with pytest.raises(AuthorizationError):
-        await edit_build.fn(42, BuildChanges(), builds.application(), ACCOUNT, uuid4(), '"build-42-r1"')
+        await edit_build.fn(
+            make_request({}), 42, BuildChanges(), builds.application(), ACCOUNT, uuid4(), '"build-42-r1"'
+        )
 
 
 @pytest.mark.parametrize("tag", ['"build-42-r0"', '"build-42-r01"', '"build-42-r12345678901234567890"'])
@@ -128,7 +157,9 @@ async def test_edit_rejects_invalid_revision_tags(tag: str) -> None:
 @pytest.mark.asyncio
 async def test_edit_without_if_match_uses_latest_state() -> None:
     builds = BuildRecorder()
-    await edit_build.fn(42, BuildChanges(description="changed"), builds.application(), ACCOUNT, uuid4())
+    await edit_build.fn(
+        make_request({}), 42, BuildChanges(description="changed"), builds.application(), ACCOUNT, uuid4()
+    )
     assert builds.runner.commands[0].expected[0].value is None
 
 

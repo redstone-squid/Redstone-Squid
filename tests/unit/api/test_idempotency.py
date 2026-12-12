@@ -316,14 +316,22 @@ async def test_pending_key_blocks_concurrent_duplicate_but_is_scoped_per_caller(
 @pytest.mark.asyncio
 async def test_completion_buffers_multiple_and_empty_body_frames_before_sending() -> None:
     async def app(_scope: Scope, _receive: Receive, send: Send) -> None:
-        await send({"type": "http.response.start", "status": 204, "headers": [(b"etag", b'"one"')]})
+        await send(
+            {
+                "type": "http.response.start",
+                "status": 202,
+                "headers": [(b"etag", b'"one"'), (b"build-edit-vote", b"17"), (b"location", b"/v1/vote-sessions/17")],
+            }
+        )
         await send({"type": "http.response.body", "body": b"", "more_body": True})
         await send({"type": "http.response.body", "body": b"", "more_body": False})
 
     recorder = CompletionRecorder()
     sent = await run_completion_middleware(app, recorder)
 
-    assert recorder.responses == [StoredResponse(204, (("etag", '"one"'),), b"")]
+    assert recorder.responses == [
+        StoredResponse(202, (("etag", '"one"'), ("build-edit-vote", "17"), ("location", "/v1/vote-sessions/17")), b"")
+    ]
     assert [message["type"] for message in sent] == [
         "http.response.start",
         "http.response.body",

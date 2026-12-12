@@ -182,4 +182,4 @@ published build.
 
 A review retains the whole proposed patch and its base revision. A passing vote applies the
 patch only if the author still qualifies and the reviewed revision and diff still match. The
-API returns HTTP 202 and the vote ID in `Build-Edit-Vote` when it queues an edit review.
+API returns HTTP 202 with the current build, `review_vote_id`, and `review_url` when it queues a vote.

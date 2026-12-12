@@ -30,10 +30,18 @@ from squid.core.idempotency import IdempotencyService, PendingRequest, StoredRes
 from squid.runtime import ApiApplication, ApplicationRuntime
 
 _UNSAFE_METHODS = frozenset(UnsafeHttpMethod)
-_REPLAYED_HEADERS = frozenset({"cache-control", "content-language", "content-type", "etag", "location", "pragma"})
+_REPLAYED_HEADERS = frozenset(
+    {"build-edit-vote", "cache-control", "content-language", "content-type", "etag", "location", "pragma"}
+)
 _STATE_KEY = "squid_idempotency"
 MAX_IDEMPOTENT_RESPONSE_BYTES = 1024 * 1024
 """Largest mutation response retained in memory and encrypted for replay."""
+
+IDEMPOTENCY_KEY_DESCRIPTION = (
+    "Reuse a key for 24 hours within the same caller namespace to replay a mutation. "
+    "Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. "
+    "Changing JSON whitespace or query parameter order counts as a different request and returns 409."
+)
 
 IdempotencyKey = Annotated[
     str | None,
@@ -42,7 +50,7 @@ IdempotencyKey = Annotated[
         min_length=1,
         max_length=255,
         pattern=r"^[\x21-\x7e]+$",
-        description="Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.",
+        description=IDEMPOTENCY_KEY_DESCRIPTION,
     ),
 ]
 

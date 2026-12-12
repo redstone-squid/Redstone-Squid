@@ -21,6 +21,7 @@ from whenever import Instant
 
 from squid.api.contract import iter_contract_routes, validate_contract
 from squid.api.errors import ProblemDetail, ValidationProblemDetail, responses
+from squid.api.idempotency import IDEMPOTENCY_KEY_DESCRIPTION
 from squid.api.pagination import ListResponse
 from squid.api.v1.schemas.settings import RuntimeSettingsDetail, RuntimeSettingsPatch
 from squid.api.v1.schemas.submissions import StoredDraftResponse
@@ -102,7 +103,7 @@ def _contract_document(app: Litestar, schema: dict[str, Any]) -> dict[str, Any]:
                         "maxLength": 255,
                         "pattern": r"^[\x21-\x7e]+$",
                     },
-                    "description": "Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.",
+                    "description": IDEMPOTENCY_KEY_DESCRIPTION,
                 }
             )
     _postprocess(document)
@@ -112,7 +113,12 @@ def _contract_document(app: Litestar, schema: dict[str, Any]) -> dict[str, Any]:
 def _postprocess(document: dict[str, Any]) -> None:
     components = document.setdefault("components", {})
     components["securitySchemes"] = {
-        "ApiCredential": {"type": "apiKey", "in": "header", "name": "Authorization"},
+        "ApiCredential": {
+            "type": "apiKey",
+            "in": "header",
+            "name": "Authorization",
+            "description": "Send the issued service key as Authorization: Bearer sq_<key_id>_<secret>.",
+        },
         "WebSession": {"type": "apiKey", "in": "cookie", "name": "__Host-squid_session"},
         "CsrfToken": {"type": "apiKey", "in": "header", "name": "CSRF-Token"},
         "DeviceSession": {"type": "http", "scheme": "bearer", "bearerFormat": "Squid CLI session"},
@@ -124,7 +130,26 @@ def _postprocess(document: dict[str, Any]) -> None:
         "RequestId": {
             "description": "Correlation id for this request; an echo of a valid inbound Request-Id when supplied.",
             "schema": {"type": "string", "pattern": "^[A-Za-z0-9._-]{8,128}$"},
-        }
+        },
+        "EditETag": {
+            "description": "Current build revision. Send unchanged in If-Match for a conditional edit.",
+            "schema": {"type": "string"},
+            "required": True,
+        },
+        "RateLimit": {
+            "description": "Active quotas, remaining requests (r), and seconds to reset (t).",
+            "schema": {"type": "string"},
+            "example": '"ip";r=9;t=60',
+        },
+        "RateLimitPolicy": {
+            "description": "Quota sizes (q) and window lengths in seconds (w).",
+            "schema": {"type": "string"},
+            "example": '"ip";q=10;w=60',
+        },
+        "RetryAfter": {
+            "description": "Seconds to wait before retrying a throttled request.",
+            "schema": {"type": "integer", "minimum": 0},
+        },
     }
     _install_validation_errors(document)
     schemas = components.setdefault("schemas", {})
@@ -154,19 +179,24 @@ def _postprocess(document: dict[str, Any]) -> None:
         rendered = schemas[model.__name__]["properties"]
         for name, prop in model.model_json_schema()["properties"].items():
             rendered[name].update({key: value for key, value in prop.items() if key.startswith("x-")})
-    _install_request_id_headers(document)
+    _install_response_headers(document)
 
 
-def _install_request_id_headers(document: dict[str, Any]) -> None:
-    """Declare the Request-Id correlation header the middleware emits on every response."""
+def _install_response_headers(document: dict[str, Any]) -> None:
+    """Declare correlation and quota headers on the operations that use them."""
     for path_item in document["paths"].values():
         for method, operation in path_item.items():
             if method not in _HTTP_METHODS:
                 continue
-            for response in operation["responses"].values():
+            for status, response in operation["responses"].items():
                 # Litestar resolves declared headers as a frozenset.
                 headers = dict(sorted(response.get("headers", {}).items()))
                 headers["Request-Id"] = {"$ref": "#/components/headers/RequestId"}
+                if "429" in operation["responses"]:
+                    headers["RateLimit"] = {"$ref": "#/components/headers/RateLimit"}
+                    headers["RateLimit-Policy"] = {"$ref": "#/components/headers/RateLimitPolicy"}
+                if status == "429":
+                    headers["Retry-After"] = {"$ref": "#/components/headers/RetryAfter"}
                 response["headers"] = headers
 
 

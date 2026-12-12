@@ -98,6 +98,7 @@ async def list_review_votes(
     "/{vote_session_id:int}",
     responses=responses(404, 422, 503),
     operation_id="vote_session_get",
+    name="get_vote_session",
     security=[ANONYMOUS, SERVICE, WEB, DEVICE],
     opt=contract(cli=transport_only()),
 )

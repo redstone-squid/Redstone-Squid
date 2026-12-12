@@ -10,7 +10,7 @@ from litestar.datastructures import ResponseHeader
 from litestar.di import NamedDependency, Provide
 from litestar.exceptions import ValidationException
 from litestar.openapi.datastructures import ResponseSpec
-from litestar.params import FromPath, FromQuery, HeaderParameter, JSONBody, QueryParameter
+from litestar.params import FromPath, FromQuery, JSONBody, QueryParameter
 from litestar.response import File, Stream
 from msgspec import Meta
 from pydantic import SkipValidation
@@ -28,6 +28,7 @@ from squid.api.errors import responses
 from squid.api.exports import FormatParam, export_contract, export_response
 from squid.api.i18n import locale_for_request
 from squid.api.idempotency import edit_operation_id, reserve_edit_before_request, reserve_idempotent_before_request
+from squid.api.links import relative_url_for
 from squid.api.media_files import media_file
 from squid.api.pagination import (
     CursorParam,
@@ -37,13 +38,14 @@ from squid.api.pagination import (
     PageSizeParam,
     resolve_selector,
 )
-from squid.api.revisions import EDIT_ETAG, InvalidRevisionError, expected_revision, revision_etag
+from squid.api.revisions import EDIT_ETAG, IfMatch, InvalidRevisionError, RequiredIfMatch, expected_revision, revision_etag
 from squid.api.security import Caller, requires
 from squid.api.v1.browser_views import BrowserViews
 from squid.api.v1.catalogue_parameters import BlockBound, TickBound, VolumeBound
 from squid.api.v1.schemas.builds import (
     BuildChanges,
     BuildDetail,
+    BuildEditReview,
     BuildStatusFilter,
     CompatibilityReportRequest,
     CompatibilityReportResult,
@@ -102,7 +104,9 @@ UserWriter = CurrentCaller
     responses={
         **responses(400, 401, 403, 404, 409, 412, 422, 503),
         202: ResponseSpec(
-            BuildDetail, description="The edit was submitted for review. Build-Edit-Vote contains the vote ID."
+            BuildEditReview,
+            description="The proposed edit awaits a vote. The build is its current state.",
+            generate_examples=False,
         ),
     },
     before_request=reserve_edit_before_request,
@@ -110,16 +114,38 @@ UserWriter = CurrentCaller
     dependencies={"operation_id": Provide(edit_operation_id, sync_to_thread=False)},
     operation_id="builds_update",
     security=[WEB_WRITE],
-    opt=contract(cli=browser_only()),
+    opt={
+        **contract(cli=browser_only()),
+        "responses": {
+            "200": {"headers": {"ETag": {"$ref": "#/components/headers/EditETag"}}},
+            "202": {
+                "headers": {
+                    "ETag": {"$ref": "#/components/headers/EditETag"},
+                    "Build-Edit-Vote": {"description": "Review vote ID.", "schema": {"type": "integer"}},
+                    "Location": {
+                        "description": "Review vote URL.",
+                        "schema": {"type": "string", "format": "uri-reference"},
+                    },
+                },
+                "links": {
+                    "GetReviewVote": {
+                        "operationId": "vote_session_get",
+                        "parameters": {"vote_session_id": "$response.body#/review_vote_id"},
+                    }
+                },
+            },
+        },
+    },
     status_code=200,
 )
 async def edit_build(
+    request: Request,
     build_id: FromPath[int],
     data: JSONBody[BuildChanges],
     application: Application,
     caller: UserWriter,
     operation_id: NamedDependency[UUID],
-    if_match: Annotated[str | None, HeaderParameter(name="If-Match")] = None,
+    if_match: IfMatch = None,
 ) -> Response[BuildDetail]:
     """Apply a permitted build edit or submit it for review."""
     caller.require_account_id()
@@ -139,15 +165,17 @@ async def edit_build(
         raise BuildNotFoundError(build_id)
     detail = BuildDetail.from_domain(build, await application.public_records.build_titles(build_id))
     headers = {"ETag": build_etag(build)}
-    if result.outcome.review_vote_id is not None:
-        headers["Build-Edit-Vote"] = str(result.outcome.review_vote_id)
-        return Response(detail, status_code=202, headers=headers)
+    if (vote_id := result.outcome.review_vote_id) is not None:
+        review_url = relative_url_for(request, "get_vote_session", vote_session_id=vote_id)
+        headers.update({"Location": review_url, "Build-Edit-Vote": str(vote_id)})
+        return Response(BuildEditReview.from_detail(detail, vote_id, review_url), status_code=202, headers=headers)
     return Response(detail, headers=headers)
 
 
 @put(
     "/{build_id:int}/category",
-    responses=responses(400, 401, 403, 404, 409, 412, 422, 503),
+    responses=responses(400, 401, 403, 404, 409, 412, 422, 428, 503),
+    response_headers=[EDIT_ETAG],
     before_request=reserve_edit_before_request,
     guards=[requires(BUILD_SUBMISSION_RECLASSIFY)],
     dependencies={"operation_id": Provide(edit_operation_id, sync_to_thread=False)},
@@ -162,7 +190,7 @@ async def change_build_category(
     application: Application,
     caller: UserWriter,
     operation_id: NamedDependency[UUID],
-    if_match: Annotated[str | None, HeaderParameter(name="If-Match")] = None,
+    if_match: RequiredIfMatch = None,
 ) -> Response[BuildDetail]:
     """Move a build to another category, keeping its ID and shared facts. Requires If-Match.
 

@@ -3,6 +3,7 @@
 import atexit
 from collections.abc import Callable
 from contextlib import asynccontextmanager
+from typing import Literal, TypedDict
 from uuid import UUID
 
 from litestar import Litestar, Request, Response, get, post
@@ -10,6 +11,7 @@ from litestar.config.cors import CORSConfig
 from litestar.di import Provide
 from litestar.middleware import DefineMiddleware
 from litestar.openapi import OpenAPIConfig
+from litestar.openapi.datastructures import ResponseSpec
 from litestar.openapi.spec import Tag
 from litestar.params import JSONBody
 from pydantic import BaseModel
@@ -17,13 +19,14 @@ from whenever import Instant
 lazy import uvicorn
 
 from squid.api.authentication import CallerAuthenticationMiddleware
+from squid.api.capabilities import API_VERSION
 from squid.api.contract import (
     ANONYMOUS,
     DEVICE,
     SERVICE,
     WEB_WRITE,
-    compatibility_alias,
     contract,
+    deprecated_route,
     internal,
     transport_only,
 )
@@ -80,29 +83,28 @@ async def live() -> dict[str, str]:
     return {"status": "ok"}
 
 
+class ReadinessStatus(TypedDict):
+    status: Literal["ready", "not_ready"]
+
+
 @get(
     "/readyz",
+    responses={
+        503: ResponseSpec(
+            ReadinessStatus, description="Required database state is unavailable.", generate_examples=False
+        )
+    },
     operation_id="health_ready",
     security=[ANONYMOUS],
     opt=contract(cli=internal("Deployment readiness probe.")),
 )
-async def ready(request: Request) -> Response[dict[str, str]]:
+async def ready(request: Request) -> Response[ReadinessStatus]:
     """Report whether required database state matches this release."""
     try:
         await request.app.state.runtime.ready()
     except Exception:
         return Response({"status": "not_ready"}, status_code=503)
     return Response({"status": "ready"})
-
-
-@get(
-    "/health",
-    operation_id="health_ready_compatibility",
-    security=[ANONYMOUS],
-    opt=contract(cli=compatibility_alias("health_ready")),
-)
-async def ready_compatibility(request: Request) -> Response[dict[str, str]]:
-    return await ready.fn(request)
 
 
 class User(BaseModel):
@@ -127,30 +129,6 @@ class User(BaseModel):
 )
 async def get_verification_code(data: JSONBody[User], accounts: Accounts, caller: CurrentCaller) -> int:
     """Generate a verification code for a user."""
-    return await accounts.generate_verification_code(data.uuid)
-
-
-@post(
-    "/verify",
-    status_code=201,
-    responses=responses(401, 403, 404, 409, 422, 429, 503),
-    dependencies={
-        "accounts": Provide(get_accounts, sync_to_thread=False),
-    },
-    guards=[requires(ACCOUNT_VERIFY_RELAY)],
-    before_request=reserve_idempotent_before_request,
-    operation_id="verification_create_compatibility",
-    security=[SERVICE, WEB_WRITE, DEVICE],
-    opt=contract(
-        cli=compatibility_alias("verification_create"),
-        scopes=("account.verify.relay",),
-    ),
-)
-async def get_verification_code_compatibility(
-    caller: CurrentCaller,
-    data: JSONBody[User],
-    accounts: Accounts,
-) -> int:
     return await accounts.generate_verification_code(data.uuid)
 
 
@@ -214,12 +192,23 @@ def create_api_app(
                 "Content-Type",
                 "Idempotency-Key",
                 "If-Match",
+                "If-None-Match",
+                "Request-Id",
+                "traceparent",
                 "CSRF-Token",
                 "Squid-Impersonation-Session",
                 "Squid-Installation-ID",
                 "Squid-Installation-Secret",
             ],
-            expose_headers=["ETag", "RateLimit", "RateLimit-Policy", "Request-Id", "Retry-After"],
+            expose_headers=[
+                "Build-Edit-Vote",
+                "ETag",
+                "Location",
+                "RateLimit",
+                "RateLimit-Policy",
+                "Request-Id",
+                "Retry-After",
+            ],
         )
         if cors_origins
         else None
@@ -228,9 +217,9 @@ def create_api_app(
         route_handlers=[
             live,
             ready,
-            ready_compatibility,
+            deprecated_route("/health", ready),
             get_verification_code,
-            get_verification_code_compatibility,
+            deprecated_route("/verify", get_verification_code),
             v1_router,
         ],
         dependencies=service_dependencies(),
@@ -244,7 +233,7 @@ def create_api_app(
         request_max_body_size=None,
         openapi_config=OpenAPIConfig(
             title="Redstone Squid API",
-            version="1.0.0",
+            version=API_VERSION,
             description="Versioned public API for the Redstone Squid build catalog.",
             tags=[Tag(name=tag["name"], description=tag["description"]) for tag in TAGS_METADATA],
             use_handler_docstrings=True,
