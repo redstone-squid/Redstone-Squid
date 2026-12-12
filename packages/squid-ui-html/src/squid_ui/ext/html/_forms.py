@@ -24,6 +24,22 @@ def _scalar(value: object) -> str:
     return "" if value is None else str(value)
 
 
+def _native_temporal_value(kind: str, value: str) -> str | None:
+    """Return a lossless native control value, or None to keep the prefill as text."""
+    if not value:
+        return ""
+    try:
+        if kind == "date":
+            return date.fromisoformat(value).isoformat()
+        local = time.fromisoformat(value) if kind == "time" else datetime.fromisoformat(value)
+    except ValueError:
+        return None
+    # Native local inputs discard offsets and cannot preserve sub-millisecond precision.
+    if local.tzinfo is not None or local.microsecond % 1000:
+        return None
+    return local.isoformat(timespec="milliseconds" if local.microsecond else "seconds")
+
+
 @dataclass(frozen=True, slots=True)
 class HtmlFormRenderer:
     localization: Localization
@@ -159,6 +175,15 @@ class HtmlFormRenderer:
             elif isinstance(field, form_types.BoolField):
                 input_type = "checkbox"
                 extra = _attributes((scene.HtmlAttributeName.CHECKED, True if prefill else None))
+            if input_type in {"date", "time", "datetime-local"}:
+                native = _native_temporal_value(input_type, _scalar(prefill))
+                if native is None:
+                    input_type = "text"
+                    extra = tuple(attr for attr in extra if attr.name is scene.HtmlAttributeName.TIMEZONE)
+                else:
+                    prefill = native
+                    if input_type != "date":
+                        extra += _attributes((scene.HtmlAttributeName.STEP, "any"))
             placeholder = getattr(field, "placeholder", None)
             control = self.element(
                 scene.HtmlTag.INPUT,

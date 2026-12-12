@@ -1,6 +1,7 @@
 """Safe native HTML drawing from the semantic scene protocol."""
 
 from dataclasses import replace
+from datetime import UTC, datetime, time
 from typing import Any, cast
 
 import pytest
@@ -14,7 +15,7 @@ from squid_ui.ext.discord import scene as discord_scene
 from squid_ui.ext.html import DEFAULT_CSS, Renderer
 from squid_ui.ext.html import scene as html_scene
 from squid_ui.interactions import ActionEvent, SubmitEvent
-from squid_ui.interactions.forms import BoolField, FormSpec, TextField
+from squid_ui.interactions.forms import BoolField, DateTimeField, FormSpec, TextField, TimeField
 
 
 async def _ignore(_event: object) -> None: ...
@@ -75,6 +76,26 @@ def test_required_checkbox_allows_an_unchecked_answer() -> None:
     rendered = Renderer().draw(result.scene, plan=result)
 
     assert 'name="public" type="checkbox" data-squid-form="edit"' in rendered
+
+
+def test_temporal_controls_keep_offsets_and_subminute_precision() -> None:
+    form = FormSpec(
+        "Schedule",
+        (
+            DateTimeField("Start", "start", default=datetime(2026, 8, 29, 12, 30, tzinfo=UTC)),
+            TimeField("End", "end", default=time(13, 30, 45)),
+            TimeField("Exact", "exact", default=time(13, 30, 45, 123456)),
+        ),
+    )
+    trigger = sl.form_trigger("Save", form, key="schedule", on_submit=_submitted)
+    result = sl.planning.plan(trigger, target=squid_ui.ext.html.target())
+
+    rendered = Renderer().draw(result.scene, plan=result)
+
+    assert 'name="start" required type="text" value="2026-08-29T12:30:00+00:00"' in rendered
+    assert 'name="end" required type="time" value="13:30:45"' in rendered
+    assert 'step="any"' in rendered
+    assert 'name="exact" required type="text" value="13:30:45.123456"' in rendered
 
 
 def test_renderer_parses_only_safe_allowlisted_markdown() -> None:
