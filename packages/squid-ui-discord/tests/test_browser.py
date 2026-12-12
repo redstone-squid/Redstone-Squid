@@ -30,16 +30,11 @@ async def test_detail_steps_cross_windows_and_return_to_the_containing_overview(
 
 
 async def test_back_reveals_the_focused_item_without_overriding_later_layout_page_turns() -> None:
-    browser = sp.Browser(
-        list_source(tuple(str(index) for index in range(8))),
-        identity=str,
-        label=str,
-        summary=lambda item: f"Entry {item}: " + "content " * 150,
-        detail=lambda item: f"Detail {item}",
-        pagination=sl.pages.auto(size=8),
-    )
+    browser = _long_entries()
     async with stage(browser) as ui:
-        await ui.select("browser.open", ["7"])
+        await ui.select("browser.open", ["0"])
+        for _ in range(7):
+            await ui.press("browser.item-next")
         assert "Detail 7" in ui.texts()
         await ui.press("browser.back")
         assert any("Entry 7:" in text for text in ui.texts())
@@ -84,16 +79,11 @@ async def test_back_during_a_boundary_fetch_does_not_reopen_the_fetched_detail()
 
 
 async def test_failed_back_delivery_keeps_the_reveal_pending_for_retry(monkeypatch: pytest.MonkeyPatch) -> None:
-    browser = sp.Browser(
-        list_source(tuple(str(index) for index in range(8))),
-        identity=str,
-        label=str,
-        summary=lambda item: f"Entry {item}: " + "content " * 150,
-        detail=lambda item: f"Detail {item}",
-        pagination=sl.pages.auto(size=8),
-    )
+    browser = _long_entries()
     async with stage(browser) as ui:
-        await ui.select("browser.open", ["7"])
+        await ui.select("browser.open", ["0"])
+        for _ in range(7):
+            await ui.press("browser.item-next")
         previous = dict(ui.root.presentation.cursors)
         with monkeypatch.context() as patch:
 
