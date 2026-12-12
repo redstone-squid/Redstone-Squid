@@ -77,19 +77,15 @@ class _Marks:
     """How far a render's collections reached before one component expanded."""
 
     def __init__(self, render: _TreeRender[Any, Any]) -> None:
-        self.components = set(render.components)
-        self.deferred_paths = set(render.deferred_paths)
+        self.components = len(render.components)
         self.deferred = len(render.deferred)
         self.assets = len(render.assets)
         self.bindings = len(render.observed_bindings)
         self.observations = len(render.observed_addresses)
 
-    def rollback(self, render: _TreeRender[Any, Any], *, keep: str) -> None:
-        """Forget what was collected since, except the component at ``keep``."""
-        for added in render.components.keys() - self.components - {keep}:
-            del render.components[added]
-        for added in render.deferred_paths.keys() - self.deferred_paths:
-            del render.deferred_paths[added]
+    def rollback(self, render: _TreeRender[Any, Any]) -> None:
+        """Keep the boundary itself, the first placement appended since the mark."""
+        del render.components[self.components + 1 :]
         del render.deferred[self.deferred :]
         del render.assets[self.assets :]
         del render.observed_bindings[self.bindings :]
@@ -120,12 +116,12 @@ class _TreeRender[RenderTargetT: RenderTarget, ContextT = object]:
         # How many unsettled Suspense components enclose the current expansion. Below one, a
         # child that still needs on_load is deferred whatever `defer` says.
         self.suspending = 0
-        self.components: dict[str, AnyComponent] = {}
+        # Depth-first expansion keeps each subtree contiguous, even on a cache hit.
+        self.components: list[tuple[str, AnyComponent]] = []
         self.assets: list[Asset] = []
         self.document_key: str | None = None
         self.active: set[int] = set()
-        self.deferred: list[AnyComponent] = []
-        self.deferred_paths: dict[str, AnyComponent] = {}
+        self.deferred: list[tuple[str, AnyComponent]] = []
         self.observed_addresses: list[DependencyAddress] = []
         self.observed_bindings: list[AsyncBinding[object]] = []
 
@@ -156,7 +152,7 @@ class _TreeRender[RenderTargetT: RenderTarget, ContextT = object]:
             self.observed_bindings.append(pending.resource)
             return ComponentTree(
                 (),
-                self.components,
+                dict(self.components),
                 async_bindings=tuple(dict.fromkeys(self.observed_bindings)),
                 observations=tuple(dict.fromkeys(self.observed_addresses)),
                 suspended=True,
@@ -167,14 +163,14 @@ class _TreeRender[RenderTargetT: RenderTarget, ContextT = object]:
         root_subtree = None if self.deferred else incremental.subtree_cache.get("$")
         return ComponentTree(
             nodes,
-            self.components,
+            root_subtree.components if root_subtree is not None else dict(self.components),
             tuple(self.assets),
             self.document_key,
-            tuple(dict.fromkeys(self.deferred)),
+            tuple(dict.fromkeys(child for _, child in self.deferred)),
             tuple(dict.fromkeys(self.observed_bindings)),
             tuple(dict.fromkeys(self.observed_addresses)),
             root_subtree.topology if root_subtree is not None else object(),
-            deferred_paths=self.deferred_paths,
+            deferred_paths=dict(self.deferred),
         )
 
     def _reset(self) -> None:
@@ -183,7 +179,6 @@ class _TreeRender[RenderTargetT: RenderTarget, ContextT = object]:
         self.assets.clear()
         self.active.clear()
         self.deferred.clear()
-        self.deferred_paths.clear()
         self.observed_addresses.clear()
         self.observed_bindings.clear()
         self.document_key = None
@@ -301,7 +296,7 @@ class _TreeRender[RenderTargetT: RenderTarget, ContextT = object]:
             return self._adopt(cached_subtree)
 
         marks = _Marks(self)
-        self.components[path] = component
+        self.components.append((path, component))
         if self.runtime is not None:
             self.runtime.claim(component)
         self.active.add(identity)
@@ -343,8 +338,7 @@ class _TreeRender[RenderTargetT: RenderTarget, ContextT = object]:
                 if (self.defer is not None and self.defer(child_component)) or (
                     self.suspending and needs_load(child_component)
                 ):
-                    self.deferred.append(child_component)
-                    self.deferred_paths[child_path] = child_component
+                    self.deferred.append((child_path, child_component))
                     return []
                 expanded = namespace_keys(self.expand(child_component, child_path, context), item.key)
                 return [ComponentPlacement(expanded, key=item.key, placement=child_path)]
@@ -360,7 +354,7 @@ class _TreeRender[RenderTargetT: RenderTarget, ContextT = object]:
 
         def suspend(suspense: Suspense[RenderTargetT, ContextT]) -> list[LayoutNode[RenderTargetT, ContextT]]:
             """Drop the unfinished child and show the fallback until the child's loads settle."""
-            marks.rollback(self, keep=path)
+            marks.rollback(self)
             embed_keys.clear()
             if isinstance(status := suspense.loaded.status, Failed):
                 raise status.error
@@ -391,11 +385,7 @@ class _TreeRender[RenderTargetT: RenderTarget, ContextT = object]:
                     component,
                     dict(inherited_context),
                     tuple(nodes),
-                    {
-                        component_path: held
-                        for component_path, held in self.components.items()
-                        if component_path not in marks.components
-                    },
+                    dict(self.components[marks.components :]),
                     tuple(self.assets[marks.assets :]),
                     tuple(dict.fromkeys(self.observed_bindings[marks.bindings :])),
                     tuple(dict.fromkeys(self.observed_addresses[marks.observations :])),
@@ -421,7 +411,7 @@ class _TreeRender[RenderTargetT: RenderTarget, ContextT = object]:
             if cached_identity in self.active:
                 message = f"{cached_path}: component embedding cycle"
                 raise LayoutInvariantError(message)
-            self.components[cached_path] = cached_component
+            self.components.append((cached_path, cached_component))
             if self.runtime is not None:
                 self.runtime.claim(cached_component)
         self.assets.extend(cached.assets)
