@@ -69,39 +69,42 @@ def filter_build_listing[S: Select[*tuple[Any, ...]]](
     )
     for names, accounts in credit_groups:
         statement = statement.where(_has_credit(names, accounts, unattributed=filters.unattributed))
-    entrance, door, extender = Entrance.__table__, Door.__table__, Extender.__table__
+    # Name subtype tables explicitly so SQLAlchemy leaves the parent build in the outer query.
     if filters.extender_directions:
         statement = statement.where(
-            select(extender.c.build_id)
-            .where(extender.c.build_id == Build.id, extender.c.orientation.in_(filters.extender_directions))
+            select(Extender.build_id)
+            .select_from(Extender.__table__)
+            .where(Extender.build_id == Build.id, Extender.orientation.in_(filters.extender_directions))
             .correlate(Build)
             .exists()
         )
     if filters.door_orientations:
         statement = statement.where(
-            select(door.c.build_id)
-            .where(door.c.build_id == Build.id, door.c.orientation.in_(filters.door_orientations))
+            select(Door.build_id)
+            .select_from(Door.__table__)
+            .where(Door.build_id == Build.id, Door.orientation.in_(filters.door_orientations))
             .correlate(Build)
             .exists()
         )
     statement = filter_measurements(statement, filters.measurements)
     if conditions := door_opening_conditions(
         filters.door_opening,
-        entrance.c.door_width,
-        entrance.c.door_height,
-        func.coalesce(entrance.c.door_depth, 1),
-        flippable=door.c.orientation.in_(FLIPPABLE_ORIENTATIONS),
+        Entrance.door_width,
+        Entrance.door_height,
+        func.coalesce(Entrance.door_depth, 1),
+        flippable=Door.orientation.in_(FLIPPABLE_ORIENTATIONS),
     ):
         fixed = (
-            select(entrance.c.build_id)
-            .outerjoin(door, door.c.build_id == entrance.c.build_id)
-            .where(entrance.c.build_id == Build.id, *conditions)
+            select(Entrance.build_id)
+            .select_from(Entrance.__table__)
+            .outerjoin(Door.__table__, Door.build_id == Entrance.build_id)
+            .where(Entrance.build_id == Build.id, *conditions)
         )
         if filters.door_opening.exact is None:
             matches = fixed.exists()
         else:
             # As in record categories, a family's stored size is only a sample of the sizes it builds.
-            fixed = fixed.where(door.c.parameterization.is_(None))
+            fixed = fixed.where(Door.parameterization.is_(None))
             matches = or_(fixed.exists(), Build.id.in_(filters.door_families))
         statement = statement.where(Build.category.in_((BuildCategory.DOOR, BuildCategory.ENTRANCE)), matches)
     assigned = (
@@ -150,30 +153,33 @@ def filter_measurements[S: Select[*tuple[Any, ...]]](statement: S, measurements:
     """Apply all bounds to one build, including when it holds a record."""
     if not measurements:
         return statement
-    entrance, extender = Entrance.__table__, Extender.__table__
-    columns = {
+    columns: dict[str, tuple[SQLColumnExpression[int | None], type[Entrance] | type[Extender] | None]] = {
         "width": (Build.width, None),
         "height": (Build.height, None),
         "depth": (Build.depth, None),
         "volume": (Build.catalogue_volume_order(), None),
-        "opening_time": (Build.newest_timing_expression(entrance.c.normal_opening_time), entrance),
-        "closing_time": (Build.newest_timing_expression(entrance.c.normal_closing_time), entrance),
-        "length": (extender.c.extension_length, extender),
-        "extension_time": (extender.c.extension_time, extender),
-        "retraction_time": (extender.c.retraction_time, extender),
+        "opening_time": (Build.newest_timing_expression(Entrance.normal_opening_time), Entrance),
+        "closing_time": (Build.newest_timing_expression(Entrance.normal_closing_time), Entrance),
+        "length": (Extender.extension_length, Extender),
+        "extension_time": (Extender.extension_time, Extender),
+        "retraction_time": (Extender.retraction_time, Extender),
     }
     for name, low, high in measurements:
-        column, table = columns[name]
+        column, subtype = columns[name]
         bounds = []
         if low is not None:
             bounds.append(column >= low)
         if high is not None:
             bounds.append(column <= high)
-        if table is None:
+        if subtype is None:
             statement = statement.where(*bounds)
         else:
             statement = statement.where(
-                select(table.c.build_id).where(table.c.build_id == Build.id, *bounds).correlate(Build).exists()
+                select(subtype.build_id)
+                .select_from(subtype.__table__)
+                .where(subtype.build_id == Build.id, *bounds)
+                .correlate(Build)
+                .exists()
             )
     return statement
 

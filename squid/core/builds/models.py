@@ -24,6 +24,7 @@ from sqlalchemy import (
     Index,
     Integer,
     SmallInteger,
+    SQLColumnExpression,
     Text,
     UniqueConstraint,
     case,
@@ -453,7 +454,7 @@ class Build(Base, kw_only=True):
         )
 
     @classmethod
-    def newest_timing_expression(cls, ticks: ColumnElement[int]) -> ColumnElement[int]:
+    def newest_timing_expression(cls, ticks: SQLColumnExpression[int | None]) -> ColumnElement[int | None]:
         return ticks + case(
             {convention: TimingConvention.NEWEST.offset - convention.offset for convention in TimingConvention},
             value=cls.timing_convention,

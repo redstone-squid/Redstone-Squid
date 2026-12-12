@@ -8,6 +8,7 @@ from typing import Any, cast
 
 from sqlalchemy import (
     ColumnElement,
+    NotNullable,
     Select,
     String,
     case,
@@ -231,14 +232,14 @@ class PostgresBuildQueries:
             Build.id != source.id,
         )
         if isinstance(source, Entrance) and source.door_width and source.door_height:
-            entrance = Entrance.__table__.c
             same_opening = (
-                select(entrance.build_id)
+                select(Entrance.build_id)
+                .select_from(Entrance.__table__)
                 .where(
-                    entrance.build_id == Build.id,
-                    entrance.door_width == source.door_width,
-                    entrance.door_height == source.door_height,
-                    func.coalesce(entrance.door_depth, 1) == (source.door_depth or 1),
+                    Entrance.build_id == Build.id,
+                    Entrance.door_width == source.door_width,
+                    Entrance.door_height == source.door_height,
+                    func.coalesce(Entrance.door_depth, 1) == (source.door_depth or 1),
                 )
                 .exists()
             )
@@ -293,19 +294,16 @@ class PostgresBuildQueries:
         return tuple(by_id[build_id].summary for build_id in build_ids if build_id in by_id)
 
     async def approved_measurements(self, build_id: int) -> dict[tuple[str, str], int | None] | None:
-        builds, entrances, extenders = Build.__table__, Entrance.__table__, Extender.__table__
-        columns = {column.key: column for table in (builds, entrances, extenders) for column in table.c}
+        columns = {column.key: column for model in (Build, Entrance, Extender) for column in model.__table__.c}
         names = dict.fromkeys(name for category in BuildCategory for name in measurement_fields(category))
         row = (
             (
                 await self._active_session().execute(
-                    select(builds.c.category, *(columns[name].label(name) for name in names))
-                    .select_from(
-                        builds.outerjoin(entrances, entrances.c.build_id == builds.c.id).outerjoin(
-                            extenders, extenders.c.build_id == builds.c.id
-                        )
-                    )
-                    .where(builds.c.id == build_id, builds.c.submission_status == BuildStatus.APPROVED)
+                    select(Build.category, *(columns[name].label(name) for name in names))
+                    .select_from(Build)
+                    .outerjoin(Entrance.__table__, Entrance.build_id == Build.id)
+                    .outerjoin(Extender.__table__, Extender.build_id == Build.id)
+                    .where(Build.id == build_id, Build.submission_status == BuildStatus.APPROVED)
                 )
             )
             .mappings()
@@ -327,13 +325,12 @@ class PostgresBuildQueries:
         ).all()
 
     async def get_public_links(self, build_id: int) -> Sequence[BuildLink]:
-        builds = Build.__table__
         return (
             await self._active_session().scalars(
                 select(BuildLink)
                 .options(joinedload(BuildLink.mirror))
-                .join(builds, builds.c.id == BuildLink.build_id)
-                .where(BuildLink.build_id == build_id, builds.c.submission_status == BuildStatus.APPROVED)
+                .join(Build, Build.id == BuildLink.build_id)
+                .where(BuildLink.build_id == build_id, Build.submission_status == BuildStatus.APPROVED)
             )
         ).all()
 
@@ -344,57 +341,51 @@ class PostgresBuildQueries:
     async def _summaries(self, build_ids: Sequence[int], *, approved_only: bool) -> dict[int, ListedBuild]:
         if not build_ids:
             return {}
-        # Core tables keep the joins explicit: subtype ORM columns resolve to their own table, so an ORM
-        # projection would still have to name each table to outer-join it rather than cross-join it.
-        builds = Build.__table__
-        entrance = Entrance.__table__
-        door = Door.__table__
-        extender = Extender.__table__
         session = self._active_session()
         rows = (
             (
                 await session.execute(
                     select(
-                        builds.c.id.label("id"),
-                        builds.c.revision.label("revision"),
-                        builds.c.submission_status.label("submission_status"),
-                        builds.c.submitter_account_id.label("submitter_account_id"),
-                        builds.c.category.label("category"),
-                        builds.c.width.label("width"),
-                        builds.c.height.label("height"),
-                        builds.c.depth.label("depth"),
-                        builds.c.dimensions_approximate.label("dimensions_approximate"),
-                        builds.c.reported_volume_approximate.label("reported_volume_approximate"),
-                        builds.c.reported_volume.label("reported_volume"),
-                        builds.c.display_name.label("display_name"),
-                        builds.c.release_declaration,
-                        builds.c.version_spec.label("version_spec"),
-                        builds.c.timing_convention.label("timing_convention"),
-                        builds.c.submission_time.label("submission_time"),
-                        builds.c.edited_time.label("edited_time"),
-                        builds.c.ai_generated.label("ai_generated"),
-                        builds.c.extra_info["unknown_restrictions"].label("unknown_restrictions"),
-                        builds.c.extra_info["unknown_patterns"].label("unknown_patterns"),
-                        door.c.orientation.label("door_orientation"),
-                        door.c.parameterization.label("door_expansion"),
-                        entrance.c.door_width.label("door_width"),
-                        entrance.c.door_height.label("door_height"),
-                        entrance.c.door_depth.label("door_depth"),
-                        entrance.c.normal_opening_time.label("normal_opening_time"),
-                        entrance.c.normal_closing_time.label("normal_closing_time"),
-                        entrance.c.normal_closing_time_approximate.label("normal_closing_time_approximate"),
-                        entrance.c.normal_opening_time_approximate.label("normal_opening_time_approximate"),
-                        extender.c.orientation.label("extender_orientation"),
-                        extender.c.extension_length.label("extension_length"),
-                        extender.c.extender_type.label("extender_type"),
+                        Build.id,
+                        Build.revision,
+                        Build.submission_status,
+                        Build.submitter_account_id,
+                        Build.category,
+                        Build.width,
+                        Build.height,
+                        Build.depth,
+                        Build.dimensions_approximate,
+                        Build.reported_volume_approximate,
+                        Build.reported_volume,
+                        Build.display_name,
+                        Build.release_declaration,
+                        Build.version_spec,
+                        Build.timing_convention,
+                        Build.submission_time,
+                        Build.edited_time,
+                        Build.ai_generated,
+                        Build.extra_info["unknown_restrictions"].label("unknown_restrictions"),
+                        Build.extra_info["unknown_patterns"].label("unknown_patterns"),
+                        Door.orientation.label("door_orientation"),
+                        Door.parameterization.label("door_expansion"),
+                        Entrance.door_width,
+                        Entrance.door_height,
+                        Entrance.door_depth,
+                        Entrance.normal_opening_time,
+                        Entrance.normal_closing_time,
+                        Entrance.normal_closing_time_approximate,
+                        Entrance.normal_opening_time_approximate,
+                        Extender.orientation.label("extender_orientation"),
+                        Extender.extension_length,
+                        Extender.extender_type,
                     )
-                    .select_from(builds)
-                    .outerjoin(entrance, entrance.c.build_id == builds.c.id)
-                    .outerjoin(door, door.c.build_id == builds.c.id)
-                    .outerjoin(extender, extender.c.build_id == builds.c.id)
+                    .select_from(Build)
+                    .outerjoin(Entrance.__table__, Entrance.build_id == Build.id)
+                    .outerjoin(Door.__table__, Door.build_id == Build.id)
+                    .outerjoin(Extender.__table__, Extender.build_id == Build.id)
                     .where(
-                        builds.c.id.in_(build_ids),
-                        builds.c.submission_status == BuildStatus.APPROVED if approved_only else true(),
+                        Build.id.in_(build_ids),
+                        Build.submission_status == BuildStatus.APPROVED if approved_only else true(),
                     )
                 )
             )
@@ -665,20 +656,19 @@ class PostgresBuildQueries:
             .where(CreatorAlias.id.in_(select(BuildCredit.alias_id).where(BuildCredit.build_id.in_(creator_builds))))
             .order_by(CreatorAlias.normalized_name, CreatorAlias.id)
         )
-        door, extender = Door.__table__, Extender.__table__
         orientations = await session.scalars(
-            select(door.c.orientation)
+            select(NotNullable(Door.orientation))
+            .select_from(Door.__table__)
             .distinct()
-            .where(
-                door.c.orientation.is_not(None), door.c.build_id.in_(candidates(replace(filters, door_orientations=())))
-            )
-            .order_by(door.c.orientation)
+            .where(Door.orientation.is_not(None), Door.build_id.in_(candidates(replace(filters, door_orientations=()))))
+            .order_by(Door.orientation)
         )
         directions = set(
             await session.scalars(
-                select(extender.c.orientation)
+                select(Extender.orientation)
+                .select_from(Extender.__table__)
                 .distinct()
-                .where(extender.c.build_id.in_(candidates(replace(filters, extender_directions=()))))
+                .where(Extender.build_id.in_(candidates(replace(filters, extender_directions=()))))
             )
         )
         return BuildTagChoices(
@@ -692,18 +682,17 @@ class PostgresBuildQueries:
 
     async def opening_choices(self, filters: BuildListFilters) -> tuple[OpeningChoice, ...]:
         """The suggested openings among the approved builds `filters` lists, whatever their opening."""
-        entrance, door = Entrance.__table__, Door.__table__
         rows = await self._listing(
             select(
-                entrance.c.door_width.label("width"),
-                entrance.c.door_height.label("height"),
-                func.coalesce(entrance.c.door_depth, 1).label("depth"),
-                func.coalesce(door.c.orientation.in_(FLIPPABLE_ORIENTATIONS), false()).label("flippable"),
+                Entrance.door_width.label("width"),
+                Entrance.door_height.label("height"),
+                func.coalesce(Entrance.door_depth, 1).label("depth"),
+                func.coalesce(Door.orientation.in_(FLIPPABLE_ORIENTATIONS), false()).label("flippable"),
                 Build.id.label("build_id"),
             )
             .select_from(Build)
-            .join(entrance, entrance.c.build_id == Build.id)
-            .outerjoin(door, door.c.build_id == Build.id),
+            .join(Entrance.__table__, Entrance.build_id == Build.id)
+            .outerjoin(Door.__table__, Door.build_id == Build.id),
             statuses=frozenset({BuildStatus.APPROVED}),
             submitter_account_id=None,
             filters=replace(filters, door_opening=ANY_DOOR_OPENING),
@@ -911,10 +900,10 @@ def _build_order(sort: BuildListSort) -> KeysetOrder:
         case BuildListSort.UPDATED:
             return KeysetOrder(sort, Build.edited_time, Build.id, descending=True)
         case BuildListSort.FASTEST_OPEN:
-            entrances = Entrance.__table__.c
             opening = (
-                select(Build.newest_timing_expression(entrances.normal_opening_time))
-                .where(entrances.build_id == Build.id)
+                select(Build.newest_timing_expression(Entrance.normal_opening_time))
+                .select_from(Entrance.__table__)
+                .where(Entrance.build_id == Build.id)
                 .correlate(Build)
                 .scalar_subquery()
             )
