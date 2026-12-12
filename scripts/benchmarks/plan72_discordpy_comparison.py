@@ -341,6 +341,7 @@ def measure_comparison(
                 "squid_pipeline": pipeline_samples,
             },
         )
+        assert renderer.cache is not None
         assert renderer.cache.snapshot().hits >= samples
         assert renderer.cache.snapshot().certified == 2
 

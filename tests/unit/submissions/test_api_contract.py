@@ -221,7 +221,10 @@ class FakeDrafts(ActorBound, SubmissionDraftCommands):
 
 
 class FakeFinalization(ActorBound, SubmissionFinalizationCommands):
-    editor = None
+    @property
+    @override
+    def editor(self) -> None:
+        return None
 
     def __init__(self, draft_id: UUID) -> None:
         self.snapshot = FinalizationJobSnapshot(

@@ -734,6 +734,7 @@ async def test_bedrock_only_submission_keeps_export_version_out_of_compatibility
     assert build.compatibility is not None
     assert build.compatibility.to_json() == {"editions": [{"edition": "Bedrock", "claims": []}]}
     assert build.versions == []
+    assert "source_submission" in build.extra_info
     assert build.extra_info["source_submission"]["export_version"] == "Java 26.1.2"
 
 

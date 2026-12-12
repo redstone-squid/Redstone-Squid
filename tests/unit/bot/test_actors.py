@@ -204,6 +204,7 @@ async def test_debugger_uses_target_membership_for_every_callback(bot: Mock, mem
         assert context.invocation_id == ingress.invocation_id
     assert current_acting_context.get() is None
     assert context.operator.require_user().is_bot_owner
+    assert isinstance(context.effective, UserActor)
     assert context.effective.account_id == account.id
     assert context.effective.discord_role_ids == {55}
     assert not context.effective.is_bot_owner

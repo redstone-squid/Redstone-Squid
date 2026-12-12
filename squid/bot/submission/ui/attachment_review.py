@@ -207,6 +207,7 @@ class AttachmentReview(sd.Screen[None]):
 
     async def _advance(self, event: sl.ActionEventView) -> None:
         assert self.build is not None
+        assert "attachment_failures" in self.build.extra_info
         self.index = (self.index + 1) % len(self.build.extra_info["attachment_failures"])
 
     async def _next(self, event: sl.PressEvent) -> None:

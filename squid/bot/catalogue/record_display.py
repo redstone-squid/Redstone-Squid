@@ -67,7 +67,7 @@ def record_standings(
     return sl.section(
         sl.paragraph(render_line(heading.second_line)) if heading.second_line else None,
         sl.note(Text(t"{BUILD_KINDS[build_kind]} · {scope}") if build_kind else scope),
-        sl.paragraph(rule) if (rule := _comparison_rule(criterion)) else None,
+        sl.paragraph(_comparison_rule(criterion)),
         *details,
         sl.note(tr(t"search-grouped-tied-holders = Builds sharing this record"))
         if len(holders) > 1 and criterion is not RecordCriterion.FRONTIER
@@ -91,7 +91,7 @@ def record_standings(
     )
 
 
-def _comparison_rule(criterion: RecordCriterion) -> sl.TextLike | None:
+def _comparison_rule(criterion: RecordCriterion) -> sl.TextLike:
     match criterion:
         case RecordCriterion.FRONTIER:
             return tr(
@@ -107,5 +107,3 @@ def _comparison_rule(criterion: RecordCriterion) -> sl.TextLike | None:
             return tr(t"record-rule-fastest-smallest = Lowest volume, then fastest timing, then earliest completion.")
         case RecordCriterion.SMALLEST_FASTEST:
             return tr(t"record-rule-smallest-fastest = Fastest timing, then lowest volume, then earliest completion.")
-        case _:
-            return None

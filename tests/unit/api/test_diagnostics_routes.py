@@ -55,8 +55,9 @@ class StubErrorReports:
         self, *, selector: PageSelector = FIRST_PAGE, page_size: int = 20, filters: ErrorReportFilters = EVERY_REPORT
     ) -> Page[ErrorReport]:
         self.filters.append(filters)
-        shown = self._report is not None and (self._report.work_lost or not filters.work_lost_only)
-        return offset_page([self._report] if shown else [], offset=selector.offset, page_size=page_size)
+        report = self._report
+        shown = [report] if report is not None and (report.work_lost or not filters.work_lost_only) else []
+        return offset_page(shown, offset=selector.offset, page_size=page_size)
 
     async def daily_counts(self) -> list[ErrorReportDayCount]:
         return [ErrorReportDayCount(day=Date(2026, 8, 17), surface="route", count=3)]

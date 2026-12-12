@@ -109,7 +109,7 @@ class _MessagePlan[BodyT = scene.Body]:
                 raise LayoutInvariantError(message)
         return _MessagePlan(plan, bindings, attachment_assets(plan), has_extension)
 
-    def shows(self, other: _MessagePlan) -> bool:
+    def shows[OtherBody](self, other: _MessagePlan[OtherBody]) -> bool:
         """Whether a message showing `other` already looks and responds like this one."""
         if self.assets != other.assets or self.bindings.keys() != other.bindings.keys():
             return False

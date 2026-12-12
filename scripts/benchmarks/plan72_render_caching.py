@@ -268,7 +268,7 @@ class _TextLeaf(Component[ComponentsV2Target]):
         self.renders = 0
 
     @override
-    def render(self) -> Text:
+    def render(self):
         self.renders += 1
         return Text("x" * (4_500 if self.long else 2_000)).truncate()
 

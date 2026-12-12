@@ -387,10 +387,8 @@ def _build_resources(
 
 
 def _attachment_review_action(build: Build) -> sl.LayoutNode[ComponentsV2Target, sd.Request] | None:
-    if (
-        build.id is not None
-        and build.submission_status is BuildStatus.APPROVED
-        and (build.extra_info.get("attachment_failures") or build.extra_info.get("attachment_resolutions"))
+    if build.submission_status is BuildStatus.APPROVED and (
+        build.extra_info.get("attachment_failures") or build.extra_info.get("attachment_resolutions")
     ):
         return sl.actions(
             sl.routed_action(

@@ -276,7 +276,8 @@ async def test_a_live_build_card_shows_its_text_first_and_edits_in_media(display
     previews = AsyncMock(spec=MediaPreviewClient)
     previews.get.return_value = {"image": image, "video": None}
     # A failing gallery read is not absorbed by the card itself, so it reaches the boundary.
-    gallery = AsyncMock(spec=PublishedBuildMedia, **{"gallery.side_effect": RuntimeError("storage down")})
+    gallery = AsyncMock(spec=PublishedBuildMedia)
+    gallery.gallery.side_effect = RuntimeError("storage down")
     if fails:
         display_build.submission_status = BuildStatus.APPROVED
     message = message_harness()

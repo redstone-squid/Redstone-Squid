@@ -323,7 +323,7 @@ class TagsScreen(sd.Screen[None, Any, RedstoneSquid]):
             confirm=tr(t"bot-tags-view-confirm-mapping = Map {count} builds to this tag"),
         )
 
-    async def _map_unofficial(self, item: UnofficialName, event: sl.ActionEvent, tag: Suggestion) -> None:
+    async def _map_unofficial(self, item: UnofficialName, event: sl.ActionEventView, tag: Suggestion) -> None:
         if not await self.grants.confirm(event, TAG_PROPOSAL_APPROVE):
             return
         result = await (await self.edits.application()).unofficial_tags.map(item.kind, item.name, tag.value)

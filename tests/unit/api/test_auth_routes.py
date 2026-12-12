@@ -283,6 +283,7 @@ def test_anonymous_invocations_are_scoped_to_one_request(login: BrowserLogin) ->
     @get("/v1/public-invocation")
     async def probe(caller: CurrentCaller) -> str:
         context = current_acting_context.get()
+        assert context is not None
         assert context is caller.context()
         assert context.effective.reference == "anonymous"
         return str(context.invocation_id)

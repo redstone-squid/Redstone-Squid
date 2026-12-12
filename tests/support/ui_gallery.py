@@ -114,7 +114,7 @@ class GalleryRecorder:
                     selected = ", ".join(o.label for o in getattr(item, "options", ()) if o.value in values)
                     label = f"Select {selected or getattr(item, 'placeholder', None) or key}"
                 steps.append(WorkflowStep(label))
-            await original_dispatch(root, key, interaction, *args, **kwargs)
+            await original_dispatch(root, key, cast(discord.Interaction, interaction), *args, **kwargs)
             if steps is not None and isinstance(interaction, InteractionHarness):
                 for call in interaction.modals[modal_count:]:
                     if call.args and isinstance(modal := call.args[0], discord.ui.Modal):

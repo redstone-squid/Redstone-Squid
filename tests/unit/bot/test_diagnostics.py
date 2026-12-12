@@ -73,11 +73,11 @@ def make_screen(
 ) -> ErrorReportScreen:
     operations = ErrorReportRecorder(reports, report=report, matches=matches)
 
-    async def reports() -> ErrorReportRecorder:
+    async def load_reports() -> ErrorReportRecorder:
         return operations
 
     return ErrorReportScreen(
-        reports,
+        load_reports,
         reference=report.reference if report is not None else None,
         can_clear=can_clear,
         authorize_clear=Authorizer(allowed=True) if can_clear else None,

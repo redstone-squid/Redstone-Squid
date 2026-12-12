@@ -192,7 +192,7 @@ class RecordsScreen(sd.Screen[None, Any, RedstoneSquid]):
         )
 
     @requires_grant(RECORD_ENTRY_INSPECT)
-    async def _queue_category(self, record_id: int, event: sl.ActionEvent) -> None:
+    async def _queue_category(self, record_id: int, event: sl.ActionEventView) -> None:
         queued = await self._client.current_application().records.request_recompute(record_id)
         await event.notice(_QUEUED_NOTICE if queued else tr(t"records-errors-record-not-found = Record not found."))
 

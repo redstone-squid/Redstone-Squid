@@ -7,6 +7,7 @@ from collections import defaultdict
 from contextlib import AsyncExitStack
 from statistics import median
 from time import perf_counter
+from typing import Any, cast
 
 import discord
 from sqlalchemy import event
@@ -124,10 +125,11 @@ async def invoke(
     try:
         with current_acting_context.set(ActingContext.direct(actor)):
             start = perf_counter()
+            # discord.py types callbacks as bound, but direct invocation needs the cog.
             if command == "records":
-                await cog.records_workspace.callback(cog, interaction.source)
+                await cast(Any, cog.records_workspace.callback)(cog, interaction.source)
             else:
-                await cog.search_records.callback(cog, interaction.source, query="5x5")
+                await cast(Any, cog.search_records.callback)(cog, interaction.source, query="5x5")
     finally:
         gc.callbacks.remove(collection)
     if ready is None or ack is None:

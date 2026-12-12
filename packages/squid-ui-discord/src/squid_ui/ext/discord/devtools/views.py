@@ -524,7 +524,7 @@ class OperationalInspector(sl.Component):
                 sl.choices(
                     *(
                         sl.choice(
-                            (str(session.key)[:100] if session.key is not None else session.id),
+                            session.key[:100],
                             key=session.id,
                             description=session.id,
                         )

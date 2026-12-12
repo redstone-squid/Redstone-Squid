@@ -114,7 +114,7 @@ async def test_tag_dto_preserves_public_fields_and_decimal_precision() -> None:
         "broader": [5],
     }
     assert detail.status_code == listing.status_code == 200
-    details = {**expected, "viewer": None, "rules_anchor": None, "revision": definition.revision}
+    details: dict[str, object] = {**expected, "viewer": None, "rules_anchor": None, "revision": definition.revision}
     details["opposite_names"] = []
     details["broader"] = [{"id": 5, "slug": "size", "name": "Size"}]
     details["narrower"] = []

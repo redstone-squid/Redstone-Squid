@@ -371,10 +371,10 @@ class _BuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
             accent=sl.Tone.DANGER,
         )
 
-    async def _request_approve(self, revision: int, _event: sl.PressEvent) -> None:
+    async def _request_approve(self, revision: int, _event: sl.PressEvent[Any]) -> None:
         self._request_review("approve", revision)
 
-    async def _request_reject(self, revision: int, _event: sl.PressEvent) -> None:
+    async def _request_reject(self, revision: int, _event: sl.PressEvent[Any]) -> None:
         self._request_review("reject", revision)
 
     def _request_review(self, action: Literal["approve", "reject"], revision: int) -> None:
