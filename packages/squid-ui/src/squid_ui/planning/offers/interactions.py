@@ -416,7 +416,7 @@ def _choice_window_offers[R](scope: OfferScope[R], window: sem.ChoiceWindow[Any]
             context,
             scope.policy.disabled_controls,
             default_controls=True,
-            page_footer=context.chrome.split_page_footer,
+            page_footer=context.chrome.split_page_footer if window.continuation is not None else None,
             footer=(lambda _: footer) if (footer := window.footer) is not None else None,
         ),
         cursor_key=pager,

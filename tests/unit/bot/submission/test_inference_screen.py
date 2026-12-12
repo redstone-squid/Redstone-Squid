@@ -8,18 +8,19 @@ from squid.core.submissions.application.inference_runs import InferenceCandidate
 from squid_ui.ext.discord.testing import stage
 
 
-async def test_candidate_menus_share_a_page_when_they_fit() -> None:
+async def test_open_applies_only_to_a_candidate_on_the_visible_page() -> None:
     run_id = uuid4()
     candidates = tuple(InferenceCandidate(uuid4(), run_id, 7, BuildSpec(), ()) for _ in range(31))
     screen = InferenceCandidatesScreen(run_id, candidates)
     async with stage(screen) as ui:
-        first = ui.control("candidate-0").payload["options"]
+        first = ui.control("candidate").payload["options"]
         assert [option["value"] for option in first] == [str(item.id) for item in candidates[:25]]
-        await ui.select("candidate-0", [str(candidates[0].id)])
+        await ui.select("candidate", [str(candidates[0].id)])
         ui.control("open")
-        last = ui.control("candidate-25").payload["options"]
+        await ui.press(selector='Button[label="Next"]')
+        assert "open" not in ui.root.snapshot().handler_keys
+        last = ui.control("candidate").payload["options"]
         assert [option["value"] for option in last] == [str(item.id) for item in candidates[25:]]
-        assert not any("__cursor_next." in key for key in ui.root.snapshot().handler_keys)
-        await ui.select("candidate-25", [str(candidates[-1].id)])
+        await ui.select("candidate", [str(candidates[-1].id)])
         ui.control("open")
         ui.assert_within_limits()

@@ -17,7 +17,6 @@ from squid.core.submissions.application.inference_runs import InferenceCandidate
 from squid.core.submissions.application.inferred_drafts import materialize_candidate
 from squid_i18n import md_tr
 from squid_ui.ext.discord.target_types import ComponentsV2Target
-from squid_ui.selectors import select
 
 if TYPE_CHECKING:
     from squid.bot.app import RedstoneSquid
@@ -73,25 +72,18 @@ class InferenceCandidatesScreen(sd.Screen[None, Any, "RedstoneSquid"]):
                 )
             )
             return nodes
-        candidates = self.candidates
         selected = self.selected
-        windows: list[sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]] = []
-        for start in range(0, len(candidates), 25):
-            shown = candidates[start : start + 25]
-            windows.append(
-                sl.choices(
-                    *(
-                        sl.choice(_candidate_label(index, item), key=str(item.id))
-                        for index, item in enumerate(shown, start + 1)
-                    ),
-                    key=f"candidate-{start}",
-                    selection=(selected,)
-                    if selected is not None and any(str(item.id) == selected for item in shown)
-                    else (),
-                    on_change=self._select,
-                ).unbreakable()
-            )
-        nodes.append(sl.paginated(*windows, key="candidates", title=""))
+        nodes.append(
+            sl.choices(
+                *(
+                    sl.choice(_candidate_label(index, item), key=str(item.id))
+                    for index, item in enumerate(self.candidates, 1)
+                ),
+                key="candidate",
+                selection=(selected,) if selected is not None else (),
+                on_change=self._select,
+            ).windowed(initial=selected)
+        )
         current = next((item for item in self.candidates if str(item.id) == self.selected), None)
         details: list[sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]] = []
         if current is not None:
@@ -115,13 +107,10 @@ class InferenceCandidatesScreen(sd.Screen[None, Any, "RedstoneSquid"]):
         def visible_details(
             ctx: sl.LayoutContext,
         ) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]], ...]:
-            visible = ctx.visible.query(select(sl.semantic.Choices)).all()
-            return (
-                tuple(details)
-                if selected is not None
-                and any(choice.key == selected for match in visible for choice in match.node.choices)
-                else ()
-            )
+            if selected is None:
+                return ()
+            locations = ctx.locate(sl.element_ref(sl.semantic.Choice, "candidate", selected))
+            return tuple(details) if any(fragment.visible for fragment in locations.fragments) else ()
 
         nodes.append(sl.context(visible_details, key="candidate-details"))
         if self.opened:

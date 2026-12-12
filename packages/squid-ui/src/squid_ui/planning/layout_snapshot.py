@@ -247,6 +247,7 @@ class LayoutSnapshot:
                             base_invocations.setdefault(unit.value._identity, (containing, False))
                 pending_scopes.extend((child, containing) for child in part.children)
         fragments: dict[SemanticRef, dict[_Fragment, None]] = {}
+        anchors: dict[SemanticRef, dict[_Fragment, None]] = {}
 
         def add(source: SemanticRef, fragment: _Fragment) -> None:
             if source in graph.units:
@@ -280,6 +281,11 @@ class LayoutSnapshot:
                         current_invocations.setdefault(unit.value._identity, (containing, False))
             reference = occurrence.reference
             fragment = _Fragment(reference, chain, span, reference in repeated)
+            # Individual options are addressable without being separate graph units.
+            if occurrence.origin is None and coverage is not None and (contract := part.offer.fragments) is not None:
+                for anchor in contract.anchors[coverage.start : coverage.end]:
+                    context.work.consume()
+                    anchors.setdefault(anchor, {})[replace(fragment, source=anchor)] = None
             omitted: set[SemanticRef] = set()
             for effect in part.offer.effects:
                 if isinstance(effect, Omission):
@@ -325,6 +331,7 @@ class LayoutSnapshot:
                         add(parent, fragment)
                 parent = graph.units[parent].parent
         self.placed = frozenset(fragments)
+        fragments.update(anchors)
         self.fragments = MappingProxyType({ref: tuple(values) for ref, values in fragments.items()})
 
     def context(
