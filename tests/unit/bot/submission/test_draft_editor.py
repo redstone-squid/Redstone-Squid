@@ -985,6 +985,21 @@ async def test_draft_modal_retains_saved_links_beyond_discords_prefill_limit() -
     assert drafts.current.snapshot.answers["links"] == links
 
 
+async def test_empty_catalogue_search_can_be_cleared_without_losing_selections() -> None:
+    ws = (await open_editor(*setup())).workspace
+    async with stage(SectionEditorScreen(ws, "tags")) as ui:
+        await ui.select("pick_restrictions_0", ["funnel"])
+        form = await ui.press_for_form("search_restrictions")
+        await form.submit({"query": "no-such-tag"})
+        assert any("No matching choices" in text for text in ui.texts())
+
+        await ui.press("clear_restrictions")
+        options = ui.control("pick_restrictions_0").payload["options"]
+        assert {option["value"] for option in options} == {"funnel", "full_lamp"}
+        assert [option["value"] for option in options if option.get("default")] == ["funnel"]
+        assert not ui.query('Button[label="Clear search"]').exists()
+
+
 async def test_catalogue_search_keeps_selections_outside_the_results() -> None:
     application, drafts = setup()
     editor = await open_editor(application, drafts)

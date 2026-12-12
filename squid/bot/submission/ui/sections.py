@@ -298,6 +298,7 @@ class SectionEditorScreen(sd.Screen[None]):
                     )
                 )
             )
+        query = self.picker_queries.get(field.id, "")
         search = sl.form_trigger(
             tr(t"draft-options-search = Search choices"),
             sl.forms.FormSpec[sd.Request](
@@ -307,7 +308,7 @@ class SectionEditorScreen(sd.Screen[None]):
                         key="query",
                         label=tr(t"draft-options-name = Name contains"),
                         required=False,
-                        default=self.picker_queries.get(field.id, ""),
+                        default=query,
                         maximum=100,
                     ),
                 ),
@@ -316,11 +317,22 @@ class SectionEditorScreen(sd.Screen[None]):
             on_submit=partial(self._search_options, field.id),
         )
         options = self._matching_options(field, selected)
+        controls = sl.action_row(
+            search,
+            bool(query)
+            and sl.action(
+                tr(t"draft-options-clear = Clear search"),
+                partial(self._clear_search, field.id),
+                key=f"clear_{field.id}",
+            ),
+        )
         if not options:
-            header.append(
-                sl.note(tr(t"draft-options-empty = No matching choices. Clear the search to see all choices."))
+            message = (
+                tr(t"draft-options-empty = No matching choices. Clear the search to see all choices.")
+                if query
+                else tr(t"draft-options-unavailable = No choices are available.")
             )
-            return [*header, search]
+            return [*header, sl.paragraph(message, key=f"pick_{field.id}_0"), *([controls] if query else [])]
         multiple = field.value_kind in {ValueKind.STRING_LIST, ValueKind.SHOWCASE_TAG_LIST}
         windows: list[sd.ScreenNode] = []
         for start in range(0, len(options), PICKER_PAGE_SIZE):
@@ -357,7 +369,7 @@ class SectionEditorScreen(sd.Screen[None]):
 
         return [
             *header,
-            search,
+            controls,
             sl.paginated(
                 *windows,
                 key=f"picker_{field.id}",
@@ -383,8 +395,13 @@ class SectionEditorScreen(sd.Screen[None]):
         await self.workspace.save_values(event.transaction, {"tested_server": None})
 
     async def _search_options(self, field_id: str, event: sd.SubmitEvent) -> None:
-        self.picker_queries = {**self.picker_queries, field_id: str(event.values.get("query") or "")}
-        event.reveal(sl.element_ref(sl.semantic.Choices, f"pick_{field_id}_0"))
+        self.picker_queries = {**self.picker_queries, field_id: str(event.values.get("query") or "").strip()}
+        # The first result is either a menu or the empty-state paragraph.
+        event.reveal(sl.element_ref(object, f"pick_{field_id}_0"))
+
+    async def _clear_search(self, field_id: str, event: sl.ActionEventView) -> None:
+        self.picker_queries = {**self.picker_queries, field_id: ""}
+        event.reveal(sl.element_ref(object, f"pick_{field_id}_0"))
 
     async def _edit_form(self, chunk_id: str, event: sd.PressEvent) -> None:
         section = self.workspace.section(self.section_id)
