@@ -69,7 +69,9 @@ If the door expands in two or more dimensions, use algebraic notations to descri
 
 1) **Arrangement of the door blocks:** defaults to **regular** if not specified**.**
 
-   [REGULAR](https://imgur.com/a/3mj0xbW), [FUNNEL](https://imgur.com/a/m41EKUE), ASDJKE, [CAVE](https://imgur.com/a/Ktst2kL), CORNER, DUAL CAVE CORNER, STAIRCASE, GOLD PLAY BUTTON, VORTEX, PITCH, BAR
+   [REGULAR](https://imgur.com/a/3mj0xbW), [FUNNEL](https://imgur.com/a/m41EKUE), ASDJKE, [CAVE](https://imgur.com/a/Ktst2kL), CORNER, DUAL CAVE CORNER, STAIRCASE, GOLD PLAY BUTTON, VORTEX, PITCH, BAR, ONION (only the outermost ring)
+
+   [IRIS](https://imgur.com/a/uqqO833) … removes the central 1x1 (odd) or 2x2 (even) square through every layer. IRIS alone means IRIS REGULAR.
 
    VERTICAL …: The type is rotated 90°. *Only* applies to BAR and PITCH (YAW).
 
@@ -84,7 +86,7 @@ If the door expands in two or more dimensions, use algebraic notations to descri
 
    2) **Composition of the door blocks:** defaults to quartz-like blocks if not specified.
 
-   [IRIS](https://imgur.com/a/uqqO833), ONION, [STARGATE](https://imgur.com/a/vBCTl8K), FULL STARGATE, [FULL LAMP](https://imgur.com/a/QnhJfEp), [LAMP](https://imgur.com/a/j3Jq04K), [SISSY BAR](https://imgur.com/a/eW6hmtx), CHECKERBOARD, FULL CHECKERBOARD, WINDOWS, REDSTONE BLOCK CENTER  
+   [STARGATE](https://imgur.com/a/vBCTl8K), FULL STARGATE, [FULL LAMP](https://imgur.com/a/QnhJfEp), [LAMP](https://imgur.com/a/j3Jq04K), [SISSY BAR](https://imgur.com/a/eW6hmtx), CHECKERBOARD, FULL CHECKERBOARD, WINDOWS, REDSTONE BLOCK CENTER  
       SAND: Door blocks are made of sand, gravel, or concrete powder blocks.  
       GLASS: Door blocks are made of glass blocks (but not panes)  
       GLASS STRIPE: Door blocks in the center column are made of glass.\
