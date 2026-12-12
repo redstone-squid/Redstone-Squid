@@ -56,11 +56,15 @@ class NotificationEditRepository(NotificationRepository, Protocol):
 
     async def advance_settings(self, account_id: int) -> int: ...
 
-    async def subscription(self, account_id: int, subscription_id: int) -> NotificationSubscription | None: ...
+    async def subscriptions_for_edit(
+        self, account_id: int, ids: Sequence[int]
+    ) -> Sequence[NotificationSubscription]: ...
 
     async def reserve_subscription_id(self) -> int: ...
 
-    async def save_subscription(self, row: NotificationSubscription) -> None: ...
+    async def save_subscriptions(
+        self, account_id: int, rows: Sequence[NotificationSubscription], *, enabled: bool
+    ) -> None: ...
 
     async def lock_inbox(
         self, account_id: int, ids: tuple[int, ...], *, visibility: InboxVisibility
@@ -221,6 +225,11 @@ class StatesValues(BaseModel):
     states: dict[int, StrictBool]
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class PreparedSubscriptions(PreparedEdit):
+    changes: tuple[tuple[NotificationSubscription, bool], ...]
+
+
 class NotificationSubscriptionsEdit(NotificationSettingsEdit):
     @staticmethod
     async def require_target(repository: NotificationEditRepository, target: SubscriptionTarget) -> None:
@@ -233,8 +242,7 @@ class NotificationSubscriptionsEdit(NotificationSettingsEdit):
         account_id = self.account_id(command)
         await authorize(uow, self._permissions, actor, account_id)
         values = command.values.unpack()
-        before: list[SubscriptionValues] = []
-        after: list[SubscriptionValues] = []
+        changes: list[tuple[NotificationSubscription, bool]] = []
         if set(values) == {"create"}:
             target = SubscriptionTargetValues.model_validate(values["create"]).to_target()
             await self.require_target(uow.notifications, target)
@@ -251,9 +259,7 @@ class NotificationSubscriptionsEdit(NotificationSettingsEdit):
                     record_scope=target.record_scope,
                     enabled=False,
                 )
-            previous = SubscriptionValues.from_row(existing)
-            before.append(previous)
-            after.append(previous.model_copy(update={"enabled": True}))
+            changes.append((existing, True))
         else:
             if set(values) == {"states"}:
                 states = StatesValues.model_validate(values).states
@@ -265,9 +271,11 @@ class NotificationSubscriptionsEdit(NotificationSettingsEdit):
                     message = "A follow may occur only once in an edit."
                     raise ValidationError(message)
                 requested_targets = {item.id: item.to_target() for item in requested}
-            active = {row.id: row.target for row in await uow.notifications.list_subscriptions(account_id)}
+            rows = await uow.notifications.subscriptions_for_edit(account_id, tuple(states))
+            by_id = {row.id: row for row in rows}
+            active = {row.id: row.target for row in rows if row.enabled}
             for subscription_id, enabled in sorted(states.items()):
-                row = await uow.notifications.subscription(account_id, subscription_id)
+                row = by_id.get(subscription_id)
                 if row is None:
                     raise NotificationSubscriptionNotFoundError
                 if subscription_id in requested_targets and requested_targets[subscription_id] != row.target:
@@ -278,40 +286,31 @@ class NotificationSubscriptionsEdit(NotificationSettingsEdit):
                     active[row.id] = row.target
                 else:
                     active.pop(row.id, None)
-                previous = SubscriptionValues.from_row(row)
-                before.append(previous)
-                after.append(previous.model_copy(update={"enabled": enabled}))
+                changes.append((row, enabled))
 
             SubscriptionTarget.require_unique(active.values())
-        return PreparedEdit(
-            SubscriptionsValues(subscriptions=tuple(before)).values(),
-            SubscriptionsValues(subscriptions=tuple(after)).values(),
+        before = tuple(SubscriptionValues.from_row(row) for row, _ in changes)
+        after = tuple(
+            previous.model_copy(update={"enabled": enabled})
+            for previous, (_, enabled) in zip(before, changes, strict=True)
+        )
+        return PreparedSubscriptions(
+            SubscriptionsValues(subscriptions=before).values(),
+            SubscriptionsValues(subscriptions=after).values(),
             revisions=(revision,),
+            changes=tuple(changes),
         )
 
     async def apply(
         self, uow: NotificationEditUnitOfWork, command: EditCommand, prepared: PreparedEdit
     ) -> tuple[Revision, ...]:
+        assert isinstance(prepared, PreparedSubscriptions)
         account_id = self.account_id(command)
-        for desired in sorted(
-            SubscriptionsValues.model_validate(prepared.after.unpack()).subscriptions, key=lambda row: row.enabled
-        ):
-            row = await uow.notifications.subscription(account_id, desired.id)
-            if row is None:
-                row = NotificationSubscription(
-                    id=desired.id,
-                    account_id=account_id,
-                    kind=desired.kind,
-                    creator_id=desired.creator_id,
-                    search_query=desired.search_query,
-                    record_id=desired.record_id,
-                    record_filter=desired.to_target().record_filter,
-                    record_scope=desired.to_target().record_scope,
-                    enabled=desired.enabled,
-                )
-            else:
-                row.enabled = desired.enabled
-            await uow.notifications.save_subscription(row)
+        # Release unique target keys before enabling any replacements.
+        for enabled in (False, True):
+            rows = [row for row, desired in prepared.changes if desired == enabled]
+            if rows:
+                await uow.notifications.save_subscriptions(account_id, rows, enabled=enabled)
         revision = await uow.notifications.advance_settings(account_id)
         return (Revision(notification_target(account_id), revision),)
 

@@ -389,10 +389,10 @@ async def test_unfollowing_cancels_only_dms_that_lose_their_last_reason(
             await uow.notifications._insert_candidates(session, event=event, candidates=candidates[:3])
 
     async with repository() as uow:
-        follow = await uow.notifications.subscription(account_id, first.id)
-        assert follow is not None
-        follow.enabled = False
-        await uow.notifications.save_subscription(follow)
+        await uow.notifications.lock_settings(account_id)
+        follows_for_edit = await uow.notifications.subscriptions_for_edit(account_id, (first.id,))
+        follow = next(row for row in follows_for_edit if row.id == first.id)
+        await uow.notifications.save_subscriptions(account_id, (follow,), enabled=False)
         await uow.commit()
 
     # Simulate an event worker using a match it found just before the unfollow.

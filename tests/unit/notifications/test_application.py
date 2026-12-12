@@ -72,7 +72,7 @@ async def test_subscription_target_is_checked_before_persistence() -> None:
                 EditValues.of({"create": {"kind": "record", "record_id": 11}}),
             ),
         )
-    uow.notifications.save_subscription.assert_not_called()
+    uow.notifications.save_subscriptions.assert_not_called()
 
 
 async def test_cleanup_reads_retention_each_time() -> None:

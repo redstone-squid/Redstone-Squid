@@ -9,8 +9,22 @@ from typing import cast as type_cast
 from uuid import UUID
 
 from pydantic import TypeAdapter
-from sqlalchemy import ColumnElement, Select, and_, case, delete, exists, func, literal, or_, select, update
-from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy import (
+    BigInteger,
+    ColumnElement,
+    Select,
+    and_,
+    case,
+    cast,
+    delete,
+    exists,
+    func,
+    literal,
+    or_,
+    select,
+    update,
+)
+from sqlalchemy.dialects.postgresql import ARRAY, insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from squid.core.accounts.domain import IdentityProvider
@@ -216,12 +230,14 @@ class PostgresNotificationRepository:
         assert row is not None
         return row.revision
 
-    async def subscription(self, account_id: int, subscription_id: int) -> NotificationSubscription | None:
-        return await self._active_session().scalar(
-            select(NotificationSubscription).where(
-                NotificationSubscription.account_id == account_id, NotificationSubscription.id == subscription_id
+    async def subscriptions_for_edit(self, account_id: int, ids: Sequence[int]) -> Sequence[NotificationSubscription]:
+        """Include all enabled follows for uniqueness checks and any disabled rows being edited."""
+        follow = NotificationSubscription
+        return (
+            await self._active_session().scalars(
+                select(follow).where(follow.account_id == account_id, or_(follow.enabled, follow.id.in_(ids)))
             )
-        )
+        ).all()
 
     async def matching_subscription(
         self,
@@ -250,22 +266,33 @@ class PostgresNotificationRepository:
         assert isinstance(result, int)
         return result
 
-    async def save_subscription(self, row: NotificationSubscription) -> None:
-        await self.lock_settings(row.account_id)
+    async def save_subscriptions(
+        self, account_id: int, rows: Sequence[NotificationSubscription], *, enabled: bool
+    ) -> None:
+        """Save follows under the account settings lock held by the edit."""
         session = self._active_session()
-        session.add(row)
+        for row in rows:
+            row.enabled = enabled
+        session.add_all(rows)
         await session.flush()
-        if not row.enabled:
+        if not enabled:
             delivery = NotificationDeliveryRecord
-            remaining = func.array_remove(delivery.subscription_ids, row.id)
-            cancel = func.cardinality(remaining) == 0
+            removed = [row.id for row in rows]
+            cancel = delivery.subscription_ids.contained_by(removed)
+            follow_id = func.unnest(delivery.subscription_ids).column_valued("follow_id")
+            remaining = (
+                select(func.coalesce(func.array_agg(follow_id), cast([], ARRAY(BigInteger))))
+                .where(follow_id.not_in(removed))
+                .correlate(delivery)
+                .scalar_subquery()
+            )
             await session.execute(
                 update(delivery)
                 .where(
                     delivery.account_id == row.account_id,
                     delivery.sent_at.is_(None),
                     delivery.dead_at.is_(None),
-                    delivery.subscription_ids.contains([row.id]),
+                    delivery.subscription_ids.overlap(removed),
                 )
                 .values(
                     subscription_ids=remaining,
