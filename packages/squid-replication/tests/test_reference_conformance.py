@@ -153,6 +153,21 @@ def test_committed_local_updates_are_routed_and_attributed_after_commit() -> Non
     assert document.drain_updates() == (update,)
 
 
+def test_failed_snapshot_listener_does_not_drop_committed_updates() -> None:
+    document = Replica("a").open("project")
+    peer = Replica("b").open("project")
+
+    def fail(_snapshot: object) -> None:
+        raise ValueError("broken listener")
+
+    document.subscribe(fail)
+    with transaction():
+        document.counter("votes").increment()
+    (update,) = document.drain_updates()
+    peer.import_update(update.encode())
+    assert peer.snapshot() == document.snapshot()
+
+
 def test_transport_envelope_rejects_wrong_document_and_tampering() -> None:
     source = Replica("a").open("source")
     target = Replica("b").open("target")

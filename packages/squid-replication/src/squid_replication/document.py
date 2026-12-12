@@ -264,12 +264,15 @@ class _ReplicationParticipant:
         return None
 
     def finalize(self, prepared: object) -> None:
-        if self.document.engine.change_token(prepared) is None:
+        if self.document.closed or self.document.engine.change_token(prepared) is None:
             return
-        self.document._notify()
-        if self.remote_update_id is None and self.document.engine.change_token(prepared) is not None:
-            assert self._transaction_context is not None
-            self.document._publish_update(prepared, self._transaction_context)
+        # A failing snapshot listener cannot prevent transport of committed edits.
+        try:
+            self.document._notify()
+        finally:
+            if self.remote_update_id is None and not self.document.closed:
+                assert self._transaction_context is not None
+                self.document._publish_update(prepared, self._transaction_context)
 
 
 class ReplicatedDocument:
