@@ -47,10 +47,10 @@ def cycle_path(node: object) -> tuple[str, ...] | None:
     The path starts at the first occurrence of the node and repeats it at the
     end. Callers that led into the cycle are excluded from the diagnostic.
     """
-    stack = FRAME.get().stack
-    for index, entered in enumerate(stack):
+    remaining = iter(FRAME.get().stack)
+    for entered in remaining:
         if entered is node:
-            return (*(str(held) for held in stack[index:]), str(node))
+            return (str(node), *map(str, remaining), str(node))
     return None
 
 

@@ -9,6 +9,7 @@ import pytest
 from squid_reactivity import (
     Reactive,
     ReactiveConflictError,
+    ReactiveCycleError,
     ReactiveWriteError,
     StaleReactiveContextError,
     computed,
@@ -275,3 +276,22 @@ def test_computed_properties_cannot_be_shadowed() -> None:
         model.loaded = 10
     model.value = 3
     assert model.doubled == 6
+
+
+def test_cycle_path_excludes_the_caller_and_closes_the_loop() -> None:
+    class Model(Reactive):
+        @computed
+        def outer(self) -> int:
+            return self.first
+
+        @computed
+        def first(self) -> int:
+            return self.second
+
+        @computed
+        def second(self) -> int:
+            return self.first
+
+    with pytest.raises(ReactiveCycleError) as error:
+        _ = Model().outer
+    assert error.value.path == ("Model.first", "Model.second", "Model.first")
