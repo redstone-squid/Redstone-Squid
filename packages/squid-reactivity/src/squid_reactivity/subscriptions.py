@@ -167,7 +167,7 @@ class _QueuedConsumer:
         self._subscriptions.commit()
 
     def _notified(self, address: DependencyAddress) -> None:
-        _runtime.schedule(self._deliver)
+        _runtime.schedule(self)
 
     def _deliver(self) -> None:
         if self._closed:
@@ -245,7 +245,7 @@ class Effect(_QueuedConsumer):
         super().__init__()
         self._run = run
         self._cleanup: Callable[[], None] | None = None
-        _runtime.schedule(self._deliver)
+        _runtime.schedule(self)
 
     @override
     def close(self) -> None:
@@ -285,7 +285,7 @@ class Effect(_QueuedConsumer):
         finally:
             self._subscribe(dependencies)
         if not current:
-            _runtime.schedule(self._deliver)
+            _runtime.schedule(self)
 
     def _clean_up(self) -> None:
         cleanup, self._cleanup = self._cleanup, None

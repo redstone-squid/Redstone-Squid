@@ -2,13 +2,17 @@
 
 import logging
 import uuid
-from collections import deque
-from collections.abc import Callable, Generator
+from collections import OrderedDict
+from collections.abc import Generator
 from contextlib import contextmanager
 from threading import local
+from typing import TYPE_CHECKING
 
 from squid_reactivity._access import _CURRENT_TRANSACTION, _READ_CONSISTENCY, _ReadConsistency
 from squid_reactivity._tracking import FRAME
+
+if TYPE_CHECKING:
+    from squid_reactivity.subscriptions import _QueuedConsumer
 
 _log = logging.getLogger(__name__)
 
@@ -21,10 +25,8 @@ class _ThreadState(local):
         self.identity = uuid.uuid4()
         self.sequence = 0
         self.epoch = 0
-        self.listeners: deque[Callable[[], None]] = deque()
-        """Change listeners waiting to run, in the order they were first notified."""
-        self.queued: set[Callable[[], None]] = set()
-        """The members of `listeners`, for constant-time duplicate checks."""
+        self.listeners: OrderedDict[_QueuedConsumer, None] = OrderedDict()
+        """Pending listeners in first notification order."""
         self.holds = 0
         """Open `hold()` blocks, plus one while the queue is running."""
 
@@ -32,12 +34,9 @@ class _ThreadState(local):
         """Invalidate this thread's computed-cache fast path after a state change."""
         self.epoch += 1
 
-    def schedule(self, run: Callable[[], None]) -> None:
-        """Queue a listener, once, and run the queue now if nothing is being announced."""
-        # Bound methods compare by (instance, function), so each listener queues once.
-        if run not in self.queued:
-            self.queued.add(run)
-            self.listeners.append(run)
+    def schedule(self, listener: _QueuedConsumer) -> None:
+        """Queue a listener once without moving it behind later arrivals."""
+        self.listeners[listener] = None
         self.deliver()
 
     @contextmanager
@@ -82,25 +81,20 @@ class _ThreadState(local):
             self.holds -= 1
 
     def _run_queue(self) -> None:
-        runs: dict[Callable[[], None], int] = {}
+        runs: dict[_QueuedConsumer, int] = {}
         while self.listeners:
-            run = self.listeners.popleft()
-            # Forget it before running, so a change made by `run` can queue it again.
-            self.queued.discard(run)
-            runs[run] = runs.get(run, 0) + 1
-            if runs[run] == _MAX_RUNS + 1:
-                # Queued listeners are bound methods of effects and on_change() registrations.
-                owner = getattr(run, "__self__", None)
-                describe = getattr(owner, "describe", None)
-                name = describe() if callable(describe) else repr(run)
+            # Remove it first so a change during delivery can queue it again.
+            listener, _ = self.listeners.popitem(last=False)
+            runs[listener] = runs.get(listener, 0) + 1
+            if runs[listener] == _MAX_RUNS + 1:
                 _log.error(
                     "%s ran %d times in response to one change and its remaining runs were skipped; "
                     "it, or another listener, keeps changing what it reads. It stays subscribed.",
-                    name,
+                    listener.describe(),
                     _MAX_RUNS,
                 )
-            if runs[run] <= _MAX_RUNS:
-                run()
+            if runs[listener] <= _MAX_RUNS:
+                listener._deliver()
 
 
 _runtime = _ThreadState()
