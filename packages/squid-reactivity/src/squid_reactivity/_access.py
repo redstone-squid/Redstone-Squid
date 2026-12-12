@@ -12,12 +12,20 @@ from enum import Enum
 from threading import current_thread
 from typing import TYPE_CHECKING, Protocol
 
-from squid_reactivity._addresses import CellAddress, SubscriptionSource
 from squid_reactivity._errors import ReactiveWriteError, StaleReactiveContextError
 from squid_reactivity._tracking import FRAME
 
 if TYPE_CHECKING:
+    from squid_reactivity._cells import CellAddress, SubscriberRegistry
     from squid_reactivity.transactions._engine import _TransactionEngine
+
+
+class SubscriptionSource(Protocol):
+    """Provide the registry used to subscribe to named changes on an object."""
+
+    __slots__ = ()
+
+    _reactive_subscribers: SubscriberRegistry
 
 
 class ReactiveStateOwner(SubscriptionSource, Protocol):

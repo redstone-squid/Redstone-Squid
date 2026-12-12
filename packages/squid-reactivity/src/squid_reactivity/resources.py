@@ -20,9 +20,8 @@ from enum import StrEnum
 from types import TracebackType
 from typing import Any, Literal, Protocol, cast, overload, override
 
-from squid_reactivity._access import ReactiveStateOwner
-from squid_reactivity._addresses import CellAddress, SubscriberRegistry, SubscriptionSource
-from squid_reactivity._cells import _MISSING, _Missing
+from squid_reactivity._access import ReactiveStateOwner, SubscriptionSource
+from squid_reactivity._cells import _MISSING, CellAddress, SubscriberRegistry, _Missing
 from squid_reactivity._errors import ReactiveCycleError, _AtomicResourcePending
 from squid_reactivity._errors import ResourceNotReadyError as ResourceNotReadyError
 from squid_reactivity._model import declared_cells

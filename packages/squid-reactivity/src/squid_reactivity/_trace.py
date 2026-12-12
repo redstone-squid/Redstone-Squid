@@ -7,8 +7,6 @@ from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal
 
-from squid_reactivity._addresses import CellAddress
-
 if TYPE_CHECKING:
     from squid_reactivity._tracking import _ReactiveSource
 
@@ -58,12 +56,7 @@ class Trace:
 
     def _invalidate(self, target: object, name: str, source: _ReactiveSource, expected: int, actual: int) -> None:
         address = source.address
-        if isinstance(address, CellAddress):
-            label = f"{type(address.owner).__name__}.{address.name}"
-        elif address is None:
-            label = getattr(source, "_label", type(source).__name__)
-        else:
-            label = type(address).__name__
+        label = address._trace_label if address is not None else getattr(source, "_label", type(source).__name__)
         self._events.append(Invalidation(id(target), name, id(source), label, expected, actual))
 
 

@@ -6,8 +6,7 @@ from dataclasses import dataclass
 from typing import Protocol, override, runtime_checkable
 from weakref import WeakValueDictionary
 
-from squid_reactivity._addresses import CellAddress
-from squid_reactivity._cells import _Version
+from squid_reactivity._cells import CellAddress, _Version
 from squid_reactivity._runtime import _runtime
 
 logger = logging.getLogger(__name__)
@@ -36,6 +35,10 @@ class Topic:
         self._bus = bus
         self.name = name
         self._version = _Version(self)
+
+    @property
+    def _trace_label(self) -> str:
+        return type(self).__name__
 
     def watch(self) -> None:
         """Track invalidation without adding a transaction commit precondition."""

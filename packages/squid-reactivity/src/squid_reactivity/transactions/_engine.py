@@ -28,8 +28,7 @@ from squid_reactivity._access import (
     block_writes,
     relaxed_read,
 )
-from squid_reactivity._addresses import CellAddress
-from squid_reactivity._cells import _Cell, _Missing
+from squid_reactivity._cells import CellAddress, _Cell, _Missing
 from squid_reactivity._errors import (
     FrameworkIntegrityError,
     ReactiveConflictError,

@@ -12,7 +12,7 @@ from types import TracebackType
 from typing import Self, override
 
 from squid_reactivity._access import _CURRENT_TRANSACTION
-from squid_reactivity._addresses import CellAddress
+from squid_reactivity._cells import CellAddress
 from squid_reactivity._runtime import _runtime
 from squid_reactivity._trace import ListenerDecision, _recording
 from squid_reactivity._tracking import Dependencies, _equal, capture_reads, observe_reads
