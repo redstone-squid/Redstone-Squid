@@ -84,10 +84,16 @@ class _Staged[ValueT]:
     name: str
     cell: _Cell[ValueT]
     value: ValueT | _Missing
-    version: int
+    revision: int
     reversible: bool
     default: ValueT | _Missing = _MISSING
     """The declared default this transaction reads while the staged value is empty."""
+
+    @property
+    def version(self) -> int:
+        # A blind write may have been overtaken while the transaction awaited.
+        # Readers must see the revision that publication will actually install.
+        return max(self.revision, self.cell.version + 1)
 
 
 @dataclass(slots=True)
@@ -224,7 +230,7 @@ class _TransactionEngine:
                 changes[1].append(address)
         else:
             entry.value = value
-            entry.version += 1
+            entry.revision = entry.version + 1
             entry.reversible = entry.reversible and cell.reversible
         # The staged version is what a read inside this transaction reports, so a computed that
         # sampled it has to be told the world moved even though nothing is published yet.
@@ -316,6 +322,13 @@ class _TransactionEngine:
                 block_writes("a transaction participant cannot write while preparing"),
                 relaxed_read(),
             ):
+                # Revalidate parents against the winning child, regardless of
+                # participant enlistment order. A private cache fill loses to
+                # a newer committed generation, or may belong to a child task.
+                for resource, local in tuple(self.resource_views.items()):
+                    if local.loaded and (local.superseded or self.participants.get(resource) is None):
+                        del self.resource_views[resource]
+                        _runtime.bump_epoch()
                 changes = self.participants.prepare(_FrozenTransactionView(self))
         else:
             changes = ()
@@ -448,7 +461,7 @@ class _TransactionEngine:
                     SlotValue.from_raw(entry.cell.value),
                     SlotValue.from_raw(entry.value),
                     entry.cell.version,
-                    max(entry.version, entry.cell.version + 1),
+                    entry.version,
                     reversible=entry.reversible,
                 )
                 for entry in self.writes.values()

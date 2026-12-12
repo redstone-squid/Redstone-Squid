@@ -376,6 +376,10 @@ class _ResourceView[ValueT](TransactionParticipant[bool]):
         return self.explicit or self.loaded or self._loading is not None
 
     @property
+    def superseded(self) -> bool:
+        return not self.explicit and self.resource._committed.version != self.base_version
+
+    @property
     def watched(self) -> Dependencies:
         return self._loading.inputs if self._loading is not None else self._inputs
 
@@ -383,7 +387,7 @@ class _ResourceView[ValueT](TransactionParticipant[bool]):
     def prepare(self, view: TransactionView) -> bool:
         # A cache fill must not overwrite a newer committed generation. Explicit
         # writes follow normal last-writer semantics.
-        if not self.explicit and (not self.loaded or self.resource._committed.version != self.base_version):
+        if self.superseded:
             return False
         if self._replacement:
             self._inputs = self.watched.rebased()

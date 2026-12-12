@@ -184,3 +184,34 @@ async def test_invalidate_after_replace_and_reload_in_one_transaction() -> None:
     with transaction():
         page.title.invalidate()
     assert page.title.status == Pending(Ready("Page 1"))
+
+
+async def test_blind_write_and_competing_commit_cannot_share_a_revision() -> None:
+    page = Page()
+    assert await page.title == "Page 1"
+
+    def compete() -> None:
+        page.key = 3
+        page.title.replace("Page 3")
+
+    with transaction():
+        page.key = 2
+        Context().run(compete)
+        assert await page.title == "Page 2"
+        page.title.replace("edited")
+    assert page.key == 2
+    assert page.title.status == Ready("edited")
+
+
+async def test_an_obsolete_child_load_cannot_publish_its_parent() -> None:
+    class Article(Page):
+        @resource
+        async def heading(self) -> str:
+            return (await self.title).upper()
+
+    page = Article()
+    with transaction():
+        assert await page.heading == "PAGE 1"
+        Context().run(page.title.replace, "edited")
+    assert page.heading.status == Pending()
+    assert await page.heading == "EDITED"
