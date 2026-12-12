@@ -5,7 +5,7 @@ mismatch either shows different builds than a page counts or reveals an identity
 owner hid.
 """
 
-from sqlalchemy import Subquery, case, column, select, table, union
+from sqlalchemy import Subquery, case, column, select, table, union, union_all
 
 from squid.core.accounts.models import Account, AccountIdentity, AccountProfile, PublicAccountRedirect
 
@@ -43,7 +43,9 @@ def attributed_credits(*, viewer_account_id: int | None = None) -> Subquery:
         (BUILD_CREDITS.c.kind == "minecraft_bedrock", "bedrock"),
     )
     credit = (BUILD_CREDITS.c.build_id, BUILD_CREDITS.c.position, BUILD_CREDITS.c.name, BUILD_CREDITS.c.role)
-    owners = union(
+    # The branches are disjoint by account_id. Each build position is unique,
+    # and a provider subject can match only one identity.
+    owners = union_all(
         select(*credit, AccountIdentity.account_id)
         .join(
             AccountIdentity,
