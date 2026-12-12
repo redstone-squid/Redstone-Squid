@@ -2,12 +2,14 @@
 
 from collections.abc import Iterator
 from dataclasses import dataclass, replace
-from decimal import Decimal
+from decimal import Decimal, localcontext
 
 from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.domain.expansion_evaluation import ExpansionDiagnostic, NormalizedExpansion, PointStatus
 from squid.core.builds.domain.timing import TimingConvention
 from squid.core.catalogue.domain.titles import TitleTag
+from squid.core.errors import DataIntegrityError
+from squid.core.i18n import tr
 from squid.core.records.domain import BuildKind, Candidate, DoorCategory, ExtenderCategory
 from squid.core.records.domain.door_evidence import LiveDoorConfiguration
 from squid.core.records.domain.models import RecordTagRole
@@ -48,8 +50,10 @@ class CandidateTag:
         if value is None:
             return self.name
         if isinstance(value, Decimal):
-            value *= self.display_scale
-        rendered_value = _render_scalar(value)
+            # A product has at most the sum of its operands' significant digits.
+            with localcontext(prec=len(value.as_tuple().digits) + len(self.display_scale.as_tuple().digits)):
+                value *= self.display_scale
+        rendered_value = serialize_category_value(value)
         unit = self.display_unit or ""
         return self.render_template.format(name=self.name, value=rendered_value, unit=unit).strip()
 
@@ -154,9 +158,18 @@ class CandidateBuild:
         )
 
 
-def _render_scalar(value: Decimal | str | bool) -> str:
+def serialize_category_value(value: Decimal | str | bool | None) -> str:
     if isinstance(value, Decimal):
-        return format(value.normalize(), "f")
+        # normalize() rounds to the active decimal context and can merge distinct thresholds.
+        if not value:
+            return "0"
+        text = format(value, "f")
+        return text.rstrip("0").rstrip(".") if "." in text else text
     if isinstance(value, bool):
         return str(value).lower()
-    return value
+    if isinstance(value, str):
+        return value
+    msg = tr(
+        t"records-parameterized-record-restriction = Parameterized record restriction is missing a category value."
+    )
+    raise DataIntegrityError(msg)

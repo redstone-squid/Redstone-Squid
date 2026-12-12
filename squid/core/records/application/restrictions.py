@@ -1,4 +1,4 @@
-"""Restriction subsets and value thresholds shared by point and regional record querys."""
+"""Restriction subsets and value thresholds shared by point and regional record queries."""
 
 from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
@@ -6,9 +6,7 @@ from dataclasses import replace
 from decimal import Decimal, InvalidOperation
 from itertools import combinations, product
 
-from squid.core.errors import DataIntegrityError
-from squid.core.i18n import tr
-from squid.core.records.application.candidates import CandidateBuild, CandidateTag
+from squid.core.records.application.candidates import CandidateBuild, CandidateTag, serialize_category_value
 from squid.core.tags.official import OFFICIAL_TAGS
 
 
@@ -92,19 +90,6 @@ def restriction_values(restrictions: Sequence[CandidateTag]) -> tuple[tuple[int,
             if tag.category_value is not None
         )
     )
-
-
-def serialize_category_value(value: Decimal | str | bool | None) -> str:
-    if isinstance(value, Decimal):
-        return format(value.normalize(), "f")
-    if isinstance(value, bool):
-        return str(value).lower()
-    if isinstance(value, str):
-        return value
-    msg = tr(
-        t"records-parameterized-record-restriction = Parameterized record restriction is missing a category value."
-    )
-    raise DataIntegrityError(msg)
 
 
 def _coerce_category_value(tag: CandidateTag, value: str) -> Decimal | str | bool | None:

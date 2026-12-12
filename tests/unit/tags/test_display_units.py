@@ -5,6 +5,7 @@ from decimal import Decimal
 
 import pytest
 
+from squid.core.records.application.candidates import serialize_category_value
 from squid.core.records.infrastructure.candidates import _restriction_tags
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
 from squid.core.tags.models import TagAssignment, TagDefinition, UnitDefinition, convert_display_value
@@ -34,6 +35,9 @@ def test_display_conversion_and_category_thresholds() -> None:
     tag = _restriction_tags([assignment])[0]
     assert tag.assigned_value == Decimal(20)
     assert replace(tag, category_value=Decimal(40)).category_name == "Delay: 2 second"
+    threshold = Decimal("123456789012345678901234567891.00")
+    assert serialize_category_value(threshold) == "123456789012345678901234567891"
+    assert replace(tag, category_value=threshold).category_name == "Delay: 6172839450617283945061728394.55 second"
     assignment.display_unit_definition = tick
     assert assignment.presentation_value == Decimal(20)
     assert assignment.value == Decimal(20)
