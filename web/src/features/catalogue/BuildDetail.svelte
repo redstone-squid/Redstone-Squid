@@ -307,6 +307,22 @@
         {/if}
       {/snippet}
       {#snippet actions()}
+        {#if build.status === "approved" && typeof favourite === "object"}
+          <Button href={favourite.signInHref} icon={Star} iconOnly label={m.favouritesAdd()} />
+        {:else if build.status === "approved" && favourite !== undefined}
+          <form method="post">
+            <input type="hidden" name="build_id" value={build.id} />
+            <Button
+              type="submit"
+              name="favourite"
+              value={favourite === true ? "remove" : "add"}
+              icon={Star}
+              iconOnly
+              iconClass={favourite === true ? "fill-favourite text-favourite" : undefined}
+              label={favourite === true ? m.favouritesAdded() : m.favouritesAdd()}
+            />
+          </form>
+        {/if}
         {#if build.original_message_url}
           <Button
             href={build.original_message_url}
@@ -316,22 +332,6 @@
           >
             {m.buildOriginalMessage()}
           </Button>
-        {/if}
-        {#if build.status === "approved" && typeof favourite === "object"}
-          <Button href={favourite.signInHref} icon={Star}>{m.favouritesAdd()}</Button>
-        {:else if build.status === "approved" && favourite !== undefined}
-          <form method="post">
-            <input type="hidden" name="build_id" value={build.id} />
-            <Button
-              type="submit"
-              name="favourite"
-              value={favourite === true ? "remove" : "add"}
-              icon={Star}
-              iconClass={favourite === true ? "fill-favourite text-favourite" : undefined}
-            >
-              {favourite === true ? m.favouritesAdded() : m.favouritesAdd()}
-            </Button>
-          </form>
         {/if}
         {#if build.status === "approved"}{@render collections?.()}{/if}
         {#if build.viewer && build.viewer.edit_mode !== "unavailable"}

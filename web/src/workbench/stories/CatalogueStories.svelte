@@ -268,10 +268,10 @@
   description={m.storyBuilddetailDescription()}
 >
   <Variant label={m.storyDoorWithEverything()}>
-    <div class={pageFrame}><BuildDetail build={buildPages.door} /></div>
+    <div class={pageFrame}><BuildDetail build={buildPages.door} favourite={true} /></div>
   </Variant>
   <Variant label={m.storyPendingExtender()}>
-    <div class={pageFrame}><BuildDetail build={buildPages.extender} /></div>
+    <div class={pageFrame}><BuildDetail build={buildPages.extender} favourite={false} /></div>
   </Variant>
 </Story>
 
