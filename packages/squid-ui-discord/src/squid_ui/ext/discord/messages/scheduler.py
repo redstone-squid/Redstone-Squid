@@ -7,11 +7,11 @@ import weakref
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING, overload
+from typing import TYPE_CHECKING
 
 import anyio
 
-from squid_reactivity.topics import BusAddress, CellAddress, DependencyAddress, TopicBus, TopicName
+from squid_reactivity.topics import DependencyAddress, TopicBus
 from squid_ui.ext.discord.messages.contracts import Scheduler
 from squid_ui.profiling import NoOpProfiler, OperationKind, PresentationStatus, Profiler, TraceLink
 
@@ -155,8 +155,8 @@ class MessageRootScheduler(Scheduler):
         message_root.invalidate()
         self._enqueue(message_root)
 
-    def schedule_reactive(self, message_root: AnyMessageRoot, address: BusAddress) -> None:
-        """Enqueue a refresh attributed to one bus address."""
+    def schedule_reactive(self, message_root: AnyMessageRoot, address: DependencyAddress) -> None:
+        """Enqueue a refresh attributed to one dependency."""
         if message_root.finished:
             return
         message_root.runtime.invalidate_address(address)
@@ -217,31 +217,22 @@ class MessageRootScheduler(Scheduler):
             return
         await self._queue.join()
 
-    @overload
-    def follow(self, message_root: AnyMessageRoot, *topics: TopicName) -> Callable[[], None]: ...
-
-    @overload
-    def follow(self, message_root: AnyMessageRoot, *topics: CellAddress) -> Callable[[], None]: ...
-
-    def follow(self, message_root: AnyMessageRoot, *topics: BusAddress) -> Callable[[], None]:
-        """Refresh ``message_root`` when an exact topic changes; return an unfollow callback.
+    def follow(self, message_root: AnyMessageRoot, *addresses: DependencyAddress) -> Callable[[], None]:
+        """Refresh ``message_root`` when a dependency changes; return an unfollow callback.
 
         Call this before the mount's initial send so a write cannot land between its first
         read and subscription. The mount must use this scheduler as its scheduler; that lets
         several topic callbacks coalesce without running a mount concurrently with itself.
         Bindings are live-process state and must be recreated by a host recovery hook.
         """
-        if self.bus is None:
-            message = "cannot follow topics without a topic bus"
-            raise RuntimeError(message)
         if message_root.finished:
             message = "cannot follow a finished mount"
             raise ValueError(message)
         if message_root.scheduler is not self:
             message = "a followed mount must use this scheduler as its scheduler"
             raise ValueError(message)
-        if not topics:
-            message = "follow requires at least one topic"
+        if not addresses:
+            message = "follow requires at least one address"
             raise ValueError(message)
 
         unsubscribers: list[Callable[[], None]] = []
@@ -263,13 +254,18 @@ class MessageRootScheduler(Scheduler):
 
         message_root_ref = weakref.ref(message_root, lambda _: unfollow())
 
-        def refresh(topic: BusAddress) -> None:
+        def refresh(topic: DependencyAddress) -> None:
             if (current := message_root_ref()) is None:
                 unfollow()
                 return
             self.schedule_reactive(current, topic)
 
-        unsubscribers.extend(self.bus.subscribe(topic, refresh) for topic in topics)
+        try:
+            unsubscribers.extend(address.subscribe(refresh) for address in addresses)
+        except Exception:
+            for unsubscribe in unsubscribers:
+                unsubscribe()
+            raise
         self._followed[message_root] = self._followed.get(message_root, 0) + 1
 
         async def finish(finished: AnyMessageRoot) -> None:

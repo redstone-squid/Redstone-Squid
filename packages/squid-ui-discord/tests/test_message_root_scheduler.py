@@ -9,7 +9,7 @@ from typing import Any, override
 import anyio
 import pytest
 
-from squid_reactivity import LocalTopicBus, TopicName
+from squid_reactivity import CellAddress, LocalTopicBus, Reactive, TopicName, state, transaction
 from squid_ui import Component
 from squid_ui.ext.discord import Everyone, MessageRoot, MessageRootScheduler, PauseUpdates, RenewEphemeral, delivery
 from squid_ui.ext.discord import testing as sd
@@ -136,7 +136,7 @@ async def test_follow_coalesces_topics_and_unsubscribes_on_finish() -> None:
     scheduler = MessageRootScheduler(bus)
     message_root = MessageRoot(Empty(), access=Everyone(), scheduler=scheduler)
     message_root.refresh = AsyncCallRecorder()  # pyrefly: ignore
-    scheduler.follow(message_root, TopicName("build", "42"), TopicName("group", "7"), TopicName("index", "recent"))
+    scheduler.follow(message_root, bus.topic("build", "42"), bus.topic("group", "7"), bus.topic("index", "recent"))
 
     bus.publish(TopicName("build", "42"), TopicName("group", "7"), TopicName("index", "recent"))
 
@@ -153,7 +153,7 @@ async def test_follow_rejects_a_message_root_that_already_finished() -> None:
     await message_root.finish(disable=False)
 
     with pytest.raises(ValueError, match="finished"):
-        scheduler.follow(message_root, TopicName("build", "42"))
+        scheduler.follow(message_root, bus.topic("build", "42"))
 
 
 async def test_expiry_sweep_flushes_pause_chrome_once_and_renewal_rearms_it() -> None:
@@ -283,7 +283,7 @@ def test_collected_message_root_unsubscribes() -> None:
     bus = LocalTopicBus()
     scheduler = MessageRootScheduler(bus)
     message_root = MessageRoot(Empty(), access=Everyone(), scheduler=scheduler)
-    scheduler.follow(message_root, TopicName("build", "42"))
+    scheduler.follow(message_root, bus.topic("build", "42"))
     reference = weakref.ref(message_root)
 
     del message_root
@@ -306,13 +306,28 @@ async def test_collected_delivered_message_root_leaves_the_expiry_watch() -> Non
     assert not scheduler._watched
 
 
-def test_follow_requires_its_bus_and_scheduler() -> None:
+def test_follow_requires_the_mounts_scheduler() -> None:
     message_root = MessageRoot(Empty(), access=Everyone())
-
-    with pytest.raises(RuntimeError, match="topic bus"):
-        MessageRootScheduler().follow(message_root, TopicName("build", "42"))
     with pytest.raises(ValueError, match="scheduler"):
-        MessageRootScheduler(LocalTopicBus()).follow(message_root, TopicName("build", "42"))
+        MessageRootScheduler().follow(message_root, LocalTopicBus().topic("build", "42"))
+
+
+async def test_follow_cell_refreshes_on_commit_without_a_bus() -> None:
+    class Selection(Reactive):
+        selected = state(0)
+
+    selection = Selection()
+    scheduler = MessageRootScheduler()
+    message_root = MessageRoot(Empty(), access=Everyone(), scheduler=scheduler)
+    refresh = AsyncCallRecorder()
+    message_root.refresh = refresh  # pyrefly: ignore
+    scheduler.follow(message_root, CellAddress(selection, "selected"))
+
+    with transaction():
+        selection.selected = 1
+
+    await sd.drain(scheduler)
+    assert refresh.await_count == 1
 
 
 @pytest.mark.parametrize(

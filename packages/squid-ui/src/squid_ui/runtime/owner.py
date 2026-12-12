@@ -6,7 +6,7 @@ from types import MappingProxyType
 from typing import Any
 
 from squid_reactivity import Subscriptions
-from squid_reactivity.topics import BusAddress, DependencyAddress
+from squid_reactivity.topics import DependencyAddress
 from squid_ui._placements import PlacementScopes
 from squid_ui.authoring.semantic import ComponentPlacement, Document, LayoutNode
 from squid_ui.authoring.traversal import map_layout_children
@@ -230,8 +230,8 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
             check_dependencies=check_dependencies,
         )
 
-    def invalidate_addresses(self, addresses: Iterable[BusAddress]) -> None:
-        """Invalidate only component snapshots that observed any current bus address."""
+    def invalidate_addresses(self, addresses: Iterable[DependencyAddress]) -> None:
+        """Invalidate only component snapshots that observed any of the addresses."""
         if self.closed:
             return
         requested = set(addresses)
@@ -245,8 +245,8 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
         matched, covered = self._cache.observing(relevant)
         self._invalidate_components(matched, force_all=not covered, check_dependencies=True)
 
-    def invalidate_address(self, address: BusAddress) -> None:
-        """Invalidate component snapshots that observed one current bus address."""
+    def invalidate_address(self, address: DependencyAddress) -> None:
+        """Invalidate component snapshots that observed the address."""
         self.invalidate_addresses((address,))
 
     def _invalidate_components(

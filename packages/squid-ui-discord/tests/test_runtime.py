@@ -144,7 +144,7 @@ async def test_run_serves_a_refresh_the_host_reactor_queued() -> None:
     assert runtime.scheduler is not None
     message_root = runtime.mount(Panel(), access=sd.Everyone(), timeout=None)
     message_root.refresh = AsyncCallRecorder()  # pyrefly: ignore
-    runtime.scheduler.follow(message_root, TopicName("build", "42"))
+    runtime.scheduler.follow(message_root, bus.topic("build", "42"))
 
     task = asyncio.create_task(runtime.run())
     try:
