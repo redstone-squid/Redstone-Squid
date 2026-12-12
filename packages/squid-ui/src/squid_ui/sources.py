@@ -247,7 +247,10 @@ class OffsetSource[ItemT]:
         raise NotImplementedError
 
     async def fetch(self, position: Position, fetch_size: int) -> Batch[ItemT]:
-        offset = position.offset
+        if fetch_size < 1:
+            message = "fetch_size must be positive"
+            raise ValueError(message)
+        offset = max(0, position.offset) // fetch_size * fetch_size
         result = await self.read(offset, fetch_size)
         if offset and offset >= result.total:
             offset = max(0, (result.total - 1) // fetch_size * fetch_size)

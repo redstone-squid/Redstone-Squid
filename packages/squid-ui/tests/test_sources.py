@@ -2,6 +2,7 @@
 
 import asyncio
 from dataclasses import dataclass
+from typing import override
 
 import anyio
 import pytest
@@ -11,7 +12,9 @@ from squid_ui.sources import (
     BatchLoader,
     CountPrecision,
     Direction,
+    OffsetSource,
     Position,
+    Slice,
     SourceCapabilities,
     list_source,
 )
@@ -272,3 +275,18 @@ def test_backward_fixed_groups_require_a_reachable_preceding_group(batch: Batch[
 async def test_list_source_rejects_an_empty_fetch_size(fixed_groups: bool) -> None:
     with pytest.raises(ValueError, match="fetch_size"):
         await list_source(("item",), fixed_groups=fixed_groups).fetch(Position(), 0)
+
+
+@pytest.mark.parametrize(("offset", "expected"), [(-1, 0), (1, 0), (3, 2), (10, 4)])
+async def test_offset_source_resolves_the_group_containing_the_requested_item(offset: int, expected: int) -> None:
+    items = ("a", "b", "c", "d", "e")
+
+    class Entries(OffsetSource[str]):
+        @override
+        async def read(self, offset: int, limit: int) -> Slice[str]:
+            return Slice(items[offset : offset + limit], len(items))
+
+    loaded = await BatchLoader(Entries(), 2, str).load(Position(offset=offset))
+    assert loaded is not None
+    assert loaded.position == Position(offset=expected)
+    assert loaded.batch.items == items[expected : expected + 2]
