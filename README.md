@@ -11,6 +11,7 @@ submitting designs for review, and tracking records.
 
 - [Use the bot](docs/public/use-the-bot.md) to find builds and submit your own.
 - [Run your own instance](docs/public/docker.md) with Docker Compose.
+- [Use the REST API](docs/public/rest-api.md) to query the catalogue and submit edits.
 - [Build with Squid UI](docs/public/squid-ui.md), the Python framework behind
   the bot's interactive screens.
 

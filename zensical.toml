@@ -16,6 +16,7 @@ Home = "index.md"
 "Redstone Squid" = [
     { "Use the bot" = "use-the-bot.md" },
     { "Run your own instance" = "docker.md" },
+    { "Use the REST API" = "rest-api.md" },
 ]
 
 [[project.nav]]
