@@ -4,12 +4,12 @@ A capture records the sources read by a computation. Dependencies can validate
 those versions or find the addresses a consumer needs to subscribe to.
 """
 
-from collections.abc import Callable, Generator, Iterable, Iterator
+from collections.abc import Callable, Generator, Iterable
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Protocol
 
-from squid_reactivity._evaluation import collecting, read_only
+from squid_reactivity._evaluation import collecting
 from squid_reactivity._trace import _recording
 
 if TYPE_CHECKING:
@@ -55,27 +55,24 @@ class Dependencies:
         """Keep the last version read from each source."""
         self.sources[source] = version
 
-    def _changes(self) -> Iterator[tuple[_ReactiveSource, int, int]]:
-        # Validation can re-enter a load that is still recording reads.
-        for source, seen in tuple(self.sources.items()):
-            actual = source.validated_version()
-            if actual != seen:
-                yield source, seen, actual
-
     def current(self) -> bool:
         """Stop at the first changed input, since validation may run user code."""
         return self._current(self, "Dependencies")
 
-    def _current(self, target: object, name: str) -> bool:
-        for source, seen, actual in self._changes():
-            if recording := _recording():
-                recording._invalidate(target, name, source, seen, actual)
-            return False
+    def _current(self, target: object, name: str, *, settled: bool = False) -> bool:
+        # A load or capture may still be recording reads during validation.
+        inputs = self.sources.items() if settled else tuple(self.sources.items())
+        for source, seen in inputs:
+            actual = source.validated_version()
+            if actual != seen:
+                if recording := _recording():
+                    recording._invalidate(target, name, source, seen, actual)
+                return False
         return True
 
     def changed(self) -> tuple[_ReactiveSource, ...]:
         """Validate all direct inputs and return changed sources in read order."""
-        return tuple(source for source, _, _ in self._changes())
+        return tuple(source for source, seen in tuple(self.sources.items()) if source.validated_version() != seen)
 
     def rebased(self) -> Dependencies:
         """Take a fresh baseline for the same inputs without changing this capture."""
@@ -123,7 +120,7 @@ def capture_reads() -> Generator[Dependencies]:
 def observe_reads() -> Generator[Dependencies]:
     """Collect dependencies of a read-only computation."""
     dependencies = Dependencies()
-    with read_only(), collecting(dependencies):
+    with collecting(dependencies, readonly=True):
         yield dependencies
 
 

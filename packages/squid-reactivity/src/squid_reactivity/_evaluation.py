@@ -2,7 +2,7 @@
 
 from collections.abc import Generator
 from contextlib import contextmanager
-from contextvars import ContextVar
+from contextvars import ContextVar, Token
 from typing import TYPE_CHECKING, NamedTuple, Protocol
 
 from squid_reactivity._errors import ReactiveCycleError
@@ -71,23 +71,22 @@ def settling(node: object) -> Generator[None]:
         yield
 
 
-@contextmanager
-def collecting(inputs: Dependencies, *, loading: object | None = None) -> Generator[None]:
-    with FRAME.set(FRAME.get()._replace(collector=inputs, loading=loading)):
-        yield
+def collecting(
+    inputs: Dependencies, *, loading: object | None = None, readonly: bool = False
+) -> Token[EvaluationFrame]:
+    frame = FRAME.get()
+    return FRAME.set(
+        frame._replace(collector=inputs, loading=loading, read_only=object() if readonly else frame.read_only)
+    )
 
 
-@contextmanager
-def computing(node: object, inputs: Dependencies) -> Generator[None]:
-    with FRAME.set(FRAME.get()._replace(collector=inputs, loading=None, stack=entering(node), read_only=object())):
-        yield
+def computing(node: object, inputs: Dependencies) -> Token[EvaluationFrame]:
+    return FRAME.set(EvaluationFrame(inputs, None, FRAME.get().bindings, entering(node), object()))
 
 
-@contextmanager
-def delivering() -> Generator[None]:
+def delivering() -> Token[EvaluationFrame]:
     """Run listeners outside the caller's dependency capture and write restrictions."""
-    with FRAME.set(FRAME.get()._replace(collector=None, loading=None, read_only=None)):
-        yield
+    return FRAME.set(FRAME.get()._replace(collector=None, loading=None, read_only=None))
 
 
 @contextmanager

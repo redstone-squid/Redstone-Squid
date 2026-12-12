@@ -55,7 +55,9 @@ class _Derived(_ReactiveSource):
 
     def read(self) -> Any:
         cache = self._validated_cache()
-        FRAME.get().record(self, cache.version)
+        collector = FRAME.get().collector
+        if collector is not None:
+            collector.record(self, cache.version)
         return cache.value
 
     @override
@@ -84,7 +86,7 @@ class _Derived(_ReactiveSource):
     def _validated_cache(self) -> _ComputedCache:
         cache = self.current_cache()
         recording = _recording()
-        if cache.epoch == _runtime.epoch or (cache.settled and cache.inputs._current(self, self._label)):
+        if cache.epoch == _runtime.epoch or (cache.settled and cache.inputs._current(self, self._label, settled=True)):
             cache.epoch = _runtime.epoch
             if recording:
                 recording._events.append(Computation(id(self), self._label, "hit"))
@@ -93,7 +95,7 @@ class _Derived(_ReactiveSource):
         # be recomputed rather than holding a value nothing verified.
         cache.settled = False
         cache.epoch = -1
-        cache.inputs = Dependencies()
+        cache.inputs.sources = {}
         start = perf_counter_ns() if recording else 0
         try:
             with computing(self, cache.inputs):

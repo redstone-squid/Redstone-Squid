@@ -303,3 +303,19 @@ async def test_standalone_resource_notifies_readers_without_an_owner_callback() 
     assert source.invalidations == 0
     assert not observation.current()
     subscriptions.close()
+
+
+async def test_loader_self_read_is_only_tracked_by_nested_observers() -> None:
+    class Model(Reactive):
+        @resource
+        async def value(self) -> int:
+            assert self.value.pending
+            with observe_reads() as nested:
+                assert self.value.pending
+            assert nested.addresses() == (self.value.address,)
+            assert self.value.pending
+            return 42
+
+    model = Model()
+    assert await model.value.resolve() == Ready(42)
+    assert model.value.status == Ready(42)
