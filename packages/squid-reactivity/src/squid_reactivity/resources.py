@@ -40,7 +40,7 @@ from squid_reactivity._errors import ResourceNotReadyError as ResourceNotReadyEr
 from squid_reactivity._evaluation import cycle_path, settling
 from squid_reactivity._frame import FRAME
 from squid_reactivity._runtime import _bump_epoch
-from squid_reactivity._tracking import _DependencyCollector, _inputs_current, _ReactiveSource
+from squid_reactivity._tracking import Dependencies, _ReactiveSource
 from squid_reactivity.completion import Completion
 from squid_reactivity.diagnostics import ResourceEventSnapshot
 from squid_reactivity.diagnostics._observers import emit_async_event
@@ -201,14 +201,8 @@ class Resource[ValueT](AsyncBinding[ResourceStatus[ValueT]], _ReactiveSource, Su
         all advance the version. Dependents can therefore notice invalidation before
         the next load finishes.
         """
-        self.sources: dict[_ReactiveSource, int] = {
-            source: version for source, version in declared_cells(owner).items()
-        }
-        """State the last load read, and the version each held. Filled by tracking, not declared.
-
-        Seeded with everything the model declares, because a resource whose loader has not
-        run yet cannot say what it reads and may still be handed a value by `replace`.
-        """
+        # Before the first load, a replacement must follow all declared fields.
+        self._inputs = declared_cells(owner)
 
     @override
     def __str__(self) -> str:
@@ -303,18 +297,14 @@ class Resource[ValueT](AsyncBinding[ResourceStatus[ValueT]], _ReactiveSource, Su
 
     def track(self) -> None:
         """Record this resource and its version as a dependency of the current reader."""
-        consumer = FRAME.get().collector
-        if consumer is None or consumer is self:
-            return
-        if isinstance(consumer, _Load) and consumer.owner is self:
-            # This resource's own load is reading it. A dependency on itself would make every
-            # install invalidate the value it just installed.
-            return
-        consumer.sources[self] = self.version
+        frame = FRAME.get()
+        # A load reading its own status would invalidate itself on installation.
+        if frame.collector is not None and frame.loading is not self:
+            frame.collector.record(self, self.version)
 
     @override
     def dependencies(self) -> Iterable[_ReactiveSource]:
-        return self.sources
+        return self._inputs.sources
 
     @override
     def validated_version(self) -> int:
@@ -336,19 +326,14 @@ class Resource[ValueT](AsyncBinding[ResourceStatus[ValueT]], _ReactiveSource, Su
         """
         if self._rechecking:
             return
-        # During loading, check the dependencies already read by that load. self.sources
-        # belongs to the previous value and is empty while loading, so checking it would
-        # miss changes to inputs the active loader has used.
-        watched = self._loading.sources if self._loading is not None else self.sources
+        watched = self._loading.inputs if self._loading is not None else self._inputs
         self._rechecking = True
         try:
-            # Snapshotted: `settle()` re-checks a source, which can reach back into this
-            # resource, and a load still recording would otherwise resize the dict under us.
-            moved = not _inputs_current(self, self._label, tuple(watched.items()))
+            moved = not watched._current(self, self._label)
         finally:
             self._rechecking = False
         if moved:
-            self.sources = {}
+            self._inputs = Dependencies()
             self._invalidate(notify=False)
 
     def _invalidate(self, *, notify: bool) -> None:
@@ -358,15 +343,15 @@ class Resource[ValueT](AsyncBinding[ResourceStatus[ValueT]], _ReactiveSource, Su
         if notify:
             self._notify()
 
-    def _replace_now(self, value: ValueT, *, baseline: dict[_ReactiveSource, int] | None = None) -> None:
+    def _replace_now(self, value: ValueT, *, baseline: Dependencies | None = None) -> None:
         if baseline is None:
-            baseline = {source: source.validated_version() for source in self.sources}
+            baseline = self._inputs.rebased()
         self._new_generation()
         self._status = Ready(value)
         self._moved()
         # Re-baselined rather than dropped: an authoritative value is current for the inputs
         # as they stand now, and a later change to one of them should still reload.
-        self.sources = baseline
+        self._inputs = baseline
         self._notify()
 
     def _moved(self) -> None:
@@ -403,7 +388,7 @@ class Resource[ValueT](AsyncBinding[ResourceStatus[ValueT]], _ReactiveSource, Su
             return self._status
 
         completion: Completion[ResourceStatus[ValueT]] = Completion()
-        load = _Load(self, token, completion, _load_scope())
+        load = _Load(token, completion, _load_scope())
         self._loading = load
         return await completion.run(lambda: self._execute_load(load), lambda: self._status)
 
@@ -413,8 +398,8 @@ class Resource[ValueT](AsyncBinding[ResourceStatus[ValueT]], _ReactiveSource, Su
         self._emit_generation("started", generation)
         # The active load tracks its own dependencies. Retire the old value's dependencies
         # so they do not remain subscribed after this generation installs its result.
-        self.sources = {}
-        consumer = FRAME.set(FRAME.get()._replace(collector=load))
+        self._inputs = Dependencies()
+        consumer = FRAME.set(FRAME.get()._replace(collector=load.inputs, loading=self))
         try:
             try:
                 # A sentinel rather than a flag, so the abandoned branch below is the one place
@@ -430,7 +415,7 @@ class Resource[ValueT](AsyncBinding[ResourceStatus[ValueT]], _ReactiveSource, Su
                             # Re-read even on failure so the derivation can handle the
                             # dependency's error. Only the final run defines its inputs.
                             await pending.resource.resolve()
-                            load.sources.clear()
+                            load.inputs.sources.clear()
             except asyncio.CancelledError as error:
                 # Preserve external cancellation so the caller's task or deadline can handle it.
                 self._emit_generation("cancelled", generation, error)
@@ -447,7 +432,7 @@ class Resource[ValueT](AsyncBinding[ResourceStatus[ValueT]], _ReactiveSource, Su
             if token != self._request_token:
                 self._emit_generation("superseded", generation)
             else:
-                self.sources = load.sources
+                self._inputs = load.inputs
                 self._status = result
                 self._moved()
                 self._notify()
@@ -645,7 +630,7 @@ def resource(
     return decorate if loader is None else decorate(loader)
 
 
-class _Replacement(TransactionParticipant[dict[_ReactiveSource, int] | None]):
+class _Replacement(TransactionParticipant[Dependencies | None]):
     """Stage one resource replacement as a transaction participant.
 
     Repeated replace() calls in one transaction keep only the final value. Preparation
@@ -659,7 +644,7 @@ class _Replacement(TransactionParticipant[dict[_ReactiveSource, int] | None]):
         self.value: Any = _MISSING
 
     @override
-    def prepare(self, view: TransactionView) -> dict[_ReactiveSource, int] | None:
+    def prepare(self, view: TransactionView) -> Dependencies | None:
         """Capture dependency versions before publishing a replacement.
 
         Return None when no replacement was staged; otherwise apply() uses these versions
@@ -667,27 +652,27 @@ class _Replacement(TransactionParticipant[dict[_ReactiveSource, int] | None]):
         """
         if isinstance(self.value, _Missing):
             return None
-        return {source: source.validated_version() for source in self._resource.sources}
+        return self._resource._inputs.rebased()
 
     @override
-    def describe_change(self, prepared: dict[_ReactiveSource, int] | None) -> None:
+    def describe_change(self, prepared: Dependencies | None) -> None:
         return None
 
     @override
-    def apply(self, prepared: dict[_ReactiveSource, int] | None) -> None:
+    def apply(self, prepared: Dependencies | None) -> None:
         if prepared is not None:
             self._resource._replace_now(self.value, baseline=prepared)
 
     @override
-    def finalize(self, prepared: dict[_ReactiveSource, int] | None) -> None:
+    def finalize(self, prepared: Dependencies | None) -> None:
         """Do nothing: applying the replacement already sent its notifications."""
 
     @override
-    def abort(self, prepared: dict[_ReactiveSource, int] | None, cause: BaseException) -> None:
+    def abort(self, prepared: Dependencies | None, cause: BaseException) -> None:
         self.value = _MISSING
 
 
-class _Load[ValueT](_DependencyCollector):
+class _Load[ValueT]:
     """Keep one load's dependencies, cancellation scope, and completion signal.
 
     A superseded loader may continue running until cancellation reaches it, or
@@ -696,24 +681,18 @@ class _Load[ValueT](_DependencyCollector):
     still current installs its dependencies on the resource.
     """
 
-    __slots__ = ("completion", "owner", "scope", "sources", "token")
+    __slots__ = ("completion", "inputs", "scope", "token")
 
     def __init__(
         self,
-        owner: Resource[ValueT],
         token: int,
         completion: Completion[ResourceStatus[ValueT]],
         scope: LoadScope,
     ) -> None:
-        # `owner` is what keeps `Resource.track` able to recognise a self-read. While the load
-        # runs it, not the resource, is the `active collector`, so an identity check against the
-        # consumer alone would let a loader that reads its own resource subscribe the resource
-        # to itself -- which re-pends it forever rather than settling.
-        self.owner = owner
         self.token = token
         self.completion = completion
         self.scope = scope
-        self.sources: dict[_ReactiveSource, int] = {}
+        self.inputs = Dependencies()
 
 
 def _previous[ValueT](status: ResourceStatus[ValueT]) -> Ready[ValueT] | None:

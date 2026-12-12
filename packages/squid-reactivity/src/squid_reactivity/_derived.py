@@ -11,7 +11,7 @@ from squid_reactivity._evaluation import _equal, entering
 from squid_reactivity._frame import FRAME
 from squid_reactivity._runtime import _runtime
 from squid_reactivity._trace import Computation, _recording
-from squid_reactivity._tracking import _DependencyCollector, _inputs_current, _ReactiveSource
+from squid_reactivity._tracking import Dependencies, _ReactiveSource
 
 
 class _ComputedProperty:
@@ -23,10 +23,10 @@ class _ComputedProperty:
 
 
 @dataclass(slots=True)
-class _ComputedCache(_DependencyCollector):
+class _ComputedCache:
     """A computed result and its dependencies in one transaction/read-policy view."""
 
-    sources: dict[_ReactiveSource, int] = field(default_factory=dict)
+    inputs: Dependencies = field(default_factory=Dependencies)
     value: Any = None
     version: int = 0
     settled: bool = False
@@ -58,12 +58,12 @@ class _Derived(_ReactiveSource):
         cache = self._validated_cache()
         consumer = FRAME.get().collector
         if consumer is not None:
-            consumer.sources[self] = cache.version
+            consumer.record(self, cache.version)
         return cache.value
 
     @override
     def dependencies(self) -> Iterable[_ReactiveSource]:
-        return self.current_cache().sources
+        return self.current_cache().inputs.sources
 
     @override
     def validated_version(self) -> int:
@@ -87,9 +87,7 @@ class _Derived(_ReactiveSource):
     def _validated_cache(self) -> _ComputedCache:
         cache = self.current_cache()
         recording = _recording()
-        if cache.epoch == _runtime.epoch or (
-            cache.settled and _inputs_current(self, self._label, cache.sources.items())
-        ):
+        if cache.epoch == _runtime.epoch or (cache.settled and cache.inputs._current(self, self._label)):
             cache.epoch = _runtime.epoch
             if recording:
                 recording._events.append(Computation(id(self), self._label, "hit"))
@@ -98,10 +96,12 @@ class _Derived(_ReactiveSource):
         # be recomputed rather than holding a value nothing verified.
         cache.settled = False
         cache.epoch = -1
-        cache.sources = {}
+        cache.inputs = Dependencies()
         start = perf_counter_ns() if recording else 0
         try:
-            with FRAME.set(FRAME.get()._replace(collector=cache, stack=entering(self), read_only=object())):
+            with FRAME.set(
+                FRAME.get()._replace(collector=cache.inputs, loading=None, stack=entering(self), read_only=object())
+            ):
                 value = self._function(self.owner)
         except Exception as error:
             if recording:

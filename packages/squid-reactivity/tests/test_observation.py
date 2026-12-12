@@ -156,3 +156,17 @@ def test_opaque_change_notifications_respect_read_only_scope() -> None:
     collaborator = model.collaborator
     with pytest.raises(ReactiveWriteError), read_only():
         model.mutated(collaborator)
+
+
+def test_changed_and_rebased_preserve_the_original_observation() -> None:
+    first, second = Model(), Model()
+    with capture_reads() as reads:
+        assert second.value == first.value
+    first.value = 1
+    second.value = 2
+    assert reads.changed() == tuple(reads.sources)
+    baseline = reads.rebased()
+    assert baseline.current()
+    assert not reads.current()
+    first.value = 3
+    assert tuple(source.address for source in baseline.changed()) == (CellAddress(first, "value"),)

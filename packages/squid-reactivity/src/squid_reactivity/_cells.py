@@ -95,7 +95,7 @@ class _Cell[ValueT](_ReactiveSource):
         """Record a read of this cell at `version` with whatever is consuming it."""
         consumer = FRAME.get().collector
         if consumer is not None:
-            consumer.sources[self] = version
+            consumer.record(self, version)
 
     @override
     def dependencies(self) -> tuple[_ReactiveSource, ...]:
@@ -135,7 +135,7 @@ class _Version(_ReactiveSource):
         """Record this version as a dependency of the active computation."""
         consumer = FRAME.get().collector
         if consumer is not None:
-            consumer.sources[self] = self.version
+            consumer.record(self, self.version)
 
     def advance(self) -> None:
         self.version += 1

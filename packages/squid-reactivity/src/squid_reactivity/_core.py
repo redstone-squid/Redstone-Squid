@@ -23,7 +23,7 @@ from squid_reactivity._cells import _MISSING, _Cell, _Missing
 from squid_reactivity._derived import _Computed
 from squid_reactivity._evaluation import _equal
 from squid_reactivity._frame import FRAME
-from squid_reactivity._tracking import untracked
+from squid_reactivity._tracking import Dependencies, untracked
 from squid_reactivity.transactions import transaction
 from squid_reactivity.transactions._engine import _write, report_undeclared_write
 
@@ -401,22 +401,22 @@ def inspect_computed(owner: ReactiveStateOwner) -> dict[str, ComputedReport]:
     for name, descriptor in _descriptors(type(owner), _Computed):
         node = descriptor.node(owner)
         cache = node.current_cache()
-        reports[name] = ComputedReport(id(node), cache.settled, cache.version, tuple(map(id, cache.sources)))
+        reports[name] = ComputedReport(id(node), cache.settled, cache.version, tuple(map(id, cache.inputs.sources)))
     return reports
 
 
-def declared_cells(owner: ReactiveStateOwner) -> dict[_Cell[Any], int]:
+def declared_cells(owner: ReactiveStateOwner) -> Dependencies:
     """Return all declared cells and their current versions.
 
     Resources use these as initial dependencies when replace supplies a value
     before the loader has run. The first load records the actual dependencies.
     """
-    presumed: dict[_Cell[Any], int] = {}
+    presumed = Dependencies()
     for klass in type(owner).__mro__:
         for descriptor in vars(klass).values():
             if isinstance(descriptor, _State):
                 cell = descriptor.cell(owner)
-                presumed[cell] = cell.validated_version()
+                presumed.record(cell, cell.validated_version())
     return presumed
 
 

@@ -250,11 +250,7 @@ class RenderCache[RenderTargetT: RenderTarget]:
                 for binding in cached.async_bindings
                 if async_render_policy(binding).pending_mode is PendingMode.ATOMIC
             }
-            moved = tuple(
-                source
-                for source, version in tuple(cached.observation.sources.items())
-                if source.validated_version() != version
-            )
+            moved = cached.observation.changed()
             if not moved or any(id(source) not in atomic for source in moved):
                 continue
             bindings = tuple(atomic[id(source)] for source in moved)

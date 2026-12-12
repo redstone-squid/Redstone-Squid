@@ -4,7 +4,7 @@ A capture records the sources read by a computation. Dependencies can validate
 those versions or find the addresses a consumer needs to subscribe to.
 """
 
-from collections.abc import Callable, Generator, Iterable
+from collections.abc import Callable, Generator, Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Protocol
@@ -40,27 +40,8 @@ class _ReactiveSource(Protocol):
         ...
 
 
-def _inputs_current(target: object, name: str, inputs: Iterable[tuple[_ReactiveSource, int]]) -> bool:
-    """Stop at the first mismatch. Further validation could run more user code."""
-    for source, seen in inputs:
-        actual = source.validated_version()
-        if actual != seen:
-            if recording := _recording():
-                recording._invalidate(target, name, source, seen, actual)
-            return False
-    return True
-
-
-class _DependencyCollector(Protocol):
-    """Receive source versions observed by a computation or asynchronous load."""
-
-    __slots__ = ()
-
-    sources: dict[_ReactiveSource, int]
-
-
 @dataclass(slots=True)
-class Dependencies(_DependencyCollector):
+class Dependencies:
     """Record sources and versions read within one dependency-capture scope.
 
     Computed values and resources remain direct dependencies rather than being flattened
@@ -70,14 +51,35 @@ class Dependencies(_DependencyCollector):
 
     sources: dict[_ReactiveSource, int] = field(default_factory=dict)
 
-    def current(self) -> bool:
-        """Whether every directly observed reactive source still yields the seen version.
+    def record(self, source: _ReactiveSource, version: int) -> None:
+        """Keep the last version read from each source."""
+        self.sources[source] = version
 
-        Validating a computed here preserves its version when its value is unchanged: an upstream write that
-        recomputes to the same value leaves the computed's version unchanged and therefore does
-        not invalidate a cached pure projection.
-        """
-        return _inputs_current(self, "Dependencies", tuple(self.sources.items()))
+    def _changes(self) -> Iterator[tuple[_ReactiveSource, int, int]]:
+        # Validation can re-enter a load that is still recording reads.
+        for source, seen in tuple(self.sources.items()):
+            actual = source.validated_version()
+            if actual != seen:
+                yield source, seen, actual
+
+    def current(self) -> bool:
+        """Stop at the first changed input, since validation may run user code."""
+        return self._current(self, "Dependencies")
+
+    def _current(self, target: object, name: str) -> bool:
+        for source, seen, actual in self._changes():
+            if recording := _recording():
+                recording._invalidate(target, name, source, seen, actual)
+            return False
+        return True
+
+    def changed(self) -> tuple[_ReactiveSource, ...]:
+        """Validate all direct inputs and return changed sources in read order."""
+        return tuple(source for source, _, _ in self._changes())
+
+    def rebased(self) -> Dependencies:
+        """Take a fresh baseline for the same inputs without changing this capture."""
+        return Dependencies({source: source.validated_version() for source in tuple(self.sources)})
 
     def addresses(self) -> tuple[DependencyAddress, ...]:
         """Every addressed cell this run reached, deduplicated, in read order.
@@ -113,7 +115,7 @@ def capture_reads() -> Generator[Dependencies]:
     direct dependencies; their upstream notification addresses are resolved on demand.
     """
     dependencies = Dependencies()
-    with FRAME.set(FRAME.get()._replace(collector=dependencies)):
+    with FRAME.set(FRAME.get()._replace(collector=dependencies, loading=None)):
         yield dependencies
 
 
@@ -121,7 +123,7 @@ def capture_reads() -> Generator[Dependencies]:
 def observe_reads() -> Generator[Dependencies]:
     """Collect dependencies of a read-only computation."""
     dependencies = Dependencies()
-    with FRAME.set(FRAME.get()._replace(read_only=object(), collector=dependencies)):
+    with FRAME.set(FRAME.get()._replace(read_only=object(), collector=dependencies, loading=None)):
         yield dependencies
 
 
