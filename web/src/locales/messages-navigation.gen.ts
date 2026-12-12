@@ -230,18 +230,6 @@ export function storySchematic(locale: Locale = getLocale()): string {
   }
 }
 
-/** Seconds */
-export function storySeconds(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Seconds";
-    case "zh-CN":
-      return "秒";
-    case "en-XA":
-      return "[" + "Šéçöñđš" + "···]";
-  }
-}
-
 /** Minutes */
 export function storyMinutes(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -366,6 +354,7 @@ export {
   storyNumbered,
   storyPreview,
   storyReject,
+  storySeconds,
   storyTable,
   storyTicks,
   storyVideo,

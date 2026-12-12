@@ -914,30 +914,6 @@ export function storyOffline(locale: Locale = getLocale()): string {
   }
 }
 
-/** Could not save */
-export function storyCouldNotSave(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Could not save";
-    case "zh-CN":
-      return "无法保存";
-    case "en-XA":
-      return "[" + "Çöûļđ ñöţ šåṽé" + "······]";
-  }
-}
-
-/** Changed elsewhere */
-export function storyChangedElsewhere(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Changed elsewhere";
-    case "zh-CN":
-      return "已在别处更改";
-    case "en-XA":
-      return "[" + "Çĥåñĝéđ éļšéŵĥéŕé" + "·······]";
-  }
-}
-
 /** Direct messages */
 export function storyDirectMessages(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -1835,11 +1811,13 @@ export {
   storyBreadcrumb,
   storyCancel,
   storyCards,
+  storyChangedElsewhere,
   storyChooseFiles,
   storyClose,
   storyCopied,
   storyCopperBolt55,
   storyCopyFailed,
+  storyCouldNotSave,
   storyDepth,
   storyDone,
   storyDoorEvidence,

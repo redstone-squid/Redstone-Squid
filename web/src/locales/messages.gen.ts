@@ -4547,6 +4547,18 @@ export function storyFailedToLoad(locale: Locale = getLocale()): string {
   }
 }
 
+/** Play */
+export function storyPlay(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Play";
+    case "zh-CN":
+      return "播放";
+    case "en-XA":
+      return "[" + "Þļåý" + "··]";
+  }
+}
+
 /** Door evidence */
 export function storyDoorEvidence(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -5099,6 +5111,18 @@ export function storyCards(locale: Locale = getLocale()): string {
   }
 }
 
+/** Seconds */
+export function storySeconds(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Seconds";
+    case "zh-CN":
+      return "秒";
+    case "en-XA":
+      return "[" + "Šéçöñđš" + "···]";
+  }
+}
+
 /** Reject */
 export function storyReject(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -5177,6 +5201,18 @@ export function storyRevokeLaptopCli(locale: Locale = getLocale()): string {
   }
 }
 
+/** Rename build */
+export function storyRenameBuild(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Rename build";
+    case "zh-CN":
+      return "重命名作品";
+    case "en-XA":
+      return "[" + "Ŕéñåɱé ƀûîļđ" + "·····]";
+  }
+}
+
 /** Filters */
 export function storyFilters(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -5186,6 +5222,18 @@ export function storyFilters(locale: Locale = getLocale()): string {
       return "筛选条件";
     case "en-XA":
       return "[" + "Ƒîļţéŕš" + "···]";
+  }
+}
+
+/** Build actions */
+export function storyBuildActions(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Build actions";
+    case "zh-CN":
+      return "作品操作";
+    case "en-XA":
+      return "[" + "Ɓûîļđ åçţîöñš" + "······]";
   }
 }
 
@@ -5543,6 +5591,18 @@ export function workbenchMotionDescription(locale: Locale = getLocale()): string
   }
 }
 
+/** Status help */
+export function storyStatusHelp(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Status help";
+    case "zh-CN":
+      return "状态帮助";
+    case "en-XA":
+      return "[" + "Šţåţûš ĥéļþ" + "·····]";
+  }
+}
+
 /** Remove { $label } */
 export function storyRemoveOption(
   args: { label: string | number },
@@ -5861,6 +5921,30 @@ export function storyStaffWillReview(locale: Locale = getLocale()): string {
         "Šţåƒƒ ŵîļļ ŕéṽîéŵ îţ ƀéƒöŕé îţ åþþéåŕš îñ ţĥé çåţåļöĝûé." +
         "·······················]"
       );
+  }
+}
+
+/** Could not save */
+export function storyCouldNotSave(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Could not save";
+    case "zh-CN":
+      return "无法保存";
+    case "en-XA":
+      return "[" + "Çöûļđ ñöţ šåṽé" + "······]";
+  }
+}
+
+/** Changed elsewhere */
+export function storyChangedElsewhere(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Changed elsewhere";
+    case "zh-CN":
+      return "已在别处更改";
+    case "en-XA":
+      return "[" + "Çĥåñĝéđ éļšéŵĥéŕé" + "·······]";
   }
 }
 
@@ -21014,5 +21098,467 @@ export function draftDeleted(locale: Locale = getLocale()): string {
       return "草稿已删除。";
     case "en-XA":
       return "[" + "Đŕåƒţ đéļéţéđ." + "······]";
+  }
+}
+
+/** Name and credits */
+export function storyDraftIdentity(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Name and credits";
+    case "zh-CN":
+      return "名称与署名";
+    case "en-XA":
+      return "[" + "Ñåɱé åñđ çŕéđîţš" + "·······]";
+  }
+}
+
+/** Build name */
+export function storyDraftDisplayName(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Build name";
+    case "zh-CN":
+      return "作品名称";
+    case "en-XA":
+      return "[" + "Ɓûîļđ ñåɱé" + "····]";
+  }
+}
+
+/** Shown next to the title generated from the build's details. */
+export function storyDraftDisplayNameHelp(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Shown next to the title generated from the build's details.";
+    case "zh-CN":
+      return "显示在根据作品详情生成的标题旁。";
+    case "en-XA":
+      return (
+        "[" +
+        "Šĥöŵñ ñéẋţ ţö ţĥé ţîţļé ĝéñéŕåţéđ ƒŕöɱ ţĥé ƀûîļđ'š đéţåîļš." +
+        "························]"
+      );
+  }
+}
+
+/** When it was finished */
+export function storyDraftCompletionDate(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "When it was finished";
+    case "zh-CN":
+      return "完成时间";
+    case "en-XA":
+      return "[" + "Ŵĥéñ îţ ŵåš ƒîñîšĥéđ" + "········]";
+  }
+}
+
+/** A year, month or day, such as 2019, 2019-03 or 2019-03-14. */
+export function storyDraftCompletionDateHelp(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "A year, month or day, such as 2019, 2019-03 or 2019-03-14.";
+    case "zh-CN":
+      return "可填写年份、月份或日期，例如 2019、2019-03 或 2019-03-14。";
+    case "en-XA":
+      return (
+        "[" +
+        "Å ýéåŕ, ɱöñţĥ öŕ đåý, šûçĥ åš 2019, 2019-03 öŕ 2019-03-14." +
+        "························]"
+      );
+  }
+}
+
+/** How you know */
+export function storyDraftCompletionEvidence(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "How you know";
+    case "zh-CN":
+      return "时间依据";
+    case "en-XA":
+      return "[" + "Ĥöŵ ýöû ķñöŵ" + "·····]";
+  }
+}
+
+/** Such as the video or message it was first shown in. */
+export function storyDraftCompletionEvidenceHelp(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Such as the video or message it was first shown in.";
+    case "zh-CN":
+      return "例如首次展示该作品的视频或消息。";
+    case "en-XA":
+      return "[" + "Šûçĥ åš ţĥé ṽîđéö öŕ ɱéššåĝé îţ ŵåš ƒîŕšţ šĥöŵñ îñ." + "·····················]";
+  }
+}
+
+/** Overall size */
+export function storyDraftBuildSize(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Overall size";
+    case "zh-CN":
+      return "整体尺寸";
+    case "en-XA":
+      return "[" + "Öṽéŕåļļ šîžé" + "·····]";
+  }
+}
+
+/** Build width */
+export function storyDraftBuildWidth(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Build width";
+    case "zh-CN":
+      return "作品宽度";
+    case "en-XA":
+      return "[" + "Ɓûîļđ ŵîđţĥ" + "·····]";
+  }
+}
+
+/** Build height */
+export function storyDraftBuildHeight(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Build height";
+    case "zh-CN":
+      return "作品高度";
+    case "en-XA":
+      return "[" + "Ɓûîļđ ĥéîĝĥţ" + "·····]";
+  }
+}
+
+/** Build depth */
+export function storyDraftBuildDepth(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Build depth";
+    case "zh-CN":
+      return "作品深度";
+    case "en-XA":
+      return "[" + "Ɓûîļđ đéþţĥ" + "·····]";
+  }
+}
+
+/** Works in */
+export function storyDraftWorksIn(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Works in";
+    case "zh-CN":
+      return "适用版本";
+    case "en-XA":
+      return "[" + "Ŵöŕķš îñ" + "····]";
+  }
+}
+
+/** A release you tested it in, or a server it runs on. */
+export function storyDraftWorksInHelp(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "A release you tested it in, or a server it runs on.";
+    case "zh-CN":
+      return "测试过的游戏版本，或可以运行该作品的服务器。";
+    case "en-XA":
+      return "[" + "Å ŕéļéåšé ýöû ţéšţéđ îţ îñ, öŕ å šéŕṽéŕ îţ ŕûñš öñ." + "·····················]";
+  }
+}
+
+/** Restrictions and tags */
+export function storyDraftTags(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Restrictions and tags";
+    case "zh-CN":
+      return "限制与标签";
+    case "en-XA":
+      return "[" + "Ŕéšţŕîçţîöñš åñđ ţåĝš" + "·········]";
+  }
+}
+
+/** Other restrictions */
+export function storyDraftOtherRestrictions(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Other restrictions";
+    case "zh-CN":
+      return "其他限制";
+    case "en-XA":
+      return "[" + "Öţĥéŕ ŕéšţŕîçţîöñš" + "········]";
+  }
+}
+
+/** External links */
+export function storyDraftExternalLinks(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "External links";
+    case "zh-CN":
+      return "外部链接";
+    case "en-XA":
+      return "[" + "Éẋţéŕñåļ ļîñķš" + "······]";
+  }
+}
+
+/** Videos, pictures and world downloads hosted elsewhere. */
+export function storyDraftLinksHelp(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Videos, pictures and world downloads hosted elsewhere.";
+    case "zh-CN":
+      return "托管在其他网站的视频、图片和存档下载链接。";
+    case "en-XA":
+      return (
+        "[" + "Ṽîđéöš, þîçţûŕéš åñđ ŵöŕļđ đöŵñļöåđš ĥöšţéđ éļšéŵĥéŕé." + "······················]"
+      );
+  }
+}
+
+/** Before you submit */
+export function storyDraftPublishing(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Before you submit";
+    case "zh-CN":
+      return "提交前";
+    case "en-XA":
+      return "[" + "Ɓéƒöŕé ýöû šûƀɱîţ" + "·······]";
+  }
+}
+
+/** Who can download the schematic */
+export function storyDraftVisibility(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Who can download the schematic";
+    case "zh-CN":
+      return "谁可以下载原理图";
+    case "en-XA":
+      return "[" + "Ŵĥö çåñ đöŵñļöåđ ţĥé šçĥéɱåţîç" + "············]";
+  }
+}
+
+/** Nothing is published unless you choose Anyone. */
+export function storyDraftVisibilityHelp(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Nothing is published unless you choose Anyone.";
+    case "zh-CN":
+      return "只有选择“任何人”才会公开原理图。";
+    case "en-XA":
+      return "[" + "Ñöţĥîñĝ îš þûƀļîšĥéđ ûñļéšš ýöû çĥööšé Åñýöñé." + "···················]";
+  }
+}
+
+/** Staff reviewers only */
+export function storyDraftReviewers(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Staff reviewers only";
+    case "zh-CN":
+      return "仅限审核人员";
+    case "en-XA":
+      return "[" + "Šţåƒƒ ŕéṽîéŵéŕš öñļý" + "········]";
+  }
+}
+
+/** Anyone */
+export function storyDraftAnyone(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Anyone";
+    case "zh-CN":
+      return "任何人";
+    case "en-XA":
+      return "[" + "Åñýöñé" + "···]";
+  }
+}
+
+/** Schematic license */
+export function storyDraftLicense(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Schematic license";
+    case "zh-CN":
+      return "原理图许可证";
+    case "en-XA":
+      return "[" + "Šçĥéɱåţîç ļîçéñšé" + "·······]";
+  }
+}
+
+/** I have permission to distribute this schematic under the selected license. */
+export function storyDraftRights(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "I have permission to distribute this schematic under the selected license.";
+    case "zh-CN":
+      return "我有权按所选许可证分发此原理图。";
+    case "en-XA":
+      return (
+        "[" +
+        "Î ĥåṽé þéŕɱîššîöñ ţö đîšţŕîƀûţé ţĥîš šçĥéɱåţîç ûñđéŕ ţĥé šéļéçţéđ ļîçéñšé." +
+        "······························]"
+      );
+  }
+}
+
+/** Skydoor */
+export function storyDraftSkydoor(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Skydoor";
+    case "zh-CN":
+      return "天花板门";
+    case "en-XA":
+      return "[" + "Šķýđööŕ" + "···]";
+  }
+}
+
+/** Trapdoor */
+export function storyDraftTrapdoor(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Trapdoor";
+    case "zh-CN":
+      return "地板门";
+    case "en-XA":
+      return "[" + "Ţŕåþđööŕ" + "····]";
+  }
+}
+
+/** Door type and opening */
+export function storyDraftGeometry(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Door type and opening";
+    case "zh-CN":
+      return "门的类型与开口";
+    case "en-XA":
+      return "[" + "Đööŕ ţýþé åñđ öþéñîñĝ" + "·········]";
+  }
+}
+
+/** Clear opening width */
+export function storyDraftOpeningWidth(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Clear opening width";
+    case "zh-CN":
+      return "净开口宽度";
+    case "en-XA":
+      return "[" + "Çļéåŕ öþéñîñĝ ŵîđţĥ" + "········]";
+  }
+}
+
+/** Clear opening height */
+export function storyDraftOpeningHeight(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Clear opening height";
+    case "zh-CN":
+      return "净开口高度";
+    case "en-XA":
+      return "[" + "Çļéåŕ öþéñîñĝ ĥéîĝĥţ" + "········]";
+  }
+}
+
+/** Other sizes */
+export function storyDraftExpansion(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Other sizes";
+    case "zh-CN":
+      return "其他尺寸";
+    case "en-XA":
+      return "[" + "Öţĥéŕ šîžéš" + "·····]";
+  }
+}
+
+/** For a design that can be built wider, taller or deeper than your schematic. */
+export function storyDraftExpansionHelp(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "For a design that can be built wider, taller or deeper than your schematic.";
+    case "zh-CN":
+      return "适用于能按比原理图更宽、更高或更深的尺寸建造的设计。";
+    case "en-XA":
+      return (
+        "[" +
+        "Ƒöŕ å đéšîĝñ ţĥåţ çåñ ƀé ƀûîļţ ŵîđéŕ, ţåļļéŕ öŕ đééþéŕ ţĥåñ ýöûŕ šçĥéɱåţîç." +
+        "······························]"
+      );
+  }
+}
+
+/** Opening time is approximate */
+export function storyDraftOpeningApproximate(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Opening time is approximate";
+    case "zh-CN":
+      return "开启耗时为估算值";
+    case "en-XA":
+      return "[" + "Öþéñîñĝ ţîɱé îš åþþŕöẋîɱåţé" + "···········]";
+  }
+}
+
+/** Closing time is approximate */
+export function storyDraftClosingApproximate(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Closing time is approximate";
+    case "zh-CN":
+      return "关闭耗时为估算值";
+    case "en-XA":
+      return "[" + "Çļöšîñĝ ţîɱé îš åþþŕöẋîɱåţé" + "···········]";
+  }
+}
+
+/** Visible opening time is approximate */
+export function storyDraftVisibleOpeningApproximate(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Visible opening time is approximate";
+    case "zh-CN":
+      return "可见开启耗时为估算值";
+    case "en-XA":
+      return "[" + "Ṽîšîƀļé öþéñîñĝ ţîɱé îš åþþŕöẋîɱåţé" + "··············]";
+  }
+}
+
+/** Slimeless */
+export function storyDraftSlimeless(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Slimeless";
+    case "zh-CN":
+      return "无黏液块";
+    case "en-XA":
+      return "[" + "Šļîɱéļéšš" + "····]";
+  }
+}
+
+/** Observerless */
+export function storyDraftObserverless(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Observerless";
+    case "zh-CN":
+      return "无侦测器";
+    case "en-XA":
+      return "[" + "Öƀšéŕṽéŕļéšš" + "·····]";
+  }
+}
+
+/** A seamless 2×2 piston door. */
+export function storyDraftExampleDescription(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "A seamless 2×2 piston door.";
+    case "zh-CN":
+      return "一道 2×2 的无缝活塞门。";
+    case "en-XA":
+      return "[" + "Å šéåɱļéšš 2×2 þîšţöñ đööŕ." + "···········]";
   }
 }

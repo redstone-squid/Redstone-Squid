@@ -1,6 +1,7 @@
 <script lang="ts">
   import Info from "@lucide/svelte/icons/info";
   import Play from "@lucide/svelte/icons/play";
+  import * as m from "@/locales/messages.gen";
   import Button from "@/ui/actions/Button.svelte";
   import Card from "@/ui/data/Card.svelte";
   import Disclosure from "@/ui/data/Disclosure.svelte";
@@ -49,7 +50,11 @@
     };
   });
 
-  const menuItems = [{ label: "Edit" }, { label: "Duplicate" }, { label: "Report" }];
+  const menuItems = [
+    { label: m.collectionEdit() },
+    { label: m.storyMotionDuplicate() },
+    { label: m.recordReport() },
+  ];
   const linkItems = [
     { label: "English", href: "#overlays", current: true },
     { label: "简体中文", href: "#overlays" },
@@ -57,14 +62,14 @@
 
   let unit = $state("ticks");
   const tabs = [
-    { id: "opening", label: "Opening" },
-    { id: "closing", label: "Closing time" },
-    { id: "evidence", label: "Evidence" },
+    { id: "opening", label: m.storyMotionOpening() },
+    { id: "closing", label: m.buildClosing() },
+    { id: "evidence", label: m.storyMotionEvidence() },
   ];
   const tabText: Record<string, string> = {
-    opening: "Opens in 12 ticks.",
-    closing: "Closes in 9 ticks.",
-    evidence: "Tick counter recording on Java 1.21.4.",
+    opening: m.storyMotionOpens(),
+    closing: m.storyMotionCloses(),
+    evidence: m.storyMotionRecording(),
   };
 
   let results = $state<"ready" | "loading">("ready");
@@ -75,14 +80,14 @@
 
   let saveState = $state<SaveState>("dirty");
   const saveLabels = {
-    idle: "No changes",
-    dirty: "Unsaved changes",
-    saving: "Saving",
-    saved: "Saved",
-    offline: "Offline, changes kept",
-    error: "Could not save",
-    conflict: "Changed elsewhere",
-    retry: "Retry",
+    idle: m.storyMotionClean(),
+    dirty: m.draftSaveDirty(),
+    saving: m.storySaving(),
+    saved: m.draftSaveSaved(),
+    offline: m.storyMotionOffline(),
+    error: m.storyCouldNotSave(),
+    conflict: m.storyChangedElsewhere(),
+    retry: m.storyRetry(),
   };
   function save(): void {
     saveState = "saving";
@@ -93,20 +98,22 @@
 {#snippet reducedNote()}
   <!-- Only shown when the device asks for reduced motion, which turns all of this off. -->
   <div class="hidden motion-reduce:block">
-    <Notice>This device asks for reduced motion, so every change below is instant.</Notice>
+    <Notice>{m.storyMotionReduced()}</Notice>
   </div>
 {/snippet}
 
 <Story
   name="Tokens"
-  heading="Motion tokens"
+  heading={m.storyMotionTokens()}
   source="app.css"
-  description="Durations and easings for every transition."
+  description={m.storyMotionTokensDescription()}
 >
   {@render reducedNote()}
   <div class="flex flex-wrap items-center gap-6">
-    <Button icon={Play} onclick={() => (played = !played)} aria-pressed={played}>Play</Button>
-    <Switch label="Slow motion (×5)" bind:checked={slow} />
+    <Button icon={Play} onclick={() => (played = !played)} aria-pressed={played}
+      >{m.storyPlay()}</Button
+    >
+    <Switch label={m.storyMotionSlow()} bind:checked={slow} />
   </div>
   <Variant label="durations, ease-standard">
     <div class="grid gap-3">
@@ -144,28 +151,36 @@
 
 <Story
   name="Overlays"
-  heading="Overlays enter and leave"
+  heading={m.storyMotionOverlays()}
   source="overlays/Dialog"
-  description="Dialogs, sheets, popovers, menus, and tooltips opening and closing."
+  description={m.storyMotionOverlaysDescription()}
 >
   {@render reducedNote()}
   <div class="flex flex-wrap items-center gap-3">
-    <Dialog title="Rename build" closeLabel="Close" trigger={{ label: "Dialog" }}>
-      <p>Copper Bolt 5×5 keeps its links and votes.</p>
+    <Dialog
+      title={m.storyRenameBuild()}
+      closeLabel={m.collectionsClose()}
+      trigger={{ label: m.storyMotionDialog() }}
+    >
+      <p>{m.storyMotionLinksAndVotes()}</p>
     </Dialog>
-    <Sheet title="Filters" closeLabel="Close" trigger={{ label: "Sheet" }}>
-      <p>312 builds match.</p>
+    <Sheet
+      title={m.storyFilters()}
+      closeLabel={m.collectionsClose()}
+      trigger={{ label: m.storyMotionSheet() }}
+    >
+      <p>{m.storyMotionMatch()}</p>
     </Sheet>
-    <Popover trigger={{ label: "Popover" }}>A moderator checks the evidence first.</Popover>
-    <Menu trigger={{ label: "Menu" }} label="Build actions" items={menuItems} />
-    <Menu trigger={{ label: "Language" }} label="Language" items={linkItems} nojs />
-    <Tooltip content="Status help">
+    <Popover trigger={{ label: m.storyMotionPopover() }}>{m.storyMotionChecksEvidence()}</Popover>
+    <Menu trigger={{ label: m.navMenu() }} label={m.storyBuildActions()} items={menuItems} />
+    <Menu trigger={{ label: m.navLanguage() }} label={m.navLanguage()} items={linkItems} nojs />
+    <Tooltip content={m.storyStatusHelp()}>
       {#snippet children(props)}<Button
           {...props}
           variant="quiet"
           iconOnly
           icon={Info}
-          label="Status help"
+          label={m.storyStatusHelp()}
         />{/snippet}
     </Tooltip>
   </div>
@@ -173,55 +188,57 @@
 
 <Story
   name="Disclosure"
-  heading="Disclosure grows to its content"
+  heading={m.storyMotionDisclosure()}
   source="data/Disclosure"
-  description="Opened content growing to its full height."
+  description={m.storyMotionDisclosureDescription()}
 >
   {@render reducedNote()}
-  <Disclosure summary="Door evidence" variant="card">
-    <p>Measured with a tick counter on Java 1.21.4, opening in 12 ticks and closing in 9.</p>
-    <p class="mt-2">The recording shows both directions twice.</p>
+  <Disclosure summary={m.storyDoorEvidence()} variant="card">
+    <p>{m.storyMotionMeasured()}</p>
+    <p class="mt-2">{m.storyMotionBothDirections()}</p>
   </Disclosure>
 </Story>
 
 <Story
   name="Selection"
-  heading="Indicators move to the new choice"
+  heading={m.storyMotionSelection()}
   source="navigation/Tabs"
-  description="The indicator in panel tabs and radio segmented controls."
+  description={m.storyMotionSelectionDescription()}
 >
   {@render reducedNote()}
-  <Tabs mode="panel" label="Record details" items={tabs}>
+  <Tabs mode="panel" label={m.storyMotionRecordDetails()} items={tabs}>
     {#snippet panel(tab)}<p class="text-sm text-fg-muted">{tabText[tab.id]}</p>{/snippet}
   </Tabs>
   <SegmentedControl
     mode="radio"
-    label="Time unit"
+    label={m.storyMotionTimeUnit()}
     name="motion-unit"
     bind:value={unit}
     items={[
-      { label: "Ticks", value: "ticks" },
-      { label: "Seconds", value: "seconds" },
-      { label: "Redstone ticks", value: "redstone" },
+      { label: m.storyMotionTicks(), value: "ticks" },
+      { label: m.storySeconds(), value: "seconds" },
+      { label: m.storyMotionRedstoneTicks(), value: "redstone" },
     ]}
   />
 </Story>
 
 <Story
   name="Loading"
-  heading="Content replaces skeletons"
+  heading={m.storyMotionLoading()}
   source="patterns/ResultsView"
-  description="Results and save states fading in as they arrive."
+  description={m.storyMotionLoadingDescription()}
 >
   {@render reducedNote()}
   <Variant label="ResultsView">
     <div class="grid gap-3">
-      <Button class="w-fit" onclick={reload} pending={results === "loading"}>Reload</Button>
-      <ResultsView view="cards" status={results} busyLabel="Loading builds">
+      <Button class="w-fit" onclick={reload} pending={results === "loading"}
+        >{m.storyMotionReload()}</Button
+      >
+      <ResultsView view="cards" status={results} busyLabel={m.storyLoadingBuilds()}>
         {#snippet cards()}
           <Layout pattern="grid">
-            {#each ["Copper Bolt 5×5", "Flush 3×3", "Seamless 4×4"] as title (title)}
-              <Card {title}><p class="text-sm text-fg-muted">Piston door</p></Card>
+            {#each ["Copper Bolt 5×5", m.storyMotionFlush(), m.storyMotionSeamless()] as title (title)}
+              <Card {title}><p class="text-sm text-fg-muted">{m.trialDoor()}</p></Card>
             {/each}
           </Layout>
         {/snippet}
@@ -230,8 +247,8 @@
   </Variant>
   <Variant label="SaveStatus">
     <div class="flex flex-wrap items-center gap-3">
-      <Button onclick={save} disabled={saveState === "saving"}>Save</Button>
-      <Button variant="quiet" onclick={() => (saveState = "dirty")}>Edit</Button>
+      <Button onclick={save} disabled={saveState === "saving"}>{m.collectionsSave()}</Button>
+      <Button variant="quiet" onclick={() => (saveState = "dirty")}>{m.collectionEdit()}</Button>
       <SaveStatus state={saveState} labels={saveLabels} />
     </div>
   </Variant>

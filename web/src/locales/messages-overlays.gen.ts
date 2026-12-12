@@ -126,18 +126,6 @@ export function storyControlledLockedWhileSaving(locale: Locale = getLocale()): 
   }
 }
 
-/** Rename build */
-export function storyRenameBuild(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Rename build";
-    case "zh-CN":
-      return "重命名作品";
-    case "en-XA":
-      return "[" + "Ŕéñåɱé ƀûîļđ" + "·····]";
-  }
-}
-
 /** long content */
 export function storyLongContent(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -299,18 +287,6 @@ export function storyActionsIconsDanger(locale: Locale = getLocale()): string {
       return "带图标的操作和一个危险项";
     case "en-XA":
       return "[" + "åçţîöñš ŵîţĥ îçöñš åñđ å đåñĝéŕ îţéɱ" + "···············]";
-  }
-}
-
-/** Build actions */
-export function storyBuildActions(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Build actions";
-    case "zh-CN":
-      return "作品操作";
-    case "en-XA":
-      return "[" + "Ɓûîļđ åçţîöñš" + "······]";
   }
 }
 
@@ -489,18 +465,6 @@ export function storyChoseAction(
   }
 }
 
-/** Status help */
-export function storyStatusHelp(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Status help";
-    case "zh-CN":
-      return "状态帮助";
-    case "en-XA":
-      return "[" + "Šţåţûš ĥéļþ" + "·····]";
-  }
-}
-
 /** Version { $version }: tightened the piston timing on the third layer. */
 export function storyChangelogEntry(
   args: { version: string | number },
@@ -545,6 +509,7 @@ export {
   storyAModeratorChecksTheEvidenceBeforeTheRecord,
   storyActions,
   storyBedrock,
+  storyBuildActions,
   storyClose,
   storyColumns,
   storyCopperBolt55,
@@ -561,6 +526,7 @@ export {
   storyNewest,
   storyNoMatches,
   storyNotifications,
+  storyRenameBuild,
   storyRevoke,
   storyRevokeDevice,
   storyRevokeLaptopCli,
@@ -570,6 +536,7 @@ export {
   storySortNewest,
   storySortOrder,
   storyStaffWillReview,
+  storyStatusHelp,
   storyTitle,
   storyUnread,
   storyVersion,

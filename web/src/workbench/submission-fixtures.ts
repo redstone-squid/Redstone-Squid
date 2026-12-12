@@ -369,58 +369,58 @@ export function doorManifest(): FormManifestResponse {
     common_sections: [
       {
         id: "identity",
-        title: "Name and credits",
+        title: m.storyDraftIdentity(),
         fields: [
-          field("display_name", "Build name", "text", {
-            help_text: "Shown next to the title generated from the build's details.",
+          field("display_name", m.storyDraftDisplayName(), "text", {
+            help_text: m.storyDraftDisplayNameHelp(),
             constraints: constraints({ max_length: 120 }),
           }),
-          field("description", "Description", "text", {
+          field("description", m.collectionDescription(), "text", {
             constraints: constraints({ max_length: 4000 }),
           }),
-          field("credits", "Credits", "credits", {
+          field("credits", m.settingsCredits(), "credits", {
             required: true,
             constraints: constraints({ min_items: 1, max_items: 20 }),
           }),
-          field("completion_date", "When it was finished", "text", {
+          field("completion_date", m.storyDraftCompletionDate(), "text", {
             value_kind: "partial_date",
-            help_text: "A year, month or day, such as 2019, 2019-03 or 2019-03-14.",
+            help_text: m.storyDraftCompletionDateHelp(),
           }),
-          field("completion_evidence", "How you know", "text", {
-            help_text: "Such as the video or message it was first shown in.",
+          field("completion_evidence", m.storyDraftCompletionEvidence(), "text", {
+            help_text: m.storyDraftCompletionEvidenceHelp(),
             constraints: constraints({ max_length: 200 }),
           }),
         ],
       },
       {
         id: "build_size",
-        title: "Overall size",
+        title: m.storyDraftBuildSize(),
         fields: [
-          blocks("capture_width", "Build width", false),
-          blocks("capture_height", "Build height", false),
-          blocks("capture_depth", "Build depth", false),
+          blocks("capture_width", m.storyDraftBuildWidth(), false),
+          blocks("capture_height", m.storyDraftBuildHeight(), false),
+          blocks("capture_depth", m.storyDraftBuildDepth(), false),
         ],
       },
       {
         id: "versions",
-        title: "Minecraft version",
+        title: m.workbenchMinecraftVersion(),
         fields: [
-          field("version_compatibility", "Works in", "choice", {
+          field("version_compatibility", m.storyDraftWorksIn(), "choice", {
             required: true,
-            help_text: "A release you tested it in, or a server it runs on.",
+            help_text: m.storyDraftWorksInHelp(),
             option_source: "build_compatibility_versions",
           }),
         ],
       },
       {
         id: "tags",
-        title: "Restrictions and tags",
+        title: m.storyDraftTags(),
         fields: [
-          field("restrictions", "Restrictions", "multi_choice", {
+          field("restrictions", m.tagsRestrictions(), "multi_choice", {
             option_source: "approved_restrictions",
             proposals_field: "restriction_proposals",
           }),
-          field("restriction_proposals", "Other restrictions", "text", {
+          field("restriction_proposals", m.storyDraftOtherRestrictions(), "text", {
             value_kind: "string_list",
             repeatable: true,
           }),
@@ -428,27 +428,27 @@ export function doorManifest(): FormManifestResponse {
       },
       {
         id: "links_location",
-        title: "External links",
+        title: m.storyDraftExternalLinks(),
         fields: [
-          field("links", "Links", "links", {
-            help_text: "Videos, pictures and world downloads hosted elsewhere.",
+          field("links", m.settingsProfileLinks(), "links", {
+            help_text: m.storyDraftLinksHelp(),
             constraints: constraints({ max_items: 100 }),
           }),
         ],
       },
       {
         id: "publishing",
-        title: "Before you submit",
+        title: m.storyDraftPublishing(),
         fields: [
-          field("schematic_visibility", "Who can download the schematic", "choice", {
+          field("schematic_visibility", m.storyDraftVisibility(), "choice", {
             required: true,
-            help_text: "Nothing is published unless you choose Anyone.",
+            help_text: m.storyDraftVisibilityHelp(),
             options: [
-              { value: "reviewer_only", label: "Staff reviewers only", value_type: null },
-              { value: "public_download", label: "Anyone", value_type: null },
+              { value: "reviewer_only", label: m.storyDraftReviewers(), value_type: null },
+              { value: "public_download", label: m.storyDraftAnyone(), value_type: null },
             ],
           }),
-          field("schematic_license", "Schematic license", "choice", {
+          field("schematic_license", m.storyDraftLicense(), "choice", {
             required: true,
             options: [
               { value: "cc0_1_0", label: "CC0 1.0", value_type: null },
@@ -460,26 +460,21 @@ export function doorManifest(): FormManifestResponse {
               value: "public_download",
             },
           }),
-          field(
-            "rights_attestation",
-            "I have permission to distribute this schematic under the selected license.",
-            "boolean",
-            {
-              required: true,
-              visible_when: {
-                field_id: "schematic_visibility",
-                operator: "equals",
-                value: "public_download",
-              },
+          field("rights_attestation", m.storyDraftRights(), "boolean", {
+            required: true,
+            visible_when: {
+              field_id: "schematic_visibility",
+              operator: "equals",
+              value: "public_download",
             },
-          ),
+          }),
         ],
       },
     ],
     categories: [
       {
         code: "door",
-        label: "Door",
+        label: m.storyDoorCategory(),
         section_order: [
           "door_geometry",
           "build_size",
@@ -493,36 +488,35 @@ export function doorManifest(): FormManifestResponse {
         sections: [
           {
             id: "door_geometry",
-            title: "Door type and opening",
+            title: m.storyDraftGeometry(),
             fields: [
-              field("door_orientation", "Door type", "choice", {
+              field("door_orientation", m.recordsFilterDoorType(), "choice", {
                 required: true,
                 options: [
-                  { value: "door", label: "Door", value_type: null },
-                  { value: "skydoor", label: "Skydoor", value_type: null },
-                  { value: "trapdoor", label: "Trapdoor", value_type: null },
+                  { value: "door", label: m.storyDoorCategory(), value_type: null },
+                  { value: "skydoor", label: m.storyDraftSkydoor(), value_type: null },
+                  { value: "trapdoor", label: m.storyDraftTrapdoor(), value_type: null },
                 ],
               }),
-              blocks("opening_width", "Clear opening width", true),
-              blocks("opening_height", "Clear opening height", true),
-              field("door_expansion", "Other sizes", "door_expansion", {
-                help_text:
-                  "For a design that can be built wider, taller or deeper than your schematic.",
+              blocks("opening_width", m.storyDraftOpeningWidth(), true),
+              blocks("opening_height", m.storyDraftOpeningHeight(), true),
+              field("door_expansion", m.storyDraftExpansion(), "door_expansion", {
+                help_text: m.storyDraftExpansionHelp(),
               }),
             ],
           },
           {
             id: "door_timing",
-            title: "Timings",
+            title: m.draftExpansionTimings(),
             fields: [
-              timing("opening_time", "Opening time", false),
-              approximately("opening_time_approximate", "Opening time is approximate"),
-              timing("closing_time", "Closing time", false),
-              approximately("closing_time_approximate", "Closing time is approximate"),
-              timing("visible_opening_time", "Visible opening time", true),
+              timing("opening_time", m.storyOpeningTime(), false),
+              approximately("opening_time_approximate", m.storyDraftOpeningApproximate()),
+              timing("closing_time", m.buildClosing(), false),
+              approximately("closing_time_approximate", m.storyDraftClosingApproximate()),
+              timing("visible_opening_time", m.buildVisibleOpening(), true),
               approximately(
                 "visible_opening_time_approximate",
-                "Visible opening time is approximate",
+                m.storyDraftVisibleOpeningApproximate(),
               ),
             ],
           },
@@ -596,15 +590,15 @@ export function draftEditorScenarios() {
       value_type: null,
     })),
     approved_restrictions: [
-      { value: "slimeless", label: "Slimeless", value_type: null },
-      { value: "observerless", label: "Observerless", value_type: null },
+      { value: "slimeless", label: m.storyDraftSlimeless(), value_type: null },
+      { value: "observerless", label: m.storyDraftObserverless(), value_type: null },
     ],
   };
   const files = draftAttachmentScenarios().uploaded;
   const published = {
     compatibility: { editions: [{ edition: "Java", claims: [] }] },
     display_name: null,
-    description: "A seamless 2×2 piston door.",
+    description: m.storyDraftExampleDescription(),
     opening_width: 2,
     opening_height: 2,
     door_orientation: "door",
