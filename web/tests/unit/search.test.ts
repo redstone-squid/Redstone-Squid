@@ -75,7 +75,7 @@ it("changes search scope, keeps the query and drops the old page", () => {
   expect(readSearchState(new URLSearchParams("scope=anything")).scope).toBe("all");
 });
 
-it("distinguishes an untouched search, invalid syntax, and an empty scoped result", async () => {
+it("distinguishes an untouched search from an empty scoped result", async () => {
   const { rerender } = render(SearchPage, {
     ...props,
     scope: "all",
@@ -84,14 +84,7 @@ it("distinguishes an untouched search, invalid syntax, and an empty scoped resul
     baseline: undefined,
   });
   expect(screen.getByText(m.searchStartTitle())).toBeInTheDocument();
-  await rerender({ ...props, results: null, error: "Invalid syntax" });
-  expect(screen.getByText("Invalid syntax")).toBeInTheDocument();
-  expect(screen.queryByText(m.searchStartTitle())).toBeNull();
-  await rerender({
-    ...props,
-    error: undefined,
-    results: { ...searchResults(), items: [], total: 0, counts: null },
-  });
+  await rerender({ ...props, results: { ...searchResults(), items: [], total: 0, counts: null } });
   expect(screen.getByRole("link", { name: m.searchEverything() })).toHaveAttribute(
     "href",
     "/search?q=door",
@@ -135,7 +128,6 @@ it("filters palette commands and cycles keyboard focus through matching destinat
 
 it.each([
   [200, { items: [] }, m.commandPaletteNoMatches("en")],
-  [400, { status: 400, title: "Invalid query", detail: "Unclosed group" }, "Unclosed group"],
   [403, { status: 403, title: "Forbidden" }, m.commandPaletteFailed("en")],
 ] as const)("announces the palette response for HTTP %i", async (status, data, message) => {
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json(data, { status })));

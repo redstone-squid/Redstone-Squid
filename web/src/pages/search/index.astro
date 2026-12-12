@@ -1,7 +1,6 @@
 ---
 import { readSearchState, searchRoute } from "@/features/catalogue/search-route";
 import SearchPage from "@/features/catalogue/SearchPage.svelte";
-import { ApiError } from "@/api-client/api-error";
 import { browserSessionGet, searchExecute } from "@/generated/sdk.gen";
 import type { SearchResultPage } from "@/generated/types.gen";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
@@ -10,24 +9,21 @@ import { load } from "@/server/api";
 import { pageHref, readPageAddress } from "@/server/pagination";
 
 const { q, scope } = readSearchState(Astro.url);
-let results: SearchResultPage | null = null;
-let error: string | undefined;
-if (q !== "") {
-  try {
-    results = await load(
-      searchExecute({
-        client: Astro.locals.api,
-        query: { q, scope, counts: true, ...readPageAddress(Astro.url.searchParams) },
-      }),
-    );
-  } catch (caught) {
-    // A query the API cannot parse is the visitor's to fix, so it belongs on the field.
-    if (!(caught instanceof ApiError) || (caught.status !== 400 && caught.status !== 422))
-      throw caught;
-    error = caught.message;
-    Astro.response.status = caught.status;
-  }
-}
+const results: SearchResultPage | null =
+  q === ""
+    ? null
+    : await load(
+        searchExecute({
+          client: Astro.locals.api,
+          query: {
+            q,
+            scope,
+            counts: true,
+            lenient: true,
+            ...readPageAddress(Astro.url.searchParams),
+          },
+        }),
+      );
 const baseline = results
   ? results.title_baseline
   : (Astro.locals.session ?? (await load(browserSessionGet({ client: Astro.locals.api }))))
@@ -44,7 +40,6 @@ const baseline = results
     query={q}
     {scope}
     {results}
-    {error}
     prevHref={results?.prev ? pageHref(Astro.url, results.prev) : null}
     nextHref={results?.next ? pageHref(Astro.url, results.next) : null}
     baseline={baseline}

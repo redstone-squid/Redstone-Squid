@@ -1,7 +1,6 @@
 <script lang="ts">
   import BookX from "@lucide/svelte/icons/book-x";
   import Blocks from "@lucide/svelte/icons/blocks";
-  import Search from "@lucide/svelte/icons/search";
   import type { ComponentProps, Snippet } from "svelte";
   import type { PublicBuildSummary } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
@@ -14,15 +13,8 @@
   import PageHeader from "@/ui/patterns/PageHeader.svelte";
   import ResultsToolbar from "@/ui/patterns/ResultsToolbar.svelte";
   import BuildCard from "./BuildCard.svelte";
-  import {
-    BUILD_SORTS,
-    buildsRoute,
-    buildsSearchQuery,
-    type BuildSort,
-    type BuildsState,
-  } from "./builds-route";
+  import { BUILD_SORTS, buildsRoute, type BuildSort, type BuildsState } from "./builds-route";
   import { BUILD_KINDS, hasFilters, NO_FILTERS } from "./records-route";
-  import { searchRoute } from "./search-route";
 
   /**
    * The builds page: every build, narrowed by kind tabs and filters, as cards. Like the
@@ -33,8 +25,6 @@
     url: URL;
     state: BuildsState;
     listing: { items: PublicBuildSummary[]; total: number };
-    /** Names of the chosen tags by slug; a tag missing here shows its slug. */
-    tagNames: Record<string, string>;
     pagination: Omit<ComponentProps<typeof Pagination>, "labels">;
     /** The listing's last page, given when the requested page is past it. */
     lastPage?: { page: number; href: string } | null;
@@ -45,16 +35,7 @@
     children?: Snippet;
   };
   // eslint-disable-next-line svelte/no-unused-props -- `children` exists only for Astro's type check.
-  let {
-    url,
-    state,
-    listing,
-    tagNames,
-    pagination,
-    lastPage = null,
-    scope,
-    filters,
-  }: Props = $props();
+  let { url, state, listing, pagination, lastPage = null, scope, filters }: Props = $props();
 
   const nav = $derived(buildsRoute.at(url));
   // Changing what is listed starts again from the first page.
@@ -90,7 +71,6 @@
       state.version !== undefined,
   );
   const clearFilters = $derived(go({ ...NO_FILTERS, edition: null, version: null, q: null }));
-  const query = $derived(buildsSearchQuery(state, tagNames));
 </script>
 
 <!-- data-swap marks what depends on the address, so the filters can update it in place. -->
@@ -107,19 +87,7 @@
     {@render filters?.()}
     <div data-swap="builds-results">
       {#if listing.items.length > 0}
-        <ResultsToolbar count={m.buildsCount({ count: listing.total })} {sort}>
-          {#snippet extra()}
-            {#if query !== null}
-              <Button
-                size="sm"
-                variant="quiet"
-                icon={Search}
-                href={nav.link(searchRoute, { query: { q: query, scope: "builds" } })}
-                >{m.buildsSearchThese()}</Button
-              >
-            {/if}
-          {/snippet}
-        </ResultsToolbar>
+        <ResultsToolbar count={m.buildsCount({ count: listing.total })} {sort} />
         <Layout as="ul" pattern="grid">
           {#each listing.items as build, index (build.id)}
             <BuildCard {build} as="li" headingLevel={2} priority={index === 0} />

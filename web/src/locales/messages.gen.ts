@@ -647,18 +647,6 @@ export function buildsSortUpdated(locale: Locale = getLocale()): string {
   }
 }
 
-/** Search these */
-export function buildsSearchThese(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Search these";
-    case "zh-CN":
-      return "搜索这些作品";
-    case "en-XA":
-      return "[" + "Šéåŕçĥ ţĥéšé" + "·····]";
-  }
-}
-
 /** Clear filters */
 export function buildsClearFilters(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -1118,18 +1106,6 @@ export function searchTitle(locale: Locale = getLocale()): string {
       return "搜索目录";
     case "en-XA":
       return "[" + "Šéåŕçĥ ţĥé çåţåļöĝûé" + "········]";
-  }
-}
-
-/** Query language reference */
-export function searchHelpTitle(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Query language reference";
-    case "zh-CN":
-      return "查询语言参考";
-    case "en-XA":
-      return "[" + "Ǫûéŕý ļåñĝûåĝé ŕéƒéŕéñçé" + "··········]";
   }
 }
 

@@ -60,7 +60,6 @@
     failed?: boolean;
     searchLabel?: string;
     openingError?: string;
-    queryError?: string;
     builds?: boolean;
     /** Whether the secondary filters start unfolded, as the visitor last left them. */
     moreOpen?: boolean;
@@ -73,7 +72,6 @@
     pending = false,
     failed = false,
     searchLabel,
-    queryError,
     openingError,
     builds = false,
     moreOpen = false,
@@ -330,7 +328,6 @@
     value={url.searchParams.get("q") ?? ""}
     submitLabel={m.navSearch()}
     clearLabel={m.navClearSearch()}
-    error={queryError}
   />
 {/if}
 {#if door}

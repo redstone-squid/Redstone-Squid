@@ -43,18 +43,3 @@ export function openingLabel(expression: string): string {
     .replaceAll(">=", "≥")
     .replaceAll("<=", "≤");
 }
-
-/**
- * The search clauses for an exact opening such as `3x3` or `3x3x2`, since the search query
- * language has no opening expressions; null for any other expression.
- */
-export function openingSearchClauses(expression: string): string[] | null {
-  const exact = /^\s*(\d+)\s*[x×]\s*(\d+)\s*(?:[x×]\s*(\d+)\s*)?$/iu.exec(expression);
-  if (exact === null) return null;
-  const [, width = "", height = "", depth] = exact;
-  return [
-    `door_width:${width}`,
-    `door_height:${height}`,
-    ...(depth === undefined ? [] : [`door_depth:${depth}`]),
-  ];
-}

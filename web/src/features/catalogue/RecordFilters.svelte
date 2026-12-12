@@ -33,7 +33,6 @@
     searchable?: boolean;
     /** Whether the secondary filters start unfolded. */
     moreOpen?: boolean;
-    queryError?: string;
   };
   let props: Props = $props();
   // The bar keeps its own address, since swapping the results doesn't reload it. It asks for
@@ -45,8 +44,6 @@
   let query = $state(recordsFilterQuery(props.state));
   // svelte-ignore state_referenced_locally
   let openingError = $state(props.openingError);
-  // svelte-ignore state_referenced_locally
-  let queryError = $state(props.queryError);
   const filters = $derived(readRecordsState(props.state.edition, url.searchParams));
 
   // svelte-ignore state_referenced_locally
@@ -79,12 +76,11 @@
 
 <FilterBar
   name="records"
-  data={{ query, openingError, queryError }}
+  data={{ query, openingError }}
   onswap={(next, data) => {
     url = next;
     query = data.query;
     openingError = data.openingError;
-    queryError = data.queryError;
   }}
 >
   <CatalogueFilterFields
@@ -96,7 +92,6 @@
     {pending}
     failed={loaded.isError}
     {openingError}
-    {queryError}
     searchLabel={props.searchable ? m.recordsSearch() : undefined}
   />
 </FilterBar>

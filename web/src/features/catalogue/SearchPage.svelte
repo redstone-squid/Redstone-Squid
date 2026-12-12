@@ -1,6 +1,4 @@
 <script lang="ts">
-  import { searchHelpRoute } from "./search-route";
-  import BookOpen from "@lucide/svelte/icons/book-open";
   import Search from "@lucide/svelte/icons/search";
   import SearchX from "@lucide/svelte/icons/search-x";
   import BuildRow from "./BuildRow.svelte";
@@ -25,20 +23,19 @@
   import { SEARCH_SCOPES, searchRoute, type SearchPageScope } from "./search-route";
 
   /**
-   * The search page: the query form, scope tabs, and one page of ranked results. `results` is
-   * null before the first search and when the API rejected the query, which `error` explains.
+   * The search page: the search box, scope tabs, and one page of ranked results. `results` is
+   * null before the first search.
    */
   type Props = {
     url: URL;
     query: string;
     scope: SearchPageScope;
     results: SearchResultPage | null;
-    error?: string;
     prevHref: string | null;
     nextHref: string | null;
     baseline: BaselineRestriction | null | undefined;
   };
-  let { url, query, scope, results, error, prevHref, nextHref, baseline }: Props = $props();
+  let { url, query, scope, results, prevHref, nextHref, baseline }: Props = $props();
 
   const title = $derived(scope === "builds" ? m.navSearchBuilds() : m.searchTitle());
   const nav = $derived(searchRoute.at(url));
@@ -65,13 +62,7 @@
 </script>
 
 <Layout pattern="stack" gap="lg">
-  <PageHeader {title}>
-    {#snippet actions()}
-      <Button href={searchHelpRoute.href()} variant="quiet" icon={BookOpen}>
-        {m.searchHelpTitle()}
-      </Button>
-    {/snippet}
-  </PageHeader>
+  <PageHeader {title} />
   <Layout pattern="stack" gap="md">
     <SearchBox
       action={form.action}
@@ -80,7 +71,6 @@
       label={scope === "builds" ? m.navSearchBuilds() : m.navSearch()}
       submitLabel={m.navSearch()}
       clearLabel={m.navClearSearch()}
-      {error}
     />
     <BaselineHint option={baseline} {url} {query} {scope} />
   </Layout>
@@ -123,9 +113,6 @@
                   >{m.searchEverything()}</Button
                 >
               {/if}
-              <Button href={searchHelpRoute.href()} variant="quiet" icon={BookOpen}>
-                {m.searchHelpTitle()}
-              </Button>
             {/snippet}
           </EmptyState>
         {/snippet}
@@ -136,7 +123,7 @@
         labels={{ nav: m.navPagination(), previous: m.commonPrevious(), next: m.commonNext() }}
       />
     </Layout>
-  {:else if error === undefined}
+  {:else}
     <EmptyState
       size="page"
       icon={Search}

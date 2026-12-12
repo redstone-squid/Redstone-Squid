@@ -3,7 +3,7 @@
   import Search from "@lucide/svelte/icons/search";
   import { createQuery, keepPreviousData } from "@tanstack/svelte-query";
   import { Debounced } from "runed";
-  import { ApiError, unwrap } from "@/api-client/api-error";
+  import { unwrap } from "@/api-client/api-error";
   import { BrowserApi } from "@/api-client/mutation";
   import BuildRow from "./BuildRow.svelte";
   import RecordRow from "./RecordRow.svelte";
@@ -53,7 +53,7 @@
         unwrap(
           await searchExecute({
             client: api.client,
-            query: { q: query.current, page_size: 8 },
+            query: { q: query.current, page_size: 8, lenient: true },
             signal,
           }),
         ),
@@ -74,10 +74,7 @@
   const seeAllHref = $derived(searchRoute.href({ query: { q: value.trim() } }));
   const status = $derived.by(() => {
     if (query.current === "") return "";
-    if (search.isError)
-      return search.error instanceof ApiError && search.error.status === 400
-        ? search.error.message
-        : m.commandPaletteFailed();
+    if (search.isError) return m.commandPaletteFailed();
     if (search.isPending) return m.commandPaletteSearching();
     return hits.length === 0
       ? m.commandPaletteNoMatches()

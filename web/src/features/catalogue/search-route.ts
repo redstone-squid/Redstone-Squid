@@ -12,8 +12,6 @@ export const searchRoute = defineRoute("/search", {
   page: integer,
 });
 
-export const searchHelpRoute = defineRoute("/search/help");
-
 /** The scope named by `?scope=`, falling back to all for missing or unknown values. */
 export function readSearchState(source: URL | URLSearchParams) {
   const { q, scope = "all" } = searchRoute.read(source);

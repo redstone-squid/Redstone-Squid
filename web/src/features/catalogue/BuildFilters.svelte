@@ -19,7 +19,6 @@
     openings: OpeningChoice[];
     /** Why the API rejected the opening expression; the listing then ignores it. */
     openingError?: string;
-    queryError?: string;
     /** Whether the secondary filters start unfolded. */
     moreOpen?: boolean;
   };
@@ -33,7 +32,6 @@
     choices: props.choices,
     openings: props.openings,
     openingError: props.openingError,
-    queryError: props.queryError,
   });
   const filters = $derived(readBuildsState(url.searchParams));
   // Kinds with records share the records page's filters.
@@ -81,7 +79,6 @@
         openings: data.openings,
       }}
       searchLabel={m.navSearchBuilds()}
-      queryError={data.queryError}
       openingError={data.openingError}
     />
     {#if hasFilters(filters) || filters.q !== ""}

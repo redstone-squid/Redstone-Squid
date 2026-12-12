@@ -1,7 +1,6 @@
 import type { BuildCategory, BuildKind, BuildListSort } from "@/generated/types.gen";
 import { integer, oneOf } from "@/navigation/query";
 import { defineRoute } from "@/navigation/route";
-import { openingSearchClauses } from "./door-opening";
 import {
   BUILD_KINDS,
   catalogueFilterQuery,
@@ -75,35 +74,4 @@ export function buildsFilterQuery(state: BuildsState) {
     edition: state.edition,
     version_id: state.version === undefined ? undefined : [state.version],
   };
-}
-
-/**
- * The same builds as a search query, so "Search these" carries the filters into the query
- * language. Search matches tags by name, so `tagNames` maps the chosen slugs to names. Null
- * when the query language cannot say it: it takes only exact openings.
- */
-export function buildsSearchQuery(
-  state: BuildsState,
-  tagNames: Record<string, string>,
-): string | null {
-  if (
-    state.version !== undefined ||
-    state.q !== "" ||
-    state.edition !== undefined ||
-    state.doorType !== null ||
-    state.direction !== null ||
-    state.patterns.length > 0 ||
-    state.restrictions.length > 0 ||
-    state.creators.length > 0 ||
-    state.restrictionMatch === "exact" ||
-    Object.keys(state.measurements).length > 0
-  )
-    return null;
-  const opening = state.opening === "" ? [] : openingSearchClauses(state.opening);
-  if (opening === null) return null;
-  return [
-    ...(state.kind === null ? [] : [`kind:${state.kind}`]),
-    ...opening,
-    ...state.tags.map((tag) => `tag:"${tagNames[tag] ?? tag}"`),
-  ].join(" ");
 }
