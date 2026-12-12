@@ -15,7 +15,7 @@ from squid.core.builds.domain import (
     RestrictionTypeLiteral,
 )
 from squid.core.catalogue.domain.titles import CatalogueName
-from squid.core.filters import MatchMode, SetMatchMode
+from squid.core.filters import MatchMode, MeasurementBounds, SetMatchMode
 from squid.core.records.application.metrics import RecordHolderSummary, RecordMetric
 from squid.core.records.application.standings import RecordHolderPeriod, RecordStatus, TitleStanding
 from squid.core.records.domain import BuildKind, CandidateGap, RecordCriterion, RecordVersionShortcut
@@ -113,7 +113,7 @@ class RecordListFilters:
     """Creator names on one current holder build."""
     creator_match: SetMatchMode = SetMatchMode.ANY
     tag_match: MatchMode = MatchMode.ALL
-    measurements: tuple[tuple[str, int | None, int | None], ...] = ()
+    measurements: MeasurementBounds = ()
     """Inclusive bounds applied together to a current holder build."""
 
     @property

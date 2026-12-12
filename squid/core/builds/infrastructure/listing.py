@@ -20,7 +20,7 @@ from squid.core.builds.domain import (
 )
 from squid.core.builds.domain.opening_filter import OpeningChoice, suggested_openings
 from squid.core.builds.models import Build, BuildCompatibleVersion, BuildCredit, Door, Entrance, Extender
-from squid.core.filters import MatchMode, SetMatchMode
+from squid.core.filters import MatchMode, MeasurementBounds, SetMatchMode
 from squid.core.tags.domain import TagSemanticKind
 from squid.core.tags.models import TagAssignment, TagDefinition, TagRelation, TagSlug
 from squid.core.versions.domain import Edition
@@ -84,38 +84,7 @@ def filter_build_listing[S: Select[*tuple[Any, ...]]](
             .correlate(Build)
             .exists()
         )
-    if filters.measurements:
-        columns = {
-            "width": Build.width,
-            "height": Build.height,
-            "depth": Build.depth,
-            "volume": Build.catalogue_volume_order(),
-            "opening_time": Build.newest_timing_expression(entrance.c.normal_opening_time),
-            "closing_time": Build.newest_timing_expression(entrance.c.normal_closing_time),
-            "length": extender.c.extension_length,
-            "extension_time": extender.c.extension_time,
-            "retraction_time": extender.c.retraction_time,
-        }
-        subtype_tables = {
-            "opening_time": entrance,
-            "closing_time": entrance,
-            "length": extender,
-            "extension_time": extender,
-            "retraction_time": extender,
-        }
-        for name, low, high in filters.measurements:
-            column = columns[name]
-            bounds = []
-            if low is not None:
-                bounds.append(column >= low)
-            if high is not None:
-                bounds.append(column <= high)
-            if (table := subtype_tables.get(name)) is None:
-                statement = statement.where(*bounds)
-            else:
-                statement = statement.where(
-                    select(table.c.build_id).where(table.c.build_id == Build.id, *bounds).correlate(Build).exists()
-                )
+    statement = filter_measurements(statement, filters.measurements)
     if conditions := door_opening_conditions(
         filters.door_opening,
         entrance.c.door_width,
@@ -174,6 +143,38 @@ def filter_build_listing[S: Select[*tuple[Any, ...]]](
     )
     for group in filters.tag_match.groups(tag_conditions):
         statement = statement.where(or_(*group))
+    return statement
+
+
+def filter_measurements[S: Select[*tuple[Any, ...]]](statement: S, measurements: MeasurementBounds) -> S:
+    """Apply all bounds to one build, including when it holds a record."""
+    if not measurements:
+        return statement
+    entrance, extender = Entrance.__table__, Extender.__table__
+    columns = {
+        "width": (Build.width, None),
+        "height": (Build.height, None),
+        "depth": (Build.depth, None),
+        "volume": (Build.catalogue_volume_order(), None),
+        "opening_time": (Build.newest_timing_expression(entrance.c.normal_opening_time), entrance),
+        "closing_time": (Build.newest_timing_expression(entrance.c.normal_closing_time), entrance),
+        "length": (extender.c.extension_length, extender),
+        "extension_time": (extender.c.extension_time, extender),
+        "retraction_time": (extender.c.retraction_time, extender),
+    }
+    for name, low, high in measurements:
+        column, table = columns[name]
+        bounds = []
+        if low is not None:
+            bounds.append(column >= low)
+        if high is not None:
+            bounds.append(column <= high)
+        if table is None:
+            statement = statement.where(*bounds)
+        else:
+            statement = statement.where(
+                select(table.c.build_id).where(table.c.build_id == Build.id, *bounds).correlate(Build).exists()
+            )
     return statement
 
 

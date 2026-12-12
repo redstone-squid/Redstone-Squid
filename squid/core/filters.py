@@ -2,6 +2,9 @@
 
 from enum import StrEnum
 
+type MeasurementBounds = tuple[tuple[str, int | None, int | None], ...]
+"""Inclusive lower and upper bounds by catalogue measurement, applied to one build."""
+
 
 class MatchMode(StrEnum):
     ANY = "any"

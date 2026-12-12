@@ -550,8 +550,21 @@ async def test_pattern_restriction_showcase_and_creator_filters(
     assert await holders(exact_funnel) == [ids["funnel"], ids["funnel"]]
     assert await holders(replace(exact_funnel, pattern_slugs=(funnel.slug, no_slime.slug))) == []
 
+    # Both listings and their opening suggestions narrow to the same 3x3 door.
+    bounds = (("volume", 33, None), ("opening_time", None, 10))
+    matching = replace(smallest, measurements=bounds)
+    assert await holders(matching) == [ids["funnel"], ids["funnel"]]
     async with factory() as uow:
         approved = frozenset({BuildStatus.APPROVED})
+        measured = BuildListFilters(measurements=bounds)
+        assert await uow.build_queries.count(statuses=approved, filters=measured) == 1
+        sizes = {choice.expression for choice in await uow.build_queries.opening_choices(measured)}
+        assert "3x3" in sizes
+        assert "2x2" not in sizes
+        matching_choices = await uow.record_queries.record_category_choices(filters=matching)
+        assert "3x3" in matching_choices.openings
+        assert "2x2" not in matching_choices.openings
+
         filters = BuildListFilters(
             door_orientations=("Trapdoor",),
             pattern_slugs=(full.slug,),

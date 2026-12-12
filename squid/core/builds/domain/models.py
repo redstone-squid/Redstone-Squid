@@ -20,7 +20,7 @@ from typing import (
 
 from squid.core.builds.domain.opening_filter import ANY_DOOR_OPENING, DoorOpeningFilter
 from squid.core.errors import DataIntegrityError, InvalidStateError
-from squid.core.filters import MatchMode, SetMatchMode
+from squid.core.filters import MatchMode, MeasurementBounds, SetMatchMode
 from squid.core.versions.domain import Edition
 from squid_i18n import md_tr
 
@@ -188,7 +188,7 @@ class BuildListFilters:
     restriction_slugs: tuple[str, ...] = ()
     restriction_match: SetMatchMode = SetMatchMode.ALL
     """ANY and ALL accept stronger tiers of a chosen restriction. EXACT with no slugs keeps unrestricted builds."""
-    measurements: tuple[tuple[str, int | None, int | None], ...] = ()
+    measurements: MeasurementBounds = ()
     query: str = ""
 
 

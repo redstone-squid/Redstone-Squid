@@ -43,8 +43,8 @@ from squid.core.builds.domain import (
     RestrictionTypeLiteral,
 )
 from squid.core.builds.domain.opening_filter import suggested_openings
-from squid.core.builds.infrastructure.listing import door_opening_conditions
-from squid.core.builds.models import Build, BuildCredit, Entrance, Extender
+from squid.core.builds.infrastructure.listing import door_opening_conditions, filter_measurements
+from squid.core.builds.models import Build, BuildCredit
 from squid.core.filters import MatchMode, SetMatchMode
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector, offset_page
 from squid.core.persistence.paging import KeysetOrder
@@ -797,23 +797,9 @@ class PostgresRecordQueries:
             if role is TagSemanticKind.PATTERN and mode is SetMatchMode.EXACT:
                 statement = statement.where(func.cardinality(category.type_names) == 0)
         if filters.measurements:
-            entrance, extender = Entrance.__table__, Extender.__table__
-            columns = {
-                "width": Build.width,
-                "height": Build.height,
-                "depth": Build.depth,
-                "volume": Build.catalogue_volume_order(),
-                "opening_time": Build.newest_timing_expression(entrance.c.normal_opening_time),
-                "closing_time": Build.newest_timing_expression(entrance.c.normal_closing_time),
-                "extension_time": extender.c.extension_time,
-                "retraction_time": extender.c.retraction_time,
-                "length": extender.c.extension_length,
-            }
             holder = (
                 select(TimelineOutcomeBuild.build_id)
                 .join(Build, Build.id == TimelineOutcomeBuild.build_id)
-                .outerjoin(entrance, entrance.c.build_id == Build.id)
-                .outerjoin(extender, extender.c.build_id == Build.id)
                 .where(
                     TimelineOutcomeBuild.outcome_id == current.outcome_id,
                     ~TimelineOutcomeBuild.tied,
@@ -821,12 +807,7 @@ class PostgresRecordQueries:
                 )
                 .correlate(current)
             )
-            for name, low, high in filters.measurements:
-                if low is not None:
-                    holder = holder.where(columns[name] >= low)
-                if high is not None:
-                    holder = holder.where(columns[name] <= high)
-            statement = statement.where(holder.exists())
+            statement = statement.where(filter_measurements(holder, filters.measurements).exists())
         if filters.creator_name_ids:
             statement = statement.where(_holder_has_creators(filters.creator_name_ids, filters.creator_match))
         if filters.door_orientations:
