@@ -150,6 +150,12 @@ test("lists every kind together on the All tab, without door filters or series",
   await expect(page.getByText(m.recordsFilterMore("en"), { exact: true })).toBeVisible();
 });
 
+test("keeps the header menu reachable above More filters", async ({ page }) => {
+  await page.goto("/records/java");
+  const navigation = await openNavigation(page, "en");
+  await expect(navigation.getByRole("link", { name: m.navBuilds("en") })).toBeVisible();
+});
+
 test("folds the secondary filters away, keeping those in use and remembering the choice", async ({
   page,
 }) => {
