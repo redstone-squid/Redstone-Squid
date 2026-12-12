@@ -3,7 +3,7 @@
 from collections.abc import Iterable
 from dataclasses import replace
 from datetime import datetime
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, DecimalException
 from difflib import get_close_matches
 from enum import StrEnum
 
@@ -158,7 +158,7 @@ class FieldRegistry:
         if field.value_type is FieldType.NUMBER:
             try:
                 number = _coerce_decimal(raw, field)
-            except (InvalidOperation, ValueError) as error:
+            except (DecimalException, ValueError) as error:
                 field_name = field.name
                 raise ValidationError(md_tr(t"search-expects-number = {field_name} expects a number")) from error
             return number

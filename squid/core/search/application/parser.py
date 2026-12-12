@@ -1,5 +1,6 @@
 """Parse text, field comparisons, and Boolean search expressions."""
 
+import re
 from dataclasses import dataclass
 from enum import StrEnum
 from itertools import pairwise
@@ -81,6 +82,8 @@ _PUNCTUATION = {
 }
 _UNSUPPORTED_MODIFIERS = frozenset("*?~^")
 _WORD_BREAKS = frozenset('()[]:<>"*?~^')
+# Normalized timestamps include colons in the time and optional UTC offset.
+_TIMESTAMP_START = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt][0-9]{2}:")
 _RECORD_PREFIXES = (("fastest", "smallest"), ("smallest", "fastest"), ("fastest",), ("smallest",))
 _FIELD_OPERATORS = frozenset(
     {
@@ -263,14 +266,16 @@ class SearchQueryParser:
                 tokens.append(_Token(kind, source[start:index], start))
                 continue
             if character == '"':
+                start = index
                 phrase, index = self._read_phrase(source, index)
-                tokens.append(_Token(_TokenKind.PHRASE, phrase, index - len(phrase) - 2))
+                tokens.append(_Token(_TokenKind.PHRASE, phrase, start))
                 continue
             start = index
+            timestamp = _TIMESTAMP_START.match(source, start) is not None
             while (
                 index < len(source)
                 and not source[index].isspace()
-                and source[index] not in _WORD_BREAKS
+                and (source[index] not in _WORD_BREAKS or (timestamp and source[index] == ":"))
                 and not (in_list and source[index] == ",")
             ):
                 index += 1

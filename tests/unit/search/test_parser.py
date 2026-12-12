@@ -298,3 +298,30 @@ def test_invalid_value_list_position(source: str, position: int) -> None:
     with pytest.raises(QuerySyntaxError) as error:
         SearchQueryParser().parse(source)
     assert error.value.position == position
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "completion_date>=2026-07-30",
+        "created_at:[2025-01-01 TO 2025-06-30]",
+        "updated_at<2025-02-02T03:04:05.123+01:00",
+    ],
+)
+def test_normalized_dates_and_timestamps_parse_again(source: str) -> None:
+    parser = SearchQueryParser()
+    parsed = parser.parse(source)
+
+    assert parser.parse(parsed.normalized) == parsed
+
+
+def test_unit_conversion_overflow_is_a_query_error() -> None:
+    with pytest.raises(QuerySyntaxError, match="expects a number"):
+        SearchQueryParser().parse("opening_time:1e999999s")
+
+
+def test_escaped_invalid_value_reports_the_opening_quote() -> None:
+    with pytest.raises(QuerySyntaxError) as caught:
+        SearchQueryParser().parse(r'width:"1\"2"')
+
+    assert caught.value.position == len("width:")
