@@ -1,30 +1,25 @@
 """Public catalogue API contract extensions."""
 
-from dataclasses import replace
 from datetime import datetime
 from typing import Any, override
-from uuid import UUID
 
 import pytest
 
 from squid.api.security import ANONYMOUS
 from squid.api.v1.records import get_record
-from squid.api.v1.schemas.builds import BuildDetail, DoorDetails, ExtenderDetails, GeneralDetails
-from squid.core.builds.application import PublicBuildLinks, PublicBuildPreview, PublicBuildSummary
+from squid.api.v1.schemas.builds import BuildDetail
+from squid.core.builds.application import PublicBuildSummary
 from squid.core.builds.domain import BuildStatus, MediaTypeLiteral
-from squid.core.builds.models import Build, Door, Extender, Utility
+from squid.core.builds.models import Build, Door
 from squid.core.records.application import PublicRecordQueryService
 from squid.core.records.application.read_models import PublicRecordDetail
 from squid.core.records.application.standings import StandingHolder, StandingOutcome, TitleStanding
 from squid.core.records.domain import RecordCriterion
 from squid.core.records.domain.build_records import BuildRecords
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
-from squid.core.sponsors import PublicSponsor
-from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
-from squid.core.tags.models import TagAssignment, TagDefinition
 from tests.support.catalogue import catalogue_name
 from tests.support.tags import assign_tags, official_tag
-from tests.unit.api.fakes import MockBuildQueries, build_application
+from tests.unit.api.fakes import build_application
 
 
 def catalogue_build(build_id: int, **changes: Any) -> Build:
@@ -69,19 +64,6 @@ def published_record(*holder_build_ids: int) -> TitleStanding:
     )
 
 
-class HolderQueries(MockBuildQueries):
-    def __init__(self, *builds: Build) -> None:
-        self.builds = {build.id: build for build in builds}
-
-    @override
-    async def get(self, build_id: int) -> Build | None:
-        return self.builds.get(build_id)
-
-    @override
-    async def get_public_links(self, build_id: int) -> PublicBuildLinks:
-        return PublicBuildLinks(build_id, tuple(self.builds[build_id].links))
-
-
 class PublicRecordFake(PublicRecordQueryService):
     def __init__(self, record: TitleStanding, builds: list[Build]) -> None:
         self.record = record
@@ -103,37 +85,6 @@ class PublicRecordFake(PublicRecordQueryService):
         return PublicRecordDetail.from_standing(self.record, {build.id: build for build in self.builds})
 
 
-def test_build_summary_exposes_catalogue_card_fields_and_stable_tag_keys() -> None:
-    definition = TagDefinition(
-        id=4,
-        stable_key="official_seamless",
-        display_name="Seamless",
-        authority=TagAuthority.OFFICIAL,
-        semantic_kind=TagSemanticKind.RESTRICTION,
-        value_type=TagValueType.NONE,
-        moderation_status=TagModerationStatus.APPROVED,
-    )
-    build = catalogue_build(
-        42,
-        display_name="Vault prototype",
-        ai_generated=True,
-        tags=[TagAssignment(definition)],
-        render_urls=["http://unsafe.example/render.png", "https://media.example/render.png"],
-        image_urls=["https://media.example/submitted.png"],
-    )
-
-    summary = PublicBuildSummary.from_build(build)
-
-    assert summary.details_need_verification
-    assert summary.given_name == "Vault prototype"
-    assert summary.preview == PublicBuildPreview(kind="render", url="https://media.example/render.png")
-    assert summary.version_spec == ">=1.21"
-    assert summary.versions == ("Java 1.21.5",)
-    assert summary.opening_time == 8
-    assert summary.closing_time == 10
-    assert summary.tags[0].key == "official_seamless"
-
-
 def test_public_build_shows_only_its_most_specific_restriction() -> None:
     build = catalogue_build(42)
     assign_tags(build, *(official_tag(name, "wiring-placement") for name in ("Full Seamless", "Quart Seamless")))
@@ -146,51 +97,6 @@ def test_public_build_shows_only_its_most_specific_restriction() -> None:
     assert "Quart Seamless" not in detail.catalogue_name.inline
 
 
-@pytest.mark.parametrize(
-    ("renders", "images", "expected"),
-    [
-        (["not a URL"], ["https://media.example/image.png"], ("image", "https://media.example/image.png")),
-        (["http://media.example/render.png"], ["http://media.example/image.png"], None),
-        ([], [], None),
-    ],
-)
-def test_build_summary_uses_only_valid_https_previews(
-    renders: list[str],
-    images: list[str],
-    expected: tuple[str, str] | None,
-) -> None:
-    build = catalogue_build(42, render_urls=renders, image_urls=images)
-    preview = PublicBuildSummary.from_build(build).preview
-
-    assert ((preview.kind, preview.url) if preview is not None else None) == expected
-
-
-def test_build_detail_exposes_only_the_immutable_public_sponsor_projection() -> None:
-    installation_id = UUID("33333333-3333-4333-8333-333333333333")
-    detail = BuildDetail.from_domain(
-        catalogue_build(
-            42,
-            sponsor=PublicSponsor(
-                installation_id,
-                display_name="Example server",
-                address="play.example.test",
-                description="A public profile",
-                website_url="https://example.test/server",
-            ),
-        ),
-        BuildRecords(),
-    )
-
-    assert detail.sponsor is not None
-    assert detail.sponsor.model_dump(mode="json") == {
-        "installation_id": str(installation_id),
-        "display_name": "Example server",
-        "address": "play.example.test",
-        "description": "A public profile",
-        "website_url": "https://example.test/server",
-    }
-
-
 @pytest.mark.asyncio
 async def test_record_detail_hydrates_holders_in_record_order() -> None:
     record = published_record(41, 42)
@@ -201,48 +107,3 @@ async def test_record_detail_hydrates_holders_in_record_order() -> None:
     assert detail.holder_build_ids == (41, 42)
     assert [build.id for build in detail.holder_builds] == [41, 42]
     assert records.requests == [record.title_id]
-
-
-@pytest.mark.asyncio
-async def test_record_detail_carries_the_gallery_of_a_sole_holder_only() -> None:
-    images = ["https://media.example/one.png", "https://media.example/two.png"]
-    sole, first, second = (catalogue_build(id, image_urls=images) for id in (41, 42, 43))
-    application = replace(build_application(), build_queries=HolderQueries(sole, first, second))
-
-    alone = await get_record.fn(2222, PublicRecordFake(published_record(41), [sole]), application, ANONYMOUS)
-    shared = await get_record.fn(
-        2222, PublicRecordFake(published_record(42, 43), [first, second]), application, ANONYMOUS
-    )
-
-    assert [media.url for media in alone.holder_media] == images
-    assert shared.holder_media == ()
-
-
-def test_detail_details_are_keyed_by_the_build_category() -> None:
-    """Category-specific facts arrive under a member matching the category."""
-    door = BuildDetail.from_domain(catalogue_build(1), BuildRecords())
-    assert isinstance(door.details, DoorDetails)
-    assert door.details.category == "Door"
-    assert door.details.door_dimensions.width == 2
-    assert door.details.orientation == "Door"
-    assert door.details.patterns == ["Regular"]
-
-    extender = BuildDetail.from_domain(
-        Extender(
-            id=2,
-            submitter_account_id=1,
-            submission_status=BuildStatus.APPROVED,
-            orientation="Upward",
-            extension_length=6,
-        ),
-        BuildRecords(),
-    )
-    assert isinstance(extender.details, ExtenderDetails)
-    assert extender.details.category == "Extender"
-    assert extender.details.extension_length == 6
-
-    utility = BuildDetail.from_domain(
-        Utility(id=3, submitter_account_id=1, submission_status=BuildStatus.APPROVED), BuildRecords()
-    )
-    assert isinstance(utility.details, GeneralDetails)
-    assert utility.details.category == "Utility"

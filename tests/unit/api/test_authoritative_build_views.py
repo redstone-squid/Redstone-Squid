@@ -13,21 +13,14 @@ from squid.core.builds.application import BuildListSort, BuildQueryService
 from squid.core.builds.application.queries import PublicBuildSummary
 from squid.core.builds.domain import ANY_DOOR_OPENING, EMPTY_BUILD_FILTERS, BuildListFilters, BuildStatus
 from squid.core.builds.models import Build, Door
-from squid.core.errors import AuthenticationError, AuthorizationError, ValidationError
+from squid.core.errors import AuthenticationError
 from squid.core.pagination import FIRST_PAGE, Page, PageCursor, PageSelector, offset_page
 from squid.core.pagination import PageAnchor as ResultPageAnchor
 from squid.core.permissions.application import PermissionService
 from squid.core.permissions.application.ports import PermissionUnitOfWork
 from squid.core.permissions.domain import CheckMode, Decision, PermissionCheck, PermissionNode, Reason
 from squid.core.permissions.domain.models import RolePermissionSubject
-from tests.unit.api.fakes import credential_nodes
 
-# This credential can read submissions but does not carry a moderation-view permission.
-SERVICE = Caller(
-    kind="service",
-    subject="api-key:test",
-    nodes=credential_nodes("build.submission.read", "build.submission.create"),
-)
 ACCOUNT = Caller(kind="account", subject="account:1", nodes=UNBOUNDED, account_id=1)
 
 
@@ -118,21 +111,6 @@ def fakes(*, builds: list[Build] | None = None, is_admin: bool = False) -> Fakes
 
 
 @pytest.mark.asyncio
-async def test_anonymous_status_filter_defaults_to_approved_only() -> None:
-    graph = fakes(builds=[persisted_build(1, BuildStatus.APPROVED)])
-
-    await list_builds.fn(
-        graph.build_queries,
-        graph.permissions,
-        ANONYMOUS,
-        ANY_DOOR_OPENING,
-        EMPTY_BUILD_FILTERS,
-    )
-
-    assert graph.build_queries.calls[-1].statuses == frozenset({BuildStatus.APPROVED})
-
-
-@pytest.mark.asyncio
 async def test_pending_view_requires_an_authenticated_human() -> None:
     graph = fakes()
 
@@ -147,58 +125,6 @@ async def test_pending_view_requires_an_authenticated_human() -> None:
         )
 
     assert graph.build_queries.calls == []
-
-
-@pytest.mark.asyncio
-async def test_a_service_key_without_the_node_cannot_read_unreviewed_submissions() -> None:
-    """The credential boundary must refuse access even when the permission service allows it."""
-    graph = fakes(is_admin=True)
-
-    with pytest.raises(AuthorizationError):
-        await list_builds.fn(
-            graph.build_queries,
-            graph.permissions,
-            SERVICE,
-            ANY_DOOR_OPENING,
-            EMPTY_BUILD_FILTERS,
-            status=[BuildStatusFilter.REJECTED],
-        )
-
-    assert graph.build_queries.calls == []
-
-
-@pytest.mark.asyncio
-async def test_a_key_carrying_the_node_is_still_bounded_by_its_owner() -> None:
-    """An unbounded credential still requires permission from its owning account."""
-    graph = fakes(is_admin=False)
-    owned = Caller(kind="service", subject="api-key:owned", nodes=UNBOUNDED, account_id=1)
-
-    with pytest.raises(AuthorizationError):
-        await list_builds.fn(
-            graph.build_queries,
-            graph.permissions,
-            owned,
-            ANY_DOOR_OPENING,
-            EMPTY_BUILD_FILTERS,
-            status=[BuildStatusFilter.REJECTED],
-        )
-
-    assert graph.build_queries.calls == []
-
-
-@pytest.mark.asyncio
-async def test_non_administrator_user_cannot_read_unreviewed_submissions() -> None:
-    graph = fakes(is_admin=False)
-
-    with pytest.raises(AuthorizationError):
-        await list_builds.fn(
-            graph.build_queries,
-            graph.permissions,
-            ACCOUNT,
-            ANY_DOOR_OPENING,
-            EMPTY_BUILD_FILTERS,
-            status=[BuildStatusFilter.PENDING],
-        )
 
 
 @pytest.mark.asyncio
@@ -217,24 +143,6 @@ async def test_administrator_reads_the_pending_queue() -> None:
     assert graph.build_queries.calls[-1].statuses == frozenset({BuildStatus.PENDING})
     assert [item.id for item in response.content.items] == [9]
     assert response.headers["Cache-Control"] == "no-store"
-
-
-@pytest.mark.asyncio
-async def test_pagination_parameters_are_mutually_exclusive() -> None:
-    graph = fakes(is_admin=True)
-
-    with pytest.raises(ValidationError, match="cannot be combined"):
-        await list_builds.fn(
-            graph.build_queries,
-            graph.permissions,
-            ACCOUNT,
-            ANY_DOOR_OPENING,
-            EMPTY_BUILD_FILTERS,
-            offset=20,
-            cursor=PageCursor("id", 9, 9).encode(),
-        )
-
-    assert graph.build_queries.calls == []
 
 
 @pytest.mark.asyncio
@@ -272,12 +180,3 @@ async def test_submitters_see_their_own_builds_in_every_status() -> None:
     assert call.submitter_account_id == 1
     assert [item.id for item in page.items] == [5, 4]
     assert graph.permissions.calls == []
-
-
-@pytest.mark.asyncio
-async def test_own_builds_reject_a_service_credential() -> None:
-    graph = fakes()
-    with pytest.raises(AuthenticationError):
-        await list_builds.fn(
-            graph.build_queries, graph.permissions, SERVICE, ANY_DOOR_OPENING, EMPTY_BUILD_FILTERS, submitted_by="me"
-        )

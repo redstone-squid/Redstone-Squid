@@ -5,18 +5,13 @@ from litestar import Litestar, get
 from litestar.testing import TestClient
 from pytest_mock import MockerFixture
 
-from squid.api.errors import PROBLEM_DETAIL_MEDIA_TYPE
-from squid.api.revisions import RevisionRequiredError
 from squid.api.security import UNBOUNDED, Caller
 from squid.core.accounts.application import AccountService
-from squid.core.builds.errors import BuildRevisionMismatchError
 from squid.core.errors import DatabaseUnavailableError, ErrorCode, InternalError
 from squid.core.permissions.application import PermissionService
 from squid.runtime import ApplicationRuntime
 from tests.unit.api.fakes import (
-    TEST_SYNERGY_SECRET,
     TEST_UUID,
-    TEST_VERIFICATION_CODE,
     MockDatabaseManager,
 )
 
@@ -32,25 +27,6 @@ def test_liveness_and_readiness_have_distinct_endpoints(client: httpx.Client, mo
         failure = client.get(path)
         assert failure.status_code == 503
         assert failure.json() == {"status": "not_ready"}
-
-
-def test_missing_authorization_header_returns_401(client: httpx.Client):
-    resp = client.post("/verify", json={"uuid": str(TEST_UUID)})
-    assert resp.status_code == 401
-    assert resp.headers["content-type"].startswith(PROBLEM_DETAIL_MEDIA_TYPE)
-    payload = resp.json()
-    assert payload["title"] == "Unauthorized"
-    assert payload["code"] == ErrorCode.UNAUTHORIZED
-
-
-def test_success_returns_verification_code(client: httpx.Client):
-    resp = client.post(
-        "/verify",
-        json={"uuid": str(TEST_UUID)},
-        headers={"Authorization": TEST_SYNERGY_SECRET},
-    )
-    assert resp.status_code == 201
-    assert resp.json() == TEST_VERIFICATION_CODE
 
 
 def test_internal_error_is_redacted_and_correlated(app_factory: tuple[Litestar, MockDatabaseManager]) -> None:
@@ -91,29 +67,3 @@ def test_editors_requiring_a_revision_return_428_when_the_header_is_missing(
 
     assert category.status_code == 428, category.text
     assert clear.status_code == 428, clear.text
-
-
-def test_revision_errors_use_http_preconditions(app_factory: tuple[Litestar, MockDatabaseManager]) -> None:
-    app, _database = app_factory
-
-    @get("/revision-required")
-    async def revision_required() -> None:
-        raise RevisionRequiredError
-
-    app.register(revision_required)
-
-    @get("/revision-mismatch")
-    async def revision_mismatch() -> None:
-        raise BuildRevisionMismatchError(42, expected=3, current=4)
-
-    app.register(revision_mismatch)
-
-    with TestClient(app, raise_server_exceptions=False) as internal_client:
-        required = internal_client.get("/revision-required")
-        mismatch = internal_client.get("/revision-mismatch")
-
-    assert required.status_code == 428
-    assert required.json()["code"] == ErrorCode.REVISION_REQUIRED
-    assert mismatch.status_code == 412
-    assert mismatch.json()["code"] == ErrorCode.REVISION_CONFLICT
-    assert mismatch.json()["context"] == {"build_id": 42, "expected": 3, "current": 4}

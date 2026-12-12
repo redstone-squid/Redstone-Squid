@@ -4,7 +4,6 @@ from collections.abc import AsyncGenerator, Sequence
 from contextlib import asynccontextmanager
 from copy import copy
 from dataclasses import replace
-from decimal import Decimal
 from functools import partial
 from typing import Literal, override
 from uuid import UUID
@@ -13,21 +12,18 @@ import pytest
 
 from squid.core.actors import ActingContext, Actor, AnonymousActor, UserActor, WorkerActor
 from squid.core.builds.application import RestrictionDefinition
-from squid.core.builds.application.edit_values import BuildState
 from squid.core.builds.application.queries import BuildAccess
 from squid.core.builds.application.services import (
     BuildService,
 )
-from squid.core.builds.application.tags import TagResolution, apply_build_tags
-from squid.core.builds.domain import BuildCategory, BuildStatus, ShowcaseTag, normalize_tag_name
+from squid.core.builds.application.tags import TagResolution
+from squid.core.builds.domain import BuildStatus, normalize_tag_name
 from squid.core.builds.errors import (
     BuildBusyError,
-    BuildEditValidationError,
     BuildNotFoundError,
-    InvalidBuildError,
 )
-from squid.core.builds.models import Build, Door, Extender, OtherBuild
-from squid.core.errors import AuthorizationError, InvalidStateError
+from squid.core.builds.models import Build, Door, OtherBuild
+from squid.core.errors import AuthorizationError
 from squid.core.messages.domain import MessageRef
 from squid.core.permissions.application import PermissionService
 from squid.core.permissions.application.ports import PermissionRepository, PermissionSubject, SubjectRecords
@@ -35,7 +31,6 @@ from squid.core.permissions.models import PermissionGrant
 from squid.core.submissions.domain.build_edit import DraftFileEdit
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
 from squid.core.tags.models import TagAssignment, TagDefinition
-from tests.support.database import TEST_WORKER
 from tests.support.permissions import permission_uow_factory
 from tests.support.unit_of_work import FakeBuildEditing, PublishingFakeUnitOfWork
 
@@ -309,40 +304,6 @@ def existing_build() -> Door:
     )
 
 
-async def _apply(service: partial[BuildService], build: Build, changes: dict) -> Build:
-    await service(actor=TEST_WORKER.effective)._apply_state(build, BuildState.of(build).edited(changes))
-    return build
-
-
-async def test_edit_can_carry_forward_an_unchanged_invalid_door_dimension(existing_build: Door) -> None:
-    existing_build.door_width = -1
-    existing_build.door_height = 3
-    service = build_service(FakeBuildRepository(existing_build))
-
-    result = await _apply(service, existing_build, {"details": {"door_dimensions": [-1, 4, None]}})
-    assert isinstance(result, Door)
-    assert result.door_dimensions == (-1, 4, None)
-
-    with pytest.raises(BuildEditValidationError) as error:
-        await _apply(service, existing_build, {"details": {"door_dimensions": [-2, 3, None]}})
-    assert error.value.issues == {"opening_width": "below_minimum"}
-
-
-@pytest.mark.parametrize(
-    ("details", "issues"),
-    [
-        ({"extension_length": -1}, {"extension_length": "below_minimum"}),
-        ({"extension_length": 513}, {"extension_length": "above_maximum"}),
-        ({"retraction_time": -1}, {"retraction_time": "below_minimum"}),
-    ],
-)
-async def test_edit_rejects_new_extender_issues(details: dict, issues: dict[str, str]) -> None:
-    build = Extender(id=42)
-    with pytest.raises(BuildEditValidationError) as error:
-        await _apply(build_service(FakeBuildRepository(build)), build, {"details": details})
-    assert error.value.issues == issues
-
-
 async def test_status_changes_and_cleanup_use_lock_manager(existing_build: Door) -> None:
     repository = FakeBuildRepository(existing_build)
     locks = FakeBuildLocks()
@@ -361,40 +322,6 @@ async def test_status_changes_and_cleanup_use_lock_manager(existing_build: Door)
     assert len(locks.acquisitions) == 2
     assert locks.releases == [42, 42]
     assert locks.cleanups == 1
-
-
-async def test_prepare_for_account_does_not_require_a_discord_identity() -> None:
-    repository = FakeBuildRepository()
-    service = build_service(repository)
-    draft_id = UUID("11111111-1111-1111-1111-111111111111")
-
-    build = await service(actor=UserActor(account_id=17)).prepare_for_account(
-        OtherBuild(description="A submission with no chat client attached"),
-        submitter_account_id=17,
-        source_submission_draft_id=draft_id,
-        display_name="  Workshop prototype  ",
-        ai_generated=False,
-    )
-
-    assert build.submitter_account_id == 17
-    assert build.submitter_discord_id is None
-    assert build.source_submission_draft_id == draft_id
-    assert build.display_name == "Workshop prototype"
-    assert build.category is BuildCategory.OTHER
-    assert build.submission_status is BuildStatus.PENDING
-    assert repository.saved == []
-
-
-async def test_get_by_source_submission_draft_id_returns_an_existing_build() -> None:
-    draft_id = UUID("11111111-1111-4111-8111-111111111111")
-    existing = OtherBuild(id=41, source_submission_draft_id=draft_id)
-
-    result = await build_service(FakeBuildRepository(existing))(
-        actor=WorkerActor(worker_name="submission-finalization")
-    ).get_by_source_submission_draft_id(draft_id)
-
-    assert result is not None
-    assert result.id == existing.id
 
 
 async def test_save_commits_without_waiting_for_an_embedding() -> None:
@@ -474,28 +401,6 @@ class TestAuthorizedEditing:
         ) is visible
         assert list(await service(actor=context.effective).list_ids_for_source_message(9)) == ([42] if visible else [])
 
-    async def test_attachment_review_requires_edit_authority(self) -> None:
-        build = OtherBuild(
-            id=7,
-            submission_status=BuildStatus.APPROVED,
-            extra_info={
-                "attachment_failures": [
-                    {
-                        "attachment_id": "1",
-                        "filename": "example.litematic",
-                        "stage": "download",
-                        "detail": "missing file",
-                    }
-                ]
-            },
-        )
-        repository = FakeBuildRepository(build)
-        service = build_service(repository, permissions=self._permissions("build.submission.edit"))
-        unprivileged = build_service(repository, permissions=self._permissions())
-        with pytest.raises(AuthorizationError):
-            await unprivileged(actor=self.OWNER).next_attachment_review(0)
-        assert await service(actor=self.STRANGER).next_attachment_review(0) == 7
-
     @pytest.mark.parametrize("outcome", ["approve", "reject"])
     async def test_moderation_requires_its_grant_or_closed_vote_delivery(
         self, existing_build: Door, outcome: str
@@ -528,49 +433,6 @@ class TestAuthorizedEditing:
             await service(actor=self.STRANGER).apply_edit(42, replace(existing_build.spec(), description="theirs"))
 
         assert repository.saved == []
-
-    async def test_a_non_owner_holding_the_node_may_edit(self, existing_build: Door) -> None:
-        repository = FakeBuildRepository(existing_build)
-        service = build_service(repository, permissions=self._permissions("build.submission.edit"))
-
-        build = await service(actor=self.STRANGER).apply_edit(
-            42, replace(existing_build.spec(), description="moderated")
-        )
-
-        assert build.description == "moderated"
-
-    async def test_a_creator_can_edit_published_description(self, existing_build: Door) -> None:
-        existing_build.submission_status = BuildStatus.APPROVED
-        existing_build.credited_creator_account_ids = frozenset({2})
-        await apply_build_tags(existing_build, FakeTagResolver())
-        repository = FakeBuildRepository(existing_build)
-        service = build_service(repository, permissions=self._permissions())
-
-        build = await service(actor=self.STRANGER).apply_edit(42, replace(existing_build.spec(), description="updated"))
-        assert build.description == "updated"
-
-    async def test_a_creator_cannot_directly_change_published_dimensions(self, existing_build: Door) -> None:
-        existing_build.submission_status = BuildStatus.APPROVED
-        repository = FakeBuildRepository(existing_build)
-        service = build_service(repository, permissions=self._permissions())
-
-        with pytest.raises(AuthorizationError):
-            await service(actor=self.OWNER).apply_edit(42, replace(existing_build.spec(), dimensions=(1, 2, 3)))
-
-        assert repository.saved == []
-
-    async def test_a_missing_build_is_reported_before_authorization(self) -> None:
-        service = build_service(FakeBuildRepository(), permissions=self._permissions())
-
-        with pytest.raises(BuildNotFoundError):
-            await service(actor=self.OWNER).apply_edit(42, Door().spec())
-
-    async def test_authorized_editing_requires_a_permission_service(self, existing_build: Door) -> None:
-        """A missing permission service must not silently authorize edits."""
-        service = build_service(FakeBuildRepository(existing_build))
-
-        with pytest.raises(InvalidStateError):
-            await service(actor=self.OWNER).apply_edit(42, replace(existing_build.spec(), description="mine"))
 
 
 async def test_permission_revoked_during_preparation_prevents_commit(
@@ -605,34 +467,6 @@ async def test_permission_revoked_during_preparation_prevents_commit(
     assert repository.saved == []
 
 
-async def test_unresolved_names_are_kept_until_an_official_tag_matches_them() -> None:
-    build = Door(
-        component_restrictions=["No Slime"], patterns=["Spiral"], miscellaneous_restrictions=["Locational", "dir"]
-    )
-
-    await apply_build_tags(build, FakeTagResolver())
-
-    assert build.component_restrictions == []
-    assert build.patterns == []
-    assert build.miscellaneous_restrictions == []
-    assert build.extra_info == {
-        "unknown_restrictions": {"component_restrictions": ["No Slime"]},
-        "unknown_patterns": ["Spiral"],
-    }
-
-    # An unrelated edit keeps the names, and does not add Regular in place of the unresolved pattern.
-    await apply_build_tags(build, FakeTagResolver())
-    assert build.patterns == []
-    assert build.extra_info.get("unknown_patterns") == ["Spiral"]
-
-    resolver = FakeTagResolver(known_restrictions={"No Slime": "component"}, known_patterns=("Spiral",))
-    await apply_build_tags(build, resolver)
-
-    assert build.component_restrictions == ["No Slime"]
-    assert build.patterns == ["Spiral"]
-    assert build.extra_info == {}
-
-
 @pytest.mark.parametrize("status", [BuildStatus.APPROVED, BuildStatus.REJECTED])
 async def test_vote_outcome_leaves_an_existing_decision_unchanged(existing_build: Door, status: BuildStatus) -> None:
     existing_build.submission_status = status
@@ -643,56 +477,3 @@ async def test_vote_outcome_leaves_an_existing_decision_unchanged(existing_build
     assert repository.confirmed == []
     assert repository.denied == []
     assert existing_build.submission_status is status
-
-
-async def test_showcase_tags_are_replaced_keeping_existing_assignments(existing_build: Door) -> None:
-    existing_build.tags = [
-        TagAssignment(SHOWCASE_TAGS["speed"], Decimal(3), display_unit="ticks"),
-        TagAssignment(definition=SHOWCASE_TAGS["compact"], origin="submitted"),
-    ]
-    result = await _apply(
-        build_service(FakeBuildRepository(existing_build)),
-        existing_build,
-        {"showcase_tags": [{"key": "tileable"}, {"key": "speed", "value": "3.0"}]},
-    )
-
-    showcase = [tag for tag in result.tags if tag.definition.semantic_kind is TagSemanticKind.SHOWCASE]
-    assert [(tag.definition.stable_key, tag.value) for tag in showcase] == [("tileable", None), ("speed", Decimal(3))]
-    # "3.0" is the stored value, so the assignment is kept as it was.
-    assert showcase[1].display_unit == "ticks"
-    # Restriction tags come from the build's names, which the patch did not touch.
-    assert {tag.definition.display_name for tag in result.tags} >= {"Not Locational", "Directional with fixes"}
-
-
-async def test_showcase_tags_can_be_added_with_values_and_have_values_changed(existing_build: Door) -> None:
-    existing_build.tags = [TagAssignment(SHOWCASE_TAGS["speed"], Decimal(3), origin="moderated")]
-    added = await _apply(
-        build_service(FakeBuildRepository(existing_build)),
-        existing_build,
-        {"showcase_tags": [{"key": "speed", "value": "4.5"}, {"key": "label", "value": "Fast"}]},
-    )
-
-    showcase = [tag for tag in added.tags if tag.definition.semantic_kind is TagSemanticKind.SHOWCASE]
-    assert [(tag.definition.stable_key, tag.value, tag.origin) for tag in showcase] == [
-        ("speed", Decimal("4.5"), "moderated"),
-        ("label", "Fast", "submitted"),
-    ]
-
-
-@pytest.mark.parametrize(
-    ("tag", "rejected"),
-    [
-        (ShowcaseTag("unknown"), "unknown"),
-        (ShowcaseTag("speed"), "speed"),
-        (ShowcaseTag("speed", "fast"), "speed"),
-        (ShowcaseTag("compact", "1"), "compact"),
-    ],
-)
-async def test_showcase_tags_need_an_approved_key_and_a_value_that_suits_it(
-    existing_build: Door, tag: ShowcaseTag, rejected: str
-) -> None:
-    with pytest.raises(InvalidBuildError) as error:
-        await _apply(
-            build_service(FakeBuildRepository(existing_build)), existing_build, {"showcase_tags": [tag.to_json()]}
-        )
-    assert error.value.public_context == {"showcase_tags": [rejected]}

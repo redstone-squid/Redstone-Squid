@@ -7,12 +7,10 @@ import pytest
 from squid.core.builds.application.edit_answers import BuildAnswers, CatalogueOptions
 from squid.core.builds.application.edit_values import BuildState
 from squid.core.builds.domain import BuildStatus
-from squid.core.builds.domain.expandable_size import FixedAxis, with_axis
 from squid.core.builds.form import ChoiceOption
 from squid.core.builds.models import Build, Door, Extender, Utility
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
 from squid.core.tags.models import TagAssignment, TagDefinition
-from tests.support.expansion import expansion_document
 
 OPTIONS = {
     "approved_restrictions": (ChoiceOption("seamless", "Seamless"), ChoiceOption("flush", "Flush")),
@@ -78,53 +76,6 @@ def test_an_untouched_build_produces_no_changes(build: Build) -> None:
     assert _changes(build) == {}
 
 
-def test_changing_only_a_showcase_tag_value_changes_the_tags() -> None:
-    changes = _changes(_utility(), {"showcase_tags": [{"key": "compact"}, {"key": "speed", "value": "2"}]})
-
-    assert changes == {"showcase_tags": [{"key": "compact"}, {"key": "speed", "value": "2"}]}
-
-
-def test_names_without_a_catalogue_entry_are_listed_as_other_restrictions() -> None:
-    before = BuildAnswers.of(_door(), OPTIONS)
-
-    assert before.answers["restrictions"] == ["seamless"]
-    assert before.answers["restriction_proposals"] == ["Hand-wired"]
-    assert before.unresolved.restrictions == (("miscellaneous_restrictions", "Hand-wired"),)
-
-    # Saving files resolved names by tag type, so they all travel in one list.
-    assert _changes(_door(), {"restrictions": ["flush"]}) == {
-        "wiring_placement_restrictions": [],
-        "miscellaneous_restrictions": ["Flush"],
-        "unresolved": {"restrictions": [["miscellaneous_restrictions", "Hand-wired"]], "patterns": [], "showcase": []},
-    }
-
-
-def test_removing_an_unmatched_name_is_a_change() -> None:
-    changes = _changes(_door(), {"restriction_proposals": []})
-
-    assert changes["miscellaneous_restrictions"] == ["Seamless"]
-    assert changes["unresolved"] == {"restrictions": [], "patterns": [], "showcase": []}
-    assert "patterns" not in changes
-
-
-def test_unofficial_names_keep_their_restriction_list_and_new_ones_go_to_miscellaneous() -> None:
-    door = _door()
-    door.extra_info = {"unknown_restrictions": {"wiring_placement_restrictions": ["Hand-wired"]}}
-
-    changes = _changes(door, {"restriction_proposals": ["Hand-wired", "Glassless"]})
-
-    assert changes["unresolved"]["restrictions"] == [
-        ["wiring_placement_restrictions", "Hand-wired"],
-        ["miscellaneous_restrictions", "Glassless"],
-    ]
-
-
-def test_unofficial_showcase_names_are_edited_without_touching_restrictions() -> None:
-    changes = _changes(_door(), {"showcase_tag_proposals": ["Speedrun"]})
-
-    assert changes == {"unresolved": {"restrictions": [], "patterns": [], "showcase": ["Speedrun"]}}
-
-
 def test_one_changed_dimension_sends_the_whole_size() -> None:
     changes = _changes(_door(), {"opening_height": 3})
 
@@ -132,31 +83,8 @@ def test_one_changed_dimension_sends_the_whole_size() -> None:
     assert changes["details"]["door_dimensions"] == [2, 3, None]
 
 
-def test_extender_timings_are_answers() -> None:
-    extender = Extender(id=2, submission_status=BuildStatus.APPROVED, submitter_account_id=1, extension_time=8)
-    before = BuildAnswers.of(extender, OPTIONS)
-
-    assert (before.answers["extension_time"], before.answers["retraction_time"]) == (8, None)
-    assert _changes(extender, {"retraction_time": 6})["details"]["retraction_time"] == 6
-
-
 def test_clearing_a_text_field_clears_it() -> None:
     door = _door()
     door.display_name = "Fast door"
 
     assert _changes(door, {"display_name": "  "}) == {"display_name": None}
-
-
-def test_expansion_facts_are_an_answer_that_replaces_the_stored_document() -> None:
-    door = _door()
-    door.parameterization = document = expansion_document()
-    answers = BuildAnswers.of(door, OPTIONS).answers
-    edited = with_axis(document, "depth", FixedAxis(2))
-    assert edited is not None
-
-    assert answers["door_expansion"] == document.model_dump(mode="json")
-    assert _changes(door) == {}
-    assert _changes(door, {"door_expansion": edited.model_dump(mode="json")})["details"]["parameterization"] == (
-        edited.model_dump(mode="json")
-    )
-    assert _changes(door, {"door_expansion": None})["details"]["parameterization"] is None

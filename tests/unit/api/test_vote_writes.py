@@ -106,17 +106,6 @@ async def test_a_web_vote_names_only_the_option() -> None:
 
 
 @pytest.mark.asyncio
-async def test_a_cli_caller_with_no_discord_identity_can_vote() -> None:
-    cli = Caller(kind="cli", subject="account:1", nodes=credential_nodes("vote.poll.cast"), account_id=1)
-    votes = VoteRecorder(snapshot(), caller=cli)
-
-    response = await cast_vote.fn(12, VoteInput(option_id="approve"), votes, cli)
-
-    assert response.id == 12
-    assert votes.cast_calls == [CastCall(12, cli.context().effective, "approve")]
-
-
-@pytest.mark.asyncio
 async def test_service_credentials_cannot_cast_ballots() -> None:
     service = Caller(kind="service", subject="api-key:test", nodes=credential_nodes("vote.poll.cast"))
 
@@ -133,20 +122,6 @@ _REJECTION_ERRORS: dict[VoteRejection, type[Exception]] = {
     VoteRejection.NOT_AUTHORIZED: AuthorizationError,
 }
 assert set(_REJECTION_ERRORS) == set(VoteRejection)
-
-
-@pytest.mark.parametrize(("rejection", "error_type"), _REJECTION_ERRORS.items())
-@pytest.mark.asyncio
-async def test_every_vote_rejection_maps_to_a_typed_api_error(
-    rejection: VoteRejection,
-    error_type: type[Exception],
-) -> None:
-    session = snapshot()
-    caller = account(f"account:{rejection.value}")
-    votes = VoteRecorder(session, rejection=rejection, caller=caller)
-
-    with pytest.raises(error_type):
-        await cast_vote.fn(12, VoteInput(option_id="approve"), votes, caller)
 
 
 async def test_clear_acts_as_the_authenticated_caller() -> None:

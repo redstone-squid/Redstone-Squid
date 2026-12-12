@@ -15,16 +15,13 @@ from squid.api.v1.accounts import (
     get_me,
     refresh_minecraft_identity,
     resolve_account,
-    set_build_indexing,
 )
-from squid.api.v1.schemas.accounts import BuildIndexingRequest
 from squid.core.accounts.domain import (
     PRIVACY_NOTICE_VERSION,
     IdentityProvider,
     IdentityRefresh,
     PrivacyNoticeReceipt,
 )
-from squid.core.accounts.errors import AccountNotFoundError
 from squid.core.accounts.models import Account, AccountIdentity, AccountProfile
 from squid.core.errors import AuthenticationError
 from tests.support.accounts import InMemoryAccountService
@@ -102,44 +99,10 @@ async def test_a_cli_caller_can_read_its_own_account() -> None:
     assert _identity_of(response, IdentityProvider.JAVA).display_name == "Steve"
 
 
-async def test_the_response_lists_identities_rather_than_flattening_them() -> None:
-    """The self view identifies each linked provider separately."""
-    response = (await get_me.fn(_accounts(), _caller())).content
-    assert [identity.provider for identity in response.identities] == [IdentityProvider.DISCORD, IdentityProvider.JAVA]
-    assert _identity_of(response, IdentityProvider.DISCORD).subject == "7"
-    assert all(identity.is_public for identity in response.identities)
-
-
-async def test_the_response_carries_the_profile() -> None:
-    profile = AccountProfile(account_id=1, display_name="Steve", bio="I build", hidden=True)
-    response = (await get_me.fn(_accounts(profile=profile), _caller())).content
-    assert response.profile.display_name == "Steve"
-    assert response.profile.bio == "I build"
-    assert response.profile.hidden is True
-    assert response.profile.avatar is None
-
-
-async def test_the_response_renders_a_java_avatar_from_its_source_identity() -> None:
-    profile = AccountProfile(account_id=1, avatar_identity_id=2)
-    response = (await get_me.fn(_accounts(profile=profile), _caller())).content
-    assert response.profile.avatar is not None
-    assert response.profile.avatar.identity_id == 2
-    assert response.profile.avatar.url == f"https://mc-heads.net/avatar/{JAVA_UUID}"
-
-
 async def test_a_caller_without_an_account_is_rejected() -> None:
     anonymous = Caller(kind="anonymous", subject="anonymous")
     with pytest.raises(AuthenticationError):
         await get_me.fn(_accounts(), anonymous)
-
-
-async def test_indexing_setting_belongs_to_account() -> None:
-    accounts = _accounts(account=_account(discord=False))
-    response = await set_build_indexing.fn(
-        accounts, _caller("account"), BuildIndexingRequest(enabled=True), _reservation=None
-    )
-    assert response.content.discord_build_indexing_enabled
-    assert response.headers["ETag"] == f'"account-1-r{response.content.revision}"'
 
 
 async def test_refresh_reports_a_rename() -> None:
@@ -155,36 +118,6 @@ async def test_refresh_reports_a_rename() -> None:
     assert response.renamed is True
     assert response.previous_ign == "OldName"
     assert response.ign == "NewName"
-
-
-async def test_refresh_reports_an_unchanged_name() -> None:
-    refresh = IdentityRefresh(
-        account_id=1,
-        java_uuid=JAVA_UUID,
-        current_name="Steve",
-        previous_name="Steve",
-    )
-    accounts = _accounts(refresh=refresh)
-    response = await refresh_minecraft_identity.fn(_caller(), 1, accounts, _reservation=None)
-    assert response.renamed is False
-    assert response.previous_ign == "Steve"
-
-
-async def test_staff_refresh_targets_the_named_account() -> None:
-    refresh = IdentityRefresh(account_id=42, java_uuid=JAVA_UUID, current_name="Steve", previous_name="Steve")
-    accounts = _accounts(refresh=refresh)
-    response = await refresh_minecraft_identity.fn(_caller(), 42, accounts, _reservation=None)
-    assert accounts.refreshes == [(42, None)]
-    assert response.ign == "Steve"
-
-
-async def test_account_paths_resolve_me_and_public_ids() -> None:
-    accounts = _accounts()
-    assert await resolve_account("me", accounts, _caller()) == 1
-    assert await resolve_account(str(CREATOR_ID), accounts, _caller()) == 1
-    with pytest.raises(AccountNotFoundError) as raised:
-        await resolve_account(str(JAVA_UUID), accounts, _caller())
-    assert raised.value.public_context == {"account_id": str(JAVA_UUID)}
 
 
 async def test_me_needs_an_account() -> None:

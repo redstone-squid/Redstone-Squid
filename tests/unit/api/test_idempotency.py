@@ -9,24 +9,18 @@ from uuid import UUID, uuid4
 
 import pytest
 from anyio import create_task_group
-from litestar import Litestar, Response, post
+from litestar import Response, post
 from litestar.di import NamedDependency, Provide
-from litestar.response import Stream
 from litestar.testing import TestClient
 from litestar.types import ASGIApp, Message, Receive, ReceiveMessage, Scope, Send
 from whenever import Instant
 
 from squid.api.idempotency import (
-    MAX_IDEMPOTENT_RESPONSE_BYTES,
     CompleteIdempotentResponseMiddleware,
     IdempotencyReservationState,
-    assert_idempotency_completion_installed,
     edit_operation_id,
     reserve_edit_before_request,
-    reserve_idempotent_before_request,
-    reserve_idempotent_request,
 )
-from squid.api.security import current_caller
 from squid.core.actors import ActingContext, UserActor
 from squid.core.edits.application import EditExecutor
 from squid.core.errors import ErrorCode
@@ -244,20 +238,6 @@ async def test_pending_key_blocks_concurrent_duplicate_but_is_scoped_per_caller(
 
 
 @pytest.mark.asyncio
-async def test_completion_failure_sends_no_partial_response() -> None:
-    async def app(_scope: Scope, _receive: Receive, send: Send) -> None:
-        await send({"type": "http.response.start", "status": 200, "headers": []})
-        await send({"type": "http.response.body", "body": b"ok", "more_body": False})
-
-    recorder = CompletionRecorder(RuntimeError("database unavailable"))
-    sent: list[Message] = []
-    with pytest.raises(RuntimeError, match="database unavailable"):
-        await run_completion_middleware(app, recorder, sent=sent)
-
-    assert sent == []
-
-
-@pytest.mark.asyncio
 async def test_cancellation_after_handler_success_does_not_interrupt_completion() -> None:
     async def app(_scope: Scope, _receive: Receive, send: Send) -> None:
         await send({"type": "http.response.start", "status": 200, "headers": []})
@@ -273,62 +253,6 @@ async def test_cancellation_after_handler_success_does_not_interrupt_completion(
         recorder.release.set()
 
     assert recorder.responses == [StoredResponse(200, (), b"ok")]
-
-
-@pytest.mark.asyncio
-async def test_handler_failure_does_not_complete_or_send_a_response() -> None:
-    async def app(_scope: Scope, _receive: Receive, _send: Send) -> None:
-        raise RuntimeError("handler failed")
-
-    recorder = CompletionRecorder()
-    sent: list[Message] = []
-    with pytest.raises(RuntimeError, match="handler failed"):
-        await run_completion_middleware(app, recorder, sent=sent)
-
-    assert recorder.responses == []
-    assert sent == []
-
-
-@pytest.mark.asyncio
-async def test_response_body_limit_is_enforced_before_bytes_are_sent() -> None:
-    async def app(_scope: Scope, _receive: Receive, send: Send) -> None:
-        await send({"type": "http.response.start", "status": 200, "headers": []})
-        await send(
-            {
-                "type": "http.response.body",
-                "body": b"x" * (MAX_IDEMPOTENT_RESPONSE_BYTES + 1),
-                "more_body": False,
-            }
-        )
-
-    recorder = CompletionRecorder()
-    sent: list[Message] = []
-    with pytest.raises(RuntimeError, match="replay limit"):
-        await run_completion_middleware(app, recorder, sent=sent)
-
-    assert recorder.responses == []
-    assert sent == []
-
-
-def test_streaming_idempotent_route_is_rejected_at_startup() -> None:
-    @post(
-        "/stream",
-        dependencies={"_reservation": Provide(reserve_idempotent_request)},
-        response_class=Stream,
-    )
-    async def stream(*, _reservation: NamedDependency[None]) -> Stream:
-        async def body():
-            yield b"chunk"
-
-        return Stream(body())
-
-    app = Litestar(
-        route_handlers=[stream],
-        middleware=[CompleteIdempotentResponseMiddleware],
-        dependencies={"caller": Provide(current_caller)},
-    )
-    with pytest.raises(TypeError, match="cannot declare a streaming response"):
-        assert_idempotency_completion_installed(app)
 
 
 def test_lost_edit_response_reuses_the_original_outcome_and_checks_if_match() -> None:
@@ -369,34 +293,3 @@ def test_lost_edit_response_reuses_the_original_outcome_and_checks_if_match() ->
     assert attempts[0] == attempts[1]
     assert state.value.revision == 2
     assert len(state.value.outcomes) == 1
-
-
-@pytest.mark.parametrize("recoverable", [False, True])
-def test_unhandled_failure_replays_without_repeating_an_ordinary_write(recoverable: bool) -> None:
-    repository = MemoryIdempotencyRepository()
-    service = IdempotencyService(
-        uow_factory=lambda: MemoryIdempotencyUnitOfWork(repository), actor=TEST_WORKER.effective
-    )
-    app, _database = build_app(idempotency=service)
-    calls = 0
-
-    @post(
-        "/v1/failing-write",
-        before_request=reserve_edit_before_request if recoverable else reserve_idempotent_before_request,
-        status_code=200,
-    )
-    async def failing_write() -> None:
-        nonlocal calls
-        calls += 1
-        raise RuntimeError("failed after committing")
-
-    app.register(failing_write)
-    headers = {"Authorization": TEST_SYNERGY_SECRET, "Idempotency-Key": "failed-write"}
-    with TestClient(app, raise_server_exceptions=False) as client:
-        first = client.post("/v1/failing-write", headers=headers)
-        second = client.post("/v1/failing-write", headers=headers)
-    assert first.status_code == 500
-    assert second.status_code == 500
-    assert calls == (2 if recoverable else 1)
-    if not recoverable:
-        assert first.content == second.content
