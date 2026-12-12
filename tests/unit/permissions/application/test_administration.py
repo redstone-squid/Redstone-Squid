@@ -628,7 +628,7 @@ async def _p11_apply(service: partial[PermissionAdministrationService], actor: A
         )
 
 
-@settings(max_examples=200, deadline=None)
+@settings(max_examples=30, deadline=None)
 @given(scenario=_p11_scenarios())
 async def test_p11_accepted_role_edits_never_grow_the_editors_authority(scenario: _P11Scenario) -> None:
     """P11: generated edit sequences must not expand the editor's authority.

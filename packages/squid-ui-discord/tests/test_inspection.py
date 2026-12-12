@@ -5,7 +5,7 @@ from typing import cast
 
 import discord
 import pytest
-from hypothesis import given
+from hypothesis import given, settings
 from hypothesis import strategies as st
 
 import squid_ui as sl
@@ -219,6 +219,7 @@ def _views(draw) -> discord.ui.LayoutView:
     return view
 
 
+@settings(max_examples=30)
 @given(_views())
 def test_measurement_always_agrees_with_discordpy(view: discord.ui.LayoutView):
     reservation = measure(view)

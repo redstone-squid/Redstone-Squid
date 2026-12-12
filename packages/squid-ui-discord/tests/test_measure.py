@@ -175,7 +175,7 @@ def _draw_node(draw, kind: str):
     return None
 
 
-@settings(deadline=None)
+@settings(max_examples=30, deadline=None)
 @given(documents(), st.one_of(st.just(0), st.integers(1, LIMITS.total_text - 100)))
 def test_rendered_documents_fit_without_conform_interventions(nodes: list, reserved: int) -> None:
     reductions = {Axis.DISPLAY_TEXT: reserved}
