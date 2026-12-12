@@ -150,7 +150,7 @@ def test_one_entry_captures_the_whole_committed_action() -> None:
 
     entry = subject.history.entries[0]
     assert isinstance(entry.reversal, StateReversal)
-    assert len(entry.reversal.undo_plan.cells) == 2
+    assert len(entry.reversal.plan.cells) == 2
     assert entry.state is HistoryEntryState.READY
 
 

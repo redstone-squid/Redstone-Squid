@@ -231,7 +231,7 @@ and is the model.
 
 Both `of` and `from_<source>` stay, and neither retires. Rule 2 is there to stop a reader
 being misled, and a constructor's source is never ambiguous: nobody misreads
-`OpenContext.of(interaction)` or `UndoPlan.from_commit(commit)`. Forcing one spelling buys
+`OpenContext.of(interaction)` or `ReversalPlan.from_commit(commit)`. Forcing one spelling buys
 uniformity at the price of `from_interaction(interaction)`, and a name that stutters is a
 worse name by the standard the rest of this document is held to.
 
