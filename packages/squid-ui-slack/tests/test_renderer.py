@@ -19,6 +19,7 @@ from slack_sdk.models.blocks import (
     PlainTextInputElement,
     RadioButtonsElement,
     SectionBlock,
+    StaticMultiSelectElement,
     TableBlock,
     UserSelectElement,
 )
@@ -114,6 +115,13 @@ def test_modal_renderer_maps_every_portable_field_family() -> None:
                     forms.ChoiceOption("ready", "Ready", "ready"),
                 ),
             ),
+            forms.MultiChoiceField(
+                "Tags",
+                "tags",
+                options=tuple(forms.ChoiceOption(name, name, name) for name in ("Door", "Piston", "Torch")),
+                maximum=2,
+                default=("Door",),
+            ),
         ),
     )
     result = sl.planning.plan(
@@ -134,8 +142,13 @@ def test_modal_renderer_maps_every_portable_field_family() -> None:
         DatePickerElement,
         CheckboxesElement,
         RadioButtonsElement,
+        StaticMultiSelectElement,
     ]
-    assert view.to_dict()["submit"]["text"] == "Save"
+    payload = view.to_dict()
+    assert payload["submit"]["text"] == "Save"
+    tags = payload["blocks"][-1]["element"]
+    assert tags["max_selected_items"] == 2
+    assert tags["initial_options"][0]["value"] == "Door"
 
 
 def test_modal_pickers_keep_precise_and_invalid_prefills_editable() -> None:

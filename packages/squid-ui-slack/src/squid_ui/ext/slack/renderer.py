@@ -419,11 +419,7 @@ class _Drawer:
     ) -> list[Option]:
         """Resolve selected values to their exact SDK option instances."""
         by_value = {source.value: target for source, target in zip(scene_options, sdk_options, strict=True)}
-        try:
-            return [by_value[value] for value in selected]
-        except KeyError as error:
-            message = f"Slack initial option {error.args[0]!r} is not in the option set"
-            raise DrawInvariantError(message) from error
+        return [by_value[value] for value in selected]
 
     def resolve_asset(self, reference: scene.SlackAssetRef) -> str:
         """Resolve matching scene asset metadata to an absolute HTTPS URL.

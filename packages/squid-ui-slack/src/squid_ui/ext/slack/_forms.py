@@ -143,16 +143,18 @@ class SlackFormRenderer:
             selected = ("true",) if bool(prefill) else ()
             return scene.SlackCheckboxes(field.key, (option,), selected)
         if isinstance(field, forms.ScaleField):
+            if field.maximum - field.minimum + 1 > self.limits.components.select_options:
+                return scene.SlackNumberInput(
+                    field.key, initial, minimum=str(field.minimum), maximum=str(field.maximum)
+                )
             options = tuple(
                 scene.SlackOption(
                     self.plain(resolve_text(field.label_for(value), self.localization).content), str(value)
                 )
                 for value in field.points
             )
-            selected_point = next((option.value for option in options if option.value == initial), None)
-            return self._choice_element(
-                field.key, options, selected_point, multiple=False, requires_input=field.requires_input, path=path
-            )
+            selected = tuple(option.value for option in options if option.value == initial)
+            return self._choice_element(field, options, selected)
         if isinstance(field, forms.ChoiceField | forms.MultiChoiceField):
             options = tuple(
                 scene.SlackOption(
@@ -164,58 +166,32 @@ class SlackFormRenderer:
                 )
                 for option in field.options
             )
-            selected = tuple(prefill) if isinstance(prefill, tuple) else (() if prefill is None else (str(prefill),))
-            return self._choice_element(
-                field.key,
-                options,
-                selected if isinstance(field, forms.MultiChoiceField) else initial,
-                multiple=isinstance(field, forms.MultiChoiceField),
-                requires_input=field.requires_input,
-                path=path,
-            )
+            selected = prefill if isinstance(prefill, tuple) else (() if initial is None else (initial,))
+            return self._choice_element(field, options, selected)
         message = f"{path}: Slack cannot represent form field {type(field).__name__}"
         raise LayoutInvariantError(message)
 
     def _choice_element(
         self,
-        key: str,
+        field: forms.ChoiceField[Any, Any] | forms.MultiChoiceField[Any, Any] | forms.ScaleField[Any],
         options: tuple[scene.SlackOption, ...],
-        initial: str | tuple[str, ...] | None,
-        *,
-        multiple: bool,
-        requires_input: bool,
-        path: str,
+        selected: tuple[str, ...],
     ) -> scene.SlackInputElement:
-        if len(options) > self.limits.components.select_options:
-            message = f"{path}: Slack form choices cannot exceed 100 options"
-            raise LayoutInvariantError(message)
-        # Use a clearable select when a single choice can be left unanswered.
-        if len(options) <= 10 and (multiple or requires_input):
-            if multiple:
-                if initial is not None and not isinstance(initial, tuple):
-                    message = f"{path}: multi-choice initial value is not a tuple"
-                    raise LayoutInvariantError(message)
-                selected = initial or ()
-                return scene.SlackCheckboxes(key, options, selected)
-            if isinstance(initial, tuple):
-                message = f"{path}: single-choice initial value is a tuple"
-                raise LayoutInvariantError(message)
-            return scene.SlackRadioButtons(key, options, initial)
-        if multiple:
-            if initial is not None and not isinstance(initial, tuple):
-                message = f"{path}: multi-choice initial value is not a tuple"
-                raise LayoutInvariantError(message)
-            selected_values = initial or ()
-        else:
-            if isinstance(initial, tuple):
-                message = f"{path}: single-choice initial value is a tuple"
-                raise LayoutInvariantError(message)
-            selected_values = () if initial is None else (initial,)
+        minimum = int(field.requires_input)
+        maximum = 1
+        if isinstance(field, forms.MultiChoiceField):
+            minimum = max(minimum, field.minimum)
+            maximum = len(options) if field.maximum is None else field.maximum
+            # Checkboxes cannot enforce a cap below the number of options.
+            if maximum == len(options) <= self.limits.components.choice_options:
+                return scene.SlackCheckboxes(field.key, options, selected)
+        elif field.requires_input and len(options) <= self.limits.components.choice_options:
+            return scene.SlackRadioButtons(field.key, options, selected[0] if selected else None)
+        # A select also lets readers clear an optional single choice.
         return scene.SlackSelect(
-            action_id=key,
-            kind=scene.SlackSelectKind.STATIC,
+            action_id=field.key,
             options=options,
-            initial_values=selected_values,
-            minimum=0,
-            maximum=len(options) if multiple else 1,
+            initial_values=selected,
+            minimum=minimum,
+            maximum=maximum,
         )

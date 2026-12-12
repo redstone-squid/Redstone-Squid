@@ -66,6 +66,15 @@ class BlockAudit:
     def shape(self, message: str) -> None:
         self.problems.append(InvalidShape(message))
 
+    def choices(self, options: tuple[scene.SlackOption, ...], selected: tuple[str, ...]) -> None:
+        available = {option.value for option in options}
+        if len(available) != len(options):
+            self.shape("Slack option values must be unique")
+        if any(item not in available for item in selected):
+            self.shape("Slack initial value is not in its option set")
+        for option in options:
+            self.option(option)
+
     def option(self, value: scene.SlackOption) -> None:
         components = self.limits.components
         self.length("option.label", value.label.content, components.option_label, required=True)
@@ -100,8 +109,8 @@ class BlockAudit:
                     self.shape("Slack selector has more initial values than its maximum")
                 self.count("select.values", value.maximum, components.select_options)
                 self.count("select.options", len(value.options), components.select_options)
-                for option in value.options:
-                    self.option(option)
+                if value.kind is scene.SlackSelectKind.STATIC:
+                    self.choices(value.options, value.initial_values)
                 identifier = (
                     value.action.action
                     if value.action is not None
@@ -117,16 +126,12 @@ class BlockAudit:
                 if not value.options:
                     self.shape("Slack checkbox and radio groups need an option")
                 self.count("choice.options", len(value.options), components.choice_options)
-                for option in value.options:
-                    self.option(option)
                 selected = (
                     value.initial_values
                     if isinstance(value, scene.SlackCheckboxes)
                     else (() if value.initial_value is None else (value.initial_value,))
                 )
-                available = {option.value for option in value.options}
-                if any(item not in available for item in selected):
-                    self.shape("Slack checkbox or radio initial value is not in its option set")
+                self.choices(value.options, selected)
                 identifier = value.action_id
             case scene.SlackNumberInput():
                 identifier = value.action_id
