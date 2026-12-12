@@ -1,10 +1,7 @@
 # squid-ui-widgets
 
-Reusable application machines built on [`squid-ui`](../squid-ui/README.md): the
-state machines behind a wizard, a browser, an editor, a lookup, a ranked list, a vote.
-
-`squid-ui` gives you the words and the compiler. This package is a set of useful
-applications already written in that language.
+Use these [Squid UI](../squid-ui/README.md) components and state machines to
+browse collections, edit answers, run polls, and guide people through a task.
 
 This is an alpha release. The Python API may change before 1.0.
 
@@ -36,49 +33,32 @@ panel = sp.confirm("Delete this build?", on_confirm=chosen)
 | `Wizard` | multi-step flow with a review step |
 | `StateMachine`, `ComponentDriver`, `RouteDriver` | the shells the rest are composed from |
 
-## Frontend-neutral, deliberately
+## Keeping state between renders
 
-Nothing here imports a frontend SDK, `squid-ui-discord`, `squid-ui-slack`, or a store backend — the machines are state
-machines that render portable documents, and any target `squid-ui` can plan for can display
-them. `tests/architecture/test_boundaries.py::test_patterns_package_is_transport_free` is what
-keeps that true.
+Construct `Tabs` or `Wizard` once per mount. Return the component directly or
+include it in a container such as `sl.stack(self.tabs)`. The component keeps its
+selection or answers in `machine_state`. Supply `initial_state` to restore them.
 
-`squid_ui_widgets.guards.confirm` lives here rather than in `squid_ui.interactions.guards` for the same
-reason, inverted: the guard *vocabulary* is portable and has no opinion about what a refusal
-looks like, but `confirm` answers with a rendered question, so it belongs beside the shell it
-renders. It composes with `all_of` and `any_of` like any other guard.
+- `Tabs(..., key="views", initial="builds", on_change=callback)` selects a default tab by
+  key. An explicit `initial_state` takes precedence. Call `focus(key)` to switch
+  tabs without firing the user callback.
+- `Wizard(..., on_finish=callback)` passes the callback the transition event
+  and answers on the current branch. Call `event.source.finish_on_success()`
+  to close the presentation. If you leave it open, returning to a step and
+  completing it again can call the callback again.
 
-## Mounting Tabs and Wizard
-
-`Tabs` and `Wizard` are components. Construct and retain them once, then return them
-directly or include them in a layout container, for example `sl.stack(self.tabs)`.
-Child components in tab content retain their own instance namespaces; moving them between
-tabs does not assign a new namespace based on the tab or their position.
-Pass `on_change` and optional `initial_state` to its constructor. Each instance owns its
-selection; `machine_state` is nonpersistent reactive state.
-
-Migration: replace `Tabs(...).build_component(on_change=callback, initial=state)` with
-`Tabs(..., on_change=callback, initial_state=state)`. The `initial` constructor argument
-still selects the default tab key; an explicit `initial_state` overrides that starting state.
-
-For pure transitions or routed controls, construct `squid_ui_widgets.machines.Tabs` and
-use `RouteDriver`. A mounted component exposes its pure definition through read-only `.machine`;
-configuration and transition methods are not forwarded onto the component. Definitions
-containing child component instances cannot be shared across simultaneous mounts.
-
-Likewise, replace `Wizard(...).build_component(on_finish=callback, initial=state)` with
-`Wizard(..., on_finish=callback, initial_state=state)`. The callback receives answers for
-the current branch when incomplete state becomes complete; closing remains explicit through
-`event.source.finish_on_success()`. Routed hosts use `machines.Wizard` and supply their own
-state codec. Other machine-based widgets retain `build_component()` for now.
+For routed controls, use `machines.Tabs` or `machines.Wizard` with `RouteDriver`
+and a state codec. A mounted component exposes its definition through
+`.machine`. Give each mount its own child component instances.
 
 ## Browsing collections
 
 Pass a sequence, source, or existing reactive `BrowseSession` to `Browser`.
-Configure pagination on the session if you supply one.
+Configure pagination on the session if you supply one. Keep the browser on
+the parent component so returning from a detail preserves its page.
 
 ```python
-sp.Browser(
+self.browser = sp.Browser(
     records,
     identity=lambda record: str(record.id),
     label=title,
@@ -91,6 +71,20 @@ sp.Browser(
 follows tokens from `sl.sources.CursorSource`. Use `sl.pages.windows()` for
 sequential navigation. Override inherited controls with `sl.nav.steps`,
 `sl.nav.jump`, `sl.nav.select`, `sl.nav.auto`, or a function taking `sl.nav.Controls`.
+
+By default a pending read shows a loading message. If the host already
+acknowledged the request, use the parent's `on_load` to send the first page
+or a retry button in the initial response.
+
+```python
+async def on_load(self) -> None:
+    if (operation := self.browser.session.operation) is not None:
+        await operation.resolve()
+```
+
+Set collection labels in `Chrome` for all screens. Use
+`copy=sp.LoadingCopy(failed="Could not load records.")` on a browser to
+override just that message.
 
 Next reads every rendered part before fetching another group. The position
 button edits the one-based page and optional size together. Use `footer=True`
