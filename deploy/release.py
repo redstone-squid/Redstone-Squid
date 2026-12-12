@@ -1,6 +1,7 @@
 """Operate the production Compose stack from the checkout root on Linux."""
 
 import argparse
+import dataclasses
 import fcntl
 import json
 import os
@@ -58,6 +59,7 @@ class Release:
     revision: str
     api_container: str
     web_container: str
+    local_channel: list[str] | None = None
 
     @property
     def containers(self) -> tuple[str, str]:
@@ -92,6 +94,20 @@ class Release:
             f"redstone-web-{slot}",
         )
 
+    def from_checkout(self) -> Self:
+        """Reuse the candidate slot and remember which channel images it supersedes."""
+        revision = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+        # The same checkout can produce different images, even at the same commit.
+        tag = f"{revision}-{self.slot}"
+        return dataclasses.replace(
+            self,
+            app=f"squid-local-app:{tag}",
+            worker=f"squid-local-worker:{tag}",
+            web=f"squid-local-web:{tag}",
+            revision=revision,
+            local_channel=self.images,
+        )
+
     @property
     def images(self) -> list[str]:
         return [self.app, self.worker, self.web]
@@ -120,15 +136,33 @@ class Release:
 
     def stage(self) -> None:
         self.configure()
-        docker("compose", "pull", "api", "worker", "web")
-        docker("compose", "run", "--rm", "--no-deps", "migrate")
+        if self.local_channel is None:
+            docker("compose", "pull", "api", "worker", "web")
+        else:
+            subject = subprocess.check_output(["git", "log", "-1", "--pretty=%s", self.revision], text=True).strip()
+            subprocess.run(
+                [
+                    "docker",
+                    "compose",
+                    "build",
+                    "--build-arg",
+                    f"GIT_COMMIT_HASH={self.revision}",
+                    "--build-arg",
+                    f"GIT_COMMIT_MESSAGE={subject}",
+                    "api",
+                    "worker",
+                    "web",
+                ],
+                check=True,
+            )
+        # The production overlay otherwise pulls even when the image exists locally.
+        run = ("compose", "run", "--pull", "never", "--no-deps")
+        docker(*run, "--rm", "migrate")
         api, web = self.containers
-        docker("compose", "run", "-dT", "--no-deps", "--name", api, "api")
+        docker(*run, "-dT", "--name", api, "api")
         docker(
-            "compose",
-            "run",
+            *run,
             "-dT",
-            "--no-deps",
             "--name",
             web,
             "-e",
@@ -257,6 +291,8 @@ class Deployment:
         print(f"Serving {self.current.slot} {self.current.revision} ({self.phase})")
         if self.previous:
             print(f"Rollback {self.previous.slot} {self.previous.revision}")
+        if self.current.local_channel:
+            print("Local build active until the production channel changes")
         if self.blocked:
             print("Holding a reverted release until the production channel changes")
         for event in reversed(self.events):
@@ -291,7 +327,7 @@ class Deployment:
             if self.phase in ("routing", "singletons"):
                 self.current.route()
                 # Avoid cutting traffic back to a known broken release every five minutes.
-                if self.pending != self.previous:
+                if self.pending != self.previous and self.pending.local_channel is None:
                     self.blocked = self.pending.images
             if self.phase == "singletons":
                 self.current.singletons(restore=True)
@@ -342,7 +378,9 @@ class Deployment:
         self.pending = None
         self.record("rollback" if rollback else "deployed", target)
         self.phase = "draining"
-        self.blocked = old.images if rollback else None
+        # A local build may have replaced a release that was already held.
+        channel = old.local_channel or old.images
+        self.blocked = channel if rollback and channel != target.images else None
         self.save()
         print("Serving", target.slot)
         self.recover()
@@ -362,7 +400,7 @@ def operate(command: str, service: str | None) -> None:
     if "deploy/compose.edge.yml" not in files.split(separator) or not ROUTES.exists():
         msg = "Install the edge overlay and gateway mount before enabling deployments"
         raise RuntimeError(msg)
-    if not HISTORY.exists() and command == "deploy":
+    if not HISTORY.exists() and command in ("deploy", "deploy-local"):
         for name, image in (("bot", deployment.current.app), ("worker", deployment.current.worker)):
             source = docker("inspect", "--format", "{{.Image}}", compose_container(name))
             docker("tag", source, image)
@@ -377,10 +415,14 @@ def operate(command: str, service: str | None) -> None:
         target = deployment.previous
     else:
         target = Release.published(deployment.current, port)
-        if command == "retry" and target.images != deployment.blocked:
+        if command == "deploy-local":
+            target = target.from_checkout()
+        elif command == "retry" and target.images != deployment.blocked:
             msg = "The production channel no longer matches a held release"
             raise RuntimeError(msg)
-        if target.images == deployment.current.images or (command == "deploy" and target.images == deployment.blocked):
+        elif target.images == deployment.current.images or (
+            command == "deploy" and target.images in (deployment.blocked, deployment.current.local_channel)
+        ):
             print("Keeping", deployment.current.revision)
             return
     docker("exec", gateway(), "test", "-f", "/etc/caddy/squid/active.caddy")
@@ -390,7 +432,7 @@ def operate(command: str, service: str | None) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-    for command in ("deploy", "retry", "rollback", "status"):
+    for command in ("deploy", "deploy-local", "retry", "rollback", "status"):
         commands.add_parser(command)
     commands.add_parser("logs").add_argument("service", choices=("api", "web", "bot", "worker"))
     args = parser.parse_args()
