@@ -14,6 +14,7 @@ from squid.core.versions.errors import InvalidVersionError
 
 Edition = Literal["Java", "Bedrock"]
 VERSION_PATTERN = re.compile(r"^\W*(Java|Bedrock)? ?(\d+)\.(\d+)(?:\.(\d+))?\W*$", re.IGNORECASE)
+_MAX_RELEASE_NUMBER = 32767
 
 
 @dataclass(frozen=True, slots=True)
@@ -30,14 +31,22 @@ class MinecraftVersion:
 
     @classmethod
     def parse(cls, value: str, edition: Edition | None = None) -> MinecraftVersion:
-        beta = re.fullmatch(r"(?:(Java|Bedrock)\s+)?Beta\s+(\d+)[.](\d+)(?:[.](\d+))?(_\d+)?", value.strip(), re.I)
+        beta = re.fullmatch(
+            r"(?:(Java|Bedrock)\s+)?Beta\s+(\d+)[.](\d+)(?:[.](\d+))?(_\d+)?", value.strip(), re.I | re.ASCII
+        )
         if beta:
             prefix, major, minor, patch, suffix = beta.groups()
             if (edition or (prefix or "Java").title()) != "Java":
                 msg = "Historical Beta releases belong to Java."
                 raise InvalidVersionError(msg)
             label = f"Beta {major}.{minor}" + (f".{patch}" if patch else "") + (suffix or "")
-            return cls("Java", int(major), int(minor), int(patch or 0), label)
+            try:
+                numbers = int(major), int(minor), int(patch or 0)
+                if suffix:
+                    int(suffix[1:])  # Also needed when ordering by revision.
+            except ValueError as error:
+                raise InvalidVersionError(context={"version": value}) from error
+            return cls("Java", *numbers, label)
         parsed, major, minor, patch = parse_version_string(value)
         return cls(edition or parsed, major, minor, patch)
 
@@ -54,7 +63,7 @@ class MinecraftVersion:
         if self.label and self.edition != "Java":
             msg = "Historical Beta releases belong to Java."
             raise InvalidVersionError(msg)
-        if max(self.major, self.minor, self.patch) > 32767 or min(self.major, self.minor, self.patch) < 0:
+        if max(self.major, self.minor, self.patch) > _MAX_RELEASE_NUMBER or min(self.major, self.minor, self.patch) < 0:
             msg = "Release numbers must be between 0 and 32767."
             raise InvalidVersionError(msg, context={"version": str(self)})
 
@@ -213,7 +222,13 @@ def parse_version_string(version_string: str) -> tuple[Edition, int, int, int]:
 
     edition, major, minor, patch = match.groups()
     parsed_edition: Edition = "Bedrock" if edition is not None and edition.lower() == "bedrock" else "Java"
-    return parsed_edition, int(major), int(minor), int(patch or 0)
+    try:
+        numbers = int(major), int(minor), int(patch or 0)
+    except ValueError as error:
+        raise InvalidVersionError(context={"version": version_string}) from error
+    if max(numbers) > _MAX_RELEASE_NUMBER:
+        raise InvalidVersionError(context={"version": version_string})
+    return parsed_edition, *numbers
 
 
 class VersionListSort(StrEnum):
