@@ -79,7 +79,10 @@ Configure pagination on the session if you supply one.
 
 ```python
 sp.Browser(
-    records, identity=lambda record: str(record.id), label=title, detail=detail,
+    records,
+    identity=lambda record: str(record.id),
+    label=title,
+    detail=detail,
     pagination=sl.pages.numbered(size=15, adjustable=True, maximum=25),
 )
 ```
