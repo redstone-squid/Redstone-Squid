@@ -1225,6 +1225,14 @@ export type CreditedAlias = {
 };
 
 /**
+ * CreditedBuild
+ */
+export type CreditedBuild = {
+    id: number;
+    catalogue_name: CatalogueName;
+};
+
+/**
  * CreditedNameOwnerDetail
  */
 export type CreditedNameOwnerDetail = {
@@ -3286,10 +3294,10 @@ export type PageSquidCoreReviewQueuesReviewItem = {
 };
 
 /**
- * Page[CreditedBuild]
+ * Page[PortfolioBuild]
  */
-export type PageSquidCoreSubmissionsApplicationReviewsCreditedBuild = {
-    items: Array<CoreSubmissionsApplicationReviewsCreditedBuild>;
+export type PageSquidCoreSubmissionsApplicationReviewsPortfolioBuild = {
+    items: Array<PortfolioBuild>;
     total: number;
     next: PageAnchor | null;
     prev: PageAnchor | null;
@@ -3442,6 +3450,18 @@ export type PointStatus = 'supported' | 'outside_domain' | 'unresolved' | 'unmap
  * How far a generic poll is published.
  */
 export type PollScope = 'guild' | 'network';
+
+/**
+ * PortfolioBuild
+ */
+export type PortfolioBuild = {
+    build_id: number;
+    catalogue_name: CatalogueName;
+    given_name: string | null;
+    roles: Array<string>;
+    status?: PublicBuildStatus;
+    details_need_verification?: boolean;
+};
 
 /**
  * PreviewGap
@@ -5824,7 +5844,7 @@ export type TooShortParams = {
 export type UnlinkedCreditDetail = {
     credit_id: string;
     role: CreditRole;
-    build: ApiV1CreatorsCreditedBuild;
+    build: CreditedBuild;
 };
 
 /**
@@ -6172,26 +6192,6 @@ export type VoteVisibility = 'anonymous_live' | 'visible_live' | 'anonymous_hidd
 export type VoteVoter = {
     display_name: string | null;
     option_id: string;
-};
-
-/**
- * CreditedBuild
- */
-export type ApiV1CreatorsCreditedBuild = {
-    id: number;
-    catalogue_name: CatalogueName;
-};
-
-/**
- * CreditedBuild
- */
-export type CoreSubmissionsApplicationReviewsCreditedBuild = {
-    build_id: number;
-    catalogue_name: CatalogueName;
-    given_name: string | null;
-    roles: Array<string>;
-    status?: PublicBuildStatus;
-    details_need_verification?: boolean;
 };
 
 export type JsonValue2 = unknown;
@@ -6598,7 +6598,7 @@ export type AccountMatchingFavouritesResponses = {
 
 export type AccountMatchingFavouritesResponse = AccountMatchingFavouritesResponses[keyof AccountMatchingFavouritesResponses];
 
-export type AccountCreditedBuildsData = {
+export type AccountBuildsData = {
     body?: never;
     path?: never;
     query?: {
@@ -6619,7 +6619,7 @@ export type AccountCreditedBuildsData = {
     url: '/v1/accounts/me/builds';
 };
 
-export type AccountCreditedBuildsErrors = {
+export type AccountBuildsErrors = {
     /**
      * Bad Request
      */
@@ -6646,16 +6646,16 @@ export type AccountCreditedBuildsErrors = {
     503: ProblemDetail;
 };
 
-export type AccountCreditedBuildsError = AccountCreditedBuildsErrors[keyof AccountCreditedBuildsErrors];
+export type AccountBuildsError = AccountBuildsErrors[keyof AccountBuildsErrors];
 
-export type AccountCreditedBuildsResponses = {
+export type AccountBuildsResponses = {
     /**
      * Request fulfilled, document follows
      */
-    200: PageSquidCoreSubmissionsApplicationReviewsCreditedBuild;
+    200: PageSquidCoreSubmissionsApplicationReviewsPortfolioBuild;
 };
 
-export type AccountCreditedBuildsResponse = AccountCreditedBuildsResponses[keyof AccountCreditedBuildsResponses];
+export type AccountBuildsResponse = AccountBuildsResponses[keyof AccountBuildsResponses];
 
 export type AccountPublicCollectionsData = {
     body?: never;

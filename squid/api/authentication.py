@@ -38,7 +38,7 @@ class CallerAuthenticationMiddleware(AbstractAuthenticationMiddleware):
         operation = getattr(request.scope.get("route_handler"), "operation_id", None)
         if operation in {
             "browser_session_get",
-            "account_credited_builds",
+            "account_builds",
             "account_list_favourites",
             "builds_export",
             "builds_get",

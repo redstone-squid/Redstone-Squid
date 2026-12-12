@@ -58,7 +58,9 @@ class SubmissionDetail:
 
 
 @dataclass(frozen=True)
-class CreditedBuild:
+class PortfolioBuild:
+    """A published build an account submitted or is credited on, with its credit roles."""
+
     build_id: int
     catalogue_name: CatalogueName
     given_name: str | None

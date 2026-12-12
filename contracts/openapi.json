@@ -1364,8 +1364,8 @@
           "accounts"
         ],
         "summary": "CreditedBuilds",
-        "description": "List published builds credited to this account, including its private attributions.",
-        "operationId": "account_credited_builds",
+        "description": "List published builds this account submitted or is credited on, including private attributions.\n\n`roles` is empty for a build the account submitted without a credit.",
+        "operationId": "account_builds",
         "parameters": [
           {
             "name": "offset",
@@ -1460,7 +1460,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Page_squid.core.submissions.application.reviews.CreditedBuild_"
+                  "$ref": "#/components/schemas/Page_squid.core.submissions.application.reviews.PortfolioBuild_"
                 }
               }
             }
@@ -64061,6 +64061,22 @@
         ],
         "title": "CreditedAlias"
       },
+      "CreditedBuild": {
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "catalogue_name": {
+            "$ref": "#/components/schemas/CatalogueName"
+          }
+        },
+        "type": "object",
+        "required": [
+          "catalogue_name",
+          "id"
+        ],
+        "title": "CreditedBuild"
+      },
       "CreditedNameOwnerDetail": {
         "properties": {
           "account_id": {
@@ -71732,11 +71748,11 @@
         ],
         "title": "Page[ReviewItem]"
       },
-      "Page_squid.core.submissions.application.reviews.CreditedBuild_": {
+      "Page_squid.core.submissions.application.reviews.PortfolioBuild_": {
         "properties": {
           "items": {
             "items": {
-              "$ref": "#/components/schemas/core_submissions_application_reviews_CreditedBuild"
+              "$ref": "#/components/schemas/PortfolioBuild"
             },
             "type": "array"
           },
@@ -71771,7 +71787,7 @@
           "prev",
           "total"
         ],
-        "title": "Page[CreditedBuild]"
+        "title": "Page[PortfolioBuild]"
       },
       "Page_squid.core.submissions.application.reviews.SubmissionSummary_": {
         "properties": {
@@ -72162,6 +72178,47 @@
         ],
         "title": "PollScope",
         "description": "How far a generic poll is published."
+      },
+      "PortfolioBuild": {
+        "properties": {
+          "build_id": {
+            "type": "integer"
+          },
+          "catalogue_name": {
+            "$ref": "#/components/schemas/CatalogueName"
+          },
+          "given_name": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "roles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PublicBuildStatus"
+          },
+          "details_need_verification": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "build_id",
+          "catalogue_name",
+          "given_name",
+          "roles"
+        ],
+        "title": "PortfolioBuild"
       },
       "PreviewGap": {
         "properties": {
@@ -80894,7 +80951,7 @@
             "$ref": "#/components/schemas/CreditRole"
           },
           "build": {
-            "$ref": "#/components/schemas/api_v1_creators_CreditedBuild"
+            "$ref": "#/components/schemas/CreditedBuild"
           }
         },
         "type": "object",
@@ -82034,63 +82091,6 @@
           "option_id"
         ],
         "title": "VoteVoter"
-      },
-      "api_v1_creators_CreditedBuild": {
-        "properties": {
-          "id": {
-            "type": "integer"
-          },
-          "catalogue_name": {
-            "$ref": "#/components/schemas/CatalogueName"
-          }
-        },
-        "type": "object",
-        "required": [
-          "catalogue_name",
-          "id"
-        ],
-        "title": "CreditedBuild"
-      },
-      "core_submissions_application_reviews_CreditedBuild": {
-        "properties": {
-          "build_id": {
-            "type": "integer"
-          },
-          "catalogue_name": {
-            "$ref": "#/components/schemas/CatalogueName"
-          },
-          "given_name": {
-            "oneOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "roles": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "status": {
-            "$ref": "#/components/schemas/PublicBuildStatus"
-          },
-          "details_need_verification": {
-            "type": "boolean",
-            "default": false
-          }
-        },
-        "type": "object",
-        "required": [
-          "build_id",
-          "catalogue_name",
-          "given_name",
-          "roles"
-        ],
-        "title": "CreditedBuild"
       },
       "JsonValue": {},
       "ValidationIssue": {

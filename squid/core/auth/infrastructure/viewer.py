@@ -6,7 +6,7 @@ from typing import cast
 from uuid import UUID
 
 from pydantic import JsonValue
-from sqlalchemy import func, literal, select, true
+from sqlalchemy import func, literal, null, select, true
 from sqlalchemy.ext.asyncio import AsyncSession
 from whenever import Instant
 
@@ -27,7 +27,7 @@ from squid.core.pagination import Page, PageSelector
 from squid.core.persistence.paging import KeysetOrder
 from squid.core.submissions.application.reviews import (
     ALL_SUBMISSIONS,
-    CreditedBuild,
+    PortfolioBuild,
     SubmissionChange,
     SubmissionDetail,
     SubmissionListFilters,
@@ -45,12 +45,18 @@ class PostgresViewerRepository:
     def __init__(self, active_session: Callable[[], AsyncSession]):
         self._active_session = active_session
 
-    async def portfolio(self, account_id: int, selector: PageSelector, page_size: int) -> Page[CreditedBuild]:
+    async def portfolio(self, account_id: int, selector: PageSelector, page_size: int) -> Page[PortfolioBuild]:
         credits = attributed_credits(viewer_account_id=account_id)
+        own_credits = (credits.c.build_id == Build.id) & (credits.c.account_id == account_id)
+        # A build the account submitted without a credit has no roles.
+        roles = func.array_remove(func.array_agg(credits.c.role), null())
         rows = (
-            select(Build.id, func.array_agg(credits.c.role))
-            .join(credits, credits.c.build_id == Build.id)
-            .where(credits.c.account_id == account_id, Build.submission_status == BuildStatus.APPROVED)
+            select(Build.id, roles)
+            .outerjoin(credits, own_credits)
+            .where(
+                Build.submission_status == BuildStatus.APPROVED,
+                (credits.c.account_id == account_id) | (Build.submitter_account_id == account_id),
+            )
             .group_by(Build.id)
         )
         session = self._active_session()
@@ -67,7 +73,7 @@ class PostgresViewerRepository:
         return replace(
             page,
             items=tuple(
-                CreditedBuild(
+                PortfolioBuild(
                     identifier,
                     build.catalogue_name,
                     build.given_name,

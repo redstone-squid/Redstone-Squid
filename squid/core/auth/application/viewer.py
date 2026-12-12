@@ -21,7 +21,7 @@ from squid.core.permissions.domain.catalogue import (
 from squid.core.permissions.domain.models import NodeScope
 from squid.core.submissions.application.reviews import (
     ALL_SUBMISSIONS,
-    CreditedBuild,
+    PortfolioBuild,
     SubmissionDetail,
     SubmissionListFilters,
     SubmissionSummary,
@@ -53,7 +53,7 @@ class ViewerBallot:
 
 
 class ViewerRepository(Protocol):
-    async def portfolio(self, account_id: int, selector: PageSelector, page_size: int) -> Page[CreditedBuild]: ...
+    async def portfolio(self, account_id: int, selector: PageSelector, page_size: int) -> Page[PortfolioBuild]: ...
     async def submissions(
         self,
         account_id: int | None,
@@ -93,7 +93,7 @@ class ViewerQueries:
         await self._permissions.require(self._actor, ACCOUNT_SELF_READ, uow=uow)
         return account_id
 
-    async def portfolio(self, selector: PageSelector, page_size: int) -> Page[CreditedBuild]:
+    async def portfolio(self, selector: PageSelector, page_size: int) -> Page[PortfolioBuild]:
         async with self._uow_factory() as uow:
             return await uow.viewer.portfolio(await self._reader(uow), selector, page_size)
 
