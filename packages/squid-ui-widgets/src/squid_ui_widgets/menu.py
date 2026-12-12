@@ -10,6 +10,7 @@ from squid_ui.content.text import TextLike
 from squid_ui.factories import actions as build_actions
 from squid_ui.factories import choice, heading, stack
 from squid_ui.target_types import RenderTarget
+from squid_ui_widgets._actions import destination_key
 from squid_ui_widgets._content import ContentLike, normalize_content, require_key, slug
 from squid_ui_widgets.drivers import ComponentDriver, FormValues, MachineControls
 
@@ -159,10 +160,8 @@ class Menu[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
             return MenuState(state.path[:-1])
         if action == "home":
             return MenuState()
-        if action == "close":
-            return state
-        destination = values[0] if action == "open" and len(values) == 1 else action.removeprefix("open:")
-        if action != "open" and not action.startswith("open:"):
+        destination = destination_key(action, "open", values)
+        if destination is None:
             return state
         _current, entries = self._resolve_path(state.path)
         if destination not in {entry.key for entry in entries}:
@@ -178,7 +177,7 @@ class Menu[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
             destinations = (
                 build_actions(
                     *(
-                        controls.action(entry.label, f"open:{entry.key}", key=f"{self.key}.{entry.key}")
+                        controls.action(entry.label, f"open:{entry.key}", key=f"{self.key}.open.{entry.key}")
                         for entry in entries
                     ),
                     key=f"{self.key}.destinations",
@@ -195,15 +194,17 @@ class Menu[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
                 selected=(),
                 minimum=1,
                 maximum=1,
-                placeholder="Choose a destination",
+                placeholder=current.label if current is not None else self.title,
             )
-        chrome = build_actions(
-            controls.action(controls.chrome.back, "back", key=f"{self.key}.back", available=bool(state.path)),
-            controls.action(controls.chrome.home, "home", key=f"{self.key}.home", available=len(state.path) > 1),
-            *([controls.action(controls.chrome.close, "close", key=f"{self.key}.close")] if self.show_close else []),
-            key=f"{self.key}.chrome",
-            overflow=ControlOverflow.WRAP,
-        )
+        chrome = None
+        if state.path or self.show_close:
+            chrome = build_actions(
+                bool(state.path) and controls.action(controls.chrome.back, "back", key=f"{self.key}.back"),
+                len(state.path) > 1 and controls.action(controls.chrome.home, "home", key=f"{self.key}.home"),
+                self.show_close and controls.action(controls.chrome.close, "close", key=f"{self.key}.close"),
+                key=f"{self.key}.chrome",
+                overflow=ControlOverflow.WRAP,
+            )
         return stack(
             heading(self.title),
             heading(current.label, level=3) if current is not None else None,

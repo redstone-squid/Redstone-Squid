@@ -33,29 +33,24 @@ def _settings(*, show_close: bool = False) -> sp.Menu[ComponentsV2Target]:
     return sp.Menu("Settings", entries, key="settings", show_close=show_close)
 
 
-async def test_the_root_shows_only_the_heading_and_ends_with_its_own_chrome() -> None:
+async def test_navigation_only_offers_reachable_destinations() -> None:
     harness = wt.mounted(_settings())
 
-    assert harness.texts() == ["Settings"], "`## ` is Discord markdown; the machine emits a Heading"
-    assert harness.labels()[-2:] == ["Back", "Home"]
-    assert "Close" not in harness.labels()
+    assert harness.texts() == ["Settings"]
+    assert harness.labels() == ["Appearance", "Administration"]
 
-
-async def test_drilling_in_renders_the_entry_and_offers_its_children() -> None:
-    harness = wt.mounted(_settings())
-
-    await harness.press("settings.administration")
+    await harness.press("settings.open.administration")
 
     assert harness.state == sp.MenuState(("administration",))
     assert "screen: administration" in harness.texts()
-    assert "Audit" in harness.labels()
+    assert harness.labels() == ["Audit", "Back"]
 
 
 async def test_the_path_deepens_on_the_way_in_and_home_empties_it() -> None:
     harness = wt.mounted(_settings())
 
-    await harness.press("settings.administration")
-    await harness.press("settings.audit")
+    await harness.press("settings.open.administration")
+    await harness.press("settings.open.audit")
 
     assert harness.state == sp.MenuState(("administration", "audit"))
 

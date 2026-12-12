@@ -57,6 +57,14 @@ class PageAction:
                 return None
 
 
+def destination_key(action: str, verb: str, values: tuple[str, ...]) -> str | None:
+    """Read a single destination from either a picker or a button."""
+    if action == verb:
+        return values[0] if len(values) == 1 else None
+    prefix = f"{verb}:"
+    return action.removeprefix(prefix) if action.startswith(prefix) else None
+
+
 def keyed_action(verb: str, key: MachineKeySegment) -> str:
     """Encode an action with one validated key field."""
     return f"{MachineKeySegment(verb, name='action verb')}:{key}"

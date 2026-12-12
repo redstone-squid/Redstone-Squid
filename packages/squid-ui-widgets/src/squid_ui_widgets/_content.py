@@ -62,7 +62,7 @@ def require_key(value: str, *, name: str) -> str:
 def slug(value: TextLike) -> str:
     """Derive a readable fallback key for the short ``MenuEntry(label, content)`` form."""
     source = value.declaration.identifier if isinstance(value, Text) and value.declaration else source_text(value)
-    result = re.sub(r"[^a-z0-9]+", "-", source.casefold()).strip("-")
+    result = re.sub(r"[\W_]+", "-", source.casefold()).strip("-")
     return result or "entry"
 
 

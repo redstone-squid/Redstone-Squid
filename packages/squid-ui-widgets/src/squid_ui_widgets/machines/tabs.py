@@ -8,6 +8,7 @@ from squid_ui.content.text import Text, TextLike
 from squid_ui.factories import actions as build_actions
 from squid_ui.factories import choice, heading, stack
 from squid_ui.target_types import RenderTarget
+from squid_ui_widgets._actions import destination_key
 from squid_ui_widgets._content import ContentLike, normalize_content, require_key
 from squid_ui_widgets.drivers import FormValues, MachineControls
 
@@ -81,10 +82,8 @@ class Tabs[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
     ) -> TabsState:
         """Select a known tab and ignore unrelated actions."""
         del submitted
-        selected = values[0] if action == "select" and len(values) == 1 else action.removeprefix("select:")
-        if action != "select" and not action.startswith("select:"):
-            return state
-        if selected not in {tab.key for tab in self.tabs}:
+        selected = destination_key(action, "select", values)
+        if selected is None or selected not in {tab.key for tab in self.tabs}:
             return state
         return TabsState(selected)
 
