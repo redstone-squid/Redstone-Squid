@@ -153,6 +153,18 @@ function seed(): Account {
         filter_summary: null,
       },
       {
+        id: 43,
+        kind: "build_search",
+        creator_id: null,
+        record_id: null,
+        record_scope: null,
+        search_query: "width>=5",
+        filter: null,
+        subject_label: null,
+        subject_href: null,
+        filter_summary: "width>=5",
+      },
+      {
         id: 42,
         kind: "record_filter",
         creator_id: null,
@@ -325,6 +337,7 @@ export async function routeSettings(
     const body = (await request.json()) as NotificationSubscriptionCreate;
     const same = (follow: NotificationSubscriptionDetail) =>
       follow.kind === body.kind &&
+      (follow.search_query ?? null) === (body.search_query ?? null) &&
       follow.creator_id === (body.creator_id ?? null) &&
       follow.record_id === (body.record_id ?? null) &&
       JSON.stringify(follow.filter) === JSON.stringify(body.filter ?? null);
@@ -341,6 +354,7 @@ export async function routeSettings(
       creator_id: body.creator_id ?? null,
       record_id: body.record_id ?? null,
       record_scope: body.record_scope ?? null,
+      search_query: body.search_query ?? null,
       filter: body.filter ?? null,
       subject_label: null,
       subject_href: null,

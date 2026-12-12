@@ -20,7 +20,12 @@ import { handleSettingsPost, type SettingsForm } from "@/server/settings";
 const cookie = requireSession(Astro);
 const client = Astro.locals.api;
 
-const KINDS = ["creator", "record", "record_filter"] as const satisfies SubscriptionKind[];
+const KINDS = [
+  "creator",
+  "record",
+  "record_filter",
+  "build_search",
+] as const satisfies SubscriptionKind[];
 
 /** The follow an Undo button posts back, as the list described it. */
 function follow(form: SettingsForm): NotificationSubscriptionCreate {
@@ -38,6 +43,7 @@ function follow(form: SettingsForm): NotificationSubscriptionCreate {
     creator_id: form.optional("creator_id"),
     record_id: recordId === "" ? null : form.id("record_id"),
     record_scope: form.optional("record_scope"),
+    search_query: form.optional("search_query"),
     filter,
   };
 }

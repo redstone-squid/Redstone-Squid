@@ -3,6 +3,7 @@ import CircleCheck from "@lucide/svelte/icons/circle-check";
 import CircleX from "@lucide/svelte/icons/circle-x";
 import ClipboardList from "@lucide/svelte/icons/clipboard-list";
 import FilePen from "@lucide/svelte/icons/file-pen";
+import Search from "@lucide/svelte/icons/search";
 import Trophy from "@lucide/svelte/icons/trophy";
 import UserRound from "@lucide/svelte/icons/user-round";
 import type { LucideIcon } from "@lucide/svelte";
@@ -38,6 +39,9 @@ export function notificationText({ payload }: InboxNotificationDetail): {
     }
     case "build_denied": {
       return { title: m.notificationsBuildDenied(), description: buildText(payload.build) };
+    }
+    case "search_match": {
+      return { title: m.notificationsSearchMatch(), description: buildText(payload.build) };
     }
     case "creator_build_confirmed": {
       // The notification names the build, not who posted it.
@@ -80,6 +84,7 @@ type Kind = InboxNotificationDetail["payload"]["kind"];
 const looks = {
   build_confirmed: { icon: CircleCheck, tone: "bg-success-soft text-success" },
   build_denied: { icon: CircleX, tone: "bg-danger-soft text-danger" },
+  search_match: { icon: Search, tone: "bg-accent-soft text-accent" },
   creator_build_confirmed: { icon: UserRound, tone: "bg-accent-soft text-accent" },
   draft_shared: { icon: FilePen, tone: "bg-surface-muted text-fg-muted" },
   staff_build_submitted: { icon: ClipboardList, tone: "bg-warning-soft text-warning" },

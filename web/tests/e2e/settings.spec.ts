@@ -44,17 +44,17 @@ test("revoking a device asks first, then marks it revoked", async ({ page }) => 
   await expect(page.getByText(m.settingsRevoked("en"), { exact: true })).toBeVisible();
 });
 
-test("unfollowing can be undone without leaving the page", async ({ page }) => {
-  await page.goto("/settings/notifications");
-  await page
-    .getByRole("button", { name: m.settingsFollowRemoveNamed({ name: "Copper Fan" }, "en") })
-    .click();
-  await page.getByRole("button", { name: m.settingsFollowUndo("en") }).click();
-  await page.reload();
-  await expect(
-    page.getByRole("button", { name: m.settingsFollowRemoveNamed({ name: "Copper Fan" }, "en") }),
-  ).toBeVisible();
-});
+for (const name of ["Copper Fan", "width>=5"]) {
+  test(`unfollowing ${name} can be undone without leaving the page`, async ({ page }) => {
+    await page.goto("/settings/notifications");
+    const remove = page.getByRole("button", { name: m.settingsFollowRemoveNamed({ name }, "en") });
+    await remove.click();
+    await page.getByRole("button", { name: m.settingsFollowUndo("en") }).click();
+    await expect(remove).toBeEnabled();
+    await page.reload();
+    await expect(remove).toBeVisible();
+  });
+}
 
 test("a new server's key appears once and never in the address", async ({ page }) => {
   await page.goto("/settings/servers");

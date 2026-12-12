@@ -1,5 +1,6 @@
 <script lang="ts">
   import Filter from "@lucide/svelte/icons/filter";
+  import Search from "@lucide/svelte/icons/search";
   import Trophy from "@lucide/svelte/icons/trophy";
   import UserRound from "@lucide/svelte/icons/user-round";
   import type { LucideIcon } from "@lucide/svelte";
@@ -15,7 +16,7 @@
   import { postInPlace } from "@/api-client/post-in-place";
 
   /**
-   * What the visitor follows, grouped as creators, records and record filters. Each row's
+   * What the visitor follows, grouped by kind. Each row's
    * Unfollow is a form; hydrated, it applies in place and the row offers Undo, which follows
    * the same subject again.
    */
@@ -25,6 +26,7 @@
   const kinds = {
     creator: { heading: m.settingsFollowCreators, icon: UserRound },
     record: { heading: m.settingsFollowRecords, icon: Trophy },
+    build_search: { heading: m.settingsFollowSearches, icon: Search },
     record_filter: { heading: m.settingsFollowFilters, icon: Filter },
   } satisfies Record<SubscriptionKind, { heading: () => string; icon: LucideIcon }>;
   const groups = $derived(
@@ -59,6 +61,7 @@
       ["creator_id", item.creator_id],
       ["record_id", item.record_id === null ? null : String(item.record_id)],
       ["record_scope", item.record_scope],
+      ["search_query", item.search_query ?? null],
       ["filter", item.filter === null ? null : JSON.stringify(item.filter)],
     ].filter((entry): entry is [string, string] => entry[1] !== null);
 </script>
@@ -74,7 +77,7 @@
           <ListItem
             title={title(item)}
             href={row.removed ? undefined : (item.href ?? undefined)}
-            description={item.kind === "record_filter"
+            description={item.subject_label === null
               ? undefined
               : (item.filter_summary ?? undefined)}
           >

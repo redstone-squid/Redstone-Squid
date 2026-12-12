@@ -7404,6 +7404,18 @@ export function settingsFollowRecords(locale: Locale = getLocale()): string {
   }
 }
 
+/** Saved build searches */
+export function settingsFollowSearches(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Saved build searches";
+    case "zh-CN":
+      return "已保存的作品搜索";
+    case "en-XA":
+      return "[" + "Šåṽéđ ƀûîļđ šéåŕçĥéš" + "········]";
+  }
+}
+
 /** Record filters */
 export function settingsFollowFilters(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -18998,6 +19010,18 @@ export function notificationsBuildDenied(locale: Locale = getLocale()): string {
       return "你的作品未通过";
     case "en-XA":
       return "[" + "Ýöûŕ ƀûîļđ ŵåš đéçļîñéđ" + "··········]";
+  }
+}
+
+/** A new build matches your saved search */
+export function notificationsSearchMatch(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "A new build matches your saved search";
+    case "zh-CN":
+      return "有新作品符合你保存的搜索条件";
+    case "en-XA":
+      return "[" + "Å ñéŵ ƀûîļđ ɱåţçĥéš ýöûŕ šåṽéđ šéåŕçĥ" + "···············]";
   }
 }
 
