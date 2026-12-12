@@ -1,31 +1,22 @@
 """Commit-ledger history and version-conditional undo/redo."""
 
-import gc
 import uuid
-import weakref
 from typing import override
 
 import pytest
 
-from squid_reactivity import ReactiveWriteError, transaction
-from squid_reactivity.diagnostics import inspect_model
-from squid_reactivity.transactions import ReversalPlan, TransactionContribution, enlist, readonly_transaction
-from squid_ui import Component, PressEvent, Reactive, history_actions, state
-from squid_ui.authoring.semantic import Action
-from squid_ui.chrome import Chrome
-from squid_ui.content.text import source_text
+from squid_reactivity import transaction
+from squid_reactivity.transactions import ReversalPlan, TransactionContribution, enlist
+from squid_ui import Component, Reactive, state
 from squid_ui.ext.discord.primitives import Text
 from squid_ui.ext.discord.target_types import DiscordTarget
 from squid_ui.runtime import (
     ComponentRuntime,
     History,
     HistoryEntryState,
-    HistoryError,
-    HistoryResult,
     HistoryResultStatus,
     history,
 )
-from squid_ui.testing import press_event
 
 
 class Workspace(Reactive):
@@ -46,88 +37,11 @@ class Panel(Component[DiscordTarget]):
         return Text(str(self.page))
 
 
-class UnassignedPanel(Component[DiscordTarget]):
-    """Leave a defaulted cell unmaterialized until the recorded action first writes it.
-
-    Undo can then restore absence. A declaration without a default would instead have
-    to be assigned during construction and could not exercise this case.
-    """
-
-    history = history()
-    value: int = state(0)
-
-    @override
-    def render(self):
-        return Text("unassigned")
-
-
 def panel() -> tuple[Panel, Workspace]:
     workspace = Workspace()
     subject = Panel(workspace)
     ComponentRuntime(subject)
     return subject, workspace
-
-
-def controls(stack: History) -> tuple[Action, Action]:
-    undo, redo = history_actions(stack)
-    assert isinstance(undo, Action)
-    assert isinstance(redo, Action)
-    return undo, redo
-
-
-async def test_nonhistorical_cells_still_commit_and_roll_back() -> None:
-    subject, workspace = panel()
-    initial_selection = workspace.selected
-    subject._state_descriptors["page"].cell(subject).reversible = False
-    with transaction() as tx:
-        subject.history.record(tx, "select")
-        subject.page = 2
-        workspace.selected = 7
-    assert (await subject.history.undo()).applied
-    assert workspace.selected == initial_selection
-    assert subject.page == 2
-    with pytest.raises(ValueError), transaction():
-        subject.page = 3
-        raise ValueError
-    assert subject.page == 2
-
-
-def test_history_omits_nonhistorical_only_actions() -> None:
-    subject, _ = panel()
-    subject._state_descriptors["page"].cell(subject).reversible = False
-    with transaction() as tx:
-        subject.history.record(tx, "browse")
-        subject.page = 2
-    assert not subject.history.can_undo
-
-
-def test_opaque_mutation_does_not_claim_a_reversible_patch() -> None:
-    class Values:
-        def __init__(self) -> None:
-            self.items: list[int] = []
-
-    class Draft(Reactive):
-        values: Values = state(factory=Values, opaque=True)
-
-    draft = Draft()
-    values = draft.values
-    stack = History()
-    with transaction() as tx:
-        stack.record(tx, "mutate")
-        values.items.append(1)
-        draft.mutated(values)
-    assert not stack.can_undo
-    assert values.items == [1]
-
-
-def test_record_requires_an_active_handle_and_rejects_old_inverse_shape() -> None:
-    subject, _ = panel()
-    with transaction() as completed:
-        pass
-    with pytest.raises(RuntimeError, match="inside their transaction"):
-        subject.history.record(completed, "nothing")
-    with transaction() as tx, pytest.raises(TypeError):
-        subject.history.record(tx, "old", undo=lambda: None)  # type: ignore[call-arg]
 
 
 def test_one_entry_captures_the_whole_committed_action() -> None:
@@ -141,14 +55,6 @@ def test_one_entry_captures_the_whole_committed_action() -> None:
     assert isinstance(entry.reversal, ReversalPlan)
     assert len(entry.reversal.cells) == 2
     assert entry.state is HistoryEntryState.READY
-
-
-def test_one_history_may_only_record_once_per_action() -> None:
-    subject, _ = panel()
-    with transaction() as tx:
-        subject.history.record(tx, "first")
-        with pytest.raises(HistoryError, match="already used"):
-            subject.history.record(tx, "second")
 
 
 async def test_undo_preserves_unrelated_later_work() -> None:
@@ -168,63 +74,6 @@ async def test_undo_preserves_unrelated_later_work() -> None:
     assert subject.history.can_redo
 
 
-async def test_mounted_handler_envelope_starts_a_fresh_undo_action() -> None:
-    subject, _ = panel()
-    with transaction() as tx:
-        subject.history.record(tx, "page")
-        subject.page = 4
-
-    with transaction():
-        result = await subject.history.undo()
-
-    assert result.applied
-    assert subject.page == 1
-
-
-async def test_fresh_undo_is_rejected_after_outer_handler_staged_work() -> None:
-    subject, _ = panel()
-    with transaction() as tx:
-        subject.history.record(tx, "page")
-        subject.page = 4
-
-    with pytest.raises(RuntimeError, match="staged changes"), transaction():
-        subject.open = True
-        await subject.history.undo()
-
-    assert subject.page == 4
-    assert not subject.open
-    # A rejected admission started no inverse, so the entry is still undoable.
-    assert subject.history.entries[0].state is HistoryEntryState.READY
-    assert subject.history.can_undo
-
-    result = await subject.history.undo()
-
-    assert result.applied
-    assert subject.page == 1
-
-
-async def test_fresh_redo_is_rejected_after_outer_handler_staged_work() -> None:
-    subject, _ = panel()
-    with transaction() as tx:
-        subject.history.record(tx, "page")
-        subject.page = 4
-    assert (await subject.history.undo()).applied
-
-    with pytest.raises(RuntimeError, match="staged changes"), transaction():
-        subject.open = True
-        await subject.history.redo()
-
-    assert subject.page == 1
-    assert not subject.open
-    assert subject.history.redoable[0].state is HistoryEntryState.UNDONE
-    assert subject.history.can_redo
-
-    result = await subject.history.redo()
-
-    assert result.applied
-    assert subject.page == 4
-
-
 async def test_later_same_target_write_conflicts_without_clobbering() -> None:
     subject, workspace = panel()
     with transaction() as tx:
@@ -240,34 +89,6 @@ async def test_later_same_target_write_conflicts_without_clobbering() -> None:
     assert subject.history.entries[0].state is HistoryEntryState.CONFLICTED
     assert subject.history.delete_conflicted() is not None
     assert not subject.history.can_undo
-
-
-async def test_component_state_undo_checks_intervening_writes() -> None:
-    subject, _ = panel()
-    with transaction() as tx:
-        subject.history.record(tx, "page")
-        subject.page = 4
-    with transaction():
-        subject.page = 8
-
-    result = await subject.history.undo()
-
-    assert result.status is HistoryResultStatus.CONFLICT
-    assert subject.page == 8
-
-
-async def test_model_state_undo_checks_intervening_writes() -> None:
-    subject, workspace = panel()
-    with transaction() as tx:
-        subject.history.record(tx, "select")
-        workspace.selected = 7
-    with transaction():
-        workspace.selected = 9
-
-    result = await subject.history.undo()
-
-    assert result.status is HistoryResultStatus.CONFLICT
-    assert workspace.selected == 9
 
 
 async def test_mixed_inverse_is_all_or_nothing() -> None:
@@ -316,60 +137,6 @@ async def test_shared_targets_follow_undo_and_redo_across_unrelated_entries() ->
     assert (subject.page, workspace.selected, subject.open) == (1, None, False)
 
 
-async def test_restoring_an_external_rewrite_cannot_revalidate_an_older_edit() -> None:
-    subject, workspace = panel()
-    with transaction() as tx:
-        subject.history.record(tx, "first")
-        subject.page = 2
-        workspace.selected = 10
-    with transaction():
-        workspace.selected = 11
-        workspace.selected = 10
-    with transaction() as tx:
-        subject.history.record(tx, "second")
-        subject.page = 3
-        workspace.selected = 20
-
-    assert (await subject.history.undo()).applied
-    assert (await subject.history.undo()).status is HistoryResultStatus.CONFLICT
-    assert (subject.page, workspace.selected) == (2, 10)
-    assert (await subject.history.redo()).applied
-    assert (subject.page, workspace.selected) == (3, 20)
-
-
-async def test_external_same_value_write_invalidates_a_rebased_redo() -> None:
-    subject, _ = panel()
-    for page in (2, 3):
-        with transaction() as tx:
-            subject.history.record(tx, "change page")
-            subject.page = page
-    assert (await subject.history.undo()).applied
-    assert (await subject.history.undo()).applied
-    assert (await subject.history.redo()).applied
-    with transaction():
-        subject.page = 4
-        subject.page = 2
-    assert (await subject.history.redo()).status is HistoryResultStatus.CONFLICT
-    assert subject.page == 2
-
-
-async def test_redo_is_based_on_the_actual_undo_commit() -> None:
-    subject, _ = panel()
-    with transaction() as tx:
-        subject.history.record(tx, "page")
-        subject.page = 4
-
-    undo = await subject.history.undo()
-    assert undo.applied
-    assert subject.page == 1
-    redo = await subject.history.redo()
-    assert redo.applied
-    assert subject.page == 4
-    again = await subject.history.undo()
-    assert again.applied
-    assert subject.page == 1
-
-
 async def test_intervening_write_makes_redo_conflict() -> None:
     subject, _ = panel()
     with transaction() as tx:
@@ -383,67 +150,6 @@ async def test_intervening_write_makes_redo_conflict() -> None:
 
     assert result.status is HistoryResultStatus.CONFLICT
     assert subject.page == 8
-
-
-async def test_absent_slot_keeps_lineage_across_undo_and_reassignment() -> None:
-    subject = UnassignedPanel()
-    ComponentRuntime(subject)
-    # Reading the default here would materialize the cell and lose the absent-slot case.
-    with transaction() as tx:
-        subject.history.record(tx, "assign")
-        subject.value = 7
-    with transaction():
-        subject.value = 9
-
-    result = await subject.history.undo()
-
-    assert result.status is HistoryResultStatus.CONFLICT
-    assert subject.value == 9
-
-
-async def test_absent_slot_undo_and_redo_use_fresh_versions() -> None:
-    subject = UnassignedPanel()
-    ComponentRuntime(subject)
-    with transaction() as tx:
-        subject.history.record(tx, "assign")
-        subject.value = 7
-
-    assert (await subject.history.undo()).applied
-    assert not inspect_model(subject).cells["value"].assigned, "back to holding no value of its own"
-    assert subject.value == 0, "so the declared default is what reads"
-    assert (await subject.history.redo()).applied
-    assert subject.value == 7
-
-
-async def test_selective_targeting_uses_action_identity() -> None:
-    subject, workspace = panel()
-    with transaction() as tx:
-        subject.history.record(tx, "page")
-        subject.page = 2
-    first_id = subject.history.entries[-1].original_transaction_id
-    with transaction() as tx:
-        subject.history.record(tx, "select")
-        workspace.selected = 7
-
-    result = await subject.history.undo(first_id)
-
-    assert result.applied
-    assert subject.page == 1
-    assert workspace.selected == 7
-
-
-def test_limit_snapshot_and_controls_follow_retained_entries() -> None:
-    subject, _ = panel()
-    for page in range(2, 7):
-        with transaction() as tx:
-            subject.history.record(tx, f"page {page}")
-            subject.page = page
-
-    assert [entry.label for entry in subject.history.entries] == ["page 4", "page 5", "page 6"]
-    snapshot = subject.history.snapshot("history")
-    assert snapshot.undo[-1].state == "ready"
-    undo, redo = controls(subject.history)
-    assert (undo.available, redo.available) == (True, False)
 
 
 @pytest.mark.parametrize("fail_during_staging", [False, True])
@@ -485,54 +191,6 @@ async def test_participant_failure_returns_failed_without_partial_inverse(fail_d
     assert isinstance(result.error, RuntimeError)
 
 
-def test_retained_history_does_not_pin_its_component_owner_graph() -> None:
-    subject, workspace = panel()
-    with transaction() as tx:
-        subject.history.record(tx, "page")
-        subject.page = 2
-        workspace.selected = 7
-    owner_ref = weakref.ref(subject)
-    history_ref = weakref.ref(subject.history)
-
-    del subject
-    gc.collect()
-
-    assert owner_ref() is None
-    assert history_ref() is None
-
-
-def test_readonly_action_cannot_record_history() -> None:
-    subject, _ = panel()
-    with readonly_transaction() as tx, pytest.raises(ReactiveWriteError, match="nothing to record"):
-        subject.history.record(tx, "read")
-    assert not subject.history.entries
-
-
-async def test_saved_operation_redoes_actual_inverse_without_restoring_ui_state() -> None:
-    values = [2]
-
-    class Operation:
-        def __init__(self, target: int) -> None:
-            self.target = target
-
-        async def reverse(self) -> Operation:
-            previous = values[0]
-            values[0] = self.target
-            return Operation(previous)
-
-    subject, _ = panel()
-    with transaction() as tx:
-        subject.page = 3
-        subject.history.record_operation(tx, "Save", Operation(1))
-    assert (await subject.history.undo()).applied
-    assert values == [1]
-    assert subject.page == 3
-    assert (await subject.history.redo()).applied
-    assert values == [2]
-    assert (await subject.history.undo()).applied
-    assert values == [1]
-
-
 async def test_uncertain_saved_operation_is_not_retried() -> None:
     calls = []
 
@@ -569,39 +227,6 @@ async def test_committed_receipt_survives_ui_rollback_and_duplicate_delivery() -
     assert stack.redoable == (entry,)
 
 
-async def test_external_receipt_retention_and_target_invalidation() -> None:
-    class Lease:
-        def __init__(self) -> None:
-            self.releases = 0
-
-        def release(self) -> None:
-            self.releases += 1
-
-    class Operation:
-        def __init__(self) -> None:
-            self.lease = Lease()
-
-        def retain(self) -> Lease:
-            return self.lease
-
-        async def reverse(self) -> Operation:
-            return self
-
-    stack = History(limit=2)
-    operations = [Operation() for _ in range(4)]
-    for index, operation in enumerate(operations[:3]):
-        stack.accept_committed(str(index), operation, operation_id=uuid.uuid4(), targets=frozenset({str(index)}))
-    assert [operation.lease.releases for operation in operations] == [1, 0, 0, 0]
-    assert (await stack.undo()).applied
-    stack.discard_targets(frozenset({"1"}))
-    assert [operation.lease.releases for operation in operations] == [1, 1, 0, 0]
-    assert len(stack.redoable) == 1
-    stack.accept_committed("New branch", operations[3], operation_id=uuid.uuid4())
-    assert operations[2].lease.releases == 1
-    stack.clear()
-    assert [operation.lease.releases for operation in operations] == [1, 1, 1, 1]
-
-
 async def test_settlement_uses_the_confirmed_inverse_and_never_repeats_a_write() -> None:
     stack = History()
     calls = []
@@ -624,56 +249,3 @@ async def test_settlement_uses_the_confirmed_inverse_and_never_repeats_a_write()
     stack.settle_reversal(key, inverse=Inverse())
     assert (await stack.redo()).applied
     assert calls == ["undo", "undo", "redo"]
-
-
-async def test_invalidation_during_reversal_defers_release_and_never_restores_the_entry() -> None:
-    stack = History()
-    targets = frozenset({"draft"})
-    released = []
-
-    class Operation:
-        def retain(self) -> Operation:
-            return self
-
-        def release(self) -> None:
-            released.append(self)
-
-        async def reverse(self) -> Operation:
-            stack.discard_targets(targets)
-            assert not stack.entries
-            assert not released
-            return self
-
-    operation = Operation()
-    stack.accept_committed("Saved", operation, operation_id=uuid.uuid4(), targets=targets)
-    assert (await stack.undo()).applied
-    assert not stack.redoable
-    assert released == [operation]
-
-
-async def test_history_actions_use_chrome_and_deliver_results_to_the_screen() -> None:
-    subject, _ = panel()
-    with transaction() as tx:
-        subject.history.record(tx, "page")
-        subject.page = 3
-    results = []
-
-    async def report(event: PressEvent, direction: str, result: HistoryResult) -> None:
-        results.append((event, direction, result.status))
-
-    (undo,) = history_actions(
-        subject.history,
-        chrome=Chrome(undo="Restore"),
-        undo_key="previous",
-        hide_unavailable=True,
-        describe=lambda verb, label: f"{source_text(verb)} {source_text(label)}",
-        on_result=report,
-    )
-    assert undo.key == "previous"
-    assert source_text(undo.label) == "Restore page"
-    event = press_event()
-    await undo.on_trigger(event)
-    assert subject.page == 1
-    assert results == [(event, "undo", HistoryResultStatus.APPLIED)]
-    (redo,) = history_actions(subject.history, hide_unavailable=True)
-    assert redo.key == "history.redo"

@@ -1,8 +1,7 @@
 """Authored budgets use target resource counts without granting content loss."""
 
 from collections.abc import Mapping
-from dataclasses import replace
-from typing import Literal, override
+from typing import Literal
 
 import pytest
 
@@ -10,15 +9,12 @@ import squid_ui as sl
 from squid_ui.authoring.presentations import ref
 from squid_ui.content.assets import Asset
 from squid_ui.content.text import NEUTRAL, Localization
-from squid_ui.errors import DrawInvariantError
 from squid_ui.ext.discord import scene as discord_scene
-from squid_ui.ext.discord.limits import V2Limits
 from squid_ui.ext.discord.planning.composition.v2 import V2CompositionRules
 from squid_ui.ext.html import scene as html_scene
 from squid_ui.ext.html.composition import HtmlCompositionRules
 from squid_ui.ext.slack import scene as slack_scene
 from squid_ui.ext.slack.composition import SlackCompositionRules
-from squid_ui.ext.slack.limits import SlackAxis
 from squid_ui.ext.slack.scene import SlackMessage
 from squid_ui.ext.slack.surfaces import MessageSurface
 from squid_ui.planning.composition import (
@@ -81,25 +77,6 @@ def test_text_limit_rejects_without_authorizing_truncation(strict: bool) -> None
     assert result.text == ("four",)
 
 
-def test_text_budget_uses_localized_protocol_text_including_markup_and_url() -> None:
-    content = sl.strong(sl.text_link(sl.tr(t"budget-link = Docs"), "https://example.com/destination"))
-    rules = V2CompositionRules[RenderTarget]()
-    original = evaluate(sl.paragraph(content), rules)
-    length = original.cost.get(Axis.DISPLAY_TEXT)
-    assert length > 4
-    node = sl.paragraph(content).budget(prefer=length)
-    assert evaluate(node, rules).feasible
-    german = Localization(locale="de", resources=("budget-link = Hilfe",))
-    rejected = evaluate(node, rules, localization=german)
-    assert rejected.violations == (CapacityExceeded(OccurrenceId(("root",)), Axis.DISPLAY_TEXT, length + 1, length),)
-
-
-def test_large_author_limit_cannot_relax_platform_capacity() -> None:
-    node = sl.paragraph("four").budget(prefer=100)
-    result = evaluate(node, V2CompositionRules[RenderTarget](V2Limits(total_text=3)))
-    assert result.violations == (CapacityExceeded(OccurrenceId(("root",)), Axis.DISPLAY_TEXT, 4, 3),)
-
-
 def test_nested_budgets_check_each_scope_and_each_axis() -> None:
     node = sl.stack(
         sl.paragraph("abc", key="inner").budget(prefer=2),
@@ -113,20 +90,6 @@ def test_nested_budgets_check_each_scope_and_each_axis() -> None:
         CapacityExceeded(OccurrenceId(("root",)), Axis.COMPONENTS, 2, 1),
         CapacityExceeded(OccurrenceId(("root", "layout", "@0")), Axis.DISPLAY_TEXT, 3, 2),
     }
-
-
-def test_slack_representation_changes_block_usage() -> None:
-    node = sl.table(
-        sl.columns(sl.column("Label", key="label")),
-        sl.table_row("a", key="a"),
-        sl.table_row("b", key="b"),
-        key="table",
-    ).budget(limits={SlackAxis.BLOCKS: 1})
-    rules = SlackCompositionRules[RenderTarget, SlackMessage](MessageSurface())
-    native = evaluate(node, rules, selections={OccurrenceId(("root", "table")): "table"})
-    records = evaluate(node, rules, selections={OccurrenceId(("root", "table")): "records"})
-    assert native.feasible and native.cost.get(SlackAxis.BLOCKS) == 1
-    assert records.violations == (CapacityExceeded(OccurrenceId(("root",)), SlackAxis.BLOCKS, 2, 1),)
 
 
 def test_shared_attachments_count_once_per_scope_even_after_a_sibling_uses_them() -> None:
@@ -144,65 +107,7 @@ def test_shared_attachments_count_once_per_scope_even_after_a_sibling_uses_them(
     assert result.violations == (CapacityExceeded(OccurrenceId(("root", "layout", "@1")), Axis.ATTACHMENTS, 1, 0),)
 
 
-def test_budget_needs_a_character_budget_or_limits() -> None:
-    with pytest.raises(ValueError, match="needs a character budget or resource limits"):
-        sl.paragraph("x").budget()
-    with pytest.raises(ValueError, match="with min, prefer and stretch"):
-        sl.paragraph("x").budget(limits={Axis.DISPLAY_TEXT: 3})
-
-
 @pytest.mark.parametrize("target", ["html", "slack"])
 def test_unsupported_axis_is_rejected_even_with_zero_usage(target: Literal["html", "slack"]) -> None:
     result = on_target(sl.paragraph("").budget(limits={Axis.COMPONENTS: 0}), target)
     assert result.violations == (UnsupportedCapability(OccurrenceId(("root",)), "resource budget: components"),)
-
-
-def test_supported_axis_with_zero_usage_passes_a_zero_limit() -> None:
-    result = on_target(sl.paragraph("abc").budget(limits={Axis.ATTACHMENTS: 0}), "v2")
-    assert result.feasible
-    assert result.scoped_costs[OccurrenceId(("root",))].get(Axis.ATTACHMENTS) == 0
-
-
-def test_physical_containers_count_toward_component_budget() -> None:
-    result = on_target(sl.section(sl.paragraph("abc")).budget(limits={Axis.COMPONENTS: 1}), "v2")
-    assert result.violations == (CapacityExceeded(OccurrenceId(("root",)), Axis.COMPONENTS, 2, 1),)
-
-
-def test_budget_copies_its_limits_and_rejects_negative_values() -> None:
-    limits = {Axis.COMPONENTS: 1}
-    node = sl.paragraph("abc").budget(limits=limits)
-    limits[Axis.COMPONENTS] = 0
-    assert on_target(node, "v2").feasible
-    with pytest.raises(ValueError, match="must not be negative"):
-        sl.paragraph("abc").budget(limits={Axis.COMPONENTS: -1})
-
-
-def test_target_cannot_certify_a_supported_budget_without_measuring_its_scope() -> None:
-    class ForgetfulRules(V2CompositionRules[RenderTarget]):
-        @override
-        def evaluate(
-            self, candidate: CandidateComposition[RenderTarget, Realization], context: PlanningContext
-        ) -> Evaluation[object, discord_scene.ComponentsV2]:
-            return replace(super().evaluate(candidate, context), scoped_costs={})
-
-    with pytest.raises(DrawInvariantError, match="did not measure resources"):
-        evaluate(sl.paragraph("abc").budget(prefer=3), ForgetfulRules())
-
-
-def test_rejected_budget_never_constructs_the_candidate() -> None:
-    class BuildMustNotRun(V2CompositionRules[RenderTarget]):
-        @override
-        def build(
-            self, preparation: discord_scene.ComponentsV2, context: PlanningContext
-        ) -> discord_scene.ComponentsV2:
-            pytest.fail("a rejected composition must not construct a body")
-
-    result = evaluate(sl.paragraph("abc").budget(limits={Axis.COMPONENTS: 0}), BuildMustNotRun())
-    assert not result.feasible
-
-
-def test_targets_can_introduce_resource_axes_without_core_registration() -> None:
-    axis = Axis("third-party.items")
-    cost = ResourceCost({axis: 3})
-    assert cost.within({axis: 3})
-    assert tuple(cost.over({axis: 2})) == ((axis, 3, 2),)

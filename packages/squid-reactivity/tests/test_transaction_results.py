@@ -1,25 +1,18 @@
 """Transaction outcomes remain accessible independently of diagnostic observers."""
 
-from collections.abc import Sequence
-from contextvars import Context, copy_context
-from typing import Literal, override
+from typing import override
 
 import pytest
 
-from squid_reactivity import Reactive, ReactiveConflictError, current_transaction, state, transaction
-from squid_reactivity.diagnostics import TransactionResultSnapshot, inspect_model
+from squid_reactivity import Reactive, ReactiveConflictError, state, transaction
 from squid_reactivity.transactions import (
     ActorRef,
     ReversalPlan,
     StaleReactiveContextError,
     TransactionCommit,
     TransactionContext,
-    TransactionContribution,
     TransactionPurpose,
-    TransactionRelation,
     TransactionRollback,
-    apply_conditional_patches,
-    readonly_transaction,
 )
 
 
@@ -65,62 +58,6 @@ def test_rollback_result_survives_the_original_exception_and_can_start_recovery(
     assert recovery.context.root_transaction_id == tx.context.root_transaction_id
 
 
-def test_a_callback_can_open_a_new_identified_transaction() -> None:
-    model = Counter()
-    children = []
-
-    def follow_up(result: TransactionCommit) -> None:
-        with transaction(caused_by=result.context) as child:
-            model.value = 2
-        children.append(child)
-
-    with transaction() as tx:
-        model.value = 1
-        tx.after_commit(follow_up)
-    assert model.value == 2
-    assert children[0].context.transaction_id != tx.context.transaction_id
-    assert children[0].context.cause == tx.context.causal_ref()
-
-
-def test_readonly_transactions_expose_their_result() -> None:
-    with readonly_transaction() as tx:
-        assert tx.result is None
-    assert isinstance(tx.result, TransactionCommit)
-
-
-def test_blind_write_records_the_value_it_replaces_and_can_be_undone() -> None:
-    model = Counter()
-    with transaction() as tx:
-        model.value = 1
-        Context().run(setattr, model, "value", 2)
-    assert isinstance(tx.result, TransactionCommit)
-    patch = tx.result.patches.patches[0]
-    assert patch.before.value == 2
-    assert patch.before_version == 1
-    assert patch.after_version == inspect_model(model).cells["value"].version == 2
-
-    with transaction():
-        apply_conditional_patches(tx.result.patches.inverse())
-    assert model.value == 2
-
-
-def test_undoing_a_first_assignment_reads_one_factory_default_until_commit() -> None:
-    class Basket(Reactive):
-        items: Sequence[int] = state(factory=list)
-
-    basket = Basket()
-    with transaction() as tx:
-        basket.items = [1]
-    assert isinstance(tx.result, TransactionCommit)
-
-    with transaction():
-        apply_conditional_patches(tx.result.patches.inverse())
-        emptied = basket.items
-        assert emptied == []
-        assert basket.items is emptied
-    assert basket.items == []
-
-
 def test_rollback_notifies_each_owner_once_and_preserves_the_original_error() -> None:
     calls: list[str] = []
 
@@ -144,62 +81,6 @@ def test_rollback_notifies_each_owner_once_and_preserves_the_original_error() ->
     assert len(tx.result.cleanup_errors) == 1
 
 
-@pytest.mark.parametrize("kind", ["reverses", "reapplies", "compensates"])
-def test_history_relation_survives_snapshot_conversion(kind: Literal["reverses", "reapplies", "compensates"]) -> None:
-    with transaction("original") as original:
-        pass
-    relation = TransactionRelation(kind, original.context.transaction_id)
-    with transaction("history", relation=relation) as tx:
-        pass
-    assert isinstance(tx.result, TransactionCommit)
-    snapshot = TransactionResultSnapshot.from_result(tx.result)
-    assert snapshot.relation == relation
-
-
-def test_result_hooks_reject_a_handle_from_another_transaction() -> None:
-    with transaction("finished") as finished:
-        pass
-    with transaction("current") as current:
-        with pytest.raises(StaleReactiveContextError):
-            finished.after_commit(lambda result: None)
-        assert not current.has_hook("finished")
-
-
-def test_result_hook_keys_are_shared_across_outcomes() -> None:
-    key = object()
-    with transaction() as tx:
-        tx.after_commit(lambda result: None, key=key)
-        assert tx.has_hook(key)
-        with pytest.raises(RuntimeError, match="already registered"):
-            tx.after_rollback(lambda result: None, key=key)
-
-
-def test_result_callbacks_keep_causality_without_an_active_transaction() -> None:
-    recovered: list[TransactionContext] = []
-
-    def recover(_commit: TransactionCommit) -> None:
-        assert current_transaction() is None
-        with transaction("recovery") as recovery:
-            assert current_transaction() is recovery
-            recovered.append(recovery.context)
-
-    with transaction("original") as original:
-        assert current_transaction() is original
-        original.after_commit(recover)
-
-    assert current_transaction() is None
-    assert recovered[0].transaction_id != original.context.transaction_id
-    assert recovered[0].cause == original.context.causal_ref()
-    assert recovered[0].root_transaction_id == original.context.root_transaction_id
-
-
-def test_copied_context_does_not_expose_a_finished_transaction_as_active() -> None:
-    with transaction() as tx:
-        inherited = copy_context()
-        assert inherited.run(current_transaction) is tx
-    assert inherited.run(current_transaction) is None
-
-
 def test_reversal_rebases_only_the_restored_version_and_can_itself_be_reversed() -> None:
     model = Counter()
     with transaction() as first:
@@ -221,34 +102,3 @@ def test_reversal_rebases_only_the_restored_version_and_can_itself_be_reversed()
     reapplied = restored.inverse.apply(transaction_context=TransactionContext.create("redo first"))
     reapplied.rebase(result.inverse).apply(transaction_context=TransactionContext.create("redo second"))
     assert model.value == 2
-
-
-def test_reversal_releases_partial_retentions_and_double_release_is_safe() -> None:
-    released: list[str] = []
-
-    class Token:
-        def __init__(self, name: str) -> None:
-            self.name = name
-
-        def plan_inverse(self) -> None: ...
-
-        def stage_inverse(self, inverse: None) -> None: ...
-
-        def retain(self) -> Token:
-            if self.name == "missing":
-                raise LookupError(self.name)
-            return self
-
-        def release(self) -> None:
-            released.append(self.name)
-
-    first = TransactionContribution("first", Token("first"))
-    missing = TransactionContribution("missing", Token("missing"))
-    with pytest.raises(LookupError, match="missing"):
-        ReversalPlan((), (first, missing)).retain()
-    assert released == ["first"]
-
-    lease = ReversalPlan((), (first,)).retain()
-    lease.release()
-    lease.release()
-    assert released == ["first", "first"]

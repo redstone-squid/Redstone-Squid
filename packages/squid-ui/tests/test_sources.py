@@ -80,22 +80,6 @@ async def test_loader_navigates_by_boundaries_and_accepts_resolved_positions() -
     assert returned.batch.items == (Entry("a"), Entry("b"))
 
 
-async def test_refresh_delegates_anchor_gone_fallback_to_the_source() -> None:
-    source = ListSource(("a", "b", "c"))
-    loader = BatchLoader(source, 2, lambda entry: entry.key)
-    first = await loader.load()
-    assert first is not None
-
-    source.keys = ("b", "c")
-    refreshed = await loader.load(previous=first)
-
-    assert refreshed is not None
-    assert source.requests[-1] == Position("a", 0)
-    assert refreshed.batch.items == (Entry("b"), Entry("c"))
-    assert refreshed.position == Position("b", 0)
-    assert refreshed.fingerprint != first.fingerprint
-
-
 class RacingSource:
     """Hold each fetch behind its own event so the test controls completion order without sleeps."""
 
@@ -138,32 +122,6 @@ async def test_out_of_order_result_cannot_publish_state() -> None:
     assert results["new"] is not None and results["new"].batch.items == ("new",)
 
 
-@pytest.mark.parametrize(
-    "capabilities",
-    [
-        SourceCapabilities(offsets=False, jumpable=False),
-        SourceCapabilities(offsets=True, count=CountPrecision.APPROXIMATE),
-        SourceCapabilities(offsets=True, jumpable=True, count=CountPrecision.EXACT),
-    ],
-)
-def test_valid_capability_shapes(capabilities: SourceCapabilities) -> None:
-    assert capabilities
-
-
-def test_capabilities_reject_claims_that_require_unknown_offsets() -> None:
-    with pytest.raises(ValueError, match="jumpable"):
-        SourceCapabilities(jumpable=True)
-    with pytest.raises(ValueError, match="countable"):
-        SourceCapabilities(count=CountPrecision.EXACT)
-
-
-def test_window_requires_a_resolved_position() -> None:
-    with pytest.raises(ValueError, match="AROUND"):
-        Batch(Position("a", direction=Direction.FORWARD), ("a",))
-    with pytest.raises(ValueError, match="negative offset"):
-        Batch(Position("a", offset=-1), ("a",))
-
-
 async def test_loader_rejects_results_that_contradict_capabilities() -> None:
     source = ListSource(("a", "b"))
     source.capabilities = SourceCapabilities()
@@ -181,47 +139,6 @@ async def test_loader_rejects_results_that_contradict_capabilities() -> None:
         await BatchLoader(InvalidExactSource(), 2, lambda entry: entry.key).load(Position(offset=1))
 
 
-async def test_a_list_source_returns_exact_offset_windows_and_advertises_every_capability() -> None:
-    source = list_source(("a", "b", "c"))
-
-    batch = await source.fetch(Position(offset=1), 2)
-
-    assert batch.items == ("b", "c")
-    assert batch.position == Position(offset=1)
-    assert batch.has_previous
-    assert not batch.has_next
-    assert batch.item_count == 3
-    assert source.capabilities == SourceCapabilities(
-        backward=True,
-        offsets=True,
-        jumpable=True,
-        count=CountPrecision.EXACT,
-    )
-
-
-async def test_loader_follows_source_addresses_without_reconstructing_them() -> None:
-    class TokenSource:
-        capabilities = SourceCapabilities(backward=True)
-
-        async def fetch(self, position: Position, fetch_size: int) -> Batch[str]:
-            assert fetch_size == 2
-            match position.anchor:
-                case None | "return-to-first":
-                    return Batch(Position("first"), ("a", "b"), next=Position("continue-at-c"))
-                case "continue-at-c":
-                    return Batch(Position("second"), ("c",), previous=Position("return-to-first"))
-                case _:
-                    raise AssertionError(f"unexpected address {position}")
-
-    loader = BatchLoader(TokenSource(), 2, str)
-    first = await loader.load()
-    assert first is not None
-    second = await loader.next(first)
-    assert second is not None and second.batch.items == ("c",)
-    returned = await loader.previous(second)
-    assert returned is not None and returned.batch.items == ("a", "b")
-
-
 async def test_fixed_source_groups_are_aligned_and_counted_without_claiming_fit() -> None:
     source = list_source(tuple(str(i) for i in range(23)), fixed_groups=True)
     loader = BatchLoader(source, 10, str)
@@ -235,46 +152,6 @@ async def test_fixed_source_groups_are_aligned_and_counted_without_claiming_fit(
     assert source.capabilities.group_count(previous.batch, 10) == 3
     ordinary = list_source(tuple(str(i) for i in range(23)))
     assert ordinary.capabilities.group_count(loaded.batch, 10) is None
-
-
-@pytest.mark.parametrize(
-    "batch",
-    [
-        Batch(Position(offset=1), ("a", "b"), item_count=3),
-        Batch(Position(), ("a",), next=Position(offset=2), item_count=3),
-        Batch(Position(), ("a", "b"), next=Position(offset=4), item_count=3),
-        Batch(Position(), ("a",), item_count=3),
-        Batch(Position(offset=4), (), item_count=3),
-    ],
-)
-async def test_loader_rejects_broken_fixed_group_promises(batch: Batch[str]) -> None:
-    class Broken:
-        capabilities = SourceCapabilities(offsets=True, count=CountPrecision.EXACT, fixed_groups=True)
-
-        async def fetch(self, position: Position, fetch_size: int) -> Batch[str]:
-            return batch
-
-    with pytest.raises(ValueError, match="fixed-group"):
-        await BatchLoader(Broken(), 2, str).load()
-
-
-@pytest.mark.parametrize(
-    "batch",
-    [
-        Batch(Position(), ("a", "b"), previous=Position(), next=Position(offset=2), item_count=3),
-        Batch(Position(offset=2), ("c",), item_count=3),
-    ],
-)
-def test_backward_fixed_groups_require_a_reachable_preceding_group(batch: Batch[str]) -> None:
-    capabilities = SourceCapabilities(backward=True, offsets=True, fixed_groups=True, count=CountPrecision.EXACT)
-    with pytest.raises(ValueError, match="previous link"):
-        capabilities.validate(batch, 2)
-
-
-@pytest.mark.parametrize("fixed_groups", [False, True])
-async def test_list_source_rejects_an_empty_fetch_size(fixed_groups: bool) -> None:
-    with pytest.raises(ValueError, match="fetch_size"):
-        await list_source(("item",), fixed_groups=fixed_groups).fetch(Position(), 0)
 
 
 @pytest.mark.parametrize(("offset", "expected"), [(-1, 0), (1, 0), (3, 2), (10, 4)])

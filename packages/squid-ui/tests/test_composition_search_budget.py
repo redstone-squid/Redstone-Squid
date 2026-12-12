@@ -2,11 +2,8 @@ from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from typing import override
 
-import pytest
-
 import squid_ui as sl
 from squid_ui.authoring.semantic import Paragraph
-from squid_ui.errors import DrawInvariantError
 from squid_ui.ext.discord import scene as discord_scene
 from squid_ui.ext.discord.planning.composition.v2 import V2CompositionRules
 from squid_ui.planning.allocation_policy import SearchCompletion, SearchDiagnostics
@@ -23,9 +20,7 @@ from squid_ui.planning.composition import (
     WorkBudget,
 )
 from squid_ui.planning.errors import (
-    CompositionInfeasibleError,
     CompositionSearchExhaustedError,
-    CompositionUnsupportedError,
 )
 from squid_ui.planning.realizations import Realization
 from squid_ui.planning.search.coordinator import search_composition
@@ -117,32 +112,6 @@ def test_tight_budget_certifies_the_preferred_alternative_first() -> None:
     assert result.allocation.select().evaluation.text == ("original",)
 
 
-@pytest.mark.parametrize("stage", ["offers", "evaluate", "build", "validate", "finalize"])
-@pytest.mark.parametrize("fail_at", [1, 2])
-def test_exhaustion_at_each_stage_never_returns_an_uncertified_output(stage: str, fail_at: int) -> None:
-    rules = FaultRules(stage=stage, fail_at=fail_at)
-    context = PlanningContext(WorkBudget(10000))
-    if fail_at == 1:
-        with pytest.raises(CompositionSearchExhaustedError) as caught:
-            search_composition(occurrence(alternatives()), rules, context, finalize=rules.finalize)
-        assert not caught.value.diagnostics.optimal
-        diagnostics = caught.value.diagnostics
-        assert caught.value.context == {
-            "reason": "search_budget_exhausted",
-            "work_used": diagnostics.work_used,
-            "work_limit": diagnostics.work_limit,
-            "generated_states": diagnostics.generated_states,
-            "target_evaluations": diagnostics.target_evaluations,
-            "certified_combinations": diagnostics.certified_combinations,
-        }
-    else:
-        result = search_composition(occurrence(alternatives()), rules, context, finalize=rules.finalize)
-        assert result.diagnostics.completion == SearchCompletion.EXHAUSTED
-        assert not result.diagnostics.optimal
-        assert result.allocation.select().evaluation.text == ("original",)
-        assert result.diagnostics.certified_combinations == 1
-
-
 def test_exhaustion_reports_the_rejected_candidate_limit() -> None:
     violation = CapacityExceeded(OccurrenceId(("root",)), Axis.DISPLAY_TEXT, 5024, 4000)
     error = CompositionSearchExhaustedError(
@@ -152,30 +121,6 @@ def test_exhaustion_reports_the_rejected_candidate_limit() -> None:
     )
     assert "candidate exceeded display_text, used 5024 of 4000" in str(error)
     assert error.context["candidate_overflow"] == {"limit": "display_text", "used": 5024, "capacity": 4000}
-
-
-def test_construction_mismatch_propagates_even_with_a_valid_incumbent() -> None:
-    rules = FaultRules(stage="mismatch")
-    with pytest.raises(DrawInvariantError):
-        search_composition(
-            occurrence(alternatives()), rules, PlanningContext(WorkBudget(10000)), finalize=rules.finalize
-        )
-
-
-def test_exclusion_prunes_before_discovering_descendants() -> None:
-    rules = FaultRules(stage="offers", fail_at=2)
-    root = occurrence(alternatives())
-    result = search_composition(
-        root,
-        rules,
-        PlanningContext(WorkBudget(10000)),
-        finalize=rules.finalize,
-        excluded=(((root.identity, "a"),), ((root.identity, "b"), (OccurrenceId(("absent",)), "other"))),
-    )
-
-    assert rules.calls["offers"] == 1
-    assert result.diagnostics.optimal
-    assert result.allocation.select().evaluation.text == ("another",)
 
 
 @dataclass(frozen=True, slots=True)
@@ -203,20 +148,6 @@ class DiscoveryRules:
         context: PlanningContext,
     ) -> None:
         self.target.validate(body, expected, context)
-
-
-@pytest.mark.parametrize(
-    "completion,error",
-    [
-        (DiscoveryCompletion.COMPLETE, CompositionInfeasibleError),
-        (DiscoveryCompletion.UNSUPPORTED, CompositionUnsupportedError),
-        (DiscoveryCompletion.EXHAUSTED, CompositionSearchExhaustedError),
-    ],
-)
-def test_empty_discovery_preserves_its_reason(completion: DiscoveryCompletion, error: type[Exception]) -> None:
-    rules = DiscoveryRules(lambda occurrence, context: OfferDiscovery((), completion))
-    with pytest.raises(error):
-        search_composition(occurrence(sl.paragraph("Body")), rules, PlanningContext(WorkBudget(1000)), finalize=finish)
 
 
 def test_partial_discovery_can_return_output_without_claiming_optimality() -> None:

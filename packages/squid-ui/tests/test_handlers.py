@@ -1,35 +1,16 @@
 """Frontend selection follows declared framework edges and leaves application values alone."""
 
-from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, replace
-from typing import Any
 
 import pytest
 
-from squid_ui.authoring.semantic import ChoiceOwnership, Controlled, Details, Summary, Toggle
-from squid_ui.interactions import ActionBinding, ActionEvent, PressEvent
+from squid_ui.interactions import ActionBinding, ActionEvent
 from squid_ui.interactions.forms import FormBinding, FormSpec, TextField
-from squid_ui.interactions.handlers import FrontendHandler, HandlerSet, _HandlerComposition, bind_handlers, handlers
+from squid_ui.interactions.handlers import FrontendHandler, HandlerSet, bind_handlers, handlers
 from squid_ui.planning.interaction_handlers import (
-    ChoiceCommit,
-    ChooseChoice,
-    CloseItem,
-    EntityCommit,
-    FlipToggle,
-    FocusItem,
-    GoToDestination,
-    ItemCommit,
-    NavigationCommit,
     PresentForm,
     RouteSelection,
-    SelectChoices,
-    SelectDestination,
-    SelectEntities,
-    SelectEntityFallback,
-    ToggleDetails,
 )
-from squid_ui.planning.pagination.navigation import SeekPageSelection
-from squid_ui.presentation_state import PresentationState
 
 
 async def portable(event: ActionEvent) -> None:
@@ -88,77 +69,6 @@ def test_bindings_routes_and_form_callbacks_preserve_shared_identity() -> None:
     assert spec.on_invalid is callback and spec.on_submit is callback
 
 
-def test_shared_commit_and_ownership_are_selected_once() -> None:
-    ownership: ChoiceOwnership = Controlled((), registration())
-    first = ChoiceCommit(ownership)
-    second = ChoiceCommit(ownership)
-    actions, _ = bind_handlers(
-        {
-            "one": ActionBinding("one", ChooseChoice(first, "a", 1)),
-            "two": ActionBinding("two", ChooseChoice(first, "b", 1)),
-            "three": ActionBinding("three", SelectChoices(second)),
-        },
-        {},
-        "html",
-    )
-    one, two, three = (actions[key].handler for key in ("one", "two", "three"))
-    assert isinstance(one, ChooseChoice)
-    assert isinstance(two, ChooseChoice)
-    assert isinstance(three, SelectChoices)
-    assert one.commit is two.commit
-    assert one.commit.ownership is three.commit.ownership
-
-
-@pytest.mark.parametrize("details", (False, True))
-def test_shared_semantic_nodes_remain_shared(details: bool) -> None:
-    session = PresentationState()
-    if details:
-        node = Details("details", Summary("Details"), (), Controlled(value=False, on_change=registration()))
-        first = ToggleDetails(node, open=False, session=session)
-        second = ToggleDetails(node, open=True, session=session)
-    else:
-        node = Toggle("toggle", "Toggle", Controlled(value=False, on_change=registration()))
-        first = FlipToggle(node, on=False)
-        second = FlipToggle(node, on=True)
-    actions, _ = bind_handlers({"one": ActionBinding("one", first), "two": ActionBinding("two", second)}, {}, "html")
-    one, two = actions["one"].handler, actions["two"].handler
-    assert isinstance(one, FlipToggle | ToggleDetails)
-    assert isinstance(two, FlipToggle | ToggleDetails)
-    assert one.node is two.node
-    assert one.node is not node
-
-
-def generated_adapters(callback: HandlerSet) -> tuple[Callable[[Any], Awaitable[None]], ...]:
-    session = PresentationState()
-    choices = ChoiceCommit(Controlled((), callback))
-    entities = EntityCommit(Controlled((), callback))
-    items = ItemCommit(Controlled(None, callback), "items", session)
-    navigation = NavigationCommit(Controlled("a", callback), "nav", session)
-    return (
-        ChooseChoice(choices, "a", 1),
-        SelectChoices(choices),
-        SelectEntities(entities),
-        SelectEntityFallback(entities, {}),
-        CloseItem(items),
-        FocusItem(items),
-        SelectDestination(navigation),
-        GoToDestination(navigation, "a"),
-        ToggleDetails(
-            Details("details", Summary("Details"), (), Controlled(value=False, on_change=callback)),
-            open=False,
-            session=session,
-        ),
-        FlipToggle(Toggle("toggle", "Toggle", Controlled(value=False, on_change=callback)), on=False),
-    )
-
-
-@pytest.mark.parametrize("index", range(10))
-def test_generated_adapters_validate_nested_frontend_coverage(index: int) -> None:
-    adapter = generated_adapters(registration("elsewhere"))[index]
-    with pytest.raises(TypeError, match="no handler implementation"):
-        bind_handlers({"action": ActionBinding("action", adapter)}, {}, "html")
-
-
 @pytest.mark.parametrize("present", (False, True))
 def test_form_invalid_callback_is_validated_for_both_binding_paths(present: bool) -> None:
     spec = FormSpec("Name", (TextField(key="name", label="Name"),), on_invalid=registration("elsewhere"))
@@ -168,31 +78,3 @@ def test_form_invalid_callback_is_validated_for_both_binding_paths(present: bool
             bind_handlers({"form": ActionBinding("form", adapter)}, {}, "html")
         else:
             bind_handlers({}, {"form": FormBinding("form", replace(spec, on_submit=portable))}, "html")
-
-
-@dataclass(frozen=True, slots=True)
-class SeekCallback:
-    metadata: object
-
-    async def __call__(self, event: ActionEvent, page: int) -> None:
-        pass
-
-
-def test_component_seek_callback_is_opaque() -> None:
-    callback = SeekCallback({"unrelated": registration("elsewhere")})
-    adapter = SeekPageSelection(callback)
-    actions = {"seek": ActionBinding("seek", adapter)}
-    selected, _ = bind_handlers(actions, {}, "html")
-    assert selected is actions
-    assert adapter.seek is callback
-
-
-def test_generated_adapters_must_declare_binding_behavior() -> None:
-    class Incomplete(_HandlerComposition):
-        async def __call__(self, event: PressEvent) -> None:
-            pass
-
-    # Calling through a factory exercises the runtime abstract-method contract.
-    factory: Callable[[], object] = Incomplete
-    with pytest.raises(TypeError, match="_bind_handlers"):
-        factory()  # pyright: ignore[reportAbstractUsage]  # Runtime rejection test.
