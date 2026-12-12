@@ -2,7 +2,7 @@
 
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
-from functools import cached_property, partial
+from functools import partial
 from typing import Any, Literal, Self, cast, override
 from urllib.parse import urlencode
 from uuid import UUID
@@ -516,10 +516,14 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
     ) -> None:
         # Capture the viewer's baseline while the catalogue is being opened.
         self._baseline_hint = baseline_search_hint()
+        self._help_panels: dict[SearchScope, sp.Tabs[ComponentsV2Target, AppRequest]] = {}
         self._client = client
         self._mode = "records" if initial_records else "builds"
         self._query = self._record_search.query if self._mode == "records" else self._build_search.query
-        self._records: dict[RecordVersionShortcut, sp.Browser[PublicRecordSummary, ComponentsV2Target, AppRequest]] = {}
+        self._records = {
+            version: record_browser(client, self._open_holder, version_scope=version)
+            for version in RecordVersionShortcut
+        }
         self._record_tools = record_tools
         if record_tools is not None:
             record_tools.open_build = self._open_holder
@@ -701,7 +705,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
             return (self._workspace_controls(), self._selected or self._record_tools)
         nodes = [self._workspace_controls(), *self._find_nodes()]
         if self._show_search_help:
-            nodes.append(self._record_search_help if self._mode == "records" else self._build_search_help)
+            nodes.append(self._help_panels[self._search_scope])
             nodes.append(
                 sl.actions(
                     sl.action(
@@ -719,13 +723,11 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
             nodes.append(self._record_browser or self._browser)
         return tuple(nodes)
 
-    @cached_property
-    def _build_search_help(self) -> sp.Tabs[ComponentsV2Target, AppRequest]:
-        return search_help(records=False, hint=self._baseline_hint, apply_example=self._apply_search_example)
-
-    @cached_property
-    def _record_search_help(self) -> sp.Tabs[ComponentsV2Target, AppRequest]:
-        return search_help(records=True, hint=self._baseline_hint, apply_example=self._apply_search_example)
+    def _prepare_search_help(self) -> None:
+        if self._show_search_help and self._search_scope not in self._help_panels:
+            self._help_panels[self._search_scope] = search_help(
+                records=self._mode == "records", hint=self._baseline_hint, apply_example=self._apply_search_example
+            )
 
     @property
     def _record_browser(self) -> sp.Browser[PublicRecordSummary, ComponentsV2Target, AppRequest] | None:
@@ -737,8 +739,6 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
             if isinstance(expression, FieldExpression) and isinstance(expression.value, RecordVersionShortcut)
             else RecordVersionShortcut.ALL_TIME
         )
-        if version not in self._records:
-            self._records[version] = record_browser(self._client, self._open_holder, version_scope=version)
         return self._records[version]
 
     def _workspace_controls(self) -> AppNode:
@@ -812,6 +812,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
         self._mode = mode
         self._selected = None
         if mode != "tools":
+            self._prepare_search_help()
             expanded = self._guided is not None
             self._guided = None
             saved = self._record_search if mode == "records" else self._build_search
@@ -923,6 +924,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
 
     async def _toggle_search_help(self, _event: sl.ActionEventView) -> None:
         self._show_search_help = not self._show_search_help
+        self._prepare_search_help()
 
     async def _apply_search_example(self, query: str, _event: sl.PressEvent[AppRequest]) -> None:
         await self._run_search(CatalogueQuery.from_text(self._search_parser, query, typed=False), "")

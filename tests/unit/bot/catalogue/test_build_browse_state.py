@@ -978,12 +978,11 @@ async def test_all_types_clears_title_filters_and_preserves_other_filters() -> N
         ui.assert_within_limits()
 
 
-async def test_catalogue_defers_unused_views_and_reuses_help() -> None:
+async def test_catalogue_defers_and_reuses_search_help() -> None:
     with patch("squid.bot.catalogue.browse.search_help", wraps=search_help) as help_factory:
         screen = _screen(initial_id=None)
         async with stage(screen) as ui:
             help_factory.assert_not_called()
-            assert not screen._records
             await toggle_help(ui)
             await ui.press("close-help")
             await toggle_help(ui)
