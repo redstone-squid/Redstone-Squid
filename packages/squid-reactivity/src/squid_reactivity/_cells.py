@@ -69,7 +69,7 @@ class CellAddress:
             if subscription.active:
                 subscription.active = False
                 entries.remove(reference)
-                if not entries:
+                if not entries and subscribers.get(name) is entries:
                     subscribers.pop(name, None)
 
         return unsubscribe
@@ -88,7 +88,8 @@ class CellAddress:
                     subscription.callback(self)
                 except Exception:
                     _logger.exception("reactive subscriber failed for %s", self)
-        if not entries:
+        # The last subscriber may have unsubscribed and installed a new list.
+        if not entries and subscribers.get(self.name) is entries:
             subscribers.pop(self.name, None)
 
 

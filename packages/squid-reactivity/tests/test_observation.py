@@ -19,6 +19,22 @@ class Initialized(Model):
         self.value = value
 
 
+def test_replacing_the_last_subscription_during_publication_keeps_the_replacement() -> None:
+    model = Model()
+    seen: list[int] = []
+
+    def replace(address: CellAddress) -> None:
+        nonlocal unsubscribe
+        unsubscribe()
+        unsubscribe = address.subscribe(lambda _: seen.append(model.value))
+
+    unsubscribe = CellAddress(model, "value").subscribe(replace)
+    model.value = 1
+    model.value = 2
+    assert seen == [2]
+    unsubscribe()
+
+
 def test_capture_allows_writes_and_read_only_preserves_the_consumer() -> None:
     model = Model()
     with capture_reads() as dependencies:
