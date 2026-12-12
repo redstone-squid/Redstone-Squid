@@ -162,7 +162,15 @@ class PostgresRangePublicationRepository:
         snapshot = await self._active_session().get(DoorRangeSnapshot, run_id)
         return None if snapshot is None else RangeSnapshotDocument.model_validate(snapshot.document)
 
-    async def finish(self, run_id: int, result: DoorLineAnalysis | None, *, error: str | None = None) -> None:
+    async def finish(self, run_id: int, result: DoorLineAnalysis) -> None:
+        await self._complete(run_id, result)
+
+    async def fail(self, run_id: int, error: str) -> None:
+        await self._complete(run_id, error)
+
+    async def _complete(self, run_id: int, outcome: DoorLineAnalysis | str) -> None:
+        result = None if isinstance(outcome, str) else outcome
+        error = outcome if isinstance(outcome, str) else None
         session = self._active_session()
         await session.execute(
             select(func.pg_advisory_xact_lock(func.hashtextextended("record-rules-revision-activation", 0)))
@@ -192,9 +200,6 @@ class PostgresRangePublicationRepository:
         await session.refresh(run, with_for_update=True)
         if run.completed_at is not None:
             msg = "Range attempt has already completed."
-            raise InvalidStateError(msg)
-        if (result is None) == (error is None):
-            msg = "Supply one range result or failure."
             raise InvalidStateError(msg)
         snapshot = await session.get(DoorRangeSnapshot, run_id)
         if result is not None and snapshot is None:

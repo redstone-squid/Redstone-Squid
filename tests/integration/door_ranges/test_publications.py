@@ -145,7 +145,7 @@ async def test_failed_attempt_without_snapshot_does_not_publish(
         with pytest.raises(InvalidStateError, match="snapshot"):
             await uow.door_ranges.finish(attempt.id, analyze_door_widths((), height=3))
     async with factory() as uow:
-        await uow.door_ranges.finish(attempt.id, None, error="worker unavailable")
+        await uow.door_ranges.fail(attempt.id, "worker unavailable")
         await uow.commit()
     async with factory() as uow:
         publication = await uow.door_ranges.get(query_id)

@@ -275,5 +275,5 @@ class RangePublicationService:
         # will expire and the next worker reserves a new generation.
         with anyio.move_on_after(5, shield=True), suppress(Exception):
             async with self._uow_factory() as uow:
-                await uow.door_ranges.finish(run_id, None, error=reason)
+                await uow.door_ranges.fail(run_id, reason)
                 await uow.commit()
