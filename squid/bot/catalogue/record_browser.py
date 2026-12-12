@@ -1,19 +1,19 @@
 """Published records and links to their holder builds."""
 
 from collections import Counter
-from collections.abc import Awaitable, Callable
+from collections.abc import Callable
 from typing import TYPE_CHECKING, override
 
 from discord.utils import format_dt
 
 import squid_ui as sl
-import squid_ui.ext.discord as sd
 import squid_ui_widgets as sp
 from squid.bot.catalogue import CATALOGUE_PAGE_SIZE, MAX_CATALOGUE_PAGE_SIZE
-from squid.bot.catalogue.record_display import record_result_line, record_standings
+from squid.bot.catalogue.record_display import BuildOpener, record_result_line, record_standings
 from squid.bot.catalogue.rows import catalogue_row
 from squid.bot.catalogue.standings import history_action
 from squid.bot.follows import follow_control
+from squid.bot.routes import AppNode, AppRequest
 from squid.bot.ui import tr
 from squid.core.notifications.domain import SubscriptionKind, SubscriptionTarget
 from squid.core.pagination import PageSelector
@@ -79,14 +79,14 @@ class RecordSession(sp.BrowseSession[PublicRecordSummary]):
 
 def record_browser(
     client: RedstoneSquid,
-    open_build: Callable[[int, sl.PressEvent], Awaitable[None]],
+    open_build: BuildOpener,
     *,
     version_scope: RecordVersionShortcut,
-) -> sp.Browser[PublicRecordSummary, ComponentsV2Target, sd.Request]:
+) -> sp.Browser[PublicRecordSummary, ComponentsV2Target, AppRequest]:
     """Keep the selected record available while its holder is opened in the catalogue."""
 
-    def detail(record: PublicRecordSummary) -> sl.LayoutNode[ComponentsV2Target, sd.Request]:
-        details: list[sl.LayoutNode[ComponentsV2Target, sd.Request]] = []
+    def detail(record: PublicRecordSummary) -> AppNode:
+        details: list[AppNode] = []
         if record.metrics or record.holders:
             details.append(sl.paragraph(record_result_line(record)).truncate())
         if record.changed_at is not None:

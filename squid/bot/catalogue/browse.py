@@ -29,7 +29,7 @@ from squid.bot.catalogue.search.results import SearchFocus, SearchScreen
 from squid.bot.catalogue.standings import StandingsScreen
 from squid.bot.edit_controller import BoundEdit, EditController
 from squid.bot.follows import follow_control
-from squid.bot.routes import AppRequest, AppRoutes, ScreenUnavailable
+from squid.bot.routes import AppNode, AppRequest, AppRoutes, ScreenUnavailable
 from squid.bot.submission.build_card import BuildCard, CardRenderer
 from squid.bot.submission.form import start_variation
 from squid.bot.submission.ui import controls as build_controls
@@ -168,7 +168,7 @@ class _PrivateSchematics(sd.Screen[None, Any, RedstoneSquid]):
         return (self.tools,)
 
 
-class _BuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]):
+class _BuildDetail(sl.Component[ComponentsV2Target, AppRequest]):
     """Show one build and refresh its card when the build topic changes.
 
     Given only an ID, the build loads on first render; a `Build` is shown immediately.
@@ -176,9 +176,7 @@ class _BuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
     Grants choose which review actions appear, and those actions recheck their node.
     """
 
-    _decision: sp.ComponentDriver[sp.DecisionState, ComponentsV2Target, sd.Request[Any, RedstoneSquid]] | None = (
-        sl.state(None, opaque=True)
-    )
+    _decision: sp.ComponentDriver[sp.DecisionState, ComponentsV2Target, AppRequest] | None = sl.state(None, opaque=True)
     _review: BoundEdit | None = sl.state(None, opaque=True)
     _pending_review: Literal["approve", "reject"] | None = sl.state(None)
     _show_schematics: bool = sl.state(False)
@@ -224,10 +222,7 @@ class _BuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
     @sl.resource(pending=sl.resources.PendingMode.ATOMIC)
     async def projection(
         self,
-    ) -> (
-        tuple[Build, sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]], bool, Mapping[int, UUID], bool]
-        | None
-    ):
+    ) -> tuple[Build, AppNode, bool, Mapping[int, UUID], bool] | None:
         self._changes.watch()
         build, self._seed = self._seed, None
         application = self._client.current_application()
@@ -248,7 +243,7 @@ class _BuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
         return build, card, has_schematic, owners, has_lineage
 
     @override
-    def render(self) -> sl.DocumentLike[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]:
+    def render(self) -> sl.DocumentLike[ComponentsV2Target, AppRequest]:
         state = self.projection.status
         if isinstance(state, sl.resources.Failed) and state.previous is None:
             return (sl.note(tr(t"search-build-load-failed = Could not load this build.")),)
@@ -261,7 +256,7 @@ class _BuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
         build, node, has_schematic, owners, has_lineage = projection.value
         if self._decision is not None:
             return (node, self._decision)
-        nodes: list[sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]] = [node]
+        nodes: list[AppNode] = [node]
         if build.credits:
             nodes.append(credit_choices(build.credits, owners))
         if actions := self._detail_actions(build, has_schematic=has_schematic, has_lineage=has_lineage):
@@ -281,12 +276,8 @@ class _BuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
             return
         self._show_schematics = not self._show_schematics
 
-    def _detail_actions(
-        self, build: Build, *, has_schematic: bool, has_lineage: bool
-    ) -> sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]] | None:
-        actions: list[
-            sl.semantic.Action[sd.Request[Any, RedstoneSquid]] | sl.semantic.RoutedAction | sl.semantic.Link
-        ] = []
+    def _detail_actions(self, build: Build, *, has_schematic: bool, has_lineage: bool) -> AppNode | None:
+        actions: list[sl.semantic.Action[AppRequest] | sl.semantic.RoutedAction | sl.semantic.Link] = []
         assert build.id is not None
         if build.submission_status is BuildStatus.APPROVED:
             actions.extend(
@@ -407,7 +398,7 @@ class _BuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
             return None
         return sl.actions(*actions, key="build-actions", overflow=sl.semantic.ControlOverflow.WRAP)
 
-    def _review_prompt(self) -> sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]:
+    def _review_prompt(self) -> AppNode:
         build_id = self._build_id
         if self._pending_review == "approve":
             return sl.section(
@@ -421,10 +412,10 @@ class _BuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
             accent=sl.Tone.DANGER,
         )
 
-    async def _request_approve(self, revision: int, _event: sl.PressEvent[Any]) -> None:
+    async def _request_approve(self, revision: int, _event: sl.ActionEventView) -> None:
         self._request_review("approve", revision)
 
-    async def _request_reject(self, revision: int, _event: sl.PressEvent[Any]) -> None:
+    async def _request_reject(self, revision: int, _event: sl.ActionEventView) -> None:
         self._request_review("reject", revision)
 
     def _request_review(self, action: Literal["approve", "reject"], revision: int) -> None:
@@ -435,7 +426,7 @@ class _BuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
             if action == "approve"
             else sp.DecisionOption("confirm", tr(t"bot-submission-build-browse-reject = Reject"), sl.Tone.DANGER)
         )
-        self._decision = sp.Decision[ComponentsV2Target, sd.Request[Any, RedstoneSquid]](
+        self._decision = sp.Decision[ComponentsV2Target, AppRequest](
             self._review_prompt(),
             (
                 confirm,
@@ -510,9 +501,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
     _record_search: _TabSearch = sl.state(_TabSearch(query=CatalogueQuery(RecordQuery(None, ""))))
     _guided: GuidedSearch | None = sl.state(None, opaque=True)
     _mode: Literal["builds", "records", "tools"] = sl.state("builds")
-    _selected: sp.Browser[Build, ComponentsV2Target, sd.Request[Any, RedstoneSquid]] | None = sl.state(
-        None, opaque=True
-    )
+    _selected: sp.Browser[Build, ComponentsV2Target, AppRequest] | None = sl.state(None, opaque=True)
 
     def __init__(
         self,
@@ -713,7 +702,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
             self._initial_build = None
 
     @override
-    def render(self) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]], ...]:
+    def render(self) -> tuple[AppNode, ...]:
         if self._mode == "tools" and self._record_tools is not None:
             # A build opened from Record tools replaces them until its Back returns there.
             return (self._workspace_controls(), self._selected or self._record_tools)
@@ -738,7 +727,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
         return tuple(nodes)
 
     @property
-    def _record_browser(self) -> sp.Browser[PublicRecordSummary, ComponentsV2Target, sd.Request] | None:
+    def _record_browser(self) -> sp.Browser[PublicRecordSummary, ComponentsV2Target, AppRequest] | None:
         if self._mode != "records":
             return None
         expression = self._query.parsed.expression
@@ -749,7 +738,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
         )
         return self._records.get(version)
 
-    def _workspace_controls(self) -> sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]:
+    def _workspace_controls(self) -> AppNode:
         browse_url = None
         if self._client.notification_site_url and self._mode != "tools" and self._selected is None:
             path = "/builds"
@@ -761,7 +750,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
                 path = f"/search?{query}"
             browse_url = self._client.notification_site_url + path
 
-        def tab(mode: Literal["builds", "records", "tools"], label: Text, key: str) -> sl.semantic.Action[sd.Request]:
+        def tab(mode: Literal["builds", "records", "tools"], label: Text, key: str) -> sl.semantic.Action[AppRequest]:
             return sl.action(
                 label,
                 partial(self._switch, mode),
@@ -830,12 +819,12 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
                 await self._open_search_editor()
         await self._browser.return_to_overview(event)
 
-    async def _open_holder(self, build_id: int, event: sl.ActionEvent[Any]) -> None:
+    async def _open_holder(self, build_id: int, event: sl.ActionEvent[AppRequest]) -> None:
         if not await self._select(build_id):
             await event.notice(tr(t"build-id-not-visible = No visible build has that ID."))
 
-    def _find_nodes(self) -> list[sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]]:
-        nodes: list[sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]] = []
+    def _find_nodes(self) -> list[AppNode]:
+        nodes: list[AppNode] = []
         query = _query_summary(self._query, records=self._mode == "records", creators=self._creator_names)
         sort = self._search_fields.sort_label(self._sort)
         nodes.append(
@@ -913,7 +902,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
             )
         return nodes
 
-    def _search_actions(self) -> tuple[sl.semantic.Action[sd.Request[Any, RedstoneSquid]], ...]:
+    def _search_actions(self) -> tuple[sl.semantic.Action[AppRequest], ...]:
         return (
             sl.action(
                 tr(t"catalogue-search-help = Search help"),
@@ -932,7 +921,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
     async def _toggle_search_help(self, _event: sl.ActionEventView) -> None:
         self._show_search_help = not self._show_search_help
 
-    async def _apply_search_example(self, query: str, _event: sl.PressEvent) -> None:
+    async def _apply_search_example(self, query: str, _event: sl.PressEvent[AppRequest]) -> None:
         await self._run_search(CatalogueQuery.from_text(self._search_parser, query, typed=False), "")
         await self._save_preferences()
         if self._guided is not None:
@@ -1000,7 +989,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
             await self._switch("builds", event)
             self._selected = selected
 
-    async def _guided_search(self, event: sl.PressEvent) -> None:
+    async def _guided_search(self, event: sl.PressEvent[AppRequest]) -> None:
         if self._guided is not None:
             self._guided = None
             return
@@ -1030,10 +1019,12 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
     def _search_parser(self) -> SearchQueryParser:
         return SearchQueryParser(self._search_fields, scope=self._search_scope)
 
-    async def _toggle_record_category(self, category: RecordCriterion | None, _event: sl.PressEvent) -> None:
+    async def _toggle_record_category(
+        self, category: RecordCriterion | None, _event: sl.PressEvent[AppRequest]
+    ) -> None:
         await self._apply_record_filter(self._query.toggle_record_title(self._search_parser, category))
 
-    async def _select_record_version(self, version: RecordVersionShortcut, _event: sl.PressEvent) -> None:
+    async def _select_record_version(self, version: RecordVersionShortcut, _event: sl.PressEvent[AppRequest]) -> None:
         await self._apply_record_filter(self._query.select_record_version(self._search_parser, version))
 
     async def _apply_record_filter(self, query: CatalogueQuery | None) -> None:
@@ -1151,7 +1142,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
         # A new search shows its results, so help gives way to them.
         self._show_search_help = False
 
-    async def _back(self, _event: sl.ActionEvent[Any]) -> None:
+    async def _back(self, _event: sl.ActionEventView) -> None:
         self._selected = None
         session = self._browser.session
         if self._mode == "builds" and self._results is None and session.snapshot is not None and session.focus is None:
@@ -1177,7 +1168,7 @@ class BuildCreatorsScreen(sd.Screen[None, Any, RedstoneSquid]):
         return cls(build, await request.client.current_application().accounts.credit_owners(build_id))
 
     @override
-    def render(self) -> tuple[sl.LayoutNode[ComponentsV2Target, AppRequest], ...]:
+    def render(self) -> tuple[AppNode, ...]:
         title = build_label(self.build).resolve()
         return (
             sl.heading(tr(t"build-creators-heading = Creators of {title}")),
@@ -1185,9 +1176,7 @@ class BuildCreatorsScreen(sd.Screen[None, Any, RedstoneSquid]):
         )
 
 
-def credit_choices(
-    credits: Sequence[Credit], owners: Mapping[int, UUID]
-) -> sl.LayoutNode[ComponentsV2Target, AppRequest]:
+def credit_choices(credits: Sequence[Credit], owners: Mapping[int, UUID]) -> AppNode:
     """Open each credit's creator page, or the builds credited to a name nobody has claimed.
 
     `owners` maps credit positions to the public creator IDs they belong to.
@@ -1270,7 +1259,7 @@ def _build_summary(build: ListedBuild) -> sl.TextLike:
     return Text.join("\n", (row, subtitle)) if subtitle else row
 
 
-class _OpenBuildForm(sl.forms.Form[sd.Request]):
+class _OpenBuildForm(sl.forms.Form[AppRequest]):
     title = tr(t"bot-submission-build-browse-open-build = Open build")
 
     id = sl.forms.IntField(label=tr(t"bot-submission-build-browse-build-id = Build ID"), minimum=1)

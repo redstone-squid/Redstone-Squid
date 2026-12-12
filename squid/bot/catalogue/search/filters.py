@@ -16,6 +16,7 @@ from squid.bot.app import RedstoneSquid
 from squid.bot.catalogue.search.clauses import CatalogueQuery
 from squid.bot.catalogue.search.labels import filter_label
 from squid.bot.lookup import RequestAuthorizer, SuggestionSource
+from squid.bot.routes import AppNode, AppRequest
 from squid.bot.ui import tr
 from squid.core.search.application.fields import FieldRegistry
 from squid.core.search.application.parser import SearchQueryParser
@@ -51,8 +52,6 @@ VALUE_SOURCES = {
 _CLAUSES_PER_PAGE = 2
 _PICKER_PAGE_SIZE = 10
 
-type GuidedNode = sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]
-
 
 @dataclass(frozen=True, slots=True)
 class SearchSelection:
@@ -69,7 +68,7 @@ OPERATORS = {
 }
 
 
-class GuidedSearch(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]):
+class GuidedSearch(sl.Component[ComponentsV2Target, AppRequest]):
     query: CatalogueQuery = sl.state(CatalogueQuery())
     sort: str = sl.state("")
     filter_open: bool = sl.state(False)
@@ -89,7 +88,7 @@ class GuidedSearch(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
         query: CatalogueQuery,
         sort: str,
         on_apply: Callable[[SearchSelection], Awaitable[None]],
-        actions: Callable[[], tuple[sl.semantic.Action[sd.Request[Any, RedstoneSquid]], ...]] | None = None,
+        actions: Callable[[], tuple[sl.semantic.Action[AppRequest], ...]] | None = None,
         creators: Mapping[str, str] | None = None,
     ) -> None:
         self._client = client
@@ -121,8 +120,8 @@ class GuidedSearch(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
         self._set_expression(combine_clauses(BooleanOperator.AND, *clauses))
 
     @override
-    def render(self) -> tuple[GuidedNode, ...]:
-        nodes: list[GuidedNode] = [self._controls()]
+    def render(self) -> tuple[AppNode, ...]:
+        nodes: list[AppNode] = [self._controls()]
         clauses = self.clauses
         root = self.query.parsed.expression
         if isinstance(root, BooleanExpression | NotExpression):
@@ -142,7 +141,7 @@ class GuidedSearch(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
             nodes.extend((sl.heading(tr(t"guided-search-sort = Sort by")), self.sort_picker))
         return tuple(nodes)
 
-    def _controls(self) -> GuidedNode:
+    def _controls(self) -> AppNode:
         return sl.actions(
             sl.form_trigger(
                 tr(t"guided-search-edit-query = Type a query"),
@@ -169,7 +168,7 @@ class GuidedSearch(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
             overflow=sl.semantic.ControlOverflow.WRAP,
         )
 
-    def _filter_panel(self) -> tuple[GuidedNode, ...]:
+    def _filter_panel(self) -> tuple[AppNode, ...]:
         field = self.selected
         if field is None:
             return (
@@ -227,7 +226,7 @@ class GuidedSearch(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
             ),
         )
 
-    def _clause_row(self, index: int, item: QueryExpression) -> sl.semantic.Actions[sd.Request[Any, RedstoneSquid]]:
+    def _clause_row(self, index: int, item: QueryExpression) -> sl.semantic.Actions[AppRequest]:
         operand = item.operand if isinstance(item, NotExpression) else item
         negated = isinstance(item, NotExpression)
         if isinstance(operand, PresenceExpression):
@@ -284,8 +283,8 @@ class GuidedSearch(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
         self._set_expression(replace_clause(root, path, replacement))
         await self._refresh()
 
-    def _query_form(self, query: str) -> sl.forms.FormSpec[sd.Request[Any, RedstoneSquid]]:
-        return sl.forms.FormSpec[sd.Request[Any, Any]](
+    def _query_form(self, query: str) -> sl.forms.FormSpec[AppRequest]:
+        return sl.forms.FormSpec[AppRequest](
             tr(t"guided-search-query-title = Search query"),
             (
                 sl.forms.TextField(
@@ -311,7 +310,7 @@ class GuidedSearch(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
         existing: FieldExpression | None = None,
         *,
         negated: bool = False,
-    ) -> sl.forms.FormSpec[sd.Request[Any, RedstoneSquid]]:
+    ) -> sl.forms.FormSpec[AppRequest]:
         """Build the form that adds or edits a filter on `field`, prefilled from `existing`."""
         label = field.display_name
         raw = existing.value if existing is not None else None
@@ -372,12 +371,10 @@ class GuidedSearch(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
                 default=negated,
             )
         )
-        return sl.forms.FormSpec[sd.Request[Any, Any]](label, tuple(fields))
+        return sl.forms.FormSpec[AppRequest](label, tuple(fields))
 
-    def _presence_form(
-        self, field: FieldDefinition, *, is_set: bool = True
-    ) -> sl.forms.FormSpec[sd.Request[Any, RedstoneSquid]]:
-        return sl.forms.FormSpec[sd.Request[Any, Any]](
+    def _presence_form(self, field: FieldDefinition, *, is_set: bool = True) -> sl.forms.FormSpec[AppRequest]:
+        return sl.forms.FormSpec[AppRequest](
             field.display_name,
             (
                 sl.forms.ChoiceField(
@@ -392,11 +389,9 @@ class GuidedSearch(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
             ),
         )
 
-    def _text_form(
-        self, item: QueryExpression, *, negated: bool = False
-    ) -> sl.forms.FormSpec[sd.Request[Any, RedstoneSquid]]:
+    def _text_form(self, item: QueryExpression, *, negated: bool = False) -> sl.forms.FormSpec[AppRequest]:
         assert isinstance(item, TextExpression)
-        return sl.forms.FormSpec[sd.Request[Any, Any]](
+        return sl.forms.FormSpec[AppRequest](
             tr(t"guided-search-edit-text = Edit keywords"),
             (
                 sl.forms.TextField(

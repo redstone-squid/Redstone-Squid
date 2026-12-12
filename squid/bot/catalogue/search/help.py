@@ -4,8 +4,8 @@ from collections.abc import Awaitable, Callable
 from functools import partial
 
 import squid_ui as sl
-import squid_ui.ext.discord as sd
 import squid_ui_widgets as sp
+from squid.bot.routes import AppRequest
 from squid.bot.ui import tr
 from squid.core.builds.domain import BuildCategory
 from squid.core.catalogue.domain.baseline import baseline_search_option
@@ -54,8 +54,8 @@ def baseline_search_hint() -> Text | None:
 def search_help(
     *,
     records: bool,
-    apply_example: Callable[[str, sl.PressEvent], Awaitable[None]],
-) -> sp.Tabs[ComponentsV2Target, sd.Request]:
+    apply_example: Callable[[str, sl.PressEvent[AppRequest]], Awaitable[None]],
+) -> sp.Tabs[ComponentsV2Target, AppRequest]:
     """Build the tabbed search reference shown above the catalogue's active view."""
     if records:
         criteria = ", ".join(title.value for title in RecordCriterion)

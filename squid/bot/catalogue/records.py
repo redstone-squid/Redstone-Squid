@@ -8,7 +8,9 @@ import squid_ui as sl
 import squid_ui.ext.discord as sd
 import squid_ui_widgets as sp
 from squid.bot.app import RedstoneSquid
+from squid.bot.catalogue.record_display import BuildOpener
 from squid.bot.lookup import pick
+from squid.bot.routes import AppNode, AppRequest
 from squid.bot.ui import tr, truncate_display_text
 from squid.bot.utils.permissions import Grants, requires_grant
 from squid.core.permissions.domain.catalogue import RECORD_ENTRY_INSPECT, RECORD_ENTRY_REBUILD
@@ -23,18 +25,16 @@ from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 _QUEUED_NOTICE = tr(t"records-recompute-queued = Queued the record for recomputation.")
 
-type BuildOpener = Callable[[int, sl.ActionEvent], Awaitable[None]]
 
-
-class _Diagnostics[ItemT](sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]):
+class _Diagnostics[ItemT](sl.Component[ComponentsV2Target, AppRequest]):
     """A staff diagnostics list, loaded when placed."""
 
-    _browser: sp.Browser[ItemT, ComponentsV2Target, sd.Request[Any, RedstoneSquid]] | None = sl.state(None, opaque=True)
+    _browser: sp.Browser[ItemT, ComponentsV2Target, AppRequest] | None = sl.state(None, opaque=True)
 
     def __init__(
         self,
         load: Callable[[], Awaitable[Sequence[ItemT]]],
-        browse: Callable[[Sequence[ItemT]], sp.Browser[ItemT, ComponentsV2Target, sd.Request[Any, RedstoneSquid]]],
+        browse: Callable[[Sequence[ItemT]], sp.Browser[ItemT, ComponentsV2Target, AppRequest]],
     ) -> None:
         self._load = load
         self._browse = browse
@@ -44,7 +44,7 @@ class _Diagnostics[ItemT](sl.Component[ComponentsV2Target, sd.Request[Any, Redst
         self._browser = self._browse(tuple(await self._load()))
 
     @override
-    def render(self) -> sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]:
+    def render(self) -> AppNode:
         assert self._browser is not None
         return self._browser
 
@@ -52,16 +52,16 @@ class _Diagnostics[ItemT](sl.Component[ComponentsV2Target, sd.Request[Any, Redst
     def tab(
         cls,
         load: Callable[[], Awaitable[Sequence[ItemT]]],
-        browse: Callable[[Sequence[ItemT]], sp.Browser[ItemT, ComponentsV2Target, sd.Request[Any, RedstoneSquid]]],
-    ) -> sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]:
+        browse: Callable[[Sequence[ItemT]], sp.Browser[ItemT, ComponentsV2Target, AppRequest]],
+    ) -> AppNode:
         """A list that loads after the rest of the screen is shown and offers Retry if loading fails."""
         loading = sl.status(tr(t"records-diagnostics-loading = Loading record diagnostics."))
         return sl.ErrorBoundary(sl.Suspense(cls(load, browse), loading), cls._failed)
 
     @staticmethod
     def _failed(
-        boundary: sl.ErrorBoundary[ComponentsV2Target, sd.Request[Any, RedstoneSquid]],
-    ) -> sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]:
+        boundary: sl.ErrorBoundary[ComponentsV2Target, AppRequest],
+    ) -> AppNode:
         return sl.stack(
             sl.status(tr(t"records-diagnostics-failed = Could not load these diagnostics."), tone=sl.Tone.DANGER),
             sl.actions(
@@ -90,11 +90,9 @@ class RecordsScreen(sd.Screen[None, Any, RedstoneSquid]):
     )
 
     _restrictions: tuple[Suggestion, ...] = sl.state(())
-    _gaps: sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]] | None = sl.state(None, opaque=True)
-    _titles: sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]] | None = sl.state(None, opaque=True)
-    _tabs: sp.ComponentDriver[sp.TabsState, ComponentsV2Target, sd.Request[Any, RedstoneSquid]] | None = sl.state(
-        None, opaque=True
-    )
+    _gaps: AppNode | None = sl.state(None, opaque=True)
+    _titles: AppNode | None = sl.state(None, opaque=True)
+    _tabs: sp.ComponentDriver[sp.TabsState, ComponentsV2Target, AppRequest] | None = sl.state(None, opaque=True)
 
     def __init__(
         self,
@@ -117,9 +115,7 @@ class RecordsScreen(sd.Screen[None, Any, RedstoneSquid]):
             )
         self._build_tabs()
 
-    def _gap_browser(
-        self, gaps: Sequence[RecordGap]
-    ) -> sp.Browser[RecordGap, ComponentsV2Target, sd.Request[Any, RedstoneSquid]]:
+    def _gap_browser(self, gaps: Sequence[RecordGap]) -> sp.Browser[RecordGap, ComponentsV2Target, AppRequest]:
         return sp.Browser(
             sl.sources.list_source(gaps),
             key="evidence-gaps",
@@ -134,7 +130,7 @@ class RecordsScreen(sd.Screen[None, Any, RedstoneSquid]):
 
     def _title_browser(
         self, titles: Sequence[RecordNameDiagnostic]
-    ) -> sp.Browser[RecordNameDiagnostic, ComponentsV2Target, sd.Request[Any, RedstoneSquid]]:
+    ) -> sp.Browser[RecordNameDiagnostic, ComponentsV2Target, AppRequest]:
         return sp.Browser(
             sl.sources.list_source(titles),
             key="title-issues",
@@ -160,7 +156,7 @@ class RecordsScreen(sd.Screen[None, Any, RedstoneSquid]):
             empty=tr(t"records-no-titles-need-review = Every active record title uses known terms."),
         )
 
-    def _gap_detail(self, gap: RecordGap) -> sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]:
+    def _gap_detail(self, gap: RecordGap) -> AppNode:
         needs = _needed_facts(gap)
         return sl.section(
             sl.paragraph(tr(t"records-gap-needs = Needs {needs} on these builds:")),
@@ -197,7 +193,7 @@ class RecordsScreen(sd.Screen[None, Any, RedstoneSquid]):
         await event.notice(_QUEUED_NOTICE if queued else tr(t"records-errors-record-not-found = Record not found."))
 
     def _build_tabs(self) -> None:
-        tabs: list[sp.Tab[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]] = []
+        tabs: list[sp.Tab[ComponentsV2Target, AppRequest]] = []
         if self._gaps is not None and self._titles is not None:
             tabs.extend(
                 (
@@ -244,11 +240,11 @@ class RecordsScreen(sd.Screen[None, Any, RedstoneSquid]):
         )
 
     @override
-    def render(self) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]], ...]:
+    def render(self) -> tuple[AppNode, ...]:
         assert self._tabs is not None
         return (self._tabs,)
 
-    def _maintenance_nodes(self) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]], ...]:
+    def _maintenance_nodes(self) -> tuple[AppNode, ...]:
         if not (RECORD_ENTRY_INSPECT in self.grants or RECORD_ENTRY_REBUILD in self.grants):
             return (sl.note(tr(t"records-no-maintenance-actions = No maintenance actions are available.")),)
         return (
@@ -449,7 +445,7 @@ def _remove_label(label: sl.TextLike) -> sl.TextLike:
     return tr(t"records-remove-restriction = Remove {label}")
 
 
-class _LookupForm(sl.forms.Form[sd.Request[Any, Any]]):
+class _LookupForm(sl.forms.Form[AppRequest]):
     title = tr(t"bot-submission-records-lookup-record-category = Lookup record category")
 
     edition = sl.forms.ChoiceField[Edition](
@@ -484,7 +480,7 @@ class _LookupForm(sl.forms.Form[sd.Request[Any, Any]]):
     )
 
 
-class _RebuildForm(sl.forms.Form[sd.Request[Any, Any]]):
+class _RebuildForm(sl.forms.Form[AppRequest]):
     title = tr(t"bot-submission-records-rebuild-records = Rebuild all records")
 
     kind = RecordsScreen._kind_field(required=False)

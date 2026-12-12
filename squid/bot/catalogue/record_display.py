@@ -4,9 +4,9 @@ from collections.abc import Awaitable, Callable, Sequence
 from functools import partial
 
 import squid_ui as sl
-import squid_ui.ext.discord as sd
 from squid.bot.catalogue.build_label import build_label
 from squid.bot.catalogue.standings import HOLDER_LIMIT
+from squid.bot.routes import AppNode, AppRequest
 from squid.bot.ui import tr
 from squid.core.catalogue.domain import FormalHeading
 from squid.core.records.application.metrics import RecordMetric
@@ -15,7 +15,8 @@ from squid.core.records.domain.models import BuildKind, RecordCriterion, RecordV
 from squid.core.search.application.results import RecordSearchHit
 from squid.core.vocabulary import BUILD_KINDS, VERSION_SCOPES
 from squid_i18n import Text
-from squid_ui.ext.discord.target_types import ComponentsV2Target
+
+type BuildOpener = Callable[[int, sl.PressEvent[AppRequest]], Awaitable[None]]
 
 
 def record_result_line(record: PublicRecordSummary | RecordSearchHit) -> Text:
@@ -57,14 +58,14 @@ def record_standings(
     heading: FormalHeading,
     criterion: RecordCriterion,
     holders: Sequence[int],
-    open_build: Callable[[int, sl.PressEvent], Awaitable[None]],
+    open_build: BuildOpener,
     *,
     render_line: Callable[[str], sl.TextLike] = sl.plain,
     build_kind: BuildKind | None = None,
     release: str | None = None,
     current_holder: int | None = None,
-    details: Sequence[sl.LayoutNode[ComponentsV2Target, sd.Request]] = (),
-) -> sl.LayoutNode[ComponentsV2Target, sd.Request]:
+    details: Sequence[AppNode] = (),
+) -> AppNode:
     """Show the record and its holders, with room for publication or search details."""
     scope = release or VERSION_SCOPES[RecordVersionShortcut.ALL_TIME]
     others = tuple(build_id for build_id in holders if build_id != current_holder)

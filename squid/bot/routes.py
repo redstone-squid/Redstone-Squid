@@ -19,6 +19,7 @@ if TYPE_CHECKING:
 ACKNOWLEDGEMENT_DELAY_SECONDS = 1.0
 
 type AppRequest = sd.Request[Any, RedstoneSquid]
+type AppNode = sd.ScreenNode[RedstoneSquid]
 
 
 class ScreenUnavailable(Exception):

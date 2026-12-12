@@ -2,7 +2,7 @@
 
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING, Any, Protocol, override
+from typing import Any, Protocol, override
 
 import squid_ui as sl
 import squid_ui.ext.discord as sd
@@ -10,11 +10,12 @@ import squid_ui_widgets as sp
 from squid.bot.app import RedstoneSquid
 from squid.bot.catalogue import MAX_CATALOGUE_PAGE_SIZE
 from squid.bot.catalogue.build_label import build_label, build_subtitle
-from squid.bot.catalogue.record_display import record_result_line, record_standings
+from squid.bot.catalogue.record_display import BuildOpener, record_result_line, record_standings
 from squid.bot.catalogue.rows import DETAIL_INDENT, build_row, catalogue_row
 from squid.bot.catalogue.search.clauses import CatalogueQuery
 from squid.bot.catalogue.search.help import baseline_search_hint
 from squid.bot.catalogue.standings import history_action
+from squid.bot.routes import AppNode, AppRequest
 from squid.bot.submission.build_card import CardRenderer
 from squid.bot.ui import tr, truncate_display_text
 from squid.core.builds.domain import BuildStatus
@@ -45,15 +46,12 @@ from squid_reactivity import untracked
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.sources import BatchLoader, Position, batch_fingerprint
 
-if TYPE_CHECKING:
-    pass
-
 
 class BuildLoader(Protocol):
     async def __call__(self, build_id: int) -> Build | None: ...
 
 
-type BuildDetailFactory = Callable[[int], sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]]
+type BuildDetailFactory = Callable[[int], AppNode]
 """Build the full, interactive view of one build, given its ID, for a host that has one."""
 
 
@@ -133,8 +131,8 @@ class _SearchSource:
         return page
 
 
-class _SearchDetail(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]):
-    _build_node: sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]] | None = sl.state(None, opaque=True)
+class _SearchDetail(sl.Component[ComponentsV2Target, AppRequest]):
+    _build_node: AppNode | None = sl.state(None, opaque=True)
 
     def __init__(
         self,
@@ -151,7 +149,7 @@ class _SearchDetail(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqu
         self._full_build = build_detail(build_id) if build_detail is not None and build_id is not None else None
 
     @override
-    def render(self) -> sl.DocumentLike[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]:
+    def render(self) -> sl.DocumentLike[ComponentsV2Target, AppRequest]:
         if self._full_build is not None:
             # The host's build view replaces the preview, so the result opens in one step.
             if isinstance(self.hit, RecordSearchHit):
@@ -182,7 +180,7 @@ class _SearchDetail(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqu
             ),
         )
 
-    async def _open_build(self, event: sl.ActionEvent[Any]) -> None:
+    async def _open_build(self, event: sl.ActionEvent[AppRequest]) -> None:
         build_id = _build_id(self.hit)
         if build_id is None or self._load_build is None or self._render_build is None:
             await event.notice(tr(t"build-search-build-unavailable = That build is no longer available."))
@@ -194,10 +192,10 @@ class _SearchDetail(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqu
         self._build_node = self._render_build(build)
 
 
-class _SearchBuildCard(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]):
+class _SearchBuildCard(sl.Component[ComponentsV2Target, AppRequest]):
     """A search hit's build card, loaded when placed."""
 
-    _node: sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]] | None = sl.state(None, opaque=True)
+    _node: AppNode | None = sl.state(None, opaque=True)
 
     def __init__(
         self,
@@ -224,14 +222,14 @@ class _SearchBuildCard(sl.Component[ComponentsV2Target, sd.Request[Any, Redstone
             self._node = self._render_build(build)
 
     @override
-    def render(self) -> sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]:
+    def render(self) -> AppNode:
         assert self._node is not None
         return self._node
 
 
 def _build_card_failed(
-    boundary: sl.ErrorBoundary[ComponentsV2Target, sd.Request[Any, RedstoneSquid]],
-) -> sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]:
+    boundary: sl.ErrorBoundary[ComponentsV2Target, AppRequest],
+) -> AppNode:
     return sl.stack(
         sl.note(tr(t"search-build-load-failed = Could not load this build.")),
         sl.actions(
@@ -242,14 +240,12 @@ def _build_card_failed(
     )
 
 
-class _GroupedBuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]):
-    _records: sp.Browser[RecordSearchHit, ComponentsV2Target, sd.Request[Any, RedstoneSquid]] = sl.state(opaque=True)
+class _GroupedBuildDetail(sl.Component[ComponentsV2Target, AppRequest]):
+    _records: sp.Browser[RecordSearchHit, ComponentsV2Target, AppRequest] = sl.state(opaque=True)
     _expanded_hits: tuple[RecordSearchHit, ...] | None = sl.state(None, opaque=True)
     _show_records: bool = sl.state(False)
     _holder_id: int | None = sl.state(None)
-    _holder_build: sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]] | None = sl.state(
-        None, opaque=True
-    )
+    _holder_build: AppNode | None = sl.state(None, opaque=True)
 
     def __init__(
         self,
@@ -276,7 +272,7 @@ class _GroupedBuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, Redst
 
     def _record_browser(
         self, records: tuple[RecordSearchHit, ...]
-    ) -> sp.Browser[RecordSearchHit, ComponentsV2Target, sd.Request[Any, RedstoneSquid]]:
+    ) -> sp.Browser[RecordSearchHit, ComponentsV2Target, AppRequest]:
         return sp.Browser(
             sl.sources.list_source(records),
             key="search-records",
@@ -322,7 +318,7 @@ class _GroupedBuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, Redst
                     break
         self._show_records = focus.show_records
 
-    def _build_view(self, build_id: int) -> sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]:
+    def _build_view(self, build_id: int) -> AppNode:
         """The host's full build view, or a card that loads after the rest of the message."""
         if self._build_detail is not None:
             return self._build_detail(build_id)
@@ -332,7 +328,7 @@ class _GroupedBuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, Redst
         )
 
     @override
-    def render(self) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]], ...]:
+    def render(self) -> tuple[AppNode, ...]:
         if self._show_records and self._holder_id is None:
             return (
                 self._records,
@@ -375,9 +371,7 @@ class _GroupedBuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, Redst
             )
         return (node,)
 
-    def _record_detail(
-        self, record: RecordSearchHit
-    ) -> sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]:
+    def _record_detail(self, record: RecordSearchHit) -> AppNode:
         metrics = ", ".join(f"{key}: {value}" for key, value in record.metrics.items())
         return record_standings(
             record.catalogue_name.formal,
@@ -393,20 +387,20 @@ class _GroupedBuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, Redst
             ),
         )
 
-    async def _open_holder(self, build_id: int, _event: sl.ActionEvent[Any]) -> None:
+    async def _open_holder(self, build_id: int, _event: sl.ActionEvent[AppRequest]) -> None:
         self._select_holder(build_id)
 
     def _select_holder(self, build_id: int) -> None:
         self._holder_id = build_id
         self._holder_build = self._build_view(build_id)
 
-    async def _back_to_records(self, _event: sl.ActionEvent[Any]) -> None:
+    async def _back_to_records(self, _event: sl.ActionEvent[AppRequest]) -> None:
         await self._expand_records()
         self._holder_id = None
         self._holder_build = None
         self._show_records = True
 
-    async def _back_to_build(self, _event: sl.ActionEvent[Any]) -> None:
+    async def _back_to_build(self, _event: sl.ActionEvent[AppRequest]) -> None:
         self._show_records = False
 
 
@@ -424,7 +418,7 @@ class SearchScreen(sd.Screen[None, Any, RedstoneSquid]):
         load_build: BuildLoader | None = None,
         render_build: CardRenderer | None = None,
         build_detail: BuildDetailFactory | None = None,
-        open_holder: Callable[[int, sl.PressEvent], Awaitable[None]] | None = None,
+        open_holder: BuildOpener | None = None,
     ) -> None:
         self._build_detail = build_detail
         self._open_holder = open_holder
@@ -532,15 +526,13 @@ class SearchScreen(sd.Screen[None, Any, RedstoneSquid]):
             raise sl.errors.LayoutInvariantError(message)
         return current.loaded
 
-    def _detail(self, hit: SearchHit) -> sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]:
+    def _detail(self, hit: SearchHit) -> AppNode:
         if (
             isinstance(hit, RecordSearchHit)
             and self._open_holder is not None
             and (not hit.build_id or len(hit.holder_build_ids) > 1)
         ):
-            details: list[sl.LayoutNode[ComponentsV2Target, sd.Request]] = [
-                sl.paragraph(line) for line in _holder_lines(hit)
-            ]
+            details: list[AppNode] = [sl.paragraph(line) for line in _holder_lines(hit)]
             details.append(sl.action_row(history_action(hit.record_id, hit.release)))
             if hit.matched_holder_id is not None and hit.metrics:
                 details.insert(0, sl.paragraph(_detail_text(hit)).truncate())
@@ -575,9 +567,7 @@ class SearchScreen(sd.Screen[None, Any, RedstoneSquid]):
             build_detail=self._build_detail,
         )
 
-    def _overview(
-        self, loaded: sl.sources.LoadedBatch[SearchHit]
-    ) -> sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]] | tuple[()]:
+    def _overview(self, loaded: sl.sources.LoadedBatch[SearchHit]) -> AppNode | tuple[()]:
         page = self._source.page_for(loaded)
         notes: list[sl.TextLike] = []
         if self.request.scope is not SearchScope.RECORDS and (self.request.group_by_build or page.total_is_bounded):
@@ -597,7 +587,7 @@ class SearchScreen(sd.Screen[None, Any, RedstoneSquid]):
         return sl.note(Text.join("\n", notes)) if notes else ()
 
     @override
-    def render(self) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]], ...]:
+    def render(self) -> tuple[AppNode, ...]:
         return (self._browser,)
 
 
@@ -609,7 +599,7 @@ def _build_id(hit: SearchHit) -> int | None:
     return None
 
 
-def _record_heading(hit: RecordSearchHit) -> sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]:
+def _record_heading(hit: RecordSearchHit) -> AppNode:
     """Name the record a result matched above the holder build that it opens."""
     return sl.section(
         sl.note(hit.catalogue_name.formal.second_line) if hit.catalogue_name.formal.second_line else None,
