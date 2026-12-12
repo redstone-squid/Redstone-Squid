@@ -125,7 +125,7 @@ class BuildAnswers:
         edited = spec_from_answers(spec.category, after)
         fields: dict[str, Any] = {name: getattr(edited, name) for name, ids in SPEC_FIELDS.items() if changed(ids)}
         if "credits" in fields:
-            # Answers may hold credits without their identities; see `Credit.public_json`.
+            # Answers may hold credits without their identities; see `Credit.public`.
             fields["credits"] = restore_credits(fields["credits"], spec.credits)
         if "links" in fields:
             # The form edits only some media types; keep the others.
