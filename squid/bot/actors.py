@@ -92,9 +92,10 @@ class DiscordActorResolver:
     def __init__(self, bot: RedstoneSquid) -> None:
         self._bot = bot
 
-    async def request_actor(
+    async def bind_request_actor(
         self, request: sd.Request[Any, RedstoneSquid], session_id: UUID | None, operation: str
     ) -> UserActor:
+        """Resolve the workspace actor and bind it to the active Discord invocation."""
         context = await self.acting_context(request, session_id, operation)
         active = current_acting_context.get()
         if active is not None:

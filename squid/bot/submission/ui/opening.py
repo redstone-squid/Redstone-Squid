@@ -32,7 +32,7 @@ async def prepare_build_editor(
     prepared: BuildEditScreen | None = None
 
     async def actor() -> Actor:
-        return await request.client.actors.request_actor(request, session, f"build:{build.id}")
+        return await request.client.actors.bind_request_actor(request, session, f"build:{build.id}")
 
     async def access(current: Build) -> EditAccess:
         current_actor = await actor()

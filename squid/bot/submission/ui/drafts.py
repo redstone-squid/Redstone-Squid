@@ -695,7 +695,7 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
         cls, request: AppRequest, draft_id: UUID, session: UUID | None = None
     ) -> Self | DraftRecoveryScreen | None:
         """Open one of the opener's drafts."""
-        resolve_actor = partial(request.client.actors.request_actor, request, session, f"draft:{draft_id}")
+        resolve_actor = partial(request.client.actors.bind_request_actor, request, session, f"draft:{draft_id}")
         await ensure_account(request, resolve_actor=resolve_actor)
         try:
             screen = await cls.load(

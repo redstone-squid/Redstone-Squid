@@ -28,7 +28,7 @@ async def _open_editor(
     request: AppRequest, build_id: int, *, recovered: bool = False, session: UUID | None = None
 ) -> None:
     if session is not None:
-        await request.client.actors.request_actor(request, session, f"build:{build_id}")
+        await request.client.actors.bind_request_actor(request, session, f"build:{build_id}")
     build = await request.client.current_application().builds.get(build_id)
     if build is None:
         raise ScreenUnavailable(tr(t"build-editor-build-deleted = That build no longer exists."))

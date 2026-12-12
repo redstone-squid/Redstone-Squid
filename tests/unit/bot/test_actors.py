@@ -176,7 +176,7 @@ async def test_debugger_uses_target_membership_for_every_callback(bot: Mock, mem
     session_id = uuid4()
     ingress = ActingContext.direct(UserActor(discord_user_id=member.id))
     with current_acting_context.set(ingress):
-        effective = await bot.actors.request_actor(request, session_id, "draft:example")
+        effective = await bot.actors.bind_request_actor(request, session_id, "draft:example")
         context = current_acting_context.get()
         assert context is not None
         assert context.effective is effective
@@ -189,4 +189,4 @@ async def test_debugger_uses_target_membership_for_every_callback(bot: Mock, mem
     assert not context.effective.discord_guild_admin
     assert context.effective.audit_use_id == use_id
     with pytest.raises(AuthorizationError):
-        await bot.actors.request_actor(request, session_id, "draft:example")
+        await bot.actors.bind_request_actor(request, session_id, "draft:example")
