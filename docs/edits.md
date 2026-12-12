@@ -164,9 +164,9 @@ Credits are public attribution and grant nothing by themselves. Edit rights belo
 *maintainers*:
 
 - A draft's maintainers are its owner and the editors the owner invites
-  (`submission_draft_editors`). Editors change answers and files. Only the owner submits,
-  discards, upgrades the form, and manages editors (`DraftRole`). Drafts that edit a
-  published build cannot be shared.
+  (`submission_draft_editors`). Invited editors change answers and files and can remove
+  themselves. Owners and authorized staff can submit. Drafts that edit a published build
+  cannot be shared.
 - A build's maintainers are its submitter and the accounts linked to its `creator` credits
   (`Build.maintainer_account_ids`). Designer, layout, and contributor credits are
   attribution only. Maintainers receive the build's review outcome notifications.

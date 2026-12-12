@@ -66012,7 +66012,7 @@
           "staff"
         ],
         "title": "DraftRole",
-        "description": "How an account reaches a draft.\n\nOwners and editors change answers. Only the owner submits, discards, upgrades the form,\nand manages editors. Staff reach every draft through `build.submission.edit`.\n"
+        "description": "How an account reaches a draft.\n\nInvited editors can change answers. Staff reach drafts through `build.submission.edit`.\n"
       },
       "DraftSchematicResponse": {
         "properties": {

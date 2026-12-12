@@ -1802,8 +1802,7 @@ export type DraftRebaseRequest = {
  *
  * How an account reaches a draft.
  *
- * Owners and editors change answers. Only the owner submits, discards, upgrades the form,
- * and manages editors. Staff reach every draft through `build.submission.edit`.
+ * Invited editors can change answers. Staff reach drafts through `build.submission.edit`.
  *
  */
 export type DraftRole = 'owner' | 'editor' | 'staff';
