@@ -11,11 +11,15 @@ from pytest_mock import MockerFixture
 from squid.api import app as api_app
 from squid.api.errors import PROBLEM_DETAIL_MEDIA_TYPE
 from squid.api.revisions import RevisionRequiredError
+from squid.api.security import UNBOUNDED, Caller
+from squid.core.accounts.application import AccountService
 from squid.core.accounts.errors import MinecraftServiceUnavailableError
 from squid.core.builds.errors import BuildRevisionMismatchError
 from squid.core.edits.domain import ConcurrentEditError, EditTarget, Revision, RevisionConflictError
 from squid.core.errors import DatabaseUnavailableError, ErrorCode, InternalError, StaleRevisionError
+from squid.core.permissions.application import PermissionService
 from squid.core.submissions.domain import DraftRevisionConflictError
+from squid.runtime import ApplicationRuntime
 from tests.unit.api.fakes import (
     NONEXISTENT_UUID,
     TEST_CONFIG,
@@ -58,10 +62,17 @@ def test_worker_factory_owns_logging_and_telemetry(mocker: MockerFixture) -> Non
     create_app.assert_called_once_with(config=TEST_CONFIG)
 
 
-def test_liveness_and_readiness_have_distinct_endpoints(client: httpx.Client) -> None:
+def test_liveness_and_readiness_have_distinct_endpoints(client: httpx.Client, mocker: MockerFixture) -> None:
     assert client.get("/livez").json() == {"status": "ok"}
     assert client.get("/readyz").json() == {"status": "ready"}
     assert client.get("/health").json() == {"status": "ready"}
+
+    mocker.patch.object(ApplicationRuntime, "ready", side_effect=DatabaseUnavailableError())
+    assert client.get("/livez").status_code == 200
+    for path in ("/readyz", "/health"):
+        failure = client.get(path)
+        assert failure.status_code == 503
+        assert failure.json() == {"status": "not_ready"}
 
 
 def test_missing_authorization_header_returns_401(client: httpx.Client):
@@ -243,6 +254,21 @@ def test_a_validation_failure_is_not_captured() -> None:
 
     assert response.status_code == 422
     assert reports.calls == []
+
+
+def test_editors_requiring_a_revision_return_428_when_the_header_is_missing(
+    client: httpx.Client, mocker: MockerFixture
+) -> None:
+    caller = Caller(kind="account", subject="account:1", account_id=1, nodes=UNBOUNDED)
+    mocker.patch("squid.api.security._authenticate_caller", return_value=caller)
+    mocker.patch.object(PermissionService, "require")
+    mocker.patch.object(AccountService, "resolve_public_id", return_value=2)
+
+    category = client.put("/v1/builds/42/category", json={"category": "Extender"})
+    clear = client.delete(f"/v1/accounts/{TEST_UUID}/profile")
+
+    assert category.status_code == 428, category.text
+    assert clear.status_code == 428, clear.text
 
 
 def test_revision_errors_use_http_preconditions(app_factory: tuple[Litestar, MockDatabaseManager]) -> None:
