@@ -21,6 +21,7 @@ from squid_reactivity.diagnostics import (
 )
 from squid_ui.ext.discord.devtools.presentation import (
     component_state,
+    diagnostic_section,
     dump,
     dump_lines,
     durable_summary,
@@ -548,7 +549,7 @@ class OperationalInspector(sl.Component):
                 f"  {topic.topic} subscribers={topic.subscribers} queued={topic.queued} in_flight={topic.in_flight}"
                 for topic in snapshot.topics.topics
             )
-        nodes: list[sl.LayoutNode] = [sl.section(sl.code("\n".join(lines)), title=sl.heading("Queues and subscribers"))]
+        nodes: list[sl.LayoutNode] = [diagnostic_section("Queues and subscribers", "\n".join(lines), key="queues")]
         if self._devtools_runtime.policy.permits(DevToolsAction.WAIT_IDLE):
             nodes.append(
                 sl.actions(
@@ -576,9 +577,10 @@ class OperationalInspector(sl.Component):
         traces = sorted({trace.trace_id: trace for trace in retained}.values(), key=lambda trace: trace.started)[-12:]
         nodes: list[sl.LayoutNode] = [
             sl.section(sl.code("\n".join(lines)), title=sl.heading("Profiler")),
-            sl.section(
-                sl.code("\n".join(trace_summary(trace) for trace in traces) or "No retained traces."),
-                title=sl.heading("Recent traces"),
+            diagnostic_section(
+                "Recent traces",
+                "\n".join(trace_summary(trace) for trace in traces) or "No retained traces.",
+                key="traces",
             ),
         ]
         if self._devtools_runtime.policy.permits(DevToolsAction.CLEAR_PROFILE):
@@ -628,7 +630,7 @@ class OperationalInspector(sl.Component):
                         for record in records
                     )
                 )
-                record_nodes.append(sl.section(sl.code(record_lines), title=sl.heading("Persisted records")))
+                record_nodes.append(diagnostic_section("Persisted records", record_lines, key="records"))
                 if records and self._devtools_runtime.policy.permits(DevToolsAction.PURGE_PERSISTENCE):
                     record_nodes.append(
                         sl.choices(
@@ -702,7 +704,7 @@ class OperationalInspector(sl.Component):
                     if route.middleware:
                         lines.append(f"         middleware: {' -> '.join(route.middleware)}")
             body = "No routers are installed on this client." if not lines else "\n".join(lines)
-        return (sl.section(sl.code(body), title=sl.heading("Routed controls")), self._controls(back=True))
+        return (diagnostic_section("Routed controls", body, key="routes"), self._controls(back=True))
 
     def _activity(self, snapshot: OperationalSnapshot) -> Sequence[sl.LayoutNode]:
         events = () if self._action_ledger is None else self._action_ledger.events[-20:]
@@ -723,8 +725,9 @@ class OperationalInspector(sl.Component):
             "No retained dispatches." if not dispatches else "\n".join(trace_summary(trace) for trace in dispatches)
         )
         return (
-            sl.section(sl.code(event_text), title=sl.heading("Action results")),
-            sl.section(sl.code(timeline), title=sl.heading("Dispatch timeline")),
+            diagnostic_section(
+                "Activity", f"Action results\n{event_text}\n\nDispatch timeline\n{timeline}", key="activity"
+            ),
             self._controls(back=True),
         )
 

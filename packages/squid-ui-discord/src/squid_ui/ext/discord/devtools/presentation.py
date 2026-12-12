@@ -50,6 +50,27 @@ def recovery_summary(report: RecoveryReport | None) -> str:
     return f"restored={len(report.restored)} failed={len(report.failed)}"
 
 
+def diagnostic_section(title: str, body: str, *, key: str) -> sl.semantic.Section:
+    """Page one log per tab and offer very large dumps as a file.
+
+    The planner validates every page combination before publishing. Keep the
+    inline report to a few messages even when inspecting unbounded state.
+    """
+    if len(body) <= 12_000:
+        return sl.section(sl.code(body).paged(key=key), title=sl.heading(title))
+    asset = sl.assets.Asset(
+        key=key,
+        name=f"{key}.txt",
+        media_type="text/plain",
+        source=sl.assets.InlineAsset(body.encode()),
+    )
+    return sl.section(
+        sl.code(body[:1500] + "\n…"),
+        sl.download(asset, label="Download full report", key=key),
+        title=sl.heading(title),
+    )
+
+
 def scene_attachment(snapshot: MessageRootSnapshot) -> sl.assets.Asset | None:
     """The message root's committed scene as the protocol JSON, for reading outside Discord."""
     if snapshot.scene is None:
