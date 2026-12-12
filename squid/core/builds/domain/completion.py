@@ -30,7 +30,7 @@ class CompletionDate:
         year, month, day = (int(part) if part else None for part in match.groups())
         assert year is not None
         try:
-            date(year, month or 1, day or 1)
+            date(year, 1 if month is None else month, 1 if day is None else day)
         except ValueError:
             return None
         return cls(year, month, day)
@@ -42,4 +42,4 @@ class CompletionDate:
 
     def start(self) -> Instant:
         """The first moment the date covers, in UTC, which is how records compare completion dates."""
-        return Instant.from_utc(self.year, self.month or 1, self.day or 1)
+        return Instant.from_utc(self.year, 1 if self.month is None else self.month, 1 if self.day is None else self.day)

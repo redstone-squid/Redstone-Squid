@@ -15,6 +15,8 @@ from squid.core.builds.models import Door
         (" 2019-03 ", CompletionDate(2019, 3)),
         ("2019-03-14", CompletionDate(2019, 3, 14)),
         ("2019-02-30", None),
+        ("2019-00", None),
+        ("2019-03-00", None),
         ("March 2019", None),
         ("2019-3", None),
         (None, None),
