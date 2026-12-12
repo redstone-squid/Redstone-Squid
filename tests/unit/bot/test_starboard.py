@@ -35,44 +35,44 @@ class RecountService(StarboardService):
 
 
 class ScheduledEntries(EntryDebouncer):
-    def __init__(self, scheduled: list[tuple[EntryKey, bool]]) -> None:
+    def __init__(self, scheduled: list[EntryKey]) -> None:
         self.scheduled = scheduled
 
     @override
-    def schedule(self, key: EntryKey, *, force: bool = False) -> None:
-        self.scheduled.append((key, force))
+    def schedule(self, key: EntryKey) -> None:
+        self.scheduled.append(key)
 
 
-async def test_debouncer_coalesces_each_key_and_preserves_force() -> None:
-    calls: list[tuple[EntryKey, bool]] = []
+async def test_debouncer_coalesces_each_key() -> None:
+    calls: list[EntryKey] = []
 
-    async def callback(key: EntryKey, force: bool) -> None:
+    async def callback(key: EntryKey) -> None:
         await anyio.lowlevel.checkpoint()
-        calls.append((key, force))
+        calls.append(key)
 
     async with BackgroundTaskSupervisor().running() as supervisor:
         debouncer = EntryDebouncer(callback, supervisor, delay=0)
         debouncer.schedule((1, 2))
         debouncer.schedule((1, 3))
-        debouncer.schedule((1, 2), force=True)
+        debouncer.schedule((1, 2))
         debouncer.schedule((1, 2))
         await debouncer.drain()
 
-    assert sorted(calls) == [((1, 2), True), ((1, 3), False)]
+    assert sorted(calls) == [(1, 2), (1, 3)]
 
 
-async def test_activity_during_refresh_runs_once_more_with_latest_state_and_force() -> None:
+async def test_activity_during_refresh_runs_once_more_with_latest_state() -> None:
     started = anyio.Event()
     release = anyio.Event()
     current = 1
-    published: list[tuple[int, bool]] = []
+    published: list[int] = []
 
-    async def callback(key: EntryKey, force: bool) -> None:
+    async def callback(key: EntryKey) -> None:
         value = current
         if not published:
             started.set()
             await release.wait()
-        published.append((value, force))
+        published.append(value)
 
     async with BackgroundTaskSupervisor().running() as supervisor:
         debouncer = EntryDebouncer(callback, supervisor, delay=0)
@@ -80,18 +80,18 @@ async def test_activity_during_refresh_runs_once_more_with_latest_state_and_forc
         with anyio.fail_after(1):
             await started.wait()
             current = 2
-            debouncer.schedule((1, 2), force=True)
+            debouncer.schedule((1, 2))
             current = 3
             debouncer.schedule((1, 2))
             release.set()
             await debouncer.drain()
 
-        assert published == [(1, False), (3, True)]
+        assert published == [1, 3]
         current = 4
         debouncer.schedule((1, 2))
         await debouncer.drain()
 
-    assert published == [(1, False), (3, True), (4, False)]
+    assert published == [1, 3, 4]
 
 
 async def test_close_settles_inflight_refresh_and_cancels_pending_work() -> None:
@@ -99,7 +99,7 @@ async def test_close_settles_inflight_refresh_and_cancels_pending_work() -> None
     started = anyio.Event()
     finished = anyio.Event()
 
-    async def callback(key: EntryKey, force: bool) -> None:
+    async def callback(key: EntryKey) -> None:
         calls.append(key)
         started.set()
         try:
@@ -109,10 +109,10 @@ async def test_close_settles_inflight_refresh_and_cancels_pending_work() -> None
 
     async with BackgroundTaskSupervisor().running() as supervisor:
         debouncer = EntryDebouncer(callback, supervisor, delay=0)
-        debouncer.schedule((1, 2), force=True)
+        debouncer.schedule((1, 2))
         with anyio.fail_after(1):
             await started.wait()
-            debouncer.schedule((1, 2), force=True)
+            debouncer.schedule((1, 2))
             debouncer.schedule((1, 3))
             await debouncer.close()
 
@@ -125,20 +125,20 @@ async def test_close_settles_inflight_refresh_and_cancels_pending_work() -> None
 
 
 async def test_failed_refresh_does_not_block_other_keys_or_later_attempts() -> None:
-    calls: list[tuple[EntryKey, bool]] = []
+    calls: list[EntryKey] = []
     started = anyio.Event()
     release = anyio.Event()
 
-    async def callback(key: EntryKey, force: bool) -> None:
-        calls.append((key, force))
-        if key == (1, 2) and force:
+    async def callback(key: EntryKey) -> None:
+        calls.append(key)
+        if key == (1, 2) and not started.is_set():
             started.set()
             await release.wait()
             raise RuntimeError("Discord unavailable")
 
     async with BackgroundTaskSupervisor().running() as supervisor:
         debouncer = EntryDebouncer(callback, supervisor, delay=0)
-        debouncer.schedule((1, 2), force=True)
+        debouncer.schedule((1, 2))
         debouncer.schedule((1, 3))
         with anyio.fail_after(1):
             await started.wait()
@@ -146,7 +146,7 @@ async def test_failed_refresh_does_not_block_other_keys_or_later_attempts() -> N
             release.set()
             await debouncer.drain()
 
-    assert sorted(calls) == [((1, 2), False), ((1, 2), True), ((1, 3), False)]
+    assert sorted(calls) == [(1, 2), (1, 2), (1, 3)]
 
 
 async def test_recount_reads_relevant_reactions_from_humans_with_their_roles() -> None:
@@ -183,7 +183,7 @@ async def test_recount_reads_relevant_reactions_from_humans_with_their_roles() -
         Reaction("👍", [SimpleNamespace(id=1, bot=False)]),
     ]
     recounts: list[tuple[int, tuple[tuple[Actor, str], ...]]] = []
-    scheduled: list[tuple[EntryKey, bool]] = []
+    scheduled: list[EntryKey] = []
 
     async def is_relevant_emoji(guild_id: int, emoji: str) -> bool:
         return emoji == "⭐"
@@ -208,7 +208,7 @@ async def test_recount_reads_relevant_reactions_from_humans_with_their_roles() -
             ),
         )
     ]
-    assert scheduled == [((7, 100), True)]
+    assert scheduled == [(7, 100)]
 
 
 async def test_recount_of_a_message_outside_a_guild_counts_nothing() -> None:

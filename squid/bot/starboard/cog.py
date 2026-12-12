@@ -106,23 +106,19 @@ class StarboardCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
 
     @sd.Cog.listener()
     async def on_raw_message_edit(self, payload: discord.RawMessageUpdateEvent) -> None:
-        self._schedule(
-            await self.bot.current_application().starboards.refresh(payload.message_id, force=True), force=True
-        )
+        self._schedule(await self.bot.current_application().starboards.refresh(payload.message_id, force=True))
 
     @sd.Cog.listener()
     async def on_raw_message_delete(self, payload: discord.RawMessageDeleteEvent) -> None:
         # A deleted *post* is tombstoned by the shared message listener and repaired by
         # the reconciler, so only the origin's disappearance is starboard business.
-        self._schedule(
-            await self.bot.current_application().starboards.mark_origin_deleted(payload.message_id), force=True
-        )
+        self._schedule(await self.bot.current_application().starboards.mark_origin_deleted(payload.message_id))
 
     @sd.Cog.listener()
     async def on_raw_bulk_message_delete(self, payload: discord.RawBulkMessageDeleteEvent) -> None:
         # A channel purge arrives only as this event, never as individual deletes.
         for message_id in payload.message_ids:
-            self._schedule(await self.bot.current_application().starboards.mark_origin_deleted(message_id), force=True)
+            self._schedule(await self.bot.current_application().starboards.mark_origin_deleted(message_id))
 
     async def recount(self, message: discord.Message) -> tuple[EntryKey, ...]:
         """Replace one source message's starboard votes with the reactions it has now.
@@ -155,7 +151,7 @@ class StarboardCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
                     )
                     reactions.append((actor, emoji))
         keys = await self.bot.current_application().starboards.recount(self._origin(message, guild), tuple(reactions))
-        self._schedule(keys, force=True)
+        self._schedule(keys)
         return keys
 
     @staticmethod
@@ -169,9 +165,9 @@ class StarboardCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
         except discord.NotFound:
             return None
 
-    def _schedule(self, keys: Iterable[EntryKey], *, force: bool = False) -> None:
+    def _schedule(self, keys: Iterable[EntryKey]) -> None:
         for key in keys:
-            self._debouncer.schedule(key, force=force)
+            self._debouncer.schedule(key)
 
     @staticmethod
     def _origin(message: discord.Message, guild: discord.Guild) -> OriginMessage:
@@ -194,13 +190,12 @@ class StarboardCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
             ),
         )
 
-    async def _refresh_key(self, key: EntryKey, force: bool) -> None:
+    async def _refresh_key(self, key: EntryKey) -> None:
         """Request a prompt refresh after the durable score update.
 
         Reaction bursts share a debounced refresh. Database-triggered work remains
         available if the process stops before this callback runs.
         """
-        del force
         starboard_id, origin_message_id = key
         await self.bot.refresh_posts("starboard_entry", str(StarboardEntryKey(starboard_id, origin_message_id)))
 

@@ -10,7 +10,7 @@ from squid.runtime import BackgroundTaskSupervisor, JobHandle
 
 logger = logging.getLogger(__name__)
 type EntryKey = tuple[int, int]
-type RefreshCallback = Callable[[EntryKey, bool], Awaitable[None]]
+type RefreshCallback = Callable[[EntryKey], Awaitable[None]]
 
 
 class EntryDebouncer:
@@ -32,14 +32,11 @@ class EntryDebouncer:
         self._supervisor = supervisor
         self._handles: dict[EntryKey, JobHandle] = {}
         self._dirty: set[EntryKey] = set()
-        self._force: set[EntryKey] = set()
         self._closing = False
 
-    def schedule(self, key: EntryKey, *, force: bool = False) -> None:
+    def schedule(self, key: EntryKey) -> None:
         if self._closing:
             return
-        if force:
-            self._force.add(key)
         if key in self._handles:
             self._dirty.add(key)
             return
@@ -58,7 +55,6 @@ class EntryDebouncer:
         if self._closing:
             return
         self._closing = True
-        self._force.clear()
         self._dirty.clear()
         await self._supervisor.cancel(*tuple(self._handles.values()))
 
@@ -75,16 +71,13 @@ class EntryDebouncer:
         finally:
             self._handles.pop(key, None)
             self._dirty.discard(key)
-            self._force.discard(key)
 
     async def _refresh(self, key: EntryKey) -> None:
-        force = key in self._force
-        self._force.discard(key)
         try:
             with trace_span(
                 "squid.background.starboard_refresh",
                 {"squid.surface": TraceSurface.BACKGROUND_WORK},
             ):
-                await self._callback(key, force)
+                await self._callback(key)
         except Exception:
             logger.exception("Failed to refresh starboard %s origin %s", *key)
