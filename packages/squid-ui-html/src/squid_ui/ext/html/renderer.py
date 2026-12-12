@@ -25,12 +25,14 @@ body { margin: 0; background: Canvas; color: CanvasText }
   overflow-wrap: anywhere;
 }
 .squid-document * { box-sizing: border-box; min-inline-size: 0 }
-.squid-stack, .squid-group, .squid-form fieldset, .squid-fields, .squid-field {
+.squid-document, .squid-group, .squid-form fieldset, .squid-field,
+.squid-section, .squid-article, .squid-block, .squid-aside {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
 }
-.squid-stack > :is(p, h1, h2, h3, h4, h5, h6), .squid-form p, figure { margin: 0 }
+p, h1, h2, h3, h4, h5, h6, figure, pre, ul, ol, dl, blockquote { margin: 0 }
+hr { inline-size: 100%; margin: 0; border: 0; border-block-start: 1px solid GrayText }
 .squid-action-row, .squid-cluster, .squid-actions {
   display: flex;
   flex-wrap: wrap;
@@ -38,7 +40,7 @@ body { margin: 0; background: Canvas; color: CanvasText }
   gap: .5rem;
 }
 .squid-actions > .squid-action-row, .squid-form { flex: 1 1 100% }
-.squid-section, .squid-article, .squid-block, .squid-aside {
+.squid-section, .squid-article, .squid-block, .squid-aside, [role=status] {
   padding: 1rem;
   border-inline-start: .25rem solid var(--squid-accent, GrayText);
   border-radius: .25rem;
@@ -66,8 +68,25 @@ input[type=checkbox] + label, .squid-action-row > a, .squid-actions > a {
   padding-inline: .5rem;
   min-block-size: 3rem;
 }
-button, textarea, select, input:not([type=checkbox]) { min-block-size: 3rem; border-radius: .375rem }
-button { padding: .5rem 1rem; min-inline-size: 3rem; max-inline-size: 100% }
+button, textarea, select, input:not([type=checkbox]) {
+  min-block-size: 3rem;
+  border-radius: .375rem;
+  border: 1px solid GrayText;
+  background: Canvas;
+  color: CanvasText;
+}
+button {
+  padding: .5rem 1rem;
+  min-inline-size: 3rem;
+  max-inline-size: 100%;
+  font-weight: 600;
+  background: color-mix(in srgb, Canvas 94%, CanvasText);
+}
+button:enabled:is([data-squid-tone=primary], [aria-current=page]) { background: #3651ba; color: white }
+button:enabled[data-squid-tone=danger] { background: #ac2434; color: white }
+button:enabled[data-squid-tone=success] { background: #176745; color: white }
+button:enabled:hover { cursor: pointer; box-shadow: inset 0 0 0 2px currentColor }
+:disabled:is(button, textarea, select, input) { color: GrayText; cursor: not-allowed }
 :focus-visible { outline: .1875rem solid Highlight; outline-offset: .125rem }
 .squid-spoiler { filter: blur(.5rem) }
 .squid-spoiler:is(:focus, :hover, :focus-within) { filter: none }

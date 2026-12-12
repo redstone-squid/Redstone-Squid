@@ -139,16 +139,16 @@ class HtmlCompositionRules[RenderTargetT]:
                 case ControlRealization() as control:
                     if part.offer.form is not None:
                         rendered_form = HtmlFormRenderer(context.localization).render(
-                            part.offer.form, disabled=control.disabled
+                            part.offer.form, disabled=control.disabled, style=control.style
                         )
                         texts.extend(_text_leaves(rendered_form))
                         return (rendered_form,)
                     texts.append(control.label)
-                    attributes = (
-                        (scene.HtmlAttribute(scene.HtmlAttributeName.DISABLED, "disabled"),) if control.disabled else ()
+                    attributes = _attributes(
+                        (scene.HtmlAttributeName.DISABLED, control.disabled or None),
+                        (scene.HtmlAttributeName.ARIA_CURRENT, "page" if control.current else None),
+                        (scene.HtmlAttributeName.TONE, control.style.value),
                     )
-                    if control.current:
-                        attributes += (scene.HtmlAttribute(scene.HtmlAttributeName.ARIA_CURRENT, "page"),)
                     action, route, url = _references(control.destination)
                     return (
                         scene.HtmlElement(
@@ -369,13 +369,9 @@ class HtmlCompositionRules[RenderTargetT]:
                         children = (*children[:1], thumbnail, *children[1:])
                     colour = scene.HtmlColourRef(panel.accent) if panel.accent is not None else None
                     tag = scene.HtmlTag.DIV if panel.kind == "block" else scene.HtmlTag(panel.kind)
-                    attributes = (
-                        (
-                            scene.HtmlAttribute(scene.HtmlAttributeName.CLASS, "squid-aside"),
-                            scene.HtmlAttribute(scene.HtmlAttributeName.TONE, panel.tone),
-                        )
-                        if panel.tone is not None
-                        else ()
+                    attributes = _attributes(
+                        (scene.HtmlAttributeName.CLASS, f"squid-{panel.kind}" if panel.framed else "squid-group"),
+                        (scene.HtmlAttributeName.TONE, panel.tone),
                     )
                     return (scene.HtmlElement(tag, children, colour=colour, attributes=attributes),)
                 case ImageRealization() as media:

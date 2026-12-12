@@ -11,6 +11,7 @@ from squid_ui.content.text import Localization, TextLike, resolve_text
 from squid_ui.ext.html import scene
 from squid_ui.ext.html._text import html_text
 from squid_ui.interactions import forms as form_types
+from squid_ui.palette import ActionStyle
 
 # Keep percentage scales selectable. Larger ranges use a bounded number input.
 _MAX_SCALE_OPTIONS = 101
@@ -51,7 +52,9 @@ def _native_temporal_value(kind: str, value: str) -> str | None:
 class HtmlFormRenderer:
     localization: Localization
 
-    def render[ContextT](self, binding: form_types.FormBinding[ContextT], *, disabled: bool) -> scene.HtmlElement:
+    def render[ContextT](
+        self, binding: form_types.FormBinding[ContextT], *, disabled: bool, style: ActionStyle
+    ) -> scene.HtmlElement:
         spec = binding.spec
         children: list[scene.HtmlNode] = [self.element(scene.HtmlTag.LEGEND, self.text(spec.title))]
         for item in spec.items:
@@ -64,7 +67,9 @@ class HtmlFormRenderer:
             self.element(
                 scene.HtmlTag.BUTTON,
                 self.text(binding.label),
-                attributes=_attributes((scene.HtmlAttributeName.TYPE, "submit")),
+                attributes=_attributes(
+                    (scene.HtmlAttributeName.TYPE, "submit"), (scene.HtmlAttributeName.TONE, style.value)
+                ),
                 action=action,
                 form=scene.HtmlFormRef(binding.key),
             )
