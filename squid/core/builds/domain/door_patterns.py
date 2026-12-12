@@ -121,6 +121,10 @@ class Pattern:
 
     rules_for: Callable[[Opening], Iterable[PatternRules]]
 
+    @classmethod
+    def with_contents(cls, *rules: ContentRule) -> Pattern:
+        return cls(lambda opening: (PatternRules(contents=rules),))
+
     def compose(self, *others: Pattern) -> Pattern:
         def contributions(opening: Opening) -> Iterable[PatternRules]:
             for part in (self, *others):
@@ -263,6 +267,29 @@ def arrangements(opening: Opening) -> Iterable[tuple[str, int, Pattern]]:
         yield "center_bar", 0, _VERTICAL_BAR
     if opening.height >= 3 and opening.height % 2:
         yield "horizontal_bar", 0, BAR
+
+
+def door_compositions(opening: Opening) -> Iterable[tuple[str, ContentRule]]:
+    """Named closed-door material rules supported at this opening."""
+    for name, material in (("glass", "glass"), ("sand", "sand"), ("full_lamp", "redstone_lamp")):
+        yield name, ContentRule(Region.DOOR_BLOCKS, Phase.CLOSED, material)
+
+    w, h = opening.width, opening.height
+    if w % 2:
+        stripe = frozenset((w // 2, y) for y in range(h))
+        if stripe <= opening.outline and stripe != opening.outline:
+            yield "glass_stripe", ContentRule(Region.DOOR_BLOCKS, Phase.CLOSED, "glass", stripe)
+
+    # The rules specify a 1x1 or 2x2 center. Mixed parity gives neither.
+    if w % 2 == h % 2:
+        center = frozenset((x, y) for x in range((w - 1) // 2, w // 2 + 1) for y in range((h - 1) // 2, h // 2 + 1))
+        if center <= opening.outline and center != opening.outline:
+            for name, material in (
+                ("center_glass", "glass"),
+                ("redstone_block_center", "redstone_block"),
+                ("lamp", "redstone_lamp"),
+            ):
+                yield name, ContentRule(Region.DOOR_BLOCKS, Phase.CLOSED, material, center)
 
 
 class SeamlessCheck(StrEnum):

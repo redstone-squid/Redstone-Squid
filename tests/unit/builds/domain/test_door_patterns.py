@@ -11,6 +11,7 @@ from squid.core.builds.domain.door_patterns import (
     Region,
     SeamlessCheck,
     SeamlessTier,
+    door_compositions,
 )
 
 
@@ -71,3 +72,24 @@ def test_hallway_arrangement_checks_the_outline_in_its_own_frame() -> None:
     opening = Opening(2, 3, frozenset({(1, 0), (1, 1), (1, 2), (0, 0)}))
     assert rotated.template_for(opening, {}).match(lambda *_: True).supported
     assert not shape.template_for(opening, {}).match(lambda *_: True).supported
+
+
+def test_named_glass_stripe_follows_the_funnel_depth() -> None:
+    opening = Opening.rectangle(5, 5)
+    rule = dict(door_compositions(opening))["glass_stripe"]
+    template = FUNNEL.compose(Pattern.with_contents(rule)).template_for(opening, {})
+    assert {r.cell for r in template.requirements if r.material == "glass"} == {
+        (2, 0, 0),
+        (2, 1, 1),
+        (2, 2, 2),
+        (2, 3, 1),
+        (2, 4, 0),
+    }
+    assert len([r for r in template.requirements if r.material == "quartz_like"]) == 20
+
+
+def test_center_sizes_follow_the_documented_cross_sections() -> None:
+    rules = dict(door_compositions(Opening.rectangle(4, 6)))
+    assert rules["center_glass"].columns == {(1, 2), (2, 2), (1, 3), (2, 3)}
+    assert "glass_stripe" not in rules
+    assert "center_glass" not in dict(door_compositions(Opening.rectangle(3, 4)))
