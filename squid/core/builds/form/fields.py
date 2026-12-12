@@ -279,7 +279,7 @@ class FormField:
     options: tuple[ChoiceOption, ...] = ()
     option_source: str | None = None
     visible_when: VisibilityRule | None = None
-    default: JSONValue = None
+    default_factory: Callable[[], JSONValue] | None = None
     repeatable: bool = False
     required_capability: str | None = None
     unit: FieldUnit | None = None
@@ -297,6 +297,11 @@ class FormField:
     proposals_field: str | None = None
     """The string list field for names missing from this field's options, which a client may
     offer inside this field's picker. Staff review proposed names."""
+
+    @property
+    def default(self) -> JSONValue:
+        """Return a fresh default so drafts never share mutable answers."""
+        return self.default_factory() if self.default_factory is not None else None
 
     def __post_init__(self) -> None:
         _require_stable_id(self.id, "field ID")
@@ -780,8 +785,8 @@ class FormManifest:
         """
         normalized = dict(answers)
         for item in self.fields_for(category):
-            if item.id not in normalized and item.default is not None and item.is_visible(normalized, origin):
-                normalized[item.id] = item.default
+            if item.id not in normalized and item.default_factory is not None and item.is_visible(normalized, origin):
+                normalized[item.id] = item.default_factory()
         return normalized
 
     def visible_answers(

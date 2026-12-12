@@ -13,6 +13,7 @@ appear in the submit projection, so adding them does not change a pinned revisio
 
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
+from functools import lru_cache
 from typing import Final
 
 from squid.core.builds.domain import MediaLink
@@ -38,7 +39,7 @@ from squid.core.builds.form.fields import (
 from squid.core.errors import InvalidStateError, JSONValue
 from squid.core.i18n import localization_for, tr
 from squid.core.validation import FieldErrorCode
-from squid_i18n import Text, localization_scope
+from squid_i18n import Localization, Text, localization_scope
 
 DOOR_GEOMETRY_SECTION_ID: Final = "door_geometry"
 
@@ -104,19 +105,27 @@ def build_submission_manifest(
     if revision not in _CHECKED_IN_REVISIONS:
         msg = tr(t"submissions-unsupported-checked-submission = unsupported checked-in submission form revision")
         raise InvalidStateError(msg)
-    with localization_scope(localization_for(locale)):
-        return _build_form_manifest(revision, purpose=FormPurpose.SUBMIT).for_purpose(FormPurpose.SUBMIT)
+    return _localized_manifest(localization_for(locale), revision, FormPurpose.SUBMIT)
 
 
 def build_edit_manifest(
     locale: str | None = None, *, revision: int = CURRENT_SUBMISSION_SCHEMA_REVISION
 ) -> FormManifest:
     """Build the current form for editing saved builds, localized for one client."""
-    with localization_scope(localization_for(locale)):
-        return replace(
-            _build_form_manifest(revision, purpose=FormPurpose.EDIT).for_purpose(FormPurpose.EDIT),
-            schema_id=f"{CURRENT_SUBMISSION_SCHEMA}.edit",
-        )
+    return _localized_manifest(localization_for(locale), revision, FormPurpose.EDIT)
+
+
+@lru_cache(maxsize=32)
+def _localized_manifest(localization: Localization, revision: int, purpose: FormPurpose) -> FormManifest:
+    with localization_scope(localization):
+        manifest = _build_form_manifest(revision, purpose=purpose).for_purpose(purpose)
+        if purpose is FormPurpose.EDIT:
+            return replace(manifest, schema_id=f"{CURRENT_SUBMISSION_SCHEMA}.edit")
+        return manifest
+
+
+def _default_compatibility() -> JSONValue:
+    return {"editions": [{"edition": "Java", "claims": []}]}
 
 
 _SUBMIT_ONLY = frozenset({FormPurpose.SUBMIT})
@@ -284,7 +293,7 @@ def _build_form_manifest(revision: int, *, purpose: FormPurpose) -> FormManifest
                 value_kind=ValueKind.COMPATIBILITY,
                 option_source="approved_source_versions",
                 required=True,
-                default={"editions": [{"edition": "Java", "claims": []}]},
+                default_factory=_default_compatibility,
             ),
             FormField(
                 id="tested_server",
@@ -495,7 +504,7 @@ def _build_form_manifest(revision: int, *, purpose: FormPurpose) -> FormManifest
             control=ControlKind.BOOLEAN,
             value_kind=ValueKind.BOOLEAN,
             required=True,
-            default=False,
+            default_factory=bool,
             purposes=_SUBMIT_ONLY,
         ),
     )
@@ -506,7 +515,7 @@ def _build_form_manifest(revision: int, *, purpose: FormPurpose) -> FormManifest
             label=localize(sponsor_label),
             control=ControlKind.BOOLEAN,
             value_kind=ValueKind.BOOLEAN,
-            default=False,
+            default_factory=bool,
             origins=frozenset({SubmissionOrigin.PAPER}),
             purposes=_SUBMIT_ONLY,
         ),
