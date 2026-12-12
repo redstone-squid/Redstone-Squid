@@ -22,7 +22,8 @@ from typing import Any, Literal, Protocol, cast, overload, override
 
 from squid_reactivity._access import ReactiveStateOwner, SubscriptionSource
 from squid_reactivity._cells import _MISSING, CellAddress, SubscriberRegistry, _Missing
-from squid_reactivity._errors import ReactiveCycleError, _AtomicResourcePending
+from squid_reactivity._errors import AtomicResourcePending as AtomicResourcePending
+from squid_reactivity._errors import ReactiveCycleError
 from squid_reactivity._errors import ResourceNotReadyError as ResourceNotReadyError
 from squid_reactivity._model import declared_cells
 from squid_reactivity._runtime import _runtime
@@ -462,10 +463,10 @@ class Resource[ValueT](AsyncBinding[ResourceStatus[ValueT]], _ReactiveSource, Su
 class AtomicResource[ValueT](Resource[ValueT]):
     """Expose Ready or Failed status, using the last ready value while loading.
 
-    When pending without a previous value, reading status raises ResourceNotReadyError.
+    When pending without a previous value, reading status raises AtomicResourcePending.
     The pending property still reports whether a load is needed, and resolve() can load it.
 
-    A caller running a synchronous computation catches the internal pending exception,
+    A caller running a synchronous computation catches AtomicResourcePending,
     resolves the resource, and retries. Other callers can await it directly.
     """
 
@@ -476,7 +477,7 @@ class AtomicResource[ValueT](Resource[ValueT]):
         if isinstance(status, Pending):
             if status.previous is not None:
                 return status.previous
-            raise _AtomicResourcePending(self)
+            raise AtomicResourcePending(self)
         return status
 
     @property
@@ -604,7 +605,7 @@ def resource(
     may be discarded; use operations for explicitly started effects.
 
     EXPLICIT mode exposes Pending, Ready, or Failed status. ATOMIC mode uses the last ready
-    value while reloading and raises ResourceNotReadyError when no value is available.
+    value while reloading and raises AtomicResourcePending when no value is available.
     A caller can use that exception to load required inputs before retrying a computation.
     """
 
@@ -686,7 +687,7 @@ class _Load[ValueT]:
             while True:
                 try:
                     return await loader()
-                except _AtomicResourcePending as pending:
+                except AtomicResourcePending as pending:
                     # Retry even on failure so the loader can handle the error.
                     # Only the final run defines its inputs.
                     await pending.resource.resolve()

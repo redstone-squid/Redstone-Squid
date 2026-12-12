@@ -7,7 +7,7 @@ from time import perf_counter_ns
 from typing import Any, overload, override
 
 from squid_reactivity._access import _CURRENT_TRANSACTION, _READ_CONSISTENCY, ReactiveStateOwner, _active
-from squid_reactivity._errors import _AtomicResourcePending
+from squid_reactivity._errors import AtomicResourcePending
 from squid_reactivity._runtime import _runtime
 from squid_reactivity._trace import Computation, _recording
 from squid_reactivity._tracking import FRAME, Dependencies, _equal, _ReactiveSource, read_only
@@ -66,7 +66,7 @@ class _ComputedNode(_ReactiveSource):
     def validated_version(self) -> int:
         try:
             return self._validated_cache().version
-        except _AtomicResourcePending:
+        except AtomicResourcePending:
             # Cache validation only asks whether the last successful read is current.
             # A subsequent read will pass the pending dependency to the renderer.
             return -1
@@ -118,7 +118,7 @@ class _ComputedNode(_ReactiveSource):
                     Computation(
                         id(self),
                         self._label,
-                        "pending" if isinstance(error, _AtomicResourcePending) else "failed",
+                        "pending" if isinstance(error, AtomicResourcePending) else "failed",
                         perf_counter_ns() - start,
                     )
                 )
@@ -187,7 +187,7 @@ class _AsyncComputed:
         bound = self.binding.__get__(instance, owner)
         # Suspend the entire derivation so a new input cannot be paired with an old result.
         if bound.pending:
-            raise _AtomicResourcePending(bound)
+            raise AtomicResourcePending(bound)
         status = bound.status
         if isinstance(status, Failed):
             raise status.error

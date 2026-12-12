@@ -11,9 +11,9 @@ from types import MappingProxyType
 from typing import Any
 
 from squid_reactivity import capture_reads
-from squid_reactivity.internals import AtomicResourcePending
 from squid_reactivity.resources import (
     AsyncBinding,
+    AtomicResourcePending,
     Failed,
     Ready,
     observe_async_bindings,

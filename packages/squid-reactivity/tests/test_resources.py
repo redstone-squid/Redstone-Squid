@@ -5,7 +5,16 @@ import pytest
 
 from squid_reactivity import Reactive, observe_reads, state, transaction
 from squid_reactivity.diagnostics import EventLedger, ResourceEventSnapshot, observe_events
-from squid_reactivity.resources import Failed, Pending, Ready, Resource, abandon_superseded_loads, resource
+from squid_reactivity.resources import (
+    AtomicResourcePending,
+    Failed,
+    Pending,
+    PendingMode,
+    Ready,
+    Resource,
+    abandon_superseded_loads,
+    resource,
+)
 from squid_reactivity.subscriptions import Subscriptions
 from squid_reactivity.topics import LocalTopicBus, watch
 from squid_reactivity.transactions import TransactionContext
@@ -24,6 +33,21 @@ class Source(Reactive):
     @resource
     async def value(self) -> str:
         return self.key.upper()
+
+
+async def test_atomic_pending_identifies_the_resource_to_resolve() -> None:
+    class Model(Reactive):
+        @resource(pending=PendingMode.ATOMIC)
+        async def value(self) -> int:
+            return 42
+
+    model = Model()
+    with pytest.raises(AtomicResourcePending) as pending:
+        _ = model.value.status
+
+    assert pending.value.resource is model.value
+    await pending.value.resource.resolve()
+    assert model.value.status == Ready(42)
 
 
 async def test_resource_tracks_state_and_repends_after_a_source_moves() -> None:

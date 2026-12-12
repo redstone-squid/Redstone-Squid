@@ -20,10 +20,10 @@ class ResourceNotReadyError(ReactivityError, LookupError):
     """A resource value was read while its state was not ready."""
 
 
-class _AtomicResourcePending(ResourceNotReadyError):
+class AtomicResourcePending(ResourceNotReadyError):
     """Request loading before a synchronous computation can continue.
 
-    A caller that runs the computation catches this internal ResourceNotReadyError
+    A caller that runs the computation catches this ResourceNotReadyError
     subtype, resolves the resource, and retries the computation.
     """
 
