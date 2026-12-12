@@ -74,10 +74,13 @@ class FragmentContract[PayloadT]:
     payload: Callable[[int, int], PayloadT]
     repeated: frozenset[SemanticRef] = frozenset()
     continuations: bool = False
+    anchors: tuple[SemanticRef, ...] = ()
+    """Individual targets when several units share the same semantic source."""
 
     def __post_init__(self) -> None:
         if (
             not self.units
+            or (self.anchors and len(self.anchors) != len(self.units))
             or self.legal_ends != tuple(sorted(set(self.legal_ends)))
             or (not self.legal_ends or self.legal_ends[0] < 1 or self.legal_ends[-1] != len(self.units))
         ):

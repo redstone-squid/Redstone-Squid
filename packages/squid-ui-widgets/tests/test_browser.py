@@ -297,6 +297,12 @@ async def test_search_picker_accumulates_selections_across_menu_windows() -> Non
         assert ui.control("lookup.results").payload["options"][0]["value"] == "60"
         await ui.press("lookup.previous")
         assert ui.control("lookup.results").payload["options"][0]["value"] == "50"
+        assert picker.session is not None
+        picker.session.reveal("26")
+        commit_render(ui.root)
+        assert ui.control("lookup.results").payload["options"][0]["value"] == "25"
+        await ui.press("lookup.previous")
+        assert ui.control("lookup.results").payload["options"][0]["value"] == "0"
 
 
 async def test_long_summaries_can_page_within_a_menu_window() -> None:

@@ -7,7 +7,7 @@ from typing import override
 from squid_reactivity import state
 from squid_reactivity.operations import Failed, Pending
 from squid_ui import nav, pages
-from squid_ui.authoring.semantic import ControlOverflow, DocumentLike, LayoutNode, Tone
+from squid_ui.authoring.semantic import Choice, ControlOverflow, DocumentLike, LayoutNode, Tone
 from squid_ui.chrome import CHROME_CONTEXT, DEFAULT_CHROME
 from squid_ui.content.text import TextLike
 from squid_ui.factories import (
@@ -254,7 +254,7 @@ class SearchPicker[ItemT](Component):
                 maximum=min(len(entries), max(1, self.maximum - len(self.picked))),
             ).windowed(
                 continuation=SourceBindings(self.session, self.key).bind(
-                    current.loaded, chrome, self.inject(NAV_FACTORY_CONTEXT, nav.auto)
+                    current.loaded, chrome, self.inject(NAV_FACTORY_CONTEXT, nav.auto), item_kind=Choice
                 )
             )
             if entries

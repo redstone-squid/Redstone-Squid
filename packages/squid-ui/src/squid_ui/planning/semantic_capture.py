@@ -6,7 +6,7 @@ from functools import cached_property
 from typing import Any
 
 from squid_ui.authoring.presentations import SemanticRef
-from squid_ui.authoring.semantic import ComponentPlacement
+from squid_ui.authoring.semantic import Choice, Choices, ComponentPlacement
 from squid_ui.content.text import NEUTRAL, Localization
 from squid_ui.layout import ElementRef, RegionRef
 from squid_ui.planning.semantic_index import SemanticGraph
@@ -60,13 +60,20 @@ class SemanticCapture:
         self, target: ElementRef[T], *, owner: str | None = None, within: RegionRef | None = None
     ) -> tuple[SemanticRef, ...]:
         """Resolve authored keys in a component placement or beneath a region."""
-        matches = query(self.index, select(target.kind)).all()
+        # A menu is a single semantic node even when its options span several parts.
+        matches = query(self.index, select(Choices if target.kind is Choice else target.kind)).all()
         found: list[SemanticRef] = []
         for match in matches:
             reference = self.references[match._index]
             if owner is not None and owner != match.owner:
                 continue
             if within is not None and reference.keys[: len(within.keys)] != within.keys:
+                continue
+            if target.kind is Choice and isinstance(match.node, Choices):
+                for choice in match.node.choices:
+                    keys = (*reference.keys, choice.key)
+                    if keys[-len(target.keys) :] == target.keys:
+                        found.append(SemanticRef(keys))
                 continue
             if reference.keys[-len(target.keys) :] == target.keys or (
                 len(target.keys) == 1 and match.key == target.keys[0]

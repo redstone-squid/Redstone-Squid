@@ -15,7 +15,6 @@ from squid_ui.content.text import resolve_text
 from squid_ui.interactions import ActionBinding, ActionMode
 from squid_ui.interactions.forms import FormBinding
 from squid_ui.interactions.ownership import Controlled
-from squid_ui.layout import ElementRef
 from squid_ui.pages import Continuation
 from squid_ui.palette import ActionStyle
 from squid_ui.planning import controls
@@ -400,11 +399,6 @@ def _choice_window_offers[R](scope: OfferScope[R], window: sem.ChoiceWindow[Any]
     )
     if len(refs) == 1:
         if (owner := window.continuation) is not None:
-            if isinstance(owner.anchor, ElementRef):
-                index = next(
-                    (i for i, option in enumerate(payload.node.options) if option.value == owner.anchor.keys[-1]), 0
-                )
-                owner = replace(owner, initial=index // capacity, anchor="")
             region = replace(
                 region,
                 owner=owner,
@@ -418,7 +412,11 @@ def _choice_window_offers[R](scope: OfferScope[R], window: sem.ChoiceWindow[Any]
             replace(
                 complete,
                 fragments=FragmentContract(
-                    (frozenset({refs[-1]}),) * count, ends, payload.fragment, continuations=True
+                    (frozenset({refs[-1]}),) * count,
+                    ends,
+                    payload.fragment,
+                    continuations=True,
+                    anchors=tuple(SemanticRef((*refs[-1].keys, option.value)) for option in payload.node.options),
                 ),
                 region=replace(region, required_ends=ends),
             ),

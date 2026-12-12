@@ -8,7 +8,7 @@ from typing import cast
 
 from squid_ui import nav, pages
 from squid_ui.authoring.adaptations import Truncated
-from squid_ui.authoring.semantic import Actions, DocumentLike, List, ListItem, Paragraph
+from squid_ui.authoring.semantic import Actions, Choice, DocumentLike, List, ListItem, Paragraph
 from squid_ui.chrome import CHROME_CONTEXT, DEFAULT_CHROME, Chrome
 from squid_ui.content.text import TextLike
 from squid_ui.factories import action, actions, heading, note, stack
@@ -194,7 +194,13 @@ class SourceBindings[ItemT]:
             session.resize(size)
 
     def bind(
-        self, loaded: LoadedBatch[ItemT], chrome: Chrome, inherited: NavFactory, chronology: Chronology | None = None
+        self,
+        loaded: LoadedBatch[ItemT],
+        chrome: Chrome,
+        inherited: NavFactory,
+        chronology: Chronology | None = None,
+        *,
+        item_kind: type[ListItem] | type[Choice] = ListItem,
     ) -> pages.Continuation:
         session = self.session
         snapshot = session.snapshot
@@ -230,7 +236,7 @@ class SourceBindings[ItemT]:
         )
         return pages.Continuation(
             initial=snapshot.part,
-            anchor=element_ref(ListItem, snapshot.anchor) if snapshot.anchor else "",
+            anchor=element_ref(item_kind, snapshot.anchor) if snapshot.anchor else "",
             revision=session.revision,
             sequence=snapshot.sequence,
             displayed=session.displayed,

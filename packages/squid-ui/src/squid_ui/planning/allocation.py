@@ -104,6 +104,8 @@ class PageFamily[RenderTargetT, PayloadT]:
                         sources.difference_update(covered)
                         sources.add(reference)
                 anchor_units.append(frozenset(sources))
+            if offer.fragments is not None and offer.fragments.anchors and offer.occurrence.origin is None:
+                anchor_units = [frozenset({target}) for target in offer.fragments.anchors]
             pages: list[CandidateComposition[RenderTargetT, PayloadT]] = []
             anchors: list[frozenset[SemanticRef]] = []
             start = 0
