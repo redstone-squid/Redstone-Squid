@@ -274,9 +274,11 @@ class MultiChoice:
         return replace(state, committed=state.staged)
 
     def _summary(self, state: MultiChoiceState, chrome: Chrome) -> Text:
-        """Show the current picks even while a validation issue prevents committing them."""
-        labels = [self._choices[key].label for key in state.staged if key in self._choices]
+        """Repeat at most one window of selected labels above every page."""
         summary = Text(chrome.multi_choice_selected(len(state.staged)))
+        if len(state.staged) > self.window_size:
+            return summary
+        labels = [self._choices[key].label for key in state.staged if key in self._choices]
         return summary + " · " + Text.join(", ", labels) if labels else summary
 
     def _modal_bounds(self, state: MultiChoiceState) -> tuple[int, int] | None:
