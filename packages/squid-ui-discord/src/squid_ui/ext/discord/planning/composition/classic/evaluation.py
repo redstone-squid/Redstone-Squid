@@ -6,11 +6,10 @@ from squid_ui.content.assets import Asset
 from squid_ui.content.temporal import ZonedDateTime
 from squid_ui.content.text import resolve_text
 from squid_ui.ext.discord import scene
-from squid_ui.ext.discord.capabilities import DiscordCapability
 from squid_ui.ext.discord.limits import ClassicLimits, DiscordAxis
 from squid_ui.ext.discord.planning.composition.classic.validation import embed_text_size, message_cost
-from squid_ui.ext.discord.planning.composition.constraints import button_violations, select_violations
-from squid_ui.ext.discord.planning.composition.projection import discord_text, resolve_button, resolve_select
+from squid_ui.ext.discord.planning.composition.controls import ButtonRows, ControlProjection
+from squid_ui.ext.discord.planning.composition.projection import discord_text
 from squid_ui.ext.discord.planning.realizations import CardRealization, ClassicContentRealization, PremiumRealization
 from squid_ui.planning.composition import (
     CandidateComposition,
@@ -49,7 +48,7 @@ from squid_ui.planning.realizations import (
     record_text,
 )
 from squid_ui.planning.resources import ResourceCost
-from squid_ui.target_types import Axis, Capability
+from squid_ui.target_types import Axis
 
 
 def evaluate_candidate[RenderTargetT](
@@ -67,6 +66,7 @@ def evaluate_candidate[RenderTargetT](
         for asset in context.assets
     ]
     violations: list[CandidateViolation] = []
+    projection = ControlProjection(limits.components, context, violations)
     effects: list[FidelityEffect] = []
     interactions: set[SemanticRef] = set()
     scopes: dict[OccurrenceId, ResourceCost] = {}
@@ -292,54 +292,34 @@ def evaluate_candidate[RenderTargetT](
                         ),
                     )
 
-            case PremiumRealization(sku_id=sku_id):
-                if DiscordCapability.ACTIONS_PREMIUM not in context.capabilities:
-                    violations.append(UnsupportedCapability(identity, "Discord premium buttons"))
-                limit("row.buttons", 1, limits.components.row_buttons)
-                premium = scene.PremiumButton(sku_id=sku_id)
-                if row is None:
-                    rows.append(scene.ClassicRow((premium,)))
-                else:
-                    row.append(premium)
-            case ControlRealization() as control:
-                button = resolve_button(control)
-                violations.extend(button_violations(button, limits.components, identity))
+            case (ControlRealization() | PremiumRealization()) as control:
+                button = projection.button(control, identity)
                 if row is None:
                     rows.append(scene.ClassicRow((button,)))
                 else:
                     row.append(button)
-            case EntityRealization(node=node):
-                resolved = resolve_select(node)
-                if Capability.ACTIONS_ENTITY not in context.capabilities:
-                    violations.append(UnsupportedCapability(part.offer.occurrence.identity, "native entity discovery"))
-                violations.extend(select_violations(resolved, limits.components, part.offer.occurrence.identity))
+            case (EntityRealization() | SelectRealization()) as menu:
+                resolved, summary = projection.select(menu, identity)
+                if summary is not None:
+                    text(summary)
                 rows.append(scene.ClassicRow((resolved,)))
-            case SelectRealization(node=node, summaries=summaries):
-                resolved = resolve_select(node)
-                if summaries is not None:
-                    text("\n".join(item.prefix + markdown(item.nodes) for item in summaries))
-                violations.extend(select_violations(resolved, limits.components, identity))
-                rows.append(scene.ClassicRow((resolved,)))
-                for child in part.children:
-                    visit(child, output, embedded=embedded)
+                if isinstance(menu, SelectRealization):
+                    for child in part.children:
+                        visit(child, output, embedded=embedded)
             case ActionsRealization():
-                controls: list[scene.Control] = []
-                size = limits.components.row_buttons
-
-                def flush() -> None:
-                    if controls:
-                        rows.append(scene.ClassicRow(tuple(controls)))
-                        controls.clear()
-
+                packed = ButtonRows[scene.Control](
+                    limits.components.row_buttons, lambda items: rows.append(scene.ClassicRow(items))
+                )
                 for child in part.children:
                     if isinstance(child.offer.payload, ControlRealization | PremiumRealization):
+                        controls: list[scene.Control] = []
                         visit(child, output, embedded=embedded, row=controls)
-                        if len(controls) == size:
-                            flush()
+                        for item in controls:
+                            packed.append(item)
                     else:
-                        flush()
+                        packed.flush()
                         visit(child, output, embedded=embedded)
-                flush()
+                packed.flush()
             case RowRealization():
                 controls = []
                 for child in part.children:

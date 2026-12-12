@@ -6,14 +6,12 @@ from squid_ui.content.assets import Asset
 from squid_ui.content.text import Markup
 from squid_ui.errors import DrawInvariantError
 from squid_ui.ext.discord import scene
-from squid_ui.ext.discord.capabilities import DiscordCapability
 from squid_ui.ext.discord.limits import V2Limits
-from squid_ui.ext.discord.planning.composition.constraints import button_violations, select_violations
+from squid_ui.ext.discord.planning.composition.constraints import button_violations
+from squid_ui.ext.discord.planning.composition.controls import ButtonRows, ControlProjection
 from squid_ui.ext.discord.planning.composition.projection import (
     discord_text,
     discord_time_prefix,
-    resolve_button,
-    resolve_select,
 )
 from squid_ui.ext.discord.planning.composition.v2.sections import COMPONENT_COSTS, PreparedSection
 from squid_ui.ext.discord.planning.native_extensions import NativeComposition, NativePlacement
@@ -66,7 +64,7 @@ from squid_ui.planning.realizations import (
     record_text,
 )
 from squid_ui.planning.resources import ResourceCost
-from squid_ui.target_types import Axis, Capability
+from squid_ui.target_types import Axis
 
 
 class CandidateEvaluator[RenderTargetT]:
@@ -87,6 +85,7 @@ class CandidateEvaluator[RenderTargetT]:
             for asset in self.context.assets
         ]
         self.violations: list[CandidateViolation] = []
+        self.projection = ControlProjection(limits.components, context, self.violations)
         self.effects: list[FidelityEffect] = []
         self.interactions: set[SemanticRef] = set()
         self.components = 0
@@ -175,56 +174,24 @@ class CandidateEvaluator[RenderTargetT]:
             case SeparatorRealization(node=node):
                 self.components += 1
                 return (node,)
-            case PremiumRealization(sku_id=sku_id):
-                identity = part.offer.occurrence.identity
-                if DiscordCapability.ACTIONS_PREMIUM not in self.context.capabilities:
-                    self.violations.append(UnsupportedCapability(identity, "Discord premium buttons"))
-                if self.limits.components.row_buttons < 1:
-                    self.violations.append(LocalCapacityExceeded(identity, "row.buttons", 1, 0))
+            case (ControlRealization() | PremiumRealization()) as control:
                 self.components += 1 if in_row else 2
-                premium = scene.PremiumButton(sku_id=sku_id)
-                return (premium,) if in_row else (scene.Row((premium,)),)
-            case ControlRealization() as control:
-                identity = part.offer.occurrence.identity
-                self.components += 1 if in_row else 2
-                button = resolve_button(control)
-                self.violations.extend(button_violations(button, self.limits.components, identity))
+                button = self.projection.button(control, part.offer.occurrence.identity)
                 return (button,) if in_row else (scene.Row((button,)),)
             case ActionsRealization():
                 return self.action_rows(part, in_panel=in_panel)
             case RowRealization():
                 return self.button_row(part, in_panel=in_panel, in_accessory=in_accessory)
-            case EntityRealization(node=node):
-                resolved = resolve_select(node)
-                if Capability.ACTIONS_ENTITY not in self.context.capabilities:
-                    self.violations.append(
-                        UnsupportedCapability(part.offer.occurrence.identity, "native entity discovery")
-                    )
-                self.violations.extend(
-                    select_violations(resolved, self.limits.components, part.offer.occurrence.identity)
-                )
+            case (EntityRealization() | SelectRealization()) as menu:
+                resolved, summary = self.projection.select(menu, part.offer.occurrence.identity)
                 self.components += 2
-                return (resolved,)
-            case SelectRealization(node=node, summaries=summaries):
-                resolved = resolve_select(node)
-                overview = (
-                    self.rendered_text(
-                        "\n".join(
-                            item.prefix + tree.markdown(item.nodes, discord=True, escape=self.context.escape_text)
-                            for item in summaries
-                        )
-                    )
-                    if summaries is not None
-                    else ()
-                )
-                self.components += 2
-                self.violations.extend(
-                    select_violations(resolved, self.limits.components, part.offer.occurrence.identity)
-                )
+                if isinstance(menu, EntityRealization):
+                    return (resolved,)
+                overview = self.rendered_text(summary) if summary is not None else ()
                 return (
                     *overview,
                     resolved,
-                    *(resolved for child in part.children for resolved in self.visit(child, in_panel=in_panel)),
+                    *(item for child in part.children for item in self.visit(child, in_panel=in_panel)),
                 )
             case TextSequenceRealization() as sequence:
                 rendered = (
@@ -408,30 +375,27 @@ class CandidateEvaluator[RenderTargetT]:
         self, part: CandidateComposition[RenderTargetT, Realization], *, in_panel: bool
     ) -> tuple[scene.Node, ...]:
         output: list[scene.Node] = []
-        pending: list[scene.Button | scene.RoutedButton | scene.Link | scene.PremiumButton | scene.Extension] = []
-        size = self.limits.components.row_buttons
 
-        def flush() -> None:
-            if pending:
-                output.append(scene.Row(tuple(pending)))
-                pending.clear()
-                self.components += 1
+        def emit(
+            items: tuple[scene.Button | scene.RoutedButton | scene.Link | scene.PremiumButton | scene.Extension, ...],
+        ) -> None:
+            output.append(scene.Row(items))
+            self.components += 1
 
+        packed = ButtonRows(self.limits.components.row_buttons, emit)
         for child in part.children:
             if isinstance(child.offer.payload, ActionsRealization):
-                flush()
+                packed.flush()
             for item in self.visit(child, in_panel=in_panel, in_row=True):
                 if isinstance(
                     item,
                     scene.Button | scene.RoutedButton | scene.Link | scene.PremiumButton | scene.Extension,
                 ):
-                    pending.append(item)
-                    if len(pending) == size:
-                        flush()
+                    packed.append(item)
                 else:
-                    flush()
+                    packed.flush()
                     output.append(item)
-        flush()
+        packed.flush()
         return tuple(output)
 
     def button_row(
