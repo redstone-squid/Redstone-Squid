@@ -382,8 +382,11 @@ class _TransactionEngine:
         """Prepare everything, publish synchronously, and return the immutable commit."""
         self.phase = _Phase.PREPARING
         self.check_preconditions()
-        with self.preparing():
-            changes = self.participants.prepare(_FrozenTransactionView(self))
+        if self.participants:
+            with self.preparing():
+                changes = self.participants.prepare(_FrozenTransactionView(self))
+        else:
+            changes = ()
         committed_at = datetime.now(UTC)
         commit = TransactionCommit(
             self.context,

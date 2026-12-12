@@ -202,6 +202,18 @@ def test_partial_preparation_unwinds_each_registration_with_its_own_result() -> 
             return self.calls
 
         @override
+        def describe_change(self, prepared: int) -> None:
+            raise AssertionError("unreachable")
+
+        @override
+        def apply(self, prepared: int) -> None:
+            raise AssertionError("unreachable")
+
+        @override
+        def finalize(self, prepared: int) -> None:
+            raise AssertionError("unreachable")
+
+        @override
         def abort(self, prepared: int | None, cause: BaseException) -> None:
             aborted.append(prepared)
 
