@@ -49,7 +49,9 @@ from squid_ui.planning.realizations import (
     TextRealization,
     TextSequenceRealization,
 )
+from squid_ui.planning.resources import ResourceCost
 from squid_ui.planning.semantic_index import StructuralGroup
+from squid_ui.target_types import Axis
 
 
 @dataclass(frozen=True, slots=True)
@@ -63,6 +65,7 @@ class V2CompositionRules[RenderTargetT]:
             panels=True,
             nested_panels=False,
             character_budgets=True,
+            code_fence_chars=len("```\n\n```"),
             native_controls=True,
             native_v2=True,
             row_controls=self.limits.components.row_buttons,
@@ -218,7 +221,14 @@ class V2CompositionRules[RenderTargetT]:
                     )
                 )
             case TextRealization() as payload:
-                count = int(bool(discord_text(payload, context.escape_text)))
+                rendered = discord_text(payload, context.escape_text)
+                count = int(bool(rendered))
+                if payload.role == "code" and offer.region is None:
+                    # Outside a region the full block is unavoidable. The search
+                    # stops accumulating these bounds at any enclosing pager.
+                    return replace(
+                        offer, minimum_cost=ResourceCost({Axis.COMPONENTS: count, Axis.DISPLAY_TEXT: len(rendered)})
+                    )
             case FlowRealization() | TextSequenceRealization():
                 count = 0
             case _:

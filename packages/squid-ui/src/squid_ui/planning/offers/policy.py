@@ -1,5 +1,6 @@
 """Resolve inherited text constraints shared by all realization handlers."""
 
+from bisect import bisect_right
 from dataclasses import dataclass, replace
 from functools import cached_property
 from types import EllipsisType
@@ -16,10 +17,13 @@ from squid_ui.planning.composition import (
     DiscoveryCompletion,
     FragmentContract,
     OfferDiscovery,
+    PageWeights,
     PlanningContext,
     RealizationOffer,
+    RegionContract,
     SemanticOccurrence,
 )
+from squid_ui.planning.offers.navigation import grouped_control_key, pagination_chrome
 from squid_ui.planning.realizations import (
     Realization,
     TableForm,
@@ -47,6 +51,7 @@ class OfferPolicy:
         disabled_controls: Whether the target can show a disabled control instead of omitting it.
         character_budgets: Whether character budgets and `Paged` regions are honored.
             When False, those regions produce no offers.
+        code_fence_chars: Enable standalone code pagers with this per-page fence cost, excluding the language.
         text_limit: Characters one text display may hold, unless the planning context sets a
             `DISPLAY_TEXT` capacity.
         panel_text_limit: Replaces `text_limit` for text inside a panel.
@@ -65,6 +70,7 @@ class OfferPolicy:
     heading_limit: int | None = None
     row_controls: int | None = None
     select_options_per_page: int | None = None
+    code_fence_chars: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -139,19 +145,32 @@ class OfferScope[RenderTargetT]:
     def inside_panel(self) -> bool:
         return self._constraints.inside_panel
 
-    def page_breaks(self, payload: TextRealization) -> FragmentContract[Realization] | None:
-        """Where long text may continue on the next page, or None when it is short.
+    def _with_page_breaks(
+        self, offer: RealizationOffer[RenderTargetT, Realization], payload: TextRealization
+    ) -> RealizationOffer[RenderTargetT, Realization]:
+        """Declare legal continuations and give standalone code its own pager.
 
-        Code breaks only between lines, except every few hundred characters inside a line
-        longer than half a page. Breaks closer than a sixty-fourth of a page are skipped, so
-        a run of empty lines cannot flood the search with page ends.
+        Prefer line boundaries in code. Space breaks out on long lines and
+        runs of empty lines so they cannot flood the search with page ends.
         """
         capacity = self.text_capacity
         if capacity is None:
-            return None
+            return offer
         length = sum(len(tree.plain(node)) for node in payload.nodes)
-        if length <= min(capacity, max(128, capacity // 2)):
-            return None
+        # Several code blocks can fill a message even when each fits half a page.
+        fences = self.policy.code_fence_chars
+        standalone = (
+            payload.role == "code"
+            and fences is not None
+            and self.context.navigation is not None
+            and not any(
+                isinstance(parent, sem.Paginated | adaptations.Paged | adaptations.Unbreakable)
+                for parent in self.occurrence.ancestors()
+            )
+        )
+        threshold = max(1, capacity // 32) if standalone else max(128, capacity // 2)
+        if length <= min(capacity, threshold):
+            return offer
         self.context.work.consume(length)
         ends = text_ends(payload.nodes)
         if payload.role == "code":
@@ -162,9 +181,9 @@ class OfferScope[RenderTargetT]:
             last = start = 0
             for line in plain.split("\n"):
                 end = start + len(line) + 1
-                if len(line) > capacity // 2:
-                    for cut in ends:
-                        if start < cut < end and cut - last >= step:
+                if len(line) > (step if standalone else capacity // 2):
+                    for cut in ends[bisect_right(ends, start) : bisect_right(ends, end - 1)]:
+                        if cut - last >= step:
                             breaks.append(cut)
                             last = cut
                 if end - last >= gap:
@@ -172,8 +191,31 @@ class OfferScope[RenderTargetT]:
                     last = end
                 start = end
             ends = tuple(cut for cut in dict.fromkeys((*breaks, length)) if cut in legal and cut <= length)
-        return FragmentContract(
-            (frozenset({self.occurrence.reference}),) * length, ends, payload.fragment, continuations=True
+        source = frozenset({self.occurrence.reference})
+        if standalone and len(ends) > 1:
+            # One source unit per legal chunk keeps certification from rebuilding
+            # thousands of identical character anchors for each candidate.
+            assert fences is not None
+            offsets = (0, *ends)
+            key = grouped_control_key(self.occurrence)
+            return replace(
+                offer,
+                fragments=FragmentContract[Realization](
+                    (source,) * len(ends),
+                    tuple(range(1, len(ends) + 1)),
+                    lambda start, end: payload.fragment(offsets[start], offsets[end]),
+                    continuations=True,
+                ),
+                region=RegionContract(
+                    key,
+                    pagination_chrome(self.occurrence, self.context, self.policy.disabled_controls),
+                    cursor_key=key,
+                    weights=PageWeights(Axis.DISPLAY_TEXT, offsets, fences + len(payload.language)),
+                ),
+            )
+        return replace(
+            offer,
+            fragments=FragmentContract[Realization]((source,) * length, ends, payload.fragment, continuations=True),
         )
 
     def text_offers(
@@ -188,6 +230,8 @@ class OfferScope[RenderTargetT]:
         `permission` defaults to the enclosing `keep`; None offers only the full text.
         """
         occurrence, context = self.occurrence, self.context
+        if full.fragments is None and payload.role in ("paragraph", "code"):
+            full = self._with_page_breaks(full, payload)
         if permission is ...:
             permission = self.keep
         text_capacity = self.text_capacity
@@ -221,6 +265,7 @@ class OfferScope[RenderTargetT]:
                     preference=length - retained,
                     effects=(*full.effects, *occurrence.scope_effects((operation,))),
                     fragments=None,
+                    region=None,
                     preference_priority=priority,
                 )
                 for retained in retained_lengths
@@ -233,6 +278,7 @@ class OfferScope[RenderTargetT]:
                 preference=length + 1,
                 effects=(*full.effects, *occurrence.scope_effects((Shortening(occurrence.reference, 0, permission),))),
                 fragments=None,
+                region=None,
                 preference_priority=priority,
             ),
         )

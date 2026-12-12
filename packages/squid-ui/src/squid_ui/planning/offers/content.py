@@ -585,9 +585,8 @@ def _text_block_offers[RenderTargetT](
                 ),
             )
         payload = replace(payload, role="quote")
-    fragments = scope.page_breaks(payload) if isinstance(value, sem.Code) else None
     return scope.text_offers(
-        RealizationOffer[RenderTargetT, Realization](occurrence, "text", payload, fragments=fragments),
+        RealizationOffer[RenderTargetT, Realization](occurrence, "text", payload),
         payload,
         priority=value.importance
         if isinstance(value, sem.Heading | sem.Note | sem.Code)
@@ -722,7 +721,7 @@ def paragraph_offers[RenderTargetT](scope: OfferScope[RenderTargetT], value: sem
     context = scope.context
     payload = TextRealization(resolve_text(value.content, context.localization).nodes)
     return scope.text_offers(
-        RealizationOffer[RenderTargetT, Realization](occurrence, "text", payload, fragments=scope.page_breaks(payload)),
+        RealizationOffer[RenderTargetT, Realization](occurrence, "text", payload),
         payload,
         priority=value.importance,
     )

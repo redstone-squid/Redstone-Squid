@@ -259,7 +259,10 @@ class CandidateEvaluator[RenderTargetT]:
                     else scene.ZonedTime(instant=time.instant.isoformat(), timezone=time.timezone, prefix=prefix),
                 )
             case TextRealization() as payload:
-                return self.rendered_text(discord_text(payload, self.context.escape_text))
+                return (
+                    *self.rendered_text(discord_text(payload, self.context.escape_text)),
+                    *(node for child in part.children for node in self.visit(child, in_panel=in_panel)),
+                )
             case TableRealization() as table:
                 self.context.work.consume(len(table.columns) + sum(1 + len(row.cells) for row in table.rows))
                 if table.form == TableForm.MATRIX:

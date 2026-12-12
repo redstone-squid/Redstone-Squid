@@ -81,6 +81,36 @@ def test_fragment_boundaries_never_split_inline_entity_identity(entry: Text) -> 
     assert tree.markdown(merged, discord=True) == tree.markdown(nodes, discord=True)
 
 
+@pytest.mark.parametrize("node", [sl.code("a" * 10000), native.Code("a" * 10000)])
+def test_standalone_code_certifies_every_page_of_a_long_line(node: sl.semantic.Code | native.Code) -> None:
+    result = plan(node, target=components_v2_target(ADAPTER), nav=sl.nav.jump)
+    assert result.certificate is CertificateScope.FAMILY
+    ((identity, region),) = retained_allocation(result).regions.items()
+    assert len(region.cuts) == 3
+    pages = [content_text(result.for_page({identity: index}).scene.body) for index in range(3)]
+    assert all(len(page) <= 4000 for page in pages)
+    assert "".join(page.removeprefix("```\n").removesuffix("\n```") for page in pages) == "a" * 10000
+
+
+def test_unbreakable_code_does_not_gain_implicit_navigation() -> None:
+    with pytest.raises(sl.planning.CompositionInfeasibleError) as caught:
+        plan(sl.code("x" * 5000).unbreakable(), target=components_v2_target(ADAPTER), nav=sl.nav.jump)
+    assert caught.value.diagnostics.unavoidable_overflow
+
+
+def test_static_code_overflow_does_not_explore_unrelated_menu_partitions() -> None:
+    async def select(event: sl.ChoiceEvent) -> None:
+        pytest.fail("planning cannot select an option")
+
+    picker = sl.choices(*(sl.choice(str(i), key=str(i)) for i in range(8)), key="section", on_change=select)
+    with pytest.raises(sl.planning.CompositionInfeasibleError) as caught:
+        plan((picker, sl.code("x" * 3000), sl.code("y" * 2000)), target=components_v2_target(ADAPTER))
+    diagnostics = caught.value.diagnostics
+    (overflow,) = diagnostics.unavoidable_overflow
+    assert (overflow.axis, overflow.used, overflow.capacity) == ("display_text", 5016, 4000)
+    assert diagnostics.target_evaluations == 1
+
+
 def test_rich_code_pages_repeat_fences_and_keep_literal_source() -> None:
     lines = [f"print({index})" for index in range(40)]
     node = native.Code(sl.strong("\n".join(lines)), lang="py").paged(key="code")

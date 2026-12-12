@@ -15,7 +15,7 @@ from squid_ui.errors import LayoutInvariantError, LayoutSearchExhaustedError, Un
 from squid_ui.ext.discord import DISCORD_V2_DPY27, primitives
 from squid_ui.ext.discord import scene as discord_scene
 from squid_ui.ext.discord.target_types import ComponentsV2Target
-from squid_ui.ext.discord.testing import assert_within_limits, commit_render, http_error, interaction_harness
+from squid_ui.ext.discord.testing import assert_within_limits, commit_render, http_error, interaction_harness, stage
 from squid_ui.pages import PageEvent, PagePosition, RoutedPage
 from squid_ui.planning import plan
 from squid_ui.planning.pagination.navigation import default_nav
@@ -165,6 +165,37 @@ def test_small_allocations_match_exhaustive_page_capacity_oracle(left: int, righ
         if result.report.search.optimal:
             assert turns == min(feasible)
         assert result.cost.within(target(capacity).capacities)
+
+
+class LogScreen(sl.Component[ComponentsV2Target, sd.Request]):
+    events = "".join(f"{i:02} " + "x" * 96 + "\n" for i in range(30))
+    timeline = "y" * 2000
+
+    @override
+    def render(self) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request], ...]:
+        return (
+            sl.choices(*(sl.choice(str(i), key=str(i)) for i in range(8)), key="section", on_change=self._select),
+            sl.section(sl.code(self.events, language="log"), title=sl.heading("Action results")),
+            sl.section(sl.code(self.timeline), title=sl.heading("Dispatch timeline")),
+        )
+
+    async def _select(self, event: sl.ChoiceEvent) -> None:
+        pytest.fail("paging a log should not select a section")
+
+
+async def test_text_overflow_pages_the_log_and_keeps_the_section_menu_intact() -> None:
+    async with stage(LogScreen()) as ui:
+        parts = []
+        for page in range(2):
+            if page:
+                await ui.press(selector='Button[label="Next"]')
+            assert len(ui.control("section").payload["options"]) == 8
+            assert f"```\n{LogScreen.timeline}\n```" in ui.texts()
+            (code,) = (text for text in ui.texts() if text.startswith("```log\n"))
+            parts.append(code.removeprefix("```log\n").removesuffix("\n```"))
+        assert "".join(parts) == LogScreen.events
+        await ui.press(selector='Button[label="Previous"]')
+        assert f"```log\n{parts[0]}\n```" in ui.texts()
 
 
 class RegionScreen(sl.Component[ComponentsV2Target, sd.Request]):
