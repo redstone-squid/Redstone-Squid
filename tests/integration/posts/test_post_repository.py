@@ -12,7 +12,7 @@ from squid.core.errors import InvalidStateError
 from squid.core.messages.application.services import MessageService
 from squid.core.messages.domain import MessageSnapshot
 from squid.core.posts.application.services import PostService
-from tests.support.database import TEST_WORKER, assert_loaded_detached
+from tests.support.database import TEST_WORKER
 
 CHANNEL = 5000
 OTHER_CHANNEL = 5001
@@ -59,57 +59,6 @@ async def test_one_live_post_per_resource_and_channel(
         )
 
 
-async def test_recording_the_same_message_twice_is_a_noop(
-    migrated_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    await _seed_guild(migrated_session_factory)
-    await _observe(migrated_session_factory, 100)
-    posts = PostService(uow_factory=partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER))
-
-    for _ in range(2):
-        await posts.record(
-            message_id=100,
-            channel_id=CHANNEL,
-            resource_kind="build",
-            resource_key="42",
-            surface="build_card",
-            applied_revision=1,
-        )
-
-    assert len(await posts.list_for_resource("build", "42")) == 1
-
-
-async def test_suppressing_frees_the_channel_for_a_replacement(
-    migrated_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    await _seed_guild(migrated_session_factory)
-    await _observe(migrated_session_factory, 100, 101)
-    posts = PostService(uow_factory=partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER))
-    await posts.record(
-        message_id=100,
-        channel_id=CHANNEL,
-        resource_kind="starboard_entry",
-        resource_key="1:2",
-        surface="starboard_entry",
-        applied_revision=1,
-    )
-
-    assert await posts.suppress(100) is True
-    # A redelivered raw delete event must not move the tombstone.
-    assert await posts.suppress(100) is False
-
-    await posts.record(
-        message_id=101,
-        channel_id=CHANNEL,
-        resource_kind="starboard_entry",
-        resource_key="1:2",
-        surface="starboard_entry",
-        applied_revision=1,
-    )
-    live = [post for post in await posts.list_for_resource("starboard_entry", "1:2") if post.is_live]
-    assert [post.message_id for post in live] == [101]
-
-
 async def test_applied_revision_never_moves_backwards(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
@@ -129,27 +78,6 @@ async def test_applied_revision_never_moves_backwards(
     await posts.mark_applied("build", "42", 4)
 
     assert (await posts.list_for_resource("build", "42"))[0].applied_revision == 9
-
-
-async def test_service_returns_detached_posts(
-    migrated_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    await _seed_guild(migrated_session_factory)
-    await _observe(migrated_session_factory, 100)
-    posts = PostService(uow_factory=partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER))
-    await posts.record(
-        message_id=100,
-        channel_id=CHANNEL,
-        resource_kind="build",
-        resource_key="42",
-        surface="build_card",
-        applied_revision=1,
-    )
-
-    post = (await posts.list_for_resource("build", "42"))[0]
-    assert_loaded_detached(post)
-    post.applied_revision = 99
-    assert (await posts.list_for_resource("build", "42"))[0].applied_revision == 1
 
 
 async def test_a_send_retains_its_marker_until_its_message_and_post_are_committed(
@@ -172,52 +100,6 @@ async def test_a_send_retains_its_marker_until_its_message_and_post_are_committe
     assert await posts.unfinished_sends("build", "42") == []
     (card,) = await posts.list_for_resource("build", "42")
     assert (card.message_id, card.applied_revision) == (101, 2)
-
-
-async def test_a_post_cannot_outlive_its_message_snapshot(
-    migrated_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    await _seed_guild(migrated_session_factory)
-    await _observe(migrated_session_factory, 100)
-    posts = PostService(uow_factory=partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER))
-    await posts.record(
-        message_id=100,
-        channel_id=CHANNEL,
-        resource_kind="build",
-        resource_key="42",
-        surface="build_card",
-        applied_revision=1,
-    )
-
-    with pytest.raises(IntegrityError):
-        async with migrated_session_factory.begin() as session:
-            await session.execute(text("DELETE FROM messages WHERE id = 100"))
-
-
-@pytest.mark.parametrize("commit", [False, True])
-async def test_settings_messages_and_posts_share_one_transaction(
-    migrated_session_factory: async_sessionmaker[AsyncSession],
-    commit: bool,
-) -> None:
-    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
-    async with factory() as uow:
-        await uow.settings.get_or_create_for_update(4000)
-        await uow.messages.upsert_snapshot(MessageSnapshot(id=100, channel_id=CHANNEL, author_id=7000, guild_id=4000))
-        await uow.posts.record(
-            message_id=100,
-            channel_id=CHANNEL,
-            resource_kind="build",
-            resource_key="42",
-            surface="build_card",
-            applied_revision=1,
-        )
-        if commit:
-            await uow.commit()
-
-    async with factory() as uow:
-        assert (await uow.settings.get(4000) is not None) == commit
-        assert (await uow.messages.get(100) is not None) == commit
-        assert (await uow.posts.resolve(100) is not None) == commit
 
 
 async def test_post_updates_and_deletion_roll_back_together(

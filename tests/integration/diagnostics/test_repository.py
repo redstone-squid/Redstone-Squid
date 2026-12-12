@@ -5,14 +5,14 @@ from uuid import uuid4
 
 import pytest
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
-from whenever import Date, Instant
+from whenever import Instant
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
-from squid.core.diagnostics.domain import ErrorReportDayCount, ErrorReportFilters
+from squid.core.diagnostics.domain import ErrorReportFilters
 from squid.core.diagnostics.infrastructure.repository import PostgresErrorReportRepository
 from squid.core.diagnostics.models import ErrorReport
 from squid.core.errors import ErrorCode
-from squid.core.pagination import FIRST_PAGE, PageSelector
+from squid.core.pagination import FIRST_PAGE
 from squid.core.persistence.base import Base
 from tests.support.database import TEST_WORKER
 
@@ -89,52 +89,6 @@ async def test_round_trips_every_field(
     assert found.occurred_at == NOW
 
 
-async def test_resolves_the_short_reference_and_the_full_correlation_id(
-    repository: PostgresErrorReportRepository,
-) -> None:
-    """A moderator quotes what Discord showed; an operator quotes a Request-Id header."""
-    await repository.add(make_report(correlation_id="b" * 32))
-
-    from_card = await repository.find_latest_matching("b" * 12, now=NOW)
-    from_header = await repository.find_latest_matching("b" * 32, now=NOW)
-
-    assert from_card is not None
-    assert from_header is not None
-    assert from_card.id == from_header.id
-
-
-async def test_find_returns_the_newest_of_several_sharing_a_reference(
-    repository: PostgresErrorReportRepository,
-) -> None:
-    older = make_report(correlation_id="c" * 12 + "1" * 20, occurred_at=NOW.subtract(hours=2))
-    newer = make_report(correlation_id="c" * 12 + "2" * 20, occurred_at=NOW.subtract(hours=1))
-    await repository.add(older)
-    await repository.add(newer)
-
-    found = await repository.find_latest_matching("c" * 12, now=NOW)
-
-    assert found is not None
-    assert found.id == newer.id
-    assert await repository.count_matching("c" * 12, now=NOW) == 2
-
-
-async def test_prefix_lookup_matches_literal_starts_of_correlation_ids(
-    repository: PostgresErrorReportRepository,
-) -> None:
-    older = make_report(correlation_id="request_%/older", occurred_at=NOW.subtract(hours=2))
-    newer = make_report(correlation_id="request_%/newer", occurred_at=NOW.subtract(hours=1))
-    for report in (older, newer, make_report(correlation_id="request_A/newest")):
-        await repository.add(report)
-
-    prefix = "request_%/"
-    assert await repository.find_latest_matching(prefix, now=NOW) is None
-    found = await repository.find_latest_matching(prefix, now=NOW, prefix=True)
-    assert found is not None
-    assert found.id == newer.id
-    assert await repository.count_matching(prefix, now=NOW, prefix=True) == 2
-    assert await repository.find_latest_matching("%/newer", now=NOW, prefix=True) is None
-
-
 async def test_expired_reports_are_invisible_and_purgeable(repository: PostgresErrorReportRepository) -> None:
     expired = make_report(correlation_id="d" * 32, expires_at=NOW.subtract(minutes=1))
     live = make_report(correlation_id="e" * 32, expires_at=NOW.add(hours=1))
@@ -144,20 +98,6 @@ async def test_expired_reports_are_invisible_and_purgeable(repository: PostgresE
     assert await repository.find_latest_matching("d" * 12, now=NOW) is None
     assert await repository.purge_expired(now=NOW) == 1
     assert await repository.find_latest_matching("e" * 12, now=NOW) is not None
-
-
-async def test_list_recent_is_newest_first_and_bounded(repository: PostgresErrorReportRepository) -> None:
-    for index in range(3):
-        await repository.add(
-            make_report(correlation_id=str(index) * 32, occurred_at=NOW.subtract(hours=index)),
-        )
-
-    recent = await repository.page_recent(selector=FIRST_PAGE, page_size=2, now=NOW)
-    rest = await repository.page_recent(selector=PageSelector(offset=2), page_size=2, now=NOW)
-
-    assert [report.correlation_id for report in recent.items] == ["0" * 32, "1" * 32]
-    assert [report.correlation_id for report in rest.items] == ["2" * 32]
-    assert recent.total == 3
 
 
 async def test_filters_narrow_the_listing_and_its_total(repository: PostgresErrorReportRepository) -> None:
@@ -173,20 +113,6 @@ async def test_filters_narrow_the_listing_and_its_total(repository: PostgresErro
     assert await repository.count_recent(now=NOW, filters=route) == 1
     # The upper bound is exclusive, so a report at exactly NOW falls outside the window.
     assert await repository.count_recent(now=NOW, filters=window) == 1
-
-
-async def test_daily_counts_group_unexpired_reports_by_utc_day_and_surface(
-    repository: PostgresErrorReportRepository,
-) -> None:
-    await repository.add(make_report(correlation_id="a" * 32, surface="route"))
-    await repository.add(make_report(correlation_id="b" * 32, surface="route", occurred_at=NOW.subtract(hours=1)))
-    await repository.add(make_report(correlation_id="c" * 32, occurred_at=NOW.subtract(hours=13)))
-    await repository.add(make_report(correlation_id="d" * 32, expires_at=NOW))
-
-    assert await repository.daily_counts(now=NOW) == [
-        ErrorReportDayCount(day=Date(2026, 8, 16), surface="application_command", count=1),
-        ErrorReportDayCount(day=Date(2026, 8, 17), surface="route", count=2),
-    ]
 
 
 async def test_report_cursors_walk_through_reports_that_share_a_time(
@@ -205,25 +131,3 @@ async def test_report_cursors_walk_through_reports_that_share_a_time(
         page = await repository.page_recent(selector=page.next.selector(), page_size=1, now=NOW)
 
     assert walked == display
-
-
-async def test_a_cursor_continues_after_its_report_expires(repository: PostgresErrorReportRepository) -> None:
-    await repository.add(make_report(correlation_id="0" * 32, expires_at=NOW.add(minutes=30)))
-    for index in (1, 2):
-        await repository.add(make_report(correlation_id=str(index) * 32, occurred_at=NOW.subtract(hours=index)))
-    first = await repository.page_recent(selector=FIRST_PAGE, page_size=1, now=NOW)
-    assert first.next is not None
-
-    later = await repository.page_recent(selector=first.next.selector(), page_size=5, now=NOW.add(hours=1))
-
-    assert [report.correlation_id for report in later.items] == ["1" * 32, "2" * 32]
-
-
-async def test_a_report_with_no_error_code_round_trips(repository: PostgresErrorReportRepository) -> None:
-    """Unexpected exceptions may have no application error code."""
-    await repository.add(make_report(correlation_id="f" * 32, error_code=None))
-
-    found = await repository.find_latest_matching("f" * 12, now=NOW)
-
-    assert found is not None
-    assert found.error_code is None

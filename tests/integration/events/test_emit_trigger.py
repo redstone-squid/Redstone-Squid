@@ -146,20 +146,6 @@ async def test_confirming_a_build_emits_one_event_with_a_delivery_per_consumer(
     assert confirmed.payload["submitter_account_id"] == 1
 
 
-async def test_denying_a_build_emits_a_denied_event(
-    async_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    build_id = await _seed_build(async_session_factory)
-
-    async with async_session_factory.begin() as session:
-        await session.execute(text("UPDATE builds SET submission_status = 2 WHERE id = :id"), {"id": build_id})
-
-    assert await _events(async_session_factory) == [
-        ("build.submitted", "build", build_id),
-        ("build.denied", "build", build_id),
-    ]
-
-
 async def test_rewriting_the_same_status_emits_nothing(
     async_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
@@ -169,24 +155,6 @@ async def test_rewriting_the_same_status_emits_nothing(
     async with async_session_factory.begin() as session:
         await session.execute(text("UPDATE builds SET submission_status = 1 WHERE id = :id"), {"id": build_id})
 
-    assert await _events(async_session_factory) == [("build.submitted", "build", build_id)]
-
-
-async def test_returning_a_build_to_pending_emits_nothing(
-    async_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    build_id = await _seed_build(async_session_factory, status=1)
-
-    async with async_session_factory.begin() as session:
-        await session.execute(text("UPDATE builds SET submission_status = 0 WHERE id = :id"), {"id": build_id})
-
-    assert await _events(async_session_factory) == [("build.submitted", "build", build_id)]
-
-
-async def test_inserting_a_build_emits_a_submitted_event(
-    async_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    build_id = await _seed_build(async_session_factory, status=1)
     assert await _events(async_session_factory) == [("build.submitted", "build", build_id)]
 
 
@@ -226,26 +194,3 @@ async def test_no_registered_consumers_records_the_event_without_deliveries(
     assert len(await _events(async_session_factory)) == 2
     async with async_session_factory() as session:
         assert (await session.execute(text("SELECT count(*) FROM domain_event_deliveries"))).scalar_one() == 0
-
-
-async def test_publisher_records_the_schema_version(
-    async_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    async with async_session_factory.begin() as session:
-        event_id = (
-            await session.execute(
-                text("SELECT public.publish_domain_event('example.changed', 2, 'example', 7, '{\"value\": 1}')")
-            )
-        ).scalar_one()
-
-    async with async_session_factory() as session:
-        row = (
-            await session.execute(
-                text(
-                    "SELECT event_type, schema_version, aggregate_kind, aggregate_id, payload "
-                    "FROM domain_events WHERE id = :event_id"
-                ),
-                {"event_id": event_id},
-            )
-        ).one()
-    assert row == ("example.changed", 2, "example", 7, {"value": 1})

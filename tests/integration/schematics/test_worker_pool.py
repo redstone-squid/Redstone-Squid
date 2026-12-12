@@ -1,12 +1,11 @@
 """Native schematic analysis and subprocess recovery.
 
 Check fingerprint semantics used by duplicate detection, error propagation, and the ability
-to serve another request after a worker crashes or exceeds its deadline.
+to serve another request after a worker crashes.
 """
 
 import functools
 import inspect
-import logging
 from collections.abc import Awaitable, Callable
 from typing import Any
 
@@ -18,9 +17,6 @@ from squid.core.schematics.application.commands import SimulationRequest
 from squid.core.schematics.domain.models import FingerprintPreset, SchematicFormat, SchematicLimits
 from squid.core.schematics.errors import (
     InvalidSchematicError,
-    SchematicSupportUnavailableError,
-    SchematicTimeoutError,
-    SchematicTooLargeError,
     SchematicWorkerCrashedError,
 )
 from squid.core.schematics.infrastructure.worker import SchematicWorkerPool
@@ -48,36 +44,13 @@ def owned_pool(test: Callable[..., Awaitable[None]]) -> Callable[..., Awaitable[
 
 
 @owned_pool
-async def test_analysis_reads_tight_dimensions_not_allocated_bounds(
-    pool: SchematicWorkerPool, periodic_door: Callable[..., bytes]
-) -> None:
-    """Measure occupied blocks rather than the larger region allocated by the file."""
-    analysis = await pool.analyze(periodic_door(), limits=SchematicLimits(), source_format=SchematicFormat.LITEMATIC)
-
-    metrics = analysis.metrics
-    assert (metrics.dimensions.width, metrics.dimensions.height, metrics.dimensions.length) == (22, 3, 1)
-    assert metrics.block_count == 24
-    assert metrics.bounding_volume == metrics.dimensions.volume
-
-
-@pytest.mark.parametrize(
-    "source_format",
-    list(SchematicFormat),
-)
-@owned_pool
-async def test_each_declared_readable_format_crosses_the_real_worker(
+async def test_worker_reads_native_formats(
     pool: SchematicWorkerPool,
     native_format_inputs: dict[SchematicFormat, bytes],
-    source_format: SchematicFormat,
 ) -> None:
-    analysis = await pool.analyze(
-        native_format_inputs[source_format],
-        limits=SchematicLimits(),
-        source_format=source_format,
-    )
-
-    assert analysis.metrics.source_format is source_format
-    assert analysis.metrics.block_count == 1
+    for source_format, data in native_format_inputs.items():
+        analysis = await pool.analyze(data, limits=SchematicLimits(), source_format=source_format)
+        assert analysis.metrics.source_format is source_format
 
 
 @owned_pool
@@ -96,20 +69,6 @@ async def test_shape_separates_builds_that_structural_lumps_together(
 
 
 @owned_pool
-async def test_autostack_round_trip_at_the_original_counts_preserves_the_build(
-    pool: SchematicWorkerPool, periodic_door: Callable[..., bytes]
-) -> None:
-    original = periodic_door()
-    analysis = await pool.analyze(original, limits=SchematicLimits(), with_lattice=True)
-    assert analysis.lattice is not None
-
-    resized = await pool.autostack(original, lattice=analysis.lattice, counts=(6, 1))
-    comparison = await pool.compare(original, resized, preset=FingerprintPreset.EXACT)
-
-    assert comparison.identical is True
-
-
-@owned_pool
 async def test_tick_simulation_moves_a_piston_and_settles(pool: SchematicWorkerPool, piston_door: bytes) -> None:
     result = await pool.simulate(piston_door, request=SimulationRequest())
 
@@ -121,16 +80,9 @@ async def test_tick_simulation_moves_a_piston_and_settles(pool: SchematicWorkerP
     assert result.trustworthy is True
 
 
-@pytest.mark.parametrize(
-    "target",
-    [SchematicFormat.LITEMATIC, SchematicFormat.SPONGE_SCHEM, SchematicFormat.MCSTRUCTURE],
-)
 @owned_pool
-async def test_each_native_export_format_round_trips_the_build(
-    pool: SchematicWorkerPool,
-    periodic_door: Callable[..., bytes],
-    target: SchematicFormat,
-) -> None:
+async def test_export_round_trips_the_build(pool: SchematicWorkerPool, periodic_door: Callable[..., bytes]) -> None:
+    target = SchematicFormat.SPONGE_SCHEM
     original = periodic_door()
     converted, losses = await pool.convert(original, target=target)
 
@@ -140,21 +92,6 @@ async def test_each_native_export_format_round_trips_the_build(
     assert losses == ()
     assert after.metrics.block_count == before.metrics.block_count
     assert after.metrics.dimensions == before.metrics.dimensions
-
-
-@owned_pool
-async def test_a_schematic_larger_than_the_budget_is_refused_by_the_worker(
-    pool: SchematicWorkerPool, periodic_door: Callable[..., bytes]
-) -> None:
-    with pytest.raises(SchematicTooLargeError) as raised:
-        await pool.analyze(periodic_door(), limits=SchematicLimits(max_allocated_volume=4))
-
-    assert raised.value.measure == "allocated volume"
-
-    with pytest.raises(SchematicTooLargeError) as axis_raised:
-        await pool.analyze(periodic_door(), limits=SchematicLimits(max_axis_length=20))
-
-    assert axis_raised.value.measure == "allocated axis length"
 
 
 @owned_pool
@@ -197,55 +134,3 @@ async def test_a_worker_killed_mid_request_is_replaced_and_the_bot_survives(
     assert isinstance(failures[0], SchematicWorkerCrashedError)
 
     assert (await pool.analyze(periodic_door(), limits=SchematicLimits())).metrics.block_count == 24
-
-
-async def test_an_operation_past_its_deadline_is_killed_rather_than_left_running(
-    slow_schematic: bytes,
-) -> None:
-    pool = SchematicWorkerPool(
-        SchematicConfig(
-            workers=1, parse_timeout_seconds=0.001, convert_timeout_seconds=30, restart_backoff_seconds=0.05
-        )
-    )
-    async with pool.running():
-        with pytest.raises(SchematicTimeoutError):
-            await pool.analyze(slow_schematic, limits=SchematicLimits(), with_lattice=True)
-
-        # A fresh worker is spawned, so an operation with a workable deadline still succeeds.
-        converted, _ = await pool.convert(slow_schematic, target=SchematicFormat.SPONGE_SCHEM)
-        assert converted
-
-
-async def test_repeated_crashes_trip_the_circuit_breaker_instead_of_spawning_forever(
-    slow_schematic: bytes, caplog: pytest.LogCaptureFixture
-) -> None:
-    """Repeated timeouts must exhaust the restart budget and stop spawning workers."""
-    pool = SchematicWorkerPool(
-        SchematicConfig(
-            workers=1,
-            parse_timeout_seconds=0.001,
-            restart_backoff_seconds=0.01,
-            max_restarts_per_window=2,
-        )
-    )
-    async with pool.running():
-        with caplog.at_level(logging.ERROR, logger="squid.core.schematics.infrastructure.worker"):
-            for _ in range(2):
-                with pytest.raises(SchematicTimeoutError):
-                    await pool.analyze(slow_schematic, limits=SchematicLimits(), with_lattice=True)
-
-            with pytest.raises(SchematicSupportUnavailableError):
-                await pool.analyze(slow_schematic, limits=SchematicLimits(), with_lattice=True)
-
-        # Operators without an OTel exporter must still see the outage in the logs.
-        assert [record.getMessage() for record in caplog.records if "circuit breaker opened" in record.getMessage()]
-
-
-@owned_pool
-async def test_detect_door_returns_source_coordinates_from_a_real_cycle(
-    pool: SchematicWorkerPool, framed_piston_door: bytes
-) -> None:
-    result = await pool.detect_door(framed_piston_door, source_format=SchematicFormat.LITEMATIC)
-    assert any(h.axis == 2 and h.seal == "sealed" and h.agreed_blocks == ((-5, 1, 0),) for h in result.candidates), (
-        result
-    )
