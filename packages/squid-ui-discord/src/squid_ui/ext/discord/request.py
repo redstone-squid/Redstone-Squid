@@ -5,14 +5,14 @@ Discord source. Its response ledger records managed deferral, delivered response
 modal opening. Helpers resolving the same source share that record, so the first reply
 can complete a deferral and later replies use follow-ups without acknowledging twice.
 
-Requests are cached on source extras, or in a weak-key fallback when supported.
-Sources that support neither mechanism receive a fresh request on each resolution.
+The source owns its request. For sources without writable storage, concurrent
+callers share the request while it is in use.
 """
 
-import contextlib
+import asyncio
 import weakref
 from collections.abc import Awaitable, Callable, Hashable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Generic, Literal, TypeVar, Unpack, cast, overload
 
 import discord
@@ -56,8 +56,7 @@ type RequestOrigin[ContextT = object] = RequestSource | ActionEvent[ContextT]
 """Anything a request can be resolved from: a native source, or a component event."""
 
 _MEMO_KEY = "squid_ui.ext.discord.request"
-_MEMO: weakref.WeakKeyDictionary[Any, Request[Any, Any]] = weakref.WeakKeyDictionary()
-"""Requests for sources without an `extras` mapping (command contexts, messages, test doubles)."""
+_MEMO: weakref.WeakKeyDictionary[Any, _RequestMemo] = weakref.WeakKeyDictionary()
 
 
 @dataclass(frozen=True, slots=True)
@@ -130,25 +129,30 @@ class _SourceDetails:
         )
 
 
-def _memo_get(source: object) -> Request[Any, Any] | None:
-    extras = getattr(source, "extras", None)
-    if isinstance(extras, dict):
-        found = extras.get(_MEMO_KEY)
-        return found if isinstance(found, Request) else None
-    try:
-        return _MEMO.get(source)
-    except TypeError:
-        return None
+@dataclass(slots=True)
+class _RequestMemo:
+    """Serialize initialization while a locale resolver may yield to another handler."""
 
+    lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+    source_owned: bool = True
+    request: Request[Any, Any] | weakref.ReferenceType[Request[Any, Any]] | None = None
 
-def _memo_set(source: object, request: Request[Any, Any]) -> None:
-    extras = getattr(source, "extras", None)
-    if isinstance(extras, dict):
-        extras[_MEMO_KEY] = request
-        return
-    # Not weak-referenceable: the caller keeps the request it was handed.
-    with contextlib.suppress(TypeError):
-        _MEMO[source] = request
+    @classmethod
+    def for_source(cls, source: object) -> _RequestMemo:
+        storage = getattr(source, "extras", None)
+        if not isinstance(storage, dict):
+            storage = getattr(source, "__dict__", None)
+        if isinstance(storage, dict):
+            if not isinstance(memo := storage.get(_MEMO_KEY), cls):
+                storage[_MEMO_KEY] = memo = cls()
+            return memo
+        try:
+            if (memo := _MEMO.get(source)) is None:
+                _MEMO[source] = memo = cls(source_owned=False)
+        except TypeError:
+            # Unhashable or not weak-referenceable.
+            return cls()
+        return memo
 
 
 # A request exposes its client but never replaces it with another client type.
@@ -156,7 +160,7 @@ OwnerT = TypeVar("OwnerT", default=Any)
 ClientT = TypeVar("ClientT", bound=discord.Client, covariant=True, default=discord.Client)
 
 
-@dataclass(slots=True, eq=False)
+@dataclass(slots=True, eq=False, weakref_slot=True)
 class Request(Generic[OwnerT, ClientT]):
     """One Discord source, its resolved owner and locale, and its facade response ledger.
 
@@ -649,47 +653,44 @@ async def _resolve_request[ContextT](
         native = source
     details = _SourceDetails.read(native)
     runtime = Lifetime.runtime_for(native)
-    if scope is not None:
-        scope._require_live()
-        if scope.runtime is not runtime:
-            message = "the request source belongs to a different Discord runtime"
-            raise ValueError(message)
-    inferred: Scope[Any, Any] | None = None
-    if root is not None:
-        inferred = runtime.scope_of_root(root)
-    elif (binding := _command_binding(details.command)) is not None:
-        inferred = _binding_scope(runtime, binding)
-    if scope is not None and inferred is not None and scope is not inferred:
-        message = "the request source belongs to a different UI scope"
-        raise ValueError(message)
-    selected = scope if scope is not None else inferred
-    found = _memo_get(native)
-    if found is not None:
-        found.scope._require_live()
-        if selected is not None and found.scope is not selected:
-            if found.scope is not runtime.app or found.responded:
-                message = "the request already belongs to a different UI scope"
+    memo = _RequestMemo.for_source(native)
+    async with memo.lock:
+        if scope is not None:
+            scope._require_live()
+            if scope.runtime is not runtime:
+                message = "the request source belongs to a different Discord runtime"
                 raise ValueError(message)
-            found._scope = selected
-        if root is not None and found.root is None:
-            found.root = root
-            found.localization = root.localization
-        return found
-    if localization is None:
-        localization = runtime.defaults.localization
-        if runtime.localization is not None:
-            localization = await runtime.localization(native)
-    selected = runtime.app if selected is None else selected
-    selected._require_live()
-    resolved = Request[Any, Any](
-        runtime,
-        selected,
-        details,
-        localization,
-        root,
-    )
-    _memo_set(native, resolved)
-    return resolved
+        inferred: Scope[Any, Any] | None = None
+        if root is not None:
+            inferred = runtime.scope_of_root(root)
+        elif (binding := _command_binding(details.command)) is not None:
+            inferred = _binding_scope(runtime, binding)
+        if scope is not None and inferred is not None and scope is not inferred:
+            message = "the request source belongs to a different UI scope"
+            raise ValueError(message)
+        selected = scope if scope is not None else inferred
+        found = memo.request() if isinstance(memo.request, weakref.ReferenceType) else memo.request
+        if found is not None:
+            found.scope._require_live()
+            if selected is not None and found.scope is not selected:
+                if found.scope is not runtime.app or found.responded:
+                    message = "the request already belongs to a different UI scope"
+                    raise ValueError(message)
+                found._scope = selected
+            if root is not None and found.root is None:
+                found.root = root
+                found.localization = root.localization
+            return found
+        if localization is None:
+            localization = runtime.defaults.localization
+            if runtime.localization is not None:
+                localization = await runtime.localization(native)
+        selected = runtime.app if selected is None else selected
+        selected._require_live()
+        resolved = Request[Any, Any](runtime, selected, details, localization, root)
+        # A strong request in the weak-key fallback would keep its own source alive.
+        memo.request = resolved if memo.source_owned else weakref.ref(resolved)
+        return resolved
 
 
 __all__ = ["Deferral", "Request", "RequestOrigin", "SourceKind", "request"]
