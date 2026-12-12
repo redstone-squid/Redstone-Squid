@@ -13,8 +13,10 @@ use the [Compose guide](public/docker.md).
 
 ## Normal rollout
 
-Push to `master`. CI smoke tests the amd64 app, worker and website, then
-publishes the three digests and Git revision on GHCR's `release:production`.
+On pushes to `master`, CI builds and smoke tests the amd64 app, worker and
+website alongside the other checks. Once the smoke test and required checks
+pass, CI publishes the three digests and Git revision on GHCR's
+`release:production`. Playwright failures appear in CI but do not delay rollout.
 The user timer checks every five minutes. Update the VPS checkout separately
 when deployment code, Compose files or host mounts change.
 

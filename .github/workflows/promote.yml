@@ -1,0 +1,53 @@
+name: Promote release
+
+permissions: {}
+
+on:
+  workflow_call:
+    inputs:
+      app_image:
+        type: string
+        required: true
+      worker_image:
+        type: string
+        required: true
+      web_image:
+        type: string
+        required: true
+
+concurrency:
+  group: production
+  cancel-in-progress: false
+
+jobs:
+  promote:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      packages: write
+    env:
+      REGISTRY: ghcr.io
+    steps:
+      - name: Authenticate to the container registry
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+          GHCR_USER: ${{ github.actor }}
+        run: printf '%s' "$GHCR_TOKEN" | docker login "$REGISTRY" --username "$GHCR_USER" --password-stdin
+
+      - name: Create the BuildKit builder
+        run: docker buildx create --driver docker-container --use
+
+      - name: Promote the tested release
+        env:
+          WEB_IMAGE: ${{ inputs.web_image }}
+          APP_IMAGE: ${{ inputs.app_image }}
+          WORKER_IMAGE: ${{ inputs.worker_image }}
+          IMAGE_REPOSITORY: ${{ github.repository }}
+        run: |
+          for image in "$APP_IMAGE" "$WORKER_IMAGE" "$WEB_IMAGE"; do
+            [[ "$image" =~ @sha256:[0-9a-f]{64}$ ]] || exit 1
+          done
+          echo 'FROM scratch' | docker buildx build --push --tag "$REGISTRY/${IMAGE_REPOSITORY,,}/release:production" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --label "squid.app=$APP_IMAGE" --label "squid.worker=$WORKER_IMAGE" --label "squid.web=$WEB_IMAGE" -

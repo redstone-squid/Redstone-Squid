@@ -4,11 +4,14 @@ permissions: {}
 
 on:
   workflow_call:
+    outputs:
+      app_image:
+        value: ${{ jobs.release.outputs.app_image }}
+      worker_image:
+        value: ${{ jobs.release.outputs.worker_image }}
+      web_image:
+        value: ${{ jobs.release.outputs.web_image }}
   workflow_dispatch:
-
-concurrency:
-  group: production
-  cancel-in-progress: false
 
 env:
   REGISTRY: ghcr.io
@@ -21,6 +24,10 @@ jobs:
     permissions:
       contents: read
       packages: write # Publish release images and their BuildKit attestations.
+    outputs:
+      app_image: ${{ steps.references.outputs.app_image }}
+      worker_image: ${{ steps.references.outputs.worker_image }}
+      web_image: ${{ steps.references.outputs.web_image }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -104,14 +111,14 @@ jobs:
           WORKER_IMAGE: ${{ steps.references.outputs.worker_image }}
         run: bash deploy/smoke.sh "$APP_IMAGE" "$WORKER_IMAGE" "$WEB_IMAGE"
 
-      - name: Promote the tested release
-        if: github.ref == 'refs/heads/master'
-        env:
-          WEB_IMAGE: ${{ steps.references.outputs.web_image }}
-          APP_IMAGE: ${{ steps.references.outputs.app_image }}
-          WORKER_IMAGE: ${{ steps.references.outputs.worker_image }}
-          IMAGE_REPOSITORY: ${{ github.repository }}
-        run: |
-          echo 'FROM scratch' | docker buildx build --push --tag "$REGISTRY/${IMAGE_REPOSITORY,,}/release:production" \
-            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
-            --label "squid.app=$APP_IMAGE" --label "squid.worker=$WORKER_IMAGE" --label "squid.web=$WEB_IMAGE" -
+  manual-deploy:
+    name: Manual deployment
+    needs: release
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master'
+    permissions:
+      packages: write
+    uses: ./.github/workflows/promote.yml
+    with:
+      app_image: ${{ needs.release.outputs.app_image }}
+      worker_image: ${{ needs.release.outputs.worker_image }}
+      web_image: ${{ needs.release.outputs.web_image }}

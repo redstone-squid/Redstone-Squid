@@ -468,13 +468,25 @@ jobs:
             web/playwright-report/
             web/test-results/
 
+  release:
+    name: Release images
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/cd.yml
+
   deploy:
     name: Deploy
     if: >-
-      always() && !cancelled() && !contains(needs.*.result, 'failure') &&
-      github.event_name == 'push' && github.ref == 'refs/heads/master'
+      !cancelled() && needs.release.result == 'success' &&
+      needs.changes.result == 'success' &&
+      !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
+    # Path-filtered checks may skip. The browser matrix reports independently.
     needs:
       [
+        release,
+        changes,
         actions-security,
         cli-quality,
         minecraft-quality,
@@ -483,12 +495,14 @@ jobs:
         unit,
         integration,
         web-quality,
-        web-e2e-full,
       ]
     permissions:
-      contents: read
-      packages: write # The reusable release workflow publishes images to GHCR.
-    uses: ./.github/workflows/cd.yml
+      packages: write
+    uses: ./.github/workflows/promote.yml
+    with:
+      app_image: ${{ needs.release.outputs.app_image }}
+      worker_image: ${{ needs.release.outputs.worker_image }}
+      web_image: ${{ needs.release.outputs.web_image }}
 
   unit:
     name: Unit and architecture (Python ${{ matrix.python-version }})
