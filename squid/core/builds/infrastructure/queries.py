@@ -20,7 +20,7 @@ from sqlalchemy import (
 )
 from sqlalchemy import text as sql_text
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import joinedload
+from sqlalchemy.orm import contains_eager, joinedload, load_only
 
 from squid.core.accounts.infrastructure.attribution import attributed_credits, public_account_ids
 from squid.core.accounts.models import Account, CreatorAlias
@@ -30,6 +30,7 @@ from squid.core.builds.application.queries import (
     BuildListSort,
     BuildTagChoice,
     BuildTagChoices,
+    CatalogueBuildRow,
     CreatorBuilds,
     CreatorCollaborator,
     CreatorYear,
@@ -91,18 +92,37 @@ from squid.core.versions.infrastructure.catalogue import ReleaseSnapshot
 from squid.core.versions.models import Version
 
 
-def _public_summary_from_selected_row(
-    row: Mapping[str, Any],
-    *,
-    retained_preview: PublicBuildPreview | None = None,
-    credits: Sequence[Credit],
-    versions: Sequence[str],
-    catalogue: ReleaseCatalogue,
-    links: Sequence[BuildLink],
-    title_tags: Mapping[str, Sequence[str]],
-    assignments: Sequence[TagAssignment],
-) -> PublicBuildSummary:
-    """Map only the columns selected by the public-summary read model."""
+def _catalogue_listing() -> Select[*tuple[Any, ...]]:
+    """One row per build, including the category fields that determine its title."""
+    return (
+        select(
+            Build.id,
+            Build.submission_status,
+            Build.category,
+            Build.width,
+            Build.height,
+            Build.depth,
+            Build.display_name,
+            Build.ai_generated,
+            Build.extra_info["unknown_restrictions"].label("unknown_restrictions"),
+            Build.extra_info["unknown_patterns"].label("unknown_patterns"),
+            Door.orientation.label("door_orientation"),
+            Door.parameterization.label("door_expansion"),
+            Entrance.door_width,
+            Entrance.door_height,
+            Entrance.door_depth,
+            Extender.orientation.label("extender_orientation"),
+            Extender.extension_length,
+        )
+        .select_from(Build)
+        .outerjoin(Entrance.__table__, Entrance.build_id == Build.id)
+        .outerjoin(Door.__table__, Door.build_id == Build.id)
+        .outerjoin(Extender.__table__, Extender.build_id == Build.id)
+    )
+
+
+def _catalogue_build(row: Mapping[str, Any], assignments: Sequence[TagAssignment], **fields: Any) -> Build:
+    """Use the domain's title formatter for both the compact listing and full summaries."""
     try:
         category = BuildCategory(row["category"])
         status = BuildStatus(row["submission_status"])
@@ -120,55 +140,61 @@ def _public_summary_from_selected_row(
     extra_info: Info = {}
     unresolved.write(extra_info)
 
-    common: dict[str, Any] = {
-        "id": row["id"],
+    fields.update(
+        id=row["id"],
+        submission_status=status,
+        width=row["width"],
+        height=row["height"],
+        depth=row["depth"],
+        tags=list(assignments),
+        extra_info=extra_info,
+        display_name=row["display_name"],
+        ai_generated=row["ai_generated"],
+    )
+    if category in (BuildCategory.DOOR, BuildCategory.ENTRANCE):
+        fields.update(door_width=row["door_width"], door_height=row["door_height"], door_depth=row["door_depth"])
+    if category is BuildCategory.DOOR:
+        return Door(**fields, orientation=row["door_orientation"], parameterization=row["door_expansion"])
+    if category is BuildCategory.EXTENDER:
+        return Extender(**fields, orientation=row["extender_orientation"], extension_length=row["extension_length"])
+    return BUILD_CLASS_BY_CATEGORY[category](**fields)
+
+
+def _public_summary_from_selected_row(
+    row: Mapping[str, Any],
+    *,
+    retained_preview: PublicBuildPreview | None = None,
+    credits: Sequence[Credit],
+    versions: Sequence[str],
+    catalogue: ReleaseCatalogue,
+    links: Sequence[BuildLink],
+    assignments: Sequence[TagAssignment],
+) -> PublicBuildSummary:
+    """Map only the columns selected by the public-summary read model."""
+    fields: dict[str, Any] = {
         "revision": row["revision"],
-        "submission_status": status,
         "versions": list(versions),
         "release_declaration": row["release_declaration"],
         "version_spec": row["version_spec"],
         "timing_convention": row["timing_convention"],
-        "width": row["width"],
-        "height": row["height"],
-        "depth": row["depth"],
         "dimensions_approximate": row["dimensions_approximate"],
         "reported_volume_approximate": row["reported_volume_approximate"],
         "reported_volume": row["reported_volume"],
-        "tags": list(assignments),
-        "patterns": list(title_tags["patterns"]),
-        "wiring_placement_restrictions": list(title_tags["wiring-placement"]),
-        "animated_restrictions": list(title_tags["animated"]),
-        "component_restrictions": list(title_tags["component"]),
-        "miscellaneous_restrictions": list(title_tags["miscellaneous"]),
-        "extra_info": extra_info,
         "credits": list(credits),
         "links": list(links),
-        "display_name": row["display_name"],
         "submission_time": row["submission_time"],
         "edited_time": row["edited_time"],
-        "ai_generated": row["ai_generated"],
     }
-    if category in (BuildCategory.DOOR, BuildCategory.ENTRANCE):
-        common.update(
-            door_width=row["door_width"],
-            door_height=row["door_height"],
-            door_depth=row["door_depth"],
+    if row["category"] in (BuildCategory.DOOR, BuildCategory.ENTRANCE):
+        fields.update(
             normal_opening_time=row["normal_opening_time"],
             normal_closing_time=row["normal_closing_time"],
             normal_closing_time_approximate=row["normal_closing_time_approximate"],
             normal_opening_time_approximate=row["normal_opening_time_approximate"],
         )
-    if category is BuildCategory.DOOR:
-        build = Door(**common, orientation=row["door_orientation"], parameterization=row["door_expansion"])
-    elif category is BuildCategory.EXTENDER:
-        build = Extender(
-            **common,
-            orientation=row["extender_orientation"],
-            extension_length=row["extension_length"],
-            extender_type=row["extender_type"],
-        )
-    else:
-        build = BUILD_CLASS_BY_CATEGORY[category](**common)
+    elif row["category"] == BuildCategory.EXTENDER:
+        fields["extender_type"] = row["extender_type"]
+    build = _catalogue_build(row, assignments, **fields)
     build.retained_preview = retained_preview
     build.release_catalogue = catalogue
     try:
@@ -339,6 +365,40 @@ class PostgresBuildQueries:
         by_id = await self._summaries(build_ids, approved_only=True)
         return tuple(PublicBuildMention.from_summary(by_id[id].summary) for id in build_ids if id in by_id)
 
+    async def _catalogue_tags(self, build_ids: Sequence[int], *, titles_only: bool) -> dict[int, list[TagAssignment]]:
+        """Preserve tag ordering in titles, loading units and values only for summaries."""
+        statement = (
+            select(TagAssignment)
+            .join(TagAssignment.definition)
+            .where(TagAssignment.build_id.in_(build_ids))
+            .order_by(
+                TagAssignment.build_id,
+                TagAssignment.display_order.nulls_last(),
+                TagDefinition.normalized_name,
+                TagAssignment.tag_id,
+            )
+        )
+        if titles_only:
+            statement = statement.options(
+                load_only(TagAssignment.tag_id, raiseload=True),
+                contains_eager(TagAssignment.definition)
+                .load_only(
+                    TagDefinition.stable_key,
+                    TagDefinition.display_name,
+                    TagDefinition.title_rank,
+                    TagDefinition.semantic_kind,
+                    TagDefinition.restriction_type,
+                    raiseload=True,
+                )
+                .joinedload(TagDefinition.translations),
+            )
+        else:
+            statement = statement.options(*assignment_display_options())
+        assignments: dict[int, list[TagAssignment]] = defaultdict(list)
+        for tag in (await self._active_session().scalars(statement)).unique():
+            assignments[tag.build_id].append(tag)
+        return assignments
+
     async def _summaries(self, build_ids: Sequence[int], *, approved_only: bool) -> dict[int, ListedBuild]:
         if not build_ids:
             return {}
@@ -346,44 +406,24 @@ class PostgresBuildQueries:
         rows = (
             (
                 await session.execute(
-                    select(
-                        Build.id,
+                    _catalogue_listing()
+                    .add_columns(
                         Build.revision,
-                        Build.submission_status,
                         Build.submitter_account_id,
-                        Build.category,
-                        Build.width,
-                        Build.height,
-                        Build.depth,
                         Build.dimensions_approximate,
                         Build.reported_volume_approximate,
                         Build.reported_volume,
-                        Build.display_name,
                         Build.release_declaration,
                         Build.version_spec,
                         Build.timing_convention,
                         Build.submission_time,
                         Build.edited_time,
-                        Build.ai_generated,
-                        Build.extra_info["unknown_restrictions"].label("unknown_restrictions"),
-                        Build.extra_info["unknown_patterns"].label("unknown_patterns"),
-                        Door.orientation.label("door_orientation"),
-                        Door.parameterization.label("door_expansion"),
-                        Entrance.door_width,
-                        Entrance.door_height,
-                        Entrance.door_depth,
                         Entrance.normal_opening_time,
                         Entrance.normal_closing_time,
                         Entrance.normal_closing_time_approximate,
                         Entrance.normal_opening_time_approximate,
-                        Extender.orientation.label("extender_orientation"),
-                        Extender.extension_length,
                         Extender.extender_type,
                     )
-                    .select_from(Build)
-                    .outerjoin(Entrance.__table__, Entrance.build_id == Build.id)
-                    .outerjoin(Door.__table__, Door.build_id == Build.id)
-                    .outerjoin(Extender.__table__, Extender.build_id == Build.id)
                     .where(
                         Build.id.in_(build_ids),
                         Build.submission_status == BuildStatus.APPROVED if approved_only else true(),
@@ -426,35 +466,7 @@ class PostgresBuildQueries:
         ):
             links[link.build_id].append(link)
 
-        assignments: dict[int, list[TagAssignment]] = defaultdict(list)
-        title_tags: dict[int, dict[str, list[str]]] = defaultdict(
-            lambda: {
-                "patterns": [],
-                "wiring-placement": [],
-                "animated": [],
-                "component": [],
-                "miscellaneous": [],
-            }
-        )
-        tag_rows = await session.execute(
-            select(TagAssignment)
-            .options(*assignment_display_options())
-            .join(TagDefinition, TagDefinition.id == TagAssignment.tag_id)
-            .where(TagAssignment.build_id.in_(found_ids))
-            .order_by(
-                TagAssignment.build_id,
-                TagAssignment.display_order.nulls_last(),
-                TagDefinition.normalized_name,
-                TagAssignment.tag_id,
-            )
-        )
-        for assignment in tag_rows.scalars():
-            assignments[assignment.build_id].append(assignment)
-            tag_row = assignment.definition
-            if tag_row.semantic_kind == TagSemanticKind.PATTERN:
-                title_tags[assignment.build_id]["patterns"].append(tag_row.display_name)
-            elif tag_row.semantic_kind == TagSemanticKind.RESTRICTION and tag_row.restriction_type is not None:
-                title_tags[assignment.build_id][tag_row.restriction_type].append(tag_row.display_name)
+        assignments = await self._catalogue_tags(found_ids, titles_only=False)
 
         # Only approved builds show retained previews.
         approved = [row["id"] for row in rows if row["submission_status"] == BuildStatus.APPROVED]
@@ -469,7 +481,6 @@ class PostgresBuildQueries:
                     versions=versions[row["id"]],
                     catalogue=catalogue,
                     links=links[row["id"]],
-                    title_tags=title_tags[row["id"]],
                     assignments=assignments[row["id"]],
                 ),
                 BuildStatus(row["submission_status"]),
@@ -529,6 +540,25 @@ class PostgresBuildQueries:
             page_size=page_size,
         )
         return Page(tuple(entry.summary for entry in page.items), page.total, page.next, page.prev)
+
+    async def list_catalogue_rows(
+        self, *, statuses: frozenset[BuildStatus], selector: PageSelector, page_size: int
+    ) -> Page[CatalogueBuildRow]:
+        """Load the fields used by the title formatter without hydrating a full summary."""
+        session = self._active_session()
+        listing = _catalogue_listing().where(Build.submission_status.in_(statuses))
+        page = await _build_order(BuildListSort.ID).page(
+            session, listing, selector, page_size=page_size, total=await self.count(statuses=statuses)
+        )
+        if not page.items:
+            return page
+        columns = listing.selected_columns.keys()
+        rows = [dict(zip(columns, values, strict=True)) for values in page.items]
+        assignments = await self._catalogue_tags([row["id"] for row in rows], titles_only=True)
+        return replace(
+            page,
+            items=tuple(CatalogueBuildRow.from_build(_catalogue_build(row, assignments[row["id"]])) for row in rows),
+        )
 
     async def list_entries(
         self,

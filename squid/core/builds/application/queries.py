@@ -139,6 +139,30 @@ class PublicBuildDimensions:
 
 
 @dataclass(frozen=True, slots=True)
+class CatalogueBuildRow:
+    """The name and size shown before the reader opens a build."""
+
+    id: int
+    status: PublicBuildStatus
+    catalogue_name: CatalogueName
+    given_name: str | None
+    ai_generated: bool
+    dimensions: PublicBuildDimensions
+
+    @classmethod
+    def from_build(cls, build: Build) -> CatalogueBuildRow:
+        name = build.catalogue_name
+        return cls(
+            build.id,
+            PublicBuildStatus.from_status(build.submission_status),
+            name,
+            name.distinct(build.display_name),
+            bool(build.ai_generated),
+            PublicBuildDimensions(build.width, build.height, build.depth),
+        )
+
+
+@dataclass(frozen=True, slots=True)
 class BuildRecordSummary:
     held_count: int = 0
     former_count: int = 0
@@ -428,6 +452,10 @@ class BuildQueries(Protocol):
         page_size: int,
     ) -> Page[PublicBuildSummary]: ...
 
+    async def list_catalogue_rows(
+        self, *, statuses: frozenset[BuildStatus], selector: PageSelector, page_size: int
+    ) -> Page[CatalogueBuildRow]: ...
+
     async def list_entries(
         self,
         *,
@@ -680,6 +708,20 @@ class BuildQueryService:
                 page_size=page_size,
             )
             return replace(page, items=tuple(await self._with_record_counts(uow, page.items)))
+
+    async def list_catalogue_rows(
+        self,
+        *,
+        statuses: frozenset[BuildStatus],
+        selector: PageSelector = FIRST_PAGE,
+        page_size: int = 20,
+    ) -> Page[CatalogueBuildRow]:
+        """List names and dimensions by descending build ID."""
+        await self._require_listing(statuses, None)
+        async with self._uow_factory() as uow:
+            return await uow.build_queries.list_catalogue_rows(
+                statuses=statuses, selector=selector, page_size=page_size
+            )
 
     async def list_entries(
         self,
