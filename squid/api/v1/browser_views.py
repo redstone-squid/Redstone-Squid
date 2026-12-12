@@ -164,7 +164,7 @@ class BrowserViews:
         titles = await self.application.public_records.build_titles(build.id)
         attachment_count, primary = await self.application.schematics.public_overview(build.id)
         summary = (
-            SchematicSummary.from_domain(
+            SchematicSummary.of(
                 primary,
                 download_url=relative_url_for(
                     request, "build_schematic_content", build_id=build.id, schematic_id=primary.id

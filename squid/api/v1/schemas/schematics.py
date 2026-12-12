@@ -81,7 +81,7 @@ class SchematicSharingSummary(BaseModel):
         )
 
 
-class SchematicSummary(FromDomain[StoredSchematic]):
+class SchematicSummary(BaseModel):
     """Allowlisted analysis metadata for one stored build schematic."""
 
     model_config = ConfigDict(extra="forbid")
@@ -107,21 +107,16 @@ class SchematicSummary(FromDomain[StoredSchematic]):
     download_url: str
 
     @classmethod
-    @override
-    def from_domain(cls, schematic: StoredSchematic, /, *, download_url: str | None = None) -> Self:
+    def of(cls, schematic: StoredSchematic, /, *, download_url: str) -> Self:
         """Render a published schematic with a URL obtained from the API router.
 
-        Raise ValueError if publication is not allowed, its license is missing,
-        or no download URL was supplied.
+        Raise ValueError if publication is not allowed or its license is missing.
         """
         analysis = schematic.analysis
         metrics = analysis.metrics
         license = schematic.publication.license
         if not schematic.publication.is_public_downloadable or license is None:
             msg = "Only public downloadable schematics can be rendered in the public API."
-            raise ValueError(msg)
-        if download_url is None:
-            msg = "Public schematic representations require a route-derived download URL."
             raise ValueError(msg)
         assert schematic.attached_at is not None, "a published schematic has been stored"
         by_name = metrics.blocks_by_name()

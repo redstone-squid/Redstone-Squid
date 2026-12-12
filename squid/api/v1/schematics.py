@@ -67,7 +67,7 @@ async def list_build_schematics(
     page = await schematics.list_public_page(build_id, selector=selector, page_size=page_size, sort=sort)
     return Page[SchematicSummary].from_domain(
         page,
-        lambda schematic: SchematicSummary.from_domain(
+        lambda schematic: SchematicSummary.of(
             schematic,
             download_url=relative_url_for(
                 request,
