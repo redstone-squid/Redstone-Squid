@@ -1,6 +1,7 @@
 import pytest
 
 from squid.core.builds.domain.door_patterns import Opening, arrangements
+from squid.core.builds.domain.hallway_patterns import hallway_outlines
 
 
 @pytest.mark.parametrize(
@@ -53,3 +54,18 @@ def test_vault_shares_only_the_center_layer() -> None:
     assert len(blocks) == 49
     assert {(x, y) for x, y, z in blocks if z == 2} == {(2, 2)}
     assert {(x, y, 4 - z) for x, y, z in blocks} == blocks
+
+
+@pytest.mark.parametrize(
+    ("key", "rows"),
+    [
+        ("banana", ["....#", "...##", "..###", ".###.", "###.."]),
+        ("triangle", ["..#..", ".###.", "#####"]),
+        ("right_triangle", ["#..", "##.", "###"]),
+        ("diamond", ["..##..", ".####.", "######", "######", ".####.", "..##.."]),
+        ("diamond", ["..#..", ".###.", "#####", ".###.", "..#.."]),
+    ],
+)
+def test_hallway_outline(key: str, rows: list[str]) -> None:
+    shapes = dict(hallway_outlines(len(rows[0]), len(rows)))
+    assert shapes[key] == {(x, y) for y, row in enumerate(reversed(rows)) for x, c in enumerate(row) if c == "#"}
