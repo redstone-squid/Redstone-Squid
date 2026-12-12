@@ -387,7 +387,7 @@ async def test_async_computed_delivers_matching_heading_and_card() -> None:
         async def build(self) -> str:
             return self.selected
 
-        @sl.computed()
+        @sl.computed
         async def card(self) -> str:
             return f"card({self.build})"
 

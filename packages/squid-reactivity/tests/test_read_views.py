@@ -288,27 +288,21 @@ def test_closed_transactions_release_cached_values_even_in_copied_contexts(rollb
     assert inherited.run(lambda: owner.box) is owner.box
 
 
-def test_default_decorators_keep_ambient_results_local_to_each_view() -> None:
-    ambient = [0]
-    calls: list[str] = []
+def test_computed_keeps_ambient_results_local_to_each_view() -> None:
+    ambient = 0
+    calls: list[int] = []
 
     class Owner(Reactive):
         @computed
-        def bare(self) -> int:
-            calls.append("bare")
-            return ambient[0]
-
-        @computed()
-        def configured(self) -> int:
-            calls.append("configured")
-            return ambient[0]
+        def snapshot(self) -> int:
+            calls.append(ambient)
+            return ambient
 
     owner = Owner()
-    assert owner.bare == owner.configured == 0
-    for value in (1, 2):
-        ambient[0] = value
+    assert owner.snapshot == 0
+    for ambient in (1, 2):
         with transaction():
-            assert owner.bare == owner.configured == value
-            assert owner.bare == owner.configured == value
-        assert owner.bare == owner.configured == 0
-    assert calls == ["bare", "configured"] * 3
+            assert owner.snapshot == ambient
+            assert owner.snapshot == ambient
+        assert owner.snapshot == 0
+    assert calls == [0, 1, 2]

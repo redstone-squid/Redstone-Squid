@@ -22,7 +22,7 @@ from squid_reactivity.transactions._engine import _write, report_undeclared_writ
 class Reactive(ReactiveStateOwner):
     """A model with tracked fields, cached computations, and transaction-aware writes.
 
-    Declare fields with state() and derived properties with computed(). Consumers can
+    Declare fields with state() and derived properties with @computed. Consumers can
     capture reads and subscribe to the resulting addresses through Subscriptions.
     Fields without defaults must be assigned before initialization finishes.
 

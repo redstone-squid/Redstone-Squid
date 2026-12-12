@@ -70,7 +70,7 @@ class ResourceTypes(Component):
     async def derived(self) -> int:
         return 1
 
-    @sl.computed()
+    @sl.computed
     async def formatted(self) -> str:
         return str(self.derived)
 

@@ -1,6 +1,6 @@
 """Track dependencies between model fields and publish related changes together.
 
-Declare fields with state() and derived values with computed() on a Reactive model.
+Declare fields with state() and derived values with @computed on a Reactive model.
 Reads record dependencies; assignments advance versions and notify subscribers.
 A transaction stages related writes and publishes them when its block succeeds.
 Resources cache asynchronous loads; operations expose explicitly started work

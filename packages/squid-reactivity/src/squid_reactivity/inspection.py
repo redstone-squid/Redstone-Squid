@@ -7,7 +7,7 @@ versions, identities, and dependencies without reading field values.
 from dataclasses import dataclass
 
 from squid_reactivity._access import ReactiveStateOwner
-from squid_reactivity._derived import _Computed
+from squid_reactivity._computed import _Computed
 from squid_reactivity._model import _descriptors, _state_fields
 from squid_reactivity._trace import Computation, Invalidation, ListenerDecision, Trace, trace
 
