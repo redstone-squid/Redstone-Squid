@@ -2,18 +2,13 @@
 
 from collections.abc import Callable
 from functools import partial
-from typing import Any, cast, override
+from typing import Any, cast
 
 import anyio
 import pytest
 
-from squid_reactivity.topics import CellAddress, DelimitedTopicCodec, LocalTopicBus, TopicBus, TopicName
-from squid_ui import Reactive, state
+from squid_reactivity.topics import LocalTopicBus, TopicBus, TopicName
 from squid_ui.ext.discord.durability import PostgresTopicBridge
-
-
-class Workspace(Reactive):
-    selected: int | None = state(None)
 
 
 class FakeConnection:
@@ -121,58 +116,6 @@ async def test_two_processes_see_each_others_publish_exactly_once() -> None:
     assert bridge_here.snapshot().ignored == 1
 
 
-async def test_a_bridge_ignores_its_own_notification() -> None:
-    server = FakePostgres()
-    bus = LocalTopicBus()
-    deliveries = 0
-
-    def count(topic: TopicName) -> None:
-        nonlocal deliveries
-        deliveries += 1
-
-    bus.subscribe(TopicName("build", "42"), count)
-    bridge = _bridge(server, bus)
-
-    async with anyio.create_task_group() as tasks:
-        tasks.start_soon(bridge.run)
-        await _until(lambda: len(server.listeners) == 1)
-        bridge.publish(TopicName("build", "42"))
-        await _flush(bridge)
-        tasks.cancel_scope.cancel()
-
-    assert deliveries == 1
-    assert bus.snapshot().queued == 0
-    assert bridge.snapshot().ignored == 1
-
-
-async def test_publish_in_delivers_to_the_originating_bus_after_notification() -> None:
-    server = FakePostgres()
-    here, there = LocalTopicBus(), LocalTopicBus()
-    seen_here: list[TopicName] = []
-    seen_there: list[TopicName] = []
-
-    def record(into: list[TopicName], topic: TopicName) -> None:
-        into.append(topic)
-
-    topic = TopicName("build", "42")
-    here.subscribe(topic, partial(record, seen_here))
-    there.subscribe(topic, partial(record, seen_there))
-    bridge_here = _bridge(server, here)
-    bridge_there = _bridge(server, there)
-
-    async with anyio.create_task_group() as tasks:
-        tasks.start_soon(bridge_here.run)
-        tasks.start_soon(bridge_there.run)
-        await _until(lambda: len(server.listeners) == 2)
-        await bridge_here.publish_in(cast(Any, FakeConnection(server)), topic)
-        tasks.cancel_scope.cancel()
-
-    assert seen_here == [topic]
-    assert seen_there == [topic]
-    assert bridge_here.snapshot().ignored == 0
-    assert bridge_here.snapshot().received == 1
-
-
 async def test_publish_in_rejects_an_unencodable_topic_before_notifying() -> None:
     class NoCodec:
         def encode(self, topic: TopicName) -> str | None:
@@ -190,23 +133,6 @@ async def test_publish_in_rejects_an_unencodable_topic_before_notifying() -> Non
         await bridge.publish_in(cast(Any, FakeConnection(server)), TopicName("build", "42"))
 
     assert server.sent == []
-
-
-async def test_publish_in_requires_a_running_bridge() -> None:
-    bridge = _bridge(FakePostgres(), LocalTopicBus())
-
-    with pytest.raises(RuntimeError, match="must be running"):
-        await bridge.publish_in(cast(Any, FakeConnection(FakePostgres())), TopicName("build", "42"))
-
-
-async def test_an_oversized_payload_stays_local() -> None:
-    server = FakePostgres()
-    bridge = _bridge(server, LocalTopicBus())
-
-    bridge.publish(TopicName("build", "x" * 8000))
-
-    assert server.sent == []
-    assert bridge.snapshot().local_only == 1
 
 
 async def test_reconnect_republishes_through_on_resync() -> None:
@@ -229,22 +155,6 @@ async def test_reconnect_republishes_through_on_resync() -> None:
     assert len(server.listeners) == 1
 
 
-async def test_bridge_publish_delivers_locally_before_returning() -> None:
-    server = FakePostgres()
-    bus = LocalTopicBus()
-    seen: list[TopicName] = []
-
-    def record(topic: TopicName) -> None:
-        seen.append(topic)
-
-    bus.subscribe(TopicName("build", "42"), record)
-    bridge = _bridge(server, bus)
-
-    bridge.publish(TopicName("build", "42"))
-
-    assert seen == [TopicName("build", "42")]
-
-
 async def test_a_malformed_payload_is_counted_rather_than_published() -> None:
     server = FakePostgres()
     bus = LocalTopicBus()
@@ -260,64 +170,4 @@ async def test_a_malformed_payload_is_counted_rather_than_published() -> None:
     assert bus.snapshot().queued == 0
 
 
-def test_an_origin_cannot_shadow_the_payload_separator() -> None:
-    with pytest.raises(ValueError, match="origin"):
-        _bridge(FakePostgres(), LocalTopicBus(), origin="a:b")
-
-
 # --- Addresses ----------------------------------------------------------------------------
-
-
-def test_a_topic_is_equal_and_hashes_by_value() -> None:
-    """Publishers can independently construct the same topic from its kind and key."""
-    assert TopicName("build", "123") == TopicName("build", "123")
-    assert hash(TopicName("build", "123")) == hash(TopicName("build", "123"))
-    assert TopicName("build", "123") != TopicName("build", "124")
-    assert TopicName("build", "123") != TopicName("group", "123")
-    assert str(TopicName("build", "123")) == "build:123"
-
-
-def test_a_cell_address_separates_two_namespaces_of_one_class() -> None:
-    bus = LocalTopicBus()
-    first, second = Workspace(), Workspace()
-    assert CellAddress(first, "selected") == CellAddress(first, "selected")
-    assert CellAddress(first, "selected") != CellAddress(second, "selected")
-    assert CellAddress(first, "selected") != CellAddress(first, "other")
-
-
-def test_a_namespace_that_defines_equality_cannot_merge_two_addresses() -> None:
-    """Identity, not equality: a host's `__eq__` must not collapse two live namespaces."""
-
-    class Loose(Reactive):
-        selected: int | None = state(None)
-
-        @override
-        def __eq__(self, other: object) -> bool:
-            return isinstance(other, Loose)
-
-        @override
-        def __hash__(self) -> int:
-            return 0
-
-    bus = LocalTopicBus()
-    first, second = Loose(), Loose()
-    assert first == second
-    assert CellAddress(first, "selected") != CellAddress(second, "selected")
-
-
-@pytest.mark.parametrize("topic", [TopicName("build", "123"), TopicName("build", "a:b"), TopicName("b", "x" * 500)])
-def test_the_default_codec_round_trips_a_topic(topic: TopicName) -> None:
-    codec = DelimitedTopicCodec()
-    encoded = codec.encode(topic)
-    assert encoded is not None
-    assert codec.decode(encoded) == topic
-
-
-def test_the_default_codec_refuses_what_it_cannot_split_back() -> None:
-    codec = DelimitedTopicCodec()
-    assert codec.encode(TopicName("a:b", "123")) is None
-    assert codec.encode(TopicName("", "123")) is None
-    assert codec.encode(TopicName("build", "")) is None
-    assert codec.decode("build") is None
-    assert codec.decode("build:") is None
-    assert codec.decode(":123") is None

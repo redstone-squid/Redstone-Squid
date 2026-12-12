@@ -39,6 +39,9 @@ class BuildQueries(BuildQueryService):
 
 
 class Settings(SettingsService):
+    def __init__(self) -> None:
+        pass
+
     @override
     async def publication_settings(
         self, server_ids: Iterable[int], setting: Setting

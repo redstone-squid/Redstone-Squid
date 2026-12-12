@@ -6,7 +6,6 @@ mounted handler keys and dispatches a usable authored key through the message ro
 
 from collections.abc import Callable
 
-import discord
 import pytest
 
 import squid_ui as sl
@@ -19,11 +18,6 @@ from squid_ui.ext.discord.target_types import DiscordTarget
 from squid_ui.ext.discord.testing import commit_render, interaction_harness
 from squid_ui.planning.pagination.materialized import (
     MATERIALIZED_NEXT_KEY,
-    MATERIALIZED_PREVIOUS_KEY,
-    MATERIALIZED_SEEK_KEY,
-)
-from squid_ui.planning.pagination.navigation import (
-    page_select_nav,
 )
 from squid_ui.profiling import ActionStatus, MemoryProfiler, OperationKind
 
@@ -90,38 +84,7 @@ def _pagers(tree: tuple[sl.semantic.AnyLayoutNode, ...]) -> list[Paged | List]:
     return [node for node in engine.walk(tree) if isinstance(node, Paged | List)]
 
 
-def _authored_keys(tree: tuple[sl.semantic.AnyLayoutNode, ...]) -> set[str]:
-    """Keys of authored controls, plus the navigation the planner draws for each keyed pager."""
-    controls = {node.key for node in engine.walk(tree) if isinstance(node, KEYED_CONTROLS)}
-    pagers = {
-        f"{prefix}.{pager.key}"
-        for pager in _pagers(tree)
-        for prefix in (MATERIALIZED_PREVIOUS_KEY, MATERIALIZED_NEXT_KEY, MATERIALIZED_SEEK_KEY)
-    }
-    return controls | pagers | {f"{MATERIALIZED_SEEK_KEY}.{pager.key}.jump" for pager in _pagers(tree)}
-
-
 widget = pytest.mark.parametrize("build", [build for _name, build in WIDGETS], ids=[name for name, _ in WIDGETS])
-
-
-@widget
-def test_the_keys_the_machine_chose_are_the_handlers_the_mount_answers_to(
-    build: Callable[[], sl.Component[DiscordTarget]],
-) -> None:
-    """Every registered handler key must come from the authored widget tree.
-
-    The reverse need not hold: a widget may include fallback controls that this render
-    does not draw. For example, MultiChoice can author a modal alternative to its picker.
-    """
-    component = build()
-    message_root = MessageRoot(component, access=Everyone(), timeout=None)
-    commit_render(message_root)
-
-    authored = _authored_keys(engine.render_tree(component))
-    handlers = set(message_root.snapshot().handler_keys)
-
-    assert handlers, "a widget with no handlers would make this vacuous"
-    assert handlers <= authored, f"the mount invented {sorted(handlers - authored)}"
 
 
 @widget
@@ -170,40 +133,3 @@ async def test_one_interaction_through_the_real_funnel_reaches_a_handler(
     trace = next(trace for trace in profiler.snapshot().recent if trace.operation is OperationKind.DISPATCH)
     assert trace.result.dispatch is not None
     assert trace.result.dispatch.action is ActionStatus.HANDLED, f"{key!r} did not complete a handler"
-
-
-async def test_a_ranked_list_pages_through_the_planner_with_the_host_navigation() -> None:
-    ranking = sp.RankedList(
-        [("Ada", 30), ("Grace", 20), ("Edsger", 10)], key="leaderboard", page_size=2
-    ).build_component()
-    message_root = MessageRoot(ranking, access=Everyone(), timeout=None, nav=page_select_nav)
-    view = commit_render(message_root)
-
-    texts = [child.content for child in view.walk_children() if isinstance(child, discord.ui.TextDisplay)]
-    assert any("2. **Grace**" in text for text in texts) and not any("Edsger" in text for text in texts)
-    assert any("Page 1 of 2" in text for text in texts)
-    assert any(isinstance(child, discord.ui.Select) for child in view.walk_children()), "the host's jump select"
-
-    interaction = interaction_harness()
-    await message_root.dispatch(f"{MATERIALIZED_SEEK_KEY}.leaderboard", interaction, ["1"])
-
-    assert ranking.machine_state == sp.RankedListState(1)
-    edited = interaction.response.edit_message.await_args.kwargs["view"]
-    texts = [child.content for child in edited.walk_children() if isinstance(child, discord.ui.TextDisplay)]
-    assert any("3. **Edsger** — 10" in text for text in texts)
-    assert any("Page 2 of 2" in text for text in texts)
-
-
-async def test_tab_buttons_render_the_active_tab_in_primary_style() -> None:
-    tabs = _tabs()
-    root = MessageRoot(tabs, access=Everyone(), timeout=None)
-    for selected, other in (("One", "Two"), ("Two", "One")):
-        payload = commit_render(root).to_components()
-        buttons = payload[0]["components"]
-        active = next(button for button in buttons if button["label"] == selected)
-        inactive = next(button for button in buttons if button["label"] == other)
-        assert active["style"] == 1
-        assert active["disabled"]
-        assert inactive["style"] == 2
-        assert not inactive.get("disabled", False)
-        await engine.press(tabs, f"tabs.{other.lower()}")

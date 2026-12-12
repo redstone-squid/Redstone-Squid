@@ -67,9 +67,6 @@ def _mounted_layout(view: discord.ui.LayoutView, **options: Any) -> tuple[Messag
     return message_root, errors
 
 
-# --- what "unsent" tests ------------------------------------------------------------------
-
-
 async def test_a_dispatching_view_refuses_because_discord_routes_its_clicks() -> None:
     view = Paginator()
     # What `_start_listening_from_store` leaves behind when a view is sent. `View.message` is a
@@ -135,12 +132,6 @@ async def test_layout_view_dispatches_original_callback_and_reconstructs_the_tre
     assert [item.disabled for item in drawn.walk_children() if isinstance(item, discord.ui.Button)] == [True]
 
 
-# --- translation --------------------------------------------------------------------------
-
-
-# --- keys ---------------------------------------------------------------------------------
-
-
 async def test_duplicate_keys_refuse_rather_than_sharing_a_handler() -> None:
     view = discord.ui.View(timeout=None)
     view.add_item(discord.ui.Button(label="one", custom_id="same"))
@@ -148,9 +139,6 @@ async def test_duplicate_keys_refuse_rather_than_sharing_a_handler() -> None:
 
     with pytest.raises(AdoptionError, match="share the key"):
         adopt(view)
-
-
-# --- the canonical paginator ---------------------------------------------------------------
 
 
 async def test_the_paginator_re_renders_and_disables_with_no_http_of_its_own() -> None:
@@ -213,15 +201,6 @@ async def test_an_entity_selects_resolved_objects_reach_the_legacy_callback() ->
     assert seen == [[member]]
 
 
-# --- the proxy's refusals -------------------------------------------------------------------
-
-
-# --- the proxy's translations ---------------------------------------------------------------
-
-
-# --- view-level API ---------------------------------------------------------------------------
-
-
 async def test_a_refusing_interaction_check_still_reports_mutation_and_finishes() -> None:
     class Guarded(discord.ui.View):
         @override
@@ -244,9 +223,6 @@ async def test_a_refusing_interaction_check_still_reports_mutation_and_finishes(
     assert button.disabled
     assert message_root.finished
     assert errors == []
-
-
-# --- the modal round-trip ----------------------------------------------------------------------
 
 
 async def test_a_modal_submit_refreshes_the_message_root_and_issues_no_edit_of_its_own() -> None:
@@ -287,9 +263,6 @@ async def test_a_modal_submit_refreshes_the_message_root_and_issues_no_edit_of_i
     # acknowledged, and the mount redrew through its own handle.
     assert submit.response.edit_message.await_count == 0
     assert submit.response.defer.await_count == 1
-
-
-# --- the drawn result --------------------------------------------------------------------------
 
 
 def _record(errors: list[BaseException]) -> Any:
