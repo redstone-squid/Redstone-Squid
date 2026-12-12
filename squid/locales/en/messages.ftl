@@ -1418,7 +1418,7 @@ bot-submission-build-browse-approve = Approve
 # squid/bot/catalogue/browse.py:568
 bot-submission-build-browse-build-catalogue = Build catalogue
 
-# squid/bot/catalogue/browse.py:1286, squid/bot/catalogue/standings.py:156
+# squid/bot/catalogue/browse.py:1287, squid/bot/catalogue/standings.py:156
 bot-submission-build-browse-build-id = Build ID
 
 # squid/bot/catalogue/browse.py:443
@@ -1442,10 +1442,10 @@ bot-submission-build-browse-edit = Edit
 # squid/bot/catalogue/browse.py:257
 bot-submission-build-browse-loading-build = Loading build.
 
-# squid/bot/catalogue/browse.py:1284
+# squid/bot/catalogue/browse.py:1285
 bot-submission-build-browse-open-build = Open build
 
-# squid/bot/catalogue/browse.py:789
+# squid/bot/catalogue/browse.py:790
 bot-submission-build-browse-open-by-id = Open by ID
 
 # squid/bot/catalogue/schematics/tools.py:364
@@ -2025,13 +2025,13 @@ bot-voting-vote-deletion-vote-opened = Deletion vote opened.
 # squid/bot/voting/cog.py:174
 bot-voting-vote-you-may-no-longer-publish-a-poll = You may no longer publish a poll to every server.
 
-# squid/bot/catalogue/browse.py:1251
+# squid/bot/catalogue/browse.py:1252
 browse-query-all-builds = All builds
 
-# squid/bot/catalogue/browse.py:1251
+# squid/bot/catalogue/browse.py:1252
 browse-query-all-records = All records
 
-# squid/bot/catalogue/browse.py:856
+# squid/bot/catalogue/browse.py:857
 browse-query-summary = { $query } · { $sort }
 
 # squid/bot/catalogue/browse.py:325
@@ -2046,25 +2046,25 @@ build-attachment-type-rejected = `{ $filename }` is not a file type this command
 # squid/bot/submission/attachments.py:69
 build-attachment-types-help = Attach an image, a video, or a Minecraft schematic file.
 
-# squid/bot/catalogue/browse.py:766
+# squid/bot/catalogue/browse.py:765
 build-browse-all-builds = Builds
 
-# squid/bot/catalogue/browse.py:782
+# squid/bot/catalogue/browse.py:783
 build-browse-record-tools = Record tools
 
-# squid/bot/catalogue/browse.py:774
+# squid/bot/catalogue/browse.py:775
 build-browse-records = Records
 
 # squid/bot/catalogue/browse.py:377
 build-browse-view-web = View build on web
 
-# squid/bot/catalogue/browse.py:803
+# squid/bot/catalogue/browse.py:804
 build-browse-web = Browse on web
 
-# squid/bot/catalogue/browse.py:860
+# squid/bot/catalogue/browse.py:861
 build-browser-close-search = Done
 
-# squid/bot/catalogue/browse.py:862
+# squid/bot/catalogue/browse.py:863
 build-browser-edit-search = Edit search
 
 # squid/bot/submission/build_card.py:319
@@ -2280,19 +2280,19 @@ build-compatibility-report-saved = Compatibility report saved.
 # squid/bot/catalogue/build_feedback.py:258, squid/bot/submission/cog.py:513
 build-compatibility-works = Works
 
-# squid/bot/catalogue/browse.py:1193
+# squid/bot/catalogue/browse.py:1194
 build-creators-heading = Creators of { $title }
 
-# squid/bot/catalogue/browse.py:1221
+# squid/bot/catalogue/browse.py:1222
 build-credit-choice = Explore creators
 
-# squid/bot/catalogue/browse.py:1212
+# squid/bot/catalogue/browse.py:1213
 build-credit-open-page = Open creator page
 
-# squid/bot/catalogue/browse.py:1214
+# squid/bot/catalogue/browse.py:1215
 build-credit-portfolio = Explore this credited name
 
-# squid/bot/catalogue/browse.py:1216
+# squid/bot/catalogue/browse.py:1217
 build-credit-search-name = Builds credited to this name
 
 # squid/bot/submission/ui/saved_drafts.py:87
@@ -2535,7 +2535,7 @@ build-editor-stale-form = These answers changed while the form was open. Open it
 # squid/bot/submission/ui/sections.py:671
 build-editor-ticks-placeholder = 30gt, 15rt, or 1.5s
 
-# squid/bot/catalogue/browse.py:1007, squid/bot/catalogue/browse.py:845
+# squid/bot/catalogue/browse.py:1008, squid/bot/catalogue/browse.py:846
 build-id-not-visible = No visible build has that ID.
 
 # squid/bot/submission/build_card.py:333
@@ -2843,7 +2843,7 @@ catalogue-save-search = Save search
 # squid/bot/follows.py:46
 catalogue-search-alert = Saved. You'll hear about new matches.
 
-# squid/bot/catalogue/browse.py:929, squid/bot/catalogue/search/help.py:225
+# squid/bot/catalogue/browse.py:930, squid/bot/catalogue/search/help.py:225
 catalogue-search-help = Search help
 
 # squid/bot/catalogue/browse.py:727
@@ -4947,7 +4947,7 @@ guided-search-query-title = Search query
 # squid/bot/catalogue/search/filters.py:270
 guided-search-remove-clause = Remove
 
-# squid/bot/catalogue/browse.py:935
+# squid/bot/catalogue/browse.py:936
 guided-search-reset = Reset
 
 # squid/bot/catalogue/search/filters.py:500
@@ -5811,7 +5811,7 @@ moderation-volume = { $reported } blocks reported, { $calculated } from dimensio
 # squid/bot/moderation.py:244
 moderation-warning = Copies credits to #{ $keep }, including creator edit access. Files and history stay on each build.
 
-# squid/bot/catalogue/browse.py:1186, squid/bot/catalogue/browse.py:707, squid/bot/catalogue/build_feedback.py:44, squid/bot/catalogue/standings.py:234, squid/bot/catalogue/standings.py:426
+# squid/bot/catalogue/browse.py:1187, squid/bot/catalogue/browse.py:707, squid/bot/catalogue/build_feedback.py:44, squid/bot/catalogue/standings.py:234, squid/bot/catalogue/standings.py:423
 navigation-build-unavailable = That build is unavailable.
 
 # squid/bot/submission/ui/drafts.py:547, squid/bot/submission/ui/drafts.py:721
@@ -6714,7 +6714,7 @@ record-browse-empty = No published records are available.
 # squid/bot/catalogue/record_display.py:52, squid/bot/catalogue/record_display.py:93
 record-browse-no-holders = No build holds this record yet.
 
-# squid/bot/catalogue/discovery.py:38, squid/bot/catalogue/record_display.py:82, squid/bot/catalogue/standings.py:121, squid/bot/catalogue/standings.py:264, squid/bot/catalogue/standings.py:327
+# squid/bot/catalogue/discovery.py:38, squid/bot/catalogue/record_display.py:82, squid/bot/catalogue/standings.py:121, squid/bot/catalogue/standings.py:264, squid/bot/catalogue/standings.py:324
 record-browse-open-holder = Open build #{ $build_id }
 
 # squid/bot/catalogue/record_browser.py:96, squid/bot/catalogue/standings.py:78
@@ -6723,7 +6723,7 @@ record-browse-pending = Newer inputs are waiting to be checked.
 # squid/bot/catalogue/record_browser.py:131, squid/bot/catalogue/search/results.py:439
 record-browse-title = Records
 
-# squid/bot/catalogue/browse.py:896
+# squid/bot/catalogue/browse.py:897
 record-browser-all = All criteria
 
 # squid/bot/catalogue/standings.py:33
@@ -7682,13 +7682,13 @@ standing-behind = Behind
 # squid/bot/catalogue/standings.py:227
 standing-choose-another = Choose a different build.
 
-# squid/bot/catalogue/standings.py:312
+# squid/bot/catalogue/standings.py:309
 standing-coholders = { $candidate } / Current holders
 
-# squid/bot/catalogue/standings.py:332
+# squid/bot/catalogue/standings.py:329
 standing-compare = Compare builds
 
-# squid/bot/catalogue/standings.py:346
+# squid/bot/catalogue/standings.py:343
 standing-compare-holder = Compare with #{ $build_id }
 
 # squid/bot/catalogue/standings.py:155
@@ -7697,10 +7697,10 @@ standing-compare-other = Compare by ID
 # squid/bot/catalogue/standings.py:214
 standing-enters = Enters
 
-# squid/bot/catalogue/standings.py:319
+# squid/bot/catalogue/standings.py:316
 standing-holder = Holder { $name }
 
-# squid/bot/catalogue/standings.py:358
+# squid/bot/catalogue/standings.py:355
 standing-holder-choice = Choose a holder
 
 # squid/bot/catalogue/standings.py:160
@@ -7715,22 +7715,22 @@ standing-left = Leaves category
 # squid/bot/catalogue/standings.py:277, squid/bot/catalogue/standings.py:298
 standing-missing = Missing { $fields }
 
-# squid/bot/catalogue/standings.py:400
+# squid/bot/catalogue/standings.py:397
 standing-next = Next
 
 # squid/bot/catalogue/standings.py:280
 standing-none = No matching record category.
 
-# squid/bot/catalogue/standings.py:392
+# squid/bot/catalogue/standings.py:389
 standing-previous = Previous
 
-# squid/bot/catalogue/standings.py:308
+# squid/bot/catalogue/standings.py:305
 standing-proposed = Proposed
 
 # squid/bot/catalogue/standings.py:161
 standing-shares = Shares
 
-# squid/bot/catalogue/standings.py:461
+# squid/bot/catalogue/standings.py:458
 standing-size = Size
 
 # squid/bot/catalogue/standings.py:164
