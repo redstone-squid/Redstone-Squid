@@ -86,7 +86,7 @@ async def test_edit_moves_between_categories_and_lists_coholders() -> None:
         assert "Holder \\#1" in text
         assert "Holder \\#6" in text
         assert text.count("51 blocks / 49 blocks") == 1
-        await ui.press(selector='Button[label="Next"]')
+        await ui.press(next(key for key in ui.root.snapshot().handler_keys if "__cursor_next.category." in key))
         assert "Holds → Behind" in "\n".join(ui.texts())
         await ui.select("category", ["25"])
         assert "Leaves category" in "\n".join(ui.texts())
