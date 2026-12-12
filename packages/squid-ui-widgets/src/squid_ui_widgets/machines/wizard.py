@@ -11,7 +11,7 @@ from squid_ui.factories import actions as build_actions
 from squid_ui.factories import field, fields, heading, note, progress, stack
 from squid_ui.interactions.forms import Form, FormField, FormLike, FormSpec
 from squid_ui.target_types import RenderTarget
-from squid_ui_widgets._content import ContentLike, normalize_content, require_key
+from squid_ui_widgets._content import ContentLike, answer_text, normalize_content, require_key
 from squid_ui_widgets.drivers import FormValues, MachineControls, TransitionEvent
 
 type WizardActions[ContextT = object] = Callable[[], Sequence[Action[ContextT] | Link | RoutedAction]]
@@ -266,16 +266,16 @@ class Wizard[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
     def _summarize_step(
         step: WizardStep[RenderTargetT, ContextT], answer: FormValues | None, unanswered: TextLike
     ) -> TextLike:
-        """One step's answers as a single line, each value through its field's prefill form."""
+        """Show the answers using the same labels the reader chose from."""
         if step.form is None or answer is None:
             return unanswered
         shown = [
             text
             for form_field in step.form.items
             if isinstance(form_field, FormField)
-            if (text := _prefill_text(form_field, answer.get(form_field.key)))
+            if (text := answer_text(form_field, answer.get(form_field.key))) is not None
         ]
-        return ", ".join(shown) if shown else unanswered
+        return Text.join(", ", shown) if shown else unanswered
 
     def _render_review(
         self,
@@ -397,13 +397,3 @@ class Wizard[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
                 overflow=ControlOverflow.WRAP,
             ),
         )
-
-
-def _prefill_text(form_field: FormField[object], value: object) -> str:
-    """One answer value as review text, through the field's own prefill conversion."""
-    if value is None:
-        return ""
-    shown = form_field.format(value)
-    if isinstance(shown, list | tuple):
-        return ", ".join(shown)
-    return str(shown)

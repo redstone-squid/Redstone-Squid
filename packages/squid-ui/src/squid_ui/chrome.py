@@ -151,6 +151,10 @@ def _default_collection_too_many(maximum: int) -> TextLike:
     return md(t"Keep no more than {maximum} {unit}.")
 
 
+def _default_multi_choice_selected(count: int) -> TextLike:
+    return md(t"{count} selected")
+
+
 def _default_multi_choice_too_few(minimum: int) -> TextLike:
     unit = "option" if minimum == 1 else "options"
     return md(t"Select at least {minimum} {unit}.")
@@ -294,6 +298,9 @@ class Chrome:
     multi_choice_too_many: Callable[[int], TextLike] = _default_multi_choice_too_many
     multi_choice_unavailable: TextLike = "One or more selected options are no longer available."
     multi_choice_exclusive: Callable[[TextLike], TextLike] = _default_multi_choice_exclusive
+    multi_choice_selected: Callable[[int], TextLike] = _default_multi_choice_selected
+    multi_choice_limit: TextLike = "Selection limit reached in another group."
+    multi_choice_empty: TextLike = "No available options."
     multi_choice_options: TextLike = "Options"
 
     dev_name: TextLike = "dev"

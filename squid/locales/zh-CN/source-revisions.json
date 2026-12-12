@@ -3097,9 +3097,12 @@
   "widgets-agreement-participant": "c3508def8cd42b11f0cb7c79dbd56b9fe01b3940314fa964e3d4df2849f14e95",
   "widgets-collection-too-few": "e991b4780e2fd9dc1fccff7a7aab75bec1aee38984d6c89433adcb909d5b6806",
   "widgets-collection-too-many": "ac6c203ba401b39881cc583c8b75692575ec4099f6ffd97ccb789b5f10b74040",
+  "widgets-multi-choice-empty": "eaec33dd5d409d8c001688991fd403c3e2c1a5fabb1399ca17ce63da7c6f1124",
   "widgets-multi-choice-exclusive": "98bcec52748b9eb9a9d0025177796557ab30144b472d00674dc65ec8bfa3bbaf",
+  "widgets-multi-choice-limit": "55eac011d9a78cbe394992554960f5a9b08d7945426da466d975ff0481428596",
   "widgets-multi-choice-options": "1dde75181824517a8c0eb0ab709a4c1eb159526701d1be52e7bb7e1246c76ec4",
   "widgets-multi-choice-select-options": "64cb8b8630dc864a862d72494747a4abf0be69d82518db71c44fd083757720c2",
+  "widgets-multi-choice-selected": "71995a1a918ed834b2d3fee84580fa71c27e5df5aa65e2e0c4f03864963a9157",
   "widgets-multi-choice-too-few": "528b4884c42d4b9071d55f043aa23e496c4f14c818e2fc015e5e3d4f2f14198d",
   "widgets-multi-choice-too-many": "b33f646c092216a081c5600728da9cab2a94ee339f77c117b6b30bcc77cc22f3",
   "widgets-multi-choice-unavailable": "a7040b8133401d3545a0f86e66ad49f99f34b4c26f238552f6bbc9bbead7aca7"

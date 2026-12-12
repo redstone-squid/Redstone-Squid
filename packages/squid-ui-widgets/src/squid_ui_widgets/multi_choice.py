@@ -18,7 +18,7 @@ from squid_ui_widgets._actions import (
     WindowSelection,
     match_keyed_action,
 )
-from squid_ui_widgets._content import display_text, require_key
+from squid_ui_widgets._content import require_key
 from squid_ui_widgets._option_window import OptionWindow
 from squid_ui_widgets.commit import CommitMode
 from squid_ui_widgets.drivers import ComponentDriver, FormValues, MachineControls, TransitionEvent
@@ -269,11 +269,11 @@ class MultiChoice:
             return state
         return MultiChoiceState(state.staged, state.staged, state.pages)
 
-    def _summary(self, state: MultiChoiceState) -> str:
-        """Summarize the selection currently relevant to the reader."""
-        selected = state.committed if self.commit is CommitMode.IMMEDIATE else state.staged
-        labels = [display_text(self._choices[key].label) for key in selected if key in self._choices]
-        return f"{len(selected)} selected" + (f": {', '.join(labels)}" if labels else "")
+    def _summary(self, state: MultiChoiceState, chrome: Chrome) -> Text:
+        """Show the current picks even while a validation issue prevents committing them."""
+        labels = [self._choices[key].label for key in state.staged if key in self._choices]
+        summary = Text(chrome.multi_choice_selected(len(state.staged)))
+        return summary + " · " + Text.join(", ", labels) if labels else summary
 
     def _modal_bounds(self, state: MultiChoiceState) -> tuple[int, int] | None:
         """Reserve room for picks that the modal cannot change."""
@@ -336,7 +336,7 @@ class MultiChoice:
                 )
                 if window.choices and (allowance > 0 or bool(staged & visible_keys))
                 else status(
-                    "Selection limit reached in another group." if window.choices else "No available options.",
+                    controls.chrome.multi_choice_limit if window.choices else controls.chrome.multi_choice_empty,
                     tone=Tone.INFO,
                 )
             )
@@ -368,7 +368,7 @@ class MultiChoice:
         errors = self.errors(state, chrome=controls.chrome)
         return stack(
             heading(self.title),
-            paragraph(self._summary(state)),
+            paragraph(self._summary(state, controls.chrome)),
             *(status(message, tone=Tone.DANGER) for message in errors),
             selection,
             (

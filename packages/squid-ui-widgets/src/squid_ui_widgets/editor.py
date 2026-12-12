@@ -17,7 +17,7 @@ from squid_ui.factories import heading, paragraph, stack, status
 from squid_ui.interactions.forms import Form, FormField, FormIssue, FormLike, FormSpec
 from squid_ui.target_types import RenderTarget
 from squid_ui_widgets._actions import MachineKeySegment, keyed_action, match_keyed_action
-from squid_ui_widgets._content import ContentLike, display_text, normalize_content, require_key
+from squid_ui_widgets._content import ContentLike, answer_text, normalize_content, require_key
 from squid_ui_widgets.commit import CommitMode
 from squid_ui_widgets.drivers import (
     ComponentDriver,
@@ -56,13 +56,6 @@ class EditorState:
 
     sections: tuple[EditorSectionState, ...]
     editing: MachineKeySegment | None = None
-
-
-def _formatted(value: object) -> str:
-    """Format a scalar or sequence without exposing text dataclass reprs."""
-    if isinstance(value, tuple | list):
-        return ", ".join(display_text(item) for item in value)
-    return display_text(value)
 
 
 class EditorSection(Generic[StateT, ValueT, RenderTargetT, ContextT]):
@@ -137,10 +130,10 @@ class EditorSection(Generic[StateT, ValueT, RenderTargetT, ContextT]):
             for field in spec.items:
                 if not isinstance(field, FormField):
                     continue
-                answer = value.get(field.key)
-                formatted = _formatted(field.format(answer)) if answer is not None else "—"
-                parts.append(f"{display_text(field.label)}: {formatted}")
-            return " · ".join(parts)
+                answer = answer_text(field, value.get(field.key))
+                assert field.label is not None
+                parts.append(Text(field.label) + ": " + (answer if answer is not None else "—"))
+            return Text.join(" · ", parts)
 
         return EditorSection[tuple[tuple[str, object], ...], FormValues, RenderTarget](
             key,

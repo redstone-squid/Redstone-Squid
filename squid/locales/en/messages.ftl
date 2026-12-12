@@ -1418,7 +1418,7 @@ bot-submission-build-browse-approve = Approve
 # squid/bot/catalogue/browse.py:553
 bot-submission-build-browse-build-catalogue = Build catalogue
 
-# squid/bot/catalogue/browse.py:1269, squid/bot/catalogue/build_records.py:156
+# squid/bot/catalogue/browse.py:1267, squid/bot/catalogue/build_records.py:156
 bot-submission-build-browse-build-id = Build ID
 
 # squid/bot/catalogue/browse.py:429
@@ -1439,7 +1439,7 @@ bot-submission-build-browse-download-schematic = Download
 # squid/bot/catalogue/browse.py:340
 bot-submission-build-browse-edit = Edit
 
-# squid/bot/catalogue/browse.py:1267
+# squid/bot/catalogue/browse.py:1265
 bot-submission-build-browse-open-build = Open build
 
 # squid/bot/catalogue/browse.py:771
@@ -1761,115 +1761,115 @@ bot-tags-view-value = Value
 # squid/bot/tags_view.py:531
 bot-tags-view-value-type = Value type
 
-# squid/bot/chrome.py:259
+# squid/bot/chrome.py:266
 bot-ui-add = Add
 
-# squid/bot/chrome.py:226
+# squid/bot/chrome.py:233
 bot-ui-and-more = …and { $count } more.
 
-# squid/bot/chrome.py:253
+# squid/bot/chrome.py:260
 bot-ui-apply = Apply
 
-# squid/bot/chrome.py:245, squid/bot/help_cog.py:195
+# squid/bot/chrome.py:252, squid/bot/help_cog.py:195
 bot-ui-back = Back
 
-# squid/bot/chrome.py:252
+# squid/bot/chrome.py:259
 bot-ui-cancel = Cancel
 
-# squid/bot/chrome.py:247
+# squid/bot/chrome.py:254
 bot-ui-close = Close
 
-# squid/bot/chrome.py:251
+# squid/bot/chrome.py:258
 bot-ui-confirm = Confirm
 
-# squid/bot/chrome.py:236
+# squid/bot/chrome.py:243
 bot-ui-continue-session = Continue Session
 
-# squid/bot/chrome.py:250
+# squid/bot/chrome.py:257
 bot-ui-download = Download
 
-# squid/bot/chrome.py:260
+# squid/bot/chrome.py:267
 bot-ui-edit = Edit
 
-# squid/bot/chrome.py:265
+# squid/bot/chrome.py:272
 bot-ui-finish = Finish
 
-# squid/bot/chrome.py:246
+# squid/bot/chrome.py:253
 bot-ui-home = Home
 
-# squid/bot/chrome.py:232
+# squid/bot/chrome.py:239
 bot-ui-live-updates-paused-press-any-control-to = Live updates paused — press any control to resume.
 
-# squid/bot/chrome.py:263
+# squid/bot/chrome.py:270
 bot-ui-move-down = Move down
 
-# squid/bot/chrome.py:262
+# squid/bot/chrome.py:269
 bot-ui-move-up = Move up
 
-# squid/bot/chrome.py:244
+# squid/bot/chrome.py:251
 bot-ui-next = Next
 
-# squid/bot/chrome.py:257
+# squid/bot/chrome.py:264
 bot-ui-no-results = No results
 
-# squid/bot/chrome.py:266
+# squid/bot/chrome.py:273
 bot-ui-not-answered-yet = Not answered yet
 
-# squid/bot/chrome.py:249
+# squid/bot/chrome.py:256
 bot-ui-off = Off
 
-# squid/bot/chrome.py:248
+# squid/bot/chrome.py:255
 bot-ui-on = On
 
 # squid/bot/ui.py:65
 bot-ui-open-link = Open link
 
-# squid/bot/chrome.py:267
+# squid/bot/chrome.py:274
 bot-ui-page-of = Page { $page } of { $pages }
 
-# squid/bot/chrome.py:243
+# squid/bot/chrome.py:250
 bot-ui-previous = Previous
 
-# squid/bot/chrome.py:261
+# squid/bot/chrome.py:268
 bot-ui-remove = Remove
 
-# squid/bot/chrome.py:264
+# squid/bot/chrome.py:271
 bot-ui-review = Review
 
-# squid/bot/chrome.py:254
+# squid/bot/chrome.py:261
 bot-ui-save = Save
 
-# squid/bot/chrome.py:256
+# squid/bot/chrome.py:263
 bot-ui-search = Search
 
-# squid/bot/chrome.py:237
+# squid/bot/chrome.py:244
 bot-ui-sent-by-direct-message = Sent by direct message.
 
-# squid/bot/chrome.py:268
+# squid/bot/chrome.py:275
 bot-ui-split-page-part = Page too big to fit · part { $part } of { $parts }
 
-# squid/bot/chrome.py:238
+# squid/bot/chrome.py:245
 bot-ui-this-reply-is-too-private-for-a = This reply is too private for a channel, and your direct messages are closed. Run the command in a direct message, or allow direct messages and retry.
 
-# squid/bot/chrome.py:228
+# squid/bot/chrome.py:235
 bot-ui-this-session-has-ended = This session has ended.
 
-# squid/bot/chrome.py:235
+# squid/bot/chrome.py:242
 bot-ui-this-session-is-about-to-expire = This session is about to expire.
 
 # squid/bot/chrome.py:12
 bot-ui-try-again-in-seconds = Try again in { $whole } seconds.
 
-# squid/bot/chrome.py:255
+# squid/bot/chrome.py:262
 bot-ui-unsaved-changes = Unsaved changes
 
-# squid/bot/chrome.py:231
+# squid/bot/chrome.py:238
 bot-ui-working = Working…
 
-# squid/bot/chrome.py:229
+# squid/bot/chrome.py:236
 bot-ui-you-can-t-do-that-right-now = You can't do that right now.
 
-# squid/bot/chrome.py:258
+# squid/bot/chrome.py:265
 bot-ui-you-chose = You chose { $label }.
 
 # squid/bot/accounts/cog.py:136
@@ -1878,7 +1878,7 @@ bot-verify-doesn-t-have-a-creator-page = { $user } doesn't have a creator page.
 # squid/bot/accounts/creator_page.py:69
 bot-verify-hidden-creator-page = Hidden creator page
 
-# squid/bot/accounts/creator_page.py:47, squid/bot/accounts/portfolio.py:133, squid/bot/accounts/portfolio.py:152
+# squid/bot/accounts/creator_page.py:47, squid/bot/accounts/portfolio.py:132, squid/bot/accounts/portfolio.py:151
 bot-verify-that-creator-page-could-not-be-found = That creator page could not be found.
 
 # squid/bot/version_tracking_cog.py:151
@@ -2028,10 +2028,10 @@ bot-voting-vote-deletion-vote-opened = Deletion vote opened.
 # squid/bot/voting/cog.py:174
 bot-voting-vote-you-may-no-longer-publish-a-poll = You may no longer publish a poll to every server.
 
-# squid/bot/catalogue/browse.py:1234
+# squid/bot/catalogue/browse.py:1232
 browse-query-all-builds = All builds
 
-# squid/bot/catalogue/browse.py:1234
+# squid/bot/catalogue/browse.py:1232
 browse-query-all-records = All records
 
 # squid/bot/catalogue/browse.py:839
@@ -2828,7 +2828,7 @@ builds-revision-conflict-action = Fetch the latest build, merge the changes, and
 # squid/core/builds/application/tags.py:48
 builds-tag-edition-conflict = Remove { $tags } or change the Minecraft edition before saving.
 
-# squid/core/builds/application/tag_review.py:213
+# squid/core/builds/application/tag_review.py:211
 builds-unofficial-tag-invalid = Choose an approved tag of the same kind.
 
 # squid/bot/submission/cog.py:107, squid/bot/submission/cog.py:241
@@ -3326,16 +3326,16 @@ command-daily-help = See today's featured build
 # squid/bot/submission/cog.py:203
 command-daily-name = daily
 
-# squid/bot/chrome.py:174
+# squid/bot/chrome.py:178
 command-dev-help = Development-only operational diagnostics.
 
-# squid/bot/chrome.py:172
+# squid/bot/chrome.py:176
 command-dev-name = dev
 
-# squid/bot/chrome.py:175
+# squid/bot/chrome.py:179
 command-dev-ui-help = Open the unified operational dashboard.
 
-# squid/bot/chrome.py:173
+# squid/bot/chrome.py:177
 command-dev-ui-name = ui
 
 # squid/bot/diagnostics/cog.py:60
@@ -3815,17 +3815,17 @@ core-supplied-value-invalid = The supplied value is invalid.
 # squid/bot/accounts/creator_page.py:92
 creator-name-portfolio = Explore a credited name
 
-# squid/bot/accounts/portfolio.py:106
+# squid/bot/accounts/portfolio.py:105
 creator-page-build-count =
     { $count ->
         [one] { $count } build
        *[other] { $count } builds
     }
 
-# squid/bot/accounts/creator_page.py:106, squid/bot/accounts/creator_page.py:173, squid/bot/accounts/portfolio.py:227
+# squid/bot/accounts/creator_page.py:106, squid/bot/accounts/creator_page.py:173, squid/bot/accounts/portfolio.py:225
 creator-page-builds = Builds
 
-# squid/bot/accounts/cog.py:70, squid/bot/accounts/creator_page.py:56, squid/bot/accounts/portfolio.py:137
+# squid/bot/accounts/cog.py:70, squid/bot/accounts/creator_page.py:56, squid/bot/accounts/portfolio.py:136
 creator-page-fallback-name = Creator
 
 # squid/bot/accounts/creator_page.py:100, squid/bot/accounts/creator_page.py:168
@@ -5412,7 +5412,7 @@ lineage-empty = No published relatives yet.
 # squid/bot/submission/ui/lineage.py:79
 lineage-explore = Explore lineage
 
-# squid/bot/submission/ui/lineage.py:118
+# squid/bot/submission/ui/lineage.py:117
 lineage-offline = Source confirmation is unavailable.
 
 # squid/bot/submission/ui/lineage.py:76
@@ -5811,7 +5811,7 @@ moderation-volume = { $reported } blocks reported, { $calculated } from dimensio
 # squid/bot/moderation.py:244
 moderation-warning = Copies credits to #{ $keep }, including creator edit access. Files and history stay on each build.
 
-# squid/bot/catalogue/browse.py:1171, squid/bot/catalogue/browse.py:692, squid/bot/catalogue/build_feedback.py:44, squid/bot/catalogue/build_records.py:233, squid/bot/catalogue/build_records.py:400
+# squid/bot/catalogue/browse.py:1171, squid/bot/catalogue/browse.py:692, squid/bot/catalogue/build_feedback.py:44, squid/bot/catalogue/build_records.py:233, squid/bot/catalogue/build_records.py:399
 navigation-build-unavailable = That build is unavailable.
 
 # squid/bot/submission/ui/drafts.py:544, squid/bot/submission/ui/drafts.py:718
@@ -6636,34 +6636,34 @@ poll-setup-results-hidden-until-close = No totals at all until the poll closes.
 # squid/bot/voting/poll_wizard.py:47
 poll-setup-vote-privacy-notice = Running totals are public; who voted for what is not.
 
-# squid/bot/accounts/portfolio.py:201
+# squid/bot/accounts/portfolio.py:199
 portfolio-best = Personal bests
 
-# squid/bot/accounts/portfolio.py:235
+# squid/bot/accounts/portfolio.py:233
 portfolio-build = Open a build
 
-# squid/bot/accounts/portfolio.py:245
+# squid/bot/accounts/portfolio.py:243
 portfolio-collaborator = Open a collaborator
 
-# squid/bot/accounts/portfolio.py:199
+# squid/bot/accounts/portfolio.py:197
 portfolio-credit-bests = Best under this name
 
-# squid/bot/accounts/creator_page.py:147, squid/bot/accounts/portfolio.py:156
+# squid/bot/accounts/creator_page.py:147, squid/bot/accounts/portfolio.py:155
 portfolio-credit-title = Credited as { $credit }
 
-# squid/bot/accounts/portfolio.py:204
+# squid/bot/accounts/portfolio.py:202
 portfolio-current = Current records
 
-# squid/bot/accounts/portfolio.py:205
+# squid/bot/accounts/portfolio.py:203
 portfolio-former = Former records
 
-# squid/bot/accounts/portfolio.py:248
+# squid/bot/accounts/portfolio.py:246
 portfolio-history = Open record history
 
-# squid/bot/accounts/portfolio.py:206
+# squid/bot/accounts/portfolio.py:204
 portfolio-people = Collaborators
 
-# squid/bot/accounts/portfolio.py:255
+# squid/bot/accounts/portfolio.py:253
 portfolio-until = Until { $end }
 
 # squid/core/posts/errors.py:10
@@ -6714,7 +6714,7 @@ record-browse-empty = No published records are available.
 # squid/bot/catalogue/record_display.py:53, squid/bot/catalogue/record_display.py:94
 record-browse-no-holders = No build holds this record yet.
 
-# squid/bot/catalogue/build_records.py:121, squid/bot/catalogue/build_records.py:263, squid/bot/catalogue/build_records.py:323, squid/bot/catalogue/discovery.py:38, squid/bot/catalogue/record_display.py:83
+# squid/bot/catalogue/build_records.py:121, squid/bot/catalogue/build_records.py:262, squid/bot/catalogue/build_records.py:322, squid/bot/catalogue/discovery.py:37, squid/bot/catalogue/record_display.py:83
 record-browse-open-holder = Open build #{ $build_id }
 
 # squid/bot/catalogue/build_records.py:78, squid/bot/catalogue/record_browser.py:96
@@ -6744,7 +6744,7 @@ record-history-newer = Newer
 # squid/bot/catalogue/build_records.py:144
 record-history-older = Older
 
-# squid/bot/accounts/portfolio.py:258, squid/bot/catalogue/build_records.py:92
+# squid/bot/accounts/portfolio.py:256, squid/bot/catalogue/build_records.py:92
 record-history-since = Since { $start }
 
 # squid/bot/catalogue/build_records.py:62
@@ -6768,7 +6768,7 @@ record-impact-unavailable = This build is no longer pending.
 # squid/bot/catalogue/record_display.py:42
 record-more-holders = { $remaining } more holders
 
-# squid/bot/catalogue/build_records.py:268
+# squid/bot/catalogue/build_records.py:267
 record-result-back = Back
 
 # squid/bot/catalogue/build_records.py:163
@@ -6777,13 +6777,13 @@ record-result-behind = Behind
 # squid/bot/catalogue/build_records.py:226
 record-result-choose-another = Choose a different build.
 
-# squid/bot/catalogue/build_records.py:308
+# squid/bot/catalogue/build_records.py:307
 record-result-coholders = { $candidate } / Current holders
 
-# squid/bot/catalogue/build_records.py:328
+# squid/bot/catalogue/build_records.py:327
 record-result-compare = Compare builds
 
-# squid/bot/catalogue/build_records.py:342
+# squid/bot/catalogue/build_records.py:341
 record-result-compare-holder = Compare with #{ $build_id }
 
 # squid/bot/catalogue/build_records.py:155
@@ -6792,10 +6792,10 @@ record-result-compare-other = Compare by ID
 # squid/bot/catalogue/build_records.py:215
 record-result-enters = Enters
 
-# squid/bot/catalogue/build_records.py:315
+# squid/bot/catalogue/build_records.py:314
 record-result-holder = Holder { $name }
 
-# squid/bot/catalogue/build_records.py:354
+# squid/bot/catalogue/build_records.py:353
 record-result-holder-choice = Choose a holder
 
 # squid/bot/catalogue/build_records.py:160
@@ -6807,19 +6807,19 @@ record-result-later = Tied, completed later
 # squid/bot/catalogue/build_records.py:212
 record-result-left = Leaves category
 
-# squid/bot/catalogue/build_records.py:276, squid/bot/catalogue/build_records.py:297
+# squid/bot/catalogue/build_records.py:275, squid/bot/catalogue/build_records.py:296
 record-result-missing = Missing { $fields }
 
-# squid/bot/catalogue/build_records.py:279
+# squid/bot/catalogue/build_records.py:278
 record-result-none = No matching record category.
 
-# squid/bot/catalogue/build_records.py:304
+# squid/bot/catalogue/build_records.py:303
 record-result-proposed = Proposed
 
 # squid/bot/catalogue/build_records.py:161
 record-result-shares = Shares
 
-# squid/bot/catalogue/build_records.py:435
+# squid/bot/catalogue/build_records.py:434
 record-result-size = Size
 
 # squid/bot/catalogue/build_records.py:164
@@ -7715,19 +7715,19 @@ showcase-tags-set-value = Set a tag's value…
 # squid/bot/submission/ui/showcase_tags.py:120
 showcase-tags-value = Value
 
-# squid/bot/catalogue/discovery.py:57
+# squid/bot/catalogue/discovery.py:56
 similar-empty = No similar builds yet.
 
-# squid/bot/catalogue/discovery.py:59
+# squid/bot/catalogue/discovery.py:58
 similar-title = Similar to #{ $build_id }
 
-# squid/bot/accounts/portfolio.py:74
+# squid/bot/accounts/portfolio.py:73
 specialists-empty = No creators credited yet.
 
-# squid/bot/accounts/portfolio.py:66
+# squid/bot/accounts/portfolio.py:65
 specialists-heading = { $category } creators and designers
 
-# squid/bot/accounts/portfolio.py:93
+# squid/bot/accounts/portfolio.py:92
 specialists-open = Open a creator or credited name
 
 # squid/bot/starboard/screen.py:182
@@ -8558,7 +8558,7 @@ tags-workspace-heading = Tags
 # squid/bot/tags_view.py:219
 tags-workspace-help = Browse the tag library and propose new tags. To tag one of your builds, open the build and choose **Edit**.
 
-# squid/bot/chrome.py:286
+# squid/bot/chrome.py:293
 ui-chrome-approve = Approve
 
 # squid/bot/chrome.py:44
@@ -8567,22 +8567,22 @@ ui-chrome-approved-count = Approved: { $count }/{ $total }
 # squid/bot/chrome.py:24
 ui-chrome-approximate-total-footer = { $first }–{ $last } of ~{ $total }
 
-# squid/bot/chrome.py:271
+# squid/bot/chrome.py:278
 ui-chrome-changed-elsewhere = Someone else changed this while you were working. Try again.
 
-# squid/bot/chrome.py:276
+# squid/bot/chrome.py:283
 ui-chrome-continue = Continue
 
-# squid/bot/chrome.py:284
+# squid/bot/chrome.py:291
 ui-chrome-full = Full
 
-# squid/bot/chrome.py:281
+# squid/bot/chrome.py:288
 ui-chrome-jump-to-page = Jump to a page
 
-# squid/bot/chrome.py:273
+# squid/bot/chrome.py:280
 ui-chrome-newer = Newer
 
-# squid/bot/chrome.py:272
+# squid/bot/chrome.py:279
 ui-chrome-older = Older
 
 # squid/bot/chrome.py:32
@@ -8591,7 +8591,7 @@ ui-chrome-page-option = Page { $page }
 # squid/bot/chrome.py:20
 ui-chrome-range-footer = { $first }–{ $last }
 
-# squid/bot/chrome.py:275
+# squid/bot/chrome.py:282
 ui-chrome-redo = Redo
 
 # squid/bot/chrome.py:39
@@ -8606,16 +8606,16 @@ ui-chrome-step-progress = Step { $step } of { $steps }
 # squid/bot/chrome.py:28
 ui-chrome-total-range-footer = { $first }–{ $last } of { $total }
 
-# squid/bot/chrome.py:274
+# squid/bot/chrome.py:281
 ui-chrome-undo = Undo
 
-# squid/bot/chrome.py:283
+# squid/bot/chrome.py:290
 ui-chrome-waitlist = Waitlist
 
-# squid/bot/chrome.py:287
+# squid/bot/chrome.py:294
 ui-chrome-withdraw = Withdraw
 
-# squid/bot/chrome.py:210
+# squid/bot/chrome.py:217
 ui-form-date-format = Enter a date as YYYY-MM-DD.
 
 # squid/bot/chrome.py:76
@@ -8624,7 +8624,7 @@ ui-form-date-maximum = Enter a date on or before { $value }.
 # squid/bot/chrome.py:72
 ui-form-date-minimum = Enter a date on or after { $value }.
 
-# squid/bot/chrome.py:212
+# squid/bot/chrome.py:219
 ui-form-datetime-format = Enter a date and time as YYYY-MM-DD HH:MM.
 
 # squid/bot/chrome.py:92
@@ -8633,7 +8633,7 @@ ui-form-datetime-maximum = Enter a date and time on or before { $value }.
 # squid/bot/chrome.py:88
 ui-form-datetime-minimum = Enter a date and time on or after { $value }.
 
-# squid/bot/chrome.py:209
+# squid/bot/chrome.py:216
 ui-form-duration-format = Enter a duration such as 30m, 12h, or 7d.
 
 # squid/bot/chrome.py:68
@@ -8642,22 +8642,22 @@ ui-form-duration-maximum = Enter a duration no longer than { $maximum } seconds.
 # squid/bot/chrome.py:64
 ui-form-duration-minimum = Enter a duration of at least { $minimum } seconds.
 
-# squid/bot/chrome.py:207
+# squid/bot/chrome.py:214
 ui-form-integer-format = Enter a whole number.
 
-# squid/bot/chrome.py:187
+# squid/bot/chrome.py:194
 ui-form-invalid-boolean = Choose yes or no.
 
-# squid/bot/chrome.py:203
+# squid/bot/chrome.py:210
 ui-form-invalid-choice = Choose one of the available options.
 
-# squid/bot/chrome.py:204
+# squid/bot/chrome.py:211
 ui-form-invalid-choices = Choose only from the available options.
 
-# squid/bot/chrome.py:193
+# squid/bot/chrome.py:200
 ui-form-number-finite = Enter a finite number.
 
-# squid/bot/chrome.py:208
+# squid/bot/chrome.py:215
 ui-form-number-format = Enter a number.
 
 # squid/bot/chrome.py:60
@@ -8666,7 +8666,7 @@ ui-form-number-maximum = Enter a value no greater than { $maximum }.
 # squid/bot/chrome.py:56
 ui-form-number-minimum = Enter a value of at least { $minimum }.
 
-# squid/bot/chrome.py:188
+# squid/bot/chrome.py:195
 ui-form-required = This field is required.
 
 # squid/bot/chrome.py:108
@@ -8687,10 +8687,10 @@ ui-form-text-maximum = Enter no more than { $maximum } characters.
 # squid/bot/chrome.py:48
 ui-form-text-minimum = Enter at least { $minimum } characters.
 
-# squid/bot/chrome.py:213
+# squid/bot/chrome.py:220
 ui-form-time-ambiguous = This local time occurs twice in the selected timezone. Enter a date and time with an explicit UTC offset.
 
-# squid/bot/chrome.py:211
+# squid/bot/chrome.py:218
 ui-form-time-format = Enter a time as HH:MM.
 
 # squid/bot/chrome.py:84
@@ -8699,25 +8699,25 @@ ui-form-time-maximum = Enter a time at or before { $value }.
 # squid/bot/chrome.py:80
 ui-form-time-minimum = Enter a time at or after { $value }.
 
-# squid/bot/chrome.py:216
+# squid/bot/chrome.py:223
 ui-form-time-nonexistent = This local time does not exist in the selected timezone.
 
-# squid/bot/chrome.py:217
+# squid/bot/chrome.py:224
 ui-form-timezone-offset-mismatch = The UTC offset does not match this local time in the selected timezone.
 
-# squid/bot/chrome.py:222
+# squid/bot/chrome.py:229
 ui-items-per-page = Items per page
 
-# squid/bot/chrome.py:227
+# squid/bot/chrome.py:234
 ui-list-controls-not-owned = These list controls belong to someone else.
 
-# squid/bot/chrome.py:223
+# squid/bot/chrome.py:230
 ui-page-jump-number = Page number
 
 # squid/bot/chrome.py:112
 ui-page-jump-range = Enter a page from 1 to { $pages }.
 
-# squid/bot/chrome.py:221
+# squid/bot/chrome.py:228
 ui-page-jump-unavailable = This pager is no longer available.
 
 # squid/bot/chrome.py:116
@@ -9493,28 +9493,37 @@ widgets-collection-too-many =
        *[other] Keep no more than { NUMBER($maximum) } entries.
     }
 
-# squid/bot/chrome.py:168
+# squid/bot/chrome.py:192
+widgets-multi-choice-empty = No available options.
+
+# squid/bot/chrome.py:172
 widgets-multi-choice-exclusive = { $group_label } cannot be combined with an exclusive group.
 
-# squid/bot/chrome.py:186
+# squid/bot/chrome.py:191
+widgets-multi-choice-limit = Selection limit reached in another group.
+
+# squid/bot/chrome.py:193
 widgets-multi-choice-options = Options
 
-# squid/bot/chrome.py:179
+# squid/bot/chrome.py:183
 widgets-multi-choice-select-options = Select options
 
 # squid/bot/chrome.py:146
+widgets-multi-choice-selected = { NUMBER($count) } selected
+
+# squid/bot/chrome.py:150
 widgets-multi-choice-too-few =
     { NUMBER($minimum) ->
         [one] Select at least { NUMBER($minimum) } option.
        *[other] Select at least { NUMBER($minimum) } options.
     }
 
-# squid/bot/chrome.py:157
+# squid/bot/chrome.py:161
 widgets-multi-choice-too-many =
     { NUMBER($maximum) ->
         [one] Select no more than { NUMBER($maximum) } option.
        *[other] Select no more than { NUMBER($maximum) } options.
     }
 
-# squid/bot/chrome.py:182
+# squid/bot/chrome.py:186
 widgets-multi-choice-unavailable = One or more selected options are no longer available.

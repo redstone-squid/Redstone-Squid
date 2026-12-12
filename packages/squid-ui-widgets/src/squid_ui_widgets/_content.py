@@ -7,6 +7,7 @@ from string.templatelib import Template
 from squid_ui.authoring.semantic import LayoutNode, is_layout_node
 from squid_ui.content.text import Text, TextLike, source_text
 from squid_ui.factories import paragraph
+from squid_ui.interactions.forms import ChoiceField, FormField, MultiChoiceField, ScaleField
 from squid_ui.target_types import RenderTarget
 
 type ContentLike[RenderTargetT: RenderTarget = RenderTarget, ContextT = object] = (
@@ -66,6 +67,18 @@ def slug(value: TextLike) -> str:
     return result or "entry"
 
 
-def display_text(value: object) -> str:
-    """Render text wrappers directly, falling back to str for other values."""
-    return source_text(value) if isinstance(value, str | Text | Template) else str(value)
+def answer_text(field: FormField[object], value: object) -> TextLike | None:
+    """Use the reader's option labels in summaries, preserving deferred translations."""
+    if value is None:
+        return None
+    formatted = field.format(value)
+    if formatted is None or formatted == () or formatted == "":
+        return None
+    if isinstance(field, ChoiceField | MultiChoiceField):
+        keys = set(formatted if isinstance(formatted, tuple) else (formatted,))
+        return Text.join(", ", (option.label for option in field.options if option.key in keys))
+    if isinstance(field, ScaleField) and isinstance(value, int):
+        return field.label_for(value)
+    if isinstance(formatted, bool):
+        return field.chrome.on if formatted else field.chrome.off
+    return Text.join(", ", formatted) if isinstance(formatted, tuple) else str(formatted)

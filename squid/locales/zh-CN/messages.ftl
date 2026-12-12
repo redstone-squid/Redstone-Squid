@@ -2935,9 +2935,12 @@ widgets-collection-too-many =
         [one] 保存不超过{ NUMBER($maximum) }条目。
        *[other] 保存不超过{ NUMBER($maximum) }条目。
     }
-widgets-multi-choice-exclusive = { $group_label }不能与排他集团合并。
+widgets-multi-choice-empty = 暂无可用选项。
+widgets-multi-choice-exclusive = { $group_label } 与其他互斥组不能同时选择。
+widgets-multi-choice-limit = 已在其他组中选满。
 widgets-multi-choice-options = 选项
 widgets-multi-choice-select-options = 选择选项
+widgets-multi-choice-selected = 已选择 { NUMBER($count) } 项
 widgets-multi-choice-too-few =
     { NUMBER($minimum) ->
         [one] 选择至少{ NUMBER($minimum) }选项。

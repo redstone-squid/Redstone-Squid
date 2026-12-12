@@ -142,6 +142,10 @@ def _collection_too_many(maximum: int) -> ui.TextLike:
     )
 
 
+def _multi_choice_selected(count: int) -> ui.TextLike:
+    return tr(t"widgets-multi-choice-selected = {NUMBER(count)} selected")
+
+
 def _multi_choice_too_few(minimum: int) -> ui.TextLike:
     return tr(
         t"""
@@ -183,6 +187,9 @@ CHROME = ui.chrome.Chrome(
         t"widgets-multi-choice-unavailable = One or more selected options are no longer available."
     ),
     multi_choice_exclusive=_multi_choice_exclusive,
+    multi_choice_selected=_multi_choice_selected,
+    multi_choice_limit=tr(t"widgets-multi-choice-limit = Selection limit reached in another group."),
+    multi_choice_empty=tr(t"widgets-multi-choice-empty = No available options."),
     multi_choice_options=tr(t"widgets-multi-choice-options = Options"),
     form_invalid_boolean=tr(t"ui-form-invalid-boolean = Choose yes or no."),
     form_required=tr(t"ui-form-required = This field is required."),
