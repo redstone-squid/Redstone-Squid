@@ -16,6 +16,7 @@ from squid_reactivity.transactions import (
     StaleReactiveContextError,
     TransactionCommit,
     TransactionContext,
+    TransactionContribution,
     TransactionPurpose,
     TransactionRelation,
     TransactionRollback,
@@ -221,3 +222,34 @@ def test_reversal_rebases_only_the_restored_version_and_can_itself_be_reversed()
     reapplied = restored.inverse.apply(transaction_context=TransactionContext.create("redo first"))
     reapplied.rebase(result.inverse).apply(transaction_context=TransactionContext.create("redo second"))
     assert model.value == 2
+
+
+def test_reversal_releases_partial_retentions_and_double_release_is_safe() -> None:
+    released: list[str] = []
+
+    class Token:
+        def __init__(self, name: str) -> None:
+            self.name = name
+
+        def plan_inverse(self) -> None: ...
+
+        def stage_inverse(self, inverse: None) -> None: ...
+
+        def retain(self) -> Token:
+            if self.name == "missing":
+                raise LookupError(self.name)
+            return self
+
+        def release(self) -> None:
+            released.append(self.name)
+
+    first = TransactionContribution("first", Token("first"))
+    missing = TransactionContribution("missing", Token("missing"))
+    with pytest.raises(LookupError, match="missing"):
+        ReversalPlan((), (first, missing)).retain()
+    assert released == ["first"]
+
+    lease = ReversalPlan((), (first,)).retain()
+    lease.release()
+    lease.release()
+    assert released == ["first", "first"]
