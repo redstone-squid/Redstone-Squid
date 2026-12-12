@@ -341,14 +341,16 @@ class FfmpegMediaProcessor:
         if framing.letterboxed:
             content = framing.content
             scale = width / region.width
-            fit = {"w": max(1, round(content.width * scale)), "h": max(1, round(content.height * scale))}
-            at = {"x": round((content.x - region.x) * scale), "y": round((content.y - region.y) * scale)}
+            fit_width = max(1, round(content.width * scale))
+            fit_height = max(1, round(content.height * scale))
+            x = round((content.x - region.x) * scale)
+            y = round((content.y - region.y) * scale)
             source_stream = _crop(self._input(source).video_stream(0), content)
             if framing.transparent:
                 frame = (
-                    source_stream.scale(**fit)
+                    source_stream.scale(w=fit_width, h=fit_height)
                     .format(pix_fmts="rgba")
-                    .pad(width=width, height=height, color="black@0", **at)
+                    .pad(width=width, height=height, color="black@0", x=x, y=y)
                 )
             else:
                 copies = source_stream.split(outputs=2)
@@ -359,7 +361,7 @@ class FfmpegMediaProcessor:
                     .gblur(sigma=max(2, width / 24))
                     .eq(brightness=-0.1)
                 )
-                frame = backdrop.overlay(copies.video(1).scale(**fit), **at)
+                frame = backdrop.overlay(copies.video(1).scale(w=fit_width, h=fit_height), x=x, y=y)
         else:
             frame = _crop(self._input(source).video_stream(0), region).scale(w=width, h=height)
         await self._run_ffmpeg(

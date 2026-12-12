@@ -228,7 +228,8 @@ async def run(arguments: argparse.Namespace) -> int:
     config = load_bot_process_config()
     db = DatabaseEngine(config.runtime.database)
     store = create_artifact_store(config.runtime.object_storage)
-    processor = MediaProcessingService(FfmpegMediaProcessor())
+    ffmpeg = FfmpegMediaProcessor()
+    processor = MediaProcessingService(ffmpeg)
     failed = 0
     try:
         async with db.async_session() as session:
@@ -310,7 +311,7 @@ async def run(arguments: argparse.Namespace) -> int:
                     for row in rows[start : start + arguments.concurrency]:
                         tasks.start_soon(repair, row)
     finally:
-        await processor.aclose()
+        await ffmpeg.aclose()
         await store.aclose()
         await db.close()
     return int(failed > 0)

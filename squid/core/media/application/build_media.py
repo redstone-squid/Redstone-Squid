@@ -1,7 +1,6 @@
 """Read the ready media outputs attached to approved builds."""
 
-from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Literal, Protocol
 from urllib.parse import urlsplit
 from uuid import UUID
@@ -9,11 +8,23 @@ from uuid import UUID
 from squid.core.artifacts import ArtifactStore
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.models import PublicBuildPreview
-from squid.core.builds.models import BuildLink
+from squid.core.builds.models import Build, BuildLink
 from squid.core.media.domain import VideoEmbed
 from squid.core.media.domain.models import IMAGE_CONTENT_TYPES
 from squid.core.media.models import MediaArtifactRecord
 from squid.core.unit_of_work import UnitOfWork, UnitOfWorkFactory
+
+
+@dataclass(frozen=True, slots=True)
+class PublicBuildLinks:
+    """An approved build's links: enough to show its gallery without loading the whole build."""
+
+    id: int
+    links: tuple[BuildLink, ...]
+    submission_status: BuildStatus = field(default=BuildStatus.APPROVED, init=False)
+
+
+type GalleryBuild = Build | PublicBuildLinks
 
 
 class PublishedMediaRepository(Protocol):
@@ -23,17 +34,6 @@ class PublishedMediaRepository(Protocol):
     async def published_outputs(
         self, build_id: int, *, upload_id: UUID | None, approved_only: bool = True
     ) -> list[MediaArtifactRecord]: ...
-
-
-class GalleryBuild(Protocol):
-    """The parts of a build its gallery reads; a loaded `Build` is one."""
-
-    @property
-    def id(self) -> int: ...
-    @property
-    def submission_status(self) -> BuildStatus | None: ...
-    @property
-    def links(self) -> Sequence[BuildLink]: ...
 
 
 class PublishedMediaUnitOfWork(UnitOfWork, Protocol):

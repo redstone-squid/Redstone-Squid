@@ -1,7 +1,7 @@
 """Application queries for builds, shared by the bot, the API, and the worker."""
 
 from collections.abc import Collection, Mapping, Sequence
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, replace
 from datetime import datetime
 from decimal import Decimal
 from enum import StrEnum
@@ -27,6 +27,7 @@ from squid.core.builds.history import BuildPublication, HistoryActor, PublicBuil
 from squid.core.builds.models import Build, BuildLink, Entrance
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.errors import DataIntegrityError
+from squid.core.media.application.build_media import PublicBuildLinks as PublicBuildLinks
 from squid.core.media.application.build_media import PublishedMediaItem
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector
 from squid.core.permissions.application import PermissionService
@@ -178,15 +179,6 @@ class PublicBuildMention:
             build.preview,
             build.details_need_verification,
         )
-
-
-@dataclass(frozen=True, slots=True)
-class PublicBuildLinks:
-    """An approved build's links: enough to show its gallery without loading the whole build."""
-
-    id: int
-    links: tuple[BuildLink, ...]
-    submission_status: BuildStatus = field(default=BuildStatus.APPROVED, init=False)
 
 
 @dataclass(frozen=True, slots=True)
@@ -700,7 +692,7 @@ class BuildQueryService:
     async def _require_listing(self, statuses: frozenset[BuildStatus], submitter_account_id: int | None) -> None:
         actor = self._actor
         own_submissions = actor.linked_account_id is not None and submitter_account_id == actor.linked_account_id
-        if statuses != {BuildStatus.APPROVED} and not isinstance(actor, WorkerActor) and not own_submissions:
+        if statuses != frozenset({BuildStatus.APPROVED}) and not isinstance(actor, WorkerActor) and not own_submissions:
             await self._permissions.require(actor, BUILD_SUBMISSION_VIEW_PENDING)
 
     async def tag_choices(
