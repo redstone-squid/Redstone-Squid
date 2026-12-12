@@ -2,8 +2,17 @@
 
 Start with `GET /v1/capabilities` on your instance. It reports the API version,
 supported features, and submission protocol range. `/v1` identifies the protocol
-generation. First-party clients ship with the server, so use the OpenAPI
-document at `/schema/openapi.json` on the instance you intend to call.
+generation. Read the OpenAPI document at `/schema/openapi.json` on the instance
+you intend to call. It reports the same HTTP API version as capabilities.
+Minor releases add operations or fields within a generation. Existing clients
+should tolerate additional response properties. Deprecated operations in
+OpenAPI identify routes with a successor.
+
+Feature identifiers let independently released clients check what they can use.
+For example, `build-edit-review-link` advertises the review URL on a pending
+edit and `record-recomputations` advertises the recomputation collection.
+Submission clients also check their protocol version against the advertised
+inclusive minimum and maximum.
 
 ## Read the catalogue
 

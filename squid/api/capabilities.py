@@ -21,11 +21,13 @@ type RendererControl = Literal[
     "build",
 ]
 
-API_VERSION: Final = "1.0.0"
+API_VERSION: Final = "1.1.0"
 
 API_FEATURES: Final = frozenset(
     {
+        "build-edit-review-link",
         "cli-device-auth",
+        "record-recomputations",
         "submission-drafts",
         "submission-finalization",
         "submission-forms",
