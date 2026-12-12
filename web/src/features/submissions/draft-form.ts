@@ -34,6 +34,7 @@ export const WEB_CAPABILITIES = [
   "link_list",
   "release_claims",
   "door_expansion",
+  "build",
 ];
 
 /** Lists this long or shorter show every option at once; longer ones become a combobox. */
@@ -262,7 +263,11 @@ export class DraftForm {
     if (value == null || (Array.isArray(value) && value.length === 0) || value === "") return null;
     if (typeof value === "boolean") return value ? m.commonYes() : m.commonNo();
     if (typeof value === "number")
-      return field.control === "duration" ? durationText(value) : String(value);
+      return field.control === "duration"
+        ? durationText(value)
+        : field.control === "build"
+          ? m.draftBuildNumber({ id: value })
+          : String(value);
     const label = (key: string) => this.options(field).find((o) => o.value === key)?.label ?? key;
     if (typeof value === "string")
       return field.control === "choice"

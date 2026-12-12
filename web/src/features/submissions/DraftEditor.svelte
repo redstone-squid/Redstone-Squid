@@ -21,6 +21,8 @@
   import { unwrap } from "@/api-client/api-error";
   import {
     buildsReviewDoorExpansion,
+    buildsList,
+    buildsGet,
     submissionDraftDelete,
     submissionDraftRebase,
     submissionFinalizationStart,
@@ -31,6 +33,7 @@
     BuildMedia,
     SchematicSummary,
     FormFieldResponse,
+    PublicBuildSummary,
     SubmissionSchematicLicense,
     SubmissionSchematicVisibility,
     DraftMediaListResponse,
@@ -53,6 +56,7 @@
   import Progress from "@/ui/feedback/Progress.svelte";
   import SaveStatus from "@/ui/feedback/SaveStatus.svelte";
   import type { SaveState } from "@/ui/feedback/save-state";
+  import type { ComboboxOption } from "@/ui/forms/field";
   import ErrorSummary from "@/ui/forms/ErrorSummary.svelte";
   import TextareaField from "@/ui/forms/TextareaField.svelte";
   import CheckField from "@/ui/forms/CheckField.svelte";
@@ -193,6 +197,31 @@
           credentials: "omit",
           body: { expansion: doc, opening },
         }),
+      ),
+  };
+  // The catalogue is public, so searching it needs no cookie, as with the expansion review.
+  const buildChoice = (build: PublicBuildSummary): ComboboxOption => ({
+    value: String(build.id),
+    label: m.draftBuildChoice({
+      name: build.given_name ?? build.catalogue_name.inline,
+      id: build.id,
+    }),
+  });
+  const builds = {
+    search: async (query: string, signal: AbortSignal) =>
+      unwrap(
+        await buildsList({
+          client: api.client,
+          credentials: "omit",
+          signal,
+          query: { q: query, page_size: 10 },
+        }),
+      ).items.flatMap((build) => (build.id === draft.source_build_id ? [] : [buildChoice(build)])),
+    describe: async (id: number) =>
+      buildChoice(
+        unwrap(
+          await buildsGet({ client: api.client, credentials: "omit", path: { build_id: id } }),
+        ),
       ),
   };
   const reportConflicts = $derived(
@@ -888,6 +917,7 @@
               approximate={approximate(field)}
               proposals={proposals(field)}
               {expansion}
+              {builds}
             />
             {#if field.control === "compatibility" && compatibilityIssues.length > 0}
               <Notice tone="warning">

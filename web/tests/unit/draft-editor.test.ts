@@ -1,10 +1,11 @@
-import { render, screen, within } from "@testing-library/svelte";
+import { render, screen, waitFor, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { omit } from "es-toolkit";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import DraftAttachments from "@/features/submissions/DraftAttachments.svelte";
+import BuildPickerField from "@/features/submissions/BuildPickerField.svelte";
 import CreditsField from "@/features/submissions/CreditsField.svelte";
 import DraftEditor from "@/features/submissions/DraftEditor.svelte";
 import DraftField from "@/features/submissions/DraftField.svelte";
@@ -996,4 +997,32 @@ it("saves a yes-or-no tag value at once and a text value as typed", async () => 
     ],
     "idle",
   );
+});
+
+it("names the linked earlier version, links another found by search, and unlinks it", async () => {
+  const onedit = vi.fn();
+  const search = vi.fn(() => Promise.resolve([{ value: "12", label: "Copper Bolt (#12)" }]));
+  const describe = vi.fn((id: number) =>
+    Promise.resolve({ value: String(id), label: `Iris (#${id})` }),
+  );
+  const { rerender } = render(BuildPickerField, {
+    label: "Earlier version",
+    value: 7,
+    search,
+    describe,
+    onedit,
+  });
+  const input = screen.getByRole("combobox", { name: /Earlier version/ });
+  await waitFor(() => expect(input).toHaveValue("Iris (#7)"));
+
+  await userEvent.clear(input);
+  await userEvent.type(input, "Copper");
+  await userEvent.click(await screen.findByText("Copper Bolt (#12)"));
+  expect(onedit).toHaveBeenLastCalledWith(12);
+  await rerender({ value: 12 });
+
+  await userEvent.click(screen.getByRole("button", { name: "No earlier version" }));
+  expect(onedit).toHaveBeenLastCalledWith(null);
+  await rerender({ value: null });
+  expect(input).toHaveValue("");
 });

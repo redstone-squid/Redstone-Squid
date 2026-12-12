@@ -119,7 +119,8 @@
   function changed(next: string | string[]): void {
     if (creatable) seen.set(query, query);
     value = next;
-    search = multiple || typeof next !== "string" ? "" : labelOf(next);
+    // The input falls back to the chosen value's label, so it also follows a value set later.
+    search = "";
     filtering = false;
     onchange?.(next);
   }

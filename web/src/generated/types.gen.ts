@@ -294,6 +294,9 @@ export type BuildChanges = {
     credits?: Array<Credit>;
     links?: Array<MediaLink>;
     completion_time?: string | null;
+    completion_evidence?: string | null;
+    predecessor_id?: number | null;
+    iteration_note?: string | null;
     server_address?: string | null;
     server_coordinates?: string | null;
     server_command?: string | null;
@@ -502,6 +505,8 @@ export type BuildSpec = {
     links?: Array<MediaLink>;
     completion_time?: string | null;
     completion_evidence?: string | null;
+    predecessor_id?: number | null;
+    iteration_note?: string | null;
     server_address?: string | null;
     server_coordinates?: string | null;
     server_command?: string | null;
@@ -994,7 +999,7 @@ export type CompatibilityRun = {
  *
  * Control types a submission client may render.
  */
-export type ControlKind = 'text' | 'number' | 'choice' | 'multi_choice' | 'duration' | 'boolean' | 'credits' | 'showcase_tags' | 'links' | 'compatibility' | 'door_expansion';
+export type ControlKind = 'text' | 'number' | 'choice' | 'multi_choice' | 'duration' | 'boolean' | 'credits' | 'showcase_tags' | 'links' | 'compatibility' | 'door_expansion' | 'build';
 
 /**
  * CreatorAliasDetail
@@ -4335,7 +4340,7 @@ export type ReleaseRun = {
  * RendererCapabilities
  */
 export type RendererCapabilities = {
-    controls: Array<'text' | 'number' | 'choice' | 'multi_choice' | 'duration' | 'boolean' | 'credits' | 'showcase_tags' | 'links' | 'compatibility' | 'door_expansion'>;
+    controls: Array<'text' | 'number' | 'choice' | 'multi_choice' | 'duration' | 'boolean' | 'credits' | 'showcase_tags' | 'links' | 'compatibility' | 'door_expansion' | 'build'>;
     capability_identifiers: Array<string>;
 };
 

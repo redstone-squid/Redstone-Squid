@@ -15897,6 +15897,74 @@ export function draftCreditRole(locale: Locale = getLocale()): string {
   }
 }
 
+/** Build #{ $id } */
+export function draftBuildNumber(
+  args: { id: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Build #" + formatValue(locale, args.id);
+    case "zh-CN":
+      return "作品 #" + formatValue(locale, args.id);
+    case "en-XA":
+      return "[" + "Ɓûîļđ #" + formatValue(locale, args.id) + "···]";
+  }
+}
+
+/** { $name } (#{ $id }) */
+export function draftBuildChoice(
+  args: { id: string | number; name: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return formatValue(locale, args.name) + " (#" + formatValue(locale, args.id) + ")";
+    case "zh-CN":
+      return formatValue(locale, args.name) + "（#" + formatValue(locale, args.id) + "）";
+    case "en-XA":
+      return (
+        "[" + formatValue(locale, args.name) + " (#" + formatValue(locale, args.id) + ")" + "··]"
+      );
+  }
+}
+
+/** Search by name, creator or number */
+export function draftBuildSearch(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Search by name, creator or number";
+    case "zh-CN":
+      return "按名称、作者或编号搜索";
+    case "en-XA":
+      return "[" + "Šéåŕçĥ ƀý ñåɱé, çŕéåţöŕ öŕ ñûɱƀéŕ" + "··············]";
+  }
+}
+
+/** No published builds match. */
+export function draftBuildNoMatches(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "No published builds match.";
+    case "zh-CN":
+      return "没有匹配的已发布作品。";
+    case "en-XA":
+      return "[" + "Ñö þûƀļîšĥéđ ƀûîļđš ɱåţçĥ." + "···········]";
+  }
+}
+
+/** No earlier version */
+export function draftBuildNone(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "No earlier version";
+    case "zh-CN":
+      return "没有早期版本";
+    case "en-XA":
+      return "[" + "Ñö éåŕļîéŕ ṽéŕšîöñ" + "········]";
+  }
+}
+
 /** Their part */
 export function draftCreditPart(locale: Locale = getLocale()): string {
   switch (locale) {

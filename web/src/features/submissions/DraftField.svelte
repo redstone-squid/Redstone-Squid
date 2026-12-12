@@ -20,6 +20,8 @@
     type FieldValue,
   } from "./draft-form";
   import type { Opening } from "./expansion";
+  import type { ComboboxOption } from "@/ui/forms/field";
+  import BuildPickerField from "./BuildPickerField.svelte";
   import ShowcaseTagsField from "./ShowcaseTagsField.svelte";
   import type { DoorExpansionReview, DoorParameterization } from "@/generated/types.gen";
 
@@ -30,7 +32,8 @@
    *
    * Companion fields render inside this control: `approximate` as a checkbox under a
    * measurement, and `proposals` as new names typed into a picker. `expansion` gives the
-   * door expansion control the measured opening and a way to review its facts.
+   * door expansion control the measured opening and a way to review its facts, and `builds`
+   * lets a build field search the catalogue.
    */
   type Props = {
     form: DraftForm;
@@ -48,6 +51,10 @@
       measured: Opening;
       review: (doc: DoorParameterization, opening: Opening) => Promise<DoorExpansionReview>;
     };
+    builds?: {
+      search: (query: string, signal: AbortSignal) => Promise<ComboboxOption[]>;
+      describe: (id: number) => Promise<ComboboxOption>;
+    };
   };
   let {
     form,
@@ -61,6 +68,7 @@
     approximate,
     proposals,
     expansion,
+    builds,
   }: Props = $props();
 
   let local = $state<string | null>(null);
@@ -195,6 +203,17 @@
     labels={comboboxLabels}
     onedit={(next) => commit(next, "now")}
     {onerror}
+  />
+{:else if field.control === "build" && builds}
+  <BuildPickerField
+    label={field.label}
+    {hint}
+    error={shown}
+    {disabled}
+    value={typeof value === "number" ? value : null}
+    search={builds.search}
+    describe={builds.describe}
+    onedit={(next) => commit(next, "now")}
   />
 {:else if field.control === "door_expansion" && expansion}
   <ExpansionField
