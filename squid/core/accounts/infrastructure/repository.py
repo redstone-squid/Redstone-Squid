@@ -28,8 +28,8 @@ from squid.core.accounts.domain import (
     LinkReservation,
     PrivacyNoticeReceipt,
     ProfileUpdate,
-    PublicCreatorProfile,
     UnlinkedCredit,
+    avatar_url_for,
     fold_creator_name,
 )
 from squid.core.accounts.errors import (
@@ -43,7 +43,7 @@ from squid.core.accounts.errors import (
 )
 from squid.core.accounts.infrastructure.account_deletion import delete_account
 from squid.core.accounts.infrastructure.account_merge import merge_accounts
-from squid.core.accounts.infrastructure.attribution import attributed_credits
+from squid.core.accounts.infrastructure.attribution import attributed_credits, public_account_ids
 from squid.core.accounts.models import (
     Account,
     AccountIdentity,
@@ -604,13 +604,7 @@ class PostgresAccountRepository:
                 unattributed.add(build_id)
             if owner is None:
                 unlinked.append(UnlinkedCredit(credit_id, build_id, role))
-        named: list[CreditedNameOwner] = []
-        # A name rarely has more than one or two owners, so loading each profile is cheap.
-        for public_id, builds in sorted(builds_by_owner.items(), key=lambda item: (-len(item[1]), str(item[0]))):
-            record = await self.get_creator_profile_record(public_id)
-            profile = None if record is None else PublicCreatorProfile.from_record(record)
-            if profile is not None and profile.name is not None:
-                named.append(CreditedNameOwner(public_id, profile.name, profile.avatar_url, len(builds)))
+        named = await self._credited_name_owners(builds_by_owner)
         pending: frozenset[uuid.UUID] = frozenset()
         if viewer_account_id is not None:
             claims = await session.scalars(
@@ -621,7 +615,50 @@ class PostgresAccountRepository:
                 )
             )
             pending = frozenset(uuid.UUID(key) for selected in claims for key in selected)
-        return CreditedNameOwnership(tuple(named), tuple(unlinked), len(unattributed), pending)
+        return CreditedNameOwnership(named, tuple(unlinked), len(unattributed), pending)
+
+    async def _credited_name_owners(self, builds_by_owner: dict[uuid.UUID, set[int]]) -> tuple[CreditedNameOwner, ...]:
+        if not builds_by_owner:
+            return ()
+        public_ids = public_account_ids()
+        # Match PublicCreatorProfile.name's Python ordering when a display name is absent.
+        credits = attributed_credits()
+        first_alias = (
+            select(func.min(credits.c.name.collate("C")))
+            .join(Build, Build.id == credits.c.build_id)
+            .where(credits.c.account_id == Account.id, Build.submission_status == BuildStatus.APPROVED)
+            .correlate(Account)
+            .scalar_subquery()
+        )
+        rows = await self._active_session().execute(
+            select(
+                public_ids.c.public_id,
+                func.coalesce(AccountProfile.display_name, first_alias),
+                Nullable(AccountIdentity),
+            )
+            .select_from(public_ids)
+            .join(Account, Account.id == public_ids.c.account_id)
+            .outerjoin(AccountProfile, AccountProfile.account_id == Account.id)
+            .outerjoin(
+                AccountIdentity,
+                (AccountIdentity.id == AccountProfile.avatar_identity_id)
+                & (AccountIdentity.account_id == Account.id)
+                & AccountIdentity.is_public,
+            )
+            .where(
+                public_ids.c.public_id.in_(builds_by_owner.keys()),
+                Account.deleted_at.is_(None),
+                AccountProfile.hidden.is_not(True),
+            )
+        )
+        owners = [
+            CreditedNameOwner(
+                public_id, name, avatar_url_for(avatar) if avatar is not None else None, len(builds_by_owner[public_id])
+            )
+            for public_id, name, avatar in rows
+            if name is not None
+        ]
+        return tuple(sorted(owners, key=lambda owner: (-owner.build_count, str(owner.account_id))))
 
     async def account_id_for_public_id(self, public_id: uuid.UUID) -> int | None:
         """Return the account a public ID names, following merge redirects."""
