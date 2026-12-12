@@ -9,6 +9,7 @@ import pytest
 import squid_ui as sl
 import squid_ui.ext.html
 import squid_ui_widgets as sp
+from squid_reactivity import Reactive, computed
 from squid_ui import testing as engine
 from squid_ui.chrome import DEFAULT_CHROME
 from squid_ui.ext.discord.target_types import ComponentsV2Target
@@ -416,3 +417,29 @@ async def test_descendant_reveals_a_different_page_through_the_nearest_navigator
         await ui.press("show-c")
         assert ui.control("browser.open").payload["options"][0]["value"] == "c"
         assert browser.session.page == 2
+
+
+async def test_delivery_invalidates_readers_of_split_navigation_only_when_position_changes() -> None:
+    browser = sp.Browser(
+        tuple(map(str, range(30))), identity=str, label=str, detail=str, pagination=sl.pages.numbered(size=30)
+    )
+    assert browser.session.operation is not None
+    await browser.session.operation
+    reads: list[bool] = []
+
+    class Reader(Reactive):
+        @computed
+        def can_next(self) -> bool:
+            reads.append(browser.session.can_next)
+            return reads[-1]
+
+    reader = Reader()
+    assert not reader.can_next
+    async with stage(browser) as ui:
+        assert reader.can_next
+        await ui.root.refresh()
+        assert reader.can_next
+        assert reads == [False, True]
+        await ui.press("browser.next")
+        assert not reader.can_next
+        assert browser.session.can_previous

@@ -175,7 +175,7 @@ class PresentationState:
                         self.cursors[key] = cursor
                         changed = True
                 case PartDelivered(position=position, part=part, parts=parts, first=first):
-                    position.part, position.parts, position.first = part, parts, first
+                    position.deliver(part, parts, first)
                 case ActivePagers(keys=keys):
                     for stale in tuple(self.pending_positions):
                         if stale not in keys:

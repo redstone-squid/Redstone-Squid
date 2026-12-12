@@ -4,6 +4,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Literal, Protocol
 
+from squid_reactivity import Reactive, state, transaction
 from squid_ui.interactions import ActionEvent
 from squid_ui.interactions.ownership import Controlled, Uncontrolled
 from squid_ui.layout import ElementRef
@@ -195,13 +196,17 @@ def windows(
     return Pagination("windows", size, adjustable, maximum, controls, footer)
 
 
-@dataclass(slots=True)
-class ReadingPosition:
+class ReadingPosition(Reactive):
     """The rendered part and item offset accepted by the delivery target."""
 
-    part: int = 0
-    parts: int = 1
-    first: int = 0
+    part: int = state(0)
+    parts: int = state(1)
+    first: int = state(0)
+
+    def deliver(self, part: int, parts: int, first: int) -> None:
+        if (self.part, self.parts, self.first) != (part, parts, first):
+            with transaction():
+                self.part, self.parts, self.first = part, parts, first
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
