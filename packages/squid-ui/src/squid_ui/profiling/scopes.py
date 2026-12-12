@@ -10,8 +10,11 @@ from typing import TYPE_CHECKING, override
 from squid_ui.profiling.model import (
     AttributeValue,
     OperationKind,
+    RuntimeSpan,
+    RuntimeTrace,
     SpanAttribute,
     SpanId,
+    TraceCounter,
     TraceId,
     TraceLink,
     TraceResult,
@@ -37,6 +40,11 @@ class MutableSpan:
     ended: float | None = None
     status: TraceStatus | None = None
 
+    @property
+    def duration(self) -> float:
+        assert self.ended is not None
+        return max(0.0, self.ended - self.started)
+
 
 @dataclass(slots=True)
 class MutableTrace:
@@ -52,6 +60,40 @@ class MutableTrace:
     deadline_missed: bool = False
     closed: bool = False
     counters: dict[str, int] = field(default_factory=dict)
+
+    @property
+    def duration(self) -> float:
+        return self.spans[self.root_span_id].duration
+
+    def freeze(self, origin: float) -> RuntimeTrace:
+        spans = tuple(
+            RuntimeSpan(
+                span.span_id,
+                span.parent_span_id,
+                span.name,
+                max(0.0, span.started - self.started),
+                span.duration,
+                span.status or TraceStatus.ABANDONED,
+                span.attributes,
+                span.links,
+                span.omitted_links,
+            )
+            for span in self.spans.values()
+        )
+        return RuntimeTrace(
+            self.trace_id,
+            self.root_span_id,
+            self.operation,
+            self.name,
+            max(0.0, self.started - origin),
+            self.duration,
+            self.result or TraceResult(TraceStatus.ABANDONED),
+            spans,
+            self.links,
+            self.omitted_links,
+            self.deadline_missed,
+            tuple(TraceCounter(name, value) for name, value in self.counters.items()),
+        )
 
 
 @dataclass(frozen=True, slots=True)

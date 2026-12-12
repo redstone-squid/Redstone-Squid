@@ -4,40 +4,28 @@ import math
 import secrets
 import threading
 import time
-from collections import Counter, defaultdict, deque
 from collections.abc import Callable, Collection, Mapping, Sequence
 from contextlib import AbstractContextManager
-from dataclasses import dataclass
 from datetime import UTC, datetime
-from functools import partial
 from itertools import pairwise
-from typing import Self
 
+from squid_ui.profiling.aggregates import AggregateStore
 from squid_ui.profiling.model import (
     ActiveSpanSnapshot,
     ActiveTraceSnapshot,
-    AggregateKey,
     AttributeValue,
-    CounterAggregate,
-    CounterAggregateKey,
-    HistogramSnapshot,
-    OperationAggregate,
     OperationKind,
     ProfilerHealth,
     RuntimeSnapshot,
-    RuntimeSpan,
-    RuntimeTrace,
-    SpanAggregate,
-    SpanAggregateKey,
     SpanAttribute,
     SpanId,
-    TraceCounter,
     TraceId,
     TraceLink,
     TraceResult,
     TraceStatus,
 )
 from squid_ui.profiling.recorders import SCHEMA_VERSION, OperationRecorder
+from squid_ui.profiling.retention import TraceRetention
 from squid_ui.profiling.scopes import MAX_DETAIL_LENGTH, MutableSpan, MutableTrace, OperationScope, current_span
 
 _DEFAULT_BOUNDS = (0.001, 0.0025, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0)
@@ -45,81 +33,12 @@ _MAX_NAME_LENGTH = 120
 _MAX_ATTRIBUTE_KEY_LENGTH = 64
 _MAX_ATTRIBUTE_STRING_LENGTH = 256
 _MAX_ATTRIBUTES = 16
-_OVERFLOW_AGGREGATE_NAME = "<overflow>"
 _SYSTEM_RANDOM = secrets.SystemRandom()
 
 type Clock = Callable[[], float]
 type WallClock = Callable[[], datetime]
 type IdSource = Callable[[int], bytes]
 type SampleSource = Callable[[], float]
-
-
-@dataclass(slots=True)
-class _Histogram:
-    bounds: tuple[float, ...]
-    counts: list[int]
-    observations: int = 0
-    total: float = 0.0
-    minimum: float | None = None
-    maximum: float | None = None
-
-    @classmethod
-    def empty(cls, bounds: tuple[float, ...]) -> Self:
-        return cls(bounds, [0] * (len(bounds) + 1))
-
-    def observe(self, value: float) -> None:
-        index = len(self.bounds)
-        for candidate, bound in enumerate(self.bounds):
-            if value <= bound:
-                index = candidate
-                break
-        self.counts[index] += 1
-        self.observations += 1
-        self.total += value
-        self.minimum = value if self.minimum is None else min(self.minimum, value)
-        self.maximum = value if self.maximum is None else max(self.maximum, value)
-
-    def merge(self, other: _Histogram) -> None:
-        self.counts = [left + right for left, right in zip(self.counts, other.counts, strict=True)]
-        self.observations += other.observations
-        self.total += other.total
-        if other.minimum is not None:
-            self.minimum = other.minimum if self.minimum is None else min(self.minimum, other.minimum)
-        if other.maximum is not None:
-            self.maximum = other.maximum if self.maximum is None else max(self.maximum, other.maximum)
-
-    def freeze(self) -> HistogramSnapshot:
-        return HistogramSnapshot(
-            self.bounds,
-            tuple(self.counts),
-            self.observations,
-            self.total,
-            self.minimum,
-            self.maximum,
-        )
-
-
-class _Aggregates:
-    """Operation durations, span durations, and counters observed over one interval."""
-
-    def __init__(self, bounds: tuple[float, ...]) -> None:
-        empty = partial(_Histogram.empty, bounds)
-        self.operations: defaultdict[AggregateKey, _Histogram] = defaultdict(empty)
-        self.spans: defaultdict[SpanAggregateKey, _Histogram] = defaultdict(empty)
-        self.counters: Counter[CounterAggregateKey] = Counter()
-
-    def merge(self, other: _Aggregates) -> None:
-        for key, histogram in other.operations.items():
-            self.operations[key].merge(histogram)
-        for span_key, histogram in other.spans.items():
-            self.spans[span_key].merge(histogram)
-        self.counters.update(other.counters)
-
-
-@dataclass(slots=True)
-class _WindowSlice:
-    index: int
-    totals: _Aggregates
 
 
 class MemoryProfiler:
@@ -209,34 +128,29 @@ class MemoryProfiler:
         self._clock = clock
         self._wall_clock = wall_clock
         self._id_source = id_source
-        self._sample_source = sample_source
-        self._slow_threshold = slow_threshold
-        self._sample_rate = sample_rate
-        self._window_seconds = window_seconds
-        self._window_slices = window_slices
-        self._slice_seconds = window_seconds / window_slices
-        self._max_aggregate_keys = max_aggregate_keys
-        self._max_span_aggregate_keys = max_span_aggregate_keys
-        self._max_counter_keys = max_counter_keys
+        self._retention = TraceRetention(
+            recent=recent,
+            slow=slow,
+            failed=failed,
+            deadline_misses=deadline_misses,
+            slow_threshold=slow_threshold,
+            sample_rate=sample_rate,
+            sample_source=sample_source,
+        )
+        self._aggregates = AggregateStore(
+            bounds=bounds,
+            window_seconds=window_seconds,
+            window_slices=window_slices,
+            max_aggregate_keys=max_aggregate_keys,
+            max_span_aggregate_keys=max_span_aggregate_keys,
+            max_counter_keys=max_counter_keys,
+        )
         self._max_links = max_links
-        self._bounds = bounds
         self._lock = threading.RLock()
         self._active: dict[TraceId, MutableTrace] = {}
-        self._recent: deque[RuntimeTrace] = deque(maxlen=recent)
-        self._slow: deque[RuntimeTrace] = deque(maxlen=slow)
-        self._failed: deque[RuntimeTrace] = deque(maxlen=failed)
-        self._deadline_misses: deque[RuntimeTrace] = deque(maxlen=deadline_misses)
-        self._lifetime = _Aggregates(bounds)
-        self._window: deque[_WindowSlice] = deque()
         self._started = clock()
         self._started_at = wall_clock()
         self._process_id = secrets.token_hex(8)
-        self._overflow_key: AggregateKey | None = None
-        self._span_overflow_key: SpanAggregateKey | None = None
-        self._counter_overflow_key: CounterAggregateKey | None = None
-        self._sampled_out = 0
-        self._dropped_traces = 0
-        self._evicted = 0
         self._rejected_attributes = 0
         self._internal_failures = 0
 
@@ -270,38 +184,17 @@ class MemoryProfiler:
         captured_at = self._wall_clock()
         with self._lock:
             active = tuple(self._active_snapshot(trace, now) for trace in self._active.values())
-            self._trim_window(math.floor(now / self._slice_seconds))
-            window = _Aggregates(self._bounds)
-            for window_slice in self._window:
-                window.merge(window_slice.totals)
-            aggregates = tuple(
-                OperationAggregate(
-                    key,
-                    histogram.freeze(),
-                    window.operations[key].freeze(),
-                )
-                for key, histogram in self._lifetime.operations.items()
-            )
-            span_aggregates = tuple(
-                SpanAggregate(
-                    key,
-                    histogram.freeze(),
-                    window.spans[key].freeze(),
-                )
-                for key, histogram in self._lifetime.spans.items()
-            )
-            counter_aggregates = tuple(
-                CounterAggregate(key, value, window.counters[key]) for key, value in self._lifetime.counters.items()
-            )
+            aggregates, span_aggregates, counter_aggregates = self._aggregates.snapshot(now)
+            retained = self._retention
             health = ProfilerHealth(
                 len(active),
-                len(self._recent),
-                len(self._slow),
-                len(self._failed),
-                len(self._deadline_misses),
-                self._sampled_out,
-                self._dropped_traces,
-                self._evicted,
+                len(retained.recent),
+                len(retained.slow),
+                len(retained.failed),
+                len(retained.deadline_misses),
+                retained.sampled_out,
+                retained.dropped_traces,
+                retained.evicted,
                 self._rejected_attributes,
                 self._internal_failures,
             )
@@ -311,12 +204,12 @@ class MemoryProfiler:
                 self._started_at,
                 captured_at,
                 max(0.0, now - self._started),
-                self._window_seconds,
+                self._aggregates.window_seconds,
                 active,
-                tuple(self._recent),
-                tuple(self._slow),
-                tuple(self._failed),
-                tuple(self._deadline_misses),
+                tuple(retained.recent),
+                tuple(retained.slow),
+                tuple(retained.failed),
+                tuple(retained.deadline_misses),
                 aggregates,
                 span_aggregates,
                 counter_aggregates,
@@ -331,18 +224,8 @@ class MemoryProfiler:
         """
         with self._lock:
             self._active.clear()
-            self._recent.clear()
-            self._slow.clear()
-            self._failed.clear()
-            self._deadline_misses.clear()
-            self._lifetime = _Aggregates(self._bounds)
-            self._window.clear()
-            self._overflow_key = None
-            self._span_overflow_key = None
-            self._counter_overflow_key = None
-            self._sampled_out = 0
-            self._dropped_traces = 0
-            self._evicted = 0
+            self._retention.clear()
+            self._aggregates.clear()
             self._rejected_attributes = 0
             self._internal_failures = 0
 
@@ -486,8 +369,8 @@ class MemoryProfiler:
 
     def _finish_trace(self, trace: MutableTrace, result: TraceResult) -> None:
         try:
-            ended = self._clock()
             with self._lock:
+                ended = self._clock()
                 if trace.closed:
                     return
                 root = trace.spans[trace.root_span_id]
@@ -504,147 +387,14 @@ class MemoryProfiler:
                     if span.ended is None:
                         span.ended = ended
                         span.status = TraceStatus.ABANDONED
-                frozen = self._freeze(trace, ended)
                 self._active.pop(trace.trace_id, None)
-                self._record(frozen, ended)
+                self._aggregates.record(trace, ended)
+                self._retention.record(trace, self._started)
         except BaseException:
             with self._lock:
                 trace.closed = True
                 self._active.pop(trace.trace_id, None)
             self._note_internal_failure()
-
-    def _freeze(self, trace: MutableTrace, ended: float) -> RuntimeTrace:
-        spans = tuple(
-            RuntimeSpan(
-                span.span_id,
-                span.parent_span_id,
-                span.name,
-                max(0.0, span.started - trace.started),
-                max(0.0, (span.ended or ended) - span.started),
-                span.status or TraceStatus.ABANDONED,
-                span.attributes,
-                span.links,
-                span.omitted_links,
-            )
-            for span in trace.spans.values()
-        )
-        return RuntimeTrace(
-            trace.trace_id,
-            trace.root_span_id,
-            trace.operation,
-            trace.name,
-            max(0.0, trace.started - self._started),
-            max(0.0, ended - trace.started),
-            trace.result or TraceResult(TraceStatus.ABANDONED),
-            spans,
-            trace.links,
-            trace.omitted_links,
-            trace.deadline_missed,
-            tuple(TraceCounter(name, value) for name, value in trace.counters.items()),
-        )
-
-    def _record(self, trace: RuntimeTrace, ended: float) -> None:
-        key = self._aggregate_key(trace)
-        self._lifetime.operations[key].observe(trace.duration)
-
-        slice_index = math.floor(ended / self._slice_seconds)
-        if not self._window or self._window[-1].index != slice_index:
-            self._window.append(_WindowSlice(slice_index, _Aggregates(self._bounds)))
-        current = self._window[-1].totals
-        current.operations[key].observe(trace.duration)
-        for span in trace.spans:
-            if span.span_id == trace.root_span_id:
-                continue
-            span_key = self._span_aggregate_key(trace, span)
-            self._lifetime.spans[span_key].observe(span.duration)
-            current.spans[span_key].observe(span.duration)
-        for counter in trace.counters:
-            counter_key = self._counter_aggregate_key(trace, counter)
-            self._lifetime.counters[counter_key] += counter.value
-            current.counters[counter_key] += counter.value
-        self._trim_window(slice_index)
-
-        retained = False
-        selected = False
-        if trace.result.status is not TraceStatus.COMPLETED:
-            selected = True
-            retained |= self._append(self._failed, trace)
-        if trace.duration >= self._slow_threshold:
-            selected = True
-            retained |= self._append(self._slow, trace)
-        if trace.deadline_missed:
-            selected = True
-            retained |= self._append(self._deadline_misses, trace)
-
-        ordinary = (
-            trace.result.status is TraceStatus.COMPLETED
-            and not trace.deadline_missed
-            and trace.duration < self._slow_threshold
-        )
-        if ordinary:
-            sampled = self._sample_rate >= 1 or (self._sample_rate > 0 and self._sample_source() < self._sample_rate)
-            if sampled:
-                selected = True
-                retained |= self._append(self._recent, trace)
-            else:
-                self._sampled_out += 1
-
-        if selected and not retained:
-            self._dropped_traces += 1
-
-    def _aggregate_key(self, trace: RuntimeTrace) -> AggregateKey:
-        dispatch = trace.result.dispatch
-        key = AggregateKey(
-            trace.operation,
-            trace.name,
-            trace.result.status,
-            trace.result.detail,
-            None if dispatch is None else dispatch.disposition,
-            None if dispatch is None else dispatch.action,
-            trace.result.presentation if dispatch is None else dispatch.presentation,
-        )
-        if key in self._lifetime.operations or len(self._lifetime.operations) < self._max_aggregate_keys:
-            return key
-        if self._overflow_key is None:
-            self._overflow_key = AggregateKey(
-                None,
-                _OVERFLOW_AGGREGATE_NAME,
-                None,
-                None,
-                None,
-                None,
-                None,
-            )
-        return self._overflow_key
-
-    def _append(self, target: deque[RuntimeTrace], trace: RuntimeTrace) -> bool:
-        if target.maxlen == 0:
-            return False
-        if len(target) == target.maxlen:
-            self._evicted += 1
-        target.append(trace)
-        return True
-
-    def _span_aggregate_key(self, trace: RuntimeTrace, span: RuntimeSpan) -> SpanAggregateKey:
-        key = SpanAggregateKey(trace.operation, trace.name, span.name, span.status)
-        if key in self._lifetime.spans or len(self._lifetime.spans) < self._max_span_aggregate_keys:
-            return key
-        if self._span_overflow_key is None:
-            self._span_overflow_key = SpanAggregateKey(None, _OVERFLOW_AGGREGATE_NAME, _OVERFLOW_AGGREGATE_NAME, None)
-        return self._span_overflow_key
-
-    def _counter_aggregate_key(self, trace: RuntimeTrace, counter: TraceCounter) -> CounterAggregateKey:
-        key = CounterAggregateKey(trace.operation, trace.name, counter.name)
-        if key in self._lifetime.counters or len(self._lifetime.counters) < self._max_counter_keys:
-            return key
-        if self._counter_overflow_key is None:
-            self._counter_overflow_key = CounterAggregateKey(None, _OVERFLOW_AGGREGATE_NAME, _OVERFLOW_AGGREGATE_NAME)
-        return self._counter_overflow_key
-
-    def _trim_window(self, current_index: int) -> None:
-        earliest = current_index - self._window_slices + 1
-        while self._window and self._window[0].index < earliest:
-            self._window.popleft()
 
     def _active_snapshot(self, trace: MutableTrace, now: float) -> ActiveTraceSnapshot:
         current = tuple(

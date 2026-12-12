@@ -5,6 +5,7 @@ import json
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from typing import Any, cast, override
+from unittest.mock import patch
 
 import pytest
 
@@ -21,6 +22,7 @@ from squid_ui.profiling import (
     TraceStatus,
     snapshot_json,
 )
+from squid_ui.profiling.scopes import MutableTrace
 
 
 def _clock() -> testing.ManualClock:
@@ -699,3 +701,34 @@ def test_profiler_failure_isolation_preserves_application_behavior() -> None:
     snapshot = subject.snapshot()
     assert snapshot.active == ()
     assert snapshot.health.internal_failures >= 1
+
+
+def test_unretained_traces_update_statistics_without_freezing() -> None:
+    subject = profiler(_clock(), sample_rate=0, failed=0)
+    with patch.object(MutableTrace, "freeze") as freeze:
+        with subject.operation(OperationKind.DISPATCH) as operation, operation.span("handler"):
+            operation.increment("reads")
+        with subject.operation(OperationKind.DISPATCH) as operation:
+            operation.set_result(TraceResult(TraceStatus.FAILED))
+        freeze.assert_not_called()
+    snapshot = subject.snapshot()
+    assert snapshot.health.sampled_out == 1
+    assert snapshot.health.dropped_traces == 1
+    assert len(snapshot.aggregates) == 2
+    assert len(snapshot.span_aggregates) == 1
+    assert snapshot.counter_aggregates[0].lifetime == 1
+
+
+def test_overlapping_queues_share_one_trace_and_clear_together() -> None:
+    clock = _clock()
+    subject = profiler(clock, sample_rate=0)
+    with subject.operation(OperationKind.DISPATCH) as operation:
+        operation.mark_deadline_missed()
+        operation.set_result(TraceResult(TraceStatus.FAILED))
+        clock.advance(2)
+    snapshot = subject.snapshot()
+    assert snapshot.failed[0] is snapshot.slow[0] is snapshot.deadline_misses[0]
+    assert not snapshot.recent
+    subject.clear()
+    cleared = subject.snapshot()
+    assert not (cleared.failed or cleared.slow or cleared.deadline_misses or cleared.aggregates)
