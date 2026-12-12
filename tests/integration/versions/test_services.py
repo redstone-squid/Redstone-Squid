@@ -231,3 +231,17 @@ async def test_beta_releases_have_their_own_names_order_and_ranges(
     assert await service.resolve_spec("Java 1.7.3") == [str(release)]
     assert await service.resolve_spec("Java Beta 1.7.3+, !Beta 1.8") == ["Java Beta 1.7.3", "Java Beta 1.8.1"]
     assert await service.data_version_for("Java Beta 1.7.3") is None
+
+
+async def test_automatic_catalogue_positions_use_the_last_available_integer_then_report_conflict(
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    service = VersionService(
+        uow_factory=partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER), actor=OWNER.effective
+    )
+    await service.add("99.1.0", sort_order=2**31 - 2)
+    last = await service.add("99.2.0")
+    assert last.version.position == 2**31 - 1
+
+    with pytest.raises(ConflictError, match="catalogue position"):
+        await service.add("99.3.0")

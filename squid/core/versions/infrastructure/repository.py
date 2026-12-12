@@ -205,6 +205,8 @@ class PostgresVersionRepository:
         if version.position is not None:
             return version.position
         entries = await self.list(version.edition)
+        # Leave space for later insertions without exceeding PostgreSQL INTEGER.
+        lower, upper = -(2**31), 2**31 - 1
         prior = None
         for entry in entries:
             if entry.id == exclude:
@@ -213,13 +215,18 @@ class PostgresVersionRepository:
             assert following is not None
             if entry.version.number_key >= version.number_key:
                 if prior is None:
-                    return following - 1024
+                    if following > lower:
+                        return max(lower, following - 1024)
+                    break
                 if following - prior < 2:
-                    msg = "Choose a catalogue position for this release."
-                    raise ConflictError(msg)
+                    break
                 return (prior + following) // 2
             prior = following
-        return (prior or 0) + 1024
+        else:
+            if prior is None or prior < upper:
+                return min(upper, (prior or 0) + 1024)
+        msg = "Choose a catalogue position for this release."
+        raise ConflictError(msg)
 
     async def _flush(self, version: MinecraftVersion) -> None:
         try:
