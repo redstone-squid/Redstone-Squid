@@ -235,6 +235,7 @@ class _ReplicationParticipant:
         self.stage("remove", path, value=value, tags=tags)
 
     def prepare(self, view: TransactionView) -> object:
+        self.document._ensure_open()
         self._transaction_context = view.context
         if self.remote_payload is not None:
             return self.document.engine.prepare_remote(self.remote_payload)
@@ -252,10 +253,12 @@ class _ReplicationParticipant:
         return TransactionContribution(self.document.identity, token)
 
     def apply(self, prepared: object) -> None:
-        if self.document.engine.change_token(prepared) is None:
-            return
-        self.document.engine.apply(prepared)
-        self.document._version_cell.write(self.document.engine.snapshot())
+        if self.document.engine.change_token(prepared) is not None:
+            self.document.engine.apply(prepared)
+            self.document._version_cell.write(self.document.engine.snapshot())
+        # A nested import can still roll back until the outer transaction commits.
+        if self.remote_update_id is not None:
+            self.document._remember_update(self.remote_update_id)
 
     def abort(self, prepared: object | None, cause: BaseException) -> None:
         return None
@@ -396,7 +399,8 @@ class ReplicatedDocument:
         Recently seen update IDs are ignored. Imports that change backend state notify
         snapshot listeners but are not republished as local outbound updates.
         Call outside an active transaction to give the import its own remote action
-        context; nested transactions join the caller's existing transaction.
+        context. A nested import joins its caller's transaction and must be the
+        only distinct update to this document in that transaction.
         """
         self._ensure_open()
         envelope = ReplicationUpdate.decode(update)
@@ -428,7 +432,9 @@ class ReplicatedDocument:
                 lambda: _ReplicationParticipant(self, remote_payload=envelope.payload, remote_update_id=update_id),
             )
             assert joined is not None
-        self._remember_update(update_id)
+            if joined.remote_update_id != update_id:
+                message = "a remote import cannot share a document with another update in one transaction"
+                raise RuntimeError(message)
 
     def subscribe(self, callback: Callable[[Any], None]) -> Callable[[], None]:
         """Receive snapshots after committed backend changes, without an initial callback.
@@ -539,6 +545,9 @@ class ReplicatedDocument:
         if participant is None:
             message = "replicated mutations require a Squid transaction"
             raise RuntimeError(message)
+        if participant.remote_update_id is not None:
+            message = "local edits cannot share a document with a remote import in one transaction"
+            raise RuntimeError(message)
         return participant
 
     def _notify(self) -> None:
@@ -560,6 +569,8 @@ class ReplicatedDocument:
             callback(update)
 
     def _remember_update(self, update_id: str) -> None:
+        if update_id in self._seen_update_ids:
+            return
         if len(self._seen_updates) == self._seen_updates.maxlen:
             expired = self._seen_updates.popleft()
             self._seen_update_ids.discard(expired)

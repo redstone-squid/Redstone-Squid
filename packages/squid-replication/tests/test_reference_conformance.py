@@ -204,6 +204,58 @@ def test_remote_import_invalidates_and_has_a_remote_action_result() -> None:
         assert ledger.results[-1].metadata == ()
 
 
+def test_nested_import_is_retryable_after_outer_rollback() -> None:
+    source = Replica("a").open("project")
+    target = Replica("b").open("project")
+    with transaction():
+        source.counter("votes").increment()
+    update = source.checkpoint()
+
+    with pytest.raises(ValueError, match="discard"), transaction():
+        target.import_update(update)
+        raise ValueError("discard")
+    assert target.deduplication_count == 0
+    assert target.counter("votes").value == 0
+
+    with transaction():
+        target.import_update(update)
+        target.import_update(update)
+    assert target.deduplication_count == 1
+    assert target.counter("votes").value == 1
+
+
+def test_nested_import_rejects_competing_work_on_the_same_document() -> None:
+    source = Replica("a").open("project")
+    target = Replica("b").open("project")
+    with transaction():
+        source.counter("votes").increment()
+    update = source.checkpoint()
+
+    with pytest.raises(RuntimeError, match="remote import"), transaction():
+        target.counter("votes").increment()
+        target.import_update(update)
+    with pytest.raises(RuntimeError, match="local edits"), transaction():
+        target.import_update(update)
+        target.counter("votes").increment()
+    with pytest.raises(RuntimeError, match="another update"), transaction():
+        target.import_update(update)
+        target.import_update(source.checkpoint())
+    assert target.counter("votes").value == 0
+    assert target.deduplication_count == 0
+
+
+def test_close_revokes_pending_edits_before_commit() -> None:
+    document = Replica("a").open("project")
+    model = LocalModel()
+    with pytest.raises(ReplicaClosedError), transaction():
+        model.selected = True
+        document.counter("votes").increment()
+        document.close()
+    assert not model.selected
+    assert document.engine.snapshot().counter("votes") == 0
+    assert document.pending_update_count == 0
+
+
 def test_scheduler_places_remote_import_before_local_validation() -> None:
     source = Replica("a").open("project")
     target = Replica("b").open("project")
