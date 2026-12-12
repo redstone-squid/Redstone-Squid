@@ -15,7 +15,7 @@ from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from enum import Enum, auto
 from threading import Thread, current_thread
-from typing import TYPE_CHECKING, Any, Protocol, override
+from typing import TYPE_CHECKING, Any, override
 
 from squid_reactivity._access import (
     _CURRENT_TRANSACTION,
@@ -52,6 +52,7 @@ from squid_reactivity.transactions._context import (
     continuation_callback,
     in_continuation,
 )
+from squid_reactivity.transactions._participants import TransactionParticipant, TransactionView, _Participants
 from squid_reactivity.transactions._patches import CellPatch, CellPatchSet, CellTarget, SlotValue
 from squid_reactivity.transactions._results import (
     ChangeReport,
@@ -59,7 +60,6 @@ from squid_reactivity.transactions._results import (
     ConflictDetail,
     RollbackReason,
     TransactionCommit,
-    TransactionContribution,
     TransactionResult,
     TransactionRollback,
 )
@@ -70,57 +70,6 @@ if TYPE_CHECKING:
     from squid_reactivity.transactions._scope import Transaction
 
 _log = logging.getLogger(__name__)
-
-
-class TransactionView(Protocol):
-    """Read-only access to the frozen overlay during participant preparation."""
-
-    __slots__ = ()
-
-    @property
-    def context(self) -> TransactionContext: ...
-
-    def read_staged(self, target: CellTarget) -> SlotValue: ...
-
-    def read_committed(self, target: CellTarget) -> SlotValue: ...
-
-
-class TransactionParticipant[PreparedT](Protocol):
-    """Join a transaction with writes managed outside the state cells.
-
-    Register through enlist. During commit, prepare validates the staged changes
-    and returns the data apply needs. Preparation must not publish changes. If it
-    fails, the transaction aborts before publication.
-
-    Apply runs synchronously after the commit point and must not fail. Finalize
-    runs after all participants have applied, when subscribers can read the full
-    result. A finalize failure is reported without undoing the commit.
-    """
-
-    __slots__ = ()
-
-    def prepare(self, view: TransactionView) -> PreparedT:
-        """Validate pending work and return the data apply() needs.
-
-        Raise to stop the transaction before publication. The engine aborts participants,
-        discards staged cell writes, and propagates the error to the transaction caller.
-        """
-        ...
-
-    def describe_change(self, prepared: PreparedT) -> TransactionContribution | None:
-        """Return the participant's reversible token, or no history contribution."""
-
-    def apply(self, prepared: PreparedT) -> None:
-        """Publish the prepared change synchronously. This method must not raise."""
-
-    def finalize(self, prepared: PreparedT) -> None:
-        """Notify subscribers after all participants have applied.
-
-        An exception here is reported but does not roll back the committed transaction.
-        """
-
-    def abort(self, prepared: PreparedT | None, cause: BaseException) -> None:
-        """Discard staged work after failure. Called once in reverse participant order."""
 
 
 @dataclass(slots=True)
@@ -182,11 +131,10 @@ class _TransactionEngine:
         default_factory=list
     )
     """Outcome callbacks as (key, outcome they wait for or None for either, callback)."""
-    participants: dict[object, TransactionParticipant[Any]] = field(default_factory=dict)
+    participants: _Participants = field(default_factory=_Participants)
     write_block: str | None = None
     """Why state may not be written right now, while the transaction itself stays open."""
     cleanup_errors: list[ExceptionReport] = field(default_factory=list)
-    prepared_participants: list[tuple[TransactionParticipant[Any], Any]] = field(default_factory=list)
     commit_record: TransactionCommit | None = None
     validation_snapshot: TransactionValidationSnapshot | None = None
 
@@ -309,12 +257,7 @@ class _TransactionEngine:
         if self.readonly:
             message = "read-only transactions cannot stage writes"
             raise ReactiveWriteError(message)
-        existing = self.participants.get(key)
-        if existing is not None:
-            return existing  # type: ignore[bad-return]
-        created = factory()
-        self.participants[key] = created
-        return created
+        return self.participants.enlist(key, factory)
 
     def add_hook[ResultT: TransactionResult](
         self, outcome: type[ResultT] | None, callback: Callable[[ResultT], None], *, key: object | None
@@ -439,17 +382,8 @@ class _TransactionEngine:
         """Prepare everything, publish synchronously, and return the immutable commit."""
         self.phase = _Phase.PREPARING
         self.check_preconditions()
-        view = _FrozenTransactionView(self)
         with self.preparing():
-            for participant in self.participants.values():
-                _checkpoint("commit.before_participant_prepare")
-                self.prepared_participants.append((participant, participant.prepare(view)))
-                _checkpoint("commit.after_participant_prepare")
-            changes = tuple(
-                change
-                for participant, value in self.prepared_participants
-                if (change := participant.describe_change(value)) is not None
-            )
+            changes = self.participants.prepare(_FrozenTransactionView(self))
         committed_at = datetime.now(UTC)
         commit = TransactionCommit(
             self.context,
@@ -463,17 +397,7 @@ class _TransactionEngine:
         _checkpoint("commit.before_publication")
         self.publish(commit.patches)
         _checkpoint("commit.after_cell_publication")
-        # Cell installation begins the infallible publication phase. An adapter that raises
-        # from apply has violated the participant contract; rolling cells back could not undo
-        # a participant that applied only partly, so preserve the committed diagnostic truth.
-        try:
-            for participant, value in self.prepared_participants:
-                participant.apply(value)
-                _checkpoint("commit.after_participant_apply")
-        except BaseException:
-            _log.critical("an infallible transaction participant apply failed", exc_info=True)
-            raise
-
+        self.participants.apply()
         return commit
 
     def publish(self, patches: CellPatchSet) -> None:
@@ -489,7 +413,7 @@ class _TransactionEngine:
     def finalize_commit(self) -> None:
         """Notify reactive consumers after publication, isolating continuation failures."""
         assert self.commit_record is not None
-        if not self.changed and not self.prepared_participants:
+        if not self.changed and not self.participants:
             return
         _checkpoint("continuation.before_notification")
         for owner, addresses in self.changed.values():
@@ -503,18 +427,7 @@ class _TransactionEngine:
                     f"{type(owner).__qualname__}._state_changed",
                     error,
                 )
-        for participant, value in self.prepared_participants:
-            _checkpoint("continuation.before_participant_finalize")
-            try:
-                participant.finalize(value)
-            except Exception as error:
-                _log.exception("a transaction participant failed to finalize")
-                emit_continuation_failure(
-                    self.commit_record,
-                    "participant_finalize",
-                    f"{type(participant).__qualname__}.finalize",
-                    error,
-                )
+        self.participants.finalize(self.commit_record)
 
     def rollback(self, error: BaseException, *, during_commit: bool = False) -> TransactionRollback:
         """Discard staged work, record the failure, and deliver rollback callbacks."""
@@ -543,14 +456,7 @@ class _TransactionEngine:
         self.phase = _Phase.ABORTED
         self.computed_caches.clear()
         _checkpoint("rollback.before_abort")
-        values = {id(participant): value for participant, value in self.prepared_participants}
-        for participant in reversed(tuple(self.participants.values())):
-            try:
-                participant.abort(values.get(id(participant)), cause)
-            except Exception as error:
-                report = ExceptionReport.capture(error)
-                self.cleanup_errors.append(report)
-                _log.exception("a transaction participant failed to abort")
+        self.cleanup_errors.extend(self.participants.abort(cause))
         for owner, _ in reversed(tuple(self.changed.values())):
             try:
                 owner._state_rolled_back()

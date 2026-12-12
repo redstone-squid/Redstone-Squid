@@ -186,3 +186,28 @@ def test_change_description_failure_aborts_with_the_prepared_value() -> None:
         assert aborted == [prepared_value]
         assert len(ledger.results) == 1
         assert ledger.results[0].reason == "participant_prepare_failed"
+
+
+def test_partial_preparation_unwinds_each_registration_with_its_own_result() -> None:
+    aborted: list[int | None] = []
+
+    class Participant(TransactionParticipant[int]):
+        calls = 0
+
+        @override
+        def prepare(self, view) -> int:
+            self.calls += 1
+            if self.calls == 3:
+                raise RuntimeError("prepare rejected")
+            return self.calls
+
+        @override
+        def abort(self, prepared: int | None, cause: BaseException) -> None:
+            aborted.append(prepared)
+
+    participant = Participant()
+    with pytest.raises(RuntimeError, match="prepare rejected"), transaction():
+        for key in range(4):
+            enlist(key, lambda: participant)
+
+    assert aborted == [None, None, 2, 1]

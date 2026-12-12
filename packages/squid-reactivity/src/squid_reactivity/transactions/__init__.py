@@ -16,7 +16,8 @@ from squid_reactivity.transactions._context import (
     TransactionRelation,
     current_causality,
 )
-from squid_reactivity.transactions._engine import TransactionParticipant, TransactionView, report_undeclared_write
+from squid_reactivity.transactions._engine import report_undeclared_write
+from squid_reactivity.transactions._participants import TransactionParticipant, TransactionView
 from squid_reactivity.transactions._patches import (
     CellPatch,
     CellPatchSet,

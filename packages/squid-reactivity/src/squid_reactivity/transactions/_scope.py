@@ -30,10 +30,10 @@ from squid_reactivity.transactions._context import (
     current_causality,
 )
 from squid_reactivity.transactions._engine import (
-    TransactionParticipant,
     _TransactionEngine,
     _write,
 )
+from squid_reactivity.transactions._participants import TransactionParticipant
 from squid_reactivity.transactions._patches import ConditionalCellPatch
 from squid_reactivity.transactions._results import (
     TransactionCommit,
