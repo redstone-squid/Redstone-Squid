@@ -53,7 +53,7 @@ class SuggestionSource:
             result = await self.client.application_for(request.viewer).suggestions.suggest(
                 request, authorizer=self.authorizer, raise_on_failure=True
             )
-            self._results = sl.sources.list_source(
+            self._results = sl.sources.ListSource(
                 rank(self.request.query, (Candidate(item) for item in result.items), limit=len(result.items))
                 if self.enumerable
                 else result.items

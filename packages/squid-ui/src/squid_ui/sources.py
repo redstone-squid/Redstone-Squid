@@ -301,7 +301,7 @@ class ListSource[ItemT]:
         )
 
 
-def list_source[ItemT](items: Iterable[ItemT], *, fixed_groups: bool = False) -> ListSource[ItemT]:
+def list_source[ItemT](items: Iterable[ItemT], *, fixed_groups: bool = False) -> BatchSource[ItemT]:
     """Snapshot the iterable into an exact offset-addressed source.
 
     fixed_groups aligns fetches to complete groups of the requested fetch_size.
