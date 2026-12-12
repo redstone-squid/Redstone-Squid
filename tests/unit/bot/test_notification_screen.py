@@ -47,7 +47,7 @@ from tests.support.services import bot_application
 
 class NotificationRecorder(ActorBound, NotificationService, NotificationWrites):
     def __init__(self) -> None:
-        self.inbox_ids = (3,)
+        self.inbox_ids: tuple[int, ...] = (3,)
         self.subscription_reads = 0
         self.subscribe_calls: list[tuple[int, SubscriptionTarget]] = []
         self.inbox_reads: list[Actor] = []
