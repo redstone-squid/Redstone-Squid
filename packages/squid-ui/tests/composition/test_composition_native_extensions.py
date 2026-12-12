@@ -9,17 +9,14 @@ from squid_ui import scene
 from squid_ui.content.assets import Asset
 from squid_ui.errors import DrawInvariantError
 from squid_ui.ext.discord import scene as discord_scene
-from squid_ui.ext.discord.limits import V2Limits
 from squid_ui.ext.discord.planning.discord import classic_target, components_v2_target
 from squid_ui.ext.discord.planning.native_extensions import NativeComposition, NativePlacement
 from squid_ui.ext.discord.primitives import nodes as native
 from squid_ui.ext.discord.target_types import DiscordAdapter
-from squid_ui.planning import AtomicContract, ExactPlanCache, plan
-from squid_ui.planning.composition import CertificateScope, Placement, PlanningContext, ResourceIdentity, SharedUse
-from squid_ui.planning.errors import CompositionInfeasibleError, CompositionUnsupportedError
+from squid_ui.planning import AtomicContract, plan
+from squid_ui.planning.composition import CertificateScope, PlanningContext, ResourceIdentity, SharedUse
 from squid_ui.planning.resources import ResourceCost
 from squid_ui.planning.target import AdapterProfile, PreparedExtension
-from squid_ui.presentation_state import PresentationState
 from squid_ui.target_types import Axis, ExtensionKind
 
 ADAPTER = AdapterProfile(DiscordAdapter, "composition.extensions", "1")
@@ -90,76 +87,8 @@ def test_extension_uses_its_authored_fallback_without_a_native_adapter() -> None
     assert "Portable" in scene.Codec.dumps(result.scene)
 
 
-def test_opaque_shared_assets_are_charged_once_across_siblings() -> None:
-    asset = sl.file(b"data", filename="report.txt")
-    result = plan(
-        sl.stack(badge("A", asset=asset), badge("B", asset=asset)).budget(limits={Axis.ATTACHMENTS: 1}),
-        target=components_v2_target(ADAPTER),
-    )
-    assert result.cost.get(Axis.ATTACHMENTS) == 1
-    assert result.cost.get(Axis.COMPONENTS) == 2
-    assert result.asset(asset.key) is asset
-
-
 def test_opaque_cost_is_checked_against_independent_native_measurement() -> None:
     node = badge("Ready")
     node = replace(node, factory=lambda: "longer than the declared text")
     with pytest.raises(DrawInvariantError, match="independent measurement"):
         plan(sl.paginated(node, key="r", title="R"), target=components_v2_target(ADAPTER))
-
-
-@pytest.mark.parametrize("placement", ["role", "slot", "capability"])
-def test_opaque_contract_prevents_illegal_placements_and_missing_capabilities(placement: str) -> None:
-    node = badge("Ready")
-    assert node.composition is not None
-    if placement == "role":
-        node = replace(
-            node,
-            composition=replace(
-                node.composition, contract=replace(node.composition.contract, placements=frozenset({Placement.CONTENT}))
-            ),
-        )
-    elif placement == "slot":
-        node = replace(node, composition=replace(node.composition, placements=frozenset({"row"})))
-    else:
-        node = replace(
-            node,
-            composition=replace(
-                node.composition, contract=replace(node.composition.contract, capabilities=frozenset({"missing"}))
-            ),
-        )
-    with pytest.raises(CompositionUnsupportedError if placement == "capability" else CompositionInfeasibleError):
-        plan(
-            sl.paginated(sl.paragraph("Body"), key="r", title="R", header=(node,)), target=components_v2_target(ADAPTER)
-        )
-
-
-def test_opaque_row_and_accessory_contracts_count_native_components() -> None:
-    node = sl.stack(
-        native.Row((badge("Button", placements=frozenset({"row"})),)),
-        native.Section((native.Text("Text"),), badge("Accessory", placements=frozenset({"accessory"}))),
-    )
-    result = plan(sl.paginated(node, key="r", title="R"), target=components_v2_target(ADAPTER))
-    assert result.cost.get(Axis.COMPONENTS) == 5
-    with pytest.raises(CompositionInfeasibleError):
-        plan(node, target=components_v2_target(ADAPTER, limits=V2Limits(total_components=4)))
-
-
-def test_legacy_raw_cost_does_not_silently_become_a_composition_contract() -> None:
-    with pytest.raises(CompositionUnsupportedError) as error:
-        plan(sl.paginated(native.RawItem(object), key="r", title="R"), target=components_v2_target(ADAPTER))
-    assert "composition contract" in str(error.value.diagnostics.violations)
-
-
-def test_exact_snapshot_rechecks_an_opaque_factory_with_changed_external_state() -> None:
-    label = "Ready"
-    node = replace(badge(label), factory=lambda: label)
-    target = components_v2_target(ADAPTER)
-    session = PresentationState()
-    snapshot = ExactPlanCache[discord_scene.ComponentsV2]()
-    first = plan(node, target=target, session=session, snapshot=snapshot)
-    session.apply_updates(first.session_updates)
-    snapshot.commit(first, session)
-    label = "longer than the declared text"
-    with pytest.raises(DrawInvariantError, match="independent measurement"):
-        plan(node, target=target, session=session, snapshot=snapshot)

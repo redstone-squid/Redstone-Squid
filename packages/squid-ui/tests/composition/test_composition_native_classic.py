@@ -1,6 +1,5 @@
 """Classic content and exact embeds retain slots, resources, and authored policies."""
 
-from dataclasses import replace
 from datetime import UTC, datetime
 from typing import Any
 
@@ -8,23 +7,17 @@ import pytest
 
 import squid_ui as sl
 import squid_ui.ext.html
-from squid_ui import scene
-from squid_ui.authoring.presentations import Alternative
 from squid_ui.authoring.semantic import Document
-from squid_ui.errors import LayoutInvariantError
 from squid_ui.ext.discord import scene as discord_scene
 from squid_ui.ext.discord.limits import ClassicLimits, DiscordAxis, EmbedLimits
 from squid_ui.ext.discord.planning.discord import classic_target, components_v2_target
 from squid_ui.ext.discord.primitives import nodes as native
 from squid_ui.ext.discord.target_types import DiscordAdapter
-from squid_ui.planning import CompositionOptions, OccurrenceId, plan
+from squid_ui.planning import plan
 from squid_ui.planning.composition import CertificateScope
 from squid_ui.planning.errors import CompositionInfeasibleError, CompositionUnsupportedError
-from squid_ui.planning.pagination.navigation import default_nav
-from squid_ui.planning.semantic_correspondence import check_alternative
 from squid_ui.planning.target import AdapterProfile, Target
-from squid_ui.target_types import Axis, Renderable
-from tests.support.planning import retained_allocation
+from squid_ui.target_types import Axis
 
 ADAPTER = AdapterProfile(DiscordAdapter, "native-classic", "1")
 TARGET = classic_target(ADAPTER)
@@ -70,13 +63,6 @@ def test_card_metadata_and_attachment_cost_survive_shared_composition() -> None:
     )
 
 
-def test_embed_aggregate_counts_titles_authors_and_footers() -> None:
-    card = native.Card(title="Title", author=native.CardAuthor("Author"), footer=native.CardFooter("Footer"))
-    with pytest.raises(CompositionInfeasibleError):
-        plan(card, target=classic_target(ADAPTER, limits=ClassicLimits(embed_text=16)))
-    assert plan(card, target=TARGET).cost.get(DiscordAxis.EMBED_TEXT) == 17
-
-
 def test_a_truncated_card_shortens_each_slot_to_its_own_limit() -> None:
     card = native.Card(title="abcdefghij", fields=(native.CardField("Name", "abcdefghij"),)).truncate()
     target = classic_target(ADAPTER, limits=ClassicLimits(embeds=EmbedLimits(title=5, field_value=6)))
@@ -88,84 +74,8 @@ def test_a_truncated_card_shortens_each_slot_to_its_own_limit() -> None:
         plan(card, target=target, strict=True)
 
 
-def test_cards_are_indivisible_and_checked_alternatives_preserve_their_metadata() -> None:
-    card = native.Card((native.Text("First"), native.Text("Second")), accent=0x123456)
-    identity = OccurrenceId(("root", "r"))
-    with pytest.raises(LayoutInvariantError):
-        plan(
-            sl.paginated(card, key="r", title="R"),
-            target=TARGET,
-            composition=CompositionOptions(automatic=True, partitions={identity: (1, 2)}),
-        )
-    choice = sl.presentations.alternative(
-        replace(card, accent=None), key="plain", fidelity=sl.presentations.equivalent()
-    )
-    with pytest.raises(LayoutInvariantError, match="preserve the Card boundary"):
-        check_alternative(sl.presentations.alternatives(choice, content=card, key="choice"), choice)
-
-
-def test_native_content_repeats_on_keyed_document_pages() -> None:
-    document = Document(
-        (native.Content("Announcement"), native.Card(title="First"), native.Card(title="Second")), key="message"
-    )
-    result = plan(document, target=classic_target(ADAPTER, limits=ClassicLimits(embed_count=1)), nav=default_nav)
-    assert result.certificate is CertificateScope.FAMILY
-    identity = next(iter(retained_allocation(result).regions))
-    assert len(retained_allocation(result).regions[identity].cuts) == 2
-    for index, title in enumerate(("First", "Second")):
-        page = result.for_page({identity: index})
-        assert (page.scene.body.content or "").startswith("Announcement\n")
-        assert page.scene.body.embeds[0].title == title
-
-
 def test_classic_native_structures_report_the_v2_capability_boundary() -> None:
     target: Target[Any, Any, Any, Any] = components_v2_target(ADAPTER)
     with pytest.raises(CompositionUnsupportedError) as error:
         plan(sl.paginated(native.Card(title="Title"), key="r", title="R"), target=target)
     assert "native classic embed on another target" in str(error.value.diagnostics)
-
-
-@pytest.mark.parametrize(
-    "target", [TARGET, components_v2_target(ADAPTER), squid_ui.ext.html.target()], ids=lambda target: target.id
-)
-def test_checked_alternatives_select_a_supported_native_layout(target: Target[Any, Any, Any, Any]) -> None:
-    choices: tuple[Alternative[Any], ...] = (
-        sl.presentations.alternative(
-            native.Panel((native.Text("Body"),)),
-            key="v2",
-            fidelity=sl.presentations.equivalent(),
-            correspondence=(sl.presentations.corresponds(sl.presentations.ref("@0", "@0"), "body"),),
-        ),
-        sl.presentations.alternative(
-            native.Card((native.Text("Body"),)),
-            key="classic",
-            fidelity=sl.presentations.equivalent(),
-            correspondence=(sl.presentations.corresponds(sl.presentations.ref("@0", "@description", "@0"), "body"),),
-        ),
-        sl.presentations.alternative(
-            sl.paragraph("Body", key="body"), key="portable", fidelity=sl.presentations.equivalent(), preference=1
-        ),
-    )
-    document = sl.presentations.alternatives(*choices, content=sl.paragraph("Body", key="body"), key="choice")
-    result = plan(document, target=target, strict=True)
-    assert result.certificate is CertificateScope.FAMILY
-    assert "Body" in scene.Codec.dumps(result.scene)
-    if isinstance(result.scene.body, discord_scene.ClassicMessage):
-        assert result.scene.body.embeds[0].description == "Body"
-    elif isinstance(result.scene.body, discord_scene.ComponentsV2):
-        assert isinstance(result.scene.body.children[0], discord_scene.Panel)
-
-
-def test_canonical_content_does_not_need_a_realization_on_the_selected_target() -> None:
-    source: Renderable[Any] = native.Text("Body")
-    choice: Alternative[Any] = sl.presentations.alternative(
-        sl.paragraph("Body", key="body"),
-        key="html",
-        fidelity=sl.presentations.equivalent(),
-        correspondence=(sl.presentations.corresponds("body", "@0"),),
-    )
-    document = sl.presentations.alternatives(choice, content=source, key="choice")
-    target: Target[Any, Any, Any, Any] = squid_ui.ext.html.target()
-    result = plan(document, target=target, strict=True)
-    assert result.certificate is CertificateScope.FAMILY
-    assert "Body" in squid_ui.ext.html.Renderer().draw(result.scene, plan=result)

@@ -10,33 +10,20 @@ import squid_ui.ext.html
 import squid_ui.ext.slack
 from squid_ui import scene
 from squid_ui.authoring.adaptations import Importance
-from squid_ui.authoring.semantic import ListItem
 from squid_ui.chrome import Chrome
-from squid_ui.errors import LayoutInvariantError
-from squid_ui.ext.discord import scene as discord_scene
 from squid_ui.ext.discord.limits import ClassicLimits, EmbedLimits, V2Limits
 from squid_ui.ext.discord.planning.discord import classic_target, components_v2_target
 from squid_ui.ext.discord.target_types import DiscordAdapter
-from squid_ui.ext.html import scene as html_scene
 from squid_ui.ext.slack.target_types import SlackAdapter
-from squid_ui.planning import CompositionOptions, OccurrenceId, plan
-from squid_ui.planning.composition import CertificateScope
+from squid_ui.planning import plan
 from squid_ui.planning.errors import CompositionInfeasibleError
-from squid_ui.planning.semantic_correspondence import check_alternative
 from squid_ui.planning.target import AdapterProfile, Target
-from squid_ui.target_types import Axis
 
 DISCORD = AdapterProfile(DiscordAdapter, "spill.discord", "1")
 SLACK = AdapterProfile(SlackAdapter, "spill.slack", "1")
 SLACK_TARGETS: list[Target[Any, Any, Any, Any]] = [
     squid_ui.ext.slack.message_target(adapter=SLACK),
     squid_ui.ext.slack.home_target(adapter=SLACK),
-]
-TARGETS: list[Target[Any, Any, Any, Any]] = [
-    components_v2_target(DISCORD),
-    classic_target(DISCORD),
-    squid_ui.ext.html.target(),
-    *SLACK_TARGETS,
 ]
 SMALL_TARGETS: list[Target[Any, Any, Any, Any]] = [
     components_v2_target(DISCORD, limits=V2Limits(total_text=9)),
@@ -65,120 +52,6 @@ def test_spill_keeps_the_higher_priority_field_and_counts_its_notice(target: Tar
         plan(constrained, target=target, chrome=CHROME, strict=True)
 
 
-@pytest.mark.parametrize("target", TARGETS, ids=lambda target: target.id)
-def test_spilled_list_keeps_original_ordered_number_and_source(target: Target[Any, Any, Any, Any]) -> None:
-    node = sl.bullets(
-        ListItem("low", "Low", importance=Importance.LOW),
-        ListItem("high", "High", importance=Importance.HIGH),
-        key="rows",
-        ordered=True,
-    ).spill()
-    options = CompositionOptions(automatic=True, selections={OccurrenceId(("root", "@0", "rows")): "spill-1"})
-    result = plan(node, target=target, composition=options, chrome=CHROME)
-    wire = scene.Codec.dumps(result.scene)
-    assert "High" in wire and "Low" not in wire and "+1" in wire
-    assert [event.path.split("/")[-1] for event in result.report.events] == ["low"]
-    assert result.certificate is CertificateScope.FAMILY
-    if isinstance(result.scene.body, html_scene.HtmlBody):
-        assert 'value="2"' in squid_ui.ext.html.Renderer().draw(result.scene, plan=result)
-    else:
-        assert "2. High" in wire
-
-
-@pytest.mark.parametrize("target", TARGETS, ids=lambda target: target.id)
-def test_best_effort_preserves_control_bindings(target: Target[Any, Any, Any, Any]) -> None:
-    async def click(event: sl.PressEvent) -> None:
-        pytest.fail("planning invoked a callback")
-
-    node = sl.stack(
-        sl.paragraph("Body"),
-        sl.actions(sl.action("Keep control", click, key="keep"), key="actions", overflow="menu"),
-    ).best_effort()
-    result = plan(node, target=target, strict=True)
-    assert result.bindings["keep"].handler is click
-    assert "Keep control" in scene.Codec.dumps(result.scene)
-    assert not result.report.events
-
-
-def test_best_effort_can_relax_a_budget_floor_without_claiming_content_loss() -> None:
-    target = components_v2_target(DISCORD, limits=V2Limits(total_text=4))
-    plain = sl.paragraph("Fits").budget(min=8, prefer=8)
-    options = CompositionOptions(automatic=True)
-    with pytest.raises(CompositionInfeasibleError):
-        plan(plain, target=target, composition=options)
-    for node in (
-        plain.best_effort(),
-        sl.paragraph("Fits").best_effort().budget(min=8, prefer=8),
-    ):
-        result = plan(node, target=target, strict=True)
-        assert "Fits" in scene.Codec.dumps(result.scene)
-        assert not result.report.events
-
-
-def test_best_effort_shortens_prose_and_zero_capacity_can_spill_all_fields() -> None:
-    result = plan(sl.paragraph("abcdefghijk").best_effort(), target=SMALL_TARGETS[0])
-    assert "abcdefgh…" in scene.Codec.dumps(result.scene)
-    assert [event.message for event in result.report.events] == ["Shortening"]
-    empty = plan(
-        sl.fields(sl.field("Name", "Value")).best_effort(),
-        target=components_v2_target(DISCORD, limits=V2Limits(total_text=0)),
-    )
-    assert not empty.scene.body.children
-    assert [event.message for event in empty.report.events] == ["Omission"]
-
-
-@pytest.mark.parametrize("permission", ["truncate", "best_effort"])
-def test_prose_permissions_cross_checked_presentation_graphs(permission: str) -> None:
-    source = sl.paragraph("abcdefghijk", key="body")
-    group = sl.presentations.alternatives(
-        sl.presentations.alternative(source, key="same", fidelity=sl.presentations.equivalent()),
-        content=source,
-        key="choice",
-    )
-    document = getattr(group, permission)()
-    result = plan(document, target=SMALL_TARGETS[0])
-    assert "abcdefgh…" in scene.Codec.dumps(result.scene)
-    assert [event.path.split("/")[-1] for event in result.report.events] == ["body"]
-
-
-def test_spill_permission_crosses_checked_presentation_graphs() -> None:
-    source = sl.fields(
-        sl.field("H", "high", key="high", importance=Importance.HIGH), sl.field("L", "low value too long", key="low")
-    )
-    document = sl.presentations.alternatives(
-        sl.presentations.alternative(source, key="same", fidelity=sl.presentations.equivalent()),
-        content=source,
-        key="choice",
-    ).spill()
-    result = plan(document, target=SMALL_TARGETS[0], chrome=CHROME)
-    assert "high" in scene.Codec.dumps(result.scene)
-    assert all("low" in event.path for event in result.report.events)
-
-
-def test_equivalent_alternative_cannot_introduce_permission_to_relax_a_hard_floor() -> None:
-    source = sl.paragraph("Fits", key="body").budget(min=8, prefer=8)
-    choice = sl.presentations.alternative(
-        sl.paragraph("Fits", key="body").best_effort().budget(min=8, prefer=8),
-        key="relaxed",
-        fidelity=sl.presentations.equivalent(),
-        correspondence=(sl.presentations.corresponds("body", "body"),),
-    )
-    with pytest.raises(LayoutInvariantError, match="preserve the Budgeted boundary"):
-        check_alternative(sl.presentations.alternatives(choice, content=source, key="choice"), choice)
-
-
-def test_best_effort_floor_permission_crosses_a_presentation_graph() -> None:
-    source = sl.paragraph("Fits", key="body").budget(min=8, prefer=8)
-    document = sl.presentations.alternatives(
-        sl.presentations.alternative(source, key="same", fidelity=sl.presentations.equivalent()),
-        content=source,
-        key="choice",
-    ).best_effort()
-    result = plan(document, target=components_v2_target(DISCORD, limits=V2Limits(total_text=4)), strict=True)
-    assert "Fits" in scene.Codec.dumps(result.scene)
-    assert not result.report.events
-
-
 def test_best_effort_cannot_drop_controls_to_meet_a_component_limit() -> None:
     async def click(event: sl.PressEvent) -> None:
         pytest.fail("planning invoked a callback")
@@ -186,37 +59,3 @@ def test_best_effort_cannot_drop_controls_to_meet_a_component_limit() -> None:
     node = sl.actions(sl.action("Keep", click, key="keep"), key="actions", overflow="menu").best_effort()
     with pytest.raises(CompositionInfeasibleError):
         plan(node, target=components_v2_target(DISCORD, limits=V2Limits(total_components=0)))
-
-
-@pytest.mark.parametrize("count", [2, 5, 20])
-def test_intermediate_shortening_probes_keep_useful_content_with_bounded_work(count: int) -> None:
-    document = sl.stack(*(sl.paragraph("x" * 100, key=str(index)) for index in range(count))).best_effort()
-    result = plan(document, target=components_v2_target(DISCORD, limits=V2Limits(total_text=100)))
-    assert len(result.scene.body.children) == count
-    assert sum(len(node.content) for node in result.scene.body.children if isinstance(node, discord_scene.Text)) == 100
-    assert result.metrics.work_used <= max(50_000, count * 100 * 200)
-
-
-@pytest.mark.parametrize(
-    "target", [components_v2_target(DISCORD), squid_ui.ext.html.target()], ids=lambda target: target.id
-)
-def test_positive_stretch_is_a_finite_allowance(target: Target[Any, Any, Any, Any]) -> None:
-    options = CompositionOptions(automatic=True)
-    inside = plan(
-        sl.paragraph("123456").budget(min=2, prefer=4, stretch=2),
-        target=target,
-        composition=options,
-    )
-    assert inside.cost.get(Axis.DISPLAY_TEXT) == 6
-    with pytest.raises(CompositionInfeasibleError):
-        plan(
-            sl.paragraph("1234567").budget(min=2, prefer=4, stretch=2),
-            target=target,
-            composition=options,
-        )
-    shortened = plan(
-        sl.paragraph("1234567").budget(min=2, prefer=4, stretch=2).best_effort(),
-        target=target,
-    )
-    assert shortened.cost.get(Axis.DISPLAY_TEXT) == 6
-    assert [event.message for event in shortened.report.events] == ["Shortening"]

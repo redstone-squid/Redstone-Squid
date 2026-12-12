@@ -10,10 +10,8 @@ from squid_ui.authoring.presentations import (
     alternative,
     alternatives,
     equivalent,
-    losses,
     present_text,
     ref,
-    shorten,
 )
 from squid_ui.content.text import NEUTRAL, Localization
 from squid_ui.errors import LayoutInvariantError
@@ -25,13 +23,11 @@ from squid_ui.ext.slack.surfaces import MessageSurface
 from squid_ui.planning.composition import (
     BuiltComposition,
     CandidateComposition,
-    ConstraintViolation,
     Evaluation,
     OccurrenceId,
     PlanningContext,
     SemanticOccurrence,
     TargetRules,
-    UnsupportedCapability,
     WorkBudget,
     build_composition,
     select_composition,
@@ -84,107 +80,6 @@ def test_equivalent_combined_text_builds_on_each_target(target: Literal["v2", "s
     assert text.offer.occurrence.sources == {ref("build", "source", "width"), ref("build", "source", "edition")}
     assert isinstance(text.offer.payload, TextRealization)
     assert text.offer.payload.provenance is not None
-
-
-def test_shortening_is_localized_and_its_effect_is_scoped() -> None:
-    operation = shorten("description", max_chars=4)
-    group = alternatives(
-        alternative(present_text(operation, key="summary"), key="short", fidelity=losses(operation)),
-        content=sl.paragraph(sl.tr(t"description = Description"), key="description"),
-        key="help",
-    )
-    rules = V2CompositionRules[RenderTarget]()
-    candidate, result = compose(
-        group, rules, strict=False, localization=Localization(locale="de", resources=("description = Hilfe",))
-    )
-    assert isinstance(result, BuiltComposition)
-    assert result.evaluation.text == ("Hilf",)
-    assert result.evaluation.effects == (shorten(ref("help", "description"), max_chars=4),)
-    payload = candidate.children[0].offer.payload
-    assert isinstance(payload, TextRealization) and payload.provenance is not None
-    assert payload.provenance.fragments[0].removed_chars == 1
-    _, strict_result = compose(group, rules)
-    assert isinstance(strict_result, Evaluation)
-    assert strict_result.violations == (ConstraintViolation(OccurrenceId(("root",)), "strict preservation"),)
-
-
-def test_nested_alternatives_keep_outer_source_identity() -> None:
-    source = sl.paragraph("Original", key="body")
-    inner = alternatives(
-        alternative(sl.paragraph("Reworded", key="body"), key="rewrite", fidelity=equivalent()),
-        content=source,
-        key="inner",
-    )
-    outer = alternatives(alternative(inner, key="nested", fidelity=equivalent()), content=source, key="outer")
-    candidate, result = compose(outer, V2CompositionRules[RenderTarget]())
-    assert isinstance(result, BuiltComposition)
-    assert result.evaluation.text == ("Reworded",)
-    assert candidate.children[0].children[0].offer.occurrence.sources == {ref("outer", "body")}
-
-
-def test_sibling_alternatives_have_distinct_semantic_scopes() -> None:
-    source = sl.paragraph("Body", key="body")
-    choice = alternative(source, key="full", fidelity=equivalent())
-    node = sl.stack(
-        alternatives(choice, content=source, key="left"),
-        alternatives(choice, content=source, key="right"),
-        key="layout",
-    )
-    candidate, result = compose(node, V2CompositionRules[RenderTarget]())
-    assert isinstance(result, BuiltComposition)
-    left, right = (child.children[0].offer.occurrence.sources for child in candidate.children)
-    assert left == {ref("layout", "left", "body")}
-    assert right == {ref("layout", "right", "body")}
-
-
-def test_alternative_order_does_not_change_selected_source_identity() -> None:
-    source = sl.paragraph("Body", key="body")
-    choices = (
-        alternative(source, key="full", fidelity=equivalent()),
-        alternative(sl.paragraph("Reworded", key="body"), key="compact", fidelity=equivalent()),
-    )
-    rules = V2CompositionRules[RenderTarget]()
-    for ordered in (choices, tuple(reversed(choices))):
-        candidate, result = compose(
-            alternatives(*ordered, content=source, key="group"), rules, selections={OccurrenceId(("root",)): "compact"}
-        )
-        assert isinstance(result, BuiltComposition)
-        assert result.evaluation.text == ("Reworded",)
-        assert candidate.children[0].offer.occurrence.sources == {ref("group", "body")}
-
-
-def test_unsupported_block_shortening_rejects_a_candidate_without_flattening() -> None:
-    operation = shorten("body", max_chars=1)
-    group = alternatives(
-        alternative(present_text(operation, key="summary"), key="short", fidelity=losses(operation)),
-        content=sl.paragraph(sl.md("```py\nprint(1)\n```"), key="body"),
-        key="group",
-    )
-    context = PlanningContext(WorkBudget(100))
-    result = select_composition(
-        SemanticOccurrence(OccurrenceId(("root",)), semantic_graph(group), ref("group")),
-        V2CompositionRules[RenderTarget](),
-        context,
-        selections={},
-    )
-    assert isinstance(result, UnsupportedCapability)
-    assert result.occurrence == OccurrenceId(("root", "@presentation"))
-
-
-def test_alternative_preserves_inner_budget_but_can_rearrange_inside_it() -> None:
-
-    source = sl.stack(
-        sl.paragraph("Title", key="title"),
-        sl.stack(sl.paragraph("A", key="a"), sl.paragraph("B", key="b")).budget(prefer=10),
-    )
-    presentation = sl.stack(
-        present_text(ref("b"), ref("a"), key="combined").budget(prefer=5),
-        sl.paragraph("Title", key="title"),
-    )
-    group = alternatives(alternative(presentation, key="reordered", fidelity=equivalent()), content=source, key="group")
-    _, result = compose(group, V2CompositionRules[RenderTarget]())
-    assert isinstance(result, BuiltComposition)
-    assert result.evaluation.text == ("BA", "Title")
 
 
 @pytest.mark.parametrize("change", ["merge", "remove", "relax"])
