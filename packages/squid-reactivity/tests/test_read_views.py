@@ -90,10 +90,11 @@ def test_closed_transactions_release_cached_values_even_in_copied_contexts(rollb
 
 def test_rolled_back_write_cannot_match_a_future_commit() -> None:
     model = Model()
+    abandoned = None
     with pytest.raises(ValueError), transaction():
         model.value = 10
         with observe_reads() as abandoned:
             assert model.value == 10
         raise ValueError
     model.value = 20
-    assert not abandoned.current()
+    assert abandoned is not None and not abandoned.current()
