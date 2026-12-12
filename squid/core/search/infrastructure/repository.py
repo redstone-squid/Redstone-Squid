@@ -127,18 +127,24 @@ class PostgresSearchBackend(SearchBackend):
         """Match one newly approved document against distinct saved build queries."""
         session = self._active_session()
         registry = await PostgresFieldRegistryProvider(self._active_session).registry()
+        parser = SearchQueryParser(registry, scope=SearchScope.BUILDS)
         matched: list[str] = []
         # Bound the statement size while sharing one document lookup across filters.
         for batch in batched(searches, 24, strict=False):
-            predicates: dict[str, ColumnElement[bool]] = {}
+            parsed: dict[str, tuple[SearchQuery, frozenset[str]]] = {}
             for text in batch:
                 try:
-                    query = SearchQueryParser(registry, scope=SearchScope.BUILDS).parse(text)
-                    request = SearchRequest(text, scope=SearchScope.BUILDS)
-                    predicates[text] = self.compile_predicate(request, query, await self._expansion(session, query))
+                    query = parser.parse(text)
                 except ValidationError:
                     # A retired field must not block other readers' deliveries.
                     continue
+                parsed[text] = query, close_match_terms(query)
+            expansion = await self._expand_words(session, {word for _, words in parsed.values() for word in words})
+            predicates: dict[str, ColumnElement[bool]] = {}
+            for text, (query, words) in parsed.items():
+                request = SearchRequest(text, scope=SearchScope.BUILDS)
+                local = TermExpansion({word: expansion.close[word] for word in words if word in expansion.close})
+                predicates[text] = self.compile_predicate(request, query, local)
             if predicates:
                 statement = select(*predicates.values()).where(
                     SearchDocument.resource_kind == "build", SearchDocument.source_key == str(build_id)
@@ -228,7 +234,11 @@ class PostgresSearchBackend(SearchBackend):
 
     async def _expansion(self, session: AsyncSession, query: SearchQuery) -> TermExpansion:
         """Find indexed close spellings of the query's unquoted words in one lookup."""
-        words = sorted(close_match_terms(query))
+        return await self._expand_words(session, close_match_terms(query))
+
+    @staticmethod
+    async def _expand_words(session: AsyncSession, requested_words: set[str] | frozenset[str]) -> TermExpansion:
+        words = sorted(requested_words)
         if not words:
             return TermExpansion()
         requested = select(
