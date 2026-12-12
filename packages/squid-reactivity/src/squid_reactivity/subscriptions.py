@@ -60,13 +60,6 @@ class Subscriptions:
         """Addresses with active subscriptions, including any staged additions."""
         return tuple(self._subscriptions)
 
-    @property
-    def dependencies(self) -> tuple[DependencyAddress, ...]:
-        """Committed and staged dependencies, kept subscribed until commit or discard."""
-        if self._staged is None:
-            return self._committed
-        return tuple(dict.fromkeys((*self._committed, *self._staged)))
-
     def stage(self, addresses: Sequence[DependencyAddress]) -> None:
         if self._closed:
             message = "cannot stage subscriptions after close"
@@ -92,23 +85,16 @@ class Subscriptions:
         self._staged = wanted
 
     def commit(self) -> None:
-        self._committed = self._require_staged()
-        self._staged = None
-        self._retire_unneeded()
+        self._retain(self._require_staged())
 
     def discard(self) -> None:
         """End the staged candidate without replacing the committed projection."""
         self._require_staged()
-        self._staged = None
-        self._retire_unneeded()
+        self._retain(self._committed)
 
     def clear(self) -> None:
         """Release all subscriptions while allowing this consumer to subscribe again."""
-        self._committed = ()
-        self._staged = None
-        for unsubscribe in tuple(self._subscriptions.values()):
-            unsubscribe()
-        self._subscriptions.clear()
+        self._retain(())
 
     def close(self) -> None:
         """Release every committed or staged subscription and prevent reuse."""
@@ -123,8 +109,10 @@ class Subscriptions:
             raise RuntimeError(message)
         return self._staged
 
-    def _retire_unneeded(self) -> None:
-        wanted = set(self._committed)
+    def _retain(self, addresses: tuple[DependencyAddress, ...]) -> None:
+        self._committed = addresses
+        self._staged = None
+        wanted = set(addresses)
         for address, unsubscribe in tuple(self._subscriptions.items()):
             if address not in wanted:
                 del self._subscriptions[address]

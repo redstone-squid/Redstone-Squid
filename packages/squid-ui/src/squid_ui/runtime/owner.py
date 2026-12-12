@@ -248,7 +248,7 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
         requested = set(addresses)
         if not requested:
             return
-        active = set(self.subscriptions.dependencies) | self._cache.tree_observations()
+        active = set(self.subscriptions.subscribed_addresses) | self._cache.tree_observations()
         relevant = active & requested
         if not relevant:
             return
