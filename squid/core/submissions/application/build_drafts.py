@@ -146,7 +146,7 @@ class BuildDraftEditor:
                 iteration_note=note,
                 initial_answers=prefill.answers,
             )
-        decision = await self.builds.edit_decision(build, {"server_address"}, actor=actor)
+        decision = await self.builds.edit_decision(build, {"server_address"})
         answers = self.public_answers(build, location=decision is not BuildEditDecision.DENY).answers
         return await self.drafts.create(
             owner_account_id=actor.require_account_id(),

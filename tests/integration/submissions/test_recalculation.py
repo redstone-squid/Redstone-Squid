@@ -12,7 +12,7 @@ from whenever import Instant
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.models import Account
-from squid.core.actors import ActingContext, Actor, UserActor
+from squid.core.actors import ActingContext, UserActor
 from squid.core.builds.application import BuildService
 from squid.core.builds.application.edit_values import BuildState
 from squid.core.builds.application.ports import BuildUnitOfWork
@@ -43,7 +43,7 @@ class EditPolicy(BuildService):
         self.allowed = True
 
     @override
-    async def authorize_edit(self, build: Build, *, actor: Actor, uow: BuildUnitOfWork | None = None) -> None:
+    async def authorize_edit(self, build: Build, *, uow: BuildUnitOfWork | None = None) -> None:
         if not self.allowed:
             raise AuthorizationError
 

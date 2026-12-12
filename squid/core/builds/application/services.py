@@ -1,6 +1,7 @@
 """Application services for build submission and editing."""
 
 from collections.abc import Sequence
+from contextlib import nullcontext
 from dataclasses import replace
 from functools import cache
 from uuid import UUID
@@ -117,7 +118,25 @@ class BuildService:
         history = BuildEditContext.from_actor(
             actor, source=source, operation=operation, correlation_kind=correlation_kind, correlation_id=correlation_id
         )
-        await self._persist(build, context=history)
+        await self._prepare_for_persistence(build)
+        # New builds have no ID to lock until their first flush.
+        existing = build.id is not None  # pyright: ignore[reportUnnecessaryComparison]
+        async with (
+            self._locks.locked(build.id) if existing else nullcontext(),
+            self._uow_factory() as uow,
+            uow.builds.editing(
+                actor=history.actor,
+                source=history.source,
+                operation=history.operation,
+                correlation_kind=history.correlation_kind,
+                correlation_id=history.correlation_id,
+            ),
+        ):
+            if existing:
+                current = await self._get_for_update(uow, build.id)
+                self._check_revision(current, build.revision)
+            await uow.builds.save(build)
+            await uow.commit()
         return build
 
     async def clean_stale_locks(self) -> None:
@@ -168,13 +187,21 @@ class BuildService:
         changes_extra_info = extra_info is not None and extra_info != build.extra_info
         if extra_info is not None:
             build.extra_info = extra_info
-        await self.prepare_edit(build, replace(BuildState.of(build), spec=spec), actor=actor)
-        await self._persist_prepared(
-            build,
-            actor=actor,
-            changes_extra_info=changes_extra_info,
-            context=BuildEditContext(operation="edit", source=source, actor_account_id=actor.linked_account_id),
-        )
+        await self.prepare_edit(build, replace(BuildState.of(build), spec=spec))
+        async with (
+            self._locks.locked(build_id),
+            self._uow_factory() as uow,
+            uow.builds.editing(actor=actor.linked_account_id, source=source, operation="edit"),
+        ):
+            current = await self._get_for_update(uow, build_id)
+            self._check_revision(current, build.revision)
+            fields = {name for name, _, _ in BuildState.of(current).changes_to(BuildState.of(build))}
+            if changes_extra_info:
+                fields.add("extra_info")
+            if await self.edit_decision(current, fields, uow=uow) is not BuildEditDecision.DIRECT:
+                raise AuthorizationError
+            await uow.builds.save(build)
+            await uow.commit()
         return build
 
     @staticmethod
@@ -184,33 +211,33 @@ class BuildService:
             raise BuildRevisionMismatchError(build.id, expected=expected_revision, current=build.revision)
 
     async def edit_decision(
-        self, build: Build, fields: set[str], *, actor: Actor, uow: BuildUnitOfWork | None = None
+        self, build: Build, fields: set[str], *, uow: BuildUnitOfWork | None = None
     ) -> BuildEditDecision:
-        """Decide how `actor` may change `fields` on `build`."""
+        """Decide how the caller may change `fields` on `build`."""
         if self._permissions is None:
             msg = "Authorized editing requires a permission service."
             raise InvalidStateError(msg)
-        is_moderator = (await self._permissions.check(actor, BUILD_SUBMISSION_EDIT, uow=uow)).allowed
+        is_moderator = (await self._permissions.check(self._actor, BUILD_SUBMISSION_EDIT, uow=uow)).allowed
         return decide_build_edit(
             fields,
             status=build.submission_status,
-            is_maintainer=build.is_maintainer(actor.linked_account_id),
+            is_maintainer=build.is_maintainer(self._actor.linked_account_id),
             is_moderator=is_moderator,
         )
 
-    async def authorize_edit(self, build: Build, *, actor: Actor, uow: BuildUnitOfWork | None = None) -> None:
-        """Require that `actor` may directly apply extracted build facts."""
-        if await self.edit_decision(build, {"recalculation"}, actor=actor, uow=uow) is not BuildEditDecision.DIRECT:
+    async def authorize_edit(self, build: Build, *, uow: BuildUnitOfWork | None = None) -> None:
+        """Require that the caller may directly apply extracted build facts."""
+        if await self.edit_decision(build, {"recalculation"}, uow=uow) is not BuildEditDecision.DIRECT:
             raise AuthorizationError
 
-    async def prepare_edit(self, build: Build, state: BuildState, *, actor: Actor, suggestion: bool = False) -> Build:
-        """Write `state` onto `build` for `actor` without saving.
+    async def prepare_edit(self, build: Build, state: BuildState, *, suggestion: bool = False) -> Build:
+        """Write `state` onto `build` without saving.
 
         The writer checks changed fields against the locked build.
         """
         if (
             not (suggestion and build.submission_status is BuildStatus.APPROVED)
-            and await self.edit_decision(build, set(), actor=actor) is BuildEditDecision.DENY
+            and await self.edit_decision(build, set()) is BuildEditDecision.DENY
         ):
             raise AuthorizationError
         await self._apply_state(build, state)
@@ -368,55 +395,6 @@ class BuildService:
         if build is None:
             raise BuildNotFoundError(build_id)
         return build
-
-    async def _persist(self, build: Build, *, context: BuildEditContext) -> None:
-        await self._prepare_for_persistence(build)
-        await self._persist_prepared(build, context=context)
-
-    async def _persist_prepared(
-        self, build: Build, *, context: BuildEditContext, actor: Actor | None = None, changes_extra_info: bool = False
-    ) -> None:
-        """Save prepared values within a short write scope.
-
-        For existing builds, the application lease covers this scope, and
-        get_for_update holds a database row lock until commit.
-        """
-        # ORM identity columns may still be None before flush.
-        if build.id is None:  # pyright: ignore[reportUnnecessaryComparison]
-            async with (
-                self._uow_factory() as uow,
-                uow.builds.editing(
-                    actor=context.actor,
-                    source=context.source,
-                    operation=context.operation,
-                    correlation_kind=context.correlation_kind,
-                    correlation_id=context.correlation_id,
-                ),
-            ):
-                await uow.builds.save(build)
-                await uow.commit()
-        else:
-            async with (
-                self._locks.locked(build.id),
-                self._uow_factory() as uow,
-                uow.builds.editing(
-                    actor=context.actor,
-                    source=context.source,
-                    operation=context.operation,
-                    correlation_kind=context.correlation_kind,
-                    correlation_id=context.correlation_id,
-                ),
-            ):
-                current = await self._get_for_update(uow, build.id)
-                self._check_revision(current, build.revision)
-                if actor is not None:
-                    fields = {name for name, _, _ in BuildState.of(current).changes_to(BuildState.of(build))}
-                    if changes_extra_info:
-                        fields.add("extra_info")
-                    if await self.edit_decision(current, fields, actor=actor, uow=uow) is not BuildEditDecision.DIRECT:
-                        raise AuthorizationError
-                await uow.builds.save(build)
-                await uow.commit()
 
     async def _apply_state(self, build: Build, state: BuildState) -> None:
         """Write a state, including the showcase tags the model cannot resolve itself, and prepare derived values."""

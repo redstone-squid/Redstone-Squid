@@ -121,7 +121,7 @@ class BuildFieldsEdit:
             if not isinstance(comment, str) or len(comment) > 1000:
                 raise ValidationError
             comment = comment.strip() or None
-        await self._builds.prepare_edit(build, before.edited(requested), suggestion=self._suggestions, actor=actor)
+        await self._builds.prepare_edit(build, before.edited(requested), suggestion=self._suggestions)
         current = await uow.builds.get_for_update(build_id)
         if current is None:
             raise BuildNotFoundError(build_id)
@@ -132,7 +132,7 @@ class BuildFieldsEdit:
             requested["draft_files"] = DRAFT_FILE_EDIT.dump_python(files, mode="json")
             changes = (*changes, ("draft_files", None, requested["draft_files"]))
         changed = {key for key, _, _ in changes}
-        decision = await self._builds.edit_decision(current, changed, actor=actor, uow=uow)
+        decision = await self._builds.edit_decision(current, changed, uow=uow)
         suggestion = (
             self._suggestions
             and decision is BuildEditDecision.DENY

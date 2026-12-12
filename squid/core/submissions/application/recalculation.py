@@ -179,14 +179,14 @@ class RecalculationProposalService:
         build = await self._builds.get(build_id)
         if build is None:
             raise BuildNotFoundError(build_id)
-        await self._builds.authorize_edit(build, actor=actor)
+        await self._builds.authorize_edit(build)
         if build.submitter_account_id != proposal.owner_account_id:
             raise OwnershipRequiredError
         if build_id not in await self._builds.list_ids_for_source_message(proposal.source_message_id):
             message = "Choose a build linked to this source message."
             raise ValidationError(message)
         before = BuildState.of(build).document()
-        await self._builds.prepare_edit(build, proposal.applied_to(build), actor=actor)
+        await self._builds.prepare_edit(build, proposal.applied_to(build))
         matched = replace(
             proposal,
             build_id=build_id,
@@ -196,7 +196,7 @@ class RecalculationProposalService:
         )
         async with self._uow_factory() as uow:
             await self._require_read_access(uow, (proposal,), actor)
-            await self._builds.authorize_edit(build, uow=uow, actor=actor)
+            await self._builds.authorize_edit(build, uow=uow)
             if renew:
                 matched = replace(matched, id=uuid4(), approved_by_account_id=None, applied_revision=None)
                 result = await uow.recalculation_proposals.create(matched)
@@ -231,7 +231,7 @@ class RecalculationProposalService:
                 expected=proposal.expected_revision,
                 current=build.revision,
             )
-        prepared = await self._builds.prepare_edit(build.copy_for_edit(), proposal.applied_to(build), actor=actor)
+        prepared = await self._builds.prepare_edit(build.copy_for_edit(), proposal.applied_to(build))
         if BuildState.of(prepared).document() != proposal.after:
             message = "Resolved build values changed since review; renew the proposal before approving. "
             raise ConflictError(message)
@@ -278,7 +278,7 @@ class RecalculationProposalService:
                 build.submission_status,
             ) or retained.owner_account_id != build.submitter_account_id:
                 raise AuthorizationError
-            await self._builds.authorize_edit(current, uow=uow, actor=actor)
+            await self._builds.authorize_edit(current, uow=uow)
             build.edited_time = Instant.now()
             await uow.builds.save(
                 build,
