@@ -38,8 +38,7 @@ from squid_reactivity._tracking import (
     observe_async_bindings as observe_async_bindings,
 )
 from squid_reactivity.completion import Completion
-from squid_reactivity.diagnostics import ResourceEventSnapshot
-from squid_reactivity.diagnostics._observers import emit_async_event
+from squid_reactivity.diagnostics import ResourceEventSnapshot, emit_async_event
 from squid_reactivity.transactions import TransactionParticipant, TransactionView, enlist, transaction_participant
 from squid_reactivity.transactions._context import (
     Causality,

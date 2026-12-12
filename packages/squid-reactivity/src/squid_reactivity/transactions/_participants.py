@@ -8,8 +8,7 @@ from typing import Any, Protocol, cast
 from squid_reactivity._access import _checkpoint
 from squid_reactivity.diagnostics import emit_continuation_failure
 from squid_reactivity.transactions._context import ExceptionReport, TransactionContext
-from squid_reactivity.transactions._patches import CellTarget, SlotValue
-from squid_reactivity.transactions._results import TransactionCommit, TransactionContribution
+from squid_reactivity.transactions._results import CellTarget, SlotValue, TransactionCommit, TransactionContribution
 
 _log = logging.getLogger(__name__)
 

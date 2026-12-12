@@ -39,11 +39,12 @@ from squid_reactivity._errors import (
 )
 from squid_reactivity._runtime import _runtime
 from squid_reactivity.diagnostics import (
+    PreconditionSnapshot,
+    TransactionValidationSnapshot,
     emit_causal_event,
     emit_continuation_failure,
+    has_validation_observers,
 )
-from squid_reactivity.diagnostics._observers import has_validation_observers
-from squid_reactivity.diagnostics._snapshots import PreconditionSnapshot, TransactionValidationSnapshot
 from squid_reactivity.transactions._context import (
     ExceptionReport,
     TransactionContext,
@@ -51,12 +52,15 @@ from squid_reactivity.transactions._context import (
     in_continuation,
 )
 from squid_reactivity.transactions._participants import TransactionParticipant, TransactionView, _Participants
-from squid_reactivity.transactions._patches import CellPatch, CellPatchSet, CellTarget, SlotValue
 from squid_reactivity.transactions._results import (
+    CellPatch,
+    CellPatchSet,
+    CellTarget,
     ChangeReport,
     CommitSequence,
     ConflictDetail,
     RollbackReason,
+    SlotValue,
     TransactionCommit,
     TransactionResult,
     TransactionRollback,

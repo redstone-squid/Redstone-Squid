@@ -18,21 +18,19 @@ from squid_reactivity.transactions._context import (
 )
 from squid_reactivity.transactions._engine import report_undeclared_write
 from squid_reactivity.transactions._participants import TransactionParticipant, TransactionView
-from squid_reactivity.transactions._patches import (
+from squid_reactivity.transactions._results import (
     CellPatch,
     CellPatchSet,
     CellTarget,
-    ConditionalCellPatch,
-    SlotValue,
-)
-from squid_reactivity.transactions._results import (
     ChangeReport,
     ChangeToken,
     CommitSequence,
+    ConditionalCellPatch,
     ConflictDetail,
     HistoryLease,
     RetainsHistory,
     RollbackReason,
+    SlotValue,
     TransactionCommit,
     TransactionContribution,
     TransactionResult,

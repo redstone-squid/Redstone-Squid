@@ -34,8 +34,8 @@ from squid_reactivity.transactions._engine import (
     _write,
 )
 from squid_reactivity.transactions._participants import TransactionParticipant
-from squid_reactivity.transactions._patches import ConditionalCellPatch
 from squid_reactivity.transactions._results import (
+    ConditionalCellPatch,
     TransactionCommit,
     TransactionResult,
     TransactionRollback,
