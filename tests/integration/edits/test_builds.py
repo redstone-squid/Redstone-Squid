@@ -981,23 +981,15 @@ async def test_finalize_edit_draft_once_or_retain_it_on_revision_conflict(
             PermissionGrant(pattern=BUILD_SUBMISSION_CREATE.name, effect=1, subject_account_id=actor.account_id)
         )
     registry = CheckedInFormManifestRegistry()
-    permissions = PermissionService(uow_factory=factory)
-    drafts = partial(SubmissionDraftService, registry, permissions=permissions, uow_factory=factory)
-
-    def editor(*, actor: Actor) -> BuildDraftEditor:
-        return BuildDraftEditor(
-            drafts(actor=actor),
-            builds(actor=actor),
-            Forms(),
-            permissions,
-            factory,
-            actor=actor,
-        )
+    user_factory = acting_as(factory, ActingContext.direct(actor))
+    permissions = PermissionService(uow_factory=user_factory)
+    drafts = SubmissionDraftService(registry, permissions=permissions, uow_factory=user_factory, actor=actor)
+    editor = BuildDraftEditor(drafts, builds(actor=actor), Forms(), permissions, user_factory, actor=actor)
 
     manifest = await registry.edit(locale="en")
     caps = frozenset(f.required_capability for f in manifest.fields_for("other") if f.required_capability)
-    draft = await editor(actor=actor).create(build.id, "other", caps, "en")
-    resumed = await editor(actor=actor).create(build.id, "other", caps, "en")
+    draft = await editor.create(build.id, "other", caps, "en")
+    resumed = await editor.create(build.id, "other", caps, "en")
     assert resumed.snapshot.id == draft.snapshot.id
     assert draft.edit_source is not None
     # Only someone who may edit the build directly sees how to reach it on a server.
@@ -1012,9 +1004,9 @@ async def test_finalize_edit_draft_once_or_retain_it_on_revision_conflict(
             FieldOperation(uuid4(), "details_verified", FieldOperationKind.SET, value=True),
         ),
     )
-    await drafts(actor=actor).apply_change(draft.snapshot.id, change, locale="en")
-    result = await editor(actor=actor).finish(draft.snapshot.id, "en", comment="Confirmed with the builder")
-    assert await editor(actor=actor).finish(draft.snapshot.id, "en") == result
+    await drafts.apply_change(draft.snapshot.id, change, locale="en")
+    result = await editor.finish(draft.snapshot.id, "en", comment="Confirmed with the builder")
+    assert await editor.finish(draft.snapshot.id, "en") == result
     saved = await builds(actor=actor).get(build.id)
     assert saved is not None
     if contributor:
@@ -1037,31 +1029,31 @@ async def test_finalize_edit_draft_once_or_retain_it_on_revision_conflict(
         assert result.review_vote_id is None
         assert saved.display_name == "New name"
         assert not saved.ai_generated
-        stale = await editor(actor=actor).create(build.id, "other", caps, "en")
+        stale = await editor.create(build.id, "other", caps, "en")
         async with factory() as uow, uow.builds.editing(actor="review", source="test"):
             published = await uow.builds.get_for_update(build.id)
             assert published is not None
             published.display_name = "Different name"
             await uow.commit()
         with pytest.raises(RevisionConflictError) as conflict:
-            await editor(actor=actor).finish(stale.snapshot.id, "en")
+            await editor.finish(stale.snapshot.id, "en")
         assert conflict.value.public_context["changes"] == [
             {"field": "display_name", "before": "New name", "after": "Different name"},
         ]
-        assert (await drafts(actor=actor).get_accessible(stale.snapshot.id)).snapshot == stale.snapshot
+        assert (await drafts.get_accessible(stale.snapshot.id)).snapshot == stale.snapshot
         described = DraftChange(
             stale.snapshot.revision,
             "web:browser",
             DraftChangeKey("change-description"),
             (FieldOperation(uuid4(), "description", FieldOperationKind.SET, "Faster"),),
         )
-        changed = (await drafts(actor=actor).apply_change(stale.snapshot.id, described, locale="en")).draft
-        rebased = await editor(actor=actor).rebase(stale.snapshot.id, changed.snapshot.revision)
+        changed = (await drafts.apply_change(stale.snapshot.id, described, locale="en")).draft
+        rebased = await editor.rebase(stale.snapshot.id, changed.snapshot.revision)
         assert rebased.edit_source is not None
         assert rebased.edit_source.revision > saved.revision
         assert rebased.snapshot.answers["display_name"] == "Different name"
         assert rebased.snapshot.answers["description"] == "Faster"
-        assert (await editor(actor=actor).finish(stale.snapshot.id, "en")).review_vote_id is None
+        assert (await editor.finish(stale.snapshot.id, "en")).review_vote_id is None
 
 
 async def test_iteration_starts_an_independent_prefilled_draft(
@@ -1070,9 +1062,10 @@ async def test_iteration_starts_an_independent_prefilled_draft(
     factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     builds, _, owner, build = await setup(migrated_session_factory)
     registry = CheckedInFormManifestRegistry()
-    permissions = PermissionService(uow_factory=factory)
-    drafts = SubmissionDraftService(registry, permissions=permissions, uow_factory=factory, actor=owner)
-    editor = BuildDraftEditor(drafts, builds(actor=owner), Forms(), permissions, factory, actor=owner)
+    user_factory = acting_as(factory, ActingContext.direct(owner))
+    permissions = PermissionService(uow_factory=user_factory)
+    drafts = SubmissionDraftService(registry, permissions=permissions, uow_factory=user_factory, actor=owner)
+    editor = BuildDraftEditor(drafts, builds(actor=owner), Forms(), permissions, user_factory, actor=owner)
     manifest = await registry.current(locale="en")
     caps = frozenset(f.required_capability for f in manifest.fields_for("other") if f.required_capability)
     async with migrated_session_factory.begin() as session:
@@ -1119,13 +1112,14 @@ async def test_file_only_edit_publishes_and_removes_reviewed_attachments(
             PermissionGrant(pattern=BUILD_SUBMISSION_CREATE.name, effect=1, subject_account_id=owner.account_id)
         )
     registry = CheckedInFormManifestRegistry()
-    permissions = PermissionService(uow_factory=factory)
+    user_factory = acting_as(factory, ActingContext.direct(owner))
+    permissions = PermissionService(uow_factory=user_factory)
     editor = BuildDraftEditor(
-        SubmissionDraftService(registry, permissions=permissions, uow_factory=factory, actor=owner),
+        SubmissionDraftService(registry, permissions=permissions, uow_factory=user_factory, actor=owner),
         builds(actor=owner),
         Forms(),
         permissions,
-        factory,
+        user_factory,
         actor=owner,
     )
     manifest = await registry.edit(locale="en")
