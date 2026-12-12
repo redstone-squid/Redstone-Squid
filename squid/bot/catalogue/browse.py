@@ -116,15 +116,14 @@ class _NeighbourBuildSource:
         self._client = client
         self.statuses = statuses
 
-    def initial(self, build: Build) -> sl.sources.LoadedBatch[Build]:
+    def initial(self, build: Build) -> sl.sources.Batch[Build]:
         key = str(build.id)
-        batch = sl.sources.Batch(
+        return sl.sources.Batch(
             sl.sources.Position(key),
             (build,),
             previous=sl.sources.Position(key, direction=sl.sources.Direction.BACKWARD),
             next=sl.sources.Position(key, direction=sl.sources.Direction.FORWARD),
         )
-        return sl.sources.LoadedBatch.from_batch(batch, lambda item: str(item.id))
 
     async def fetch(self, position: sl.sources.Position, fetch_size: int) -> sl.sources.Batch[Build]:
         assert position.anchor is not None
@@ -134,7 +133,7 @@ class _NeighbourBuildSource:
             build = await queries.get(build_id)
             if build is None or build.submission_status not in self.statuses:
                 return sl.sources.Batch(sl.sources.Position(), ())
-            return self.initial(build).batch
+            return self.initial(build)
         # Under the ID sort a build's ID is its sort key, so positions can stay plain build IDs.
         backward = position.direction is sl.sources.Direction.BACKWARD
         page = await queries.list_page(

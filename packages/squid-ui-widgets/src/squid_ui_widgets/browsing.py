@@ -16,6 +16,7 @@ from squid_ui.layout import navigation_sequence
 from squid_ui.planning.pagination.cursors import recover_anchor
 from squid_ui.sources import (
     ORIGIN,
+    Batch,
     BatchLoader,
     BatchSource,
     CountPrecision,
@@ -76,7 +77,7 @@ class BrowseSession[ItemT](Reactive):
         *,
         identity: Callable[[ItemT], str],
         pagination: pages.Pagination | None = None,
-        initial: LoadedBatch[ItemT] | None = None,
+        initial: Batch[ItemT] | None = None,
         initial_position: Position | None = None,
     ) -> None:
         self.pagination = pagination or pages.auto()
@@ -105,9 +106,10 @@ class BrowseSession[ItemT](Reactive):
     def busy(self) -> bool:
         return self.operation is not None and isinstance(self.operation.status, Pending)
 
-    def replace(self, loaded: LoadedBatch[ItemT]) -> None:
+    def replace(self, batch: Batch[ItemT]) -> None:
         """Seed an already fetched overview and supersede any in-flight request."""
-        self._publish(BrowseSnapshot(loaded))
+        self.capabilities.validate(batch, self.page_size)
+        self._publish(BrowseSnapshot(LoadedBatch.from_batch(batch, self.identity)))
 
     def reset(self, source: BatchSource[ItemT]) -> None:
         """Start a different collection without retaining its predecessor's focus."""
@@ -345,7 +347,7 @@ class BrowseSession[ItemT](Reactive):
         # would deliver a loading screen and immediately replace it with the list.
         if request.base is None and request.movement == "refresh" and isinstance(request.source, ListSource):
             batch = request.source.window(request.position or ORIGIN, self.page_size, numbered=self.numbered)
-            self.replace(LoadedBatch.from_batch(batch, self.identity))
+            self.replace(batch)
             return
         if self.busy and self._request == request and request.movement != "reveal":
             return

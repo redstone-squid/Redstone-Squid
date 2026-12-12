@@ -54,8 +54,8 @@ and a state codec. A mounted component exposes its definition through
 ## Browsing collections
 
 Pass a sequence, source, or existing reactive `BrowseSession` to `Browser`.
-Configure pagination on the session if you supply one. Keep the browser on
-the parent component so returning from a detail preserves its page.
+Keep the browser on the parent component so returning preserves its page.
+Local sequences and `list_source` show their rows on the first render.
 
 ```python
 self.browser = sp.Browser(
@@ -72,9 +72,10 @@ follows tokens from `sl.sources.CursorSource`. Use `sl.pages.windows()` for
 sequential navigation. Override inherited controls with `sl.nav.steps`,
 `sl.nav.jump`, `sl.nav.select`, `sl.nav.auto`, or a function taking `sl.nav.Controls`.
 
-By default a pending read shows a loading message. If the host already
-acknowledged the request, use the parent's `on_load` to send the first page
-or a retry button in the initial response.
+Configure pagination on the session if you supply one. Pass an existing
+`Batch` as `initial` to skip fetching it. Use `await session.restore_focus(key)`
+to reopen a detail after rebuilding a list. For a remote read, wait in
+`on_load` to send the page or a retry button in the first response.
 
 ```python
 async def on_load(self) -> None:

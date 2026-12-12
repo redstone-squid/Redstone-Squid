@@ -414,17 +414,21 @@ class SearchScreen(sd.Screen[None, Any, RedstoneSquid]):
                     common_criterion = next(iter(criteria))
                     title += " · " + RECORD_CRITERIA[common_criterion]
         shared_filters = required_keywords(request.parsed_query or page.query)
-        self._browser = sp.Browser(
+        session = sp.BrowseSession(
             self._source,
-            key="search",
             identity=_hit_identity,
+            pagination=sl.pages.numbered(size=request.page_size, adjustable=True, maximum=MAX_CATALOGUE_PAGE_SIZE),
+            initial=_SearchBatch.from_page(request, page),
+        )
+        self._browser = sp.Browser(
+            session,
+            key="search",
             label=lambda hit: _result_label(hit, request),
             summary=lambda hit: _result_description(
                 hit, request, common_criterion=common_criterion, shared_filters=shared_filters
             ),
             detail=self._detail,
             overview=self._overview,
-            pagination=sl.pages.numbered(size=request.page_size, adjustable=True, maximum=MAX_CATALOGUE_PAGE_SIZE),
             title=title,
             empty=(),
             copy=sp.LoadingCopy(
@@ -432,8 +436,6 @@ class SearchScreen(sd.Screen[None, Any, RedstoneSquid]):
                 failed=tr(t"build-search-load-failed = Could not load search results."),
             ),
         )
-        batch = _SearchBatch.from_page(request, page)
-        self._browser.session.replace(sl.sources.LoadedBatch.from_batch(batch, _hit_identity))
 
     @property
     def focus(self) -> SearchFocus | None:
