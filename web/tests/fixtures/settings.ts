@@ -199,6 +199,13 @@ export async function routeSettings(
   if (session === null) return problem(request, 401, "AUTHENTICATION_REQUIRED");
   if (method !== "GET" && request.headers.get("CSRF-Token") !== "fixture-csrf")
     return problem(request, 403, "FORBIDDEN");
+  if (
+    (session === "member:no-integrations" && path.startsWith("/v1/cli/auth/")) ||
+    (["member:no-integrations", "member:no-minecraft"].includes(session) &&
+      path.startsWith("/v1/minecraft/auth/"))
+  ) {
+    return problem(request, 503, "SERVICE_UNAVAILABLE");
+  }
   const account = accountFor(session);
   const changed = () => {
     account.revision += 1;
