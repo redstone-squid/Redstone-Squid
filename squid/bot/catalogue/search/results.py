@@ -44,7 +44,6 @@ from squid.core.vocabulary import RECORD_CRITERIA, VERSION_SCOPES, VOCABULARY
 from squid_i18n import Text, md_tr, strong
 from squid_reactivity import untracked
 from squid_ui.ext.discord.target_types import ComponentsV2Target
-from squid_ui.sources import BatchLoader, Position
 
 
 class BuildLoader(Protocol):
@@ -231,7 +230,7 @@ def _build_card_failed(
 
 class _GroupedBuildDetail(sl.Component[ComponentsV2Target, AppRequest]):
     _records: sp.Browser[RecordSearchHit, ComponentsV2Target, AppRequest] = sl.state(opaque=True)
-    _expanded_hits: tuple[RecordSearchHit, ...] | None = sl.state(None, opaque=True)
+    _load_records: Callable[[], Awaitable[tuple[RecordSearchHit, ...]]] | None = sl.state(None, opaque=True)
     _show_records: bool = sl.state(False)
     _holder_id: int | None = sl.state(None)
     _holder_build: AppNode | None = sl.state(None, opaque=True)
@@ -274,10 +273,10 @@ class _GroupedBuildDetail(sl.Component[ComponentsV2Target, AppRequest]):
         )
 
     async def _expand_records(self) -> None:
-        if self._load_records is not None and self._expanded_hits is None:
+        if self._load_records is not None:
             records = await self._load_records()
             self._records = self._record_browser(records)
-            self._expanded_hits = records
+            self._load_records = None
 
     @property
     def focus(self) -> SearchFocus:
@@ -290,21 +289,10 @@ class _GroupedBuildDetail(sl.Component[ComponentsV2Target, AppRequest]):
 
     async def restore_focus(self, focus: SearchFocus) -> None:
         await self._expand_records()
-        record_id = focus.record_id
-        if record_id is not None:
-            for index, record in enumerate(self.hit.records if self._expanded_hits is None else self._expanded_hits):
-                if record.source_id == record_id:
-                    session = self._records.session
-                    offset = index // session.page_size * session.page_size
-                    loaded = await BatchLoader(session.source, session.page_size, session.identity).load(
-                        Position(offset=offset)
-                    )
-                    assert loaded is not None
-                    session.replace(loaded)
-                    session.open(record_id, revision=session.revision)
-                    if (holder_id := focus.holder_id) is not None and holder_id in record.holder_build_ids:
-                        self._select_holder(holder_id)
-                    break
+        if focus.record_id is not None:
+            record = await self._records.session.restore_focus(focus.record_id)
+            if record is not None and focus.holder_id is not None and focus.holder_id in record.holder_build_ids:
+                self._select_holder(focus.holder_id)
         self._show_records = focus.show_records
 
     def _build_view(self, build_id: int) -> AppNode:

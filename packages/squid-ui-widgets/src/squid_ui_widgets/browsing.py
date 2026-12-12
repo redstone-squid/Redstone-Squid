@@ -241,6 +241,33 @@ class BrowseSession[ItemT](Reactive):
             message = "revealing an unloaded item requires a source locator"
             raise ValueError(message)
 
+    async def restore_focus(self, key: str) -> ItemT | None:
+        """Reopen a saved detail in a loaded collection, locating its page if needed.
+
+        Leave the overview intact if the item is gone or a newer navigation won.
+        For a selection from the displayed page use `open` with its revision.
+        """
+        current = self.snapshot
+        if current is None:
+            return None
+        if key in current.loaded.keys:
+            self.open(key, revision=self.revision)
+        else:
+            if not isinstance(self.source, Locatable):
+                return None
+            request = _Request(self.source, current, "reveal", target=key)
+            operation = self.operation
+            candidate = await self._resolve(request)
+            if (
+                self.snapshot is not current
+                or self.operation is not operation
+                or self.displayed.sequence > request.sequence
+                or candidate.notice == "removed"
+            ):
+                return None
+            self._publish(replace(candidate, focus=key))
+        return self.focused_item
+
     def open(self, key: str, *, revision: int) -> None:
         current = self.snapshot
         if revision != self.revision or current is None:
