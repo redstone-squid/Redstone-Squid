@@ -15,7 +15,7 @@ from squid.bot.catalogue.records import RecordsScreen
 from squid.core.accounts.application import AccountService
 from squid.core.actors import UserActor
 from squid.core.builds.application import BuildQueryService
-from squid.core.builds.application.queries import ListedBuild, PublicBuildSummary
+from squid.core.builds.application.queries import CatalogueBuildRow
 from squid.core.builds.domain import BuildStatus, Credit
 from squid.core.builds.models import Build, Door
 from squid.core.catalogue.domain.titles import CatalogueName
@@ -45,15 +45,6 @@ from tests.support.grants import grants
 from tests.support.services import bot_application
 
 pytestmark = pytest.mark.usefixtures("discord_screen_context")
-
-
-def listed(build: Build) -> ListedBuild:
-    """The catalogue list's entry for a build."""
-    assert build.submission_status is not None
-    submitter = build.submitter_account_id or 0
-    return ListedBuild(
-        PublicBuildSummary.from_build(build), build.submission_status, submitter, build.maintainer_account_ids
-    )
 
 
 def _summary(
@@ -102,7 +93,9 @@ def _screen(
     queries.get.return_value = build
     queries.semantic.return_value = build
     queries.list_page.return_value = Page(items=(build,), total=1, next=None, prev=None)
-    queries.list_entries.return_value = Page(items=(listed(build),), total=1, next=None, prev=None)
+    queries.list_catalogue_rows.return_value = Page(
+        items=(CatalogueBuildRow.from_build(build),), total=1, next=None, prev=None
+    )
     default_search = AsyncMock(spec=SearchService)
     default_search.fields.return_value = DEFAULT_FIELD_REGISTRY
     default_search.search.return_value = SearchPage(hits=(), total=0, next=None, prev=None)

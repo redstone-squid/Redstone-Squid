@@ -2,7 +2,7 @@
 
 from collections.abc import Callable
 
-from squid.core.builds.application.queries import PublicBuildSummary
+from squid.core.builds.application.queries import CatalogueBuildRow, PublicBuildSummary
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import Build
 from squid.core.catalogue.domain import CatalogueName
@@ -12,7 +12,9 @@ from squid.core.search.application.results import BuildSearchHit
 from squid.core.vocabulary import BUILD_STATUSES
 from squid_i18n import Text
 
-type LabelledBuild = Build | PublicBuildSummary | BuildSearchHit | RecordHolderSummary | NotifiedBuild
+type LabelledBuild = (
+    Build | CatalogueBuildRow | PublicBuildSummary | BuildSearchHit | RecordHolderSummary | NotifiedBuild
+)
 
 
 def build_label(

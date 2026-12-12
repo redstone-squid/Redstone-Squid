@@ -9,13 +9,13 @@ from time import perf_counter
 from unittest.mock import AsyncMock
 
 from squid.core.actors import ActingContext, UserActor, current_acting_context
+from squid.core.builds.application.queries import CatalogueBuildRow
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import Door
 from squid.core.pagination import Page
 from squid.core.reports.domain import ReportKind
 from squid_ui.ext.discord.testing import stage
 from tests.unit.bot.catalogue.test_build_browse_state import _screen as catalogue
-from tests.unit.bot.catalogue.test_build_browse_state import listed
 from tests.unit.bot.catalogue.test_report_inbox import _group, _report
 from tests.unit.bot.catalogue.test_report_inbox import _screen as inbox
 from tests.unit.bot.submission.test_build_edit import _door, editor
@@ -56,10 +56,12 @@ async def run() -> None:
         for size in (1, 8, 15):
             browser = catalogue(initial_id=None)
             items = tuple(
-                listed(Door(id=7 + index, submission_status=BuildStatus.APPROVED, submitter_account_id=3))
+                CatalogueBuildRow.from_build(
+                    Door(id=7 + index, submission_status=BuildStatus.APPROVED, submitter_account_id=3)
+                )
                 for index in range(size)
             )
-            listing = browser._client.current_application().build_queries.list_entries
+            listing = browser._client.current_application().build_queries.list_catalogue_rows
             assert isinstance(listing, AsyncMock)
             listing.return_value = Page(items=items, total=size, next=None, prev=None)
             async with opened(browser, samples, f"open catalogue ({size})") as ui:

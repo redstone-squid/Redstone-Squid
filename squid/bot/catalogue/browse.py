@@ -41,7 +41,7 @@ from squid.core.accounts.models import CataloguePreference
 from squid.core.actors import Actor
 from squid.core.builds.application import BuildListSort
 from squid.core.builds.application.edits import BUILD_STATUS_EDIT, build_target
-from squid.core.builds.application.queries import ListedBuild
+from squid.core.builds.application.queries import CatalogueBuildRow
 from squid.core.builds.domain import BuildStatus, Credit, CreditRole, EditAccess
 from squid.core.builds.models import Build
 from squid.core.catalogue.domain.baseline import display_baseline
@@ -85,7 +85,7 @@ type RefreshPosts = Callable[[int], Awaitable[None]]
 router = AppRoutes()
 
 
-class _BuildSource(sl.sources.OffsetSource[ListedBuild]):
+class _BuildSource(sl.sources.OffsetSource[CatalogueBuildRow]):
     def __init__(
         self, client: RedstoneSquid, statuses: frozenset[BuildStatus], actor: Callable[[], Awaitable[Actor]]
     ) -> None:
@@ -94,13 +94,13 @@ class _BuildSource(sl.sources.OffsetSource[ListedBuild]):
         self._statuses = statuses
 
     @override
-    async def read(self, offset: int, limit: int) -> sl.sources.Slice[ListedBuild]:
+    async def read(self, offset: int, limit: int) -> sl.sources.Slice[CatalogueBuildRow]:
         application = (
             self._client.application_for(await self._actor())
             if BuildStatus.PENDING in self._statuses
             else self._client.current_application()
         )
-        page = await application.build_queries.list_entries(
+        page = await application.build_queries.list_catalogue_rows(
             statuses=self._statuses,
             selector=PageSelector(offset=offset),
             page_size=limit,
@@ -545,8 +545,6 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
             key="builds",
             identity=lambda build: str(build.id),
             label=_build_label,
-            # `_BuildSource` filters on `submission_status`, so every listed build carries one; the
-            # domain type stays optional only for a build that has not been submitted yet.
             summary=_build_summary,
             detail=self._detail,
             refresh_on_back=True,
@@ -944,7 +942,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
         if self._guided is not None:
             self._guided.close_panels()
 
-    def _detail(self, build: Build | ListedBuild | int) -> _BuildDetail:
+    def _detail(self, build: Build | CatalogueBuildRow | int) -> _BuildDetail:
         """Show a whole build; given an ID or a list entry, the detail loads it."""
         build_id = build if isinstance(build, int) else build.id
         return _BuildDetail(
@@ -1259,17 +1257,17 @@ def _has_or(expression: QueryExpression) -> bool:
             return False
 
 
-def _build_label(build: Build | ListedBuild) -> str:
+def _build_label(build: Build | CatalogueBuildRow) -> str:
     """A plain-text label for selection menus, which cannot show the title's Markdown."""
-    name = build_label(build.summary if isinstance(build, ListedBuild) else build).resolve()
+    name = build_label(build).resolve()
     return truncate_display_text(f"#{build.id} {name}", 100)
 
 
-def _build_summary(build: ListedBuild) -> sl.TextLike:
+def _build_summary(build: CatalogueBuildRow) -> sl.TextLike:
     """A compact list entry; the full card is reserved for an opened build."""
-    size = build.summary.dimensions
-    row = build_row(build.id, build_label(build.summary), (size.width, size.height, size.depth))
-    subtitle = build_subtitle(build.summary)
+    size = build.dimensions
+    row = build_row(build.id, build_label(build), (size.width, size.height, size.depth))
+    subtitle = build_subtitle(build)
     return Text.join("\n", (row, subtitle)) if subtitle else row
 
 
