@@ -570,6 +570,18 @@ class TargetRules[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT = None
 
 
 @runtime_checkable
+class TextFlowRules[R, P](Protocol):
+    """Exact local costs for text flows whose children concatenate in order.
+
+    Returning a cost declares that this offer adds only display characters and
+    components, and that its children have no sibling or placement dependencies.
+    Return None when whole-candidate evaluation is needed.
+    """
+
+    def text_flow_cost(self, offer: RealizationOffer[R, P], context: PlanningContext) -> tuple[int, int] | None: ...
+
+
+@runtime_checkable
 class IndependentPageRules[RenderTargetT, PayloadT, BodyT](Protocol):
     """Optional target rules for messages that are a sequence of independent parts.
 

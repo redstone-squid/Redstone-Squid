@@ -3,6 +3,7 @@
 from dataclasses import dataclass, replace
 
 from squid_ui.authoring import semantic as sem
+from squid_ui.authoring.presentations import Alternatives
 from squid_ui.ext.discord import scene
 from squid_ui.ext.discord.limits import V2Limits
 from squid_ui.ext.discord.planning.composition.constraints import constrain_offers
@@ -67,6 +68,20 @@ class V2CompositionRules[RenderTargetT]:
             row_controls=self.limits.components.row_buttons,
             select_options_per_page=self.limits.components.select_options or None,
         )
+
+    def text_flow_cost(
+        self, offer: RealizationOffer[RenderTargetT, Realization], context: PlanningContext
+    ) -> tuple[int, int] | None:
+        # A custom evaluator can change both placement rules and the meaning of a cost.
+        if type(self) is not V2CompositionRules or context.assets or context.capacities != self.limits.capacities:
+            return None
+        value = offer.occurrence.graph.units[offer.occurrence.reference].value
+        if isinstance(value, sem.Group | sem.Stack | Alternatives) and type(offer.payload) is FlowRealization:
+            return (0, 0)
+        if isinstance(value, sem.Paragraph | sem.Heading | sem.Note) and type(offer.payload) is TextRealization:
+            rendered = discord_text(offer.payload, context.escape_text)
+            return (len(rendered), int(bool(rendered)))
+        return None
 
     def independent_page_parts(
         self, root: CandidateComposition[RenderTargetT, Realization], context: PlanningContext
