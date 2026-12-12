@@ -20,8 +20,8 @@
   /**
    * The records a submission would hold, share, tie, or lose against the builds approved today,
    * one compact row each, with the facts still needed to decide. Records it would lose fold
-   * away, since reviewers rarely need them. An edit's preview instead lists the records whose
-   * standing it changes, from the build's standing now to after the edit, and folds the rest.
+   * away, since reviewers rarely need them. An edit preview shows the build's previous and new
+   * results for each affected record and folds the rest.
    * Renders nothing when the build enters no category.
    */
   let { preview }: { preview: RecordPreview } = $props();
@@ -36,8 +36,8 @@
   const sorted = $derived(
     preview.records.toSorted((a, b) => order.indexOf(a.outcome) - order.indexOf(b.outcome)),
   );
-  // The build's standing before an edit, for rows in a compared preview.
-  const standings = {
+  // The build's result before an edit, for rows in a compared preview.
+  const previousOutcomes = {
     holds: m.submissionRecordsNowHolds,
     shares: m.submissionRecordsNowShares,
     ties_later: m.submissionRecordsNowTies,
@@ -74,7 +74,7 @@
     ]);
 </script>
 
-<!-- `leaving` rows follow in the same list, each at the standing the build would give up. -->
+<!-- `leaving` rows follow in the same list, each at the result the build would give up. -->
 {#snippet records(rows: PreviewRecord[], leaving: PreviewRecord[] = [])}
   <List>
     {#each [...rows.map((row) => [row, false] as const), ...leaving.map((row) => [row, true] as const)] as [row, leaves] (rowKey(row))}
@@ -89,7 +89,9 @@
         {#snippet trailing()}
           {#if preview.compared}
             <Badge
-              >{previous == null ? m.submissionRecordsNotEntered() : standings[previous]()}</Badge
+              >{previous == null
+                ? m.submissionRecordsNotEntered()
+                : previousOutcomes[previous]()}</Badge
             >
             <span aria-hidden="true">→</span>
             <VisuallyHidden>{m.submissionRecordsThen()}</VisuallyHidden>

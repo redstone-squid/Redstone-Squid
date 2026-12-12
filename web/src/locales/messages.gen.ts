@@ -10966,18 +10966,18 @@ export function submissionRecordsUnchanged(
   }
 }
 
-/** How the edit changes the build's standing, compared with the builds approved today. */
+/** How the edit changes the build's records compared with builds approved today. */
 export function submissionRecordsComparedExplanation(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "How the edit changes the build's standing, compared with the builds approved today.";
+      return "How the edit changes the build's records compared with builds approved today.";
     case "zh-CN":
       return "与今天已批准的作品相比，此编辑如何改变作品的纪录。";
     case "en-XA":
       return (
         "[" +
-        "Ĥöŵ ţĥé éđîţ çĥåñĝéš ţĥé ƀûîļđ'š šţåñđîñĝ, çöɱþåŕéđ ŵîţĥ ţĥé ƀûîļđš åþþŕöṽéđ ţöđåý." +
-        "··································]"
+        "Ĥöŵ ţĥé éđîţ çĥåñĝéš ţĥé ƀûîļđ'š ŕéçöŕđš çöɱþåŕéđ ŵîţĥ ƀûîļđš åþþŕöṽéđ ţöđåý." +
+        "·······························]"
       );
   }
 }

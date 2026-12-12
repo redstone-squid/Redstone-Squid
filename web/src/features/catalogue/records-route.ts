@@ -56,7 +56,7 @@ export function recordDetailRoute(edition: Edition, id: number | string, slug = 
 export const recordReportRoute = (edition: Edition, id: number, slug: string) =>
   recordReport({ edition: edition.toLowerCase(), id: slug === "" ? id : `${id}-${slug}` });
 
-/** Offer every release with current standings, each listing the records at that release. */
+/** Offer every release with current results, each listing the records at that release. */
 export function recordReleaseChoices(url: URL, { edition, releases }: RecordEditionReleases) {
   return releases.map((release) => ({
     release,

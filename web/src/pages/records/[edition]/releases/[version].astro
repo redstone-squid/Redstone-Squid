@@ -2,7 +2,7 @@
 import { readEdition, recordDetailRoute, recordsRoute } from "@/features/catalogue/records-route";
 import { ApiError } from "@/api-client/api-error";
 
-// Release standings used to have their own pages. The records list and the record page now
+// Release results used to have their own pages. The records list and the record page now
 // serve any release, so old links go there with their filters.
 const edition = readEdition(Astro.params.edition);
 const version = Number(Astro.params.version);

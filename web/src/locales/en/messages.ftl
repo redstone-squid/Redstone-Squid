@@ -1542,7 +1542,7 @@ submission-records-unchanged = { $count ->
     [one] 1 record unchanged
    *[other] { $count } records unchanged
 }
-submission-records-compared-explanation = How the edit changes the build's standing, compared with the builds approved today.
+submission-records-compared-explanation = How the edit changes the build's records compared with builds approved today.
 submission-records-undecided = Undecided
 submission-records-current-holder = Current record:
 workbench-submissions-description = Draft attachments, submission reviews, and record outcomes.
