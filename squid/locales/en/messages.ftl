@@ -1415,10 +1415,10 @@ bot-starboard-screen-up = Up
 # squid/bot/catalogue/browse.py:378, squid/bot/catalogue/browse.py:421
 bot-submission-build-browse-approve = Approve
 
-# squid/bot/catalogue/browse.py:552
+# squid/bot/catalogue/browse.py:553
 bot-submission-build-browse-build-catalogue = Build catalogue
 
-# squid/bot/catalogue/browse.py:1261, squid/bot/catalogue/standings.py:156
+# squid/bot/catalogue/browse.py:1269, squid/bot/catalogue/standings.py:156
 bot-submission-build-browse-build-id = Build ID
 
 # squid/bot/catalogue/browse.py:429
@@ -1439,10 +1439,10 @@ bot-submission-build-browse-download-schematic = Download
 # squid/bot/catalogue/browse.py:340
 bot-submission-build-browse-edit = Edit
 
-# squid/bot/catalogue/browse.py:1259
+# squid/bot/catalogue/browse.py:1267
 bot-submission-build-browse-open-build = Open build
 
-# squid/bot/catalogue/browse.py:764
+# squid/bot/catalogue/browse.py:771
 bot-submission-build-browse-open-by-id = Open by ID
 
 # squid/bot/catalogue/schematics/tools.py:364
@@ -2019,13 +2019,13 @@ bot-voting-vote-deletion-vote-opened = Deletion vote opened.
 # squid/bot/voting/cog.py:174
 bot-voting-vote-you-may-no-longer-publish-a-poll = You may no longer publish a poll to every server.
 
-# squid/bot/catalogue/browse.py:1226
+# squid/bot/catalogue/browse.py:1234
 browse-query-all-builds = All builds
 
-# squid/bot/catalogue/browse.py:1226
+# squid/bot/catalogue/browse.py:1234
 browse-query-all-records = All records
 
-# squid/bot/catalogue/browse.py:831
+# squid/bot/catalogue/browse.py:839
 browse-query-summary = { $query } · { $sort }
 
 # squid/bot/catalogue/browse.py:311
@@ -2040,25 +2040,25 @@ build-attachment-type-rejected = `{ $filename }` is not a file type this command
 # squid/bot/submission/attachments.py:69
 build-attachment-types-help = Attach an image, a video, or a Minecraft schematic file.
 
-# squid/bot/catalogue/browse.py:759
+# squid/bot/catalogue/browse.py:766
 build-browse-all-builds = Builds
 
-# squid/bot/catalogue/browse.py:762
+# squid/bot/catalogue/browse.py:769
 build-browse-record-tools = Record tools
 
-# squid/bot/catalogue/browse.py:760
+# squid/bot/catalogue/browse.py:767
 build-browse-records = Records
 
 # squid/bot/catalogue/browse.py:363
 build-browse-view-web = View build on web
 
-# squid/bot/catalogue/browse.py:778
+# squid/bot/catalogue/browse.py:785
 build-browse-web = Browse on web
 
-# squid/bot/catalogue/browse.py:835
+# squid/bot/catalogue/browse.py:843
 build-browser-close-search = Done
 
-# squid/bot/catalogue/browse.py:837
+# squid/bot/catalogue/browse.py:845
 build-browser-edit-search = Edit search
 
 # squid/bot/submission/build_card.py:319
@@ -2274,19 +2274,19 @@ build-compatibility-report-saved = Compatibility report saved.
 # squid/bot/catalogue/build_feedback.py:255, squid/bot/submission/cog.py:513
 build-compatibility-works = Works
 
-# squid/bot/catalogue/browse.py:1170
+# squid/bot/catalogue/browse.py:1178
 build-creators-heading = Creators of { $title }
 
-# squid/bot/catalogue/browse.py:1196
+# squid/bot/catalogue/browse.py:1204
 build-credit-choice = Explore creators
 
-# squid/bot/catalogue/browse.py:1187
+# squid/bot/catalogue/browse.py:1195
 build-credit-open-page = Open creator page
 
-# squid/bot/catalogue/browse.py:1189
+# squid/bot/catalogue/browse.py:1197
 build-credit-portfolio = Explore this credited name
 
-# squid/bot/catalogue/browse.py:1191
+# squid/bot/catalogue/browse.py:1199
 build-credit-search-name = Builds credited to this name
 
 # squid/bot/submission/ui/saved_drafts.py:87
@@ -2529,7 +2529,7 @@ build-editor-stale-form = These answers changed while the form was open. Open it
 # squid/bot/submission/ui/sections.py:633
 build-editor-ticks-placeholder = 30gt, 15rt, or 1.5s
 
-# squid/bot/catalogue/browse.py:820, squid/bot/catalogue/browse.py:982
+# squid/bot/catalogue/browse.py:828, squid/bot/catalogue/browse.py:991
 build-id-not-visible = No visible build has that ID.
 
 # squid/bot/submission/build_card.py:333
@@ -2547,7 +2547,7 @@ build-input-time-unit = Add a unit: gt for game ticks, rt for redstone ticks, or
 # squid/bot/catalogue/browse.py:321
 build-lineage-action = Design lineage
 
-# squid/bot/catalogue/browse.py:553
+# squid/bot/catalogue/browse.py:554
 build-list-empty = No builds are available.
 
 # squid/bot/posts/renderers.py:55
@@ -2837,10 +2837,10 @@ catalogue-save-search = Save search
 # squid/bot/follows.py:41
 catalogue-search-alert = Saved. You'll hear about new matches.
 
-# squid/bot/catalogue/browse.py:904, squid/bot/catalogue/search/help.py:225
+# squid/bot/catalogue/browse.py:912, squid/bot/catalogue/search/help.py:226
 catalogue-search-help = Search help
 
-# squid/bot/catalogue/browse.py:711
+# squid/bot/catalogue/browse.py:712
 catalogue-search-help-close = Close help
 
 # squid/bot/follows.py:43
@@ -4944,7 +4944,7 @@ guided-search-query-title = Search query
 # squid/bot/catalogue/search/filters.py:269
 guided-search-remove-clause = Remove
 
-# squid/bot/catalogue/browse.py:910
+# squid/bot/catalogue/browse.py:918
 guided-search-reset = Reset
 
 # squid/bot/catalogue/search/filters.py:495
@@ -5802,7 +5802,7 @@ moderation-volume = { $reported } blocks reported, { $calculated } from dimensio
 # squid/bot/moderation.py:244
 moderation-warning = Copies credits to #{ $keep }, including creator edit access. Files and history stay on each build.
 
-# squid/bot/catalogue/browse.py:1163, squid/bot/catalogue/browse.py:691, squid/bot/catalogue/build_feedback.py:44, squid/bot/catalogue/standings.py:231, squid/bot/catalogue/standings.py:398
+# squid/bot/catalogue/browse.py:1171, squid/bot/catalogue/browse.py:692, squid/bot/catalogue/build_feedback.py:44, squid/bot/catalogue/standings.py:231, squid/bot/catalogue/standings.py:398
 navigation-build-unavailable = That build is unavailable.
 
 # squid/bot/submission/ui/drafts.py:544, squid/bot/submission/ui/drafts.py:718
@@ -6714,7 +6714,7 @@ record-browse-pending = Newer inputs are waiting to be checked.
 # squid/bot/catalogue/record_browser.py:131, squid/bot/catalogue/search/results.py:433
 record-browse-title = Records
 
-# squid/bot/catalogue/browse.py:871
+# squid/bot/catalogue/browse.py:879
 record-browser-all = All criteria
 
 # squid/bot/catalogue/standings.py:33
@@ -7466,115 +7466,115 @@ search-query-incompatible-scope = This query contains filters that cannot be use
 # squid/bot/catalogue/search/results.py:581
 search-records-indexing = Records are still being indexed.
 
-# squid/bot/catalogue/search/help.py:195
+# squid/bot/catalogue/search/help.py:196
 search-reference-and = - Everything you type must match: `door width<=5`.
 
-# squid/bot/catalogue/search/help.py:120
+# squid/bot/catalogue/search/help.py:121
 search-reference-build-kind = `kind:door` · { $categories }
 
-# squid/bot/catalogue/search/help.py:82
+# squid/bot/catalogue/search/help.py:83
 search-reference-category-features = `orientation:trapdoor`, `type:"full seamless"`, `restriction:observerless`. Quote names with spaces.
 
-# squid/bot/catalogue/search/help.py:75
+# squid/bot/catalogue/search/help.py:76
 search-reference-category-size = `door_width`, `door_height>=3`, and `door_depth` measure the opening in blocks. Use `extender_length>=4` for an extender's reach.
 
-# squid/bot/catalogue/search/help.py:131
+# squid/bot/catalogue/search/help.py:132
 search-reference-credit = `creator:Steve`, `version:"Java 1.20"`
 
-# squid/bot/catalogue/search/help.py:142
+# squid/bot/catalogue/search/help.py:143
 search-reference-dates = `completion_at>=2025-01-01`. Also `created_at` (submitted) and `updated_at`.
 
-# squid/bot/catalogue/search/help.py:213
+# squid/bot/catalogue/search/help.py:214
 search-reference-empty = - No results? Remove filters one at a time. Filters never reveal hidden builds.
 
-# squid/bot/catalogue/search/help.py:155
+# squid/bot/catalogue/search/help.py:156
 search-reference-example-description = **{ $title }** — `{ $query }`
 
-# squid/bot/catalogue/search/help.py:179
+# squid/bot/catalogue/search/help.py:180
 search-reference-example-reset = Running an example replaces your current query, type buttons and sort.
 
-# squid/bot/catalogue/search/help.py:176
+# squid/bot/catalogue/search/help.py:177
 search-reference-examples = Examples
 
-# squid/bot/catalogue/search/help.py:171, squid/bot/catalogue/search/help.py:172
+# squid/bot/catalogue/search/help.py:172, squid/bot/catalogue/search/help.py:173
 search-reference-fields = What you can search
 
-# squid/bot/catalogue/search/help.py:89
+# squid/bot/catalogue/search/help.py:90
 search-reference-holder-measurements = `volume<=100 opening_time<=10gt` matches when one holder meets both limits. Use `gt` for game ticks or `s` for seconds.
 
-# squid/bot/catalogue/search/help.py:113
+# squid/bot/catalogue/search/help.py:114
 search-reference-intro = Type words to match titles and descriptions. Add filter lists every field and its known values, or type filters yourself, like `width<=5`.
 
-# squid/bot/catalogue/search/help.py:71
+# squid/bot/catalogue/search/help.py:72
 search-reference-kind = `kind:` { $kinds }
 
-# squid/bot/catalogue/search/help.py:81
+# squid/bot/catalogue/search/help.py:82
 search-reference-label-category-features = Category features
 
-# squid/bot/catalogue/search/help.py:74
+# squid/bot/catalogue/search/help.py:75
 search-reference-label-category-size = Category dimensions
 
-# squid/bot/catalogue/search/help.py:130
+# squid/bot/catalogue/search/help.py:131
 search-reference-label-credit = Creator and version
 
-# squid/bot/catalogue/search/help.py:141
+# squid/bot/catalogue/search/help.py:142
 search-reference-label-dates = Dates
 
-# squid/bot/catalogue/search/help.py:88
+# squid/bot/catalogue/search/help.py:89
 search-reference-label-holder-measurements = Record-holding build measurements
 
-# squid/bot/catalogue/search/help.py:119, squid/bot/catalogue/search/help.py:70
+# squid/bot/catalogue/search/help.py:120, squid/bot/catalogue/search/help.py:71
 search-reference-label-kind = Kind
 
-# squid/bot/catalogue/search/help.py:66
+# squid/bot/catalogue/search/help.py:67
 search-reference-label-record-type = Record criterion
 
-# squid/bot/catalogue/search/help.py:123
+# squid/bot/catalogue/search/help.py:124
 search-reference-label-size = Size
 
-# squid/bot/catalogue/search/help.py:134
+# squid/bot/catalogue/search/help.py:135
 search-reference-label-tags = Restrictions, patterns and tags
 
-# squid/bot/catalogue/search/help.py:99
+# squid/bot/catalogue/search/help.py:100
 search-reference-label-title = Title words
 
-# squid/bot/catalogue/search/help.py:95
+# squid/bot/catalogue/search/help.py:96
 search-reference-label-version-scope = Version scope
 
-# squid/bot/catalogue/search/help.py:200
+# squid/bot/catalogue/search/help.py:201
 search-reference-not = - `NOT` leaves matches out: `door NOT restriction:observerless`.
 
-# squid/bot/catalogue/search/help.py:204
+# squid/bot/catalogue/search/help.py:205
 search-reference-operators = - Quote phrases: `title:"vault door"`. Compare numbers and dates with `<`, `<=`, `>`, `>=` or a range like `[3 TO 5]`.
 
-# squid/bot/catalogue/search/help.py:196
+# squid/bot/catalogue/search/help.py:197
 search-reference-or = - `OR` matches either side. Group with brackets: `(door OR extender) width<=5`.
 
-# squid/bot/catalogue/search/help.py:208
+# squid/bot/catalogue/search/help.py:209
 search-reference-presence = - Use `volume IS SET` for a known volume or `volume IS NOT SET` for a missing one.
 
-# squid/bot/catalogue/search/help.py:100
+# squid/bot/catalogue/search/help.py:101
 search-reference-record-title = `title:door`
 
-# squid/bot/catalogue/search/help.py:67
+# squid/bot/catalogue/search/help.py:68
 search-reference-record-type = `criterion:` { $criteria }
 
-# squid/bot/catalogue/search/help.py:103
+# squid/bot/catalogue/search/help.py:104
 search-reference-record-types = The Smallest, Fastest and First buttons match records of any selected type, together with your query.
 
-# squid/bot/catalogue/search/help.py:124
+# squid/bot/catalogue/search/help.py:125
 search-reference-size = `width<=5`, `height:[3 TO 5]`, `depth`, `volume`. The whole build in blocks, not the door opening.
 
-# squid/bot/catalogue/search/help.py:212
+# squid/bot/catalogue/search/help.py:213
 search-reference-sort = - Order results with Sort, not in the query.
 
-# squid/bot/catalogue/search/help.py:189, squid/bot/catalogue/search/help.py:220
+# squid/bot/catalogue/search/help.py:190, squid/bot/catalogue/search/help.py:221
 search-reference-syntax = Combining filters
 
-# squid/bot/catalogue/search/help.py:135
+# squid/bot/catalogue/search/help.py:136
 search-reference-tags = `restriction:observerless`, `pattern:"full seamless"`, `tag:`. Quote names with spaces.
 
-# squid/bot/catalogue/search/help.py:96
+# squid/bot/catalogue/search/help.py:97
 search-reference-version-scope = `version_scope:` { $scopes }
 
 # squid/core/search/application/fields.py:485

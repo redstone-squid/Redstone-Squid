@@ -4754,7 +4754,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/browse.py:552"
+      "squid/bot/catalogue/browse.py:553"
     ]
   },
   "bot-submission-build-browse-build-id": {
@@ -4763,7 +4763,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/browse.py:1261",
+      "squid/bot/catalogue/browse.py:1269",
       "squid/bot/catalogue/standings.py:156"
     ]
   },
@@ -4834,7 +4834,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/browse.py:1259"
+      "squid/bot/catalogue/browse.py:1267"
     ]
   },
   "bot-submission-build-browse-open-by-id": {
@@ -4843,7 +4843,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/browse.py:764"
+      "squid/bot/catalogue/browse.py:771"
     ]
   },
   "bot-submission-build-browse-output-format": {
@@ -6730,7 +6730,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/browse.py:1226"
+      "squid/bot/catalogue/browse.py:1234"
     ]
   },
   "browse-query-all-records": {
@@ -6739,7 +6739,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/browse.py:1226"
+      "squid/bot/catalogue/browse.py:1234"
     ]
   },
   "browse-query-summary": {
@@ -6759,7 +6759,7 @@
       }
     ],
     "locations": [
-      "squid/bot/catalogue/browse.py:831"
+      "squid/bot/catalogue/browse.py:839"
     ]
   },
   "build-actions-less": {
@@ -6810,7 +6810,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/browse.py:759"
+      "squid/bot/catalogue/browse.py:766"
     ]
   },
   "build-browse-record-tools": {
@@ -6819,7 +6819,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/browse.py:762"
+      "squid/bot/catalogue/browse.py:769"
     ]
   },
   "build-browse-records": {
@@ -6828,7 +6828,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/browse.py:760"
+      "squid/bot/catalogue/browse.py:767"
     ]
   },
   "build-browse-view-web": {
@@ -6846,7 +6846,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/browse.py:778"
+      "squid/bot/catalogue/browse.py:785"
     ]
   },
   "build-browser-close-search": {
@@ -6855,7 +6855,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/browse.py:835"
+      "squid/bot/catalogue/browse.py:843"
     ]
   },
   "build-browser-edit-search": {
@@ -6864,7 +6864,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/browse.py:837"
+      "squid/bot/catalogue/browse.py:845"
     ]
   },
   "build-card-compatibility": {
@@ -7576,7 +7576,7 @@
       }
     ],
     "locations": [
-      "squid/bot/catalogue/browse.py:1170"
+      "squid/bot/catalogue/browse.py:1178"
     ]
   },
   "build-credit-choice": {
@@ -7585,7 +7585,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/browse.py:1196"
+      "squid/bot/catalogue/browse.py:1204"
     ]
   },
   "build-credit-open-page": {
@@ -7594,7 +7594,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/browse.py:1187"
+      "squid/bot/catalogue/browse.py:1195"
     ]
   },
   "build-credit-portfolio": {
@@ -7603,7 +7603,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/browse.py:1189"
+      "squid/bot/catalogue/browse.py:1197"
     ]
   },
   "build-credit-search-name": {
@@ -7612,7 +7612,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/browse.py:1191"
+      "squid/bot/catalogue/browse.py:1199"
     ]
   },
   "build-drafts-account-changed": {
@@ -8389,8 +8389,8 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/browse.py:820",
-      "squid/bot/catalogue/browse.py:982"
+      "squid/bot/catalogue/browse.py:828",
+      "squid/bot/catalogue/browse.py:991"
     ]
   },
   "build-import-needs-verification": {
@@ -8444,7 +8444,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/browse.py:553"
+      "squid/bot/catalogue/browse.py:554"
     ]
   },
   "build-post-creators": {
@@ -9425,8 +9425,8 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/browse.py:904",
-      "squid/bot/catalogue/search/help.py:225"
+      "squid/bot/catalogue/browse.py:912",
+      "squid/bot/catalogue/search/help.py:226"
     ]
   },
   "catalogue-search-help-close": {
@@ -9435,7 +9435,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/browse.py:711"
+      "squid/bot/catalogue/browse.py:712"
     ]
   },
   "catalogue-search-muted": {
@@ -16409,7 +16409,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/browse.py:910"
+      "squid/bot/catalogue/browse.py:918"
     ]
   },
   "guided-search-search-filter": {
@@ -19201,8 +19201,8 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/browse.py:1163",
-      "squid/bot/catalogue/browse.py:691",
+      "squid/bot/catalogue/browse.py:1171",
+      "squid/bot/catalogue/browse.py:692",
       "squid/bot/catalogue/build_feedback.py:44",
       "squid/bot/catalogue/standings.py:231",
       "squid/bot/catalogue/standings.py:398"
@@ -22228,7 +22228,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/browse.py:871"
+      "squid/bot/catalogue/browse.py:879"
     ]
   },
   "record-history-action": {
@@ -25004,7 +25004,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/search/help.py:195"
+      "squid/bot/catalogue/search/help.py:196"
     ]
   },
   "search-reference-build-kind": {
@@ -25019,7 +25019,7 @@
       }
     ],
     "locations": [
-      "squid/bot/catalogue/search/help.py:120"
+      "squid/bot/catalogue/search/help.py:121"
     ]
   },
   "search-reference-category-features": {
@@ -25028,7 +25028,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/search/help.py:82"
+      "squid/bot/catalogue/search/help.py:83"
     ]
   },
   "search-reference-category-size": {
@@ -25037,7 +25037,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/search/help.py:75"
+      "squid/bot/catalogue/search/help.py:76"
     ]
   },
   "search-reference-credit": {
@@ -25046,7 +25046,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/search/help.py:131"
+      "squid/bot/catalogue/search/help.py:132"
     ]
   },
   "search-reference-dates": {
@@ -25055,7 +25055,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/search/help.py:142"
+      "squid/bot/catalogue/search/help.py:143"
     ]
   },
   "search-reference-empty": {
@@ -25064,7 +25064,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/search/help.py:213"
+      "squid/bot/catalogue/search/help.py:214"
     ]
   },
   "search-reference-example-description": {
@@ -25084,7 +25084,7 @@
       }
     ],
     "locations": [
-      "squid/bot/catalogue/search/help.py:155"
+      "squid/bot/catalogue/search/help.py:156"
     ]
   },
   "search-reference-example-reset": {
@@ -25093,7 +25093,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/search/help.py:179"
+      "squid/bot/catalogue/search/help.py:180"
     ]
   },
   "search-reference-examples": {
@@ -25102,7 +25102,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/search/help.py:176"
+      "squid/bot/catalogue/search/help.py:177"
     ]
   },
   "search-reference-fields": {
@@ -25111,8 +25111,8 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/search/help.py:171",
-      "squid/bot/catalogue/search/help.py:172"
+      "squid/bot/catalogue/search/help.py:172",
+      "squid/bot/catalogue/search/help.py:173"
     ]
   },
   "search-reference-holder-measurements": {
@@ -25121,7 +25121,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/search/help.py:89"
+      "squid/bot/catalogue/search/help.py:90"
     ]
   },
   "search-reference-intro": {
@@ -25130,7 +25130,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/search/help.py:113"
+      "squid/bot/catalogue/search/help.py:114"
     ]
   },
   "search-reference-kind": {
@@ -25145,7 +25145,7 @@
       }
     ],
     "locations": [
-      "squid/bot/catalogue/search/help.py:71"
+      "squid/bot/catalogue/search/help.py:72"
     ]
   },
   "search-reference-label-category-features": {
@@ -25154,7 +25154,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/search/help.py:81"
+      "squid/bot/catalogue/search/help.py:82"
     ]
   },
   "search-reference-label-category-size": {
@@ -25163,7 +25163,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/search/help.py:74"
+      "squid/bot/catalogue/search/help.py:75"
     ]
   },
   "search-reference-label-credit": {
@@ -25172,7 +25172,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/search/help.py:130"
+      "squid/bot/catalogue/search/help.py:131"
     ]
   },
   "search-reference-label-dates": {
@@ -25181,7 +25181,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/search/help.py:141"
+      "squid/bot/catalogue/search/help.py:142"
     ]
   },
   "search-reference-label-holder-measurements": {
@@ -25190,7 +25190,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/search/help.py:88"
+      "squid/bot/catalogue/search/help.py:89"
     ]
   },
   "search-reference-label-kind": {
@@ -25199,8 +25199,8 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/search/help.py:119",
-      "squid/bot/catalogue/search/help.py:70"
+      "squid/bot/catalogue/search/help.py:120",
+      "squid/bot/catalogue/search/help.py:71"
     ]
   },
   "search-reference-label-record-type": {
@@ -25209,7 +25209,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/search/help.py:66"
+      "squid/bot/catalogue/search/help.py:67"
     ]
   },
   "search-reference-label-size": {
@@ -25218,7 +25218,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/search/help.py:123"
+      "squid/bot/catalogue/search/help.py:124"
     ]
   },
   "search-reference-label-tags": {
@@ -25227,7 +25227,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/search/help.py:134"
+      "squid/bot/catalogue/search/help.py:135"
     ]
   },
   "search-reference-label-title": {
@@ -25236,7 +25236,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/search/help.py:99"
+      "squid/bot/catalogue/search/help.py:100"
     ]
   },
   "search-reference-label-version-scope": {
@@ -25245,7 +25245,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/search/help.py:95"
+      "squid/bot/catalogue/search/help.py:96"
     ]
   },
   "search-reference-not": {
@@ -25254,7 +25254,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/search/help.py:200"
+      "squid/bot/catalogue/search/help.py:201"
     ]
   },
   "search-reference-operators": {
@@ -25263,7 +25263,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/search/help.py:204"
+      "squid/bot/catalogue/search/help.py:205"
     ]
   },
   "search-reference-or": {
@@ -25272,7 +25272,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/search/help.py:196"
+      "squid/bot/catalogue/search/help.py:197"
     ]
   },
   "search-reference-presence": {
@@ -25281,7 +25281,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/search/help.py:208"
+      "squid/bot/catalogue/search/help.py:209"
     ]
   },
   "search-reference-record-title": {
@@ -25290,7 +25290,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/search/help.py:100"
+      "squid/bot/catalogue/search/help.py:101"
     ]
   },
   "search-reference-record-type": {
@@ -25305,7 +25305,7 @@
       }
     ],
     "locations": [
-      "squid/bot/catalogue/search/help.py:67"
+      "squid/bot/catalogue/search/help.py:68"
     ]
   },
   "search-reference-record-types": {
@@ -25314,7 +25314,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/search/help.py:103"
+      "squid/bot/catalogue/search/help.py:104"
     ]
   },
   "search-reference-size": {
@@ -25323,7 +25323,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/search/help.py:124"
+      "squid/bot/catalogue/search/help.py:125"
     ]
   },
   "search-reference-sort": {
@@ -25332,7 +25332,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/search/help.py:212"
+      "squid/bot/catalogue/search/help.py:213"
     ]
   },
   "search-reference-syntax": {
@@ -25341,8 +25341,8 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/search/help.py:189",
-      "squid/bot/catalogue/search/help.py:220"
+      "squid/bot/catalogue/search/help.py:190",
+      "squid/bot/catalogue/search/help.py:221"
     ]
   },
   "search-reference-tags": {
@@ -25351,7 +25351,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/search/help.py:135"
+      "squid/bot/catalogue/search/help.py:136"
     ]
   },
   "search-reference-version-scope": {
@@ -25366,7 +25366,7 @@
       }
     ],
     "locations": [
-      "squid/bot/catalogue/search/help.py:96"
+      "squid/bot/catalogue/search/help.py:97"
     ]
   },
   "search-search-numbers-finite": {
