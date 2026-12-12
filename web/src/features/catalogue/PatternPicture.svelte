@@ -21,7 +21,7 @@
 </script>
 
 {#if illustration !== null}
-  <Layout pattern="grid" gap="none" class="grid-cols-2">
+  <Layout pattern="grid" gap="none" columns={2}>
     <Image
       src={previewUrl({ url: illustration.closed })}
       alt={m.tagsPictureClosed({ name: pattern.name })}

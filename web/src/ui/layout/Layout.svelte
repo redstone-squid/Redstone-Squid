@@ -17,6 +17,7 @@
         card: "grid-cols-fill-card",
         "card-wide": "grid-cols-fill-card-wide",
       },
+      columns: { none: "", 2: "grid-cols-2" },
       gap: {
         none: "",
         "2xs": "gap-1",
@@ -55,6 +56,8 @@
     /** Replaces `gap` between rows only. */
     rowGap?: Exclude<NonNullable<Variants["rowGap"]>, "none">;
     min?: Exclude<NonNullable<Variants["min"]>, "none">;
+    /** Exactly this many equal `grid` columns at every width, in place of `min`. */
+    columns?: Exclude<NonNullable<Variants["columns"]>, "none">;
     align?: Exclude<NonNullable<Variants["align"]>, "none">;
     justify?: Exclude<NonNullable<Variants["justify"]>, "none">;
     /** Whether a `cluster` or `split` row wraps; off keeps a thumbnail beside its name. */
@@ -76,9 +79,10 @@
 
   /**
    * Arrange children: `stack` (vertical rhythm), `cluster` (wrapping row), `split` (spread
-   * apart, such as a title and its actions), `grid` (responsive columns at least `min` wide;
-   * `tile-pair` keeps two columns on narrow screens), or `center`. Each pattern has defaults
-   * that the other options replace. Use `as="ul"` for a list of cards so each child is an `li`.
+   * apart, such as a title and its actions), `grid` (responsive columns at least `min` wide,
+   * where `tile-pair` keeps two on narrow screens, or exactly `columns`), or `center`. Each
+   * pattern has defaults that the other options replace. Use `as="ul"` for a list of cards so
+   * each child is an `li`.
    */
   type Props = HTMLAttributes<HTMLElement> &
     Options & {
@@ -92,6 +96,7 @@
     gap,
     rowGap,
     min,
+    columns,
     align,
     justify,
     wrap = true,
@@ -109,7 +114,8 @@
       pattern,
       gap: gap ?? defaults.gap ?? "none",
       rowGap: rowGap ?? "none",
-      min: pattern === "grid" ? (min ?? defaults.min) : "none",
+      min: pattern === "grid" && columns === undefined ? (min ?? defaults.min) : "none",
+      columns: pattern === "grid" ? (columns ?? "none") : "none",
       align: align ?? defaults.align ?? "none",
       justify: justify ?? defaults.justify ?? "none",
       wrap: pattern === "cluster" || pattern === "split" ? wrap : "none",
