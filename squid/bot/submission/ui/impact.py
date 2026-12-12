@@ -2,7 +2,7 @@
 
 from collections.abc import Awaitable, Callable
 from functools import partial
-from typing import override
+from typing import Any, override
 from uuid import UUID
 
 import squid_ui as sl
@@ -13,11 +13,12 @@ from squid.core.builds.domain import BuildStatus
 from squid.core.i18n import tr
 from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_APPROVE
 from squid.core.records.application.preview import BuildProposal, RecordPreview
+from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 router = AppRoutes()
 
 
-class ImpactScreen(sd.Screen[None]):
+class ImpactScreen(sd.Screen[None, Any, Any]):
     """Recompute while the associated draft or staged answers change."""
 
     policy = sd.ResponseSpec(audience="personal", timeout=600, live_updates=True, max_messages=2)
@@ -30,7 +31,7 @@ class ImpactScreen(sd.Screen[None]):
         return Standings(await self.load())
 
     @override
-    def render(self) -> tuple[sd.ScreenNode, ...]:
+    def render(self) -> tuple[sl.LayoutNode[ComponentsV2Target, AppRequest], ...]:
         heading = sl.heading(tr(t"record-impact-heading = If approved"))
         match self.comparison.status:
             case sl.resources.Ready(value=results):

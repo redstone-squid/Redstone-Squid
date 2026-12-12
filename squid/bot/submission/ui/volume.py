@@ -14,7 +14,7 @@ if TYPE_CHECKING:
 
 class VolumeScreen(sd.Screen[None]):
     policy = sd.ResponseSpec(audience="personal", timeout=600)
-    readings: dict[str, str] = sl.state({})
+    readings: Mapping[str, str] = sl.state({})
 
     def __init__(self, workspace: AnswerWorkspace) -> None:
         self.workspace = workspace

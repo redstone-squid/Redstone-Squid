@@ -57,22 +57,20 @@ class VariationScreen(sd.Screen[None, Any, RedstoneSquid]):
                     t"variation-details = Review the copied measurements and credits in your new draft. Add your own evidence and completion date."
                 )
             ),
-            sl.action_row(
-                sl.form_trigger(
+            sl.form_trigger(
+                title,
+                sl.forms.FormSpec(
                     title,
-                    sl.forms.FormSpec(
-                        title,
-                        (
-                            sl.forms.TextAreaField(
-                                key="changes",
-                                label=tr(t"variation-note = What changed from the original?"),
-                                maximum=500,
-                            ),
+                    (
+                        sl.forms.TextAreaField(
+                            key="changes",
+                            label=tr(t"variation-note = What changed from the original?"),
+                            maximum=500,
                         ),
                     ),
-                    key="describe",
-                    on_submit=self._create,
-                )
+                ),
+                key="describe",
+                on_submit=self._create,
             ),
         )
 
