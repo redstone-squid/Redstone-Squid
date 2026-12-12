@@ -189,6 +189,9 @@ class BotApplication:
     """Capabilities of Discord gateway features, acting for one invocation."""
 
     build_compatibility: BuildCompatibilityService
+    favourites: FavouriteService
+    collections: CollectionService
+    record_previews: RecordPreviews
     builds: BuildService
     catalogue_reports: CatalogueReports
     error_reports: ErrorReportService

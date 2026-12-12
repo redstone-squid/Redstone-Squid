@@ -953,6 +953,9 @@ def create_bot_applications(
         services = infra.open(context)
         submissions = services.submissions
         return BotApplication(
+            favourites=FavouriteService(services.uow_factory, services.build_queries, actor=context.effective),
+            collections=CollectionService(services.uow_factory, actor=context.effective),
+            record_previews=services.records.previews,
             impersonation=services.impersonation,
             builds=services.builds,
             build_compatibility=services.build_compatibility,
