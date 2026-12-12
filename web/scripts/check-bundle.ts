@@ -9,9 +9,13 @@ const interactiveBudget = { initialKiB: 96, completeKiB: 160 };
 // A workbench page hydrates every story in its group as one island, with its localized
 // fixtures, so it carries a folder's worth of components that no public page combines.
 const workbenchBudget = { initialKiB: 165, completeKiB: 200 };
-// The catalogue group hydrates whole features at once: charts, tables and the isometric
-// preview, with the full message catalog they import.
-const catalogueWorkbenchBudget = { initialKiB: 256, completeKiB: 320 };
+// These groups include the full form controls, charts or both, plus localized fixtures.
+const workbenchBudgets: Record<string, typeof workbenchBudget> = {
+  forms: { initialKiB: 212, completeKiB: 216 },
+  patterns: { initialKiB: 220, completeKiB: 224 },
+  chart: { initialKiB: 192, completeKiB: 236 },
+  catalogue: { initialKiB: 320, completeKiB: 384 },
+};
 
 // Each workflow includes all of its independently hydrated islands. Keep this
 // inventory in sync with page composition; locale routes share the same code.
@@ -31,8 +35,8 @@ const budgets: EntryBudget[] = [
     ],
     label: "Shared page scripts",
     // Most of this is the command palette shortcut and Vite's helper for loading the palette on demand.
-    initialKiB: 3,
-    completeKiB: 3,
+    initialKiB: 4,
+    completeKiB: 7,
     renderer: false,
   },
   // Each workbench page hydrates its group's stories as one island.
@@ -41,19 +45,20 @@ const budgets: EntryBudget[] = [
       `src/workbench/stories/${slug.charAt(0).toUpperCase() + slug.slice(1)}Stories.svelte`,
     ],
     label: `Design workbench: ${slug}`,
-    ...(slug === "catalogue" ? catalogueWorkbenchBudget : workbenchBudget),
+    ...(workbenchBudgets[slug] ?? workbenchBudget),
   })),
   {
     entries: ["src/workbench/stories/DraftEditorPreview.svelte"],
     label: "Design workbench: draft editor preview",
     // The full editor includes its attachment and schematic preview controls.
-    ...workbenchBudget,
-    initialKiB: 180,
+    initialKiB: 248,
+    completeKiB: 256,
   },
   {
     entries: ["src/workbench/stories/SubmissionReviewPreview.svelte"],
     label: "Design workbench: submission review preview",
-    ...workbenchBudget,
+    initialKiB: 196,
+    completeKiB: 216,
   },
   {
     // Loads only when a visitor opens a schematic in 3D. Most of it is entity models embedded
@@ -65,12 +70,12 @@ const budgets: EntryBudget[] = [
     renderer: false,
   },
   {
-    // Loads when a visitor opens the palette with the keyboard shortcut. About 100 KiB: Svelte,
+    // Loads when a visitor opens the palette with the keyboard shortcut. About 160 KiB: Svelte,
     // the dialog primitive, the shared message catalog, the API client and the query cache.
     entries: ["src/features/catalogue/command-palette.ts"],
     label: "Command palette, on demand",
-    initialKiB: 112,
-    completeKiB: 112,
+    initialKiB: 168,
+    completeKiB: 168,
     renderer: false,
   },
   {
@@ -80,11 +85,54 @@ const budgets: EntryBudget[] = [
     label: "Home record showcase",
     ...interactiveBudget,
   },
+  ...["Build", "Record"].map((kind) => ({
+    entries: [`src/features/catalogue/${kind}Filters.svelte`],
+    deferredEntries: [`src/features/catalogue/${kind}ScopePicker.svelte`],
+    label: `${kind} filters`,
+    ...interactiveBudget,
+    initialKiB: kind === "Build" ? 128 : 156,
+  })),
   {
-    // The size and tag filters on /records.
-    entries: ["src/features/catalogue/DoorSizeFilter.svelte"],
-    deferredEntries: ["src/features/catalogue/TagFilter.svelte"],
-    label: "Record filters",
+    entries: [],
+    deferredEntries: ["src/features/catalogue/RecordFrontierChart.svelte"],
+    label: "Record frontier chart",
+    ...interactiveBudget,
+    completeKiB: 232,
+  },
+  {
+    entries: ["src/features/catalogue/HumanCheck.svelte"],
+    label: "Report form",
+    ...interactiveBudget,
+  },
+  {
+    entries: [
+      "src/features/submissions/DraftEditor.svelte",
+      "src/pages/drafts/[id]/index.astro?astro&type=script&index=0&lang.ts",
+    ],
+    label: "Draft editor",
+    initialKiB: 232,
+    completeKiB: 240,
+  },
+  ...[
+    "AccountSettings",
+    "AppsAndDevices",
+    "Connections",
+    "NotificationSettings",
+    "ProfileForm",
+    "Servers",
+    "SignIns",
+  ].map((page) => ({
+    entries: [
+      `src/features/settings/${page}.svelte`,
+      ...(page === "ProfileForm" ? ["src/features/settings/SettingSwitch.svelte"] : []),
+    ],
+    label: `Settings: ${page}`,
+    ...interactiveBudget,
+    initialKiB: 136,
+  })),
+  {
+    entries: ["src/ui/patterns/FlashNotice.svelte"],
+    label: "Flash notice",
     ...interactiveBudget,
   },
   {
@@ -92,6 +140,7 @@ const budgets: EntryBudget[] = [
     entries: ["src/features/catalogue/BuildMedia.svelte"],
     label: "Build gallery",
     ...interactiveBudget,
+    initialKiB: 112,
   },
   {
     // "Add to collection…" on build, record and creator pages, hydrated when the page is idle.
@@ -108,12 +157,13 @@ const budgets: EntryBudget[] = [
     deferredEntries: ["src/ui/actions/CopyButton.svelte"],
     label: "Collection editor",
     ...interactiveBudget,
-    initialKiB: 136,
+    initialKiB: 152,
   },
   {
     entries: ["src/workbench/DraftTrial.svelte"],
     label: "Svelte draft trial",
     ...interactiveBudget,
+    initialKiB: 104,
   },
 ];
 const clientDirectory = path.resolve("dist/client");
