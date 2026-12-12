@@ -165,12 +165,12 @@ test("folds the secondary filters away, keeping those in use and remembering the
   });
   await expect(page.getByRole("button", { name: /^Pattern/ })).toBeVisible();
   await expect(creator).toBeHidden();
-  await page.getByText(m.recordsFilterMore("en"), { exact: true }).click();
+  await page.locator("summary", { hasText: m.recordsFilterMore("en") }).click();
   await expect(creator).toBeVisible();
   // The page reads the choice back, so the next listing starts unfolded.
   await page.reload();
   await expect(creator).toBeVisible();
-  await page.getByText(m.recordsFilterFewer("en"), { exact: true }).click();
+  await page.locator("summary", { hasText: m.recordsFilterFewer("en") }).click();
   await expect(creator).toBeHidden();
   await page.goto("/records/java?width_min=3");
   await expect(
