@@ -524,7 +524,7 @@ class MessageRoot[
         component = type(self.component)
         name = f"{component.__module__}.{component.__qualname__}"
         with self.profiler.operation(OperationKind.SEND, name=name, attributes={"message_root_id": self.id}) as profile:
-            async with presenter.rendering(profile):
+            async with presenter.rendering(profile, destination=message_destination):
                 if self.finished:
                     profile.set_result(TraceResult(TraceStatus.ABANDONED, presentation=PresentationStatus.ABANDONED))
                     return deliver.Abandoned()

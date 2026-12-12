@@ -12,7 +12,6 @@ from collections.abc import Awaitable, Callable, Generator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from dataclasses import field as dataclass_field
-from datetime import datetime
 from typing import TYPE_CHECKING, Any, cast, override
 
 import anyio
@@ -31,6 +30,7 @@ from squid_ui.content.text import TextLike, localization_scope
 from squid_ui.errors import LayoutInvariantError, LayoutSearchExhaustedError, UnsolvableLayoutError
 from squid_ui.ext.discord import delivery as deliver
 from squid_ui.ext.discord.access import Allowed, Denied
+from squid_ui.ext.discord.acknowledgement import watch_acknowledgement
 from squid_ui.ext.discord.actions import ActionResponder
 from squid_ui.ext.discord.lifetime import DiscordUIRuntimeMissing
 from squid_ui.ext.discord.messages.candidates import _BusyPaint, _DispatchProfile, _RenewalBinding, _SubmitBinding
@@ -68,7 +68,6 @@ from squid_ui.profiling import (
     TraceResult,
     TraceStatus,
 )
-from squid_ui.runtime.tasks import unwrap_single_error
 
 if TYPE_CHECKING:
     from squid_ui.ext.discord.messages.root import AnyMessageRoot
@@ -236,10 +235,6 @@ class _Dispatch:
         return binding
 
     async def __call__(self) -> None:
-        created = getattr(self.interaction, "created_at", None)
-        age = max(0.0, (discord.utils.utcnow() - created).total_seconds()) if isinstance(created, datetime) else 0.0
-        deadline = anyio.current_time() + self.root.acknowledgement_timeout - age
-        self._queued = anyio.Event()
         attributes: dict[str, AttributeValue] = {
             "kind": self.kind.value,
             "message_root_id": self.root.id,
@@ -258,23 +253,20 @@ class _Dispatch:
                 resumed=self.resumed,
             )
             try:
-                with abandon_superseded_loads(anyio.CancelScope), unwrap_single_error():
-                    async with anyio.create_task_group() as tasks:
+                with abandon_superseded_loads(anyio.CancelScope):
+                    async with watch_acknowledgement(
+                        self.interaction,
+                        timeout=self.root.acknowledgement_timeout,
+                        on_timeout=self.defer_unanswered,
+                        on_return=self.final_defer,
+                    ) as tasks:
                         self.tasks = tasks
-                        if not self.interaction.response.is_done():
-                            if deadline <= anyio.current_time():
-                                await self.defer_unanswered()
-                            else:
-                                tasks.start_soon(self.acknowledge_by_deadline, deadline)
                         if (scope := self.root.config.interaction_scope) is None:
                             await self.route()
                         else:
                             request = await _resolve_request(self.interaction, root=self.root)
                             async with scope(request):
                                 await self.route()
-                        # Error hooks and middleware may return without a reply.
-                        await _acknowledge(self.interaction, profile=self.profile, source="final_defer")
-                        tasks.cancel_scope.cancel()
             except anyio.get_cancelled_exc_class():
                 self.profile.action = ActionStatus.CANCELLED
                 self.profile.finish(DispatchDisposition.CANCELLED)
@@ -365,7 +357,8 @@ class _Dispatch:
         if binding.mode not in {ActionMode.IMMEDIATE, ActionMode.PARALLEL_READ}:
             with self.profile.operation.span("action_lock"):
                 if self.actions.lock.locked():
-                    self._queued.set()
+                    # Join the queue in arrival order while Discord accepts the deferral.
+                    self.tasks.start_soon(self.defer_unanswered, "action_queue")
                 await self.actions.lock.acquire()
             self._locked = True
         try:
@@ -525,12 +518,10 @@ class _Dispatch:
                 )
             )
 
-    async def acknowledge_by_deadline(self, deadline: float) -> None:
-        with anyio.CancelScope(deadline=deadline):
-            await self._queued.wait()
-        await self.defer_unanswered()
+    async def final_defer(self) -> None:
+        await _acknowledge(self.interaction, profile=self.profile, source="final_defer")
 
-    async def defer_unanswered(self) -> None:
+    async def defer_unanswered(self, source: str = "watchdog") -> None:
         # A modal needs the click's initial response, including when its button
         # was grouped into a select menu and access is still being checked.
         publication = self.presenter.publication
@@ -543,7 +534,6 @@ class _Dispatch:
                     key = routed.key
             if key in publication.form_bindings:
                 return
-        source = "action_queue" if self._queued.is_set() else "watchdog"
         if await _acknowledge(self.interaction, profile=self.profile, source=source) and source == "watchdog":
             self.profile.operation.mark_deadline_missed()
 
@@ -781,15 +771,13 @@ class _PressDispatch(_Dispatch):
         profile = self.profile
         acknowledge = False
         failure: Exception | None = None
-        if presenter.lock.locked():
-            await _acknowledge(self.interaction, profile=profile, source="render_queue")
-        async with presenter.rendering(profile.operation):
+        async with presenter.rendering(profile.operation, interaction=self.interaction, dispatch=profile):
             source = presenter.delivery.accept_renewal(self.interaction, binding, self.generation)
             if source is None:
                 acknowledge = True
             else:
                 try:
-                    presented = await presenter.restore(source, profile=profile.operation, dispatch=profile)
+                    presented = await presenter.restore(source, profile=profile.operation)
                 except Exception as error:
                     failure = error
                 else:

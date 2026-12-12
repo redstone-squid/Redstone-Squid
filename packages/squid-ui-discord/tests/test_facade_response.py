@@ -156,11 +156,11 @@ async def test_failed_open_releases_scope_ownership_and_provisional_session(
 
     request = await ui.request(interaction.source)
     if failure == "error":
-        interaction.response.send_message.error = OSError("delivery failed")
+        interaction.edit_original_response.error = OSError("delivery failed")
         with pytest.raises(OSError, match="delivery failed"):
             await request.respond(Opening(), session=session)
     elif failure == "abandon":
-        interaction.response.send_message.error = sd.delivery.DeliveryAbandoned()
+        interaction.edit_original_response.error = sd.delivery.DeliveryAbandoned()
         assert isinstance(await request.respond(Opening(), session=session), sd.Abandoned)
     else:
         with cancellation:

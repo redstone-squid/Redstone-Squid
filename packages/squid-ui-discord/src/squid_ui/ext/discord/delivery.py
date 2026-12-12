@@ -13,13 +13,14 @@ other Discord failures, including permission errors, propagate. A permanent hand
 no interaction-token deadline, but the message or the bot's access can still disappear.
 """
 
-from collections.abc import Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Literal, Protocol, cast, overload
 
 import discord
 from squid_ui.errors import LayoutError
+from squid_ui.ext.discord.acknowledgement import defer_once
 from squid_ui.ext.discord.adapter import DISCORD_PY_27_ADAPTER, require_discord_py_capability
 from squid_ui.ext.discord.capabilities import DiscordAdapterCapability
 from squid_ui.ext.discord.messages.payload import MessageMode, MessagePayload, message_mode
@@ -412,6 +413,17 @@ class MessageDestination(Protocol):
     async def __call__(self, payload: MessagePayload, /) -> DeliveryResult: ...
 
 
+@dataclass(frozen=True, slots=True)
+class _InteractionDestination:
+    """An initial response can acknowledge a slow render before the payload exists."""
+
+    send: MessageDestination
+    defer: Callable[[], Awaitable[None]]
+
+    async def __call__(self, payload: MessagePayload, /) -> DeliveryResult:
+        return await self.send(payload)
+
+
 class Messageable(Protocol):
     """The channel-shaped part of discord.py's messageable protocol."""
 
@@ -552,6 +564,11 @@ def respond_to(
     )
     mentions = no_mentions() if allowed_mentions is None else allowed_mentions
 
+    async def defer() -> None:
+        nonlocal complete_deferred
+        if not complete_deferred and not interaction.response.is_done():
+            complete_deferred = await defer_once(interaction, ephemeral=ephemeral)
+
     async def send(payload: MessagePayload) -> DeliveryResult:
         merged_files = await payload.prepare_files(additional=files)
         mode = payload.mode
@@ -597,7 +614,7 @@ def respond_to(
         handle = _WebhookMessageHandle(interaction, message.id, message, mode=mode)
         return DeliveryResult(message, handle, follow_up=again)
 
-    return send
+    return _InteractionDestination(send, defer)
 
 
 def edit_to(

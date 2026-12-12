@@ -134,6 +134,7 @@ class _Presenter[RenderTargetT: DiscordTarget]:
         self._binding = binding
         self._presentation_values = tuple((var, var.get()) for var in root.config.presentation_variables)
         self.lock = asyncio.Lock()
+        self._before_wait: Callable[[], Awaitable[object]] | None = None
         self.delivery = _MessageDelivery[RenderTargetT](root, self.plan_environment)
         self.publication = self.delivery.publication
         self._document_tree: ComponentTree[RenderTargetT, Any] | None = None
@@ -424,7 +425,7 @@ class _Presenter[RenderTargetT: DiscordTarget]:
         The restore draws the original controls. Both use the confirmed scene because
         the handler may still have a transaction open.
         """
-        async with self.rendering():
+        async with self.rendering(interaction=update.interaction):
             if self.root.finished:
                 return None
             plan = self.publication.repaint_plan()
@@ -453,17 +454,35 @@ class _Presenter[RenderTargetT: DiscordTarget]:
             yield
 
     @asynccontextmanager
-    async def rendering(self, profile: OperationRecorder = NOOP_OPERATION) -> AsyncGenerator[None]:
+    async def rendering(
+        self,
+        profile: OperationRecorder = NOOP_OPERATION,
+        *,
+        interaction: discord.Interaction | None = None,
+        dispatch: _DispatchProfile | None = None,
+        destination: deliver.MessageDestination | None = None,
+    ) -> AsyncGenerator[None]:
         """Hold the render lock for delivery, then wait for service cleanup.
 
         Cleanup can render again, so release the lock before waiting for it.
         """
+        # Only the lock owner may install a callback. Background refreshes must
+        # never consume a concurrent click's initial response.
+        before_wait: Callable[[], Awaitable[object]] | None = None
+        if isinstance(destination, deliver._InteractionDestination):
+            before_wait = destination.defer
+        elif interaction is not None:
+            before_wait = partial(_acknowledge, interaction, profile=dispatch, source="render")
         with profile.span("render_lock"):
+            if self.lock.locked() and before_wait is not None:
+                await before_wait()
             await self.lock.acquire()
         try:
+            self._before_wait = before_wait
             with self.scope():
                 yield
         finally:
+            self._before_wait = None
             self.lock.release()
             if not self.root.finished:
                 await self._wait_services()
@@ -482,7 +501,6 @@ class _Presenter[RenderTargetT: DiscordTarget]:
         disabled: bool = False,
         profile: OperationRecorder = NOOP_OPERATION,
         preflight: bool = False,
-        before_load: Callable[[], Awaitable[object]] | None = None,
         reuse_committed: bool = False,
     ) -> _Candidate[RenderTargetT]:
         """Load the component tree, then plan and draw a candidate.
@@ -496,7 +514,7 @@ class _Presenter[RenderTargetT: DiscordTarget]:
         # Error routing downstream of a mount is isinstance-based, so a lone load failure
         # must escape the preparation task group as itself.
         with unwrap_single_error():
-            render = await runtime.load(reuse_committed=reuse_committed, before_load=before_load, profile=profile)
+            render = await runtime.load(reuse_committed=reuse_committed, before_load=self._before_wait, profile=profile)
         try:
             if preflight and not disabled:
                 with profile.span("preflight"):
@@ -553,15 +571,9 @@ class _Presenter[RenderTargetT: DiscordTarget]:
         *,
         source: int = 0,
         profile: OperationRecorder = NOOP_OPERATION,
-        dispatch: _DispatchProfile | None = None,
     ) -> _Presentation:
         """Replace the renewal screen with the application's latest render through fresh authority."""
-        candidate = await self.stage_loaded(
-            profile=profile,
-            before_load=partial(_acknowledge, dispatch.interaction, profile=dispatch, source="load")
-            if dispatch is not None
-            else None,
-        )
+        candidate = await self.stage_loaded(profile=profile)
         return await self.present_live(candidate, _Update(through, source), profile=profile)
 
     # --- Refreshing --------------------------------------------------------------------
@@ -593,9 +605,7 @@ class _Presenter[RenderTargetT: DiscordTarget]:
     ) -> PresentationStatus:
         acknowledge = False
         presentation = PresentationStatus.NO_CHANGE
-        if self.lock.locked():
-            await _acknowledge(interaction, profile=dispatch, source="render_queue")
-        async with self.rendering(operation):
+        async with self.rendering(operation, interaction=interaction, dispatch=dispatch):
             if self.root.finished:
                 return PresentationStatus.ABANDONED
             if self.publication.status is MessageRootStatus.RENEWAL_ARMED:
@@ -605,11 +615,7 @@ class _Presenter[RenderTargetT: DiscordTarget]:
             elif self.publication.status is MessageRootStatus.ACTIVE:
                 # A component cannot enter the tree without a state write, so a click that
                 # changed nothing never reaches this at all.
-                candidate = await self.stage_loaded(
-                    profile=operation,
-                    preflight=True,
-                    before_load=partial(_acknowledge, interaction, profile=dispatch, source="load"),
-                )
+                candidate = await self.stage_loaded(profile=operation, preflight=True)
                 update = self.delivery.update_from(interaction, resumed=dispatch is not None and dispatch.resumed)
                 presented = await self.present_live(candidate, update, profile=operation)
                 presentation = presented.status

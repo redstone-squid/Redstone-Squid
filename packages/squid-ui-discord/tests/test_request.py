@@ -5,6 +5,7 @@ import io
 from typing import Any, cast, override
 from unittest.mock import Mock
 
+import anyio
 import discord
 import pytest
 
@@ -134,6 +135,41 @@ async def test_deferred_response_preserves_allowed_mentions(ping_owner: bool) ->
     await request.respond("Feedback", audience="public", allowed_mentions=mentions)
 
     assert interaction.edit_original_response.await_args.kwargs["allowed_mentions"] is mentions
+
+
+@pytest.mark.parametrize("public", [False, True])
+async def test_initial_load_completes_the_deferred_response(public: bool) -> None:
+    ui, interaction = installed()
+    request = await ui.request(interaction.source)
+
+    class LoadingPanel(Panel):
+        @override
+        async def on_load(self) -> None:
+            interaction.response.defer.assert_awaited_once_with(ephemeral=not public, thinking=True)
+
+    await request.respond(LoadingPanel(), audience="public" if public else "personal")
+    interaction.edit_original_response.assert_awaited_once()
+    interaction.followup.send.assert_not_awaited()
+    await request.respond("Next")
+    interaction.followup.send.assert_awaited_once()
+
+
+async def test_concurrent_deferrals_share_the_response_slot() -> None:
+    ui, interaction = installed()
+    request = await ui.request(interaction.source)
+    original = interaction.response.defer.callback
+    assert original is not None
+
+    async def delayed(**kwargs: Any) -> None:
+        await anyio.lowlevel.checkpoint()
+        await original(**kwargs)
+
+    interaction.response.defer.callback = delayed
+    async with anyio.create_task_group() as tasks:
+        tasks.start_soon(request.defer, "private")
+        tasks.start_soon(request.defer, "public")
+    interaction.response.defer.assert_awaited_once()
+    assert request.deferred == "private"
 
 
 async def test_defer_fixes_the_audience_of_what_follows() -> None:
@@ -345,7 +381,9 @@ async def test_typed_form_parses_values_before_dispatch(raw: str, valid: bool, m
 
     monkeypatch.setattr(importlib.import_module("squid_ui.ext.discord.request"), "build_form_modal", build)
     await request.form(form, on_submit=submit, on_invalid=invalid)
-    await handlers[0](interaction.source, {"amount": raw})
+    submission = InteractionHarness()
+    await handlers[0](submission.source, {"amount": raw})
+    submission.response.defer.assert_awaited_once()
     if valid:
         assert accepted == [form]
         assert form.amount == 42

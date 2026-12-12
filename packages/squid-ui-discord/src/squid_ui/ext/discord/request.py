@@ -21,6 +21,7 @@ from discord.ext import commands
 from squid_reactivity.transactions import Transaction
 from squid_ui import paragraph
 from squid_ui.content.text import Localization
+from squid_ui.ext.discord.acknowledgement import defer_once, watch_acknowledgement
 from squid_ui.ext.discord.actions import ActionResponder
 from squid_ui.ext.discord.contracts import FacadeContent, Private, RequestSource, Visibility
 from squid_ui.ext.discord.delivery import (
@@ -28,6 +29,7 @@ from squid_ui.ext.discord.delivery import (
     DeliveryResult,
     MessageDestination,
     Replyable,
+    _InteractionDestination,
     handle_for,
     reply_to,
     respond_to,
@@ -271,30 +273,37 @@ class Request(Generic[OwnerT, ClientT]):
         The first delivery after a managed defer completes it; later ones are follow-ups.
         """
         mentions = discord.AllowedMentions.none() if allowed_mentions is None else allowed_mentions
-        if self._responses == 0 and self._deferred is not None:
-            interaction = self.interaction
-            assert interaction is not None  # Only interaction deferral sets this ledger state.
-            inner = respond_to(
-                interaction,
-                ephemeral=isinstance(audience, Private) or audience == "personal",
-                wait=True,
-                files=files,
-                allowed_mentions=mentions,
-                complete_deferred=True,
-            )
-        elif isinstance(audience, Private):
-            inner = self._private_destination(audience, files=files, allowed_mentions=mentions)
-        else:
-            inner = self._ordinary_destination(personal=audience == "personal", files=files, allowed_mentions=mentions)
+
+        async def defer() -> None:
+            if self.interaction is not None and not self.interaction.response.is_done():
+                await self.defer("public" if audience == "public" else "private")
 
         async def deliver(payload: MessagePayload) -> DeliveryResult:
+            # Loading the screen or the route watchdog can defer after destination creation.
+            if self._responses == 0 and self._deferred is not None:
+                interaction = self.interaction
+                assert interaction is not None  # Only interaction deferral sets this ledger state.
+                inner = respond_to(
+                    interaction,
+                    ephemeral=isinstance(audience, Private) or audience == "personal",
+                    wait=True,
+                    files=files,
+                    allowed_mentions=mentions,
+                    complete_deferred=True,
+                )
+            elif isinstance(audience, Private):
+                inner = self._private_destination(audience, files=files, allowed_mentions=mentions)
+            else:
+                inner = self._ordinary_destination(
+                    personal=audience == "personal", files=files, allowed_mentions=mentions
+                )
             result = await inner(payload)
             if self._responses == 0:
                 self._audience = audience
             self._responses += 1
             return result
 
-        return deliver
+        return _InteractionDestination(deliver, defer)
 
     def _ordinary_destination(
         self,
@@ -478,8 +487,8 @@ class Request(Generic[OwnerT, ClientT]):
                 message = "the interaction was already acknowledged outside this request ledger"
                 raise RuntimeError(message)
             return
-        await interaction.response.defer(ephemeral=policy == "private", thinking=True)
-        self._deferred = policy
+        if await defer_once(interaction, ephemeral=policy == "private"):
+            self._deferred = policy
 
     @overload
     async def form[FormT: Form[Any]](
@@ -528,12 +537,13 @@ class Request(Generic[OwnerT, ClientT]):
             spec = form.spec()
 
             async def submit_typed(current: discord.Interaction[discord.Client], values: dict[str, object]) -> None:
-                result = await spec.evaluate(values)
-                if result.errors:
-                    await on_invalid(current, result)
-                else:
-                    # spec's validator binds this instance after every field parses.
-                    await on_submit(current, form)
+                async with watch_acknowledgement(current):
+                    result = await spec.evaluate(values)
+                    if result.errors:
+                        await on_invalid(current, result)
+                    else:
+                        # spec's validator binds this instance after every field parses.
+                        await on_submit(current, form)
 
             modal = build_form_modal(spec, on_submit=submit_typed, localization=self.localization)
         elif isinstance(form, discord.ui.Modal):
@@ -543,8 +553,9 @@ class Request(Generic[OwnerT, ClientT]):
         else:
 
             async def submit(current: discord.Interaction[discord.Client], values: dict[str, object]) -> None:
-                if on_submit is not None:
-                    await on_submit(current, values)
+                async with watch_acknowledgement(current):
+                    if on_submit is not None:
+                        await on_submit(current, values)
 
             modal = build_form_modal(form, on_submit=submit, localization=self.localization)
         await interaction.response.send_modal(modal)
