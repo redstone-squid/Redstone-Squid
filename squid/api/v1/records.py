@@ -11,7 +11,7 @@ from litestar.response import Stream
 from msgspec import Meta
 from pydantic import RootModel, SkipValidation
 
-from squid.api.contract import ANONYMOUS, DEVICE, SERVICE, WEB, WEB_WRITE, contract, transport_only
+from squid.api.contract import ANONYMOUS, DEVICE, SERVICE, WEB, WEB_WRITE, contract, deprecated_route, transport_only
 from squid.api.dependencies import (
     Application,
     CurrentCaller,
@@ -754,6 +754,9 @@ router = Router(
         inspect_record,
         request_backstop,
         recompute_queue,
+        deprecated_route("/{record_id:int}/recompute", recompute_record),
+        deprecated_route("/recomputes", request_backstop),
+        deprecated_route("/recompute-queue", recompute_queue),
         list_drift,
     ],
 )

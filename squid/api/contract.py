@@ -7,6 +7,7 @@ construction checks the declarations before publishing OpenAPI.
 """
 
 from collections.abc import Iterator, Mapping, Sequence
+from copy import copy
 from typing import Any, Final, Literal
 
 from litestar import Litestar
@@ -65,6 +66,20 @@ def internal(rationale: str) -> dict[str, Any]:
 def compatibility_alias(canonical_operation_id: str) -> dict[str, Any]:
     """Declare a route kept only for backward compatibility with another operation."""
     return {"classification": "compatibility-alias", "canonical_operation_id": canonical_operation_id}
+
+
+def deprecated_route(path: str, canonical: HTTPRouteHandler) -> HTTPRouteHandler:
+    """Expose the same handler and request policies at a deprecated path."""
+    operation_id = canonical.operation_id
+    if not isinstance(operation_id, str):
+        msg = "A compatibility alias needs a canonical operation ID."
+        raise TypeError(msg)
+    alias = copy(canonical)
+    alias.paths = {path}
+    alias.name = alias.operation_id = f"{operation_id}_compatibility"
+    alias.deprecated = True
+    alias.opt = {**canonical.opt, "x-squid-cli": compatibility_alias(operation_id)}
+    return alias
 
 
 def contract(
