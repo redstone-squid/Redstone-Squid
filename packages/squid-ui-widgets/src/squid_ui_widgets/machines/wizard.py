@@ -8,7 +8,7 @@ from typing import Any
 from squid_ui.authoring.semantic import Action, ControlOverflow, DocumentLike, LayoutNode, Link, RoutedAction, Tone
 from squid_ui.content.text import Text, TextLike
 from squid_ui.factories import actions as build_actions
-from squid_ui.factories import field, fields, heading, note, progress, stack
+from squid_ui.factories import field, fields, heading, note, stack
 from squid_ui.interactions.forms import Form, FormField, FormLike, FormSpec
 from squid_ui.target_types import RenderTarget
 from squid_ui_widgets._content import ContentLike, answer_text, normalize_content, require_key
@@ -101,9 +101,8 @@ class Wizard[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
     accounts. Hidden answers remain available if the reader switches back; ``live_answers``
     and the finish callback expose only the current branch.
 
-    ``review=True`` adds a final overview with controls to revisit answers. An iterable of
-    steps must be reusable across renders. Submissions must already be parsed and validated
-    by the form pipeline.
+    ``review=True`` adds a final overview with controls to revisit answers. A fixed sequence
+    is captured once. Submissions must already be parsed and validated by the form pipeline.
 
     ``actions`` adds the hosting screen's own controls, such as Undo or Cancel, after the
     wizard's Back, Next, and Finish, so the screen keeps a single row of controls at the end.
@@ -122,14 +121,11 @@ class Wizard[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
         self.key = require_key(key, name="Wizard.key")
         self.actions = actions
         self.title = title
-        self.steps = steps
+        self.steps = steps if callable(steps) else tuple(steps)
         self.review: WizardReview[RenderTargetT, ContextT] | None = (
             WizardReview() if review is True else (review or None)
         )
         initial_steps = self._steps(())
-        if not initial_steps:
-            message = "Wizard needs at least one initial step"
-            raise ValueError(message)
         self._initial_state = WizardState(initial_steps[0].key)
 
     @property
@@ -238,15 +234,16 @@ class Wizard[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
         recomputed = self._steps(answers)
         if returns_to_review:
             return WizardState(REVIEW_STEP, answers, reviewing=True)
-        recomputed_index = next(
-            (position for position, step in enumerate(recomputed) if step.key == step_key),
-            min(submitted_index, len(recomputed) - 1),
+        # A step can disappear once answered. Its replacement still needs a turn.
+        next_index = next(
+            (position + 1 for position, step in enumerate(recomputed) if step.key == step_key),
+            submitted_index,
         )
-        if recomputed_index >= len(recomputed) - 1:
+        if next_index >= len(recomputed):
             if self.review is not None:
                 return WizardState(REVIEW_STEP, answers, reviewing=True)
-            return WizardState(recomputed[recomputed_index].key, answers, complete=True)
-        return WizardState(recomputed[recomputed_index + 1].key, answers)
+            return WizardState(recomputed[-1].key, answers, complete=True)
+        return WizardState(recomputed[next_index].key, answers)
 
     def _prefilled(self, step: WizardStep[RenderTargetT, ContextT], state: WizardState) -> FormSpec[Any]:
         """Apply a retained answer to one form step."""
@@ -381,17 +378,12 @@ class Wizard[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
 
         return stack(
             heading(self.title),
-            progress(index + 1, maximum=len(live), label=controls.chrome.step_progress(index + 1, len(live))),
+            note(controls.chrome.step_progress(index + 1, len(live))) if len(live) > 1 else None,
             heading(current.label, level=3),
             *controls.content(current.content),
             build_actions(
-                controls.action(
-                    controls.chrome.back,
-                    "back",
-                    key=f"{self.key}.back",
-                    available=index > 0 or editing,
-                ),
                 primary,
+                controls.action(controls.chrome.back, "back", key=f"{self.key}.back") if index > 0 or editing else None,
                 *self._host_actions(),
                 key=f"{self.key}.chrome",
                 overflow=ControlOverflow.WRAP,

@@ -483,16 +483,15 @@ class PollScreen(sd.Screen[str]):
         return (self.driver,)
 
     def _wizard_actions(self) -> tuple[sl.semantic.Action[sd.Request], ...]:
-        return (
-            *history_actions(self.history),
-            sl.action(
-                tr(t"poll-choice-rows-edit = Edit choice rows"),
-                self._edit_options,
-                key="option-rows",
-                available=any(answer.step == "content" for answer in self.driver.machine_state.answers),
-            ),
-            sl.action(tr(t"bot-voting-poll-wizard-cancel = Cancel"), self._cancel, key="cancel", tone=sl.Tone.DANGER),
+        actions = list(history_actions(self.history))
+        if any(answer.step == "content" for answer in self.driver.machine_state.answers):
+            actions.append(
+                sl.action(tr(t"poll-choice-rows-edit = Edit choice rows"), self._edit_options, key="option-rows")
+            )
+        actions.append(
+            sl.action(tr(t"bot-voting-poll-wizard-cancel = Cancel"), self._cancel, key="cancel", tone=sl.Tone.DANGER)
         )
+        return tuple(actions)
 
     async def _edit_options(self, _event: sd.PressEvent) -> None:
         content = next(answer for answer in self.driver.machine_state.answers if answer.step == "content")
