@@ -11,6 +11,7 @@ import simcord
 
 from squid.core.accounts.domain import PrivacyNoticeReceipt
 from squid.core.builds.application import BuildService
+from squid.core.pagination import FIRST_PAGE, Page, PageSelector
 from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_EDIT, BUILD_SUBMISSION_RECALC
 from squid.core.search.domain import SearchScope
 from squid.core.submissions.application.inference_runs import SubmissionInferenceRuns
@@ -30,8 +31,10 @@ class EmptyInference(SubmissionInferenceRuns):
         pass
 
     @override
-    async def list_active(self, *, inbox: bool = False) -> tuple[UUID, ...]:
-        return ()
+    async def list_active(
+        self, *, inbox: bool = False, selector: PageSelector = FIRST_PAGE, page_size: int = 10
+    ) -> Page[UUID]:
+        return Page((), 0, None, None)
 
 
 @asynccontextmanager

@@ -1,7 +1,7 @@
 """Inference replay preserves identity and rejects stale or conflicting invocations."""
 
 from functools import partial
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from sqlalchemy import text
@@ -12,6 +12,7 @@ from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.builds.application.inference import InferredSpec
 from squid.core.builds.domain import BuildCategory, BuildSpec, DoorSpec
 from squid.core.errors import AuthorizationError, ConflictError, JSONValue
+from squid.core.pagination import FIRST_PAGE, Page, PageSelector
 from tests.support.database import TEST_WORKER
 from tests.support.expansion import expansion_document
 from tests.support.submission_targets import seed_account_and_version
@@ -167,20 +168,45 @@ async def test_uncategorized_candidates_wait_for_staff_review(
             commit=True,
         )
 
-    assert await transact(repository, lambda uow: uow.inference_runs.list_awaiting_review()) == (uncategorized,)
+    async def page(account: int | None, selector: PageSelector = FIRST_PAGE, *, page_size: int = 1) -> Page[UUID]:
+        return await transact(
+            repository,
+            lambda uow: uow.inference_runs.list_active(owner=account, selector=selector, page_size=page_size),
+        )
+
+    assert (await page(None)).items == (uncategorized,)
     retained = await transact(repository, lambda uow: uow.inference_runs.get(uncategorized))
     assert retained is not None
     assert retained.awaiting_review
-    assert set(await transact(repository, lambda uow: uow.inference_runs.list_active(owner))) == {
-        uncategorized,
-        categorized,
-    }
+    first = await page(owner)
+    assert first.items == (uncategorized,)
+    assert first.total == 2
+    assert first.next is not None
+    second = await page(owner, first.next.selector())
+    assert second.items == (categorized,)
+    assert second.next is None
+    assert second.prev is not None
+    assert (await page(owner, second.prev.selector())).items == first.items
+
+    more = [uuid4() for _ in range(10)]
+    for run in more:
+        await transact(
+            repository,
+            lambda uow, run=run: uow.inference_runs.begin(run, owner, {"purpose": "submission"}, capacity=1000),
+            commit=True,
+        )
+    first_ten = await page(owner, page_size=10)
+    assert first_ten.next is not None
+    rest = await page(owner, first_ten.next.selector(), page_size=10)
+    assert len(first_ten.items) == 10
+    assert len(rest.items) == 2
+    assert set(first_ten.items + rest.items) == {uncategorized, categorized, *more}
 
     later = Instant.now().add(days=7, days_assumed_24h_ok=True)
     await transact(
         repository, lambda uow: uow.inference_runs.finish_review(uncategorized, expires_at=later), commit=True
     )
-    assert await transact(repository, lambda uow: uow.inference_runs.list_awaiting_review()) == ()
+    assert (await page(None)).items == ()
     reviewed = await transact(repository, lambda uow: uow.inference_runs.get(uncategorized))
     assert reviewed is not None
     assert not reviewed.awaiting_review

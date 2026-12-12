@@ -23,7 +23,7 @@ _ID = "keyset_id"
 
 @dataclass(frozen=True, slots=True)
 class KeysetOrder:
-    """A named total display order: `key`, then `id` in the same direction, with unknown keys last.
+    """A named total display order: `key`, then `id` in the same direction, with unknown keys last by default.
 
     Pass the ID column itself as `key` to order by ID alone. `name` ties cursors to this order,
     so a cursor from another sort is rejected instead of seeking somewhere arbitrary.
@@ -33,6 +33,7 @@ class KeysetOrder:
     key: SQLColumnExpression[Any]
     id: SQLColumnExpression[Any]
     descending: bool
+    nulls_first: bool = False
 
     async def page(
         self,
@@ -105,8 +106,8 @@ class KeysetOrder:
         if self.key is self.id:
             return statement.order_by(identifier)
         key = self.key.desc() if descending else self.key.asc()
-        # Reading backward reverses the display order, which also moves unknown keys first.
-        return statement.order_by(key.nulls_first() if backward else key.nulls_last(), identifier)
+        # Reading backward reverses both the display order and the placement of unknown keys.
+        return statement.order_by(key.nulls_first() if backward != self.nulls_first else key.nulls_last(), identifier)
 
     def _beyond(self, anchor_key: object, cursor: PageCursor) -> ColumnElement[bool]:
         """Select rows after the cursor in display order, or before it when reading backward."""
@@ -117,12 +118,13 @@ class KeysetOrder:
 
         if self.key is self.id:
             return further(self.id, cursor.id)
+        unknowns_before_known = self.nulls_first != backward
         same_key_further_id = and_(self.key == anchor_key, further(self.id, cursor.id))
         if anchor_key is None:
             within_unknown = and_(self.key.is_(None), further(self.id, cursor.id))
-            return or_(self.key.is_not(None), within_unknown) if backward else within_unknown
+            return or_(self.key.is_not(None), within_unknown) if unknowns_before_known else within_unknown
         known_further = or_(further(self.key, anchor_key), same_key_further_id)
-        return known_further if backward else or_(known_further, self.key.is_(None))
+        return known_further if unknowns_before_known else or_(known_further, self.key.is_(None))
 
 
 def _fits(column: SQLColumnExpression[Any], value: object) -> bool:

@@ -12,7 +12,9 @@ from whenever import Instant
 from squid.core.builds.application.inference import InferredSpec
 from squid.core.builds.models import Build
 from squid.core.errors import AuthorizationError, ConflictError, JSONValue
+from squid.core.pagination import Page, PageSelector
 from squid.core.persistence.advisory_locks import AdvisoryLockNamespace, lock_key
+from squid.core.persistence.paging import KeysetOrder
 from squid.core.submissions.application.inference_runs import (
     RUN_RETENTION_DAYS,
     InferenceCandidate,
@@ -192,21 +194,18 @@ class PostgresInferenceRunRepository(InferenceRunRepository):
         return InferenceStatus(bundle.channel_id, bundle.server_id, bundle.primary[0].message_id, row.state, states)
 
     @override
-    async def list_active(self, owner: int) -> tuple[UUID, ...]:
+    async def list_active(self, *, owner: int | None, selector: PageSelector, page_size: int) -> Page[UUID]:
         session = self._active_session()
-        query = select(SubmissionInferenceRun.id).where(
-            SubmissionInferenceRun.unexpired(func.now()),
-            SubmissionInferenceRun.inputs["purpose"].astext == "submission",
-            SubmissionInferenceRun.owner_account_id == owner,
-        )
-        order = SubmissionInferenceRun.expires_at.desc().nulls_first()
-        return tuple(await session.scalars(query.order_by(order).limit(10)))
-
-    @override
-    async def list_awaiting_review(self) -> tuple[UUID, ...]:
-        session = self._active_session()
-        query = select(SubmissionInferenceRun.id).where(SubmissionInferenceRun.expires_at.is_(None))
-        return tuple(await session.scalars(query.order_by(SubmissionInferenceRun.id)))
+        run = SubmissionInferenceRun
+        query = select(run.id).where(run.inputs["purpose"].astext == "submission")
+        if owner is None:
+            query = query.where(run.expires_at.is_(None))
+            order = KeysetOrder("inference_review", run.id, run.id, descending=False)
+        else:
+            query = query.where(run.owner_account_id == owner, run.unexpired(func.now()))
+            order = KeysetOrder("inference_active", run.expires_at, run.id, descending=True, nulls_first=True)
+        total = await session.scalar(select(func.count()).select_from(query.subquery()))
+        return await order.page(session, query, selector, page_size=page_size, total=total or 0)
 
     @override
     async def finish_review(self, run_id: UUID, *, expires_at: Instant) -> None:

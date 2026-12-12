@@ -19,6 +19,7 @@ from squid.core.builds.application.inference import (
 from squid.core.builds.domain import BuildSpec
 from squid.core.errors import AccountRequiredError, AuthorizationError, ConflictError, JSONValue, NotFoundError
 from squid.core.messages.domain import MessageSnapshot
+from squid.core.pagination import FIRST_PAGE, Page, PageSelector
 from squid.core.permissions.application import PermissionService
 from squid.core.permissions.application.ports import PermissionUnitOfWork
 from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_EDIT, BUILD_SUBMISSION_RECALC
@@ -85,8 +86,10 @@ class InferenceRunRepository(Protocol):
         self, run_id: UUID
     ) -> tuple[int, dict[str, JSONValue], bool, tuple[InferenceCandidate, ...]] | None: ...
     async def public_status(self, run_id: UUID) -> InferenceStatus | None: ...
-    async def list_active(self, owner: int) -> tuple[UUID, ...]: ...
-    async def list_awaiting_review(self) -> tuple[UUID, ...]: ...
+    async def list_active(self, *, owner: int | None, selector: PageSelector, page_size: int) -> Page[UUID]:
+        """Page the owner's retained runs, or the staff review inbox when owner is None."""
+        ...
+
     async def finish_review(self, run_id: UUID, *, expires_at: Instant) -> None: ...
     async def expired(self) -> tuple[tuple[UUID, int], ...]: ...
     async def delete_expired(self, run_id: UUID) -> None: ...
@@ -258,16 +261,19 @@ class SubmissionInferenceRuns:
             raise AuthorizationError(message)
         await self._permissions.require(actor, BUILD_SUBMISSION_EDIT, uow=uow)
 
-    async def list_active(self, *, inbox: bool = False) -> tuple[UUID, ...]:
-        """List the actor's ten newest retained runs, or every run awaiting staff review after a staff check."""
+    async def list_active(
+        self, *, inbox: bool = False, selector: PageSelector = FIRST_PAGE, page_size: int = 10
+    ) -> Page[UUID]:
+        """Page retained submissions, with unresolved runs first, or the staff correction inbox."""
         actor = self._actor
         async with self._uow_factory() as uow:
             if actor.linked_account_id is None:
                 raise AccountRequiredError
             if inbox:
                 await self._require_staff(uow, actor)
-                return await uow.inference_runs.list_awaiting_review()
-            return await uow.inference_runs.list_active(actor.linked_account_id)
+            return await uow.inference_runs.list_active(
+                owner=None if inbox else actor.linked_account_id, selector=selector, page_size=page_size
+            )
 
     async def public_status(self, run_id: UUID) -> InferenceStatus | None:
         """Read minimal status for the source-channel reconciler without exposing inferred facts."""
