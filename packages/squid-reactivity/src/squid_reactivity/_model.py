@@ -34,7 +34,6 @@ class Reactive(ReactiveStateOwner):
 
     _reactive_subscribers: SubscriberRegistry
 
-    _state_names: ClassVar[frozenset[str]] = frozenset()
     _state_descriptors: ClassVar[dict[str, _State[Any]]] = {}
     _field_order: ClassVar[dict[str, int]] = {}
     _opaque_state: ClassVar[tuple[tuple[str, _State[Any]], ...]] = ()
@@ -53,7 +52,6 @@ class Reactive(ReactiveStateOwner):
     def __init_subclass__(cls, **kwargs: Any) -> None:
         super().__init_subclass__(**kwargs)
         declared = dict(_descriptors(cls, _State))
-        cls._state_names = frozenset(declared)
         cls._state_descriptors = declared
         cls._field_order = {name: index for index, name in enumerate(declared)}
         cls._opaque_state = tuple((name, descriptor) for name, descriptor in declared.items() if descriptor.opaque)
@@ -65,7 +63,7 @@ class Reactive(ReactiveStateOwner):
         if (
             _active() is not None
             and name not in type(self)._reactive_internal_attributes
-            and name not in type(self)._state_names
+            and name not in type(self)._state_descriptors
         ):
             report_undeclared_write(self, name)
         object.__setattr__(self, name, value)
@@ -360,11 +358,9 @@ def declared_cells(owner: ReactiveStateOwner) -> Dependencies:
     before the loader has run. The first load records the actual dependencies.
     """
     presumed = Dependencies()
-    for klass in type(owner).__mro__:
-        for descriptor in vars(klass).values():
-            if isinstance(descriptor, _State):
-                cell = descriptor.cell(owner)
-                presumed.record(cell, cell.validated_version())
+    for descriptor in _state_fields(owner).values():
+        cell = descriptor.cell(owner)
+        presumed.record(cell, cell.validated_version())
     return presumed
 
 
@@ -376,6 +372,8 @@ def export_state(owner: ReactiveStateOwner) -> dict[str, Any]:
     """
     exported: dict[str, Any] = {}
     for name, descriptor in _state_fields(owner).items():
+        if not descriptor.persist:
+            continue
         if descriptor.has_initial or descriptor.is_set(owner):
             exported[name] = getattr(owner, name)
         else:
@@ -387,7 +385,7 @@ def export_state(owner: ReactiveStateOwner) -> dict[str, Any]:
 def restore_state(owner: ReactiveStateOwner, values: Mapping[str, Any]) -> None:
     """Restore declared persistent state, rejecting stale or misspelled field names."""
     fields = _state_fields(owner)
-    unknown = set(values) - set(fields)
+    unknown = {name for name in values if name not in fields or not fields[name].persist}
     if unknown:
         message = f"snapshot has unknown state fields: {', '.join(sorted(unknown))}"
         raise ValueError(message)
@@ -431,7 +429,9 @@ def _descriptors[DescriptorT](cls: type, kind: type[DescriptorT]) -> Iterator[tu
 
 
 def _state_fields(owner: ReactiveStateOwner) -> dict[str, _State[Any]]:
-    return {name: descriptor for name, descriptor in _descriptors(type(owner), _State) if descriptor.persist}
+    if isinstance(owner, Reactive):
+        return type(owner)._state_descriptors
+    return dict(_descriptors(type(owner), _State))
 
 
 def _frozen(value: Any) -> Any:

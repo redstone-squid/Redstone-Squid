@@ -8,7 +8,7 @@ from dataclasses import dataclass
 
 from squid_reactivity._access import ReactiveStateOwner
 from squid_reactivity._derived import _Computed
-from squid_reactivity._model import _descriptors, _State
+from squid_reactivity._model import _descriptors, _state_fields
 from squid_reactivity._trace import Computation, Invalidation, ListenerDecision, Trace, trace
 
 __all__ = [
@@ -51,7 +51,7 @@ class ComputedReport:
 def inspect_cells(owner: ReactiveStateOwner) -> dict[str, CellReport]:
     """Report every declared state field on `owner`, by public name."""
     reports: dict[str, CellReport] = {}
-    for name, descriptor in _descriptors(type(owner), _State):
+    for name, descriptor in _state_fields(owner).items():
         cell = descriptor.cell(owner)
         reports[name] = CellReport(id(cell), cell.validated_version(), descriptor.is_set(owner), descriptor.opaque)
     return reports
