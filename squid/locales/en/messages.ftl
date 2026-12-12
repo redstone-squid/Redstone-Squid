@@ -896,7 +896,7 @@ artifacts-artifactstore-requires-object = S3ArtifactStore requires an S3 object-
 # squid/core/auth/application/services.py:68
 auth-key-pepper-required = API key pepper must not be empty.
 
-# squid/bot/accounts/claims.py:238
+# squid/bot/accounts/claims.py:252
 bot-claims-view-value =
     { "*" }*{ $heading }**
     { $detail }
@@ -913,64 +913,64 @@ bot-consent-value =
     { "*" }*{ $username }**
     `{ $uuid }`
 
-# squid/bot/notifications_view.py:425
+# squid/bot/notifications_view.py:427
 bot-notifications-view-base-title = Record criterion
 
-# squid/bot/notifications_view.py:416
+# squid/bot/notifications_view.py:418
 bot-notifications-view-build-kind = Build kind
 
-# squid/bot/notifications_view.py:49
+# squid/bot/notifications_view.py:51
 bot-notifications-view-creator = Creator
 
-# squid/bot/notifications_view.py:157
+# squid/bot/notifications_view.py:159
 bot-notifications-view-discord-dms = Discord DMs
 
-# squid/bot/notifications_view.py:393
+# squid/bot/notifications_view.py:395
 bot-notifications-view-exact-tag-value = Exact tag value
 
-# squid/bot/notifications_view.py:235
+# squid/bot/notifications_view.py:237
 bot-notifications-view-follow-creator = Follow creator
 
-# squid/bot/notifications_view.py:245, squid/bot/notifications_view.py:412
+# squid/bot/notifications_view.py:247, squid/bot/notifications_view.py:414
 bot-notifications-view-follow-matching-records = Follow matching records
 
-# squid/bot/notifications_view.py:240
+# squid/bot/notifications_view.py:242
 bot-notifications-view-follow-record = Follow record
 
-# squid/bot/notifications_view.py:75
+# squid/bot/notifications_view.py:77
 bot-notifications-view-following = Following
 
-# squid/bot/notifications_view.py:322
+# squid/bot/notifications_view.py:324
 bot-notifications-view-following-that-creator = Following that creator.
 
-# squid/bot/notifications_view.py:338
+# squid/bot/notifications_view.py:340
 bot-notifications-view-following-that-record = Following that record.
 
-# squid/bot/notifications_view.py:512
+# squid/bot/notifications_view.py:545
 bot-notifications-view-mark-selected-read = Mark selected read
 
-# squid/bot/notifications_view.py:518
+# squid/bot/notifications_view.py:551
 bot-notifications-view-mark-selected-unread = Mark selected unread
 
-# squid/bot/notifications_view.py:499
+# squid/bot/notifications_view.py:531
 bot-notifications-view-read = Read
 
-# squid/bot/notifications_view.py:51
+# squid/bot/notifications_view.py:53
 bot-notifications-view-record = Record
 
-# squid/bot/notifications_view.py:53
+# squid/bot/notifications_view.py:55
 bot-notifications-view-record-filter = Record filter
 
-# squid/bot/notifications_view.py:252
+# squid/bot/notifications_view.py:254
 bot-notifications-view-unfollow-selected = Unfollow selected
 
-# squid/bot/notifications_view.py:497
+# squid/bot/notifications_view.py:529
 bot-notifications-view-unread = Unread
 
-# squid/bot/notifications_view.py:434
+# squid/bot/notifications_view.py:436
 bot-notifications-view-version-scope = Version scope
 
-# squid/bot/notifications_view.py:150
+# squid/bot/notifications_view.py:152
 bot-notifications-view-web-inbox = Web inbox
 
 # squid/bot/accounts/profile_render.py:111
@@ -1214,16 +1214,16 @@ bot-starboard-screen-starboards = Starboards
 # squid/bot/starboard/screen.py:425
 bot-starboard-screen-up = Up
 
-# squid/bot/catalogue/browse.py:310, squid/bot/catalogue/browse.py:353
+# squid/bot/catalogue/browse.py:336, squid/bot/catalogue/browse.py:379
 bot-submission-build-browse-approve = Approve
 
-# squid/bot/catalogue/browse.py:487
+# squid/bot/catalogue/browse.py:512
 bot-submission-build-browse-build-catalogue = Build catalogue
 
-# squid/bot/catalogue/browse.py:1223
+# squid/bot/catalogue/browse.py:1212
 bot-submission-build-browse-build-id = Build ID
 
-# squid/bot/catalogue/browse.py:361
+# squid/bot/catalogue/browse.py:387
 bot-submission-build-browse-cancel = Cancel
 
 # squid/bot/catalogue/schematics/tools.py:356
@@ -1238,22 +1238,22 @@ bot-submission-build-browse-download-result = Download result
 # squid/bot/catalogue/schematics/tools.py:96
 bot-submission-build-browse-download-schematic = Download
 
-# squid/bot/catalogue/browse.py:888
+# squid/bot/catalogue/browse.py:287
 bot-submission-build-browse-edit = Edit
 
-# squid/bot/catalogue/browse.py:256
+# squid/bot/catalogue/browse.py:255
 bot-submission-build-browse-loading-build = Loading build.
 
-# squid/bot/catalogue/browse.py:1221
+# squid/bot/catalogue/browse.py:1210
 bot-submission-build-browse-open-build = Open build
 
-# squid/bot/catalogue/browse.py:706
+# squid/bot/catalogue/browse.py:731
 bot-submission-build-browse-open-by-id = Open by ID
 
 # squid/bot/catalogue/schematics/tools.py:368
 bot-submission-build-browse-output-format = Output format
 
-# squid/bot/catalogue/browse.py:319, squid/bot/catalogue/browse.py:355
+# squid/bot/catalogue/browse.py:345, squid/bot/catalogue/browse.py:381
 bot-submission-build-browse-reject = Reject
 
 # squid/bot/catalogue/schematics/tools.py:124
@@ -1268,10 +1268,10 @@ bot-submission-records-build-kind = Build kind
 # squid/bot/catalogue/records.py:207
 bot-submission-records-evidence-gaps = Missing evidence
 
-# squid/bot/catalogue/records.py:447
+# squid/bot/catalogue/records.py:448
 bot-submission-records-lookup-record-category = Lookup record category
 
-# squid/bot/catalogue/records.py:271, squid/bot/catalogue/records.py:478
+# squid/bot/catalogue/records.py:271, squid/bot/catalogue/records.py:479
 bot-submission-records-rebuild-records = Rebuild all records
 
 # squid/bot/catalogue/records.py:132
@@ -1398,28 +1398,28 @@ bot-submission-submit-the-whole-build-e-g-x-x = Build dimensions as width x heig
 # squid/bot/submission/ui/opening.py:98
 bot-submission-ui-opening-cannot-edit-this-build = Cannot edit this build
 
-# squid/bot/submission/ui/build_edit.py:429
+# squid/bot/submission/ui/build_edit.py:438
 bot-submission-ui-views-apply-changes = Apply changes
 
-# squid/bot/submission/ui/build_edit.py:434
+# squid/bot/submission/ui/build_edit.py:444
 bot-submission-ui-views-back = Back
 
-# squid/bot/submission/ui/build_edit.py:460
+# squid/bot/submission/ui/build_edit.py:470
 bot-submission-ui-views-cancel = Cancel
 
-# squid/bot/submission/ui/build_edit.py:349
+# squid/bot/submission/ui/build_edit.py:351
 bot-submission-ui-views-edit-build = Edit build
 
-# squid/bot/submission/ui/build_edit.py:316
+# squid/bot/submission/ui/build_edit.py:315
 bot-submission-ui-views-loading-build = Loading build.
 
-# squid/bot/submission/ui/build_edit.py:520, squid/bot/submission/ui/recalculation.py:62
+# squid/bot/submission/ui/build_edit.py:340
 bot-submission-ui-views-no-changes-to-review-yet = No changes to review yet.
 
-# squid/bot/submission/ui/build_edit.py:458
+# squid/bot/submission/ui/build_edit.py:468
 bot-submission-ui-views-reload-latest = Reload latest
 
-# squid/bot/submission/ui/build_edit.py:440
+# squid/bot/submission/ui/build_edit.py:450
 bot-submission-ui-views-review-changes = Review changes
 
 # squid/bot/tags_view.py:279
@@ -1569,7 +1569,7 @@ bot-ui-and-more = …and { $count } more.
 # squid/bot/chrome.py:253
 bot-ui-apply = Apply
 
-# squid/bot/chrome.py:245
+# squid/bot/chrome.py:245, squid/bot/help_cog.py:199
 bot-ui-back = Back
 
 # squid/bot/chrome.py:252
@@ -1689,13 +1689,13 @@ bot-version-tracking-add-version = Add version
 # squid/bot/version_tracking_cog.py:92
 bot-version-tracking-added = Added { $version }.
 
-# squid/bot/catalogue/records.py:454, squid/bot/version_tracking_cog.py:158
+# squid/bot/catalogue/records.py:455, squid/bot/version_tracking_cog.py:171
 bot-version-tracking-bedrock = Bedrock
 
-# squid/bot/catalogue/records.py:450, squid/bot/tags_view.py:478, squid/bot/tags_view.py:503, squid/bot/version_tracking_cog.py:154, squid/bot/version_tracking_cog.py:52
+# squid/bot/catalogue/records.py:451, squid/bot/tags_view.py:478, squid/bot/tags_view.py:503, squid/bot/version_tracking_cog.py:167, squid/bot/version_tracking_cog.py:65
 bot-version-tracking-edition = Edition
 
-# squid/bot/catalogue/records.py:453, squid/bot/version_tracking_cog.py:157
+# squid/bot/catalogue/records.py:454, squid/bot/version_tracking_cog.py:170
 bot-version-tracking-java = Java
 
 # squid/bot/version_tracking_cog.py:62
@@ -1827,13 +1827,13 @@ bot-voting-vote-deletion-vote-opened = Deletion vote opened.
 # squid/bot/voting/cog.py:174
 bot-voting-vote-you-may-no-longer-publish-a-poll = You may no longer publish a poll to every server.
 
-# squid/bot/catalogue/browse.py:1188
+# squid/bot/catalogue/browse.py:1177
 browse-query-all-builds = All builds
 
-# squid/bot/catalogue/browse.py:1188
+# squid/bot/catalogue/browse.py:1177
 browse-query-all-records = All records
 
-# squid/bot/catalogue/browse.py:766
+# squid/bot/catalogue/browse.py:791
 browse-query-summary = { $query } · { $sort }
 
 # squid/bot/submission/attachments.py:63
@@ -1842,28 +1842,28 @@ build-attachment-type-rejected = `{ $filename }` is not a file type this command
 # squid/bot/submission/attachments.py:69
 build-attachment-types-help = Attach an image, a video, or a Minecraft schematic file.
 
-# squid/bot/catalogue/browse.py:683
+# squid/bot/catalogue/browse.py:708
 build-browse-all-builds = Builds
 
-# squid/bot/catalogue/browse.py:292
+# squid/bot/catalogue/browse.py:318
 build-browse-iterate = Submit an iteration
 
-# squid/bot/catalogue/browse.py:699
+# squid/bot/catalogue/browse.py:724
 build-browse-record-tools = Record tools
 
-# squid/bot/catalogue/browse.py:691
+# squid/bot/catalogue/browse.py:716
 build-browse-records = Records
 
-# squid/bot/catalogue/browse.py:284
+# squid/bot/catalogue/browse.py:310
 build-browse-view-web = View build on web
 
-# squid/bot/catalogue/browse.py:713
+# squid/bot/catalogue/browse.py:738
 build-browse-web = Browse on web
 
-# squid/bot/catalogue/browse.py:770
+# squid/bot/catalogue/browse.py:795
 build-browser-close-search = Done
 
-# squid/bot/catalogue/browse.py:772
+# squid/bot/catalogue/browse.py:797
 build-browser-edit-search = Edit search
 
 # squid/bot/submission/ui/category_change.py:96
@@ -1935,13 +1935,13 @@ build-compatibility-report-saved = Compatibility report saved.
 # squid/bot/catalogue/build_feedback.py:258, squid/bot/submission/cog.py:430
 build-compatibility-works = Works
 
-# squid/bot/catalogue/browse.py:1139
+# squid/bot/catalogue/browse.py:1128
 build-creators-heading = Creators of { $title }
 
-# squid/bot/catalogue/browse.py:1156
+# squid/bot/catalogue/browse.py:1145
 build-credit-open-page = Open creator page
 
-# squid/bot/catalogue/browse.py:1158
+# squid/bot/catalogue/browse.py:1147
 build-credit-search-name = Builds credited to this name
 
 # squid/bot/submission/ui/saved_drafts.py:83
@@ -1986,7 +1986,7 @@ build-duration-seconds = { NUMBER($seconds, maximumFractionDigits: 2) } s
 # squid/bot/submission/ui/compatibility.py:68
 build-edit-add-range = Add release or range
 
-# squid/bot/submission/ui/build_edit.py:356
+# squid/bot/submission/ui/build_edit.py:358
 build-edit-comment = Public edit comment (optional)
 
 # squid/bot/submission/ui/compatibility.py:59
@@ -2076,7 +2076,7 @@ build-edit-form-world-downloads = World download links
 # squid/bot/submission/ui/build_edit.py:183
 build-edit-history-fields = Edit build fields
 
-# squid/bot/submission/ui/build_edit.py:550
+# squid/bot/submission/ui/build_edit.py:549
 build-edit-history-save = Save build changes
 
 # squid/bot/submission/ui/compatibility.py:169
@@ -2088,7 +2088,7 @@ build-edit-include-exclude = Include or exclude
 # squid/bot/submission/ui/compatibility.py:160
 build-edit-last-release = Ending release (for a closed range)
 
-# squid/bot/submission/ui/build_edit.py:494
+# squid/bot/submission/ui/build_edit.py:504
 build-edit-pattern-edition = This pattern does not apply to the selected Minecraft edition.
 
 # squid/bot/submission/ui/compatibility.py:151
@@ -2109,19 +2109,19 @@ build-edit-release-unknown = Release unknown
 # squid/bot/submission/ui/compatibility.py:81
 build-edit-remove-range = Remove release or range…
 
-# squid/bot/submission/ui/build_edit.py:564
+# squid/bot/submission/ui/build_edit.py:563
 build-edit-review-queued = Submitted for review as vote #{ $vote_id }.
 
-# squid/bot/submission/ui/build_edit.py:478
+# squid/bot/submission/ui/build_edit.py:488
 build-edit-search-destination = Add a pattern to build #{ $build_id }
 
-# squid/bot/submission/ui/build_edit.py:450
+# squid/bot/submission/ui/build_edit.py:460
 build-edit-search-patterns = Search patterns
 
-# squid/bot/submission/ui/build_edit.py:487
+# squid/bot/submission/ui/build_edit.py:497
 build-edit-search-unavailable = Return to the editor before adding a pattern.
 
-# squid/bot/submission/ui/build_edit.py:427
+# squid/bot/submission/ui/build_edit.py:436
 build-edit-submit-for-review = Submit for review
 
 # squid/core/builds/form/manifest.py:516
@@ -2148,31 +2148,31 @@ build-editor-concurrent-change = This build changed while you were editing. Relo
 # squid/bot/submission/ui/opening.py:99
 build-editor-edit-access-required = Only the build's submitter or a trusted staff member can edit it.
 
-# squid/bot/submission/ui/build_edit.py:608
+# squid/bot/submission/ui/build_edit.py:607
 build-editor-edit-access-required-views = Only the build's submitter or a trusted staff member can edit it.
 
-# squid/bot/submission/ui/build_edit.py:347
+# squid/bot/submission/ui/build_edit.py:349
 build-editor-edit-tags = Edit tags
 
-# squid/bot/submission/ui/build_edit.py:313
+# squid/bot/submission/ui/build_edit.py:312
 build-editor-expired = This editor expired. Unsaved changes were discarded.
 
-# squid/bot/submission/ui/build_edit.py:396
+# squid/bot/submission/ui/build_edit.py:398
 build-editor-open-new-editor = Open new editor
 
-# squid/bot/submission/ui/build_edit.py:324
+# squid/bot/submission/ui/build_edit.py:323
 build-editor-reloaded-discarded-changes = Fresh editor loaded. Unsaved changes from the previous editor were discarded.
 
-# squid/bot/submission/ui/build_edit.py:340
-build-editor-review-hint = Review the changed values below, then apply them.
-
 # squid/bot/submission/ui/build_edit.py:342
+build-editor-review-hint = Review the changed values below.
+
+# squid/bot/submission/ui/build_edit.py:344
 build-editor-staging-hint = Edit each section, then review and save. Changes are not saved yet.
 
 # squid/bot/submission/ui/build_edit.py:175
 build-editor-stale-form = These answers changed while the form was open. Open it again.
 
-# squid/bot/catalogue/browse.py:755, squid/bot/catalogue/browse.py:953
+# squid/bot/catalogue/browse.py:780, squid/bot/catalogue/browse.py:942
 build-id-not-visible = No visible build has that ID.
 
 # squid/bot/submission/build_card.py:287
@@ -2187,16 +2187,16 @@ build-input-time-invalid = Enter a time such as 30gt, 15rt, or 1.5s.
 # squid/core/builds/application/input.py:19
 build-input-time-unit = Add a unit: gt for game ticks, rt for redstone ticks, or s for seconds.
 
-# squid/bot/catalogue/browse.py:488
+# squid/bot/catalogue/browse.py:513
 build-list-empty = No builds are available.
 
 # squid/bot/posts/renderers.py:58
 build-post-creators = Creators
 
-# squid/bot/catalogue/browse.py:903, squid/bot/posts/renderers.py:68
+# squid/bot/catalogue/browse.py:302, squid/bot/posts/renderers.py:69
 build-post-report = Report
 
-# squid/bot/catalogue/browse.py:896, squid/bot/posts/renderers.py:63
+# squid/bot/catalogue/browse.py:295, squid/bot/posts/renderers.py:64
 build-post-versions = Versions
 
 # squid/bot/catalogue/build_feedback.py:94
@@ -2238,19 +2238,19 @@ build-report-wrong-category = Wrong build kind
 # squid/bot/catalogue/build_feedback.py:90
 build-report-wrong-category-title = Report the wrong build kind
 
-# squid/bot/catalogue/browse.py:333
+# squid/bot/catalogue/browse.py:359
 build-review-approve-effect = The build becomes visible in the public catalogue.
 
-# squid/bot/catalogue/browse.py:334
+# squid/bot/catalogue/browse.py:360
 build-review-approve-title = Approve build #{ $build_id }?
 
-# squid/bot/catalogue/browse.py:338
+# squid/bot/catalogue/browse.py:364
 build-review-reject-effect = The build is rejected and leaves the catalogue.
 
-# squid/bot/catalogue/browse.py:339
+# squid/bot/catalogue/browse.py:365
 build-review-reject-title = Reject build #{ $build_id }?
 
-# squid/bot/catalogue/browse.py:385, squid/bot/catalogue/browse.py:387
+# squid/bot/catalogue/browse.py:411, squid/bot/catalogue/browse.py:413
 build-review-state-updated = Build review state updated.
 
 # squid/bot/posts/vote_renderer.py:112
@@ -2262,10 +2262,10 @@ build-schematic-missing = This build has no schematic attached.
 # squid/bot/catalogue/schematics/tools.py:163
 build-schematic-not-public = This schematic is not publicly available.
 
-# squid/bot/catalogue/browse.py:300
+# squid/bot/catalogue/browse.py:326
 build-schematic-tools-hide = Hide schematic tools
 
-# squid/bot/catalogue/browse.py:302
+# squid/bot/catalogue/browse.py:328
 build-schematic-tools-show = Schematic tools
 
 # squid/bot/catalogue/search/results.py:186, squid/bot/catalogue/search/results.py:190, squid/bot/catalogue/search/results.py:220
@@ -2438,10 +2438,10 @@ catalogue-command-private-name = private
 # squid/core/catalogue/domain/titles.py:377
 catalogue-piston-extender-length = Piston extender length must be positive.
 
-# squid/bot/catalogue/browse.py:839, squid/bot/catalogue/search/help.py:225
+# squid/bot/catalogue/browse.py:864, squid/bot/catalogue/search/help.py:225
 catalogue-search-help = Search help
 
-# squid/bot/catalogue/browse.py:644
+# squid/bot/catalogue/browse.py:669
 catalogue-search-help-close = Close help
 
 # squid/core/catalogue/domain/title_terms.py:26
@@ -2603,40 +2603,40 @@ catalogue-title-token-blank = A title token cannot be blank.
 # squid/core/catalogue/domain/titles.py:103
 catalogue-title-wide = { $number } wide
 
-# squid/bot/accounts/claims.py:216
+# squid/bot/accounts/claims.py:229
 claims-closed-uncredited = Closed { $claimant }'s claim on **{ $name }** without crediting it.
 
-# squid/bot/accounts/claims.py:255
+# squid/bot/accounts/claims.py:269
 claims-reapproval-warning = Approving again reassigns the selected credits from them.
 
-# squid/bot/accounts/claims.py:175
+# squid/bot/accounts/claims.py:188
 claims-resolve-forbidden = You are no longer allowed to resolve creator claims.
 
-# squid/bot/accounts/claims.py:84
+# squid/bot/accounts/claims.py:78
 claims-review-empty = No creator credit claims are awaiting review.
 
-# squid/bot/accounts/claims.py:142
+# squid/bot/accounts/claims.py:73
 claims-review-heading = Creator credit claims awaiting review
 
-# squid/bot/accounts/claims.py:125
+# squid/bot/accounts/claims.py:134
 claims-view-approve = Approve
 
-# squid/bot/accounts/claims.py:234, squid/bot/accounts/claims.py:250
+# squid/bot/accounts/claims.py:248, squid/bot/accounts/claims.py:264
 claims-view-claim = Claim #{ $claim_id } — { $name }
 
-# squid/bot/accounts/claims.py:214
+# squid/bot/accounts/claims.py:227
 claims-view-credited-to = Approved the selected **{ $name }** credits for { $claimant }.
 
-# squid/bot/accounts/claims.py:237
+# squid/bot/accounts/claims.py:251
 claims-view-opened = { $claimant } — opened { $age }
 
-# squid/bot/accounts/claims.py:78
+# squid/bot/accounts/claims.py:102
 claims-view-page-of-in-total = Page { $page } of { $pages } — { $total } in total
 
-# squid/bot/accounts/claims.py:135
+# squid/bot/accounts/claims.py:144
 claims-view-reject = Reject
 
-# squid/bot/accounts/claims.py:123
+# squid/bot/accounts/claims.py:132
 claims-view-take-the-name = Reassign credits
 
 # squid/core/cli_auth/errors.py:66
@@ -2930,13 +2930,13 @@ command-fastest-name = fastest
 # squid/bot/submission/cog.py:211
 command-fastest-query-help = Search text or filters, e.g. observerless 3x3.
 
-# squid/bot/help_cog.py:209
+# squid/bot/help_cog.py:225
 command-help-command-name = command
 
-# squid/bot/help_cog.py:205
+# squid/bot/help_cog.py:221
 command-help-help = Show a grouped command directory or focused command details.
 
-# squid/bot/help_cog.py:206
+# squid/bot/help_cog.py:222
 command-help-name = help
 
 # squid/bot/showcase/cog.py:36
@@ -3567,7 +3567,7 @@ draft-editor-add-files = Add files
 # squid/bot/submission/ui/sections.py:82
 draft-editor-build-size = Build dimensions
 
-# squid/bot/submission/ui/sections.py:342
+# squid/bot/submission/ui/sections.py:354
 draft-editor-choose = Choose…
 
 # squid/bot/submission/ui/drafts.py:961
@@ -3576,7 +3576,7 @@ draft-editor-choose-file = Choose a file to manage…
 # squid/bot/submission/ui/drafts.py:1275
 draft-editor-collaborator = You can edit this draft. The owner submits it.
 
-# squid/bot/submission/ui/build_edit.py:630, squid/bot/submission/ui/expandable_size.py:146, squid/bot/submission/ui/sections.py:436
+# squid/bot/submission/ui/build_edit.py:629, squid/bot/submission/ui/expandable_size.py:146, squid/bot/submission/ui/sections.py:455
 draft-editor-done = Done
 
 # squid/bot/submission/ui/sections.py:87
@@ -3684,28 +3684,28 @@ draft-editor-main-schematic = Use as main schematic
 # squid/bot/submission/ui/drafts.py:949
 draft-editor-main-schematic-help = Choose which schematic to use for this build's preview and schematic tools. Select that file below, then choose Use as main schematic.
 
-# squid/bot/submission/ui/sections.py:531, squid/bot/submission/ui/sections.py:622, squid/bot/submission/ui/showcase_tags.py:131
+# squid/bot/submission/ui/sections.py:548, squid/bot/submission/ui/sections.py:657, squid/bot/submission/ui/showcase_tags.py:130
 draft-editor-no = No
 
-# squid/bot/submission/ui/sections.py:492, squid/bot/submission/ui/sections.py:516
+# squid/bot/submission/ui/sections.py:509, squid/bot/submission/ui/sections.py:533
 draft-editor-not-set = *Not set*
 
 # squid/bot/submission/ui/sections.py:280
 draft-editor-nothing-chosen = *Nothing chosen yet.*
 
-# squid/bot/submission/ui/sections.py:639, squid/bot/submission/ui/sections.py:679
+# squid/bot/submission/ui/sections.py:674, squid/bot/submission/ui/sections.py:714
 draft-editor-one-per-line = One per line
 
 # squid/bot/submission/ui/drafts.py:836
 draft-editor-owner-submits = Ready. Only the draft's owner can submit it.
 
-# squid/bot/submission/ui/sections.py:353
+# squid/bot/submission/ui/sections.py:365
 draft-editor-picker-other-pages = Choices on other pages are kept.
 
 # squid/bot/submission/ui/sections.py:274
 draft-editor-picker-required = **{ $label }** · Required
 
-# squid/bot/submission/ui/build_edit.py:455, squid/bot/submission/ui/drafts.py:794
+# squid/bot/submission/ui/build_edit.py:465, squid/bot/submission/ui/drafts.py:794
 draft-editor-preview = Preview
 
 # squid/bot/submission/ui/drafts.py:1202, squid/bot/submission/ui/drafts.py:1204
@@ -3717,37 +3717,37 @@ draft-editor-preview-intro = **Preview** · This is the card others will see onc
 # squid/bot/submission/ui/drafts.py:1206
 draft-editor-preview-loading = Drawing the preview…
 
-# squid/bot/submission/ui/sections.py:773
+# squid/bot/submission/ui/sections.py:818
 draft-editor-problem-above-maximum = Too large
 
-# squid/bot/submission/ui/sections.py:771
+# squid/bot/submission/ui/sections.py:816
 draft-editor-problem-below-minimum = Too small
 
-# squid/bot/submission/ui/sections.py:767
+# squid/bot/submission/ui/sections.py:812
 draft-editor-problem-required = Required
 
-# squid/bot/submission/ui/sections.py:769
+# squid/bot/submission/ui/sections.py:814
 draft-editor-problem-required-value = Must be confirmed
 
-# squid/bot/submission/ui/sections.py:779
+# squid/bot/submission/ui/sections.py:824
 draft-editor-problem-too-few-items = Needs more entries
 
-# squid/bot/submission/ui/sections.py:777
+# squid/bot/submission/ui/sections.py:822
 draft-editor-problem-too-long = Too long
 
-# squid/bot/submission/ui/sections.py:781
+# squid/bot/submission/ui/sections.py:826
 draft-editor-problem-too-many-items = Too many entries
 
-# squid/bot/submission/ui/sections.py:775
+# squid/bot/submission/ui/sections.py:820
 draft-editor-problem-too-short = Too short
 
-# squid/bot/submission/ui/sections.py:789
+# squid/bot/submission/ui/sections.py:834
 draft-editor-problem-unknown-field = No longer part of the form
 
-# squid/bot/submission/ui/sections.py:787
+# squid/bot/submission/ui/sections.py:832
 draft-editor-problem-unknown-option = No longer available, choose again
 
-# squid/bot/submission/ui/sections.py:791
+# squid/bot/submission/ui/sections.py:836
 draft-editor-problem-wrong-type = Not a valid value, enter it again
 
 # squid/bot/submission/ui/drafts.py:838
@@ -3774,7 +3774,7 @@ draft-editor-replacement-failed = The replacement could not be added. Try again 
 # squid/bot/submission/ui/drafts.py:1043
 draft-editor-replacement-label = New file
 
-# squid/bot/submission/ui/sections.py:490, squid/bot/submission/ui/sections.py:515
+# squid/bot/submission/ui/sections.py:507, squid/bot/submission/ui/sections.py:532
 draft-editor-required = ⚠️ *Required*
 
 # squid/bot/submission/ui/drafts.py:821
@@ -3790,16 +3790,16 @@ draft-editor-retry = Submit again after resolving the problems above.
 # squid/bot/submission/ui/drafts.py:831
 draft-editor-retry-owner = Ask the owner to resubmit after the problems above are resolved.
 
-# squid/bot/submission/ui/sections.py:467
+# squid/bot/submission/ui/sections.py:486
 draft-editor-section-empty = *Optional. Nothing added yet.*
 
 # squid/bot/submission/ui/sections.py:208
 draft-editor-section-gone = This section is no longer part of the form.
 
-# squid/bot/submission/ui/sections.py:708
+# squid/bot/submission/ui/sections.py:753
 draft-editor-size-format = Enter the size as width x height x depth, such as 5x7x4. Use ? for a value you don't know.
 
-# squid/bot/submission/ui/sections.py:730
+# squid/bot/submission/ui/sections.py:775
 draft-editor-size-help = Width x height x depth in blocks. Use ? for a value you don't know.
 
 # squid/bot/submission/ui/drafts.py:1254
@@ -3831,7 +3831,7 @@ draft-editor-status-waiting = ⏳ **Submitted. Waiting for your files to finish 
 # squid/bot/submission/ui/drafts.py:845
 draft-editor-submit = Submit draft
 
-# squid/bot/submission/ui/sections.py:783
+# squid/bot/submission/ui/sections.py:828
 draft-editor-tag-edition-conflict = Remove the incompatible tag or change the Minecraft edition.
 
 # squid/bot/submission/ui/drafts.py:1221
@@ -3858,7 +3858,7 @@ draft-editor-waiting-hint = This message updates when your files are ready.
 # squid/bot/submission/ui/drafts.py:798
 draft-editor-web = Continue draft on web
 
-# squid/bot/submission/ui/sections.py:531, squid/bot/submission/ui/sections.py:621, squid/bot/submission/ui/showcase_tags.py:130
+# squid/bot/submission/ui/sections.py:548, squid/bot/submission/ui/sections.py:656, squid/bot/submission/ui/showcase_tags.py:129
 draft-editor-yes = Yes
 
 # squid/bot/submission/ui/drafts.py:1087
@@ -3927,17 +3927,23 @@ draft-inference-not-ready = The schematic is not ready for inference. Check its 
 # squid/bot/submission/ui/drafts.py:445
 draft-inference-review = Schematic suggestions filled empty answers. Review the dimensions, orientation, name, credits, and restrictions below.
 
-# squid/bot/submission/ui/sections.py:321
+# squid/bot/submission/ui/sections.py:324
+draft-options-clear = Clear search
+
+# squid/bot/submission/ui/sections.py:331
 draft-options-empty = No matching choices. Clear the search to see all choices.
 
-# squid/bot/submission/ui/sections.py:308
+# squid/bot/submission/ui/sections.py:309
 draft-options-name = Name contains
 
 # squid/bot/submission/ui/sections.py:297
 draft-options-remove-server = Remove server
 
-# squid/bot/submission/ui/sections.py:302
+# squid/bot/submission/ui/sections.py:303
 draft-options-search = Search choices
+
+# squid/bot/submission/ui/sections.py:333
+draft-options-unavailable = No choices are available.
 
 # squid/bot/submission/ui/drafts.py:566
 draft-recovery-community = Open community Discord
@@ -3993,10 +3999,10 @@ edit-history-uncertain = The saved result needs checking. Refresh before editing
 # squid/bot/edit_controller.py:234, squid/bot/edit_history.py:76
 edit-history-undo = Undo
 
-# squid/bot/submission/ui/expandable_size.py:117, squid/bot/submission/ui/sections.py:426
+# squid/bot/submission/ui/expandable_size.py:117, squid/bot/submission/ui/sections.py:443
 editor-detail-closed = Done. You can dismiss this message.
 
-# squid/bot/submission/ui/sections.py:428
+# squid/bot/submission/ui/sections.py:445
 editor-detail-locked = These answers can no longer be edited here.
 
 # squid/core/edits/domain.py:217
@@ -4419,7 +4425,7 @@ guided-search-query-title = Search query
 # squid/bot/catalogue/search/filters.py:270
 guided-search-remove-clause = Remove
 
-# squid/bot/catalogue/browse.py:845
+# squid/bot/catalogue/browse.py:870
 guided-search-reset = Reset
 
 # squid/bot/catalogue/search/filters.py:500
@@ -4461,10 +4467,13 @@ help-administration-setup = Administration & setup
 # squid/bot/help_cog.py:25
 help-build = Build
 
-# squid/bot/help_cog.py:156
+# squid/bot/help_cog.py:146
+help-choose-subcommand = Choose a subcommand
+
+# squid/bot/help_cog.py:171
 help-command-not-found = Command not found
 
-# squid/bot/help_cog.py:155
+# squid/bot/help_cog.py:170
 help-command-unavailable = No command named `{ $needle }` is available.
 
 # squid/bot/help_cog.py:28
@@ -4473,34 +4482,34 @@ help-community = Community
 # squid/bot/help_cog.py:26
 help-discover = Discover
 
-# squid/bot/help_cog.py:167
+# squid/bot/help_cog.py:182
 help-documentation = Documentation
 
 # squid/bot/help_cog.py:45
 help-information = Information
 
-# squid/bot/help_cog.py:177
+# squid/bot/help_cog.py:192
 help-invite = Invite
 
-# squid/bot/help_cog.py:111
+# squid/bot/help_cog.py:112
 help-no-commands-are-available = No commands are available.
 
-# squid/bot/help_cog.py:127, squid/bot/help_cog.py:191
+# squid/bot/help_cog.py:128, squid/bot/help_cog.py:207
 help-no-details-provided = No details provided
 
-# squid/bot/help_cog.py:110
+# squid/bot/help_cog.py:111
 help-redstone-squid-help = Redstone Squid help
 
-# squid/bot/help_cog.py:171
+# squid/bot/help_cog.py:186
 help-regulations = Regulations
 
-# squid/bot/help_cog.py:164
+# squid/bot/help_cog.py:179
 help-source = Source
 
-# squid/bot/help_cog.py:165
+# squid/bot/help_cog.py:180
 help-submission-form = Submission form
 
-# squid/bot/help_cog.py:210
+# squid/bot/help_cog.py:226
 help-the-command-to-get-help-for = The command to get help for.
 
 # squid/core/idempotency/infrastructure/crypto.py:61
@@ -4809,14 +4818,11 @@ layout-workbench-toggle-tags = Add or remove tags
 # squid/bot/showcase/workbench.py:226
 layout-workbench-undo = Undo
 
-# squid/bot/lookup.py:112
+# squid/bot/lookup.py:113
 lookup-bounded = Up to 25 matches are shown. Search by name to narrow the results.
 
-# squid/bot/lookup.py:122
+# squid/bot/lookup.py:124
 lookup-cancel = Cancel
-
-# squid/bot/lookup.py:152
-lookup-use-selection = Use selection
 
 # squid/core/media/application/jobs.py:183
 media-artifact-dimensions-either = Media artifact dimensions must either both be present or both be absent.
@@ -5091,7 +5097,7 @@ minecraft-auth-server-profile-length = Server profile { $label } must contain 1 
 # squid/core/minecraft_auth/errors.py:131
 minecraft-auth-too-many-authorization = Too many authorization challenges are active.
 
-# squid/bot/catalogue/browse.py:1132, squid/bot/catalogue/browse.py:624, squid/bot/catalogue/build_feedback.py:44
+# squid/bot/catalogue/browse.py:1121, squid/bot/catalogue/browse.py:649, squid/bot/catalogue/build_feedback.py:44
 navigation-build-unavailable = That build is unavailable.
 
 # squid/bot/submission/ui/drafts.py:534, squid/bot/submission/ui/drafts.py:708
@@ -5103,40 +5109,40 @@ navigation-invalid-address = That screen address is invalid. Try /builds, /draft
 # squid/bot/accounts/workspace.py:148
 navigation-tab-unavailable = That account tab is unavailable.
 
-# squid/bot/notifications_view.py:315
+# squid/bot/notifications_view.py:317
 notification-choose-creator = Choose a creator
 
-# squid/bot/notifications_view.py:328
+# squid/bot/notifications_view.py:330
 notification-choose-record = Choose a record
 
-# squid/bot/notifications_view.py:276, squid/bot/notifications_view.py:341
+# squid/bot/notifications_view.py:278, squid/bot/notifications_view.py:343
 notification-choose-tag = Choose filter tag
 
-# squid/bot/notifications_view.py:281
+# squid/bot/notifications_view.py:283
 notification-clear-tag = Clear filter tag
 
-# squid/bot/notifications_view.py:317, squid/bot/notifications_view.py:330
+# squid/bot/notifications_view.py:319, squid/bot/notifications_view.py:332
 notification-follow = Follow
 
-# squid/bot/notifications_view.py:308
+# squid/bot/notifications_view.py:310
 notification-history-follow = Follow
 
-# squid/bot/notifications_view.py:180
+# squid/bot/notifications_view.py:182
 notification-history-preferences = Change notification preferences
 
-# squid/bot/notifications_view.py:546
+# squid/bot/notifications_view.py:579
 notification-history-read = Change read state
 
-# squid/bot/notifications_view.py:301
+# squid/bot/notifications_view.py:303
 notification-history-unfollow = Unfollow
 
-# squid/bot/notifications_view.py:403
+# squid/bot/notifications_view.py:405
 notification-tag-false = False
 
-# squid/bot/notifications_view.py:402
+# squid/bot/notifications_view.py:404
 notification-tag-true = True
 
-# squid/bot/notifications_view.py:349
+# squid/bot/notifications_view.py:351
 notification-tag-unavailable = That tag is no longer available. Choose another tag.
 
 # squid/bot/notification_text.py:12
@@ -5157,16 +5163,16 @@ notifications-creator-summary = { $build } by a creator you follow was approved.
 # squid/core/notifications/application.py:341
 notifications-delivery-claim-limit = delivery claim limit must be between 1 and 100
 
-# squid/bot/notifications_view.py:146
+# squid/bot/notifications_view.py:148
 notifications-delivery-heading = Where notifications arrive
 
-# squid/bot/notifications_view.py:143
+# squid/bot/notifications_view.py:145
 notifications-delivery-help = Choose your delivery channels. Changes save immediately.
 
 # squid/bot/notification_text.py:23
 notifications-denied-summary = { $build } was rejected.
 
-# squid/bot/notifications_view.py:186
+# squid/bot/notifications_view.py:188
 notifications-dm-delivery-suspended = Discord rejected a DM, so DMs are suspended until you re-enable them.
 
 # squid/core/notifications/domain.py:470
@@ -5220,16 +5226,16 @@ notifications-filter-version-scope =
        *[up_to_date] Up to date
     }
 
-# squid/bot/notifications_view.py:380
+# squid/bot/notifications_view.py:382
 notifications-follow-filter-confirmation = Following records matching that filter.
 
-# squid/bot/notifications_view.py:269
+# squid/bot/notifications_view.py:271
 notifications-following-empty = Nothing followed yet. Add your first follow below.
 
-# squid/bot/notifications_view.py:270
+# squid/bot/notifications_view.py:272
 notifications-following-heading = Your follows
 
-# squid/bot/notifications_view.py:264
+# squid/bot/notifications_view.py:266
 notifications-following-help = Follow creators or records to hear about new builds and records.
 
 # squid/bot/notification_text.py:79
@@ -5256,16 +5262,16 @@ notifications-frontier-unknown-timing = { $volume } blocks · Timing unknown
 # squid/bot/notification_text.py:57
 notifications-frontier-unknown-volume = Volume unknown · { $ticks } gt
 
-# squid/bot/notifications_view.py:480
+# squid/bot/notifications_view.py:494
 notifications-inbox-empty = Your inbox is empty
 
-# squid/bot/notifications_view.py:478
+# squid/bot/notifications_view.py:492
 notifications-inbox-empty-help = Follow creators or records in Following to get updates.
 
-# squid/bot/notifications_view.py:490
+# squid/bot/notifications_view.py:522
 notifications-inbox-heading = Recent notifications
 
-# squid/bot/notifications_view.py:486
+# squid/bot/notifications_view.py:518
 notifications-inbox-help = Select a notification to see details and open its build, or select several to change their read state.
 
 # squid/core/notifications/domain.py:472
@@ -5274,7 +5280,7 @@ notifications-invalid-exact-tag-value = invalid exact tag value
 # squid/core/notifications/domain.py:605, squid/core/notifications/domain.py:610
 notifications-list-nonempty-strings = { $name } must be a list of non-empty strings
 
-# squid/bot/notifications_cog.py:147
+# squid/bot/notifications_cog.py:148
 notifications-manage-hint = View your inbox and manage updates with `/notifications`.
 
 # squid/bot/notification_text.py:87
@@ -5283,13 +5289,10 @@ notifications-more-points = …and { $extra } more frontier points.
 # squid/bot/notification_text.py:89
 notifications-more-records = …and { $remaining } more records.
 
-# squid/bot/notifications_cog.py:89, squid/bot/notifications_view.py:569
+# squid/bot/notifications_view.py:607
 notifications-open-build = Open build
 
-# squid/bot/notifications_cog.py:143
-notifications-open-draft = Open it with `/build drafts`.
-
-# squid/bot/notifications_view.py:563
+# squid/bot/notifications_view.py:601
 notifications-open-draft-button = Open draft
 
 # squid/bot/notifications_cog.py:138
@@ -5316,7 +5319,7 @@ notifications-record-filter-door-sizes = door sizes can only be combined with do
 # squid/core/notifications/domain.py:386
 notifications-record-filter-predicate-limit = a record filter must contain at least one predicate
 
-# squid/bot/notifications_view.py:367
+# squid/bot/notifications_view.py:369
 notifications-record-filter-required = Choose at least one record filter.
 
 # squid/core/notifications/domain.py:411
@@ -5342,13 +5345,13 @@ notifications-retired-summary =
 # squid/bot/notification_text.py:34
 notifications-review-summary = { $build } is awaiting staff review.
 
-# squid/bot/notifications_view.py:96
+# squid/bot/notifications_view.py:98
 notifications-summary = { $unread } unread · { $following } follows
 
-# squid/bot/notifications_view.py:76
+# squid/bot/notifications_view.py:78
 notifications-tab-delivery = Delivery
 
-# squid/bot/notifications_view.py:74
+# squid/bot/notifications_view.py:76
 notifications-tab-inbox = Inbox
 
 # squid/core/notifications/domain.py:319
@@ -5909,7 +5912,7 @@ record-browse-tie-count = { $count } builds share this record
 # squid/bot/catalogue/record_browser.py:142, squid/bot/catalogue/search/results.py:434
 record-browse-title = Records
 
-# squid/bot/catalogue/browse.py:806
+# squid/bot/catalogue/browse.py:831
 record-browser-all = All criteria
 
 # squid/bot/catalogue/record_display.py:105
@@ -5951,7 +5954,10 @@ records-choose-definition = Recompute a category
 # squid/bot/catalogue/records.py:289, squid/bot/catalogue/records.py:337
 records-choose-restriction = Add restriction
 
-# squid/bot/catalogue/records.py:439
+# squid/bot/catalogue/records.py:367
+records-confirm-restrictions = Apply restrictions
+
+# squid/bot/catalogue/records.py:440
 records-diagnostic-record-id = Record #{ $record_id }
 
 # squid/bot/catalogue/records.py:66
@@ -5963,7 +5969,7 @@ records-diagnostics-loading = Loading record diagnostics.
 # squid/bot/catalogue/records.py:68
 records-diagnostics-retry = Retry
 
-# squid/bot/catalogue/records.py:384
+# squid/bot/catalogue/records.py:385
 records-door-pattern-ids = Enter door pattern IDs as whole numbers.
 
 # squid/bot/catalogue/records.py:198, squid/core/records/errors.py:10
@@ -5975,7 +5981,7 @@ records-exact-category = Look up exact category
 # squid/bot/catalogue/records.py:281
 records-exact-heading = Category without a record
 
-# squid/bot/catalogue/records.py:397
+# squid/bot/catalogue/records.py:398
 records-extender-patterns = Enter either pattern IDs or extender type names.
 
 # squid/core/records/domain/rules.py:22
@@ -5984,22 +5990,22 @@ records-fastest-records-unsupported = Fastest records are not supported for { $k
 # squid/core/records/domain/models.py:192
 records-fixed-volume-positive = Fixed volume must be positive.
 
-# squid/bot/catalogue/records.py:462
+# squid/bot/catalogue/records.py:463
 records-form-door = Door
 
-# squid/bot/catalogue/records.py:466
+# squid/bot/catalogue/records.py:467
 records-form-downward = Downward extender
 
-# squid/bot/catalogue/records.py:467
+# squid/bot/catalogue/records.py:468
 records-form-horizontal = Horizontal extender
 
-# squid/bot/catalogue/records.py:464
+# squid/bot/catalogue/records.py:465
 records-form-skydoor = Skydoor
 
-# squid/bot/catalogue/records.py:463
+# squid/bot/catalogue/records.py:464
 records-form-trapdoor = Trapdoor
 
-# squid/bot/catalogue/records.py:465
+# squid/bot/catalogue/records.py:466
 records-form-upward = Upward extender
 
 # squid/bot/catalogue/records.py:167
@@ -6008,22 +6014,22 @@ records-gap-needs = Needs { $needs } on these builds:
 # squid/bot/catalogue/records.py:171
 records-gap-open-build = Open build #{ $build_id }
 
-# squid/bot/catalogue/records.py:425
+# squid/bot/catalogue/records.py:426
 records-gap-summary = { $title } · needs { $needs }
 
 # squid/bot/catalogue/records.py:210
 records-gaps-purpose = Missing values could change who holds these records. Add them to the builds, then recompute.
 
-# squid/bot/catalogue/records.py:394
+# squid/bot/catalogue/records.py:395
 records-invalid-length = Enter the positive extension length in blocks.
 
-# squid/bot/catalogue/records.py:389
+# squid/bot/catalogue/records.py:390
 records-invalid-opening = Enter a positive opening such as 3x3 or 3x3x2.
 
-# squid/bot/catalogue/records.py:458
+# squid/bot/catalogue/records.py:459
 records-kind-orientation = Build kind and orientation
 
-# squid/bot/catalogue/records.py:374, squid/bot/catalogue/records.py:404
+# squid/bot/catalogue/records.py:375, squid/bot/catalogue/records.py:405
 records-lookup-queued = Saved the category and queued { $count } records.
 
 # squid/bot/catalogue/records.py:257
@@ -6050,7 +6056,7 @@ records-no-maintenance-actions = No maintenance actions are available.
 # squid/bot/catalogue/records.py:161
 records-no-titles-need-review = Every active record title uses known terms.
 
-# squid/bot/catalogue/records.py:471
+# squid/bot/catalogue/records.py:472
 records-opening-length = Door size or extender length
 
 # squid/core/door_ranges/application/points.py:76
@@ -6059,10 +6065,10 @@ records-opening-width-invalid = Opening width must be a positive 32-bit integer.
 # squid/core/records/application/restrictions.py:99
 records-parameterized-record-restriction = Parameterized record restriction is missing a category value.
 
-# squid/bot/catalogue/records.py:473
+# squid/bot/catalogue/records.py:474
 records-patterns = Pattern IDs or extender type names
 
-# squid/bot/catalogue/records.py:415
+# squid/bot/catalogue/records.py:416
 records-rebuild-summary = Recomputed { $records } records with holders; { $changed } changed, { $retired } retired, and { $with_gaps } could change with more evidence.
 
 # squid/bot/catalogue/records.py:150, squid/bot/catalogue/records.py:185, squid/bot/catalogue/records.py:358
@@ -6077,7 +6083,7 @@ records-record-not-found-title = Record not found
 # squid/core/records/domain/rules.py:42
 records-records-not-supported = Records are not supported for { $kind_name }.
 
-# squid/bot/catalogue/records.py:443
+# squid/bot/catalogue/records.py:444
 records-remove-restriction = Remove { $label }
 
 # squid/core/records/domain/models.py:147
@@ -6116,106 +6122,112 @@ redstoner-role-restored = { $member } — just kidding, here is your role back.
 # squid/bot/give_redstoner_cog.py:262
 redstoner-role-self-removed = { $owner }, { $member } has removed their own redstoner role.
 
-# squid/bot/catalogue/report_inbox.py:192
+# squid/bot/catalogue/report_inbox.py:233
 report-inbox-anonymous-reporter = someone anonymous
 
-# squid/bot/catalogue/report_inbox.py:298
+# squid/bot/catalogue/report_inbox.py:112
+report-inbox-back-case = Back to case
+
+# squid/bot/catalogue/report_inbox.py:336
 report-inbox-better-build =
     { $count ->
         [one] Another build should hold this, reported once
        *[other] Another build should hold this, reported { $count } times
     }
 
-# squid/bot/catalogue/report_inbox.py:97
+# squid/bot/catalogue/report_inbox.py:98
 report-inbox-build = { $title }
 
-# squid/bot/catalogue/report_inbox.py:152
+# squid/bot/catalogue/report_inbox.py:183
 report-inbox-change-category = Change build kind
 
-# squid/bot/catalogue/report_inbox.py:159, squid/bot/catalogue/report_inbox.py:175
+# squid/bot/catalogue/report_inbox.py:190, squid/bot/catalogue/report_inbox.py:206
 report-inbox-dismiss = Dismiss
 
-# squid/bot/catalogue/report_inbox.py:234
+# squid/bot/catalogue/report_inbox.py:272
 report-inbox-dismissed = Dismissed.
 
-# squid/bot/catalogue/report_inbox.py:91
+# squid/bot/catalogue/report_inbox.py:92
 report-inbox-empty = No reports are waiting.
 
-# squid/bot/catalogue/report_inbox.py:158, squid/bot/catalogue/report_inbox.py:174
+# squid/bot/catalogue/report_inbox.py:189, squid/bot/catalogue/report_inbox.py:205
 report-inbox-fixed = Mark fixed
 
-# squid/bot/catalogue/report_inbox.py:230
+# squid/bot/catalogue/report_inbox.py:268
 report-inbox-fixed-done = Marked fixed and closed its reports.
 
-# squid/bot/catalogue/report_inbox.py:86
+# squid/bot/catalogue/report_inbox.py:87
 report-inbox-heading = Reports
 
-# squid/bot/catalogue/report_inbox.py:268
+# squid/bot/catalogue/report_inbox.py:306
 report-inbox-holder = Held by { $holder }
 
-# squid/bot/catalogue/report_inbox.py:277
+# squid/bot/catalogue/report_inbox.py:315
 report-inbox-incorrect-data =
     { $count ->
         [one] Incorrect data, reported once
        *[other] Incorrect data, reported { $count } times
     }
 
-# squid/bot/catalogue/report_inbox.py:291
+# squid/bot/catalogue/report_inbox.py:329
 report-inbox-invalid =
     { $count ->
         [one] Not a real build, reported once
        *[other] Not a real build, reported { $count } times
     }
 
-# squid/bot/catalogue/report_inbox.py:210
+# squid/bot/catalogue/report_inbox.py:248
 report-inbox-line = No details — { $reporter }, { $when }
 
-# squid/bot/catalogue/report_inbox.py:206
+# squid/bot/catalogue/report_inbox.py:244
 report-inbox-line-category = **{ $category }** — { $reporter }, { $when }
 
-# squid/bot/catalogue/report_inbox.py:204
+# squid/bot/catalogue/report_inbox.py:242
 report-inbox-line-category-note = **{ $category }**: { $note } — { $reporter }, { $when }
 
-# squid/bot/catalogue/report_inbox.py:208
+# squid/bot/catalogue/report_inbox.py:246
 report-inbox-line-note = { $note } — { $reporter }, { $when }
 
-# squid/bot/catalogue/report_inbox.py:104
+# squid/bot/catalogue/report_inbox.py:127
 report-inbox-more = …and { $hidden } more.
 
-# squid/bot/catalogue/report_inbox.py:120
+# squid/bot/catalogue/report_inbox.py:151
 report-inbox-next = Next
 
-# squid/bot/catalogue/report_inbox.py:161
+# squid/bot/catalogue/report_inbox.py:192
 report-inbox-open-build = Open build
 
-# squid/bot/catalogue/report_inbox.py:178
+# squid/bot/catalogue/report_inbox.py:209
 report-inbox-open-record = Open record
 
-# squid/bot/catalogue/report_inbox.py:115
+# squid/bot/catalogue/report_inbox.py:146
 report-inbox-previous = Previous
 
-# squid/bot/catalogue/report_inbox.py:260
+# squid/bot/catalogue/report_inbox.py:132
+report-inbox-read-reports = Read full reports
+
+# squid/bot/catalogue/report_inbox.py:298
 report-inbox-record = { $title }
 
-# squid/bot/catalogue/report_inbox.py:262
+# squid/bot/catalogue/report_inbox.py:300
 report-inbox-record-subtitle = { $subtitle }
 
-# squid/bot/catalogue/report_inbox.py:142
+# squid/bot/catalogue/report_inbox.py:173
 report-inbox-take-down = Take down
 
-# squid/bot/catalogue/report_inbox.py:132
+# squid/bot/catalogue/report_inbox.py:163
 report-inbox-take-down-reason = Reason for its maintainers
 
-# squid/bot/catalogue/report_inbox.py:128
+# squid/bot/catalogue/report_inbox.py:159
 report-inbox-take-down-title = Take this build down
 
-# squid/bot/catalogue/report_inbox.py:250
+# squid/bot/catalogue/report_inbox.py:288
 report-inbox-taken-down = Taken down. Its maintainers were told, and its reports are closed.
 
-# squid/bot/catalogue/report_inbox.py:196
+# squid/bot/catalogue/report_inbox.py:237
 report-inbox-unknown-reporter = a member without Discord
 
-# squid/bot/catalogue/report_inbox.py:284
+# squid/bot/catalogue/report_inbox.py:322
 report-inbox-wrong-category =
     { $count ->
         [one] Wrong build kind, reported once
