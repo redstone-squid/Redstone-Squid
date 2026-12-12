@@ -13,7 +13,7 @@ from squid.bot.catalogue.browse import BuildBrowseScreen
 from squid.bot.catalogue.build_label import build_label
 from squid.bot.routes import AppRequest, AppRoutes
 from squid.bot.submission.ui.category_change import BuildCategoryEditor
-from squid.bot.ui import tr
+from squid.bot.ui import tr, truncate_display_text
 from squid.bot.utils.permissions import Grants
 from squid.core.accounts.domain import IdentityProvider
 from squid.core.actors import ActingContext
@@ -31,8 +31,8 @@ router = AppRoutes()
 
 type _Node = sl.LayoutNode[ComponentsV2Target, AppRequest]
 
-# A group can hold many reports; show the oldest few in full and count the rest.
-_SHOWN_REPORTS = 8
+# Keep the case overview short. Longer notes and larger groups have a separate reader.
+_SHOWN_REPORTS = 4
 _NOTE_LENGTH = 300
 
 
@@ -46,6 +46,7 @@ class ReportInboxScreen(sd.Screen[None, Any, RedstoneSquid]):
     position: int = sl.state(0)
     case: ReportCase | None = sl.state(opaque=True)
     has_next: bool = sl.state(False)
+    reading_reports: bool = sl.state(False)
     notice: Text | None = sl.state(None)
 
     def __init__(
@@ -99,9 +100,39 @@ class ReportInboxScreen(sd.Screen[None, Any, RedstoneSquid]):
         else:
             assert record is not None
             nodes += _record_summary(group, record)
-        nodes.append(sl.paragraph(Text.join("\n", [self._line(report) for report in group.reports[:_SHOWN_REPORTS]])))
+        if self.reading_reports:
+            nodes.extend(
+                (
+                    sl.bullets(
+                        *(line for report in group.reports for line in self._full_report(report)),
+                        page_size=_SHOWN_REPORTS,
+                        key=f"reports-{group.kind}-{group.build_id or group.record_id}",
+                    ),
+                    sl.action_row(
+                        sl.action(tr(t"report-inbox-back-case = Back to case"), self._toggle_reports, key="back")
+                    ),
+                )
+            )
+            return tuple(nodes)
+        shown = group.reports[:_SHOWN_REPORTS]
+        nodes.append(
+            sl.paragraph(
+                Text.join(
+                    "\n",
+                    [self._line(report, truncate_display_text(report.note or "", _NOTE_LENGTH)) for report in shown],
+                )
+            )
+        )
         if (hidden := len(group.reports) - _SHOWN_REPORTS) > 0:
             nodes.append(sl.paragraph(tr(t"report-inbox-more = …and {hidden} more.")))
+        if hidden > 0 or any(len(report.note or "") > _NOTE_LENGTH for report in shown):
+            nodes.append(
+                sl.action_row(
+                    sl.action(
+                        tr(t"report-inbox-read-reports = Read full reports"), self._toggle_reports, key="read-reports"
+                    )
+                )
+            )
         if self.notice is not None:
             nodes.append(sl.status(self.notice, tone=sl.Tone.SUCCESS))
         nodes.append(self._decisions(group, build) if build is not None else self._record_decisions(record))
@@ -183,7 +214,17 @@ class ReportInboxScreen(sd.Screen[None, Any, RedstoneSquid]):
             overflow="wrap",
         )
 
-    def _line(self, report: CatalogueReport) -> Text:
+    async def _toggle_reports(self, _event: sl.PressEvent) -> None:
+        self.reading_reports = not self.reading_reports
+
+    def _full_report(self, report: CatalogueReport) -> tuple[Text, ...]:
+        # Escaped user punctuation can double a 2000-character note and exhaust a Discord message.
+        note = report.note or ""
+        if len(discord.utils.escape_markdown(note, ignore_links=False)) > 3000:
+            return self._line(report, note[:1000]), Text(note[1000:])
+        return (self._line(report, note),)
+
+    def _line(self, report: CatalogueReport, note: str) -> Text:
         assert self.case is not None
         account = self.case.reporter(report)
         identity = account.most_recent_identity_for(IdentityProvider.DISCORD) if account is not None else None
@@ -195,9 +236,6 @@ class ReportInboxScreen(sd.Screen[None, Any, RedstoneSquid]):
         else:
             reporter = tr(t"report-inbox-unknown-reporter = a member without Discord")
         when = sl.md(discord.utils.format_dt(report.created_at.to_stdlib(), style="R"))
-        note = report.note or ""
-        if len(note) > _NOTE_LENGTH:
-            note = note[: _NOTE_LENGTH - 1] + "…"
         category = report.category.value if report.category is not None else ""
         match bool(category), bool(note):
             case True, True:

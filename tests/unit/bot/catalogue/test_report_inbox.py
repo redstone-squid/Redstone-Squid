@@ -101,6 +101,32 @@ async def test_a_wrong_category_offers_the_category_editor_and_pages_on() -> Non
     reports.resolve_build.assert_awaited_once_with(12, ReportKind.INCORRECT_DATA, ReportStatus.ACTIONED)
 
 
+async def test_read_full_reports_and_return_to_the_same_case() -> None:
+    kind = ReportKind.INCORRECT_DATA
+    long_note = "x" * 1980 + " final detail"
+    data = _group(kind, *(_report(kind, note=long_note) for _ in range(8)), _report(kind, note="Ninth report"))
+    screen, reports = _screen(_group(ReportKind.INVALID, _report(ReportKind.INVALID)), data)
+    await screen._load()
+    async with stage(screen) as ui:
+        assert "read-reports" not in _keys(ui)
+        await ui.press("next")
+        assert "Ninth report" not in "\n".join(ui.texts())
+        await ui.press("read-reports")
+        assert long_note in "\n".join(ui.texts())
+        assert not {"fixed", "dismiss", "next", "previous"} & _keys(ui)
+        for _ in range(8):
+            if "Ninth report" in "\n".join(ui.texts()):
+                break
+            await ui.press(selector='Button[label="Next"]')
+        assert "Ninth report" in "\n".join(ui.texts())
+        await ui.press("back")
+        assert "fixed" in _keys(ui)
+        assert any("Incorrect data, reported 9 times" in text for text in ui.texts())
+        await ui.press("previous")
+        assert "take-down" in _keys(ui)
+    assert reports.inbox_case.await_count == 3
+
+
 async def test_without_resolve_permission_reports_are_read_only() -> None:
     screen, _ = _screen(_group(ReportKind.INVALID, _report(ReportKind.INVALID)), held=())
     await screen._load()
