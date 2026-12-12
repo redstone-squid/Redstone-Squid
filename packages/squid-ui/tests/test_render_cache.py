@@ -252,3 +252,22 @@ async def test_suspended_full_render_cannot_backdate_completed_siblings_to_old_c
     ready = ready_render.tree
     assert testing.texts(ready.nodes) == ["1", "detail"]
     runtime.commit(ready_render)
+
+
+@pytest.mark.parametrize("discard", [False, True])
+def test_speculative_snapshots_cannot_backdate_to_the_delivered_tree(discard: bool) -> None:
+    counter = Counter()
+    runtime = ComponentRuntime(counter)
+    commit(runtime)
+
+    counter.value = 1
+    pending = runtime.prepare(reuse_committed=True)
+    assert testing.texts(pending.tree.nodes) == ["1"]
+    if discard:
+        runtime.discard(pending)
+
+    runtime.invalidate(counter, check_dependencies=True)
+    retry = runtime.prepare(reuse_committed=True)
+    assert testing.texts(retry.tree.nodes) == ["1"]
+    runtime.commit(retry)
+    runtime.finish()
