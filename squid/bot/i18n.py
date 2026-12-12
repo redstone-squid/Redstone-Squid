@@ -2,6 +2,7 @@
 
 from typing import TYPE_CHECKING, Any, cast, override
 
+import anyio
 import discord
 from discord import app_commands
 from discord.ext import commands
@@ -9,7 +10,7 @@ from discord.ext import commands
 from squid.bot.actors import user_install_only
 from squid.bot.chrome import CHROME
 from squid.core.actors import ActingContext, UserActor, current_acting_context
-from squid.core.i18n import DEFAULT_LOCALE, localization_for, negotiate_locale
+from squid.core.i18n import DEFAULT_LOCALE, localization_for, negotiate_locale, preload_localizations
 from squid_i18n import Localization, Text, localization_scope
 from squid_ui.ext.discord.commands import to_locale_str as to_locale_str
 from squid_ui.ext.discord.contracts import RequestSource
@@ -88,6 +89,11 @@ async def localization_resolver(source: RequestSource) -> Localization:
 
 class SquidAppCommandTranslator(app_commands.Translator):
     """Translates slash command names, descriptions, and choices via `squid.core.i18n`."""
+
+    @override
+    async def load(self) -> None:
+        # Discord installs the translator before connecting to the gateway.
+        await anyio.to_thread.run_sync(preload_localizations)
 
     @override
     async def translate(

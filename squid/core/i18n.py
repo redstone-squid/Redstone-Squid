@@ -9,6 +9,7 @@ from babel import Locale, UnknownLocaleError
 from squid import PACKAGE_ROOT
 from squid_i18n import Localization
 from squid_i18n import tr as tr
+from squid_i18n.runtime import compile_catalog
 
 DEFAULT_LOCALE = "en"
 SUPPORTED_LOCALES = frozenset({"en", "zh-CN"})
@@ -22,6 +23,12 @@ def locales_dir() -> Path:
 @cache
 def _resources(locale: str) -> tuple[str, ...]:
     return tuple(path.read_text() for path in sorted((locales_dir() / locale).glob("*.ftl")))
+
+
+def preload_localizations() -> None:
+    """Compile the shipped catalogs before the first reader needs them."""
+    for locale in SUPPORTED_LOCALES:
+        compile_catalog(locale, _resources(locale))
 
 
 def localization_for(locale: str | None) -> Localization:
