@@ -31,12 +31,22 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
-@dataclass(frozen=True, slots=True, eq=False)
-class SavedEdit:
-    """A committed edit in session history."""
+@dataclass(frozen=True, slots=True)
+class _SavedEdit:
+    """Replay the original receipt against this editor's latest revisions."""
 
+    controller: EditController
     receipt: EditReceipt
-    label: TextLike
+    redo: bool = False
+
+    async def reverse(self) -> _SavedEdit:
+        expected = tuple(
+            Revision(version.target, self.controller._heads[version.target]) for version in self.receipt.revisions
+        )
+        command = self.receipt.redo(expected) if self.redo else self.receipt.undo(expected)
+        result = await (await self.controller.application()).edits.execute(command)
+        self.controller._accept(result)
+        return _SavedEdit(self.controller, self.receipt, not self.redo)
 
 
 @dataclass(frozen=True, slots=True)
@@ -88,10 +98,7 @@ class EditController:
         self._client = client
         self._actor = actor
         self._refresh = refresh
-        self._limit = limit
-        # Mutated in place: forget() can run while an undo or redo awaits the database.
-        self._done: list[SavedEdit] = []
-        self._undone: list[SavedEdit] = []
+        self._history = sl.runtime.History(limit=limit)
         self._heads: dict[EditTarget, int] = {}
         self._lock = asyncio.Lock()
         self._refresh_failed = False
@@ -109,16 +116,14 @@ class EditController:
         return BoundEdit(self, kind, expected)
 
     @property
-    def undoable(self) -> tuple[SavedEdit, ...]:
+    def undoable(self) -> tuple[sl.runtime.HistoryEntry, ...]:
         """Saved edits that undo can reverse, oldest first."""
-        self._signal.track()
-        return tuple(self._done)
+        return self._history.entries
 
     @property
-    def redoable(self) -> tuple[SavedEdit, ...]:
+    def redoable(self) -> tuple[sl.runtime.HistoryEntry, ...]:
         """Undone edits that redo can apply again, the next one last."""
-        self._signal.track()
-        return tuple(self._undone)
+        return self._history.redoable
 
     @property
     def refresh_failed(self) -> bool:
@@ -135,77 +140,61 @@ class EditController:
                 if (known := self._heads.get(version.target)) is not None
                 and not (isinstance(version, Revision) and version.value == known)
             ]
-            result = await self._run(command)
+            try:
+                result = await (await self.application()).edits.execute(command)
+            except EditCommitUncertainError:
+                self.forget(version.target.identity for version in command.expected)
+                await self.refresh()
+                raise
+            if result.replayed:
+                await self.refresh()
+                return result
             self.forget(changed_elsewhere)
             receipt = result.receipt
             if receipt is not None and result.outcome.changed:
                 if receipt.final:
                     self.forget(receipt.targets)
                 else:
-                    self._done.append(SavedEdit(receipt, label))
-                    del self._done[: -self._limit]
-                    self._undone.clear()
+                    self._history.accept_committed(
+                        label,
+                        _SavedEdit(self, receipt),
+                        operation_id=receipt.command.operation_id,
+                        targets=receipt.targets,
+                    )
             self._accept(result)
             await self.refresh()
             return result
 
-    async def undo(self) -> SavedEdit | None:
-        """Write the latest saved edit's previous values. Return the entry, or None if history is empty."""
-        return await self._step(self._done, self._undone, EditReceipt.undo)
+    async def undo(self) -> sl.runtime.HistoryEntry | None:
+        return await self._step(redo=False)
 
-    async def redo(self) -> SavedEdit | None:
-        """Write the latest undone edit's values again. Return the entry, or None if there is none."""
-        return await self._step(self._undone, self._done, EditReceipt.redo)
+    async def redo(self) -> sl.runtime.HistoryEntry | None:
+        return await self._step(redo=True)
 
-    async def _step(
-        self,
-        source: list[SavedEdit],
-        destination: list[SavedEdit],
-        command: Callable[[EditReceipt, tuple[Revision, ...]], EditCommand],
-    ) -> SavedEdit | None:
+    async def _step(self, *, redo: bool) -> sl.runtime.HistoryEntry | None:
         _require_writable_action()
         async with self._lock:
-            if not source:
+            result = await self._history.redo() if redo else await self._history.undo()
+            if result.entry is None:
                 return None
-            entry = source[-1]
-            expected = tuple(
-                Revision(version.target, self._heads[version.target]) for version in entry.receipt.revisions
-            )
-            try:
-                result = await self._run(command(entry.receipt, expected))
-            except DomainError:
-                self.forget(entry.receipt.targets)
-                await self.refresh()
-                raise
-            if entry in source:
-                source.remove(entry)
-                destination.append(entry)
-            self._accept(result)
+            if not result.applied:
+                self.forget(result.entry.targets)
             await self.refresh()
-            return entry
-
-    async def _run(self, command: EditCommand) -> EditResult:
-        try:
-            return await (await self.application()).edits.execute(command)
-        except EditCommitUncertainError:
-            self.forget(version.target.identity for version in command.expected)
-            await self.refresh()
-            raise
+            if result.error is not None:
+                raise result.error
+            return result.entry if result.applied else None
 
     def _accept(self, result: EditResult) -> None:
         for version in result.outcome.revisions:
             self._heads[version.target] = version.value
-        self._signal.notify()
 
     def forget(self, targets: Iterable[str]) -> None:
         """Drop history entries for these target identities, such as `"draft:<uuid>"`."""
         identities = frozenset(targets)
         if not identities:
             return
-        self._done[:] = [entry for entry in self._done if not entry.receipt.targets & identities]
-        self._undone[:] = [entry for entry in self._undone if not entry.receipt.targets & identities]
+        self._history.discard_targets(identities)
         self._heads = {target: value for target, value in self._heads.items() if target.identity not in identities}
-        self._signal.notify()
 
     async def refresh(self) -> None:
         try:
@@ -261,7 +250,9 @@ class EditController:
         )
 
     @staticmethod
-    async def _apply_history(event: sl.PressEvent, step: Callable[[], Awaitable[SavedEdit | None]]) -> None:
+    async def _apply_history(
+        event: sl.PressEvent, step: Callable[[], Awaitable[sl.runtime.HistoryEntry | None]]
+    ) -> None:
         try:
             await step()
         except EditCommitUncertainError as error:

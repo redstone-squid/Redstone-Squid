@@ -165,3 +165,31 @@ async def test_forget_drops_entries_for_a_record() -> None:
     controller.forget({TARGET.identity})
     assert not controller.undoable
     assert await controller.undo() is None
+
+
+async def test_replayed_save_does_not_rewind_history_or_revision_checks() -> None:
+    state = CommittedState(Store())
+    controller = controller_for(state)
+    first = command("First")
+    await controller.execute(first, "First")
+    await controller.execute(command("Second", 2), "Second")
+    assert (await controller.execute(first, "First")).replayed
+    assert [entry.label for entry in controller.undoable] == ["First", "Second"]
+    await controller.undo()
+    assert state.value.values.unpack()["name"] == "First"
+
+
+async def test_forget_while_undo_commits_does_not_restore_redo() -> None:
+    class ForgettingWork(Work):
+        @override
+        async def commit(self) -> None:
+            await super().commit()
+            if controller.undoable:
+                controller.forget({TARGET.identity})
+
+    state = CommittedState(Store())
+    controller = controller_for(state, ForgettingWork)
+    await controller.execute(command(), "Edit")
+    await controller.undo()
+    assert not controller.undoable
+    assert not controller.redoable

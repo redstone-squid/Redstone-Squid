@@ -315,4 +315,4 @@ async def test_moderation_discards_only_history_for_its_tag() -> None:
     with transaction():
         await screen._decide(cast(Any, TransitionEvent(form_event())), "confirm")
     assert len(screen.edits.undoable) == 1
-    assert screen.edits.undoable[0].receipt.targets == frozenset({tag_target(1).identity})
+    assert screen.edits.undoable[0].targets == frozenset({tag_target(1).identity})

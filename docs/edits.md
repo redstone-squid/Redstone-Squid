@@ -106,8 +106,9 @@ declared by a Pydantic model on one record.
 ## Session history
 
 Each bot editor that saves through the executor owns an `EditController`
-(`squid/bot/edit_controller.py`). It keeps a stack of saved edits, each holding its
-receipt, for as long as the screen is open:
+(`squid/bot/edit_controller.py`). It stores confirmed receipts in a
+`squid_ui.runtime.History` for the lifetime of the screen. A failed refresh or UI
+rollback leaves a saved receipt available.
 
 - Undo runs `receipt.undo(...)`, which writes the values from before the edit. Redo
   runs `receipt.redo(...)`, which writes the edit's values again. Both use the same
@@ -122,7 +123,7 @@ receipt, for as long as the screen is open:
   for the same targets.
 
 Forms with unsaved widget values keep a separate history of those values
-(`track_local_edits` in `squid/bot/edit_history.py`), built on `squid_ui.runtime.History`.
+through `track_local_edits` in `squid/bot/edit_history.py`.
 
 ### Removed files
 
