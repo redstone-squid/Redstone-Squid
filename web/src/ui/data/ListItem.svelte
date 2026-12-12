@@ -5,7 +5,8 @@
   /**
    * One row of a `List`: an optional `leading` icon, avatar, or thumbnail; a title, linked to
    * `href` across the whole row; `meta` such as badges and times; and `trailing` actions.
-   * Links and controls anywhere in the row stay clickable above the row link. `unread` adds a marker and announces
+   * Links and controls anywhere in the row stay clickable above the row link. `unread` adds a
+   * marker, on the corner of `leading` when there is one so rows stay aligned, and announces
    * `unreadLabel` before the title.
    */
   type Props = {
@@ -47,11 +48,15 @@
     unread && "bg-accent-soft/40",
   )}
 >
-  {#if unread}<span
+  {#if leading}<div class="relative shrink-0">
+      {@render leading()}{#if unread}<span
+          class="absolute -end-0.5 -top-0.5 size-2.5 rounded-full forced-highlight bg-accent ring-2 ring-surface"
+          aria-hidden="true"
+        ></span>{/if}
+    </div>{:else if unread}<span
       class="mt-2 size-2 shrink-0 rounded-full forced-highlight bg-accent"
       aria-hidden="true"
     ></span>{/if}
-  {#if leading}<div class="shrink-0">{@render leading()}</div>{/if}
   <div data-row-body class="grid min-w-0 flex-1 gap-1">
     <p class={cn("min-w-0 wrap-break-word", unread ? "font-semibold" : "font-medium")}>
       {#if unread && unreadLabel !== undefined}<span class="sr-only">{unreadLabel}:</span>{/if}

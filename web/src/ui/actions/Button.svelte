@@ -64,7 +64,8 @@
    * `externalLabel` marks a link to another site as `Link` does, with the external icon as
    * the end icon unless `iconEnd` is given. `iconClass` styles the start icon, such as filling
    * it. `badge` is a short count on the top end corner, such as unread notifications; it is
-   * hidden from assistive technology, so say it in `label`.
+   * hidden from assistive technology, so say it in `label`. An empty badge is hidden but kept,
+   * so a script can fill `[data-badge]` later.
    */
   type Props = ButtonVariants &
     Omit<HTMLButtonAttributes, "children"> &
@@ -131,7 +132,8 @@
     />{/if}{#if externalNote !== undefined && !iconOnly}<VisuallyHidden
       >{externalNote}</VisuallyHidden
     >{/if}{#if badge !== undefined}<span
-      class="absolute -end-0.5 -top-0.5 min-w-5 rounded-full border-2 border-surface forced-highlight bg-accent px-1 text-center text-xs leading-4 font-semibold text-on-accent tabular-nums"
+      data-badge
+      class="absolute -end-0.5 -top-0.5 min-w-5 rounded-full border-2 border-surface forced-highlight bg-accent px-1 text-center text-xs leading-4 font-semibold text-on-accent tabular-nums empty:hidden"
       aria-hidden="true">{badge}</span
     >{/if}
 {/snippet}
