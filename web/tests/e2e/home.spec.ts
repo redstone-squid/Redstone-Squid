@@ -1,6 +1,7 @@
 import * as m from "@/locales/messages.gen";
 import { expect, test } from "@tests/support/test";
 
+test.use({ reducedMotion: "no-preference" });
 // The fixture API lists one smallest 5×5 door, shared by two builds, and no trapdoors.
 test("home shows the smallest door at each size, with a pause control", async ({ page }) => {
   const response = await page.goto("/");

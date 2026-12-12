@@ -1,8 +1,31 @@
 ---
-import PlaceholderPage from "@/layouts/PlaceholderPage.astro";
+import { homeRoute } from "@/navigation/site";
+import { localizePath } from "@/locales/locale";
 import * as m from "@/locales/messages.gen";
+import Button from "@/ui/actions/Button.svelte";
+import Container from "@/ui/layout/Container.svelte";
+import PageHeader from "@/ui/patterns/PageHeader.svelte";
+import "@/ui/app.css";
 
-// The service worker precaches this page per locale and shows it when a navigation fails.
+// Only the page and styles are precached. The normal header needs network scripts.
 ---
 
-<PlaceholderPage title={m.offlineTitle} description={m.offlineBody} />
+<!doctype html>
+<html lang={Astro.locals.locale}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <meta name="robots" content="noindex,follow" />
+    <link rel="manifest" href={localizePath("/manifest.webmanifest")} />
+    <title>{m.offlineTitle()} · {m.siteName()}</title>
+  </head>
+  <body>
+    <Container as="main" class="py-12">
+      <PageHeader title={m.offlineTitle()} description={m.offlineBody()}>
+        <Button slot="actions" href={homeRoute.href()}>
+          {m.commonHome()}
+        </Button>
+      </PageHeader>
+    </Container>
+  </body>
+</html>
