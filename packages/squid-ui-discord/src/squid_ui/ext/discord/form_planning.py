@@ -185,9 +185,13 @@ class _Planner:
             )
         if isinstance(field, ScaleField):
             selected = None if prefill is None else str(prefill)
-            if 2 <= len(field.points) <= 10:
+            count = field.maximum - field.minimum + 1
+            radio = field.requires_input and count <= 10
+            if (radio or count <= limits.select_options) and max(
+                len(str(field.minimum)), len(str(field.maximum))
+            ) <= limits.option_value:
                 return ChoiceControl(
-                    "radio",
+                    "radio" if radio else "select",
                     tuple(
                         OptionPlan(
                             str(point),
@@ -196,6 +200,7 @@ class _Planner:
                         )
                         for point in field.points
                     ),
+                    minimum=int(field.requires_input),
                 )
             return TextControl(
                 default=self.optional_text(selected, limits.text_input_value, f"{path} default"),
@@ -210,6 +215,7 @@ class _Planner:
                 cap = 10
             elif (
                 isinstance(field, ChoiceField)
+                and field.requires_input
                 and 2 <= len(field.options) <= 10
                 and not any(option.emoji is not None for option in field.options)
             ):
