@@ -35,6 +35,15 @@ class Opening:
     def rectangle(cls, width: int, height: int, depth: int | None = None) -> Opening:
         return cls(width, height, frozenset((x, y) for x in range(width) for y in range(height)), depth)
 
+    @property
+    def center(self) -> frozenset[Point]:
+        """Return the 1x1 or 2x2 square strictly inside the opening, if present."""
+        w, h = self.width, self.height
+        if w % 2 != h % 2:
+            return frozenset()
+        square = frozenset((x, y) for x in range((w - 1) // 2, w // 2 + 1) for y in range((h - 1) // 2, h // 2 + 1))
+        return square if square < self.outline else frozenset()
+
 
 class Phase(StrEnum):
     OPEN = "open"
@@ -135,6 +144,24 @@ class Pattern:
             )
 
         return cls(contributions)
+
+    def iris(self) -> Pattern:
+        """Cut the same central square from every layer of the arrangement."""
+
+        def contributions(opening: Opening) -> Iterable[PatternRules]:
+            center = opening.center
+            if not center:
+                msg = "Iris requires a centered 1x1 or 2x2 cutout."
+                raise ValidationError(msg)
+            layers = set[int]()
+            for part in self.rules_for(opening):
+                blocks = frozenset(cell for cell in part.door_blocks if cell[:2] not in center)
+                layers.update(z for _, _, z in blocks)
+                yield PatternRules(blocks, part.clear, part.contents, part.passage_outline)
+            # Cutting a Funnel can remove its deepest layer entirely.
+            yield PatternRules(clear=frozenset((x, y, z) for x, y in center for z in layers))
+
+        return Pattern(contributions)
 
     def dual(self) -> Pattern:
         """Mirror an arrangement about its deepest occupied layer."""
@@ -299,6 +326,10 @@ def _perforated(opening: Opening, filled: Callable[[int, int], bool]) -> Pattern
     return PatternRules(blocks, face - blocks)
 
 
+def _onion(opening: Opening) -> Iterable[PatternRules]:
+    yield _perforated(opening, lambda x, y: x in (0, opening.width - 1) or y in (0, opening.height - 1))
+
+
 def _sissy_bar(opening: Opening) -> Iterable[PatternRules]:
     yield _perforated(opening, lambda x, y: min(y, opening.height - 1 - y) % 2 == 1)
 
@@ -318,6 +349,8 @@ def _full_checkerboard(opening: Opening) -> Iterable[PatternRules]:
 
 # Depth increases away from the viewer. x and y start at the bottom left.
 PANEL = Pattern(_panel)
+IRIS = PANEL.iris()
+ONION = Pattern(_onion)
 FUNNEL = Pattern(_funnel)
 ASDJKE = Pattern.surface(lambda x, y, w, h: max(w - 1 - x, y) % 2)
 CAVE = Pattern.surface(lambda x, y, w, h: min(x, w - 1 - x) + min(y, h - 1 - y))
@@ -340,6 +373,8 @@ def arrangements(opening: Opening) -> Iterable[tuple[str, int, Pattern]]:
     w, h = opening.width, opening.height
     if len(opening.outline) != w * h:
         return
+    if min(w, h) >= 3:
+        yield "onion", 0, ONION
     if h >= 3:
         yield "sissy_bar", 0, SISSY_BAR
     if min(w, h) >= 2:
@@ -389,16 +424,13 @@ def door_compositions(opening: Opening) -> Iterable[tuple[str, ContentRule]]:
         if stripe <= opening.outline and stripe != opening.outline:
             yield "glass_stripe", ContentRule(Region.DOOR_BLOCKS, Phase.CLOSED, "glass", stripe)
 
-    # The rules specify a 1x1 or 2x2 center. Mixed parity gives neither.
-    if w % 2 == h % 2:
-        center = frozenset((x, y) for x in range((w - 1) // 2, w // 2 + 1) for y in range((h - 1) // 2, h // 2 + 1))
-        if center <= opening.outline and center != opening.outline:
-            for name, material in (
-                ("center_glass", "glass"),
-                ("redstone_block_center", "redstone_block"),
-                ("lamp", "redstone_lamp"),
-            ):
-                yield name, ContentRule(Region.DOOR_BLOCKS, Phase.CLOSED, material, center)
+    if center := opening.center:
+        for name, material in (
+            ("center_glass", "glass"),
+            ("redstone_block_center", "redstone_block"),
+            ("lamp", "redstone_lamp"),
+        ):
+            yield name, ContentRule(Region.DOOR_BLOCKS, Phase.CLOSED, material, center)
 
 
 class SeamlessCheck(StrEnum):

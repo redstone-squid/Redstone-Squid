@@ -1,6 +1,6 @@
 import pytest
 
-from squid.core.builds.domain.door_patterns import Opening, arrangements
+from squid.core.builds.domain.door_patterns import FUNNEL, IRIS, ONION, PANEL, Opening, Phase, arrangements
 from squid.core.builds.domain.hallway_patterns import hallway_outlines
 
 
@@ -69,3 +69,26 @@ def test_vault_shares_only_the_center_layer() -> None:
 def test_hallway_outline(key: str, rows: list[str]) -> None:
     shapes = dict(hallway_outlines(len(rows[0]), len(rows)))
     assert shapes[key] == {(x, y) for y, row in enumerate(reversed(rows)) for x, c in enumerate(row) if c == "#"}
+
+
+@pytest.mark.parametrize(("size", "center"), [(5, {(2, 2)}), (6, {(2, 2), (2, 3), (3, 2), (3, 3)})])
+def test_iris_cuts_through_every_remaining_layer(size: int, center: set[tuple[int, int]]) -> None:
+    opening = Opening.rectangle(size, size)
+    assert IRIS.template_for(opening, {}) == PANEL.iris().template_for(opening, {})
+    template = FUNNEL.iris().template_for(opening, {})
+    assert template.door_blocks == {
+        cell for cell in FUNNEL.template_for(opening, {}).door_blocks if cell[:2] not in center
+    }
+    assert {r.cell for r in template.requirements if r.phase == Phase.CLOSED and r.material == "air"} == {
+        (x, y, z) for x, y in center for z in (0, 1)
+    }
+
+
+def test_onion_leaves_the_entire_interior_clear() -> None:
+    opening = Opening.rectangle(6, 5)
+    assert not opening.center
+    template = ONION.template_for(opening, {})
+    assert len(template.door_blocks) == 18
+    assert {r.cell for r in template.requirements if r.phase == Phase.CLOSED and r.material == "air"} == {
+        (x, y, 0) for x in range(1, 5) for y in range(1, 4)
+    }
