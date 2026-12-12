@@ -86,7 +86,7 @@ async def open_search(
     )
     client = request.client
     if search_scope is not SearchScope.METADATA:
-        shared = request.guild is not None and request.audience != "personal"
+        shared = request.audience != "personal"
         application = (
             client.current_application() if shared else client.application_for(await client.actors.resolve(request))
         )

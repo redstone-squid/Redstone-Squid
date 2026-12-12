@@ -149,6 +149,19 @@ class _NeighbourBuildSource:
         )
 
 
+class _PrivateSchematics(sd.Screen[None, Any, RedstoneSquid]):
+    """Keep downloads and previews off the shared build card."""
+
+    policy = sd.ResponseSpec(audience="personal", timeout=300)
+
+    def __init__(self, build_id: int, request: AppRequest, grants: Grants) -> None:
+        self.tools = SchematicTools(build_id, client=request.client, grants=grants)
+
+    @override
+    def render(self) -> sl.DocumentLike[ComponentsV2Target, AppRequest]:
+        return (self.tools,)
+
+
 class _BuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]):
     """Show one build and refresh its card when the build topic changes.
 
@@ -169,6 +182,8 @@ class _BuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
         build: Build | int,
         *,
         changes: Topic,
+        personal: bool,
+        statuses: frozenset[BuildStatus],
         client: RedstoneSquid,
         actor: Callable[[], Awaitable[Actor]],
         render_build: CardRenderer,
@@ -182,6 +197,8 @@ class _BuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
             assert build.id is not None
             build_id, seed = build.id, build
         self._changes = changes
+        self._personal = personal
+        self._statuses = statuses
         self._build_id = build_id
         self._seed: Build | None = seed
         self.controller = EditController(client, actor, self._refresh_review)
@@ -200,15 +217,16 @@ class _BuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
     @sl.resource(pending=sl.resources.PendingMode.ATOMIC)
     async def projection(
         self,
-    ) -> tuple[Build, sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]], bool, Mapping[int, UUID]]:
+    ) -> (
+        tuple[Build, sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]], bool, Mapping[int, UUID]] | None
+    ):
         self._changes.watch()
         build, self._seed = self._seed, None
         application = self._client.current_application()
         if build is None:
             build = await application.build_queries.get(self._build_id)
-        if build is None:
-            message = f"build {self._build_id} no longer exists"
-            raise LookupError(message)
+        if build is None or build.submission_status not in self._statuses:
+            return None
         has_schematic = (
             application.schematics.available
             and await application.schematics.featured_for_build(self._build_id) is not None
@@ -233,11 +251,11 @@ class _BuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
         state = self.projection.status
         if not isinstance(state, sl.resources.Ready) and state.previous is None:
             return (sl.status(tr(t"bot-submission-build-browse-loading-build = Loading build.")),)
-        if isinstance(state, sl.resources.Ready):
-            build, node, has_schematic, owners = state.value
-        else:
-            assert state.previous is not None
-            build, node, has_schematic, owners = state.previous.value
+        projection = state if isinstance(state, sl.resources.Ready) else state.previous
+        assert projection is not None
+        if projection.value is None:
+            return (sl.note(tr(t"build-search-build-unavailable = That build is no longer available.")),)
+        build, node, has_schematic, owners = projection.value
         if self._decision is not None:
             return (node, self._decision)
         nodes: list[sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]] = [node]
@@ -246,11 +264,15 @@ class _BuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
         if actions := self._detail_actions(build, has_schematic=has_schematic):
             nodes.append(actions)
         nodes.extend(self.controller.controls())
-        if has_schematic:
+        if has_schematic and self._personal:
             nodes.append(self.schematics)
         return nodes
 
-    async def _toggle_schematics(self, event: sl.PressEvent) -> None:
+    async def _toggle_schematics(self, event: sd.PressEvent[RedstoneSquid]) -> None:
+        if not self._personal:
+            request = event.context
+            await request.respond(_PrivateSchematics(self._build_id, request, await Grants.load(request)))
+            return
         self._show_schematics = not self._show_schematics
 
     def _detail_actions(
@@ -445,6 +467,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
         actor: Callable[[], Awaitable[Actor]],
         *,
         topics: TopicBus,
+        personal: bool,
         initial_build: Build | None = None,
         render_build: CardRenderer,
         grants: Grants,
@@ -472,8 +495,9 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
         self.grants = grants
         self._actor_account_id = actor_account_id
         self._refresh_posts = refresh_posts
+        self._personal = personal
         statuses = {BuildStatus.APPROVED}
-        if BUILD_SUBMISSION_VIEW_PENDING in grants:
+        if personal and BUILD_SUBMISSION_VIEW_PENDING in grants:
             statuses.add(BuildStatus.PENDING)
         self._statuses = frozenset(statuses)
         self._browser = sp.Browser(
@@ -508,9 +532,8 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
         """
         subject = await request.client.actors.resolve(request)
         application = request.client.application_for(subject)
-        baseline = await application.settings.effective_baseline(
-            shared=request.guild is not None and request.audience != "personal",
-        )
+        personal = request.audience == "personal"
+        baseline = await application.settings.effective_baseline(shared=not personal)
         display_baseline.set(baseline)
         grants = await Grants.load(
             request,
@@ -528,13 +551,16 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
 
         record_tools = (
             RecordsScreen(request.client, grants=grants)
-            if request.guild is not None and (RECORD_ENTRY_INSPECT in grants or RECORD_ENTRY_REBUILD in grants)
+            if personal
+            and subject.guild_id is not None
+            and (RECORD_ENTRY_INSPECT in grants or RECORD_ENTRY_REBUILD in grants)
             else None
         )
 
         screen = cls(
             request.client,
             lambda: request.client.actors.resolve(request, refresh=True),
+            personal=personal,
             topics=request.client.topic_bus,
             render_build=partial(BuildCard.for_invocation, request.client),
             grants=grants,
@@ -543,7 +569,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
             record_tools=record_tools,
             initial_records=initial_records,
         )
-        if restore_preferences:
+        if personal and restore_preferences:
             await screen._restore_preferences(application.accounts)
         return screen
 
@@ -866,6 +892,8 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
         build_id = build if isinstance(build, int) else build.id
         return _BuildDetail(
             build if isinstance(build, Build) else build_id,
+            personal=self._personal,
+            statuses=self._statuses,
             changes=self._topics.topic("build", str(build_id)),
             client=self._client,
             actor=self._actor,
@@ -877,9 +905,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
 
     async def _visible_build(self, build_id: int) -> Build | None:
         build = await self._client.current_application().build_queries.get(build_id)
-        if build is None or (
-            build.submission_status is not BuildStatus.APPROVED and BUILD_SUBMISSION_VIEW_PENDING not in self.grants
-        ):
+        if build is None or build.submission_status not in self._statuses:
             return None
         return build
 

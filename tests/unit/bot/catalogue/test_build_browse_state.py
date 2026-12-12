@@ -105,6 +105,7 @@ def _summary(
 
 def _screen(
     *,
+    personal: bool = True,
     initial_id: int | None = 7,
     status: BuildStatus = BuildStatus.APPROVED,
     schematics_available: bool = False,
@@ -153,6 +154,7 @@ def _screen(
     return BuildBrowseScreen(
         client,
         AsyncMock(return_value=UserActor(account_id=1, discord_user_id=1)),
+        personal=personal,
         topics=LocalTopicBus(),
         initial_build=build if initial_id is not None else None,
         render_build=render_build,
@@ -217,13 +219,32 @@ async def test_direct_build_route_reads_the_build_once_through_mount(monkeypatch
 
 @pytest.mark.parametrize("missing", [False, True])
 async def test_direct_build_route_rejects_an_unavailable_build(monkeypatch: pytest.MonkeyPatch, missing: bool) -> None:
-    screen = _screen(initial_id=None, status=BuildStatus.PENDING)
-    screen.grants = grants()
+    screen = _screen(initial_id=None, status=BuildStatus.PENDING, personal=False)
+    assert screen._statuses == {BuildStatus.APPROVED}
     if missing:
         cast(AsyncMock, screen._client.current_application().build_queries.get).return_value = None
     monkeypatch.setattr(BuildBrowseScreen, "create", AsyncMock(return_value=screen))
     with pytest.raises(ScreenUnavailable):
         await BuildBrowseScreen.open_detail.function(BuildBrowseScreen, Mock(spec=sd.Request), build_id=7)
+
+
+async def test_public_detail_rechecks_visibility_before_rendering() -> None:
+    async with stage(_screen(status=BuildStatus.PENDING, personal=False)) as ui:
+        assert "Build #7" not in ui.texts()
+        assert "That build is no longer available." in ui.texts()
+
+
+async def test_public_schematic_button_opens_a_personal_screen() -> None:
+    screen = _screen(personal=False, schematics_available=True)
+    await screen.on_load()
+    assert screen._selected is not None
+    detail = cast(_BuildDetail, screen._selected.detail_content.value)
+    request = Mock(spec=sd.Request, client=screen._client)
+    await detail._toggle_schematics(Mock(context=request))
+    request.respond.assert_awaited_once()
+    child = request.respond.await_args.args[0]
+    assert child.__response_spec__.audience == "personal"
+    assert not detail._show_schematics
 
 
 async def test_back_to_builds_replaces_the_detail_with_the_catalogue() -> None:
@@ -455,6 +476,7 @@ async def test_each_credit_opens_its_creator_page_or_searches_its_name() -> None
     event = Mock(selected=("0",), context=Mock(client=Mock(ui_router=router)))
     state = detail.projection.status
     assert isinstance(state, sl.resources.Ready)
+    assert state.value is not None
     build, _, _, owners = state.value
     await _open_credit(build.credits, owners, event)
 

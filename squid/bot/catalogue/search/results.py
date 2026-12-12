@@ -187,7 +187,7 @@ class _SearchDetail(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqu
             await event.notice(tr(t"build-search-build-unavailable = That build is no longer available."))
             return
         build = await self._load_build(build_id)
-        if build is None:
+        if build is None or build.submission_status is not BuildStatus.APPROVED:
             await event.notice(tr(t"build-search-build-unavailable = That build is no longer available."))
             return
         self._build_node = self._render_build(build)
