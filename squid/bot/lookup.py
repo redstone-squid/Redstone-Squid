@@ -45,20 +45,20 @@ class SuggestionSource:
         self.authorizer = authorizer
         registry = client.current_application().suggestions.registry
         self.enumerable = registry.resolve(request.source).kind is SourceKind.ENUMERABLE
-        self._items: tuple[Suggestion, ...] | None = None
+        self._results: sl.sources.ListSource[Suggestion] | None = None
 
     async def fetch(self, position: sl.sources.Position, fetch_size: int) -> sl.sources.Batch[Suggestion]:
-        if self._items is None:
+        if self._results is None:
             request = replace(self.request, limit=0, query="") if self.enumerable else self.request
             result = await self.client.application_for(request.viewer).suggestions.suggest(
                 request, authorizer=self.authorizer, raise_on_failure=True
             )
-            self._items = (
+            self._results = sl.sources.list_source(
                 rank(self.request.query, (Candidate(item) for item in result.items), limit=len(result.items))
                 if self.enumerable
                 else result.items
             )
-        return await sl.sources.list_source(self._items).fetch(position, fetch_size)
+        return self._results.window(position, fetch_size)
 
 
 class LookupScreen(sd.Screen[Suggestion]):
@@ -75,12 +75,12 @@ class LookupScreen(sd.Screen[Suggestion]):
     ) -> None:
         self.title = title
         self.confirm = confirm
-        registry = client.current_application().suggestions.registry
-        self.bounded = registry.resolve(request.source).kind is not SourceKind.ENUMERABLE
 
         def search(query: str) -> SuggestionSource:
             return SuggestionSource(client, replace(request, query=query), authorizer)
 
+        initial = search("")
+        self.bounded = not initial.enumerable
         self.picker = sp.SearchPicker(
             search,
             key="lookup",
@@ -89,7 +89,9 @@ class LookupScreen(sd.Screen[Suggestion]):
             description=lambda item: item.description or f"{item.kind} · {item.value[:8]}",
             on_pick=self._picked,
             pagination=sl.pages.auto(size=25),
-            initial_source=search(""),
+            initial_source=initial,
+            show_heading=False,
+            show_query=True,
             hide_search_when_complete=not self.bounded,
         )
 

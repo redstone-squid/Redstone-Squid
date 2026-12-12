@@ -192,7 +192,11 @@ class SearchPicker[ItemT](Component):
         if self.maximum > 1 and len(self.picked) == self.maximum and self._replacing is None:
             return picked
         label = self.search_label or chrome.search
-        field = TextField(key="query", label=label, default=self.query or "", required=not self.query)
+        field = (
+            TextField(key="query", label=label, default=self.query, required=False)
+            if self.query
+            else TextField(key="query", label=label)
+        )
         search_form = FormSpec(label, (field,))
         search_control = form_trigger(
             label,
@@ -207,7 +211,7 @@ class SearchPicker[ItemT](Component):
             if not batch.has_previous and not batch.has_next:
                 search_control = None
         header = heading(chrome.search) if self.show_heading and search_control is not None else None
-        query = paragraph(self.query) if self.show_query and self.query else None
+        query = paragraph(self.query).truncate() if self.show_query and self.query else None
         if session is None:
             return stack(header, query, *picked, search_control)
 
