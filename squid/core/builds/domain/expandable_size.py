@@ -18,7 +18,6 @@ type OpeningAxis = Literal["width", "height", "depth"]
 type MaximumKind = Literal["unknown", "finite", "unbounded"]
 
 OPENING_AXES: tuple[OpeningAxis, ...] = ("width", "height", "depth")
-_AXES = OPENING_AXES
 _PARAMETER = "n"
 _AXIS_PARAMETERS: dict[OpeningAxis, str] = {"width": "w", "height": "h", "depth": "d"}
 _INVALID_VALUE = "value_error"
@@ -45,7 +44,7 @@ class ExpandableSize(ExpansionFact):
         return self
 
     def to_expansion(self) -> DoorParameterization:
-        formulas = {"opening_width": None, "opening_height": None, "opening_depth": None}
+        formulas: dict[str, str | None] = {"opening_width": None, "opening_height": None, "opening_depth": None}
         formulas[f"opening_{self.axis}"] = _PARAMETER
         return DoorParameterization(
             parameters=(
@@ -69,8 +68,10 @@ class ExpandableSize(ExpansionFact):
         parameter, branch = expansion.parameters[0], expansion.branches[0]
         if not parameter.minimum or parameter.repeating_steps is None or len(parameter.repeating_steps) != 1:
             return None
-        axis = next((axis for axis in _AXES if getattr(branch, f"opening_{axis}") == _PARAMETER), None)
-        if axis is None:
+        for axis in OPENING_AXES:
+            if getattr(branch, f"opening_{axis}") == _PARAMETER:
+                break
+        else:
             return None
         if parameter.maximum is not None and (parameter.maximum - parameter.minimum) % parameter.repeating_steps[0]:
             return None
@@ -205,7 +206,7 @@ def with_axis(
         formula = str(size.size) if size.size is not None else None
     branches = tuple(branch.model_copy(update={f"opening_{axis}": formula}) for branch in branches)
     if isinstance(size, AdjustableAxis):
-        for other, value in zip(_AXES, measured, strict=True):
+        for other, value in zip(OPENING_AXES, measured, strict=True):
             if other != axis and value is not None and read_axis(current, other) == FixedAxis(None):
                 branches = tuple(branch.model_copy(update={f"opening_{other}": str(value)}) for branch in branches)
     used = {name for branch in branches for name in _names(branch)}

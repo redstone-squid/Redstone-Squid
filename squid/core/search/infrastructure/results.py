@@ -449,7 +449,8 @@ class ResultPager:
             visible_holders[document_id].append(int(source_key))
         records: dict[str, list[RecordSearchHit]] = defaultdict(list)
         evidence = await self._evidence(row[0] for row in rows if row.matched)
-        for document, build_key, size, matched in rows:
+        for row in rows:
+            document, build_key, size, matched = row[0], row[1], row[2], row[3]
             if limit is not None:
                 remaining[build_key] = max(0, size - limit)
             assert build_key is not None  # The query restricted these rows to the selected builds.

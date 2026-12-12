@@ -450,18 +450,16 @@ async def test_inbox_count_and_both_keyset_directions_share_visibility(
         lambda uow: uow.notifications.list_inbox(account.id, selector=FIRST_PAGE, page_size=2, visibility=ordinary),
     )
     assert newest.next is not None
+    next_page = newest.next.selector()
     older = await transact(
         repository,
-        lambda uow: uow.notifications.list_inbox(
-            account.id, selector=newest.next.selector(), page_size=2, visibility=ordinary
-        ),
+        lambda uow: uow.notifications.list_inbox(account.id, selector=next_page, page_size=2, visibility=ordinary),
     )
     assert older.prev is not None
+    prev_page = older.prev.selector()
     newer = await transact(
         repository,
-        lambda uow: uow.notifications.list_inbox(
-            account.id, selector=older.prev.selector(), page_size=2, visibility=ordinary
-        ),
+        lambda uow: uow.notifications.list_inbox(account.id, selector=prev_page, page_size=2, visibility=ordinary),
     )
 
     assert [item.payload["build_id"] for item in newest.items] == [4, 3]

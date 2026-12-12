@@ -17,6 +17,7 @@ from sqlalchemy import (
     BigInteger,
     DateTime,
     Integer,
+    Nullable,
     Select,
     and_,
     any_,
@@ -299,7 +300,7 @@ async def release_runs(session: AsyncSession, title_id: int) -> tuple[ReleaseRun
     if title is None:
         return ()
     rows = await session.execute(
-        select(Version, TimelineCurrent.outcome_id, TimelineOutcome.payload)
+        select(Version, Nullable(TimelineCurrent.outcome_id), TimelineOutcome.payload)
         .outerjoin(
             TimelineCurrent,
             and_(

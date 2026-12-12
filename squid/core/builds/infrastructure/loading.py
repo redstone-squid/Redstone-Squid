@@ -5,7 +5,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from sqlalchemy import and_, case, func, null, select, text
+from sqlalchemy import Nullable, and_, case, func, null, select, text
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased, raiseload, selectinload
@@ -220,7 +220,7 @@ class BuildLoader:
                 BuildCompatibleVersion.origin,
                 basis.edition,
                 basis.label,
-                BuildVersionReport.reported_at,
+                Nullable(BuildVersionReport.reported_at),
                 AccountProfile.display_name,
                 BuildVersionReport.server_key,
             )

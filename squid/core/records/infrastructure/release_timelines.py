@@ -317,7 +317,8 @@ async def _standing_changes(
                 continue
             if old is None and new is not None and scope is not None and covered:
                 # Releases have increasing IDs, so the nearest covered one is the closest release.
-                old = before[min(covered, key=lambda id_: (abs(id_ - scope), -id_))]
+                release = scope
+                old = before[min(covered, key=lambda id_: (abs(id_ - release), -id_))]
             change = _change(
                 old,
                 new,

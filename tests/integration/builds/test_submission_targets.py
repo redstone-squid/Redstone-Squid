@@ -339,7 +339,8 @@ async def test_submission_target_persists_only_the_exact_canonical_source_versio
     )
 
     assert isinstance(result, FinalizedBuild)
-    persisted = await transact(repository, lambda uow: uow.builds.get(result.build_id))
+    build_id = result.build_id
+    persisted = await transact(repository, lambda uow: uow.builds.get(build_id))
     assert persisted is not None
     assert persisted.versions == ["Java 1.21.0"]
 

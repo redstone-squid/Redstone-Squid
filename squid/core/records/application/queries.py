@@ -347,7 +347,7 @@ class _RegisteredRanges:
     @classmethod
     async def load(cls, uow: PublicRecordUnitOfWork) -> Self:
         ranges = await uow.door_ranges.list_registered()
-        editions = {coverage.edition for _, coverage in ranges}
+        editions: set[Edition] = {coverage.edition for _, coverage in ranges}
         return cls(
             ranges, {edition: await uow.record_settings.active_current_version_id(edition) for edition in editions}
         )

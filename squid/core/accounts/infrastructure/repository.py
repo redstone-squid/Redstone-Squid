@@ -7,7 +7,7 @@ import uuid
 from collections.abc import Callable, Collection, Sequence
 from itertools import batched
 
-from sqlalchemy import ColumnElement, case, delete, func, literal, or_, select, text, update
+from sqlalchemy import ColumnElement, Nullable, case, delete, func, literal, or_, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from whenever import Instant
@@ -586,7 +586,7 @@ class PostgresAccountRepository:
             .scalar_subquery()
         )
         rows = await session.execute(
-            select(BuildCredit.id, BuildCredit.build_id, BuildCredit.role, owners.c.account_id, visible)
+            select(BuildCredit.id, BuildCredit.build_id, BuildCredit.role, owners.c.account_id, Nullable(visible))
             .join(Build, Build.id == BuildCredit.build_id)
             .outerjoin(
                 owners, (owners.c.build_id == BuildCredit.build_id) & (owners.c.position == BuildCredit.position)

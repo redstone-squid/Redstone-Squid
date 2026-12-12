@@ -554,15 +554,17 @@ async def test_retry_retains_failed_payload_and_rejects_its_stale_completion(
     assert [item.job_id for item in history.items] == [second.job_id]
     assert history.total == 2
     assert history.next is not None
+    next_page = history.next.selector()
     older = await transact(
         repository,
-        lambda uow: uow.finalization_jobs.list_attempts(DRAFT_ID, selector=history.next.selector(), page_size=1),
+        lambda uow: uow.finalization_jobs.list_attempts(DRAFT_ID, selector=next_page, page_size=1),
     )
     assert [item.job_id for item in older.items] == [first.job_id]
     assert older.prev is not None
+    prev_page = older.prev.selector()
     newer = await transact(
         repository,
-        lambda uow: uow.finalization_jobs.list_attempts(DRAFT_ID, selector=older.prev.selector(), page_size=1),
+        lambda uow: uow.finalization_jobs.list_attempts(DRAFT_ID, selector=prev_page, page_size=1),
     )
     assert [item.job_id for item in newer.items] == [second.job_id]
     retained = await transact(repository, lambda uow: uow.finalization_jobs.get_attempt(DRAFT_ID, first.job_id))

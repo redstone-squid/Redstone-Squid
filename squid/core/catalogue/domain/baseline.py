@@ -62,7 +62,7 @@ class TitleBaseline:
         omit_criterion: bool = False,
     ) -> CatalogueName:
         """A category defines allowed restrictions exhaustively. An untagged build does not."""
-        missing = []
+        missing: list[BaselineRestriction] = []
         omit_ids: set[int] = set()
         omit_labels: set[str] = set()
         for option in self.restrictions:
@@ -85,9 +85,10 @@ class TitleBaseline:
             if omit_ids:
                 title = title.without_restrictions(omit_ids, omit_labels)
             return title.render(opposites=tuple(item.opposite for item in missing), omit_criterion=omit_criterion)
+        name = title
         for option in reversed(missing):
-            title = option.display(title, present=False, criterion=criterion)
-        return title
+            name = option.display(name, present=False, criterion=criterion)
+        return name
 
 
 @dataclass(frozen=True)

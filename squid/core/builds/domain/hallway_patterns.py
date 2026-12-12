@@ -38,15 +38,17 @@ class HallwaySlice:
 
     @property
     def stargate(self) -> bool:
-        return self.open_lining == {"glass"} and self.closed_lining == self.open_ring == {"quartz_like"}
+        return self.open_lining == frozenset({"glass"}) and self.closed_lining == self.open_ring == frozenset(
+            {"quartz_like"}
+        )
 
     @property
     def rail(self) -> str | None:
         width = self.opening.width
         mid = width // 2
-        if self.tracks in ({mid}, {(width - 1) // 2}):
+        if self.tracks in (frozenset({mid}), frozenset({(width - 1) // 2})):
             return "rail"
-        if self.tracks == {mid - 1, mid + width % 2}:
+        if self.tracks == frozenset({mid - 1, mid + width % 2}):
             return "dual_rail"
         return None
 
@@ -79,7 +81,7 @@ class HallwayPatterns:
         return cls(
             shapes,
             first.rail if all(section.rail == first.rail for section in slices) else None,
-            all(section.open_lining == section.closed_lining == {"quartz_like"} for section in slices),
+            all(section.open_lining == section.closed_lining == frozenset({"quartz_like"}) for section in slices),
             all(section.stargate for section in slices),
         )
 

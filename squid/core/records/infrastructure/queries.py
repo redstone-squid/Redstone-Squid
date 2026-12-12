@@ -494,10 +494,10 @@ class PostgresRecordQueries:
         for criterion, door_type, w, h, d, frequency in await session.execute(
             (await self._current(broad)).with_only_columns(*dimensions, func.count()).group_by(*dimensions)
         ):
-            known = w is not None and h is not None and d is not None
+            opening = (w, h, d) if w is not None and h is not None and d is not None else None
             flippable = door_type in FLIPPABLE_ORIENTATIONS
             matches_opening = filters.door_opening.is_any or (
-                known and filters.door_opening.contains((w, h, d), flippable=flippable)
+                opening is not None and filters.door_opening.contains(opening, flippable=flippable)
             )
             matches_criterion = not filters.criteria or criterion in filters.criteria
             matches_orientation = (not filters.door_orientations or door_type in filters.door_orientations) and (
@@ -505,9 +505,10 @@ class PostgresRecordQueries:
             )
             if matches_opening and matches_orientation:
                 criteria.add(criterion)
-            if matches_opening and matches_criterion and door_type is not None:
+            if matches_opening and matches_criterion:
                 orientations.add(door_type)
-            if known and matches_criterion and matches_orientation:
+            if opening is not None and matches_criterion and matches_orientation:
+                w, h, d = opening
                 sizes[w, h, flippable] += frequency
                 openings.add((w, h, d, flippable))
 

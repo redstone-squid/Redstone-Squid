@@ -24,6 +24,7 @@ from squid.core.records.application.metrics import RecordHolderSummary
 from squid.core.records.application.ports import PublicBuildSummaryReader
 from squid.core.records.domain.regions.widths import DEFAULT_REGION_LIMITS, RegionAnalysisStatus
 from squid.core.unit_of_work import UnitOfWorkFactory
+from squid.core.versions.domain import Edition
 from squid.core.worker_context import worker_execution
 
 logger = logging.getLogger(__name__)
@@ -114,10 +115,8 @@ class RangePublicationService:
         async with self._uow_factory() as uow:
             page = await uow.door_ranges.list_registrations(filters, selector=selector, page_size=page_size)
             # Following the pin names the version it currently resolves to.
-            pins = {
-                edition: await uow.record_settings.active_current_version_id(edition)
-                for edition in {item.query.edition for item in page.items if item.query.follow_current_version}
-            }
+            editions: set[Edition] = {item.query.edition for item in page.items if item.query.follow_current_version}
+            pins = {edition: await uow.record_settings.active_current_version_id(edition) for edition in editions}
             labels = await uow.door_ranges.labels(
                 tuple(
                     (

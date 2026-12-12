@@ -168,7 +168,9 @@ class BuildAnswers:
         """The unofficial names `after` keeps. A kept restriction stays in its restriction list."""
         if "restriction_proposals" not in self.answers:
             return self.unresolved
-        lists = {normalize_tag_name(name): owner for owner, name in self.unresolved.restrictions}
+        lists: dict[str, RestrictionField] = {
+            normalize_tag_name(name): owner for owner, name in self.unresolved.restrictions
+        }
         new: RestrictionField = "miscellaneous_restrictions"
         return UnresolvedTags().add(
             restrictions=(

@@ -274,6 +274,6 @@ async def _main(command: str) -> int:
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0] if __doc__ else None)
     parser.add_argument("command", choices=("sync", "export"))
     raise SystemExit(asyncio.run(_main(parser.parse_args().command)))

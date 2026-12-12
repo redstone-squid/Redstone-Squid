@@ -5,7 +5,7 @@ from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from dataclasses import dataclass
 from functools import partial
 from types import TracebackType
-from typing import Literal, Self
+from typing import Generic, Literal, Self, TypeVar
 
 import anyio
 from anyio import CancelScope
@@ -111,8 +111,11 @@ class SessionUnitOfWork:
             self._session = None
 
 
+SnapshotUow = TypeVar("SnapshotUow", bound=UnitOfWork, covariant=True)
+
+
 @dataclass(frozen=True, slots=True)
-class ExportSnapshot[UowT: UnitOfWork]:
+class ExportSnapshot(Generic[SnapshotUow]):  # noqa: UP046 - preserve covariance through the factory
     """One read-only PostgreSQL snapshot that every query of a download reads from.
 
     Query the session directly, or reuse application readers through `uow_factory`, whose
@@ -120,7 +123,7 @@ class ExportSnapshot[UowT: UnitOfWork]:
     """
 
     session: AsyncSession
-    uow_factory: UnitOfWorkFactory[UowT]
+    uow_factory: UnitOfWorkFactory[SnapshotUow]
 
 
 type UnitOfWorkBuilder[UowT: UnitOfWork] = Callable[[async_sessionmaker[AsyncSession], ActingContext], UowT]

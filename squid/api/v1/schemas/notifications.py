@@ -157,7 +157,7 @@ class NotificationSubscriptionDetail(BaseModel):
             creator_id=subscription.creator_id,
             record_id=subscription.record_id,
             record_scope=subscription.record_scope,
-            filter=criteria_filter,
+            filter=dict(criteria_filter) if criteria_filter is not None else None,
             subject_label=follow.label,
             subject_href=follow.href,
             filter_summary=None if follow.filter_summary is None else follow.filter_summary.resolve(),

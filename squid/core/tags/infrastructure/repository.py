@@ -3,7 +3,7 @@
 from collections.abc import Callable, Sequence
 from typing import override
 
-from sqlalchemy import Select, exists, func, or_, select, text
+from sqlalchemy import Nullable, Select, exists, func, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload, with_expression
 from whenever import Instant
@@ -65,7 +65,7 @@ class PostgresTagDefinitionRepository(TagDefinitionRepository):
         session = self._active_session()
         rows = (
             await session.execute(
-                select(TagDefinition, Account.public_account_id, AccountProfile.display_name)
+                select(TagDefinition, Nullable(Account.public_account_id), AccountProfile.display_name)
                 .outerjoin(Account, Account.id == TagDefinition.created_by_account_id)
                 .outerjoin(AccountProfile, (AccountProfile.account_id == Account.id) & AccountProfile.hidden.is_(False))
                 .where(

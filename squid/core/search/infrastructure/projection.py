@@ -434,7 +434,9 @@ class SearchProjectionLoader:
             for assignment in approved_assignments
             if assignment.definition.authority == "official" and assignment.definition.semantic_kind == "pattern"
         )
-        creator_names = tuple(name for creator in creators if (name := _mapped_text(creator, "name")) is not None)
+        creator_names = tuple(
+            creator_name for creator in creators if (creator_name := _mapped_text(creator, "name")) is not None
+        )
         attributed = attributed_credits()
         public_ids = public_account_ids()
         account_ids = tuple(
