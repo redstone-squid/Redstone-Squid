@@ -44,7 +44,8 @@
       items.flatMap(({ name, role, part, original }) => {
         const trimmed = name.trim();
         if (trimmed === "") return [];
-        const credit = original?.name === trimmed ? { ...original, role } : { name: trimmed, role };
+        const credit: Credit =
+          original?.name === trimmed ? { ...original, role } : { name: trimmed, role };
         delete credit.display_role;
         return [part.trim() === "" ? credit : { ...credit, display_role: part.trim() }];
       }),

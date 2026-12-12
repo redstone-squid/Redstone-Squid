@@ -31,6 +31,7 @@
     DoorParameterization,
     BuildEditMode,
     BuildMedia,
+    SchematicSharingChange,
     SchematicSharingSummary,
     FormFieldResponse,
     PublicBuildSummary,
@@ -535,7 +536,7 @@
                       remove_schematics: planned.flatMap(({ item, plan }) =>
                         plan.action === "remove" ? [item.id] : [],
                       ),
-                      sharing: planned.flatMap(({ item, plan }) =>
+                      sharing: planned.flatMap<SchematicSharingChange>(({ item, plan }) =>
                         plan.action === "withdraw"
                           ? [
                               {
