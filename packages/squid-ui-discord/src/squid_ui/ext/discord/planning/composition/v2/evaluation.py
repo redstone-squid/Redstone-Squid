@@ -10,6 +10,7 @@ from squid_ui.ext.discord.limits import V2Limits
 from squid_ui.ext.discord.planning.composition.constraints import button_violations
 from squid_ui.ext.discord.planning.composition.controls import ButtonRows, ControlProjection
 from squid_ui.ext.discord.planning.composition.projection import (
+    discord_sequence,
     discord_text,
     discord_time_prefix,
 )
@@ -194,24 +195,7 @@ class CandidateEvaluator[RenderTargetT]:
                     *(item for child in part.children for item in self.visit(child, in_panel=in_panel)),
                 )
             case TextSequenceRealization() as sequence:
-                rendered = (
-                    sequence.prefix
-                    + "".join(
-                        (sequence.separator if index and not item.continuation else "")
-                        + item.prefix
-                        + (
-                            "".join(tree.plain(node) for node in item.nodes)
-                            if sequence.literal
-                            else tree.markdown(item.nodes, discord=True, escape=self.context.escape_text)
-                        )
-                        for index, item in enumerate(sequence.display_items)
-                    )
-                    + sequence.suffix
-                )
-                if sequence.notice:
-                    rendered += ("\n" if rendered else "") + tree.markdown(
-                        sequence.notice, discord=True, escape=self.context.escape_text
-                    )
+                rendered = discord_sequence(sequence, self.context.escape_text)
                 return (
                     *self.rendered_text(rendered),
                     *(node for child in part.children for node in self.visit(child, in_panel=in_panel)),

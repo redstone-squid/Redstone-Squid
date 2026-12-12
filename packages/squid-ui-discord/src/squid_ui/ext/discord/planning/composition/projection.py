@@ -10,6 +10,7 @@ from squid_ui.planning import controls
 from squid_ui.planning.realizations import (
     ControlRealization,
     TextRealization,
+    TextSequenceRealization,
     TimeRealization,
 )
 
@@ -40,6 +41,27 @@ def discord_text(payload: TextRealization, escape: Callable[[str], str] | None =
     if payload.role == "quote":
         return "\n".join("> " + line for line in content.splitlines())
     return content
+
+
+def discord_sequence(sequence: TextSequenceRealization, escape: Callable[[str], str] | None = None) -> str:
+    """Project a list or sequence with the same markers and escaping used for budget checks."""
+    rendered = (
+        sequence.prefix
+        + "".join(
+            (sequence.separator if index and not item.continuation else "")
+            + item.prefix
+            + (
+                "".join(tree.plain(node) for node in item.nodes)
+                if sequence.literal
+                else tree.markdown(item.nodes, discord=True, escape=escape)
+            )
+            for index, item in enumerate(sequence.display_items)
+        )
+        + sequence.suffix
+    )
+    if sequence.notice:
+        rendered += ("\n" if rendered else "") + tree.markdown(sequence.notice, discord=True, escape=escape)
+    return rendered
 
 
 def discord_time_prefix(payload: TimeRealization, escape: Callable[[str], str] | None = None) -> str:

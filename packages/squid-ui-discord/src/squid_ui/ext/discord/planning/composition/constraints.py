@@ -6,11 +6,12 @@ from squid_ui.content.entity import ConversationType
 from squid_ui.errors import DrawInvariantError
 from squid_ui.ext.discord import scene
 from squid_ui.ext.discord.limits import ComponentLimits, V2Limits
-from squid_ui.ext.discord.planning.composition.projection import resolve_button, resolve_select
+from squid_ui.ext.discord.planning.composition.projection import discord_sequence, resolve_button, resolve_select
 from squid_ui.ext.discord.planning.realizations import GalleryRealization, ThumbnailRealization
 from squid_ui.native import NativeValue
 from squid_ui.planning.composition import (
     CandidateViolation,
+    CapacityExceeded,
     ConstraintViolation,
     LocalCapacityExceeded,
     OccurrenceId,
@@ -23,7 +24,9 @@ from squid_ui.planning.realizations import (
     EntityRealization,
     ImageRealization,
     SelectRealization,
+    TextSequenceRealization,
 )
+from squid_ui.target_types import Axis
 
 
 def select_violations(
@@ -125,6 +128,19 @@ def constrain_offers[R](
                 if offer.fragments is None or (paged and not custom) or component.select_options == 0:
                     context.work.consume(len(node.options))
                     errors = select_violations(resolve_select(node), component, identity, paged=paged)
+            case TextSequenceRealization() if (
+                v2 is not None
+                and offer.region is not None
+                and offer.fragments is not None
+                and offer.fragments.legal_ends == (len(payload.items),)
+                and offer.fragments.payload == payload.fragment
+            ):
+                # Splitting an unrelated menu can never rescue an indivisible list
+                # that already exceeds the entire message's text budget.
+                context.work.consume(len(payload.items))
+                used = len(discord_sequence(payload, context.escape_text))
+                if used > v2.total_text:
+                    errors = (CapacityExceeded(identity, Axis.DISPLAY_TEXT, used, v2.total_text),)
             case ImageRealization() | ThumbnailRealization() | GalleryRealization() if v2 is not None and (
                 offer.fragments is None
                 or (isinstance(payload, GalleryRealization) and offer.fragments.payload == payload.fragment)

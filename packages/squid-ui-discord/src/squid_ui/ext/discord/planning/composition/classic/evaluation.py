@@ -9,7 +9,7 @@ from squid_ui.ext.discord import scene
 from squid_ui.ext.discord.limits import ClassicLimits, DiscordAxis
 from squid_ui.ext.discord.planning.composition.classic.validation import embed_text_size, message_cost
 from squid_ui.ext.discord.planning.composition.controls import ButtonRows, ControlProjection
-from squid_ui.ext.discord.planning.composition.projection import discord_text
+from squid_ui.ext.discord.planning.composition.projection import discord_sequence, discord_text
 from squid_ui.ext.discord.planning.realizations import CardRealization, ClassicContentRealization, PremiumRealization
 from squid_ui.planning.composition import (
     CandidateComposition,
@@ -233,21 +233,7 @@ def evaluate_candidate[RenderTargetT](
                 else:
                     text(discord_text(payload, context.escape_text))
             case TextSequenceRealization() as sequence:
-                text(
-                    sequence.prefix
-                    + "".join(
-                        (sequence.separator if index and not item.continuation else "")
-                        + item.prefix
-                        + (
-                            "".join(tree.plain(node) for node in item.nodes)
-                            if sequence.literal
-                            else markdown(item.nodes)
-                        )
-                        for index, item in enumerate(sequence.display_items)
-                    )
-                    + sequence.suffix
-                    + (("\n" if sequence.display_items else "") + markdown(sequence.notice) if sequence.notice else "")
-                )
+                text(discord_sequence(sequence, context.escape_text))
                 for child in part.children:
                     visit(child, output, embedded=embedded)
             case TableRealization() as table:
