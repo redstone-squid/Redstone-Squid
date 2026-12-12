@@ -55,7 +55,7 @@ async def test_long_record_names_and_holder_return_on_page_two(size: int, locale
     screen = _screen(initial_id=None, records=records, initial_records=True, record_tools=tools)
     config = sd.Config(defaults=HOST_DEFAULTS, localization=AsyncMock(return_value=localization_for(locale)))
     async with stage(screen, owner=object(), config=config) as ui:
-        form = await ui.press_for_form("records.seek.jump")
+        form = await ui.press("records.seek.jump", expect="form")
         await form.submit({"page": 2, "fetch_size": size})
         assert records.list_page.await_count == 2
         assert ui.control("records.seek.jump").payload["label"] == "2 / 2"

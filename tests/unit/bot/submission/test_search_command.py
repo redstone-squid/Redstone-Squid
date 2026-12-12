@@ -395,7 +395,7 @@ async def test_search_jump_form_preserves_the_query_and_fetches_the_requested_pa
     request = SearchRequest("door width:2", page_size=5)
     screen = SearchScreen(FakeClient.serving(bot_application(search=service)), request, await service.search(request))
     async with stage(screen) as ui:
-        form = await ui.press_for_form("search.seek.jump")
+        form = await ui.press("search.seek.jump", expect="form")
         await form.submit({"page": "37"})
         assert service.requests[-1].offset == 180
         assert service.requests[-1].query == request.query

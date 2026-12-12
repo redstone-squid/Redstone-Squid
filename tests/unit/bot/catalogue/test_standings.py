@@ -66,7 +66,7 @@ async def test_compare_holder_and_another_build_without_losing_category() -> Non
         assert "Swift" in "\n".join(ui.texts())
         assert "7 gt / 7 gt" in "\n".join(ui.texts())
         for other in (42, 9):
-            form = await ui.press_for_form("compare-id")
+            form = await ui.press("compare-id", expect="form")
             await form.submit({"id": other})
         queries.compare.assert_awaited_with(2, 9)
         assert "Big" in "\n".join(ui.texts())

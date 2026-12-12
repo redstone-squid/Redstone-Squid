@@ -105,7 +105,7 @@ async def test_gallery_records_controls_and_modal_fields_in_order(tmp_path: Path
     try:
         async with sd.testing.stage(Editor()) as ui:
             await ui.select("category", ["door"])
-            form = await ui.press_for_form("edit")
+            form = await ui.press("edit", expect="form")
             await form.submit({"width": "12345"})
     finally:
         uninstall()

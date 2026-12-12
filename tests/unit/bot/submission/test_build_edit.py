@@ -174,7 +174,7 @@ async def test_profile_nomination_preserves_the_separately_entered_credit_name()
             ui.interaction.client,
             SimpleNamespace(suggestions=SuggestionService(SuggestionRegistry.of((profile,)), actor=AnonymousActor())),
         )
-        form = await ui.press_for_form("add-name")
+        form = await ui.press("add-name", expect="form")
         await form.submit({"kind": "name", "name": "RedFox", "profile_query": "Alice", "role": "creator"})
         await ui.select("credit-match", ["0"])
     credits = read_credits(workspace.answers["credits"])
@@ -424,7 +424,7 @@ async def test_overall_size_can_be_undone_and_redone_across_two_modal_edits() ->
     screen = editor(_door())
     async with stage(screen) as ui:
         for size in ("3x4x5", "5x6x7"):
-            form = await ui.press_for_form("build_size.edit")
+            form = await ui.press("build_size.edit", expect="form")
             await form.submit({"capture_size": size})
 
         await ui.press("local-undo")

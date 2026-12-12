@@ -423,8 +423,8 @@ async def test_modal_sections_open_in_place_and_keep_the_overview() -> None:
     application, drafts = setup(revision=10)
     editor = await open_editor(application, drafts)
     async with stage(editor) as ui:
-        first = await ui.press_for_form("dimensions_versions.edit")
-        stale = await ui.press_for_form("dimensions_versions.edit")
+        first = await ui.press("dimensions_versions.edit", expect="form")
+        stale = await ui.press("dimensions_versions.edit", expect="form")
         assert len(first.modal.children) == 2
         assert ui.query('TextInput[custom_id="capture_size"][required=false]', view=first.modal).exists()
         assert ui.query('TextInput[custom_id="version_compatibility"]', view=first.modal).exists()
@@ -470,7 +470,7 @@ async def test_compatibility_editor_adds_a_closed_release_range() -> None:
     await editor.workspace.load_options(editor.workspace.fields)
     child = SectionEditorScreen(editor.workspace, "versions")
     async with stage(child) as ui:
-        modal = await ui.press_for_form("add_Java")
+        modal = await ui.press("add_Java", expect="form")
         await modal.submit({"kind": ["between"], "first": "1.20.0", "last": "1.21.0", "exclude": ["include"]})
         assert any("1.20.0" in text and "1.21.0" in text for text in ui.texts())
         await ui.select("remove_Java", ["0"])
@@ -502,13 +502,13 @@ async def test_door_size_may_omit_depth_but_not_width() -> None:
     # Other sizes need their own message, so the door's size has its own editor message.
     async with stage(SectionEditorScreen(editor.workspace, "door_geometry")) as ui:
         assert "**Other sizes:** Built at one size" in ui.texts()
-        form = await ui.press_for_form("form_door_geometry_0")
+        form = await ui.press("form_door_geometry_0", expect="form")
         await form.submit({"opening_size": "2 x 3", "door_orientation": "door"})
         assert "opening_depth" not in drafts.current.snapshot.answers
         assert any("Opening size: 2 x 3 x ?" in text for text in ui.texts())
         assert not any("Opening size: 2 x 3 x ? —" in text for text in ui.texts())
 
-        form = await ui.press_for_form("form_door_geometry_0")
+        form = await ui.press("form_door_geometry_0", expect="form")
         await form.submit({"opening_size": "? x 3", "door_orientation": "door"})
         assert any("Opening size: ? x 3 x ? — ⚠️" in text for text in ui.texts())
 
@@ -540,7 +540,7 @@ async def test_saved_ticks_show_as_seconds_and_prefill_the_modal_losslessly() ->
     assert "Opening time: 0.35s" in rendered_text(editor)
     # Six timings take two modals, so the section has its own editor message.
     async with stage(SectionEditorScreen(editor.workspace, "door_timing")) as ui:
-        form = await ui.press_for_form("form_door_timing_0")
+        form = await ui.press("form_door_timing_0", expect="form")
         assert ui.query('TextInput[custom_id="opening_time"][default="0.35s"]', view=form.modal).exists()
     assert parse_build_ticks("0.35s") == 7
 
@@ -1030,7 +1030,7 @@ async def test_empty_catalogue_search_can_be_cleared_without_losing_selections()
     ws = (await open_editor(*setup())).workspace
     async with stage(SectionEditorScreen(ws, "tags")) as ui:
         await ui.select("pick_restrictions", ["funnel"])
-        form = await ui.press_for_form("search_restrictions")
+        form = await ui.press("search_restrictions", expect="form")
         await form.submit({"query": "no-such-tag"})
         assert any("No matching choices" in text for text in ui.texts())
 
@@ -1049,13 +1049,13 @@ async def test_catalogue_search_keeps_selections_outside_the_results() -> None:
         await ws.save_values(tx, {"restrictions": ["funnel"]})
     child = SectionEditorScreen(ws, "tags")
     async with stage(child) as ui:
-        form = await ui.press_for_form("search_restrictions")
+        form = await ui.press("search_restrictions", expect="form")
         await form.submit({"query": "lamp"})
         await ui.select("pick_restrictions", ["full_lamp"])
         assert ws.stored_answers["restrictions"] == ["funnel", "full_lamp"]
         await ui.select("pick_restrictions", [])
         assert ws.stored_answers["restrictions"] == ["funnel"]
-        form = await ui.press_for_form("search_restrictions")
+        form = await ui.press("search_restrictions", expect="form")
         await form.submit({"query": "absent-tag"})
         assert any("No matching choices. Clear the search to see all choices." in text for text in ui.texts())
 
@@ -1077,7 +1077,7 @@ async def test_credit_row_edit_keeps_provider_identity_and_evidence() -> None:
     child = SectionEditorScreen(ws, "identity")
     revision = ws.revision
     async with stage(child) as ui:
-        form = await ui.press_for_form("edit-0")
+        form = await ui.press("edit-0", expect="form")
         await form.submit({"name": "New display", "role": ["designer"]})
     assert ws.stored_answers["credits"] == [replace(original, name="New display", role=CreditRole.DESIGNER).to_json()]
     assert drafts.changes[-1].base_revision == revision
@@ -1108,7 +1108,7 @@ async def test_credit_reference_form_preserves_existing_evidence(
     child = SectionEditorScreen(ws, "identity")
     async with stage(child) as ui:
         assert "Advanced credit lines" not in ui.texts()
-        form = await ui.press_for_form("identity-reference")
+        form = await ui.press("identity-reference", expect="form")
         await form.submit({"kind": [kind], "reference": reference, "name": "New builder", "role": ["designer"]})
     expected = Credit(
         kind=CreditKind.DISCORD if kind == "discord_username" else CreditKind(kind),
@@ -1132,7 +1132,7 @@ async def test_credit_editor_pages_and_edits_rows_beyond_the_first_window() -> N
     async with stage(child) as ui:
         ui.control("edit-0")
         await ui.press(selector='Button[label="Next"]')
-        form = await ui.press_for_form("edit-5")
+        form = await ui.press("edit-5", expect="form")
         await form.submit({"name": "Updated builder", "role": ["designer"]})
         saved = ws.stored_answers["credits"]
         assert isinstance(saved, list)
@@ -1159,7 +1159,7 @@ async def test_catalogue_picker_keeps_selection_across_menus() -> None:
         await ui.select("pick_restrictions", [])
         assert ws.stored_answers["restrictions"] == ["restriction-0"]
         for _ in range(2):
-            form = await ui.press_for_form("search_restrictions")
+            form = await ui.press("search_restrictions", expect="form")
             await form.submit({"query": ""})
             assert ui.control("pick_restrictions").payload["options"][0]["value"] == "restriction-0"
             assert not ui.root.presentation.pending_reveals

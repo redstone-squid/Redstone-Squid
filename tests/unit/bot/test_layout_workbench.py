@@ -152,7 +152,7 @@ async def test_form_submission_is_one_undoable_edit() -> None:
     draft = BuildInput()
     editor = Workbench(draft)
     async with sd.testing.stage(editor) as ui:
-        form = await ui.press_for_form("edit")
+        form = await ui.press("edit", expect="form")
         form.assert_within_limits()
         await form.submit(
             {"name": "Vault door", "dimensions": "5x5x4", "ticks": "24", "description": "A wider vault door."}
@@ -169,7 +169,7 @@ async def test_invalid_form_keeps_draft_and_offers_prefilled_retry() -> None:
     draft = BuildInput()
     editor = Workbench(draft)
     async with sd.testing.stage(editor) as ui:
-        form = await ui.press_for_form("edit")
+        form = await ui.press("edit", expect="form")
         attempt = await form.submit(
             {"name": "Vault door", "dimensions": "0x4x3", "ticks": "24", "description": "A wider vault door."}
         )

@@ -301,7 +301,7 @@ class TestOperationalInspectorSections:
                 ("Button[", "expected an attribute name"),
                 ("Modal", "No matching components."),
             ):
-                form = await ui.press_for_form("inspect-components")
+                form = await ui.press("inspect-components", expect="form")
                 await form.submit({"selector": selector})
                 rendered = str(ui.texts())
                 assert expected.lower() in rendered.lower()

@@ -28,7 +28,7 @@ async def test_report_sends_the_kind_and_its_details() -> None:
     async with stage(screen) as ui:
         ui.assert_within_limits()
         assert any("use Versions instead" in text for text in ui.texts())
-        form = await ui.press_for_form("wrong-category")
+        form = await ui.press("wrong-category", expect="form")
         await form.submit({"category": "Extender", "note": "It pushes blocks"})
         assert any("Moderators will look at your report" in text for text in ui.texts())
     reports.submit.assert_awaited_once_with(
@@ -80,7 +80,7 @@ async def test_maintainers_settle_a_release_and_members_add_results() -> None:
         compatibility.settle_reports.assert_awaited_once_with(12, "Java 1.21.4", compatible=False)
         assert any("Updated Java 1.21.4." in text for text in ui.texts())
 
-        form = await ui.press_for_form("add")
+        form = await ui.press("add", expect="form")
         await form.submit({"version": "1.21.4", "works": "works"})
     compatibility.report.assert_awaited_once_with(12, "1.21.4", compatible=True)
 

@@ -68,7 +68,7 @@ async def test_text_edits_replace_builder_filters_and_apply_exact_query() -> Non
     async with stage(screen) as ui:
         await ui.press("remove-1")
         assert screen.query.text == "title:door"
-        form = await ui.press_for_form("advanced")
+        form = await ui.press("advanced", expect="form")
         await form.submit({"query": "width>=5 AND NOT tag:slime"})
         assert len(screen.clauses) == 2
         await ui.press("remove-0")
@@ -79,10 +79,10 @@ async def test_text_edits_replace_builder_filters_and_apply_exact_query() -> Non
 async def test_edit_boolean_group_preserves_other_clauses() -> None:
     screen = editor("(width:3 OR width:4) AND height:5")
     async with stage(screen) as ui:
-        form = await ui.press_for_form("edit-0")
+        form = await ui.press("edit-0", expect="form")
         await form.submit({"value": "6", "operator": "0"})
         assert screen.query.text == "(width:6 OR width:4) AND height:5"
-        form = await ui.press_for_form("advanced")
+        form = await ui.press("advanced", expect="form")
         await form.submit({"query": ""})
         assert screen.query.text == ""
         assert screen.clauses == ()
@@ -216,7 +216,7 @@ async def test_selected_fields_apply_together_after_all_values_are_entered(monke
         await _choose(ui, "filter-lookup", "width", "creator", "kind")
         assert "## Filter by Width (1 of 3)" in ui.texts()
 
-        form = await ui.press_for_form("value")
+        form = await ui.press("value", expect="form")
         await form.submit({"value": "5", "operator": "2"})
         assert "## Filter by Creator (2 of 3)" in ui.texts()
         await _choose(ui, "value-lookup", "Steve")
@@ -240,7 +240,7 @@ async def test_cancelling_a_filter_batch_discards_entered_values(monkeypatch: py
         _install(ui, monkeypatch, service)
         await ui.press("field")
         await _choose(ui, "filter-lookup", "width", "height")
-        form = await ui.press_for_form("value")
+        form = await ui.press("value", expect="form")
         await form.submit({"value": "5", "operator": "2"})
         assert ui.control("change-field").payload["label"] == "Cancel adding filters"
         await ui.press("change-field")
@@ -248,7 +248,7 @@ async def test_cancelling_a_filter_batch_discards_entered_values(monkeypatch: py
         assert screen.query.text == ""
         cast(AsyncMock, screen.on_apply).assert_not_awaited()
         await _choose(ui, "filter-lookup", "height")
-        form = await ui.press_for_form("value")
+        form = await ui.press("value", expect="form")
         await form.submit({"value": "7", "operator": "0"})
         assert screen.query.text == "height:7"
 
@@ -283,7 +283,7 @@ async def test_filter_edit_and_remove_share_one_action_row() -> None:
 async def test_guided_edits_preserve_or_and_negation() -> None:
     screen = editor('(closing_time>"5" OR opening_time>"5") AND NOT width:3')
     async with stage(screen) as ui:
-        first = await ui.press_for_form("edit-0")
+        first = await ui.press("edit-0", expect="form")
         assert {
             getattr(item, "custom_id", None) for item in first.modal.walk_children() if hasattr(item, "custom_id")
         } == {
@@ -296,7 +296,7 @@ async def test_guided_edits_preserve_or_and_negation() -> None:
         assert screen.query.text == '(closing_time>7 OR opening_time>"5") AND NOT width:3'
         await ui.press("remove-1")
         assert screen.query.text == "closing_time>7 AND NOT width:3"
-        second = await ui.press_for_form("edit-1")
+        second = await ui.press("edit-1", expect="form")
         await second.submit({"value": "4", "operator": "0"})
         assert screen.query.text == "closing_time>7 AND NOT width:4"
 
@@ -304,7 +304,7 @@ async def test_guided_edits_preserve_or_and_negation() -> None:
 async def test_guided_range_edit_prefills_and_preserves_bounds() -> None:
     screen = editor("width:[3 TO 5] OR height:7")
     async with stage(screen) as ui:
-        form = await ui.press_for_form("edit-0")
+        form = await ui.press("edit-0", expect="form")
         await form.submit({"value": "4", "upper": "6", "operator": "5"})
         assert screen.query.text == "width:[4 TO 6] OR height:7"
 
@@ -312,7 +312,7 @@ async def test_guided_range_edit_prefills_and_preserves_bounds() -> None:
 async def test_keyword_edit_treats_query_syntax_as_literal_text() -> None:
     screen = editor("door OR width:3")
     async with stage(screen) as ui:
-        form = await ui.press_for_form("edit-0")
+        form = await ui.press("edit-0", expect="form")
         await form.submit({"value": "door AND height:99"})
         assert screen.query.text == '"door AND height:99" OR width:3'
 
@@ -329,7 +329,7 @@ async def test_filter_picker_has_specific_search_copy_and_shows_search_text(monk
                 await anyio.sleep(0.01)
         assert "## Search" not in ui.texts()
         assert ui.control("filter-lookup.search").payload["label"] == "Search fields"
-        form = await ui.press_for_form("filter-lookup.search")
+        form = await ui.press("filter-lookup.search", expect="form")
         await form.submit({"query": "wid"})
         assert "wid" in ui.texts()
         ui.control("filter-lookup.search")
@@ -345,11 +345,11 @@ async def test_presence_filter_can_be_added_and_edited(monkeypatch: pytest.Monke
         _install(ui, monkeypatch, service)
         await ui.press("field")
         await _choose(ui, "filter-lookup", "volume")
-        form = await ui.press_for_form("volume.presence")
+        form = await ui.press("volume.presence", expect="form")
         await form.submit({"presence": "missing"})
         assert screen.query.text == "title:door AND volume IS NOT SET"
         assert ui.control("edit-1").payload["label"] == "Volume is not set"
-        form = await ui.press_for_form("edit-1")
+        form = await ui.press("edit-1", expect="form")
         await form.submit({"presence": "set"})
         assert screen.query.text == "title:door AND volume IS SET"
 
@@ -358,10 +358,10 @@ async def test_not_filter_button_preserves_and_can_remove_negation() -> None:
     screen = editor("NOT width:3 OR height:5")
     async with stage(screen) as ui:
         assert ui.control("edit-0").payload["label"] == "Not: Width is 3"
-        form = await ui.press_for_form("edit-0")
+        form = await ui.press("edit-0", expect="form")
         await form.submit({"value": "4", "operator": "0", "negated": True})
         assert screen.query.text == "NOT width:4 OR height:5"
-        form = await ui.press_for_form("edit-0")
+        form = await ui.press("edit-0", expect="form")
         await form.submit({"value": "4", "operator": "0", "negated": False})
         assert screen.query.text == "width:4 OR height:5"
         await ui.press("remove-0")
@@ -385,7 +385,7 @@ async def test_panels_keep_filter_rows_and_survive_filter_edits(monkeypatch: pyt
         assert ui.control("sort").payload["style"] == 3
         picker = screen.sort_picker
         await ui.press(selector='Button[label="Next"]')
-        form = await ui.press_for_form("edit-2")
+        form = await ui.press("edit-2", expect="form")
         await form.submit({"value": "8", "operator": "0"})
         assert screen.query.text == "width:3 AND height:5 AND depth:8"
         assert screen.sort_picker is picker
@@ -410,7 +410,7 @@ async def test_add_several_bounds_then_change_fields_without_closing_panel(monke
         await ui.press("field")
         await _choose(ui, "filter-lookup", "width")
         for value, operator in (("3", "4"), ("5", "2")):
-            form = await ui.press_for_form("value")
+            form = await ui.press("value", expect="form")
             await form.submit({"value": value, "operator": operator})
             assert screen.filter_open
             assert screen.selected is not None
@@ -418,7 +418,7 @@ async def test_add_several_bounds_then_change_fields_without_closing_panel(monke
         assert screen.query.text == "width>=3 AND width<=5"
         await ui.press("change-field")
         await _choose(ui, "filter-lookup", "height")
-        form = await ui.press_for_form("value")
+        form = await ui.press("value", expect="form")
         await form.submit({"value": "7", "operator": "0"})
         assert screen.query.text == "width>=3 AND width<=5 AND height:7"
         ui.control("edit-2")

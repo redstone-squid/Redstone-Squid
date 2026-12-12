@@ -63,7 +63,7 @@ async def test_stage_drives_facade_dispatch_and_forms_by_semantic_key() -> None:
 
         await ui.press("add")
         await ui.select("filter", ["redstone"])
-        form = await ui.press_for_form("rename")
+        form = await ui.press("rename", expect="form")
         form.assert_within_limits()
         await form.submit({"name": "New name"})
 
@@ -71,6 +71,17 @@ async def test_stage_drives_facade_dispatch_and_forms_by_semantic_key() -> None:
         ui.assert_within_limits()
 
     assert ui.root.finished
+
+
+async def test_press_requires_a_modal_only_when_expected() -> None:
+    async with sd.testing.stage(Editor()) as ui:
+        with pytest.raises(AssertionError, match="did not open exactly one modal"):
+            await ui.press("add", expect="form")
+        form = await ui.press(selector='Button[label="Rename"]', expect="form")
+        await form.submit({"name": "First"})
+        form = await ui.press(ui.control("rename"), expect="form")
+        await form.submit({"name": "Second"})
+        assert ui.texts() == ["Second: 1"]
 
 
 def _installed_bot() -> commands.Bot:

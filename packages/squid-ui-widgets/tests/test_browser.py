@@ -288,7 +288,7 @@ async def test_search_picker_accumulates_selections_across_menu_windows() -> Non
         lambda _query: source, identity=str, label=str, maximum=40, on_pick=picked, pagination=sl.pages.auto(size=60)
     )
     async with stage(picker) as ui:
-        form = await ui.press_for_form("lookup.search")
+        form = await ui.press("lookup.search", expect="form")
         await form.submit({"query": "entries"})
         assert ui.control("lookup.results").payload["max_values"] == 25
         await ui.select("lookup.results", ["0", "24"])
@@ -349,7 +349,7 @@ async def test_every_picked_result_can_be_removed_after_a_full_menu_submission(m
         pagination=sl.pages.auto(size=60),
     )
     async with stage(picker) as ui:
-        form = await ui.press_for_form("lookup.search")
+        form = await ui.press("lookup.search", expect="form")
         await form.submit({"query": "entries"})
         await ui.select("lookup.results", entries[:25])
         assert picker.picked == entries[:25]

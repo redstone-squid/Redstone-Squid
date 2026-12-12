@@ -30,7 +30,7 @@ async def test_measurement_requires_review_before_replacing_answers() -> None:
     app, drafts = setup("door")
     editor = await open_editor(app, drafts)
     async with stage(VolumeScreen(editor.workspace)) as ui:
-        form = await ui.press_for_form("measure")
+        form = await ui.press("measure", expect="form")
         await form.submit(CYCLE)
         assert any("32 cubic blocks" in text for text in ui.texts())
         assert not drafts.changes

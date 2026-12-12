@@ -220,7 +220,7 @@ async def test_role_creation_derives_available_slug(name: str, expected: str) ->
     )
     async with stage(screen) as ui:
         await ui.press("nav-roles")
-        form = await ui.press_for_form("create-role")
+        form = await ui.press("create-role", expect="form")
         await form.submit({"name": name, "rank": 0, "scope": "guild"})
     (command,) = edits.commands
     assert command.kind == ROLE_CREATE
@@ -247,7 +247,7 @@ async def test_rule_form_keeps_subject_and_scope_after_switching_targets() -> No
         selected=(sl.entity.EntityRef(sl.entity.EntityKind.ROLE, 99),),
     )
     async with stage(screen) as ui:
-        original = await ui.press_for_form("custom-pattern")
+        original = await ui.press("custom-pattern", expect="form")
         with transaction():
             await screen._change_subject(selection)
             await screen._change_scope(choice_event("global"))
@@ -353,7 +353,7 @@ async def test_revoked_grant_cannot_confirm_review() -> None:
         actor=admin_actor,
     )
     async with stage(screen) as ui:
-        form = await ui.press_for_form("custom-pattern")
+        form = await ui.press("custom-pattern", expect="form")
         await form.submit({"operation": "allow", "pattern": "squid.perm.node.view"})
         assert "## Review access change" in ui.texts()
         assert any("Alex" in text for text in ui.texts())

@@ -3,7 +3,7 @@
 from collections.abc import AsyncGenerator, Callable, Mapping, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, replace
-from typing import Any, Unpack, cast, overload
+from typing import Any, Literal, Unpack, cast, overload
 
 import discord
 from discord.ext import commands
@@ -250,16 +250,28 @@ class StagedUI[ComponentT: Component[ComponentsV2Target, Request[Any, Any]]]:
     @overload
     async def press(self, *, selector: Selector[Any] | str, user_id: int | None = None) -> InteractionHarness: ...
 
+    @overload
+    async def press(
+        self, key: str | StagedControl, *, expect: Literal["form"], user_id: int | None = None
+    ) -> StagedForm: ...
+
+    @overload
+    async def press(
+        self, *, selector: Selector[Any] | str, expect: Literal["form"], user_id: int | None = None
+    ) -> StagedForm: ...
+
     async def press(
         self,
         key: str | StagedControl | None = None,
         *,
         selector: Selector[Any] | str | None = None,
         user_id: int | None = None,
-    ) -> InteractionHarness:
+        expect: Literal["form"] | None = None,
+    ) -> InteractionHarness | StagedForm:
         """Press by semantic key, captured control, or selector matching one delivered button.
 
         A captured control must still have its original rendered ID.
+        Pass expect="form" to require exactly one modal and return it for submission.
         """
         if key is not None and selector is None:
             control, generation, message_id = self._located(key)
@@ -275,7 +287,19 @@ class StagedUI[ComponentT: Component[ComponentsV2Target, Request[Any, Any]]]:
         interaction = self._press_source(message_id, user_id)
         await self.root.dispatch(key, cast(discord.Interaction, interaction.source), generation=generation)
         self.assert_within_limits()
-        return interaction
+        if expect is None:
+            return interaction
+
+        records = interaction.modals
+        if len(records) != 1 or not records[0].args or not isinstance(records[0].args[0], discord.ui.Modal):
+            message = f"control {key!r} did not open exactly one modal"
+            raise AssertionError(message)
+        return StagedForm(
+            records[0].args[0],
+            client=self._client,
+            user_id=self._user_id if user_id is None else user_id,
+            check=self.assert_within_limits,
+        )
 
     async def select(
         self,
@@ -298,16 +322,6 @@ class StagedUI[ComponentT: Component[ComponentsV2Target, Request[Any, Any]]]:
         )
         self.assert_within_limits()
         return interaction
-
-    async def press_for_form(self, key: str, *, user_id: int | None = None) -> StagedForm:
-        """Press a semantic form trigger and return the generated native modal."""
-        actor = self._user_id if user_id is None else user_id
-        interaction = await self.press(key, user_id=actor)
-        records = interaction.modals
-        if len(records) != 1 or not records[0].args or not isinstance(records[0].args[0], discord.ui.Modal):
-            message = f"control {key!r} did not open exactly one modal"
-            raise AssertionError(message)
-        return StagedForm(records[0].args[0], client=self._client, user_id=actor, check=self.assert_within_limits)
 
     def assert_within_limits(self) -> None:
         """Check the current view against the supported serialization size limits."""

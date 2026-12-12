@@ -20,7 +20,7 @@ async def test_vote_row_edit_preserves_option_identity_and_weight() -> None:
     )
     screen = VoteEmojiEditor(Mock(spec=discord.Guild, id=7), VoteKind.GENERIC, before)
     async with stage(screen) as ui:
-        form = await ui.press_for_form("edit-0")
+        form = await ui.press("edit-0", expect="form")
         await form.submit({"emoji": "✅", "label": "Proceed"})
         option, alias = screen.rows[0]
         assert (alias.emoji, option.label) == ("✅", "Proceed")

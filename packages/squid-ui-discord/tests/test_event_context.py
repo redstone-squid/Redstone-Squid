@@ -57,7 +57,7 @@ async def test_context_is_owned_memoized_and_preserved_by_choices_and_forms() ->
     async with sd.testing.stage(screen, owner=owner) as ui:
         await ui.press("press")
         await ui.select("choose", ["1"])
-        form = await ui.press_for_form("form")
+        form = await ui.press("form", expect="form")
         await form.submit({"name": "Ada"})
         assert len(screen.seen) == 3
         assert len({id(request) for request in screen.seen}) == 3
@@ -163,7 +163,7 @@ async def test_invalid_form_keeps_context_and_retry_authority() -> None:
 
     owner = object()
     async with sd.testing.stage(FormPanel(), owner=owner) as ui:
-        form = await ui.press_for_form("number")
+        form = await ui.press("number", expect="form")
         await form.submit({"number": "invalid"})
         assert len(seen) == 1
         assert seen[0].owner is owner

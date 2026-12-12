@@ -175,7 +175,7 @@ async def submit_search(ui: StagedUI[BuildBrowseScreen], query: str, sort: str =
     ui.component._sort = sort
     await ui.press("guided-search")
     assert ui.component._guided is not None
-    form = await ui.press_for_form("advanced")
+    form = await ui.press("advanced", expect="form")
     await form.submit({"query": query})
     assert ui.component._guided.query.text == query
 
@@ -324,7 +324,7 @@ async def test_search_opens_full_build_and_preserves_results(records: bool) -> N
             BuildReportScreen, Mock(spec=sd.Request, client=screen._client), **match.arguments
         )
         async with stage(opened) as feedback:
-            await feedback.press_for_form("incorrect-data")
+            await feedback.press("incorrect-data", expect="form")
         assert ui.query('Button[custom_id="ui:/builds/7/versions"]').exists()
         assert not any(key.endswith("open-build") for key in ui.root.snapshot().handler_keys)
         ui.assert_within_limits()
@@ -494,7 +494,7 @@ async def test_each_credit_opens_its_creator_page_or_searches_its_name() -> None
 
 async def test_open_id_through_the_discord_modal() -> None:
     async with stage(_screen(initial_id=None)) as ui:
-        form = await ui.press_for_form("open-id")
+        form = await ui.press("open-id", expect="form")
         await form.submit({"id": "7"})
         assert "Build #7" in ui.texts()
         ui.control("linked-build.item-next")
@@ -629,7 +629,7 @@ async def test_back_shows_updated_build_on_the_same_catalogue_page(open_by_id: b
         await ui.press("builds.next")
         assert any("3 x 4 x ?" in text for text in ui.texts())
         if open_by_id:
-            form = await ui.press_for_form("open-id")
+            form = await ui.press("open-id", expect="form")
             await form.submit({"id": 7})
         else:
             await ui.select("builds.open", ["7"])
@@ -671,7 +671,7 @@ async def test_missing_id_keeps_the_current_build() -> None:
     screen = _screen()
     async with stage(screen) as ui:
         cast(AsyncMock, screen._client.current_application().build_queries).get.return_value = None
-        form = await ui.press_for_form("open-id")
+        form = await ui.press("open-id", expect="form")
         await form.submit({"id": "999"})
         assert "Build #7" in ui.texts()
 
@@ -799,7 +799,7 @@ async def test_query_expression_is_submitted_from_the_guided_search(records: boo
         await ui.press("guided-search")
         assert any(typed in text for text in ui.texts())
         await ui.press("guided-search")
-        form = await ui.press_for_form("advanced")
+        form = await ui.press("advanced", expect="form")
         query_input = next(item for item in form.modal.walk_children() if isinstance(item, discord.ui.TextInput))
         assert query_input.default == typed
         assert ("## Records" if records else "## Search results") in ui.texts()
@@ -1263,7 +1263,7 @@ async def test_catalogue_jump_form_requests_the_numbered_build_page() -> None:
 
     queries.list_entries.side_effect = page
     async with stage(screen) as ui:
-        form = await ui.press_for_form("builds.seek.jump")
+        form = await ui.press("builds.seek.jump", expect="form")
         await form.submit({"page": "13"})
         assert queries.list_entries.await_args.kwargs["selector"] == PageSelector(offset=180)
         assert ui.control("builds.seek.jump").payload["label"] == "13 / 27"
@@ -1273,7 +1273,7 @@ async def test_catalogue_jump_form_requests_the_numbered_build_page() -> None:
 async def test_schematic_conversion_separates_releases_from_maintenance() -> None:
     async with stage(_screen(schematics_available=True)) as ui:
         await ui.press("schematic-tools")
-        form = await ui.press_for_form("convert")
+        form = await ui.press("convert", expect="form")
         assert {
             getattr(item, "custom_id", None) for item in form.modal.walk_children() if hasattr(item, "custom_id")
         } == {
@@ -1282,7 +1282,7 @@ async def test_schematic_conversion_separates_releases_from_maintenance() -> Non
         for key in ("schematic-download", "schematic-render", "schematic-info"):
             ui.control(key)
         ui.control("convert-version")
-        maintenance = await ui.press_for_form("conversion-maintenance")
+        maintenance = await ui.press("conversion-maintenance", expect="form")
         assert {
             getattr(item, "custom_id", None) for item in maintenance.modal.walk_children() if hasattr(item, "custom_id")
         } == {
@@ -1301,7 +1301,7 @@ async def test_live_search_keeps_editor_and_updates_results_on_every_edit() -> N
         assert editor is not None
         service.search.assert_not_awaited()
         for query in ("width:3 AND height:5", "width:7"):
-            form = await ui.press_for_form("advanced")
+            form = await ui.press("advanced", expect="form")
             await form.submit({"query": query})
             assert screen._guided is editor
             assert screen._query.text == query
@@ -1322,7 +1322,7 @@ async def test_failed_live_search_preserves_query_and_results() -> None:
         await ui.press("guided-search")
         results = screen._results
         service.search.side_effect = RuntimeError("search unavailable")
-        form = await ui.press_for_form("advanced")
+        form = await ui.press("advanced", expect="form")
         await form.submit({"query": "width:3"})
         assert screen._guided is not None
         assert screen._guided.query == screen._query == CatalogueQuery()
@@ -1359,7 +1359,7 @@ async def test_search_panel_and_pickers_keep_browse_controls_and_results(monkeyp
         )
         serve(ui._client, SimpleNamespace(suggestions=suggestions))
         await ui.press("guided-search")
-        form = await ui.press_for_form("advanced")
+        form = await ui.press("advanced", expect="form")
         await form.submit({"query": screen._query.text})
         editor = screen._guided
         results = screen._results
@@ -1388,7 +1388,7 @@ async def test_search_panel_and_pickers_keep_browse_controls_and_results(monkeyp
         await ui.select("filter-lookup.results", ["width"])
         sort_picker = editor.sort_picker
         for value in ("7", "8", "9"):
-            form = await ui.press_for_form("value")
+            form = await ui.press("value", expect="form")
             await form.submit({"value": value, "operator": "2"})
             assert screen._guided is editor
             assert editor.filter_open
@@ -1405,7 +1405,7 @@ async def test_search_panel_and_pickers_keep_browse_controls_and_results(monkeyp
         cast(AsyncMock, screen._client.current_application().search).search.side_effect = RuntimeError(
             "search unavailable"
         )
-        form = await ui.press_for_form("value")
+        form = await ui.press("value", expect="form")
         await form.submit({"value": "10", "operator": "2"})
         assert screen._query == editor.query == query
         assert screen._results is results
@@ -1440,7 +1440,7 @@ async def test_records_default_to_browse_and_highlight_active_controls() -> None
         await toggle_help(ui)
         assert ui.control("search-help").payload["style"] == 3
         assert ui.texts().index("## Search help") < ui.texts().index("## Records")
-        form = await ui.press_for_form("advanced")
+        form = await ui.press("advanced", expect="form")
         await form.submit({"query": "kind:door"})
         assert "## Search help" not in ui.texts()
         # A typed query is not a type, so All types stays highlighted until a type is chosen.
@@ -1495,7 +1495,7 @@ async def test_expanded_editor_and_help_fit_together(records: bool) -> None:
     )
     async with stage(screen) as ui:
         await ui.press("guided-search")
-        form = await ui.press_for_form("advanced")
+        form = await ui.press("advanced", expect="form")
         await form.submit({"query": "kind:door AND title:door" if records else "width:3 AND height:5"})
         await toggle_help(ui)
         for tab in ("fields", "syntax", "examples"):
@@ -1590,7 +1590,7 @@ async def test_catalogue_keeps_mixed_boolean_groups_local_across_record_tools() 
         await submit_search(ui, record_query)
 
         await ui.press("record-tools")
-        form = await ui.press_for_form("open-id")
+        form = await ui.press("open-id", expect="form")
         await form.submit({"id": "7"})
         assert screen._query.text == build_query
         assert "Build #7" in ui.texts()
@@ -1625,7 +1625,7 @@ async def test_expanded_reset_is_disabled_until_query_sort_or_categories_change(
     async with stage(screen) as ui:
         await ui.press("guided-search")
         assert ui.control("reset").payload["disabled"]
-        form = await ui.press_for_form("advanced")
+        form = await ui.press("advanced", expect="form")
         await form.submit({"query": "width:3"})
         assert not ui.control("reset").payload.get("disabled", False)
         await ui.press("reset")
@@ -1645,7 +1645,7 @@ async def test_open_id_is_available_beside_record_tools() -> None:
     screen = _screen(initial_id=None, records=records, record_tools=tools)
     async with stage(screen) as ui:
         await ui.press("record-tools")
-        form = await ui.press_for_form("open-id")
+        form = await ui.press("open-id", expect="form")
         await form.submit({"id": "7"})
         assert screen._mode == "builds"
         assert "Build #7" in ui.texts()
@@ -1694,7 +1694,7 @@ async def test_expanded_search_filters_and_help_survive_expanding_a_build() -> N
     )
     async with stage(screen) as ui:
         await toggle_help(ui)
-        form = await ui.press_for_form("advanced")
+        form = await ui.press("advanced", expect="form")
         await form.submit({"query": "width:3 AND height:5 AND depth:2"})
         await ui.select("search.open", ["build:7"])
         await ui.press("schematic-tools")
@@ -1727,7 +1727,7 @@ async def test_records_start_unfiltered_and_reset_clears_a_field_filter() -> Non
         await ui.press("guided-search")
         assert screen._guided is not None
         assert screen._guided.query.text == ""
-        form = await ui.press_for_form("advanced")
+        form = await ui.press("advanced", expect="form")
         await form.submit({"query": "version_scope:up_to_date"})
         await ui.press("remove-0")
         assert screen._query.text == ""
@@ -1735,7 +1735,7 @@ async def test_records_start_unfiltered_and_reset_clears_a_field_filter() -> Non
         assert screen._results is not None
         await ui.press("all-criteria")
         assert screen._results is None
-        form = await ui.press_for_form("advanced")
+        form = await ui.press("advanced", expect="form")
         await form.submit({"query": "version_scope:up_to_date"})
         await ui.press("reset")
         assert screen._query == screen._guided.query == CatalogueQuery(RecordQuery(None, ""))

@@ -78,7 +78,7 @@ async def test_a_moderator_takes_down_a_build_reported_as_not_real() -> None:
         assert "Just a meme — <@555>" in text
         assert "fixed" not in _keys(ui)
         reports.inbox_case.side_effect = lambda offset: (None, False)
-        form = await ui.press_for_form("take-down")
+        form = await ui.press("take-down", expect="form")
         await form.submit({"reason": "Memes go in #off-topic"})
         assert any("Taken down" in text for text in ui.texts())
         assert any("No reports are waiting" in text for text in ui.texts())
