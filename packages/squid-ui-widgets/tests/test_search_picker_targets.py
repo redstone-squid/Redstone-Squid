@@ -32,7 +32,7 @@ def _result_select(body: html_scene.HtmlBody | slack_scene.SlackMessage) -> tupl
         for option in select.children
         if isinstance(option, html_scene.HtmlElement)
         for attribute in option.attributes
-        if attribute.name is html_scene.HtmlAttributeName.VALUE
+        if attribute.name is html_scene.HtmlAttributeName.VALUE and attribute.value != ""  # Skip the menu prompt.
     ]
 
 

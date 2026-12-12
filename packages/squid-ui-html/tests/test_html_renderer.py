@@ -184,7 +184,7 @@ def test_standalone_renderer_escapes_title_and_sets_locale_viewport_and_neutral_
     assert rendered.startswith('<!doctype html><html lang="de-DE">')
     assert '<meta name="viewport" content="width=device-width,initial-scale=1">' in rendered
     assert "<title>Builds &lt;/title&gt;&lt;script&gt;alert(1)&lt;/script&gt;</title>" in rendered
-    assert "color-scheme:light dark" in rendered
+    assert "color-scheme: light dark" in rendered
     assert DEFAULT_CSS in rendered
     assert rendered.count("<script>") == 0
 
