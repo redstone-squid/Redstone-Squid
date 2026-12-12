@@ -102,8 +102,7 @@ async def test_navigating_keeps_the_previous_window_visible_while_the_next_is_pe
         identity=lambda item: item.key,
         label=lambda item: item.label,
         detail=lambda item: item.label,
-        fetch_size=2,
-        show_fetch_size=True,
+        pagination=sl.pages.numbered(size=2, adjustable=True),
     )
     browser.session.replace(loaded)
 
@@ -120,7 +119,7 @@ async def test_navigating_keeps_the_previous_window_visible_while_the_next_is_pe
             if isinstance(row, discord.ui.ActionRow)
         ]
 
-    async with stage(browser, nav=sl.page_jump_nav) as ui:
+    async with stage(browser, nav=sl.nav.jump) as ui:
         before = controls(commit_render(ui.root))
         browser.session.move("next", revision=browser.session.revision)
 
@@ -379,3 +378,16 @@ async def test_navigation_follows_parts_and_reveals_unloaded_rows() -> None:
         await browser.session.operation
         commit_render(ui.root)
         assert first() == "85"
+
+
+async def test_custom_controls_override_the_host_for_this_browser() -> None:
+    def compact(controls: sl.nav.Controls) -> sl.semantic.ActionRow:
+        return sl.action_row(controls.previous("Back"), controls.jump(), controls.next("More"))
+
+    browser = sp.Browser(
+        ("a", "b", "c"), identity=str, label=str, detail=str, pagination=sl.pages.auto(size=1, controls=compact)
+    )
+    async with stage(browser, nav=sl.nav.steps) as ui:
+        assert ui.control("browser.next").label == "More"
+        await ui.press("browser.next")
+        assert ui.control("browser.seek.jump").label == "2 / 3"

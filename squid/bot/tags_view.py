@@ -100,7 +100,7 @@ class TagsScreen(sd.Screen[None, Any, RedstoneSquid]):
         default=None
     )
 
-    policy = sd.ResponseSpec(nav=sl.page_jump_nav, timeout=300, session=sd.SessionSpec("tags"))
+    policy = sd.ResponseSpec(nav=sl.nav.jump, timeout=300, session=sd.SessionSpec("tags"))
 
     def __init__(
         self,

@@ -304,7 +304,7 @@ async def test_optional_fetch_size_form_can_shrink_a_single_page(show_fetch_size
         fetch_size=3,
         label=str,
         value=str,
-        show_fetch_size=show_fetch_size,
+        pagination=sl.pages.auto(size=3, adjustable=show_fetch_size),
     )
     root = MessageRoot(ranked, access=Everyone(), timeout=None)
     await root.send(delivered_to(message_harness()))

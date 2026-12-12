@@ -160,7 +160,7 @@ class ErrorReportScreen(sd.Screen[int]):
     """Browse reports and complete with the number removed when clearing them."""
 
     policy = sd.ResponseSpec(
-        nav=sl.page_jump_nav,
+        nav=sl.nav.jump,
         timeout=SESSION_SECONDS,
         audience=sd.Private(
             tr(

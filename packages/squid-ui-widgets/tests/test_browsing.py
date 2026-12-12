@@ -5,6 +5,7 @@ import asyncio
 import anyio
 import pytest
 
+import squid_ui as sl
 from squid_reactivity import transaction
 from squid_reactivity.operations import Failed
 from squid_ui.sources import Batch, LoadedBatch, Position, SourceCapabilities, list_source
@@ -257,3 +258,42 @@ def test_resize_rejects_nonpositive_sizes(size: int) -> None:
     session = BrowseSession(list_source(("a",)), identity=str)
     with pytest.raises(ValueError, match="positive"):
         session.resize(size, revision=session.revision)
+
+
+async def test_numbered_navigation_retains_the_visible_item_on_resize() -> None:
+    session = BrowseSession(
+        list_source(tuple(map(str, range(150)))), identity=str, pagination=sl.pages.numbered(size=15)
+    )
+    await settle(session)
+    session.go_to_page(5)
+    await settle(session)
+    assert session.page == 5 and session.total_pages == 10
+    session.resize(10)
+    await settle(session)
+    assert session.page == 7 and session.snapshot is not None and session.snapshot.anchor == "60"
+    session.reveal("missing")
+    await settle(session)
+    assert session.page == 7 and session.snapshot.notice == "removed"
+    session.last()
+    await settle(session)
+    assert session.page == 15 and not session.can_next
+
+
+async def test_window_controls_follow_tokens_and_reject_page_requests() -> None:
+    class Events(sl.sources.CursorSource[str]):
+        async def read(self, cursor: str | None, limit: int) -> sl.sources.Window[str]:
+            if cursor == "later":
+                return sl.sources.Window(("b",), previous="start")
+            return sl.sources.Window(("a",), next="later")
+
+    with pytest.raises(ValueError, match="numbered"):
+        BrowseSession(Events(), identity=str, pagination=sl.pages.windows(controls=sl.nav.jump))
+    session = BrowseSession(Events(), identity=str)
+    await settle(session)
+    assert session.page is None and session.can_next
+    session.next()
+    await settle(session)
+    assert session.can_previous and not session.can_next
+    session.previous()
+    await settle(session)
+    assert session.snapshot is not None and session.snapshot.loaded.batch.items == ("a",)

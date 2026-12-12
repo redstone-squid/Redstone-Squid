@@ -132,6 +132,46 @@ class NavigationContext:
     def next(self, label: TextLike | None = None) -> sem.Action | sem.RoutedAction:
         return self._step(label or self.state.next_label, self.on_next, self.state.next_key, self.has_next)
 
+    def select(self) -> sem.Choices | sem.RoutedChoices | None:
+        """Offer a representative set of destinations within the target's menu limit."""
+        state, seek = self.state, self.on_seek
+        if seek is None or state.index is None or state.extent is None or state.extent < 2 or state.page_option is None:
+            return None
+        label = state.page_option
+        choices = tuple(sem.Choice(str(page), label(page + 1)) for page in seek_pages(state.index, state.extent))
+        placeholder = state.seek_label or None
+        return (
+            sem.RoutedChoices(
+                state.seek_key,
+                choices,
+                seek,
+                placeholder=placeholder,
+                selected=(str(state.index),),
+                available=self.available,
+            )
+            if isinstance(seek, str)
+            else sem.Choices(
+                state.seek_key,
+                choices,
+                selection=Controlled((str(state.index),), SeekPageSelection(seek)),
+                placeholder=placeholder,
+                available=self.available,
+            )
+        )
+
+    def render(self, factory: NavFactory) -> Sequence[NavNode]:
+        """Accept a single authored row or several controls."""
+        nodes = factory(self)
+        return (nodes,) if isinstance(nodes, Renderable) else nodes
+
+    def shows_position(self, nodes: Sequence[NavNode]) -> bool:
+        for row in nodes:
+            if isinstance(row, sem.Actions | sem.ActionRow):
+                items = row.controls if isinstance(row, sem.ActionRow) else row.items
+                if any(item.key == f"{self.state.seek_key}.jump" for item in items):
+                    return True
+        return False
+
     def jump(self) -> sem.FormTrigger | sem.RoutedAction | None:
         """Show the current position and open the page and size fields together."""
         page = self.page
@@ -202,7 +242,7 @@ class NavigationContext:
 
 type NavNode = Renderable[Any]
 """Portable or target-owned navigation supplied by a host."""
-type NavFactory = Callable[[NavigationContext], Sequence[NavNode]]
+type NavFactory = Callable[[NavigationContext], NavNode | Sequence[NavNode]]
 
 NAV_FACTORY_CONTEXT = ContextKey[NavFactory]("nav_factory")
 
@@ -363,30 +403,9 @@ def page_select_nav(context: NavigationContext) -> Sequence[NavNode]:
     component row, so spending one on every pager is the host's call. Long ranges
     offer `seek_pages`: an evenly spaced ladder that keeps both ends and the visible page.
     """
-    state, seek = context.state, context.on_seek
-    if seek is None or state.index is None or state.extent is None or state.extent < 2 or state.page_option is None:
+    picker = context.select()
+    if picker is None:
         return default_nav(context)
-    label = state.page_option
-    choices = tuple(sem.Choice(str(page), label(page + 1)) for page in seek_pages(state.index, state.extent))
-    placeholder = state.seek_label or None
-    picker = (
-        sem.RoutedChoices(
-            state.seek_key,
-            choices,
-            seek,
-            placeholder=placeholder,
-            selected=(str(state.index),),
-            available=context.available,
-        )
-        if isinstance(seek, str)
-        else sem.Choices(
-            state.seek_key,
-            choices,
-            selection=Controlled((str(state.index),), SeekPageSelection(seek)),
-            placeholder=placeholder,
-            available=context.available,
-        )
-    )
     return (_controls(context), picker)
 
 

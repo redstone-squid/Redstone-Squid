@@ -209,6 +209,33 @@ class Slice[ItemT]:
     total: int
 
 
+@dataclass(frozen=True, slots=True)
+class Window[ItemT]:
+    """Rows and opaque addresses of the neighboring windows."""
+
+    items: tuple[ItemT, ...]
+    previous: str | None = None
+    next: str | None = None
+
+
+class CursorSource[ItemT]:
+    """Follow opaque tokens without counting the collection."""
+
+    capabilities = SourceCapabilities(backward=True)
+
+    async def read(self, cursor: str | None, limit: int) -> Window[ItemT]:
+        raise NotImplementedError
+
+    async def fetch(self, position: Position, fetch_size: int) -> Batch[ItemT]:
+        window = await self.read(position.anchor, fetch_size)
+        return Batch(
+            position,
+            window.items,
+            previous=Position(window.previous) if window.previous is not None else None,
+            next=Position(window.next) if window.next is not None else None,
+        )
+
+
 class OffsetSource[ItemT]:
     """Implement read() to return complete slices with an exact count."""
 
@@ -382,6 +409,7 @@ __all__ = [
     "BatchSource",
     "Chronology",
     "CountPrecision",
+    "CursorSource",
     "Direction",
     "LoadedBatch",
     "Locatable",
@@ -389,5 +417,6 @@ __all__ = [
     "Position",
     "Slice",
     "SourceCapabilities",
+    "Window",
     "list_source",
 ]

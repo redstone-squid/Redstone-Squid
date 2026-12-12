@@ -3,6 +3,7 @@
 import discord
 import pytest
 
+from squid_ui import pages
 from squid_ui.ext.discord import DISCORD_V1_DPY27, DISCORD_V2_DPY27, Everyone, MessageRoot
 from squid_ui.ext.discord.testing import delivered_to, interaction_harness, iter_component_payloads, message_harness
 from squid_ui.planning.pagination.navigation import page_jump_nav
@@ -19,9 +20,7 @@ async def test_browser_fetch_size_form_validates_and_reloads(target: Target, val
         identity=str,
         label=str,
         detail=str,
-        fetch_size=10,
-        maximum_fetch_size=25,
-        show_fetch_size=True,
+        pagination=pages.numbered(size=10, adjustable=True, maximum=25),
     )
     root = MessageRoot(browser, access=Everyone(), timeout=None, target=target, nav=page_jump_nav)
     await root.send(delivered_to(message_harness(components_v2=target == DISCORD_V2_DPY27)))

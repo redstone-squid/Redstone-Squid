@@ -88,10 +88,8 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
         overview: BrowserOverview[ItemT, RenderTargetT, ContextT] | None = None,
         pagination: pages.Pagination | None = None,
         fetch_size: int = 10,
-        maximum_fetch_size: int | None = None,
         title: TextLike | None = None,
         empty: ContentLike[RenderTargetT, ContextT] = "No entries",
-        show_fetch_size: bool = False,
         overflow: PageOverflow = PageOverflow.SPLIT,
         copy: LoadingCopy = DEFAULT_LOADING_COPY,
         chronology: Chronology | None = None,
@@ -111,15 +109,8 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
                 raise ValueError(message)
             if isinstance(source, Sequence):
                 source = list_source(source, fixed_groups=True)
-            pagination = pagination or pages.auto(
-                size=fetch_size, adjustable=show_fetch_size, maximum=maximum_fetch_size
-            )
+            pagination = pagination or pages.auto(size=fetch_size)
             self.session = BrowseSession(source, identity=identity, pagination=pagination)
-        maximum_fetch_size = self.session.pagination.maximum or maximum_fetch_size
-        self.maximum_fetch_size = maximum_fetch_size
-        if maximum_fetch_size is not None and self.session.fetch_size > maximum_fetch_size:
-            message = f"Browser.fetch_size must be between 1 and {maximum_fetch_size}"
-            raise ValueError(message)
         self.identity = self.session.identity
         self.label = label
         self.detail = detail
@@ -128,7 +119,6 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
         self.overview = overview
         self.title = title
         self.empty = normalize_content(empty, name="Browser.empty")
-        self.show_fetch_size = self.session.pagination.adjustable or show_fetch_size
         self.overflow = overflow
         self.copy = copy
         self.chronology = chronology

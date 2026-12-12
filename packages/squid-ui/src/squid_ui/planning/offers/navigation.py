@@ -59,17 +59,14 @@ class _PaginationContent:
         region = ctx.region()
         navigation = region.navigation
         if self.continuation is not None and navigation is not None:
-            return cast(tuple[sem.LayoutNode[Any, Any], ...], tuple(self.continuation(navigation)))
+            return cast(tuple[sem.LayoutNode[Any, Any], ...], tuple(navigation.render(self.continuation)))
         if navigation is None or not (navigation.has_previous or navigation.has_next):
             return ()
         selection = region.selection.require()
         total = region.page_count
-        controls = self.factory(navigation) if self.factory is not None else ()
+        controls = navigation.render(self.factory) if self.factory is not None else ()
         # A step-only or static view still needs a readable position.
-        has_indicator = any(
-            isinstance(row, sem.Actions) and any(item.key == f"{navigation.state.seek_key}.jump" for item in row.items)
-            for row in controls
-        )
+        has_indicator = navigation.shows_position(controls)
         label = None
         if self.footer is not None:
             label = self.footer(ctx)

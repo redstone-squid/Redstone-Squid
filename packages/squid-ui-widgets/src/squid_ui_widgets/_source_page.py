@@ -129,9 +129,7 @@ class SourcePage[ItemT, RenderTargetT: RenderTarget, ContextT](Component[RenderT
     key: str
     title: TextLike | None
     copy: LoadingCopy
-    show_fetch_size: bool
     chronology: Chronology | None = None
-    maximum_fetch_size: int | None = None
 
     @property
     def source(self) -> BatchSource[ItemT]:
@@ -142,9 +140,6 @@ class SourcePage[ItemT, RenderTargetT: RenderTarget, ContextT](Component[RenderT
         return self.session.fetch_size
 
     async def _resize(self, revision: int, _event: ActionEvent, fetch_size: int) -> None:
-        if self.maximum_fetch_size is not None and not 1 <= fetch_size <= self.maximum_fetch_size:
-            message = f"{type(self).__name__}.fetch_size must be between 1 and {self.maximum_fetch_size}"
-            raise ValueError(message)
         self.session.resize(fetch_size, revision=revision)
 
     async def refresh(self) -> None:
@@ -208,10 +203,10 @@ class SourcePage[ItemT, RenderTargetT: RenderTarget, ContextT](Component[RenderT
                 self.key,
                 self.fetch_size,
                 partial(self._resize, session.revision),
-                maximum=self.maximum_fetch_size,
+                maximum=session.pagination.maximum,
                 chrome=chrome,
             )
-            if self.show_fetch_size
+            if session.pagination.adjustable
             else None
         )
         assert state is not None
@@ -256,11 +251,8 @@ class SourceControls:
             if part.index is not None and part.extent is not None and part.extent > 1
             else None
         )
-        controls = self.factory(replace(source, state=state, part=indicator))
-        if indicator and (
-            source.index is None
-            or source.extent in (None, 1)
-            or (self.factory is not nav.auto and self.factory is not nav.jump)
-        ):
+        context = replace(source, state=state, part=indicator)
+        controls = context.render(self.factory)
+        if indicator and (source.extent is None or not context.shows_position(controls)):
             return (Paragraph(source.chrome.split_page_footer(*indicator), key="part"), *controls)
         return controls

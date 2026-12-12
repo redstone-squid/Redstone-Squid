@@ -40,8 +40,7 @@ class SourceRankedList[EntryT, RenderTargetT: RenderTarget = RenderTarget, Conte
 
     The source's absolute offset determines row numbers. Header and footer callbacks
     receive None when the source does not supply a total count. Each batch is one page;
-    `overflow` says what a page that cannot fit does. `show_fetch_size` adds an
-    items-per-page form; changing it returns to the beginning.
+    Use an adjustable pagination policy to let readers change the page size.
     """
 
     def __init__(
@@ -59,7 +58,6 @@ class SourceRankedList[EntryT, RenderTargetT: RenderTarget = RenderTarget, Conte
         footer: SourceContentHook[RenderTargetT, ContextT] | None = None,
         empty: ContentLike[RenderTargetT, ContextT] = "No entries",
         initial_position: Position = ORIGIN,
-        show_fetch_size: bool = False,
         overflow: PageOverflow = PageOverflow.SPLIT,
         copy: LoadingCopy = DEFAULT_LOADING_COPY,
     ) -> None:
@@ -75,13 +73,11 @@ class SourceRankedList[EntryT, RenderTargetT: RenderTarget = RenderTarget, Conte
         self.empty = normalize_content(empty, name="SourceRankedList.empty")
         self.session = BrowseSession(
             source,
-            pagination=pagination or pages.auto(size=fetch_size, adjustable=show_fetch_size),
+            pagination=pagination or pages.auto(size=fetch_size),
             identity=self.rows.identity_of,
             initial_position=initial_position,
         )
 
-        self.show_fetch_size = self.session.pagination.adjustable
-        self.maximum_fetch_size = self.session.pagination.maximum
         self.overflow = overflow
         self.copy = copy
 

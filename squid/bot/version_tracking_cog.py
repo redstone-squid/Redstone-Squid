@@ -27,7 +27,7 @@ if TYPE_CHECKING:
 class VersionScreen(sd.Screen):
     """A version catalogue that ends when replaced or timed out."""
 
-    policy = sd.ResponseSpec(nav=sl.page_jump_nav, timeout=300, session=sd.SessionSpec("versions"))
+    policy = sd.ResponseSpec(nav=sl.nav.jump, timeout=300, session=sd.SessionSpec("versions"))
 
     def __init__(self, client: squid.bot.app.RedstoneSquid, *, grants: Grants) -> None:
         self._client = client

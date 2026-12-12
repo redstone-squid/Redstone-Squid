@@ -100,7 +100,7 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
     service then enforces role rank, scope, and delegation limits.
     """
 
-    policy = sd.ResponseSpec(nav=sl.page_jump_nav, timeout=300, session=sd.SessionSpec("access"))
+    policy = sd.ResponseSpec(nav=sl.nav.jump, timeout=300, session=sd.SessionSpec("access"))
     _account_id: int | None = sl.state(None)
     _discord_role_id: int | None = sl.state(None)
     _subject_label: str = sl.state("")

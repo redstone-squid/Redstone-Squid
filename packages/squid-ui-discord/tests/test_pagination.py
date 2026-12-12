@@ -131,7 +131,7 @@ class ControlledLog(Component[ComponentsV2Target]):
 
 class TestControlledPagination:
     def _labels(self, view) -> list[str]:
-        return [child.label for child in view.walk_children() if isinstance(child, discord.ui.Button)]
+        return [child.label or "" for child in view.walk_children() if isinstance(child, discord.ui.Button)]
 
     def test_the_application_page_is_shown_and_no_cursor_is_stored(self):
         message_root = MessageRoot(ControlledLog(page=2), access=Everyone(), timeout=None)

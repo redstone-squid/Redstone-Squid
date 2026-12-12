@@ -11,9 +11,17 @@ from typing import Literal
 
 from squid_reactivity import Reactive, computed, state, transaction
 from squid_reactivity.operations import OperationDefinition, OperationExecution, Pending, PreparedRead, ProgressReporter
-from squid_ui import pages
+from squid_ui import nav, pages
 from squid_ui.planning.pagination.cursors import recover_anchor
-from squid_ui.sources import BatchLoader, BatchSource, LoadedBatch, Locatable, Position, SourceCapabilities
+from squid_ui.sources import (
+    BatchLoader,
+    BatchSource,
+    CountPrecision,
+    LoadedBatch,
+    Locatable,
+    Position,
+    SourceCapabilities,
+)
 
 type Movement = Literal["refresh", "previous", "next", "seek", "previous-item", "next-item", "reveal"]
 
@@ -112,9 +120,23 @@ class BrowseSession[ItemT](Reactive):
             self._start(_Request(source, None, "refresh"))
 
     def _validate_source(self, source: BatchSource[ItemT]) -> None:
-        if self.pagination.mode == "numbered" and not source.capabilities.jumpable:
+        policy = self.pagination
+        caps = source.capabilities
+        if policy.mode == "numbered" and not caps.jumpable:
             message = "numbered pagination requires arbitrary offset access"
             raise ValueError(message)
+
+        if policy.controls in (nav.jump, nav.select):
+            if policy.mode == "windows" or not caps.jumpable or (policy.mode == "auto" and not caps.fixed_groups):
+                message = "page controls require numbered pagination; use nav.steps for windows"
+                raise ValueError(message)
+            if policy.controls is nav.select and caps.count is not CountPrecision.EXACT:
+                message = "a page menu requires an exact total"
+                raise ValueError(message)
+
+    @property
+    def page_size(self) -> int:
+        return self.fetch_size
 
     @property
     def numbered(self) -> bool:

@@ -74,19 +74,26 @@ state codec. Other machine-based widgets retain `build_component()` for now.
 
 ## Browsing collections
 
-`Browser`, `SourceRankedList`, and `SearchPicker` expose a `session` that owns source
-paging. A `BrowseSession` accepts commands against its displayed `revision`; its
-`snapshot` holds the accepted batch and optional focus. While `operation` loads
-the next batch, the accepted snapshot remains usable. A custom presenter should
-observe `operation.status` so the host schedules work and redraws its progress.
+Pass a sequence, source, or existing reactive `BrowseSession` to `Browser`.
+Configure pagination on the session if you supply one.
 
-A Browser can receive a source or an existing session. Its item arrows traverse
-source batches. Back reveals the last focused entry in the overview. The `detail`
-factory prepares content outside rendering and must be safe to retry. It replaces
-the detail on a focus change, while a refresh of the same focus preserves the
-child's local state. Use a separate child screen to open an object outside the
-current collection, keeping the parent's filters and focus intact.
+```python
+sp.Browser(
+    records, identity=lambda record: str(record.id), label=title, detail=detail,
+    pagination=sl.pages.numbered(size=15, adjustable=True, maximum=25),
+)
+```
 
-`fetch_size` sets how many entries the source loads at once. A picker can page through
-that batch locally when its target limits the number of options. For a Browser with
-`show_fetch_size=True`, set `maximum_fetch_size` to the largest batch your source accepts.
+`sl.pages.auto()` numbers complete slices from `sl.sources.OffsetSource` and
+follows tokens from `sl.sources.CursorSource`. Use `sl.pages.windows()` for
+sequential navigation. Override inherited controls with `sl.nav.steps`,
+`sl.nav.jump`, `sl.nav.select`, `sl.nav.auto`, or a function taking `sl.nav.Controls`.
+
+Next reads every rendered part before fetching another group. The position
+button edits the one-based page and optional size together. Use `footer=True`
+for an additional count. The detail factory must be safe to retry.
+
+Call `session.reveal(key)` to show an overview row. For unloaded items a remote
+source must implement `locate`. Back reveals the focused row. Descendants can
+inject `sl.nav.current`. Commands start work in the action transaction. A custom
+presenter should observe `operation.status` so the host schedules pending reads.
