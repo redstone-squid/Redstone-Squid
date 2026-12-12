@@ -30,7 +30,9 @@ from squid_reactivity._runtime import _runtime
 from squid_reactivity._tracking import (
     FRAME,
     Dependencies,
+    _LoadInputs,
     _ReactiveSource,
+    untracked,
 )
 from squid_reactivity._tracking import (
     AsyncBinding as AsyncBinding,
@@ -266,15 +268,19 @@ class Resource[ValueT](AsyncBinding[ResourceStatus[ValueT]], _ReactiveSource, Su
     async def resolve(self) -> ResourceStatus[ValueT]:
         """Load or join the current pending generation and return its status.
 
-        Use _status internally to avoid tracking the resource's pending version as
-        a dependency of its caller. _awaited records the read after loading finishes.
+        A change during loading can leave the result pending. The caller can
+        retry without publishing or consuming a value from obsolete inputs.
         """
         self._recheck()
-        if not isinstance(self._status, Pending):
-            return self._status
-        # Check for a cycle before joining a load, or the loader could wait on itself.
-        with FRAME.get().settling(self):
-            return await self._loaded()
+        if isinstance(self._status, Pending):
+            # Check for a cycle before joining a load, or the loader could wait on itself.
+            with FRAME.get().settling(self):
+                await self._loaded()
+            # A joiner may resume after a further change to the installed value.
+            self._recheck()
+        # Track the status returned, never the transient pending version.
+        self.track()
+        return self._status
 
     async def reload(self) -> ResourceStatus[ValueT]:
         """Request and settle a fresh value under the caller's task."""
@@ -290,7 +296,7 @@ class Resource[ValueT](AsyncBinding[ResourceStatus[ValueT]], _ReactiveSource, Su
         """
         staged = enlist(self, lambda: _Replacement(self))
         if staged is None:
-            self._replace_now(value, baseline=self._inputs.rebased())
+            self._replace_now(value, baseline=self._watched.rebased())
             self._notify()
             return
         staged.value = value
@@ -305,7 +311,11 @@ class Resource[ValueT](AsyncBinding[ResourceStatus[ValueT]], _ReactiveSource, Su
 
     @override
     def dependencies(self) -> Iterable[_ReactiveSource]:
-        return self._inputs.sources
+        return self._watched.sources
+
+    @property
+    def _watched(self) -> Dependencies:
+        return self._loading.inputs if self._loading is not None else self._inputs
 
     @override
     def validated_version(self) -> int:
@@ -325,16 +335,14 @@ class Resource[ValueT](AsyncBinding[ResourceStatus[ValueT]], _ReactiveSource, Su
         stop at this resource while it is already checking; resolve detects and
         reports dependency cycles when a loader runs.
         """
-        if self._rechecking:
+        if self._rechecking or (self._loading is None and isinstance(self._status, Pending)):
             return
-        watched = self._loading.inputs if self._loading is not None else self._inputs
         self._rechecking = True
         try:
-            moved = not watched._current(self, self._label)
+            moved = not self._watched._current(self, self._label)
         finally:
             self._rechecking = False
         if moved:
-            self._inputs = Dependencies()
             self._invalidate(notify=False)
 
     def _invalidate(self, *, notify: bool) -> None:
@@ -360,17 +368,11 @@ class Resource[ValueT](AsyncBinding[ResourceStatus[ValueT]], _ReactiveSource, Su
 
     def _notify(self) -> None:
         """Notify readers of a status change, including an explicit reload becoming pending."""
-        self.address.publish()
+        with untracked():
+            self.address.publish()
 
     async def _awaited(self) -> ValueT:
-        self._recheck()
-        if isinstance(self._status, Pending):
-            await self.resolve()
-        # Tracked after settling, never before: recording the version this resource held
-        # while still pending would leave the caller stale against the value it just waited
-        # for, and re-pend it the moment anyone looked.
-        self.track()
-        status = self._status
+        status = await self.resolve()
         if isinstance(status, Failed):
             raise status.error
         if isinstance(status, Ready):
@@ -380,11 +382,11 @@ class Resource[ValueT](AsyncBinding[ResourceStatus[ValueT]], _ReactiveSource, Su
 
     async def _loaded(self) -> ResourceStatus[ValueT]:
         token = self._request_token
-        if self._loading is not None and self._loading.token == token:
+        while self._loading is not None:
             await self._loading.completion.wait()
-            if isinstance(self._status, Pending):
-                return await self._loaded()
-            return self._status
+            if self._request_token != token or not isinstance(self._status, Pending):
+                return self._status
+            # The owner was cancelled. A remaining waiter may take over.
 
         completion: Completion[ResourceStatus[ValueT]] = Completion()
         load = _Load(token, completion, _load_scope())
@@ -395,37 +397,37 @@ class Resource[ValueT](AsyncBinding[ResourceStatus[ValueT]], _ReactiveSource, Su
         token = load.token
         generation = self._generation
         self._emit_generation("started", generation)
-        # The active load tracks its own dependencies. Retire the old value's dependencies
-        # so they do not remain subscribed after this generation installs its result.
-        self._inputs = Dependencies()
         try:
-            with FRAME.get().collecting(load.inputs, loading=self):
-                try:
+            try:
+                with FRAME.get().collecting(load.inputs, loading=self):
                     value = await load.run(self._loader)
-                except asyncio.CancelledError as error:
-                    # Preserve external cancellation so the caller's task or deadline can handle it.
-                    self._emit_generation("cancelled", generation, error)
-                    raise
-                except Exception as error:
-                    result: Ready[ValueT] | Failed[ValueT] = Failed(error, _previous(self._status))
-                else:
-                    if isinstance(value, _Missing):
-                        self._emit_generation("abandoned", generation)
-                        return self._status
-                    result = Ready(value)
+            except asyncio.CancelledError as error:
+                self._emit_generation("cancelled", generation, error)
+                raise
+            except Exception as error:
+                result: Ready[ValueT] | Failed[ValueT] = Failed(error, _previous(self._status))
+            else:
+                if isinstance(value, _Missing):
+                    self._emit_generation("abandoned", generation)
+                    return self._status
+                result = Ready(value)
 
-                # A replacement or invalidation wins over either outcome of an older load.
-                if token != self._request_token:
-                    self._emit_generation("superseded", generation)
-                else:
-                    self._inputs = load.inputs
-                    self._status = result
-                    self._moved()
-                    self._notify()
-                    if isinstance(result, Failed):
-                        self._emit_generation("failed", generation, result.error)
-                    else:
-                        self._emit_generation("ready", generation)
+            # A dependency may have changed without anyone reading the pending resource.
+            if token == self._request_token:
+                self._recheck()
+            if token != self._request_token:
+                self._emit_generation("superseded", generation)
+                return self._status
+
+            self._loading = None
+            self._inputs = load.inputs
+            self._status = result
+            self._moved()
+            self._notify()
+            if isinstance(result, Failed):
+                self._emit_generation("failed", generation, result.error)
+            else:
+                self._emit_generation("ready", generation)
         finally:
             if self._loading is load:
                 self._loading = None
@@ -434,9 +436,12 @@ class Resource[ValueT](AsyncBinding[ResourceStatus[ValueT]], _ReactiveSource, Su
     def _new_generation(self) -> None:
         self._request_token += 1
         if self._loading is not None:
-            # Invalidation and replacement both come through here. Stop the obsolete load
-            # if a cancellation scope is installed; otherwise its result is discarded later.
-            self._loading.scope.cancel()
+            # Keep the known inputs for a later replacement, but ignore all
+            # further reads by an obsolete loader that is still running.
+            load, self._loading = self._loading, None
+            self._inputs = Dependencies(load.inputs.sources.copy())
+            load.scope.cancel()
+            load.completion.resolve(self._status)
         self._generation = (uuid.uuid7(), current_origin())
 
     def _emit_generation(
@@ -446,14 +451,15 @@ class Resource[ValueT](AsyncBinding[ResourceStatus[ValueT]], _ReactiveSource, Su
         error: BaseException | None = None,
     ) -> None:
         identity, origin = generation
-        emit_async_event(
-            ResourceEventSnapshot,
-            identity,
-            origin,
-            self._label,
-            status,
-            error,
-        )
+        with untracked():
+            emit_async_event(
+                ResourceEventSnapshot,
+                identity,
+                origin,
+                self._label,
+                status,
+                error,
+            )
 
 
 class AtomicResource[ValueT](Resource[ValueT]):
@@ -636,7 +642,7 @@ class _Replacement(TransactionParticipant[Dependencies | None]):
         """
         if isinstance(self.value, _Missing):
             return None
-        return self._resource._inputs.rebased()
+        return self._resource._watched.rebased()
 
     @override
     def describe_change(self, prepared: Dependencies | None) -> None:
@@ -677,7 +683,7 @@ class _Load[ValueT]:
         self.token = token
         self.completion = completion
         self.scope = scope
-        self.inputs = Dependencies()
+        self.inputs = _LoadInputs()
 
     async def run(self, loader: Callable[[], Awaitable[ValueT]]) -> ValueT | _Missing:
         with self.scope:
@@ -687,7 +693,8 @@ class _Load[ValueT]:
                 except AtomicResourcePending as pending:
                     # Retry even on failure so the loader can handle the error.
                     # Only the final run defines its inputs.
-                    await pending.resource.resolve()
+                    if isinstance(await pending.resource.resolve(), Pending):
+                        return _MISSING
                     self.inputs.sources.clear()
         # The scope suppressed its own cancellation.
         return _MISSING

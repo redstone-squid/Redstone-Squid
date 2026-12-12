@@ -80,7 +80,7 @@ async def test_latest_ready_distinguishes_empty_results_from_missing_results() -
     assert resource.latest_ready == Ready(None)
 
 
-async def test_publish_during_load_repends_the_result() -> None:
+async def test_publish_during_load_discards_the_result() -> None:
     bus = LocalTopicBus()
     topic = bus.topic("build", "42")
     started = asyncio.Event()
@@ -106,8 +106,96 @@ async def test_publish_during_load_repends_the_result() -> None:
         topic.publish()
         resume.set()
 
-    assert loaded == [Ready("loaded")]
-    assert owner.value.status == Pending(Ready("loaded"))
+    assert loaded == [Pending()]
+    assert owner.value.status == Pending()
+    assert await owner.value == "loaded"
+
+
+@pytest.mark.parametrize("fail", [False, True])
+async def test_repeated_read_cannot_hide_a_change_during_load(fail: bool) -> None:
+    started = asyncio.Event()
+    resume = asyncio.Event()
+
+    class Model(Reactive):
+        key = state("first")
+
+        @resource
+        async def value(self) -> str:
+            before = self.key
+            started.set()
+            await resume.wait()
+            after = self.key
+            if fail and before != after:
+                raise ValueError("obsolete")
+            return before + after
+
+    model = Model()
+    model.value.replace("previous")
+    async with anyio.create_task_group() as tasks:
+        tasks.start_soon(model.value.reload)
+        await started.wait()
+        model.key = "second"
+        resume.set()
+
+    assert model.value.status == Pending(Ready("previous"))
+    assert await model.value == "secondsecond"
+
+
+async def test_replacement_detaches_the_obsolete_loader_and_keeps_its_known_inputs() -> None:
+    started = asyncio.Event()
+    resume = asyncio.Event()
+
+    class Model(Reactive):
+        key = state("first")
+        tail = state("tail")
+
+        @resource
+        async def value(self) -> str:
+            key = self.key
+            started.set()
+            await resume.wait()
+            return key + self.tail
+
+    model = Model()
+    async with anyio.create_task_group() as tasks:
+        tasks.start_soon(model.value.resolve)
+        await started.wait()
+        model.key = "second"
+        model.value.replace("edited")
+        assert model.value.status == Ready("edited")
+        resume.set()
+
+    model.tail = "changed"
+    assert model.value.status == Ready("edited")
+    model.key = "third"
+    assert model.value.status == Pending(Ready("edited"))
+
+
+async def test_resolve_tracks_the_result_and_ignores_subscriber_reads() -> None:
+    class Model(Reactive):
+        unrelated = state(0)
+
+        @resource
+        async def inner(self) -> str:
+            return "first"
+
+        @resource
+        async def outer(self) -> str:
+            status = await self.inner.resolve()
+            assert isinstance(status, Ready)
+            return status.value
+
+    model = Model()
+    seen = []
+    unsubscribe = model.inner.address.subscribe(lambda _: seen.append(model.unrelated))
+    assert await model.outer == "first"
+    assert seen == [0]
+    model.unrelated = 1
+    assert model.inner.status == model.outer.status == Ready("first")
+    model.inner.replace("second")
+    assert model.outer.status == Pending(Ready("first"))
+    assert await model.outer == "second"
+    unsubscribe()
 
 
 async def test_resource_replace_joins_the_transaction() -> None:

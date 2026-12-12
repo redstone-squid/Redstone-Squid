@@ -8,7 +8,7 @@ from collections.abc import Callable, Generator, Iterable
 from contextlib import contextmanager
 from contextvars import ContextVar, Token
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, NamedTuple, Protocol
+from typing import TYPE_CHECKING, NamedTuple, Protocol, override
 
 from squid_reactivity._errors import ReactiveCycleError
 
@@ -219,6 +219,16 @@ class Dependencies:
 
         walk(self.sources)
         return tuple(found)
+
+
+class _LoadInputs(Dependencies):
+    """Keep the first version so a second read after an await cannot hide a change."""
+
+    __slots__ = ()
+
+    @override
+    def record(self, source: _ReactiveSource, version: int) -> None:
+        self.sources.setdefault(source, version)
 
 
 @contextmanager
