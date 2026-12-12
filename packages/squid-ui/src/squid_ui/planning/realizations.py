@@ -232,7 +232,9 @@ class SelectRealization:
     def fragment(self, start: int, end: int) -> Realization:
         return replace(
             self,
-            node=replace(self.node, options=self.node.options[start:end]),
+            node=replace(
+                self.node, options=self.node.options[start:end], max_values=min(self.node.max_values, end - start)
+            ),
             summaries=self.summaries[start:end] if self.summaries is not None else None,
         )
 

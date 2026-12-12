@@ -41,6 +41,7 @@ from squid_ui.planning.offers.content import (
 )
 from squid_ui.planning.offers.interactions import (
     _choice_rows_offers,
+    _choice_window_offers,
     _choices_offers,
     _details_offers,
     _disclosure_toggle_offers,
@@ -143,6 +144,8 @@ def _dispatch[RenderTargetT](
             return _navigation_choice_offers(scope, value)
         case sem.Navigation():
             return _navigation_offers(scope, value)
+        case sem.ChoiceWindow():
+            return _choice_window_offers(scope, value)
         case sem.Choices(rows=rows) if rows:
             return _choice_rows_offers(scope, value)
         case sem.EntityPicker():

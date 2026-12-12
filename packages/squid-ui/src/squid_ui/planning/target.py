@@ -128,6 +128,7 @@ class InputPolicy:
     native: Callable[[InputPreparation], NativeInput] | None = None
     budget_ladder: bool = False
     inspect: bool = True
+    select_options_per_page: int | None = None
 
 
 class TargetDialect[LimitsT: TargetLimits, BodyT: scene.Body, RenderTargetT](Protocol):

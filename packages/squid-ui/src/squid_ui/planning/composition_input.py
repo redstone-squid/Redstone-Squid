@@ -57,6 +57,9 @@ class InputPreparation:
 
     def visit(self, node: Renderable[Any]) -> Renderable[Any]:
         match node:
+            case sem.ChoiceWindow():
+                self.combinations = max(self.combinations, len(node.children[-1].choices))
+                return map_layout_children(node, "$", lambda child, _path: (self.visit(child),))
             case adaptations.Paged() | sem.List() | sem.Navigation():
                 if isinstance(node, adaptations.Paged):
                     if node.chars is not None and not self.policy.character_axis:

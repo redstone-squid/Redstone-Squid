@@ -1,10 +1,12 @@
 """Offer realizations and bindings for semantic interaction controls."""
 
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from itertools import pairwise
 from typing import Any, cast
 
 from squid_i18n import tree
+from squid_ui._fingerprints import content_fingerprint
+from squid_ui.authoring import adaptations
 from squid_ui.authoring import semantic as sem
 from squid_ui.authoring.presentations import (
     SemanticRef,
@@ -42,6 +44,7 @@ from squid_ui.planning.interaction_handlers import (
 )
 from squid_ui.planning.interaction_semantics import DisclosureToggle, ItemBack, ItemSummary, NavigationChoice
 from squid_ui.planning.offers.choices import choice_select
+from squid_ui.planning.offers.content import _list_offers, container_offers
 from squid_ui.planning.offers.navigation import control_key, cursor_key, pagination_chrome
 from squid_ui.planning.offers.policy import Offers, OfferScope
 from squid_ui.planning.realizations import (
@@ -338,6 +341,100 @@ def _navigation_offers[RenderTargetT](
     return (
         (grouped, replace(individual, preference=1)) if prefer_grouped else (individual, replace(grouped, preference=1))
     )
+
+
+@dataclass(frozen=True, slots=True)
+class _MenuRows:
+    """Draw the options belonging to a fitted slice of a list, including continued rows."""
+
+    select: SelectRealization
+    by_key: dict[str, controls.Option]
+    sequence: TextSequenceRealization
+
+    def fragment(self, start: int, end: int) -> SelectRealization:
+        rows = replace(self.sequence, items=self.sequence.items[start:end]).display_items
+        options = tuple(self.by_key[row.reference.keys[-1]] for row in rows)
+        return replace(
+            self.select,
+            node=replace(self.select.node, options=options, max_values=min(self.select.node.max_values, len(options))),
+            summaries=rows,
+        )
+
+
+def _choice_window_offers[R](scope: OfferScope[R], window: sem.ChoiceWindow[Any]) -> Offers[R]:
+    capacity = scope.policy.select_options_per_page
+    if capacity is None or not window.needs_pages(capacity):
+        return container_offers(scope, window)
+
+    occurrence, context = scope.occurrence, scope.context
+    graph = occurrence.graph
+    refs = graph.children[occurrence.reference]
+    menu = window.children[-1]
+    key = control_key(replace(occurrence, reference=refs[-1]), consume=context.work.consume)
+    payload, binding = choice_select(menu, key, context)
+    count = len(payload.node.options)
+    pager = f"{key}.windows.{content_fingerprint(option.value for option in payload.node.options)}"
+    region = RegionContract(
+        pager,
+        pagination_chrome(
+            occurrence,
+            context,
+            scope.policy.disabled_controls,
+            default_controls=True,
+            page_footer=context.chrome.split_page_footer,
+        ),
+        cursor_key=pager,
+        max_units=capacity,
+    )
+    complete = RealizationOffer[R, Realization](
+        occurrence, "choices.window", payload, interaction=True, binding=binding, region=region
+    )
+    if len(refs) == 1:
+        ends = (*range(capacity, count, capacity), count)
+        return (
+            replace(
+                complete,
+                fragments=FragmentContract(
+                    (frozenset({refs[-1]}),) * count, ends, payload.fragment, continuations=True
+                ),
+                region=replace(region, required_ends=ends),
+            ),
+        )
+
+    listing_ref = refs[0]
+    if isinstance(graph.units[listing_ref].value, adaptations.Truncated):
+        (listing_ref,) = graph.children[listing_ref]
+    listing = graph.units[listing_ref].value
+    assert isinstance(listing, sem.List)
+    # The existing list offers already describe the allowed fallbacks, long-row continuations,
+    # and required group boundaries. Give each fitted slice precisely its rows' options.
+    row_scope = replace(scope, occurrence=replace(occurrence, reference=listing_ref))
+    group_size = min(listing.group_size or listing.page_size or capacity, capacity)
+    split = listing.split_footer if listing.group_size is not None else context.chrome.split_page_footer
+    offers = _list_offers(row_scope, replace(listing, group_size=group_size, split_footer=split))
+    by_key = {option.value: option for option in payload.node.options}
+    windows: list[RealizationOffer[R, Realization]] = []
+    for offer in offers:
+        assert isinstance(offer.payload, TextSequenceRealization)
+        assert offer.fragments is not None and offer.region is not None
+        rows = _MenuRows(payload, by_key, offer.payload)
+        windows.append(
+            replace(
+                complete,
+                key=f"choices.window.{offer.key}",
+                payload=rows.fragment(0, len(offer.payload.items)),
+                fragments=replace(offer.fragments, payload=rows.fragment),
+                region=replace(
+                    region,
+                    required_ends=offer.region.required_ends,
+                    owner=offer.region.owner,
+                    max_units=capacity if len(offer.payload.items) == count else None,
+                ),
+                preference=offer.preference,
+                effects=offer.effects,
+            )
+        )
+    return tuple(windows)
 
 
 def _choice_rows_offers[RenderTargetT](

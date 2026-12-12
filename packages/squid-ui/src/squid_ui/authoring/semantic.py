@@ -765,6 +765,47 @@ class Choices[ContextT = object](Adaptable[RenderTarget, ContextT]):
             message = "choice keys must be unique"
             raise ValueError(message)
 
+    def windowed(self, listing: List | Truncated | None = None) -> ChoiceWindow[ContextT]:
+        """Page a batch of commands to fit the target's menu. Each submission acts on its own.
+
+        An accompanying bullet list must have one row per option, in the same order.
+        The rows and their menu change pages together.
+        """
+        return ChoiceWindow((listing, self) if listing is not None else (self,))
+
+
+@dataclass(frozen=True, slots=True)
+class ChoiceWindow[ContextT = object](Group[RenderTarget, ContextT]):
+    """A command menu and its optional list of results, prepared together for a target."""
+
+    children: tuple[Choices[ContextT]] | tuple[List | Truncated, Choices[ContextT]]
+
+    def __post_init__(self) -> None:
+        if len(self.children) not in (1, 2) or not isinstance(self.children[-1], Choices):
+            message = "a choice window needs a command menu following its optional bullet list"
+            raise ValueError(message)
+        menu = self.children[-1]
+        if menu.rows or menu.selection.value or menu.minimum > 1:
+            message = "windowed choices require flat commands with no retained selection and minimum at most one"
+            raise ValueError(message)
+        if any(not choice.available for choice in menu.choices):
+            message = "windowed choices must contain only available options"
+            raise ValueError(message)
+        if len(self.children) == 2:
+            listing = self.children[0]
+            rows = listing.node if isinstance(listing, Truncated) else listing
+            if (
+                not isinstance(rows, List)
+                or rows.ordered
+                or rows.flows
+                or tuple(item.key for item in rows.items) != tuple(option.key for option in menu.choices)
+            ):
+                message = "windowed choices need a paginatable bullet list with matching option keys"
+                raise ValueError(message)
+
+    def needs_pages(self, capacity: int | None) -> bool:
+        return capacity is not None and capacity > 0 and len(self.children[-1].choices) > capacity
+
 
 @dataclass(frozen=True, slots=True)
 class EntityPicker[ContextT = object](Adaptable[RenderTarget, ContextT]):
@@ -926,6 +967,7 @@ type SemanticNode[RenderTargetT = RenderTarget, ContextT = object] = (
     | ActionRow[ContextT]
     | Actions[ContextT]
     | Choices[ContextT]
+    | ChoiceWindow[ContextT]
     | EntityPicker[ContextT]
     | RoutedChoices
     | Navigation[ContextT]
@@ -1139,6 +1181,7 @@ __all__ = [
     "Choice",
     "ChoiceOwnership",
     "ChoiceRow",
+    "ChoiceWindow",
     "Choices",
     "Cluster",
     "Code",

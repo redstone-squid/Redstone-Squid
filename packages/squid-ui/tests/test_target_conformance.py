@@ -92,6 +92,9 @@ _MINIMAL: dict[type, Callable[[], semantic.AnyLayoutNode]] = {
         key="actions",
         overflow="menu",
     ),
+    semantic.ChoiceWindow: lambda: sl.choices(sl.choice("Yes", key="yes"), key="choose", on_change=_ignore).windowed(
+        sl.bullets(sl.bullet("Yes", key="yes"), key="rows")
+    ),
     semantic.Choices: lambda: sl.choices(sl.choice("Yes", key="yes"), key="choices", on_change=_ignore),
     semantic.EntityPicker: lambda: sl.entity_picker(
         sl.entity_choice(EntityRef(EntityKind.USER, 1), "Ada"),

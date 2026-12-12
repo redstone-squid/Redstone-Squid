@@ -28,7 +28,15 @@ from typing import Any
 
 from squid_ui import scene
 from squid_ui.authoring.adaptations import KeepWithNext
-from squid_ui.authoring.semantic import ComponentPlacement, Document, DocumentLike, LayoutNode, List, Stack
+from squid_ui.authoring.semantic import (
+    ChoiceWindow,
+    ComponentPlacement,
+    Document,
+    DocumentLike,
+    LayoutNode,
+    List,
+    Stack,
+)
 from squid_ui.errors import LayoutSearchExhaustedError, UnsolvableLayoutError
 from squid_ui.planning.caches import ExactPlanCache, PartitionHintCache
 from squid_ui.planning.planner import plan_request
@@ -83,13 +91,15 @@ def _anchor(node: object) -> str | None:
     return None
 
 
-def _parts(node: object) -> tuple[Any, ...] | None:
+def _parts(node: object, select_capacity: int | None) -> tuple[Any, ...] | None:
     """The children a cut may fall between, or None when cuts fall only around the node.
 
     An ordered list would restart its numbering in the next message, and a list of
     several groups already pages within one message, so only an unordered single group
     is cut.
     """
+    if isinstance(node, ChoiceWindow):
+        return None if node.needs_pages(select_capacity) else node.children
     if isinstance(node, Stack | ComponentPlacement):
         return node.children or None
     if type(node) is List and not node.ordered and node.group_size is not None:
@@ -98,14 +108,18 @@ def _parts(node: object) -> tuple[Any, ...] | None:
 
 
 def _with_parts(node: Any, parts: tuple[Any, ...]) -> Any:
+    if isinstance(node, ChoiceWindow):
+        return Stack(parts)
     return replace(node, items=parts) if isinstance(node, List) else replace(node, children=parts)
 
 
-def _pieces(children: Sequence[Any], path: tuple[int, ...] = ()) -> Iterator[tuple[int, ...]]:
+def _pieces(
+    children: Sequence[Any], select_capacity: int | None, path: tuple[int, ...] = ()
+) -> Iterator[tuple[int, ...]]:
     """The paths, as child indices from the root, of the parts no cut falls inside."""
     for index, child in enumerate(children):
-        if (parts := _parts(child)) is not None:
-            yield from _pieces(parts, (*path, index))
+        if (parts := _parts(child, select_capacity)) is not None:
+            yield from _pieces(parts, select_capacity, (*path, index))
         else:
             yield (*path, index)
 
@@ -126,7 +140,9 @@ class _MessageSpreadSearch[BodyT: scene.Body, RenderTargetT, AdapterT]:
         self.document = document
         self.request = request
         self.cache = cache
-        self.pieces = tuple(_pieces(document.children))
+        target = request.target.reserve(request.reservation)
+        self.select_capacity = target.dialect.input_policy(target.limits).select_options_per_page
+        self.pieces = tuple(_pieces(document.children, self.select_capacity))
         self.count = len(self.pieces)
         # A cut's depth is how many containers its two sides share.
         self.depths: dict[int, int] = {}
@@ -142,7 +158,7 @@ class _MessageSpreadSearch[BodyT: scene.Body, RenderTargetT, AdapterT]:
         node: Any = None
         for index in path:
             node = children[index]
-            children = _parts(node) or ()
+            children = _parts(node, self.select_capacity) or ()
         return node
 
     def anchor(self, cut: int) -> str | None:
@@ -168,7 +184,7 @@ class _MessageSpreadSearch[BodyT: scene.Body, RenderTargetT, AdapterT]:
                 stop += 1
             child = children[index]
             if len(self.pieces[start]) > depth + 1:
-                parts = _parts(child)
+                parts = _parts(child, self.select_capacity)
                 assert parts is not None
                 child = _with_parts(child, self._slice(parts, start, stop, depth + 1))
             kept.append(child)

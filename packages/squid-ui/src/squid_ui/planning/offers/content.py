@@ -312,7 +312,9 @@ def _fixed_group_offers[RenderTargetT](
     return tuple(offers)
 
 
-def _list_offers[RenderTargetT](scope: OfferScope[RenderTargetT], value: sem.List) -> Offers[RenderTargetT]:
+def _list_offers[RenderTargetT](
+    scope: OfferScope[RenderTargetT], value: sem.List
+) -> tuple[RealizationOffer[RenderTargetT, Realization], ...]:
     occurrence = scope.occurrence
     context = scope.context
     fixed = value.group_size is not None

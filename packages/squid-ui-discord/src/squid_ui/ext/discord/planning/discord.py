@@ -42,7 +42,11 @@ class ClassicDialect:
         return None
 
     def input_policy(self, limits: ClassicLimits) -> InputPolicy:
-        return InputPolicy(max(limits.content, limits.embeds.description), native=ClassicInput)
+        return InputPolicy(
+            max(limits.content, limits.embeds.description),
+            native=ClassicInput,
+            select_options_per_page=limits.components.select_options,
+        )
 
     def rules[R](self, document: DocumentLike[R], limits: ClassicLimits) -> ClassicCompositionRules[R]:
         return ClassicCompositionRules[R](limits)
@@ -81,7 +85,12 @@ class V2Dialect:
         return None
 
     def input_policy(self, limits: V2Limits) -> InputPolicy:
-        return InputPolicy(limits.total_text, character_axis=True, native=V2Input)
+        return InputPolicy(
+            limits.total_text,
+            character_axis=True,
+            native=V2Input,
+            select_options_per_page=limits.components.select_options,
+        )
 
     def rules[R](self, document: DocumentLike[R], limits: V2Limits) -> V2CompositionRules[R]:
         return V2CompositionRules[R](limits)
