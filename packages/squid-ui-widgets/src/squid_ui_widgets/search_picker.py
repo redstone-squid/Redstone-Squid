@@ -160,21 +160,19 @@ class SearchPicker[ItemT](Component):
             async def remove(event: ActionEvent, target: str = identity) -> None:
                 await self._remove(event, target)
 
+            removable = len(self.picked) > self.minimum
+            remove_row = build_actions(
+                action(
+                    chrome.remove, remove, key=f"{self.key}.remove.{identity}", tone=Tone.DANGER, available=removable
+                ),
+                key=f"{self.key}.remove-row.{identity}",
+                overflow=ControlOverflow.WRAP,
+            )
             nodes.append(
                 stack(
                     paragraph(self.label(item)),
                     note(self.description(item)) if self.description is not None else None,
-                    len(self.picked) > self.minimum
-                    and build_actions(
-                        action(
-                            chrome.remove,
-                            remove,
-                            key=f"{self.key}.remove.{identity}",
-                            tone=Tone.DANGER,
-                        ),
-                        key=f"{self.key}.remove-row.{identity}",
-                        overflow=ControlOverflow.WRAP,
-                    ),
+                    remove_row if removable else remove_row.optional(),
                     key=f"{self.key}.picked.{identity}",
                 ).unbreakable()
             )
