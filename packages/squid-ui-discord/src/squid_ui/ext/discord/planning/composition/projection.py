@@ -1,6 +1,6 @@
 """Project text and controls into Discord scene values."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 
 import discord
 from squid_i18n import tree
@@ -43,22 +43,18 @@ def discord_text(payload: TextRealization, escape: Callable[[str], str] | None =
     return content
 
 
-def discord_sequence(sequence: TextSequenceRealization, escape: Callable[[str], str] | None = None) -> str:
-    """Project a list or sequence with the same markers and escaping used for budget checks."""
-    rendered = (
-        sequence.prefix
-        + "".join(
-            (sequence.separator if index and not item.continuation else "")
-            + item.prefix
-            + (
-                "".join(tree.plain(node) for node in item.nodes)
-                if sequence.literal
-                else tree.markdown(item.nodes, discord=True, escape=escape)
-            )
-            for index, item in enumerate(sequence.display_items)
+def discord_rows(sequence: TextSequenceRealization, escape: Callable[[str], str] | None) -> Iterator[str]:
+    """Project list rows with their markers, merging any continuations on this page."""
+    for item in sequence.display_items:
+        yield item.prefix + (
+            "".join(tree.plain(node) for node in item.nodes)
+            if sequence.literal
+            else tree.markdown(item.nodes, discord=True, escape=escape)
         )
-        + sequence.suffix
-    )
+
+
+def discord_sequence(sequence: TextSequenceRealization, escape: Callable[[str], str] | None = None) -> str:
+    rendered = sequence.prefix + sequence.separator.join(discord_rows(sequence, escape)) + sequence.suffix
     if sequence.notice:
         rendered += ("\n" if rendered else "") + tree.markdown(sequence.notice, discord=True, escape=escape)
     return rendered

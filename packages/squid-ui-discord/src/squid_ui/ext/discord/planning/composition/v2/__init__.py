@@ -1,6 +1,7 @@
 """Components V2 offer discovery and composition rules."""
 
 from dataclasses import dataclass, replace
+from itertools import accumulate
 
 from squid_ui.authoring import semantic as sem
 from squid_ui.authoring.presentations import Alternatives, TextPresentation
@@ -8,6 +9,7 @@ from squid_ui.ext.discord import scene
 from squid_ui.ext.discord.limits import V2Limits
 from squid_ui.ext.discord.planning.composition.constraints import constrain_offers
 from squid_ui.ext.discord.planning.composition.projection import (
+    discord_rows,
     discord_text,
 )
 from squid_ui.ext.discord.planning.composition.v2.evaluation import CandidateEvaluator
@@ -28,6 +30,7 @@ from squid_ui.planning.composition import (
     CandidateComposition,
     Evaluation,
     OfferDiscovery,
+    PageWeights,
     PlanningContext,
     RealizationOffer,
     SemanticOccurrence,
@@ -229,6 +232,24 @@ class V2CompositionRules[RenderTargetT]:
                     return replace(
                         offer, minimum_cost=ResourceCost({Axis.COMPONENTS: count, Axis.DISPLAY_TEXT: len(rendered)})
                     )
+            case TextSequenceRealization() as sequence if (
+                type(self) is V2CompositionRules
+                and offer.region is not None
+                and offer.region.weights is None
+                and offer.fragments is not None
+                and len(offer.fragments.legal_ends) > 1
+                and offer.fragments.payload == sequence.fragment
+                and not any(item.continuation for item in sequence.items)
+            ):
+                # A continuation can change the Markdown of its preceding row.
+                # Independent rows have additive costs, including one fewer
+                # separator than rows on each page.
+                context.work.consume(len(sequence.items))
+                separator = len(sequence.separator)
+                rows = discord_rows(sequence, context.escape_text)
+                prefix = tuple(accumulate((len(row) + separator for row in rows), initial=0))
+                weights = PageWeights(Axis.DISPLAY_TEXT, prefix, -separator)
+                return replace(offer, region=replace(offer.region, weights=weights), minimum_cost=COMPONENT_COSTS[0])
             case FlowRealization() | TextSequenceRealization():
                 count = 0
             case _:

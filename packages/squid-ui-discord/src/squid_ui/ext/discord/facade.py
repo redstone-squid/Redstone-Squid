@@ -16,7 +16,7 @@ import discord
 from squid_ui import paragraph
 from squid_ui.content.text import Localization
 from squid_ui.ext.discord._shutdown import cleanup_outside_action
-from squid_ui.ext.discord.contracts import Audience, FacadeContent, SendDestination
+from squid_ui.ext.discord.contracts import Audience, FacadeContent, Private, SendDestination
 from squid_ui.ext.discord.delivery import MessageDestination, edit_to, no_mentions, send_to
 from squid_ui.ext.discord.lifetime import CloseReason, Lifetime
 from squid_ui.ext.discord.messages.contracts import MessageRootBehaviorOptions, PauseUpdates, RenewEphemeral
@@ -81,12 +81,17 @@ class Scope[OwnerT = Any, ClientT: discord.Client = discord.Client]:
             raise RuntimeError(message)
 
     def _policy(
-        self, content: FacadeContent[ClientT], overrides: ResponseOverrides, actor_id: int | None = None
+        self, content: FacadeContent[ClientT], overrides: ResponseOverrides, request: Request[Any, Any] | None = None
     ) -> ResolvedResponse:
         policy = self._runtime.response_defaults
         if isinstance(content, Screen):
             policy = policy.overlay(content.__response_spec__)
-        return policy.overlay(None, **overrides).resolve(actor_id)
+        if request is not None:
+            # Private is a delivery requirement even when inherited from a screen.
+            if isinstance(policy.audience, Private):
+                overrides = {"audience": policy.audience, **overrides}
+            overrides = request._response_overrides(overrides)
+        return policy.overlay(None, **overrides).resolve(None if request is None else request.user.id)
 
     async def request[ContextT](self, source: RequestOrigin[ContextT]) -> Request[OwnerT, ClientT]:
         """Resolve this owner's request, sharing the source's existing acknowledgement ledger.
@@ -172,6 +177,11 @@ class Scope[OwnerT = Any, ClientT: discord.Client = discord.Client]:
             message = "editing an existing message cannot change its audience"
             raise TypeError(message)
         policy = self._policy(content, overrides)
+        if isinstance(policy.audience, Private) and not (
+            target.flags.ephemeral or isinstance(target.channel, discord.DMChannel)
+        ):
+            message = "private content requires an ephemeral message or a direct message"
+            raise TypeError(message)
         async with _Opening(self, content) as opening:
             return await opening.deliver(
                 destination=edit_to(target, files=files, allowed_mentions=policy.allowed_mentions or no_mentions()),
@@ -190,9 +200,8 @@ class Scope[OwnerT = Any, ClientT: discord.Client = discord.Client]:
         session_key: Hashable | None = None,
     ) -> ResponseResult:
         async with _Opening(self, content, request) as opening:
-            overrides = request._response_overrides(overrides)
             self._require_live()
-            policy = self._policy(content, overrides, request.user.id)
+            policy = self._policy(content, overrides, request)
             audience: Audience = policy.audience
             destination = request.destination(
                 audience, files=files, allowed_mentions=policy.allowed_mentions or no_mentions()

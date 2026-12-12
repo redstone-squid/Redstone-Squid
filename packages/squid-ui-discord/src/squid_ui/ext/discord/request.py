@@ -348,7 +348,8 @@ class Request(Generic[OwnerT, ClientT]):
         files: Sequence[discord.File],
         allowed_mentions: discord.AllowedMentions,
     ) -> MessageDestination:
-        if self.kind == "interaction" and (interaction := self.interaction) is not None:
+        # Context.send falls back to the public channel after interaction expiry.
+        if (interaction := self.interaction) is not None:
             return respond_to(
                 interaction,
                 ephemeral=True,
@@ -356,7 +357,7 @@ class Request(Generic[OwnerT, ClientT]):
                 files=files,
                 allowed_mentions=allowed_mentions,
             )
-        if (context := self.context) is not None and (self.interaction is not None or self.guild is None):
+        if (context := self.context) is not None and self.guild is None:
             return reply_to(context, ephemeral=True, files=files, allowed_mentions=allowed_mentions)
         if self.kind == "message" and self.guild is None:
             return self._ordinary_destination(personal=False, files=files, allowed_mentions=allowed_mentions)

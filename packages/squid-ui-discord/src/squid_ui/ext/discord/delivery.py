@@ -460,11 +460,16 @@ def reply_to(
         # The interaction itself rather than a bool, so the handles below still see it as one.
         # Annotated because `getattr` yields `Any | None`, which narrows to nothing useful.
         source: discord.Interaction[Any] | None = getattr(ctx, "interaction", None)
+        merged_files = await payload.prepare_files(additional=files)
         active = None if source is None or source.is_expired() else source
+        if ephemeral and source is not None and active is None:
+            # discord.py would fall back to a normal channel message.
+            reason = "the interaction expired before the ephemeral reply could be sent"
+            raise StaleHandleError(reason)
         # Sampled before the send on purpose: this send is what makes the response done.
         response_done = active is not None and active.response.is_done()
         message = await ctx.send(
-            files=await payload.prepare_files(additional=files),
+            files=merged_files,
             ephemeral=ephemeral,
             allowed_mentions=mentions,
             **payload._send_fields(),
