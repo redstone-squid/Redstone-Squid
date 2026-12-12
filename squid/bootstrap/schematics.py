@@ -8,7 +8,13 @@ from squid.core.actors import Actor
 from squid.core.artifacts import ArtifactStore
 from squid.core.media.domain.framing import PREVIEW_RATIO
 from squid.core.permissions.application import PermissionService
-from squid.core.schematics.application import RenderRequest, SchematicJobService, SchematicService
+from squid.core.schematics.application import (
+    RenderRequest,
+    SchematicJobService,
+    SchematicPreviewService,
+    SchematicService,
+)
+from squid.core.schematics.application.duplicates import DuplicateDetectionPolicy
 from squid.core.schematics.application.preview_storage import SchematicPreviewStorage
 from squid.core.schematics.application.storage import SchematicStorageService
 from squid.core.schematics.application.video_service import SchematicVideoService
@@ -69,13 +75,29 @@ def create_schematic_service(
     analyzer = QueuedSchematicAnalyzer(jobs, artifacts, config)
     resource_pack = resources.resource_pack
     render_capable = resources.render_capable
-    previews = SchematicPreviewStorage(artifacts, uow_factory=uow_factory)
     store = SchematicStorageService(artifacts, uow_factory=uow_factory, actor=actor)
+    previews = SchematicPreviewService(
+        analyzer,
+        store,
+        SchematicPreviewStorage(artifacts, uow_factory=uow_factory),
+        actor=actor,
+        engine_installed=config.enabled,
+        poisoned=resources.poisoned,
+        render_enabled=config.render_enabled and render_capable,
+        resource_pack=resource_pack,
+        render_request=RenderRequest(
+            width=config.render_width,
+            height=round(config.render_width / PREVIEW_RATIO),
+            background=config.render_background,
+        ),
+        render_max_block_count=config.render_max_block_count,
+        render_max_bounding_volume=config.render_max_bounding_volume,
+    )
     return SchematicService(
         analyzer,
         store,
-        previews,
         versions,
+        previews=previews,
         permissions=permissions,
         limits=SchematicLimits(
             max_upload_bytes=config.max_upload_bytes,
@@ -84,12 +106,14 @@ def create_schematic_service(
             max_axis_length=config.max_axis_length,
         ),
         engine_installed=config.enabled,
-        duplicate_metric_tolerance=config.duplicate_metric_tolerance,
-        duplicate_near_distance=config.duplicate_near_distance,
-        duplicate_max_comparisons=config.duplicate_max_comparisons,
-        duplicate_result_limit=config.duplicate_result_limit,
-        duplicate_total_timeout_seconds=config.duplicate_total_timeout_seconds,
-        video_service=SchematicVideoService(
+        duplicates=DuplicateDetectionPolicy(
+            metric_tolerance=config.duplicate_metric_tolerance,
+            near_distance=config.duplicate_near_distance,
+            max_comparisons=config.duplicate_max_comparisons,
+            result_limit=config.duplicate_result_limit,
+            total_timeout_seconds=config.duplicate_total_timeout_seconds,
+        ),
+        videos=SchematicVideoService(
             jobs,
             artifacts,
             store,
@@ -101,15 +125,6 @@ def create_schematic_service(
             public_base_url=str(config.render_public_base_url) if config.render_public_base_url else None,
             actor=actor,
         ),
-        render_enabled=config.render_enabled and render_capable,
-        resource_pack=resource_pack,
-        render_request=RenderRequest(
-            width=config.render_width,
-            height=round(config.render_width / PREVIEW_RATIO),
-            background=config.render_background,
-        ),
-        render_max_block_count=config.render_max_block_count,
-        render_max_bounding_volume=config.render_max_bounding_volume,
         poisoned=resources.poisoned,
         actor=actor,
     )

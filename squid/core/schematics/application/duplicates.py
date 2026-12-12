@@ -1,9 +1,18 @@
-"""Duplicate-detection read models."""
+"""Schematic duplicate detection policy and results."""
 
 from dataclasses import dataclass
 from typing import Literal
 
 type DuplicateTier = Literal["identical", "structural-match", "near"]
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class DuplicateDetectionPolicy:
+    metric_tolerance: float = 0.2
+    near_distance: float = 1.0
+    max_comparisons: int = 5
+    result_limit: int = 3
+    total_timeout_seconds: float = 15.0
 
 
 @dataclass(frozen=True, slots=True)

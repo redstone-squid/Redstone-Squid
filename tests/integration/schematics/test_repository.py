@@ -28,6 +28,7 @@ from squid.core.pagination import FIRST_PAGE
 from squid.core.permissions.application import PermissionService
 from squid.core.schematics.application import SchematicPublication, SchematicService
 from squid.core.schematics.application.jobs import SchematicJobService, VideoListFilters
+from squid.core.schematics.application.preview_service import SchematicPreviewService
 from squid.core.schematics.application.preview_storage import PreviewCleanupInProgressError, SchematicPreviewStorage
 from squid.core.schematics.application.storage import SchematicStorageService
 from squid.core.schematics.domain.models import (
@@ -762,7 +763,6 @@ async def test_preview_cleanup_commits_its_fence_before_deleting_storage(
 
 async def test_card_measurements_and_refresh_follow_replacement_and_withdrawal(
     repository: partial[SchematicStorageService],
-    preview_publisher: SchematicPreviewStorage,
     async_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     async with build_edit_session(async_session_factory) as session:
@@ -781,8 +781,8 @@ async def test_card_measurements_and_refresh_follow_replacement_and_withdrawal(
     schematics = SchematicService(
         FakeSchematicAnalyzer(),
         repository(actor=TEST_WORKER.effective),
-        preview_publisher,
         FakeVersionResolver(),
+        previews=unconfigured(SchematicPreviewService),
         permissions=unconfigured(PermissionService),
         engine_installed=False,
         poisoned=set(),

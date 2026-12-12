@@ -53,8 +53,7 @@ class SchematicPreviewService:
     source attachment is still featured, since it may have changed while rendering.
 
     render_now serves an individual request without publishing its result. Both paths share the
-    analyzer supplied by SchematicService. This service owns the resource-pack provider and releases
-    it in aclose.
+    analyzer and quarantined digests with schematic ingestion.
     """
 
     def __init__(

@@ -21,10 +21,12 @@ from squid.core.schematics.application import (
     IngestRequest,
     RenderRequest,
     RenderSkipReason,
+    SchematicPreviewService,
     SchematicPublication,
     SchematicService,
     SkippedRender,
 )
+from squid.core.schematics.application.duplicates import DuplicateDetectionPolicy
 from squid.core.schematics.application.services import summarise_losses
 from squid.core.schematics.domain.doors.detection import DoorDetection
 from squid.core.schematics.domain.models import (
@@ -142,20 +144,28 @@ def service(
 
     def open_for(*, actor: Actor) -> SchematicService:
         store.actor = actor
-        return SchematicService(
+        previews = SchematicPreviewService(
             analyzer,
             store,
             store,
-            FakeVersionResolver(),
-            permissions=PermissionService(uow_factory=permission_uow_factory(EmptyPermissionStore())),
-            limits=limits,
-            duplicate_total_timeout_seconds=duplicate_total_timeout_seconds,
             engine_installed=engine_installed,
             render_enabled=render_enabled,
             resource_pack=resource_pack,
             render_request=render_request,
             render_max_block_count=render_max_block_count,
             render_max_bounding_volume=render_max_bounding_volume,
+            poisoned=poisoned,
+            actor=actor,
+        )
+        return SchematicService(
+            analyzer,
+            store,
+            FakeVersionResolver(),
+            previews=previews,
+            permissions=PermissionService(uow_factory=permission_uow_factory(EmptyPermissionStore())),
+            limits=limits,
+            duplicates=DuplicateDetectionPolicy(total_timeout_seconds=duplicate_total_timeout_seconds),
+            engine_installed=engine_installed,
             poisoned=poisoned,
             actor=actor,
         )

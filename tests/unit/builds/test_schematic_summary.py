@@ -7,7 +7,12 @@ from whenever import Instant
 
 from squid.core.builds.infrastructure.schematic_summary import SchematicServiceSummaryProvider
 from squid.core.permissions.application import PermissionService
-from squid.core.schematics.application import SchematicPublication, SchematicService, StoredSchematic
+from squid.core.schematics.application import (
+    SchematicPreviewService,
+    SchematicPublication,
+    SchematicService,
+    StoredSchematic,
+)
 from squid.core.schematics.domain.models import SchematicLicense, SchematicVisibility
 from tests.support.database import TEST_WORKER
 from tests.support.services import unconfigured
@@ -39,8 +44,8 @@ async def test_summary_tracks_featured_file_and_withdrawal_without_engine() -> N
     schematics = SchematicService(
         analyzer,
         store,
-        store,
         FakeVersionResolver(),
+        previews=unconfigured(SchematicPreviewService),
         permissions=unconfigured(PermissionService),
         engine_installed=False,
         poisoned=set(),
@@ -80,8 +85,8 @@ async def test_ineligible_schematics_have_no_card_summary(kind: str) -> None:
     schematics = SchematicService(
         FakeSchematicAnalyzer(),
         store,
-        store,
         FakeVersionResolver(),
+        previews=unconfigured(SchematicPreviewService),
         permissions=unconfigured(PermissionService),
         poisoned=set(),
         actor=TEST_WORKER.effective,

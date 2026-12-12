@@ -56,7 +56,7 @@ from squid.core.permissions.domain.catalogue import (
     BUILD_SUBMISSION_RECLASSIFY,
 )
 from squid.core.permissions.models import PermissionGrant
-from squid.core.schematics.application import IngestedSchematic
+from squid.core.schematics.application import IngestedSchematic, SchematicPreviewService
 from squid.core.schematics.application.attachments import SchematicPublication, SchematicSharing, StoredSchematic
 from squid.core.schematics.application.services import SchematicService
 from squid.core.schematics.application.storage import SchematicStorageService
@@ -1149,8 +1149,8 @@ async def test_file_only_edit_publishes_and_removes_reviewed_attachments(
     schematics = SchematicService(
         FakeSchematicAnalyzer(),
         storage,
-        AsyncMock(),
         FakeVersionResolver(),
+        previews=AsyncMock(spec=SchematicPreviewService),
         permissions=permissions,
         poisoned=set(),
         actor=owner,

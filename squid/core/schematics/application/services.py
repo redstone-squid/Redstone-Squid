@@ -23,12 +23,10 @@ from squid.core.schematics.application.attachments import (
     StoredSchematic,
 )
 from squid.core.schematics.application.commands import ConvertRequest, IngestRequest, RenderRequest, SimulationRequest
-from squid.core.schematics.application.duplicates import DuplicateCandidate, DuplicateTier
+from squid.core.schematics.application.duplicates import DuplicateCandidate, DuplicateDetectionPolicy, DuplicateTier
 from squid.core.schematics.application.ports import (
     SchematicAnalyzer,
-    SchematicPreviewPublisher,
     SchematicRepository,
-    SchematicResourcePackProvider,
     SchematicVersionResolver,
 )
 from squid.core.schematics.application.preview_service import SchematicPreviewService
@@ -69,6 +67,8 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
+_DEFAULT_DUPLICATE_POLICY = DuplicateDetectionPolicy()
+
 
 @dataclass(frozen=True, slots=True)
 class IngestedSchematic:
@@ -97,54 +97,28 @@ class SchematicService:
         self,
         analyzer: SchematicAnalyzer,
         store: SchematicRepository,
-        previews: SchematicPreviewPublisher,
         versions: SchematicVersionResolver,
         *,
+        actor: Actor,
         permissions: PermissionService,
+        previews: SchematicPreviewService,
+        poisoned: set[str],
         limits: SchematicLimits | None = None,
         engine_installed: bool = True,
-        duplicate_metric_tolerance: float = 0.2,
-        duplicate_near_distance: float = 1.0,
-        duplicate_max_comparisons: int = 5,
-        duplicate_result_limit: int = 3,
-        duplicate_total_timeout_seconds: float = 15.0,
-        video_service: SchematicVideoService | None = None,
-        render_enabled: bool = False,
-        resource_pack: SchematicResourcePackProvider | None = None,
-        render_request: RenderRequest | None = None,
-        render_max_block_count: int = 400_000,
-        render_max_bounding_volume: int = 2_000_000,
-        poisoned: set[str],
-        actor: Actor,
+        duplicates: DuplicateDetectionPolicy = _DEFAULT_DUPLICATE_POLICY,
+        videos: SchematicVideoService | None = None,
     ) -> None:
         self._actor = actor
-        self.videos = video_service
+        self.videos = videos
         self._analyzer = analyzer
         self._store = store
         self._versions = versions
         self._limits = limits or SchematicLimits()
         self._permissions = permissions
         self._available = engine_installed
-        self._duplicate_metric_tolerance = duplicate_metric_tolerance
-        self._duplicate_near_distance = duplicate_near_distance
-        self._duplicate_max_comparisons = duplicate_max_comparisons
-        self._duplicate_result_limit = duplicate_result_limit
-        self._duplicate_total_timeout_seconds = duplicate_total_timeout_seconds
+        self._duplicates = duplicates
         self._poisoned = poisoned
-        """Digests that crashed a worker during this process's lifetime, shared with preview checks."""
-        self._preview_service = SchematicPreviewService(
-            analyzer,
-            store,
-            previews,
-            engine_installed=engine_installed,
-            poisoned=self._poisoned,
-            render_enabled=render_enabled,
-            resource_pack=resource_pack,
-            render_request=render_request,
-            render_max_block_count=render_max_block_count,
-            render_max_bounding_volume=render_max_bounding_volume,
-            actor=actor,
-        )
+        self._preview_service = previews
 
     @property
     def available(self) -> bool:
@@ -365,8 +339,8 @@ class SchematicService:
             if stored.file_sha256 != ingested.sha256:
                 _retain_better(found, _duplicate_candidate(stored, tier="structural-match", distance=0.0))
 
-        if self._duplicate_max_comparisons == 0:
-            return _rank_duplicates(found.values(), self._duplicate_result_limit)
+        if self._duplicates.max_comparisons == 0:
+            return _rank_duplicates(found.values(), self._duplicates.result_limit)
 
         # Shortlist remaining candidates before spending the native comparison budget.
         structural_matches = await self._store.find_fingerprint_matches(
@@ -378,7 +352,7 @@ class SchematicService:
         )
         metric_matches = await self._store.find_metric_neighbours(
             analysis.metrics,
-            tolerance=self._duplicate_metric_tolerance,
+            tolerance=self._duplicates.metric_tolerance,
             exclude_build_id=exclude_build_id,
             limit=25,
         )
@@ -388,15 +362,15 @@ class SchematicService:
             if stored.build_id not in found and stored.file_sha256 != ingested.sha256
         }
         if not fuzzy_by_schematic:
-            return _rank_duplicates(found.values(), self._duplicate_result_limit)
+            return _rank_duplicates(found.values(), self._duplicates.result_limit)
         fuzzy = sorted(fuzzy_by_schematic.values(), key=lambda stored: _metric_distance(analysis, stored))
 
-        with anyio.move_on_after(self._duplicate_total_timeout_seconds) as budget:
+        with anyio.move_on_after(self._duplicates.total_timeout_seconds) as budget:
             left = await self._store.get_file(ingested.sha256)
             if left is None:
-                return _rank_duplicates(found.values(), self._duplicate_result_limit)
+                return _rank_duplicates(found.values(), self._duplicates.result_limit)
 
-            for stored in fuzzy[: self._duplicate_max_comparisons]:
+            for stored in fuzzy[: self._duplicates.max_comparisons]:
                 right = await self._store.get_file(stored.file_sha256)
                 if right is None:
                     continue
@@ -426,7 +400,7 @@ class SchematicService:
 
                 if comparison.identical:
                     tier: DuplicateTier = "structural-match"
-                elif comparison.footprint_distance <= self._duplicate_near_distance:
+                elif comparison.footprint_distance <= self._duplicates.near_distance:
                     tier = "near"
                 else:
                     continue
@@ -440,7 +414,7 @@ class SchematicService:
                     ),
                 )
 
-        return _rank_duplicates(found.values(), self._duplicate_result_limit)
+        return _rank_duplicates(found.values(), self._duplicates.result_limit)
 
     async def prepare_render(self, build_id: int) -> RenderPreparation:
         """Prepare a fresh, cached, or skipped preview through the preview service."""
