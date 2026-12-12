@@ -250,6 +250,8 @@ class _BuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
     @override
     def render(self) -> sl.DocumentLike[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]:
         state = self.projection.status
+        if isinstance(state, sl.resources.Failed) and state.previous is None:
+            return (sl.note(tr(t"search-build-load-failed = Could not load this build.")),)
         if not isinstance(state, sl.resources.Ready) and state.previous is None:
             return (sl.status(tr(t"bot-submission-build-browse-loading-build = Loading build.")),)
         projection = state if isinstance(state, sl.resources.Ready) else state.previous

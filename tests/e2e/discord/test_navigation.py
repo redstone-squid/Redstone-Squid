@@ -11,7 +11,6 @@ from squid.bot.catalogue.browse import BuildBrowseScreen, BuildCreatorsScreen
 from squid.bot.routes import AppRequest, AppRoutes
 from squid.bot.submission.ui.drafts import DraftEditorScreen
 from squid.core.accounts.domain import PrivacyNoticeReceipt
-from squid.core.builds.application import BuildQueryService
 from squid.core.builds.domain import BuildStatus, Credit
 from squid.core.builds.models import Build, Door
 from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_VIEW_PENDING
@@ -24,13 +23,14 @@ from tests.e2e.discord.environment import command_environment, displayed_text
 from tests.e2e.discord.workspace_services import staff_member, staff_permissions
 from tests.support.accounts import FakeAccountRepository, InMemoryAccountService
 from tests.support.acting import ActorBound
+from tests.support.public_builds import BuildQueryFake
 from tests.support.services import bot_application
 from tests.support.submission_form import Schematics
 
 NAVIGATION = "squid.bot.navigation.cog"
 
 
-class BuildQueries(BuildQueryService):
+class BuildQueries(BuildQueryFake):
     def __init__(self, status: BuildStatus | None, credits: list[Credit] | None = None) -> None:
         self.build = None if status is None else Door(id=12, submission_status=status)
         if self.build is not None:
@@ -84,6 +84,31 @@ async def test_build_visibility_is_checked_before_opening(status: BuildStatus | 
         else:
             assert "That build is unavailable." in text
             assert "Submission ID: 12" not in text
+
+
+async def test_failed_build_detail_does_not_stay_on_loading() -> None:
+    class BrokenQueries(BuildQueries):
+        @override
+        async def iterations(self, build: Build) -> tuple[tuple[()], tuple[()]]:
+            raise RuntimeError("lineage unavailable")
+
+    application = bot_application(
+        accounts=InMemoryAccountService(),
+        permissions=staff_permissions(),
+        build_queries=BrokenQueries(BuildStatus.APPROVED),
+        search=SearchFields(),
+        schematics=Schematics(),
+        published_build_media=None,
+    )
+    async with command_environment(NAVIGATION, application=application) as (bot, env):
+        bot.ui_router.mount("builds", BuildBrowseScreen.open_detail)
+        channel = env.guild.create_text_channel("builds")
+        member = env.guild.add_member(env.create_user("reader"))
+
+        result = await member.slash(channel, "open", address="/builds/12")
+
+        assert result.response is not None
+        assert "Could not load this build." in "\n".join(displayed_text(result.response.message))
 
 
 @pytest.mark.parametrize(
