@@ -21,6 +21,7 @@ from squid.core.collections.service import (
     CollectionSummary,
     RemoveEntry,
 )
+from squid.core.errors import ValidationError
 from squid.core.pagination import FIRST_PAGE, Page, PageAnchor, PageSelector, offset_page
 from squid.runtime import BotApplication
 from squid_i18n import Text
@@ -60,7 +61,7 @@ class LibraryScreen(sd.Screen[None, Any, RedstoneSquid]):
             try:
                 identifier = UUID(collection.strip().rstrip("/").split("/")[-1])
             except ValueError as exc:
-                raise ScreenUnavailable(tr(t"library-invalid = Enter a collection link or ID.")) from exc
+                raise ValidationError(tr(t"library-invalid = Enter a collection link or ID.")) from exc
             screen.detail = await app.collections.get(identifier, include_private=True)
             screen.collections = True
         await screen._load(app)
@@ -218,7 +219,7 @@ class LibraryScreen(sd.Screen[None, Any, RedstoneSquid]):
             tr(t"library-new = New collection"),
             (
                 sl.forms.TextField(key="title", label=tr(t"library-title = Name"), maximum=80),
-                sl.forms.ChoiceField[str](
+                sl.forms.ChoiceField(
                     key="sharing",
                     label=tr(t"library-sharing = Who can open it?"),
                     required=False,

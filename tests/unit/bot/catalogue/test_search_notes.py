@@ -50,9 +50,11 @@ async def test_empty_record_page_explains_index_lag() -> None:
         assert "No results match" not in message
 
 
-async def test_capped_record_page_shows_browsable_pool_as_lower_bound() -> None:
+async def test_capped_record_page_omits_record_counts() -> None:
     record = grouped_build().records[0]
     page = SearchPage((record,), 1, None, None, total_is_bounded=True)
     screen = SearchScreen(FakeClient.serving(bot_application(search=RecordingSearch())), SearchRequest("door"), page)
     async with stage(screen) as ui:
-        assert "1+ results" in "\n".join(ui.texts())
+        message = "\n".join(ui.texts())
+        assert "results" not in message
+        assert "Door (Java Edition)" in message

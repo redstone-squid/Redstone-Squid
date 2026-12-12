@@ -24,7 +24,10 @@ if TYPE_CHECKING:
 
 DIRECTORY_CATEGORIES: tuple[tuple[Any, frozenset[str]], ...] = (
     (tr(t"help-build = Build"), frozenset({"build"})),
-    (tr(t"help-discover = Discover"), frozenset({"creator", "search", "tags"})),
+    (
+        tr(t"help-discover = Discover"),
+        frozenset({"creator", "daily", "random", "records", "search", "specialists", "tags"}),
+    ),
     (tr(t"help-account = Account"), frozenset({"account", "notifications", "settings"})),
     (tr(t"help-community = Community"), frozenset({"poll", "recount"})),
     (
@@ -34,7 +37,8 @@ DIRECTORY_CATEGORIES: tuple[tuple[Any, frozenset[str]], ...] = (
                 "access",
                 "connection",
                 "errors",
-                "records",
+                "merge",
+                "review",
                 "redstoner",
                 "runtime-settings",
                 "server-settings",

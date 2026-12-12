@@ -77,6 +77,7 @@ async def test_only_personal_and_catalogue_commands_support_user_installation(lo
         "fastest",
         "smallest",
         "creator",
+        "specialists",
         "Creator Page",
         "account",
         "notifications",
@@ -117,6 +118,7 @@ async def test_submission_extension_reloads_with_its_own_command_group() -> None
             assert isinstance(group, discord.app_commands.Group)
             assert {command.name for command in group.commands} == {
                 "browse",
+                "saved",
                 "submit",
                 "drafts",
                 "issues",
