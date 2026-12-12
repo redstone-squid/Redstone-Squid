@@ -448,7 +448,12 @@
     clearHref={go(Object.fromEntries(bounds.map((key) => [key, null])))}
     labels={{ clear: m.recordsFilterClear({ filter: group.title }) }}
   >
-    <FilterPanel {...destination} title={group.title} applyLabel={m.recordsFilterApply()}>
+    <FilterPanel
+      action={destination.action}
+      hidden={destination.hidden}
+      title={group.title}
+      applyLabel={m.recordsFilterApply()}
+    >
       {#each group.fields as field (field)}
         {@const label =
           searchFieldLabel(field === "length" ? "extender_length" : field) ?? metricLabel(field)}
