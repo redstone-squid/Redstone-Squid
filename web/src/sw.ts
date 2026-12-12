@@ -5,7 +5,7 @@ import { NetworkOnly } from "workbox-strategies";
 import { DEFAULT_LOCALE, localeFromPath, localizePath } from "./locales/locale";
 
 // The site is server-rendered and changes often, so pages always come from the network.
-// The worker only keeps styles and the offline page, and shows that page in the visitor's
+// The worker caches styles, manifests and offline pages. It uses the visitor's
 // locale when a navigation fails.
 declare const self: ServiceWorkerGlobalScope;
 

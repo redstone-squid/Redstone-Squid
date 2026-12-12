@@ -24,5 +24,9 @@ test.describe("with a service worker", () => {
     await page.goto("/zh-cn/builds");
     await expect(page.locator("html")).toHaveAttribute("lang", "zh-CN");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(m.offlineTitle("zh-CN"));
+    const manifest = await page
+      .locator('link[rel="manifest"]')
+      .evaluate(async (link: HTMLLinkElement): Promise<unknown> => (await fetch(link.href)).json());
+    expect(manifest).toMatchObject({ lang: "zh-CN", start_url: "/zh-cn" });
   });
 });

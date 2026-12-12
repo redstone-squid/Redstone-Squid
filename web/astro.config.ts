@@ -20,10 +20,10 @@ export default defineConfig({
     AstroPWAIntegration({
       strategies: "buildSW",
       injectRegister: false,
-      additionalManifestEntries: PUBLIC_LOCALES.map((locale) => ({
-        url: localizePath("/offline", locale),
-        revision,
-      })),
+      additionalManifestEntries: PUBLIC_LOCALES.flatMap((locale) => [
+        { url: localizePath("/offline", locale), revision },
+        { url: localizePath("/manifest.webmanifest", locale), revision },
+      ]),
       manifest: false, // The locale-aware endpoint serves the install metadata.
       buildSW: {
         swSrc: "src/sw.ts",
