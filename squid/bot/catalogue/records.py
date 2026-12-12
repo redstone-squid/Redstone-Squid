@@ -14,11 +14,11 @@ from squid.bot.utils.permissions import Grants, requires_grant
 from squid.core.permissions.domain.catalogue import RECORD_ENTRY_INSPECT, RECORD_ENTRY_REBUILD
 from squid.core.records.application import RecordGap, RecordNameDiagnostic
 from squid.core.records.domain import BuildKind
-from squid.core.records.domain.categories import CategoryIdentity, DoorShape, ExtenderShape
+from squid.core.records.domain.categories import CategoryIdentity, DoorShape, ExtenderShape, PatternShape
 from squid.core.suggestions.domain import Suggestion
 from squid.core.versions.domain import Edition
 from squid.core.vocabulary import RECORD_FACTS
-from squid_i18n import Text, md_tr
+from squid_i18n import Text
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 _QUEUED_NOTICE = tr(t"records-recompute-queued = Queued the record for recomputation.")
@@ -368,18 +368,26 @@ class RecordsScreen(sd.Screen[None, Any, RedstoneSquid]):
 
     @requires_grant(RECORD_ENTRY_INSPECT)
     async def _restrict_record(self, event: sd.ActionEvent, item: Suggestion) -> None:
-        count = await self._client.current_application().records.restrict_record(
+        await self._client.current_application().records.restrict_record(
             int(item.value), frozenset(int(tag.value) for tag in self._restrictions)
         )
-        await event.notice(tr(t"records-lookup-queued = Saved the category and queued {count} records."))
+        await event.notice(tr(t"records-category-saved = Category saved. Standings will update shortly."))
 
     @requires_grant(RECORD_ENTRY_INSPECT)
     async def _lookup[ContextT](self, event: sl.SubmitEvent[ContextT]) -> None:
         form = _LookupForm.from_submission(event)
         patterns = tuple(value.strip() for value in (form.patterns or "").split(",") if value.strip())
         ids = tuple(sorted({int(value) for value in patterns if value.isascii() and value.isdecimal()}))
-        size = form.size.strip().lower().replace("\N{MULTIPLICATION SIGN}", "x")
-        if form.orientation in ("Door", "Trapdoor", "Skydoor"):
+        size = (form.size or "").strip().lower().replace("\N{MULTIPLICATION SIGN}", "x")
+        if form.orientation in ("Utility", "Entrance") and (not ids or len(ids) != len(patterns)):
+            await event.notice(tr(t"records-need-pattern = Enter the pattern IDs for this category."))
+            return
+        if form.orientation == "Utility":
+            if size:
+                await event.notice(tr(t"records-utility-no-size = Leave size blank for utilities."))
+                return
+            shape = PatternShape(ids)
+        elif form.orientation in ("Door", "Trapdoor", "Skydoor", "Entrance"):
             if not all(value.isascii() and value.isdecimal() for value in patterns):
                 await event.notice(tr(t"records-door-pattern-ids = Enter door pattern IDs as whole numbers."))
                 return
@@ -388,7 +396,11 @@ class RecordsScreen(sd.Screen[None, Any, RedstoneSquid]):
             if opening is None or min(opening) < 1:
                 await event.notice(tr(t"records-invalid-opening = Enter a positive opening such as 3x3 or 3x3x2."))
                 return
-            shape = DoorShape.at_opening(opening, form.orientation, ids)
+            shape = (
+                PatternShape(ids, opening)
+                if form.orientation == "Entrance"
+                else DoorShape.at_opening(opening, form.orientation, ids)
+            )
         else:
             if not size.isdecimal() or int(size) < 1:
                 await event.notice(tr(t"records-invalid-length = Enter the positive extension length in blocks."))
@@ -400,23 +412,17 @@ class RecordsScreen(sd.Screen[None, Any, RedstoneSquid]):
         identity = CategoryIdentity(
             shape, tuple(sorted(int(tag.value) for tag in self._restrictions)), edition=form.edition
         )
-        count = await self._client.current_application().records.lookup_or_materialize(identity)
-        await event.notice(tr(t"records-lookup-queued = Saved the category and queued {count} records."))
+        await self._client.current_application().records.lookup_or_materialize(identity)
+        await event.notice(tr(t"records-category-saved = Category saved. Standings will update shortly."))
 
     @requires_grant(RECORD_ENTRY_REBUILD)
     async def _rebuild[ContextT](self, event: sl.SubmitEvent[ContextT]) -> None:
         form = _RebuildForm.from_submission(event)
         kind = form.kind
-        kinds = (kind,) if kind is not None else (BuildKind.DOOR, BuildKind.EXTENDER)
-        summary = await self._client.current_application().record_administration.rebuild(kinds=kinds)
+        kinds = (kind,) if kind is not None else tuple(BuildKind)
+        await self._client.current_application().record_administration.rebuild(kinds=kinds)
         self._reload_diagnostics()
-        records, changed, retired, with_gaps = summary.records, summary.changed, summary.retired, summary.with_gaps
-        await event.notice(
-            md_tr(
-                t"records-rebuild-summary = Recomputed {records} records with holders; {changed} changed, "
-                t"{retired} retired, and {with_gaps} could change with more evidence.",
-            )
-        )
+        await event.notice(tr(t"records-refresh-done = Recomputed standings."))
 
 
 def _gap_summary(gap: RecordGap) -> sl.TextLike:
@@ -462,13 +468,17 @@ class _LookupForm(sl.forms.Form[sd.Request[Any, Any]]):
                 ("Door", tr(t"records-form-door = Door")),
                 ("Trapdoor", tr(t"records-form-trapdoor = Trapdoor")),
                 ("Skydoor", tr(t"records-form-skydoor = Skydoor")),
+                ("Entrance", tr(t"records-form-entrance = Entrance")),
+                ("Utility", tr(t"records-form-utility = Utility")),
                 ("Upward", tr(t"records-form-upward = Upward extender")),
                 ("Downward", tr(t"records-form-downward = Downward extender")),
                 ("Horizontal", tr(t"records-form-horizontal = Horizontal extender")),
             )
         ),
     )
-    size = sl.forms.TextField(label=tr(t"records-opening-length = Door size or extender length"), maximum=100)
+    size = sl.forms.TextField(
+        label=tr(t"records-opening-or-length = Opening size or extender length"), required=False, maximum=100
+    )
     patterns = sl.forms.TextField(
         label=tr(t"records-patterns = Pattern IDs or extender type names"), required=False, maximum=300
     )

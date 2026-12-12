@@ -36,6 +36,7 @@ from squid.core.builds.models import (
     BuildCompatibleVersion,
     BuildCredit,
     Door,
+    Entrance,
     Extender,
 )
 from squid.core.catalogue.domain.titles import CatalogueName, FormattedTitle, StoredTitleTerm
@@ -47,7 +48,7 @@ from squid.core.persistence.queue import ClaimedRowQueue, QueueSpec
 from squid.core.records.application.doors.categories import door_category_lookup
 from squid.core.records.application.metrics import MetricUnit, snapshot_values
 from squid.core.records.domain import BuildKind, RecordVersionShortcut
-from squid.core.records.domain.categories import CategoryIdentity, ExtenderShape
+from squid.core.records.domain.categories import CategoryIdentity, ExtenderShape, PatternShape
 from squid.core.records.domain.models import RecordRelease
 from squid.core.records.infrastructure.reads import (
     RecordVersionAlias,
@@ -481,7 +482,7 @@ class SearchProjectionLoader:
         volume, _ = build.catalogue_volume
         if volume is not None:
             values.append(FieldValue("volume", Decimal(volume)))
-        if isinstance(build, Door):
+        if isinstance(build, Entrance):
             values.extend(
                 FieldValue(name, Decimal(value))
                 for name, value in (
@@ -633,6 +634,15 @@ class SearchProjectionLoader:
             pattern_ids = door.type_ids
             if not pattern_ids:
                 values.append(FieldValue("type", "Regular"))
+        elif isinstance(identity.shape, PatternShape):
+            pattern_ids = frozenset(identity.shape.type_ids)
+            if identity.shape.opening:
+                values.extend(
+                    FieldValue(name, Decimal(value))
+                    for name, value in zip(
+                        ("door_width", "door_height", "door_depth"), identity.shape.opening, strict=True
+                    )
+                )
         elif isinstance(identity.shape, ExtenderShape):
             shape = identity.shape
             if shape.length is not None:

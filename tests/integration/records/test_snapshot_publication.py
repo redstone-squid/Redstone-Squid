@@ -9,7 +9,7 @@ from unittest.mock import create_autospec
 from uuid import uuid4
 
 import anyio
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import selectinload
 from whenever import Instant
@@ -20,7 +20,7 @@ from squid.core.actors import ActingContext, AnonymousActor, WorkerActor
 from squid.core.auth.application.viewer import ViewerQueries
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.form import CURRENT_SUBMISSION_SCHEMA_REVISION, SubmissionOrigin
-from squid.core.builds.models import BuildVersion, Door
+from squid.core.builds.models import BuildVersion, Door, Entrance, Utility
 from squid.core.records.application import RecordComputationService
 from squid.core.records.application.computation.batch import ComputationBatch, RebuildSummary
 from squid.core.records.application.computation.snapshots import RecordSnapshot
@@ -38,7 +38,9 @@ from squid.core.records.timeline_models import RecordCategory, TimelineCurrent, 
 from squid.core.submissions.application.drafts import StoredDraft, SubmissionDraftService
 from squid.core.submissions.application.reviews import SubmissionDetail, SubmissionStatus, SubmissionSummary
 from squid.core.submissions.domain import DraftSnapshot
-from squid.core.tags.models import UnitDefinition
+from squid.core.tags.infrastructure.official import sync_official_tags
+from squid.core.tags.models import TagDefinition, UnitDefinition
+from squid.core.tags.official import OFFICIAL_TAGS
 from squid.core.versions.application.services import VersionService
 from squid.core.versions.models import Version
 from tests.support.build_edits import build_edit_session
@@ -185,13 +187,13 @@ async def test_source_edit_during_computation_survives_atomic_acknowledgement(
     factory = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
     build_id = await seed_door(sessions)
 
-    # Isolate the door claim from the extender work seeded by rule activation.
+    # Isolate the door claim from the other work seeded by rule activation.
     async with factory() as uow:
         await uow.record_settings.active_rules_revision_id()
         await uow.commit()
     async with sessions.begin() as session:
         await session.execute(
-            delete(RecordRecomputeQueueItem).where(RecordRecomputeQueueItem.build_kind == BuildKind.EXTENDER)
+            delete(RecordRecomputeQueueItem).where(RecordRecomputeQueueItem.build_kind != BuildKind.DOOR)
         )
 
     class EditingComputation(RecordComputationService):
@@ -239,7 +241,7 @@ async def test_source_edit_during_computation_survives_atomic_acknowledgement(
         assert await _current_volumes(session) == {50}
 
 
-async def test_tag_changes_advance_both_input_generations(
+async def test_tag_changes_advance_all_input_generations(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     sessions = migrated_session_factory
@@ -255,7 +257,7 @@ async def test_tag_changes_advance_both_input_generations(
         )
         assert after == {kind: generation + 1 for kind, generation in before.items()}
         kinds = set((await session.scalars(select(RecordRecomputeQueueItem.build_kind))).all())
-        assert kinds == {BuildKind.DOOR, BuildKind.EXTENDER}
+        assert kinds == set(BuildKind)
 
 
 async def test_preview_saved_draft_and_historical_edit_without_publishing(
@@ -394,3 +396,40 @@ async def _current_volumes(session: AsyncSession) -> set[object]:
     )
     outcomes = [StandingOutcome.from_payload(payload) for payload in payloads]
     return {holder.measurement.get("volume") for outcome in outcomes for holder in outcome.holders}
+
+
+async def test_typed_entrance_and_utility_publish_in_separate_categories(
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    sessions = migrated_session_factory
+    factory = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
+    async with sessions.begin() as session:
+        await sync_official_tags(session, OFFICIAL_TAGS)
+        account = Account()
+        session.add(account)
+    async with build_edit_session(sessions) as session:
+        entrance = Entrance(door_width=2, door_height=3, normal_opening_time=8)
+        utility = Utility()
+        for build, key in ((entrance, "hidden_staircase"), (utility, "crafting_bench")):
+            build.submitter_account_id = account.id
+            build.submission_status = BuildStatus.APPROVED
+            build.width, build.height, build.depth = 4, 5, 2
+            session.add(build)
+            await session.flush()
+            tag_id = await session.scalar(select(TagDefinition.id).where(TagDefinition.stable_key == key))
+            await session.execute(
+                text(
+                    "INSERT INTO build_tag_assignments (build_id,tag_id,value_type,origin) VALUES (:id,:tag,'none','moderated')"
+                ),
+                {"id": build.id, "tag": tag_id},
+            )
+    computation = RecordComputationService(
+        uow_factory=factory, actor=TEST_WORKER.effective, compute_limiter=anyio.CapacityLimiter(1)
+    )
+    await computation.rebuild(kinds=(BuildKind.ENTRANCE, BuildKind.UTILITY))
+    async with factory() as uow:
+        rows = (await uow.record_queries.list_published_records(page_size=100)).items
+        records = {(row.build_kind, row.criterion): row.holder_build_ids for row in rows}
+        assert records[BuildKind.ENTRANCE, RecordCriterion.FASTEST] == (entrance.id,)
+        assert records[BuildKind.UTILITY, RecordCriterion.SMALLEST] == (utility.id,)
+        assert (BuildKind.UTILITY, RecordCriterion.FASTEST) not in records

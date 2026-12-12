@@ -73,7 +73,7 @@ class ComputationRecorder(ActorBound, RecordAdministrationService):
         self.actors: list[Actor] = []
 
     @override
-    async def rebuild(self, *, kinds: Sequence[BuildKind] = (BuildKind.DOOR, BuildKind.EXTENDER)) -> RebuildSummary:
+    async def rebuild(self, *, kinds: Sequence[BuildKind] = tuple(BuildKind)) -> RebuildSummary:
         self.actors.append(self.acting_actor())
         self.rebuild_calls.append(tuple(kinds))
         return RebuildSummary((), records=4, changed=3, retired=1, with_gaps=1)
@@ -152,7 +152,7 @@ async def test_lookup_requests_a_structured_opening() -> None:
     assert len(responder.notices) == 1
 
 
-async def test_rebuild_uses_the_existing_default_kinds() -> None:
+async def test_rebuild_includes_every_record_kind() -> None:
     harness = make_screen()
     screen = harness.screen
     assert screen._tabs is not None
@@ -163,7 +163,7 @@ async def test_rebuild_uses_the_existing_default_kinds() -> None:
         await submit(screen._tabs, "rebuild", {"kind": None})
     assert harness.computation.actors == [context.effective]
 
-    assert harness.computation.rebuild_calls == [(BuildKind.DOOR, BuildKind.EXTENDER)]
+    assert harness.computation.rebuild_calls == [tuple(BuildKind)]
 
 
 async def test_revoked_rebuild_permission_prevents_the_write() -> None:

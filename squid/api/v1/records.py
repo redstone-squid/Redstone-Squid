@@ -652,7 +652,7 @@ async def inspect_record(
 
 @dataclass(frozen=True, slots=True)
 class RecomputeRequest:
-    kinds: tuple[BuildKind, ...] = (BuildKind.DOOR, BuildKind.EXTENDER)
+    kinds: tuple[BuildKind, ...] = tuple(BuildKind)
 
 
 @post(

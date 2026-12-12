@@ -73,7 +73,7 @@ class RecordComputationService(RecordCalculator):
         super().__init__(formatter, category_limit)
         self._compute_limiter = compute_limiter
 
-    async def rebuild(self, *, kinds: Sequence[BuildKind] = (BuildKind.DOOR, BuildKind.EXTENDER)) -> RebuildSummary:
+    async def rebuild(self, *, kinds: Sequence[BuildKind] = tuple(BuildKind)) -> RebuildSummary:
         """Recompute and publish every record of `kinds`, without reporting drift."""
         summary = RebuildSummary()
         for kind in kinds:
@@ -345,5 +345,5 @@ class RecordComputationService(RecordCalculator):
         """Queue the scheduled full recompute of every kind that checks the affected sets."""
         self._actor.require_worker()
         async with self._uow_factory() as uow:
-            await uow.record_queue.request_full((BuildKind.DOOR, BuildKind.EXTENDER), target=RecomputeTarget.BACKSTOP)
+            await uow.record_queue.request_full(tuple(BuildKind), target=RecomputeTarget.BACKSTOP)
             await uow.commit()

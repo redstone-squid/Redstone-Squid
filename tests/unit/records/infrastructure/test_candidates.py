@@ -1,9 +1,14 @@
+from datetime import UTC, datetime
+
 import pytest
+from whenever import Instant
 
 from squid.core.builds.domain.timing import TimingConvention
-from squid.core.builds.models import Door, Extender
-from squid.core.records.domain import TimingVariant
-from squid.core.records.infrastructure.candidates import door_candidate, extender_candidate
+from squid.core.builds.models import Door, Entrance, Extender, Utility
+from squid.core.records.application.computation.calculator import RecordCalculator
+from squid.core.records.application.computation.snapshots import RecordSnapshot
+from squid.core.records.domain import BuildKind, RecordCriterion, TimingVariant
+from squid.core.records.infrastructure.candidates import door_candidate, extender_candidate, pattern_candidate
 from squid.core.tags.models import (
     TagAssignment,
     TagAuthority,
@@ -126,3 +131,58 @@ def test_expansion_subtype_implies_generic_restriction_without_using_sample_volu
     candidate = door_candidate(door, versions=frozenset(), bedrock=frozenset(), expansion_tags={"expandable": generic})
     assert {tag.stable_key for tag in candidate.restrictions} == {"expandable", "infinitely_expandable"}
     assert candidate.candidate.fixed_volume is None
+
+
+def test_pattern_records_separate_utility_types_and_entrance_openings() -> None:
+    def typed(build: Utility | Entrance, pattern: int):
+        definition = TagDefinition(
+            id=pattern,
+            stable_key=f"pattern_{pattern}",
+            display_name=f"Pattern {pattern}",
+            authority=TagAuthority.OFFICIAL,
+            semantic_kind=TagSemanticKind.PATTERN,
+            value_type=TagValueType.NONE,
+            moderation_status=TagModerationStatus.APPROVED,
+        )
+        assignment = TagAssignment(definition)
+        assignment.tag_id = pattern
+        build.tags.append(assignment)
+        build.completion_at = Instant(datetime(2025, 1, build.id, tzinfo=UTC))
+        build.width, build.height, build.depth = build.id, 4, 3
+        candidate = pattern_candidate(build, versions=frozenset(), bedrock=frozenset())
+        assert candidate is not None
+        return candidate
+
+    calculator = RecordCalculator()
+    for kind, sources in (
+        (BuildKind.UTILITY, (typed(Utility(id=1), 10), typed(Utility(id=2), 10), typed(Utility(id=3), 11))),
+        (
+            BuildKind.ENTRANCE,
+            tuple(
+                typed(Entrance(id=i, door_width=width, door_height=2, normal_opening_time=10 - i), 12)
+                for i, width in enumerate((2, 2, 3), 1)
+            ),
+        ),
+    ):
+        snapshot = RecordSnapshot(
+            rules_revision_id=1,
+            kind=kind,
+            version_ids=(None,),
+            sources=sources,
+            requested=(),
+            captured_at=datetime.now(UTC),
+            full=True,
+        )
+        categories = calculator.planner.scope_categories(snapshot, None, "Java").categories
+        assert len(categories) == 2
+        shared = next(row for row in categories.values() if len(row.candidates) == 2)
+        assert shared.identity.kind == kind
+        results = {r.criterion: r.resolution.holder_ids for r in calculator.resolve_category(snapshot, None, shared)}
+        assert results[RecordCriterion.SMALLEST] == (1,)
+        assert results[RecordCriterion.FIRST] == (1,)
+        if kind == BuildKind.UTILITY:
+            assert set(results) == {RecordCriterion.SMALLEST, RecordCriterion.FIRST}
+        else:
+            assert results[RecordCriterion.FASTEST] == (2,)
+            assert results[RecordCriterion.FRONTIER] == (1, 2)
+    assert pattern_candidate(Utility(id=4), versions=frozenset(), bedrock=frozenset()) is None

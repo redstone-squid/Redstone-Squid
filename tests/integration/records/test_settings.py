@@ -40,7 +40,7 @@ from tests.support.database import TEST_WORKER
 from tests.support.public_builds import NoPublicBuilds
 
 
-async def test_pin_invalidates_both_kinds_and_is_not_changed_by_fixed_publications(
+async def test_pin_invalidates_every_kind_and_is_not_changed_by_fixed_publications(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     sessions = migrated_session_factory
@@ -63,13 +63,13 @@ async def test_pin_invalidates_both_kinds_and_is_not_changed_by_fixed_publicatio
         assert alias is not None
         assert alias.version_id == current_id
         kinds = set((await session.scalars(select(RecordRecomputeQueueItem.build_kind))).all())
-        assert kinds == {BuildKind.DOOR, BuildKind.EXTENDER}
+        assert kinds == set(BuildKind)
         assert await session.get(DoorRangeRecomputeQueueItem, query_id) is not None
 
     async with factory() as uow:
-        leases.append(await uow.record_queue.claim(limit=10))
+        leases.extend([await uow.record_queue.claim(limit=10) for _ in range(len(BuildKind) - 1)])
         await uow.commit()
-    assert {lease.kind for lease in leases} == {BuildKind.DOOR, BuildKind.EXTENDER}
+    assert {lease.kind for lease in leases} == set(BuildKind)
     async with factory() as uow:
         await uow.record_settings.refresh_current_version()
         category = CategoryIdentity(DoorShape("2x2", "Door"))

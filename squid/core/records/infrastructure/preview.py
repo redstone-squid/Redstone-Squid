@@ -21,17 +21,18 @@ from squid.core.builds.domain.tags import RESTRICTION_FIELD_BY_TYPE
 from squid.core.builds.errors import BuildNotFoundError
 from squid.core.builds.form import COMPATIBILITY_ATTESTATION_REVISION, ChoiceOption
 from squid.core.builds.history_models import BuildHistorySnapshot
-from squid.core.builds.models import Build, Door, Extender
+from squid.core.builds.models import Build, Door, Entrance, Extender, Utility
 from squid.core.errors import JSONValue
 from squid.core.records.application.computation.snapshots import RecordSnapshot
 from squid.core.records.application.preview import BuildProposal, CandidateCache, PreviewInputs, RecordPreview, TitleKey
 from squid.core.records.domain import BuildKind, RecordCriterion
-from squid.core.records.domain.categories import DoorShape, ExtenderShape
+from squid.core.records.domain.categories import DoorShape, ExtenderShape, PatternShape
 from squid.core.records.domain.models import RecordRelease
 from squid.core.records.infrastructure.candidates import (
     PostgresRecordCandidateRepository,
     door_candidate,
     extender_candidate,
+    pattern_candidate,
 )
 from squid.core.records.infrastructure.publication import PostgresRecordPublication
 from squid.core.records.infrastructure.settings import PostgresRecordSettings
@@ -130,7 +131,7 @@ class PostgresPreviewReader:
                     changes = {k: v for k, v in subject.facts.items() if k not in {"credits", "showcase_tags"}}
                 if changes:
                     build.apply_spec(state.edited(changes).spec)
-        if not isinstance(build, Door | Extender):
+        if not isinstance(build, Entrance | Extender | Utility):
             return RecordPreview(revision, at, (), (), build.catalogue_name if build is not None else None)
         build.id = build_id
         if declaration := build.compatibility:
@@ -186,7 +187,7 @@ class PostgresPreviewReader:
                     size="variable" if build.parameterization else None,
                 )
             )
-        else:
+        elif isinstance(build, Extender):
             if not build.orientation:
                 missing.append("movement_orientation")
             if build.extension_length is None:
@@ -196,6 +197,19 @@ class PostgresPreviewReader:
                 if missing
                 else extender_candidate(build, versions=compatible, bedrock=bedrock, definitions=approved)
             )
+        else:
+            if isinstance(build, Entrance):
+                if not build.door_width:
+                    missing.append("opening_width")
+                if not build.door_height:
+                    missing.append("opening_height")
+            candidate = (
+                None
+                if missing
+                else pattern_candidate(build, versions=compatible, bedrock=bedrock, definitions=approved)
+            )
+            if candidate is None and not missing:
+                missing.append("patterns")
         if candidate is None:
             return RecordPreview(revision, at, tuple(missing), (), name)
         kind = candidate.kind
@@ -240,7 +254,7 @@ class PostgresPreviewReader:
             releases[release_id] = RecordRelease.from_version(release_id, version.release)
             if version.edition == "Bedrock":
                 bedrock = frozenset((release_id,))
-        if build.category in (BuildCategory.DOOR, BuildCategory.EXTENDER):
+        if build.category is not BuildCategory.OTHER:
             kind = BuildKind(build.category.value.lower())
             generation = await self._publication.input_generation(kind)
             sources = await cache.get(kind, generation, partial(candidates.list_confirmed, kind))
@@ -265,7 +279,7 @@ class PostgresPreviewReader:
             return {}
         identities = {identity for identity, _ in keys}
         # Narrow by shape columns, then match identities exactly.
-        sizes = {i.shape.size for i in identities if isinstance(i.shape, DoorShape)}
+        sizes = {i.shape.size for i in identities if isinstance(i.shape, DoorShape | PatternShape)}
         lengths = {i.shape.length for i in identities if isinstance(i.shape, ExtenderShape)}
         rows = await self._active_session().execute(
             select(RecordCategory, TimelineTitle.base_title, TimelineTitle.id)
@@ -273,7 +287,11 @@ class PostgresPreviewReader:
             .where(
                 RecordCategory.orientation.in_({i.shape.orientation for i in identities}),
                 RecordCategory.type_ids.in_([list(t) for t in {i.shape.type_ids for i in identities}]),
-                or_(RecordCategory.door_size.in_(sizes), RecordCategory.extender_length.in_(lengths)),
+                or_(
+                    RecordCategory.door_size.in_(sizes),
+                    RecordCategory.extender_length.in_(lengths),
+                    RecordCategory.build_kind == BuildKind.UTILITY,
+                ),
             )
         )
         return {
@@ -292,6 +310,10 @@ def _historical_build(history: dict[str, Any], definitions: dict[int, TagDefinit
         build: Build = Door(**attributes)
     elif details := history.get("extenders"):
         build = Extender(**details)
+    elif details := history.get("entrances"):
+        build = Entrance(**details)
+    elif common.get("category") == BuildCategory.UTILITY:
+        build = Utility()
     else:
         return None
     build.width, build.height, build.depth = (common.get(key) for key in ("width", "height", "depth"))

@@ -19,11 +19,11 @@ from squid.core.versions.models import Version
 
 RULES_SOURCE_DIGEST = "312af53ee50a0cb0cee37673a763a6072321039777451997acc23cb26a6ba9ac"
 
-RANKING_VERSION = "14"
+RANKING_VERSION = "15"
 
-TITLE_FORMAT_VERSION = "6"
+TITLE_FORMAT_VERSION = "7"
 
-RECORD_KINDS = (BuildKind.DOOR, BuildKind.EXTENDER)
+RECORD_KINDS = tuple(BuildKind)
 """The build kinds that have records."""
 
 
