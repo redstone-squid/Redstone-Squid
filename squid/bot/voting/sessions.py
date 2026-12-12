@@ -52,7 +52,9 @@ async def ensure_build_review(
         )
         return None
 
-    presets = await application.votes.emoji_presets(tuple(sorted(set(channels.values()))), VoteKind.BUILD)
+    presets = await application.votes.emoji_presets(
+        tuple(sorted({guild_id for guild_id, _ in channels.values()})), VoteKind.BUILD
+    )
     menu = VoteMenu.shared([preset.menu for preset in presets.values()])
 
     settings = await application.settings.get_runtime()

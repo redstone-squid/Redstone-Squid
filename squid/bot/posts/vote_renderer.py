@@ -59,6 +59,8 @@ class VoteSessionRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
         channels = {
             message.channel_id: message.guild_id for message in snapshot.messages if message.channel_id in live_channels
         }
+        if not channels and not snapshot.is_open:
+            return ()
         if snapshot.kind in {"build", "build_edit"}:
             return await self._build_review(snapshot, channels)
         if snapshot.kind == "delete_log":
@@ -98,19 +100,14 @@ class VoteSessionRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
         if build is None:
             return ()
 
-        if snapshot.status == "open":
-            # Fill guilds that have a vote channel but no card yet, which is what makes
-            # a retried or partially delivered submission complete itself.
-            channels.update(
-                await self.bot.current_application().settings.publication_channels(
-                    (guild.id for guild in self.bot.guilds), "Vote"
-                )
-            )
+        destinations = await application.settings.publication_channels(
+            (guild.id for guild in self.bot.guilds) if snapshot.is_open else (), "Vote", existing=channels
+        )
 
         cards: dict[Localization, sl.LayoutNode[ComponentsV2Target, sd.Request]] = {}
         posts: list[DesiredPost] = []
-        for channel_id, guild_id in channels.items():
-            localization = await publication_localization(self.bot, guild_id)
+        for channel_id, (guild_id, locale) in destinations.items():
+            localization = publication_localization(self.bot, guild_id, locale)
             with localization_scope(localization):
                 if localization not in cards:
                     if isinstance(target, BuildEditVoteTarget):
@@ -155,6 +152,10 @@ class VoteSessionRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
 
     async def _delete_log(self, snapshot: VoteSessionSnapshot, channels: dict[int, int]) -> Sequence[DesiredPost]:
         target = snapshot.target
+        if isinstance(target, DeleteLogVoteTarget) and snapshot.is_open:
+            channels[target.channel_id] = target.server_id
+        if not channels:
+            return ()
         content = ""
         if isinstance(target, DeleteLogVoteTarget):
             message = await self.bot.fetch_stored_message(target.channel_id, target.message_id)
@@ -164,11 +165,10 @@ class VoteSessionRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
                 # Deleted or unreadable: show what was stored, so voters still see what they judge.
                 stored = await self.bot.current_application().messages.get(target.message_id)
                 content = (stored.content if stored is not None else None) or ""
-        if isinstance(target, DeleteLogVoteTarget) and snapshot.is_open:
-            channels[target.channel_id] = target.server_id
+        destinations = await self.bot.current_application().settings.publication_channels((), "Vote", existing=channels)
         posts: list[DesiredPost] = []
-        for channel_id, guild_id in channels.items():
-            localization = await publication_localization(self.bot, guild_id)
+        for channel_id, (guild_id, locale) in destinations.items():
+            localization = publication_localization(self.bot, guild_id, locale)
             with localization_scope(localization):
                 payload = render_delete_log(snapshot, content)
             posts.append(DesiredPost(channel_id=channel_id, guild_id=guild_id, surface="vote_card", payload=payload))
@@ -177,24 +177,22 @@ class VoteSessionRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
     async def _generic_poll(self, snapshot: VoteSessionSnapshot, channels: dict[int, int]) -> Sequence[DesiredPost]:
         if snapshot.poll is None:
             return ()
-        voter_ids = await self._voter_discord_ids(snapshot)
         if (
             snapshot.is_open
             and snapshot.poll.publication_channel_id is not None
             and snapshot.poll.publication_guild_id is not None
         ):
             channels[snapshot.poll.publication_channel_id] = snapshot.poll.publication_guild_id
-        if snapshot.poll.scope is PollScope.NETWORK and snapshot.status == "open":
-            # Same fill as a build review: a guild that gains a vote channel mid-poll
-            # still gets a card, and a delivery that failed is retried.
-            channels.update(
-                await self.bot.current_application().settings.publication_channels(
-                    (guild.id for guild in self.bot.guilds), "Vote"
-                )
-            )
+        network = snapshot.poll.scope is PollScope.NETWORK and snapshot.is_open
+        destinations = await self.bot.current_application().settings.publication_channels(
+            (guild.id for guild in self.bot.guilds) if network else (), "Vote", existing=channels
+        )
+        if not destinations:
+            return ()
+        voter_ids = await self._voter_discord_ids(snapshot)
         posts: list[DesiredPost] = []
-        for channel_id, guild_id in channels.items():
-            localization = await publication_localization(self.bot, guild_id)
+        for channel_id, (guild_id, locale) in destinations.items():
+            localization = publication_localization(self.bot, guild_id, locale)
             with localization_scope(localization):
                 payload = render_generic_poll(snapshot, voter_ids)
             posts.append(DesiredPost(channel_id=channel_id, guild_id=guild_id, surface="vote_card", payload=payload))

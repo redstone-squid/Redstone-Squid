@@ -36,15 +36,17 @@ async def test_membership_changes_commit_without_clearing_settings() -> None:
 
 
 async def test_reads_preserve_missing_server_semantics() -> None:
-    committed = settings_state({1: ServerSetting(server_id=1, voting_channel_id=123), 2: ServerSetting(server_id=2)})
+    committed = settings_state(
+        {1: ServerSetting(server_id=1, voting_channel_id=123, locale="fr"), 2: ServerSetting(server_id=2)}
+    )
     service = SettingsService(
         permissions=create_autospec(PermissionService, instance=True),
         uow_factory=partial(FakeSettingsUnitOfWork, committed),
         actor=AnonymousActor(),
     )
-    assert await service.get_many(iter([1, 2, 3]), "Vote") == {
-        1: 123,
-        2: None,
+    assert await service.publication_settings(iter([1, 2, 3]), "Vote") == {
+        1: (123, "fr"),
+        2: (None, None),
     }
     assert await service.get(3, "Vote") is None
     assert await service.get_locale(3) is None

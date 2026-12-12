@@ -72,8 +72,8 @@ class BuildCardRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
         channels = await application.settings.publication_channels((guild.id for guild in self.bot.guilds), "Builds")
         payloads: dict[Localization, MessagePayload] = {}
         posts: list[DesiredPost] = []
-        for channel_id, guild_id in channels.items():
-            localization = await publication_localization(self.bot, guild_id)
+        for channel_id, (guild_id, locale) in channels.items():
+            localization = publication_localization(self.bot, guild_id, locale)
             if localization not in payloads:
                 with localization_scope(localization):
                     card = await render_build_card(

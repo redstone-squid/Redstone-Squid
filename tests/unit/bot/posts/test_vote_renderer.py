@@ -47,13 +47,15 @@ class SettingsRecorder(SettingsService):
         self.vote_channels = vote_channels
 
     @override
-    async def get_locale(self, server_id: int) -> str | None:
-        return "zh-CN" if server_id == OTHER_GUILD_ID else None
-
-    @override
-    async def get_many(self, server_ids: Iterable[int], setting: Setting) -> Mapping[int, int | None]:
+    async def publication_settings(
+        self, server_ids: Iterable[int], setting: Setting
+    ) -> Mapping[int, tuple[int | None, str | None]]:
         assert setting == "Vote"
-        return {guild_id: channel_id for channel_id, guild_id in self.vote_channels.items() if guild_id in server_ids}
+        return {
+            guild_id: (channel_id, "zh-CN" if guild_id == OTHER_GUILD_ID else None)
+            for channel_id, guild_id in self.vote_channels.items()
+            if guild_id in server_ids
+        }
 
 
 class AccountRecorder(AccountService):

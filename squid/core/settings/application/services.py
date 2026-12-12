@@ -207,16 +207,34 @@ class SettingsService:
             await uow.commit()
             return cleared
 
-    async def get_many(self, server_ids: Iterable[int], setting: Setting) -> Mapping[int, int | None]:
-        """Return the requested channel setting, omitting servers without settings."""
+    async def publication_settings(
+        self, server_ids: Iterable[int], setting: Setting
+    ) -> Mapping[int, tuple[int | None, str | None]]:
+        """Read channel and locale overrides together for each known server."""
         async with self._uow_factory() as uow:
             rows = await uow.settings.get_many(server_ids)
-            return {row.server_id: cast(int | None, getattr(row, CHANNEL_FIELDS[setting])) for row in rows}
+            return {
+                row.server_id: (cast(int | None, getattr(row, CHANNEL_FIELDS[setting])), row.locale) for row in rows
+            }
 
-    async def publication_channels(self, server_ids: Iterable[int], setting: Setting) -> dict[int, int]:
-        """Map configured channel IDs to guild IDs, including channels absent from a gateway cache."""
-        configured = await self.get_many(server_ids, setting)
-        return {channel: guild for guild, channel in configured.items() if channel is not None}
+    async def publication_channels(
+        self, server_ids: Iterable[int], setting: Setting, *, existing: Mapping[int, int] = {}
+    ) -> dict[int, tuple[int, str | None]]:
+        """Map destination channels to guilds and locale overrides.
+
+        Existing destinations keep their cards even if their guild no longer
+        participates in new publications.
+        """
+        participating = set(server_ids)
+        guilds = participating.union(existing.values())
+        if not guilds:
+            return {}
+        configured = await self.publication_settings(guilds, setting)
+        channels = {channel: (guild, configured.get(guild, (None, None))[1]) for channel, guild in existing.items()}
+        for guild, (channel, locale) in configured.items():
+            if guild in participating and channel is not None:
+                channels[channel] = (guild, locale)
+        return channels
 
     async def get(self, server_id: int, setting: Setting) -> int | None:
         """Return a channel ID, or None if the setting or server is missing."""

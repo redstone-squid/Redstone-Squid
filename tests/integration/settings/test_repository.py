@@ -320,11 +320,11 @@ async def test_channel_reads_and_clears_preserve_missing_server_semantics(servic
     assert await service(actor=AnonymousActor()).get_all(789) == {}
     await _seed_channel(service, 123, "Vote", 1001)
     await service(actor=AnonymousActor()).guild_joined(456)
-    assert await service(actor=AnonymousActor()).get_many(iter([123, 456, 789]), "Vote") == {
-        123: 1001,
-        456: None,
+    assert await service(actor=AnonymousActor()).publication_settings(iter([123, 456, 789]), "Vote") == {
+        123: (1001, None),
+        456: (None, None),
     }
-    assert await service(actor=AnonymousActor()).get_many([], "Vote") == {}
+    assert await service(actor=AnonymousActor()).publication_settings([], "Vote") == {}
     assert await service(actor=AnonymousActor()).get(789, "Vote") is None
     await _seed_channel(service, 123, "Vote", None)
     assert await service(actor=AnonymousActor()).get_all(123) == {

@@ -40,18 +40,15 @@ class BuildQueries(BuildQueryService):
 
 class Settings(SettingsService):
     def __init__(self) -> None:
-        self.requested: list[Setting] = []
+        self.requested: list[tuple[Setting, set[int]]] = []
 
     @override
-    async def get_locale(self, server_id: int) -> str | None:
-        return None
-
-    @override
-    async def get_many(self, server_ids: Iterable[int], setting: Setting) -> Mapping[int, int | None]:
-        assert list(server_ids) == [10, 20, 30]
-        self.requested.append(setting)
+    async def publication_settings(
+        self, server_ids: Iterable[int], setting: Setting
+    ) -> Mapping[int, tuple[int | None, str | None]]:
+        self.requested.append((setting, set(server_ids)))
         # One configured channel is absent from the Discord cache; another is unset.
-        return {10: 201 if setting == "Vote" else 300, 20: 999, 30: None}
+        return {10: (201 if setting == "Vote" else 300, None), 20: (999, None), 30: (None, None)}
 
 
 @pytest.mark.parametrize("build_status", [BuildStatus.PENDING, BuildStatus.APPROVED, BuildStatus.REJECTED])
@@ -89,7 +86,7 @@ async def test_review_destinations_follow_the_session(
     assert [(post.channel_id, post.guild_id) for post in posts] == (
         [(200, 10), (201, 10), (999, 20)] if vote_status is VoteStatus.OPEN else [(200, 10)]
     )
-    assert settings.requested == (["Vote"] if vote_status is VoteStatus.OPEN else [])
+    assert settings.requested == [("Vote", {10, 20, 30} if vote_status is VoteStatus.OPEN else {10})]
 
 
 @pytest.mark.parametrize("status", [BuildStatus.PENDING, BuildStatus.APPROVED, BuildStatus.REJECTED, None])
@@ -116,7 +113,7 @@ async def test_only_confirmed_builds_reach_build_channels(status: BuildStatus | 
         assert [(post.channel_id, post.guild_id) for post in posts] == [(300, 10), (999, 20)]
     else:
         assert posts == ()
-    assert settings.requested == (["Builds"] if status is BuildStatus.APPROVED else [])
+    assert settings.requested == ([("Builds", {10, 20, 30})] if status is BuildStatus.APPROVED else [])
 
 
 @pytest.mark.parametrize("credited", [True, False])

@@ -28,9 +28,11 @@ class Settings(RuntimeSettingsStub):
         self.channels = channels
 
     @override
-    async def get_many(self, server_ids: Iterable[int], setting: Setting) -> dict[int, int | None]:
+    async def publication_settings(
+        self, server_ids: Iterable[int], setting: Setting
+    ) -> dict[int, tuple[int | None, str | None]]:
         assert setting == "Vote"
-        return {guild: self.channels.get(guild) for guild in server_ids}
+        return {guild: (self.channels.get(guild), None) for guild in server_ids}
 
 
 async def test_a_guild_without_a_vote_channel_does_not_fail_the_submission(
