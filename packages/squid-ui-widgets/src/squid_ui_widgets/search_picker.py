@@ -256,7 +256,7 @@ class SearchPicker[ItemT](Component):
             else note(chrome.no_results)
         )
         footer = (
-            batch_footer(chrome, self.session.source, current.loaded, self.session.page_size)
+            batch_footer(chrome, self.session.capabilities, current.loaded, self.session.page_size)
             if self.session.pagination.footer
             else None
         )

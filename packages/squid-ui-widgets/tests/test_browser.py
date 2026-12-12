@@ -524,3 +524,26 @@ async def test_delivered_event_supersedes_a_pending_remote_reveal() -> None:
         assert session.operation is None
         assert session.page == 1
         assert session.displayed.part == 1
+
+
+@pytest.mark.parametrize(
+    ("fixed", "policy", "footer"),
+    [
+        (True, sl.pages.windows(size=2, footer=True), "1\N{EN DASH}2 of 3"),
+        (False, sl.pages.numbered(size=2, footer=True), "Page 1 of 2"),
+    ],
+)
+async def test_footer_follows_the_selected_pagination_mode(
+    fixed: bool, policy: sl.pages.Pagination, footer: str
+) -> None:
+    source, loaded = await _loaded((Entry("a", "A"), Entry("b", "B"), Entry("c", "C")), fixed_groups=fixed)
+    browser = sp.Browser(
+        source,
+        identity=lambda item: item.key,
+        label=lambda item: item.label,
+        detail=lambda item: item.label,
+        pagination=policy,
+    )
+    browser.session.replace(loaded)
+
+    assert footer in engine.texts(engine.render_tree(browser))

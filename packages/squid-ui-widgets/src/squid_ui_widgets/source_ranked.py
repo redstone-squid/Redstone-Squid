@@ -128,7 +128,7 @@ class SourceRankedList[EntryT, RenderTargetT: RenderTarget = RenderTarget, Conte
             if batch.items
             else self._hook(self.empty, total, name="empty")
         )
-        numeric_footer = batch_footer(chrome, self.source, loaded, self.page_size)
+        numeric_footer = batch_footer(chrome, self.session.capabilities, loaded, self.page_size)
         return stack(
             heading(self.title) if self.title is not None else None,
             *(self._hook(self.header, total, name="header") if self.header is not None else ()),

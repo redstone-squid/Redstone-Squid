@@ -386,11 +386,10 @@ class BatchLoader[ItemT]:
 
 
 def batch_footer[ItemT](
-    chrome: Chrome, source: BatchSource[ItemT], loaded: LoadedBatch[ItemT], fetch_size: int
+    chrome: Chrome, capabilities: SourceCapabilities, loaded: LoadedBatch[ItemT], fetch_size: int
 ) -> TextLike | None:
     """Describe only the numeric position the source's capabilities support."""
     batch = loaded.batch
-    capabilities = source.capabilities
     if not batch.items or not capabilities.offsets:
         return None
     first = batch.position.offset + 1

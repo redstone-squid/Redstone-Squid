@@ -222,7 +222,8 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
             note(status_text) if status_text is not None else None,
             self._retry_row() if retry else None,
             note(footer)
-            if self.session.pagination.footer and (footer := batch_footer(chrome, self.source, loaded, self.page_size))
+            if self.session.pagination.footer
+            and (footer := batch_footer(chrome, self.session.capabilities, loaded, self.page_size))
             else None,
         )
 
