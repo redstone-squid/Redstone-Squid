@@ -21,17 +21,15 @@
     notificationLook,
     notificationText,
     notificationTime,
+    reportUnread,
   } from "./presentation";
-  import { reportUnread } from "./unread";
 
   /**
    * Inbox rows, newest first, or `empty` when there are none. Opening an unread one marks it
    * read. Each row posts `read`, `unread` or `dismiss` with its `id` to `action`, the inbox,
    * and returns to `returnTo`. Hydrated, those apply in place, opening a row marks it read here
-   * too, and each change reports the new count to the bell. `unread` counts the whole inbox.
-   *
-   * `compact` is the bell's panel: tighter rows on no surface of their own that only offer
-   * Dismiss, since the panel isn't hydrated and its icon buttons get no tooltips.
+   * too, and each change reports the new count to the bell. `unread` counts the whole inbox
+   * when `items` were loaded. `compact` is the bell's panel: tighter rows on no surface.
    */
   type Props = {
     items: InboxNotificationDetail[];
@@ -164,12 +162,10 @@
             >{/snippet}
           {#snippet meta()}<Timestamp {...notificationTime(item)} />{/snippet}
           {#snippet trailing()}
-            {#if !compact}
-              {#if read}
-                {@render rowAction(item, "unread", { read: false })}
-              {:else}
-                {@render rowAction(item, "read", { read: true })}
-              {/if}
+            {#if read}
+              {@render rowAction(item, "unread", { read: false })}
+            {:else}
+              {@render rowAction(item, "read", { read: true })}
             {/if}
             {@render rowAction(item, "dismiss", { dismissed: true })}
           {/snippet}

@@ -11,6 +11,7 @@ const interactiveBudget = { initialKiB: 96, completeKiB: 160 };
 const workbenchBudget = { initialKiB: 165, completeKiB: 200 };
 // These groups include the full form controls, charts or both, plus localized fixtures.
 const workbenchBudgets: Record<string, typeof workbenchBudget> = {
+  content: { initialKiB: 168, completeKiB: 200 },
   forms: { initialKiB: 212, completeKiB: 216 },
   patterns: { initialKiB: 220, completeKiB: 224 },
   chart: { initialKiB: 192, completeKiB: 236 },
@@ -22,7 +23,7 @@ const workbenchBudgets: Record<string, typeof workbenchBudget> = {
 const budgets: EntryBudget[] = [
   {
     // Loads on every page, so it must stay tiny: the document head, the command palette shortcut,
-    // thumbnail previews, the notification bell's loader and the footer appearance switch.
+    // thumbnail previews, the notification bell's badge and the footer appearance switch.
     entries: [
       "src/layouts/DocumentHead.astro?astro&type=script&index=0&lang.ts",
       "src/layouts/DocumentHead.astro?astro&type=script&index=1&lang.ts",
@@ -130,6 +131,22 @@ const budgets: EntryBudget[] = [
     ...interactiveBudget,
     initialKiB: 136,
   })),
+  {
+    // Acting on notifications in place. Most of it is the message catalog and the tooltip
+    // primitive on the row actions.
+    entries: ["src/features/notifications/NotificationList.svelte"],
+    label: "Notification inbox",
+    ...interactiveBudget,
+    initialKiB: 136,
+  },
+  {
+    // The bell's panel hydrates when a signed-in visitor first opens it, then reads the inbox
+    // from the API.
+    entries: [],
+    deferredEntries: ["src/features/notifications/NotificationPanel.svelte"],
+    label: "Notification panel, on open",
+    ...interactiveBudget,
+  },
   {
     entries: ["src/ui/patterns/FlashNotice.svelte"],
     label: "Flash notice",

@@ -6,5 +6,4 @@ export const notificationsRoute = defineRoute("/notifications", {
   unread: oneOf(["1"]),
   page: integer,
 });
-export const recentNotificationsRoute = defineRoute("/notifications/recent", { return: text });
 export const openNotificationRoute = defineDynamicRoute("/notifications/:id", { to: text });

@@ -16,16 +16,12 @@ import { pageLinks, readPageAddress } from "./pagination";
 import { requireSession, returnPath, writeHeaders } from "./session";
 
 /**
- * Loading for `/notifications`, the visitor's inbox, the bell's panel, and the links that
- * open a notification. Writes are POST forms to the inbox page; each redirects to the form's
+ * Loading for `/notifications`, the visitor's inbox, and the links that open a notification. Writes are POST forms to the inbox page; each redirects to the form's
  * `return` path, or back to the same inbox page. A form posted in place, with
  * `Accept: application/json`, gets 204 or the failure's message instead.
  */
 
 type Context = Pick<APIContext, "cookies" | "locals" | "request" | "url" | "redirect">;
-
-/** How many notifications the bell's panel lists. */
-const RECENT = 6;
 
 export async function loadInbox(context: Context) {
   const client = context.locals.api;
@@ -121,18 +117,6 @@ async function write(context: Context, form: FormData): Promise<void> {
       throw new ApiError(400);
     }
   }
-}
-
-/** The newest notifications and the unread count, for the bell's panel. */
-export async function loadRecent(context: Context) {
-  const inbox = await load(
-    notificationInboxList({
-      client: context.locals.api,
-      headers: { Cookie: requireSession(context) },
-      query: { offset: 0, page_size: RECENT },
-    }),
-  );
-  return { items: inbox.items, unread: inbox.unread_count };
 }
 
 /**

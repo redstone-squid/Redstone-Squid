@@ -13,6 +13,8 @@ export const REDIRECTS: Readonly<Record<string, string>> = {
   "/records/:edition/regions": "/records/:edition",
   // Finalization progress is a state of the draft page.
   "/drafts/:id/status": "/drafts/:id",
+  // The bell's panel loads from the API instead of this partial page.
+  "/notifications/recent": "/notifications",
 };
 
 export type CompiledRedirect = { pattern: RegExp; target: string };

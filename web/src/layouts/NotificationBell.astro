@@ -8,10 +8,10 @@ import Popover from "@/ui/overlays/Popover.svelte";
 /**
  * The header's notification bell, for signed-in visitors. The unread count comes from the
  * session, so pages make no extra API call. The panel is a native popover that leads to the
- * inbox; `features/notifications/bell.ts` loads the newest notifications into it each time it opens,
- * and keeps the badge current.
+ * inbox; it hydrates when first opened, so pages that never open it load none of its code.
+ * `bell.ts` keeps the badge current.
  */
-const { session, requestedPath } = Astro.locals;
+const { session, requestedPath, config } = Astro.locals;
 const unread = session?.counts.unread_notifications ?? 0;
 ---
 
@@ -29,8 +29,13 @@ const unread = session?.counts.unread_notifications ?? 0;
       badge: unreadBadge(unread) ?? "",
     }}
   >
-    <div data-swap="notification-panel" data-unread={unread}>
-      <NotificationPanel items={null} {unread} returnTo={requestedPath} />
+    <div data-notification-panel>
+      <NotificationPanel
+        client:visible
+        {unread}
+        returnTo={requestedPath}
+        apiBaseUrl={config.apiBaseUrl}
+      />
     </div>
   </Popover>
 )}

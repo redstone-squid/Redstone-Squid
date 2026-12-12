@@ -16,6 +16,7 @@ import { formatList } from "@/locales/format";
 import { localizePath } from "@/locales/locale";
 import * as m from "@/locales/messages.gen";
 import type { TimeText } from "@/ui/content/types";
+import { UNREAD_EVENT, type UnreadChange } from "./unread";
 
 const buildText = (build: NotifiedBuildDetail): string =>
   build.given_name ?? build.catalogue_name?.inline ?? m.submissionBuildNumber({ id: build.id });
@@ -112,3 +113,13 @@ export const unreadBadge = (count: number): string | undefined =>
     : count > 99
       ? m.notificationsBadgeMore({ count: 99 })
       : m.notificationsBadge({ count });
+
+/** Tell the bell the inbox now has `count` unread notifications. */
+export function reportUnread(count: number): void {
+  const detail = {
+    count,
+    name: m.notificationsBell({ count }),
+    badge: unreadBadge(count) ?? "",
+  } satisfies UnreadChange;
+  window.dispatchEvent(new CustomEvent(UNREAD_EVENT, { detail }));
+}
