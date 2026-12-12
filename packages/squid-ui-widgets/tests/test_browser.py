@@ -485,3 +485,22 @@ async def test_last_reveal_wins_across_event_and_navigator(event_last: bool) -> 
             await ui.root.refresh()
             assert browser.session.displayed.part == (0 if event_last else 1)
             await ui.press("browser.next" if event_last else "browser.previous")
+
+
+async def test_custom_seek_accepts_the_same_page_number_as_the_navigator() -> None:
+    seen: list[sl.nav.Controls] = []
+
+    def controls(context: sl.nav.Controls) -> sl.semantic.ActionRow:
+        seen.append(context)
+        return sl.action_row(context.previous(), context.jump(), context.next())
+
+    browser = sp.Browser(
+        ("a", "b", "c"), identity=str, label=str, detail=str, pagination=sl.pages.numbered(size=1, controls=controls)
+    )
+    async with stage(browser):
+        seek = seen[-1].on_seek
+        assert callable(seek)
+        await seek(engine.press_event(), 2)
+        assert browser.session.operation is not None
+        await browser.session.operation
+        assert browser.session.page == 2

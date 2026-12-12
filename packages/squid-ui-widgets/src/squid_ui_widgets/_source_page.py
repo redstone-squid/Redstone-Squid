@@ -24,7 +24,7 @@ from squid_ui.planning.pagination.navigation import (
     fetch_size_button,
 )
 from squid_ui.runtime.definition import Component
-from squid_ui.sources import BatchSource, Chronology, CountPrecision, LoadedBatch, Position, SourceCapabilities
+from squid_ui.sources import BatchSource, Chronology, CountPrecision, LoadedBatch, SourceCapabilities
 from squid_ui.target_types import RenderTarget
 from squid_ui_widgets.browsing import BrowseSession, Movement
 
@@ -180,7 +180,8 @@ class SourceBindings[ItemT]:
         self.session.move(movement, revision=revision)
 
     async def _seek(self, revision: int, _event: ActionEvent, page: int) -> None:
-        self.session.move("seek", revision=revision, position=Position(offset=page * self.session.page_size))
+        if revision == self.session.revision:
+            self.session.go_to_page(page)
 
     async def _configure(self, revision: int, event: SubmitEvent) -> None:
         session = self.session

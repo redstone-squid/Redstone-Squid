@@ -38,7 +38,7 @@ class SeekPageSelection(_HandlerComposition):
 
     async def __call__(self, event: ChoiceEvent) -> None:
         if event.selected:
-            await self.seek(event, int(event.selected[0]))
+            await self.seek(event, int(event.selected[0]) + 1)
 
 
 @dataclass(frozen=True, slots=True)
@@ -51,7 +51,7 @@ class SubmitPageJump(_HandlerComposition):
         return replace(self, seek=seek) if seek is not self.seek else self
 
     async def __call__(self, event: SubmitEvent) -> None:
-        await self.seek(event, cast(int, event.values["page"]) - 1)
+        await self.seek(event, cast(int, event.values["page"]))
 
 
 class NavigationUnit(StrEnum):
@@ -95,7 +95,7 @@ class NavigationContext:
     on_previous: Callable[..., Awaitable[None]] | str
     on_next: Callable[..., Awaitable[None]] | str
     on_seek: Callable[[ActionEvent, int], Awaitable[None]] | str | None = None
-    """Jump to a zero-based page, or `None` when the source cannot address one.
+    """Jump to a one-based page, or `None` when the source cannot address one.
 
     Sources must declare seeking. Rendered-page jumps additionally require established
     ordinal and total facts for this capture.
@@ -399,7 +399,7 @@ def seek_pages(page: int, extent: int) -> list[int]:
 def page_select_nav(context: NavigationContext) -> Sequence[NavNode]:
     """`default_nav` plus a jump menu wherever the cursor can address a page.
 
-    Opt in per mount (``nav=page_select_nav``): on Discord a menu costs a whole
+    Opt in per mount (``controls=sl.nav.select``): on Discord a menu costs a whole
     component row, so spending one on every pager is the host's call. Long ranges
     offer `seek_pages`: an evenly spaced ladder that keeps both ends and the visible page.
     """

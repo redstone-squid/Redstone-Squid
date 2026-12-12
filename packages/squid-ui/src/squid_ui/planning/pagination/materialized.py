@@ -37,7 +37,7 @@ class PageCommit(_HandlerComposition):
         return replace(self, owner=owner) if owner is not self.owner else self
 
     async def __call__(self, event: ActionEvent, page: int) -> None:
-        page = max(0, min(page, self.extent - 1))
+        page = max(0, min(page - 1, self.extent - 1))
         match self.owner:
             case Controlled(on_change=on_change):
                 await on_change(event.recast(PageEvent, page))
@@ -115,10 +115,11 @@ def materialized_navigation(
             chrome=chrome,
         )
     commit = PageCommit(owner, key, extent, session)
+    number = page + 1
     return NavigationContext(
         state,
-        TurnPage(commit, page - 1),
-        TurnPage(commit, page + 1),
+        TurnPage(commit, number - 1),
+        TurnPage(commit, number + 1),
         commit if seekable else None,
         chrome=chrome,
     )
