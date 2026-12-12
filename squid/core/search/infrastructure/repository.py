@@ -84,9 +84,7 @@ class PostgresSearchBackend(SearchBackend):
         warnings: tuple[str, ...] = ()
         bounded = False
         if sort_field is None and not is_filter_only(query):
-            order, warnings, bounded = await self._ranked(
-                session, request, query, predicate, expansion, query_embedding
-            )
+            order, warnings, bounded = await self._ranked(session, request, query, predicate, query_embedding)
         page = await ResultPager(session, request, query, expansion).page(predicate, order, warnings=warnings)
         indexing = False
         if (
@@ -236,7 +234,6 @@ class PostgresSearchBackend(SearchBackend):
         request: SearchRequest,
         query: SearchQuery,
         predicate: ColumnElement[bool],
-        expansion: TermExpansion,
         query_embedding: QueryEmbedding | None,
     ) -> tuple[dict[int, RankedCandidate], tuple[str, ...], bool]:
         """Fuse the ranking branches into scored candidates by document ID, with any warnings.
