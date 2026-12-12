@@ -2768,7 +2768,7 @@ builds-alias-restriction = That alias is already on this restriction.
 # squid/core/builds/errors.py:115
 builds-alias-used = That alias is already used by another restriction.
 
-# squid/core/builds/domain/models.py:220
+# squid/core/builds/domain/models.py:222
 builds-attribute-immutable = Attribute `{ $name }` is immutable!
 
 # squid/core/builds/errors.py:12
@@ -2804,7 +2804,7 @@ builds-errors-restriction-not-found = Restriction not found.
 # squid/core/builds/errors.py:53
 builds-errors-wait-for-the-other-edit-to-finish = Wait for the other edit to finish and try again.
 
-# squid/core/builds/domain/models.py:244
+# squid/core/builds/domain/models.py:246
 builds-not-dataclass = { $class_name } is not a dataclass
 
 # squid/core/builds/errors.py:88
