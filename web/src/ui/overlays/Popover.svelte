@@ -18,11 +18,10 @@
     trigger: OverlayTrigger;
     /** Which trigger edge the panel lines up with. */
     align?: "start" | "end";
-    panel?: boolean;
-    panelClass?: string;
+    panel?: boolean | "compact";
     children: Snippet;
   };
-  let { trigger, align = "start", panel = false, panelClass, children }: Props = $props();
+  let { trigger, align = "start", panel = false, children }: Props = $props();
   const id = $props.id();
 </script>
 
@@ -37,11 +36,9 @@
     class={cn(
       floatingPanelClass,
       "font-normal not-open:opacity-0",
-      panel
-        ? "max-h-[70dvh] w-[min(24rem,calc(100vw-2rem))] overflow-auto p-2"
-        : "w-max max-w-[min(22rem,calc(100vw-2rem))] p-3",
+      panel ? "max-h-[70dvh] overflow-auto p-2" : "w-max max-w-[min(22rem,calc(100vw-2rem))] p-3",
       align === "start" ? "dropdown-start" : "dropdown-end",
-      panelClass,
+      panel && (panel === "compact" ? "w-64" : "w-96"),
     )}>{@render children()}</svelte:element
   >
 </svelte:element>

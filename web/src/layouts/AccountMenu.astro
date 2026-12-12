@@ -3,56 +3,108 @@ import { reviewRoute } from "@/navigation/review";
 import { myCollectionsRoute, settingRoute } from "@/navigation/accounts";
 import { draftsRoute, myBuildsRoute, mySubmissionsRoute } from "@/navigation/builds";
 import { signInRoute, signOutRoute } from "@/navigation/site";
+import Blocks from "@lucide/svelte/icons/blocks";
+import ClipboardCheck from "@lucide/svelte/icons/clipboard-check";
+import FilePenLine from "@lucide/svelte/icons/file-pen-line";
+import Library from "@lucide/svelte/icons/library";
+import Send from "@lucide/svelte/icons/send";
 import CircleUser from "@lucide/svelte/icons/circle-user";
 import LogOut from "@lucide/svelte/icons/log-out";
 import Settings from "@lucide/svelte/icons/settings";
 import { unprefixedPath } from "@/locales/locale";
 import * as m from "@/locales/messages.gen";
 import Button from "@/ui/actions/Button.svelte";
-import Menu from "@/ui/overlays/Menu.svelte";
+import Icon from "@/ui/content/Icon.svelte";
+import Avatar from "@/ui/data/Avatar.svelte";
+import Badge from "@/ui/feedback/Badge.svelte";
+import Popover from "@/ui/overlays/Popover.svelte";
 
-/**
- * The header's account entry: a sign-in link, or a menu of the signed-in visitor's actions.
- * The menu is a native popover of links and forms, so it needs no JavaScript or hydration.
- * The sign-in page already offers the provider buttons.
- */
 const { session, requestedPath } = Astro.locals;
 const user = session?.user ?? null;
-const back = requestedPath;
+const name = user?.display_name ?? m.navAccount();
+const links = [
+  { label: m.accountDrafts(), route: draftsRoute, icon: FilePenLine },
+  { label: m.accountBuilds(), route: myBuildsRoute, icon: Blocks },
+  { label: m.collectionsTitle(), route: myCollectionsRoute, icon: Library },
+  { label: m.accountSubmissions(), route: mySubmissionsRoute, icon: Send },
+];
 // Queues `review_queue` doesn't count; the page shows each one its viewer can read.
 const REVIEW_PERMISSIONS = ["build.submission.edit", "catalogue.report.list", "account.claim.list"];
-const inFlow = unprefixedPath(Astro.url.pathname) === signInRoute.path;
+const reviewCount = session?.counts.review_queue;
+const canReview =
+  reviewCount != null ||
+  REVIEW_PERMISSIONS.some((permission) => session?.permissions.includes(permission));
+const path = unprefixedPath(Astro.url.pathname);
+const inFlow = path === signInRoute.path;
+const row =
+  "flex w-full min-h-control items-center gap-3 rounded-xs px-3 py-2 text-start no-underline hover:bg-surface-muted focus-visible:bg-surface-muted current:forced-highlight current:bg-accent-soft current:text-accent current:font-semibold";
 ---
 
 {inFlow ? null : user === null ? (
-  <Button variant="quiet" size="sm" href={signInRoute.href({ query: { redirect_to: back } })}>
+  <Button
+    variant="quiet"
+    size="sm"
+    href={signInRoute.href({ query: { redirect_to: requestedPath } })}
+  >
     {m.navSignIn()}
   </Button>
 ) : (
-  <Menu
-    nojs
-    label={m.navAccount()}
-    trigger={{
-      label: user.display_name ?? m.navAccount(),
-      icon: CircleUser,
-      variant: "quiet",
-      size: "sm",
-    }}
-    items={[
-      { label: m.accountDrafts(), href: draftsRoute.href() },
-      { label: m.accountBuilds(), href: myBuildsRoute.href() },
-      { label: m.collectionsTitle(), href: myCollectionsRoute.href() },
-      { label: m.accountSubmissions(), href: mySubmissionsRoute.href() },
-      ...(session?.counts.review_queue != null ||
-      REVIEW_PERMISSIONS.some((name) => session?.permissions.includes(name))
-        ? [{ label: m.submissionReviewQueue(), href: reviewRoute.href() }]
-        : []),
-      { label: m.navSettings(), href: settingRoute({ section: "profile" }).href(), icon: Settings },
-      {
-        label: m.navSignOut(),
-        action: signOutRoute.href({ query: { return: back } }),
-        icon: LogOut,
-      },
-    ]}
-  />
+  <Popover
+    panel="compact"
+    align="end"
+    trigger={{ label: name, icon: CircleUser, variant: "quiet", size: "sm" }}
+  >
+    <a
+      class="flex items-center gap-3 rounded-xs p-3 no-underline hover:bg-surface-muted focus-visible:bg-surface-muted"
+      href={settingRoute({ section: "profile" }).href()}
+    >
+      <Avatar {name} src={user.avatar_url} />
+      <span class="grid min-w-0 flex-1">
+        <bdi class="text-base font-semibold wrap-anywhere">{name}</bdi>
+        <span class="text-sm text-fg-muted">{m.navSettings()}</span>
+      </span>
+      <Icon icon={Settings} class="text-fg-muted" />
+    </a>
+    <ul class="my-1 grid gap-0.5 border-y border-line py-1.5" aria-label={m.navAccount()}>
+      {links.map(({ label, route, icon }) => (
+        <li>
+          <a
+            class={row}
+            href={route.href()}
+            aria-current={path === route.path ? "page" : undefined}
+          >
+            <Icon {icon} />
+            {label}
+          </a>
+        </li>
+      ))}
+      {canReview && (
+        <li>
+          <a
+            class={row}
+            href={reviewRoute.href()}
+            aria-current={path === reviewRoute.path ? "page" : undefined}
+          >
+            <Icon icon={ClipboardCheck} />
+            <span class="flex-1">{m.submissionReviewQueue()}</span>
+            {reviewCount != null && reviewCount > 0 && (
+              <Badge tone="accent">{m.reviewCount({ count: reviewCount })}</Badge>
+            )}
+          </a>
+        </li>
+      )}
+    </ul>
+    <form method="post" action={signOutRoute.href({ query: { return: requestedPath } })}>
+      <Button
+        type="submit"
+        variant="quiet"
+        size="sm"
+        fullWidth
+        icon={LogOut}
+        class="min-h-control justify-start gap-3 px-3 text-fg-muted"
+      >
+        {m.navSignOut()}
+      </Button>
+    </form>
+  </Popover>
 )}

@@ -119,6 +119,23 @@ test.describe("with JavaScript disabled", () => {
     });
   }
 
+  test("the account menu opens profile settings by keyboard", async ({ page, context }) => {
+    await signInAs(context, "member");
+    await page.goto("/me/builds");
+    await openHeader(page, "en");
+    const trigger = page.getByRole("button", { name: "Copper Fan" });
+    await trigger.press("Enter");
+    const account = page.getByRole("list", { name: m.navAccount("en") });
+    await expect(account.getByRole("link", { name: m.accountBuilds("en") })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("link", { name: m.navSettings("en") })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL("/settings/profile");
+  });
+
   test("signs out from the account menu", async ({ page, context }) => {
     await signInAs(context, "member");
     await page.goto("/zh-cn/builds");
