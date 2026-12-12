@@ -329,3 +329,61 @@ def test_changed_selection_recertifies_even_with_fresh_callbacks() -> None:
     session.apply_updates(first.session_updates)
     selected = replace(choices, selection=replace(choices.selection, value=("a",)))
     assert plan(selected, target=V2, session=session).metrics.reuse == PlanReuse.MISS
+
+
+async def test_windowed_selection_rebinds_the_exact_scope_of_each_page() -> None:
+    changes: list[tuple[str, tuple[str, ...], tuple[str, ...], tuple[str, ...]]] = []
+
+    def document(version: str) -> sl.Document:
+        async def handler(event: sl.ChoiceEvent) -> None:
+            changes.append((version, event.selected, event.added, event.removed))
+
+        return sl.Document(
+            (
+                sl.choices(
+                    *(sl.choice(str(index), key=str(index)) for index in range(27)),
+                    key="pick",
+                    selection=("0", "25", "filtered"),
+                    minimum=2,
+                    maximum=3,
+                    on_change=handler,
+                ).windowed(),
+            )
+        )
+
+    session = PresentationState()
+    first = plan(document("old"), target=V2, session=session)
+    session.apply_updates(first.session_updates)
+    current = plan(document("new"), target=V2, session=session)
+    assert current.metrics.reuse == PlanReuse.ALLOCATION
+    region = next(key for key, region in retained_allocation(current).regions.items() if len(region.cuts) == 2)
+    last = current.for_page({region: 1})
+    await last.bindings["pick"].handler(testing.selection_event("0"))
+    await last.bindings["pick"].handler(testing.selection_event("26", "26"))
+    await last.bindings["pick"].handler(testing.selection_event("25", "26"))
+    assert not changes
+    await last.bindings["pick"].handler(testing.selection_event("26"))
+    await current.bindings["pick"].handler(testing.selection_event())
+    assert changes == [
+        ("new", ("0", "filtered", "26"), ("26",), ("25",)),
+        ("new", ("25", "filtered"), (), ("0",)),
+    ]
+
+
+async def test_windowed_single_pick_replaces_a_selection_on_another_page() -> None:
+    changes: list[sl.ChoiceEvent] = []
+
+    async def handler(event: sl.ChoiceEvent) -> None:
+        changes.append(event)
+
+    result = plan(
+        sl.choices(
+            *(sl.choice(str(index), key=str(index)) for index in range(26)),
+            key="pick",
+            selection=("0",),
+            on_change=handler,
+        ).windowed(initial="25"),
+        target=V2,
+    )
+    await result.bindings["pick"].handler(testing.selection_event("25"))
+    assert [(change.selected, change.removed) for change in changes] == [(("25",), ("0",))]

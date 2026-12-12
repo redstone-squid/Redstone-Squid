@@ -35,6 +35,7 @@ from squid_ui.interactions import (
     SelectionEvent,
     ToggleEvent,
 )
+from squid_ui.interactions.choices import SelectionWindow
 from squid_ui.interactions.forms import FormSpec
 from squid_ui.interactions.handlers import _HandlerBinder, _HandlerComposition
 from squid_ui.interactions.ownership import bind_ownership
@@ -106,8 +107,18 @@ class ChooseChoice[ContextT = object](_CommitHandler[ChoiceCommit[ContextT]]):
 
 @dataclass(frozen=True, slots=True)
 class SelectChoices[ContextT = object](_CommitHandler[ChoiceCommit[ContextT]]):
+    window: SelectionWindow | None = None
+    minimum: int = 0
+    maximum: int = 1
+
     async def __call__(self, event: SelectionEvent[ContextT]) -> None:
-        await self.commit.commit(event, event.values)
+        selected = event.values
+        if self.window is not None:
+            merged = self.window.replace(selected)
+            if merged is None or not self.minimum <= len(merged) <= self.maximum:
+                return
+            selected = merged
+        await self.commit.commit(event, selected)
 
 
 @dataclass(frozen=True, slots=True)

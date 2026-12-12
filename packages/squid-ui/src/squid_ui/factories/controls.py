@@ -233,7 +233,7 @@ def choice_row(*entries: Conditional[Choice], label: TextLike | None = None) -> 
 def choices[ContextT = object](
     *entries: Conditional[Choice] | Conditional[ChoiceRow],
     key: str,
-    selection: tuple[str, ...] = (),
+    selection: tuple[str, ...] | None = None,
     on_change: Callable[[ChoiceEvent[ContextT]], Awaitable[None]],
     minimum: int = 1,
     maximum: int = 1,
@@ -256,11 +256,12 @@ def choices[ContextT = object](
     return Choices(
         key,
         flat,
-        Controlled(selection, on_change),
+        Controlled(selection or (), on_change),
         minimum,
         maximum,
         flexibility,
         available=available,
+        retained=selection is not None,
         rows=rows,
         placeholder=Text(placeholder) if placeholder is not None else None,
     )

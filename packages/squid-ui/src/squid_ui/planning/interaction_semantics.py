@@ -113,7 +113,10 @@ def interaction_changes[ContextT](
                 ("choices", other is None or source.choices != other.choices),
                 ("rows", other is None or source.rows != other.rows),
                 ("available", other is None or source.available != other.available),
-                ("selection", other is None or source.selection != other.selection),
+                (
+                    "selection",
+                    other is None or source.selection != other.selection or source.retained != other.retained,
+                ),
                 ("minimum", other is None or source.minimum != other.minimum),
                 ("maximum", other is None or source.maximum != other.maximum),
             )

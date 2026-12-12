@@ -5,6 +5,7 @@ from typing import Any
 from squid_ui.authoring import semantic as sem
 from squid_ui.content.text import TextLike
 from squid_ui.interactions import ActionBinding
+from squid_ui.interactions.choices import SelectionWindow
 from squid_ui.interactions.forms import FormBinding
 from squid_ui.interactions.ownership import Controlled
 from squid_ui.planning.interaction_handlers import (
@@ -53,8 +54,8 @@ def toggle_binding(key: str, control: sem.Toggle[Any], label: TextLike) -> Actio
     return ActionBinding(key, FlipToggle(control, control.on.value), label=label)
 
 
-def choice_binding(key: str, control: sem.Choices[Any]) -> ActionBinding:
-    return ActionBinding(key, SelectChoices(ChoiceCommit(control.selection)))
+def choice_binding(key: str, control: sem.Choices[Any], window: SelectionWindow | None = None) -> ActionBinding:
+    return ActionBinding(key, SelectChoices(ChoiceCommit(control.selection), window, control.minimum, control.maximum))
 
 
 def entity_binding(key: str, control: sem.EntityPicker[Any], *, fallback: bool) -> ActionBinding:

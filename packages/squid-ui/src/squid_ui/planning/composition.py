@@ -62,6 +62,14 @@ class FragmentCoverage:
 
 
 @dataclass(frozen=True, slots=True)
+class BoundFragment[PayloadT]:
+    """A fitted control whose handler depends on the exact fragment displayed."""
+
+    payload: PayloadT
+    binding: ActionBinding
+
+
+@dataclass(frozen=True, slots=True)
 class FragmentContract[PayloadT]:
     """Ordered source units and a pure constructor for an exact contiguous fragment.
 
@@ -71,7 +79,7 @@ class FragmentContract[PayloadT]:
 
     units: tuple[frozenset[SemanticRef], ...]
     legal_ends: tuple[int, ...]
-    payload: Callable[[int, int], PayloadT]
+    payload: Callable[[int, int], PayloadT | BoundFragment[PayloadT]]
     repeated: frozenset[SemanticRef] = frozenset()
     continuations: bool = False
     anchors: tuple[SemanticRef, ...] = ()

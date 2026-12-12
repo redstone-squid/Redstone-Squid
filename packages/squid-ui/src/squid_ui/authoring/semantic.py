@@ -753,6 +753,7 @@ class Choices[ContextT = object](Adaptable[RenderTarget, ContextT]):
     maximum: int = 1
     flexibility: Flexibility = Flexibility.NORMAL
     available: bool = field(default=True, kw_only=True)
+    retained: bool = field(default=True, kw_only=True)
     rows: tuple[ChoiceRow, ...] = field(default=(), kw_only=True)
     placeholder: TextLike | None = field(default=None, kw_only=True)
     """Shown in a menu while nothing is selected."""
@@ -766,33 +767,55 @@ class Choices[ContextT = object](Adaptable[RenderTarget, ContextT]):
             raise ValueError(message)
 
     def windowed(
-        self, listing: List | Truncated | None = None, *, continuation: Continuation | None = None
+        self,
+        listing: List | Truncated | None = None,
+        *,
+        continuation: Continuation | None = None,
+        initial: str | None = None,
+        footer: TextLike | None = None,
     ) -> ChoiceWindow[ContextT]:
-        """Page a batch of commands to fit the target's menu. Each submission acts on its own.
+        """Page the menu and an optional matching bullet list together.
 
-        An accompanying bullet list must have one row per option, in the same order.
-        The rows and their menu change pages together.
+        With selection supplied, each change reports the full selection. A single
+        pick replaces the previous one. Multiple picks replace only visible keys,
+        preserving selections on other pages or hidden by a filter. Without a
+        selection each submission is an independent command.
+
+        Use initial to open at an option key and footer to explain a multi-page menu.
         """
-        return ChoiceWindow((listing, self) if listing is not None else (self,), continuation=continuation)
+        return ChoiceWindow(
+            (listing, self) if listing is not None else (self,),
+            continuation=continuation,
+            initial=initial,
+            footer=footer,
+        )
 
 
 @dataclass(frozen=True, slots=True)
 class ChoiceWindow[ContextT = object](Group[RenderTarget, ContextT]):
-    """A command menu and its optional list of results, prepared together for a target."""
+    """A menu and its optional list of results, prepared together for a target."""
 
     children: tuple[Choices[ContextT]] | tuple[List | Truncated, Choices[ContextT]]
     continuation: Continuation | None = field(default=None, kw_only=True)
+    initial: str | None = field(default=None, kw_only=True)
+    footer: TextLike | None = field(default=None, kw_only=True)
 
     def __post_init__(self) -> None:
         if len(self.children) not in (1, 2) or not isinstance(self.children[-1], Choices):
-            message = "a choice window needs a command menu following its optional bullet list"
+            message = "a choice window needs a menu following its optional bullet list"
             raise ValueError(message)
         menu = self.children[-1]
-        if menu.rows or menu.selection.value or menu.minimum > 1:
-            message = "windowed choices require flat commands with no retained selection and minimum at most one"
+        if menu.rows or not menu.choices or any(not choice.available for choice in menu.choices):
+            message = "windowed choices require a flat menu of available options"
             raise ValueError(message)
-        if any(not choice.available for choice in menu.choices):
-            message = "windowed choices must contain only available options"
+        if not 0 <= menu.minimum <= menu.maximum or menu.maximum < 1:
+            message = "windowed choices require valid selection bounds"
+            raise ValueError(message)
+        if not menu.retained and menu.minimum > 1:
+            message = "windowed commands must allow a single pick on the last page"
+            raise ValueError(message)
+        if len(set(menu.selection.value)) != len(menu.selection.value) or len(menu.selection.value) > menu.maximum:
+            message = "windowed selection must contain distinct keys within the maximum"
             raise ValueError(message)
         if len(self.children) == 2:
             listing = self.children[0]

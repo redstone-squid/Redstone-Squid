@@ -16,6 +16,7 @@ from squid_ui.authoring.semantic import Action, Actions, Choices, EntityPicker, 
 from squid_ui.content.text import TextLike
 from squid_ui.errors import LayoutInvariantError
 from squid_ui.interactions import ActionBinding, ActionMode
+from squid_ui.interactions.choices import SelectionWindow
 from squid_ui.interactions.handlers import _ScopedHandler
 from squid_ui.native import NativeTraits
 from squid_ui.planning.allocation import AllocationSelection, AllocationSnapshot, RegionPages
@@ -43,6 +44,7 @@ class ActionSlot:
     key: str
     toggle_label: TextLike = ""
     entity_fallback: bool = False
+    window: SelectionWindow | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -134,6 +136,7 @@ class DetachedPage[BodyT: scene.Body]:
                     del forms[key]
                 slots[key] = ActionSlot(
                     key,
+                    window=binding.handler.window if isinstance(binding.handler, SelectChoices) else None,
                     toggle_label=binding.label if isinstance(control, Toggle) else "",
                     entity_fallback=isinstance(control, EntityPicker) and isinstance(binding.handler, SelectChoices),
                 )
@@ -157,7 +160,7 @@ class DetachedPage[BodyT: scene.Body]:
                         case Toggle() as toggle:
                             bindings[key] = toggle_binding(key, toggle, slot.toggle_label)
                         case Choices() as choices:
-                            bindings[key] = choice_binding(key, choices)
+                            bindings[key] = choice_binding(key, choices, slot.window)
                         case EntityPicker() as picker:
                             bindings[key] = entity_binding(key, picker, fallback=slot.entity_fallback)
                         case FormTrigger() as trigger:

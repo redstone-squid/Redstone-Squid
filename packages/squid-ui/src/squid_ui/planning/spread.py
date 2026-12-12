@@ -99,7 +99,7 @@ def _parts(node: object, select_capacity: int | None) -> tuple[Any, ...] | None:
     is cut.
     """
     if isinstance(node, ChoiceWindow):
-        return None if node.needs_pages(select_capacity) else node.children
+        return None if node.children[-1].retained or node.needs_pages(select_capacity) else node.children
     if isinstance(node, Stack | ComponentPlacement):
         return node.children or None
     if type(node) is List and not node.ordered and node.group_size is not None:

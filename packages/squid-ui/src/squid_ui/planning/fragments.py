@@ -11,6 +11,7 @@ from dataclasses import dataclass, replace
 from squid_ui.authoring.presentations import SemanticRef
 from squid_ui.errors import LayoutInvariantError
 from squid_ui.planning.composition import (
+    BoundFragment,
     CandidateComposition,
     FragmentCoverage,
     OccurrenceId,
@@ -122,9 +123,14 @@ def slice_fragment[RenderTargetT, PayloadT](
     suffix = ("@fragment", str(start), str(end))
     selected: list[CandidateComposition[RenderTargetT, PayloadT]] = []
     payload = offer.payload
+    binding = offer.binding
     repeated: frozenset[SemanticRef] = frozenset()
     if offer.fragments is not None:
-        payload = offer.fragments.payload(start, end)
+        fragment = offer.fragments.payload(start, end)
+        if isinstance(fragment, BoundFragment):
+            payload, binding = fragment.payload, fragment.binding
+        else:
+            payload = fragment
         repeated = offer.fragments.repeated
         if occurrence.origin is not None:
             repeated = frozenset(source for ref in repeated for source in occurrence.origin.references(ref))
@@ -160,6 +166,7 @@ def slice_fragment[RenderTargetT, PayloadT](
             offer,
             occurrence=placed,
             payload=payload,
+            binding=binding,
             children=tuple(child.offer.occurrence for child in selected),
             region=None,
         ),

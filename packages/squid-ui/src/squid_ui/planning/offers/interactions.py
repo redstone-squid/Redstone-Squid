@@ -3,6 +3,7 @@
 from dataclasses import dataclass, replace
 from itertools import pairwise
 from typing import Any, cast
+from urllib.parse import quote
 
 from squid_i18n import tree
 from squid_ui._fingerprints import content_fingerprint
@@ -13,11 +14,13 @@ from squid_ui.authoring.presentations import (
 )
 from squid_ui.content.text import resolve_text
 from squid_ui.interactions import ActionBinding
+from squid_ui.interactions.choices import SelectionWindow
 from squid_ui.interactions.forms import FormBinding
-from squid_ui.pages import Continuation
+from squid_ui.pages import Continuation, InitialPage
 from squid_ui.palette import ActionStyle
 from squid_ui.planning import controls
 from squid_ui.planning.composition import (
+    BoundFragment,
     FragmentContract,
     OccurrenceId,
     Placement,
@@ -344,31 +347,56 @@ def _navigation_offers[RenderTargetT](
 
 
 @dataclass(frozen=True, slots=True)
-class _MenuRows:
-    """Draw the options belonging to a fitted slice of a list, including continued rows."""
-
+class _ChoiceMenu:
+    menu: sem.Choices[Any]
+    key: str
     select: SelectRealization
-    by_key: dict[str, controls.Option]
-    sequence: TextSequenceRealization
 
-    def fragment(self, start: int, end: int) -> SelectRealization:
-        rows = replace(self.sequence, items=self.sequence.items[start:end]).display_items
-        options = tuple(self.by_key[row.reference.keys[-1]] for row in rows)
-        return replace(
-            self.select,
-            node=replace(self.select.node, options=options, max_values=min(self.select.node.max_values, len(options))),
-            summaries=rows,
+    def fragment(self, start: int, end: int) -> BoundFragment[Realization]:
+        return self.fit(self.select.node.options[start:end])
+
+    def fit(
+        self, options: tuple[controls.Option, ...], rows: tuple[ReferencedText, ...] | None = None
+    ) -> BoundFragment[Realization]:
+        # A single pick always replaces the previous pick, even on a different page.
+        selected = self.menu.selection.value if self.menu.retained and self.menu.maximum > 1 else ()
+        window = SelectionWindow.capture((option.value for option in options), selected)
+        low, high = window.bounds(self.menu.minimum, self.menu.maximum)
+        blocked = high < max(1, low)
+        node = replace(
+            self.select.node,
+            options=options,
+            min_values=0 if blocked else low,
+            max_values=max(1, high),
+            disabled=self.select.node.disabled or blocked,
+        )
+        return BoundFragment(
+            replace(self.select, node=node, summaries=rows), choice_binding(self.key, self.menu, window)
         )
 
 
+@dataclass(frozen=True, slots=True)
+class _MenuRows:
+    """Draw the options belonging to a fitted slice of a list, including continued rows."""
+
+    menu: _ChoiceMenu
+    by_key: dict[str, controls.Option]
+    sequence: TextSequenceRealization
+
+    def fragment(self, start: int, end: int) -> BoundFragment[Realization]:
+        rows = replace(self.sequence, items=self.sequence.items[start:end]).display_items
+        return self.menu.fit(tuple(self.by_key[row.reference.keys[-1]] for row in rows), rows)
+
+
 def _choice_window_offers[R](scope: OfferScope[R], window: sem.ChoiceWindow[Any]) -> Offers[R]:
-    capacity = scope.policy.select_options_per_page
+    menu = window.children[-1]
+    capacity = scope.policy.select_options_per_page or len(menu.choices)
     rows = window.children[0]
     listing_node = rows.node if isinstance(rows, adaptations.Truncated) else rows
-    if window.continuation is not None:
-        capacity = capacity or len(window.children[-1].choices)
-    elif capacity is None or (
-        not window.needs_pages(capacity)
+    if (
+        not menu.retained
+        and window.continuation is None
+        and not window.needs_pages(capacity)
         and not (isinstance(listing_node, sem.List) and isinstance(listing_node.page, Continuation))
     ):
         return container_offers(scope, window)
@@ -376,9 +404,9 @@ def _choice_window_offers[R](scope: OfferScope[R], window: sem.ChoiceWindow[Any]
     occurrence, context = scope.occurrence, scope.context
     graph = occurrence.graph
     refs = graph.children[occurrence.reference]
-    menu = window.children[-1]
     key = control_key(replace(occurrence, reference=refs[-1]), consume=context.work.consume)
-    payload, binding = choice_select(menu, key, context)
+    payload, _ = choice_select(menu, key, context)
+    fitted = _ChoiceMenu(menu, key, payload)
     count = len(payload.node.options)
     pager = f"{key}.windows.{content_fingerprint(option.value for option in payload.node.options)}"
     region = RegionContract(
@@ -389,12 +417,14 @@ def _choice_window_offers[R](scope: OfferScope[R], window: sem.ChoiceWindow[Any]
             scope.policy.disabled_controls,
             default_controls=True,
             page_footer=context.chrome.split_page_footer,
+            footer=(lambda _: footer) if (footer := window.footer) is not None else None,
         ),
         cursor_key=pager,
         max_units=capacity,
     )
+    full = fitted.fragment(0, count)
     complete = RealizationOffer[R, Realization](
-        occurrence, "choices.window", payload, interaction=True, binding=binding, region=region
+        occurrence, "choices.window", full.payload, interaction=True, binding=full.binding, region=region
     )
     if len(refs) == 1:
         if (owner := window.continuation) is not None:
@@ -406,6 +436,9 @@ def _choice_window_offers[R](scope: OfferScope[R], window: sem.ChoiceWindow[Any]
                     occurrence, context, scope.policy.disabled_controls, continuation=owner.controls
                 ),
             )
+        elif window.initial is not None:
+            anchor = f"{quote(refs[-1].keys[-1], safe='')}/{quote(window.initial, safe='')}"
+            region = replace(region, owner=InitialPage(anchor=anchor))
         ends = (*range(capacity, count, capacity), count)
         return (
             replace(
@@ -413,7 +446,7 @@ def _choice_window_offers[R](scope: OfferScope[R], window: sem.ChoiceWindow[Any]
                 fragments=FragmentContract(
                     (frozenset({refs[-1]}),) * count,
                     ends,
-                    payload.fragment,
+                    fitted.fragment,
                     continuations=True,
                     anchors=tuple(SemanticRef((*refs[-1].keys, option.value)) for option in payload.node.options),
                 ),
@@ -445,12 +478,12 @@ def _choice_window_offers[R](scope: OfferScope[R], window: sem.ChoiceWindow[Any]
     for offer in offers:
         assert isinstance(offer.payload, TextSequenceRealization)
         assert offer.fragments is not None and offer.region is not None
-        rows = _MenuRows(payload, by_key, offer.payload)
+        rows = _MenuRows(fitted, by_key, offer.payload)
         windows.append(
             replace(
                 complete,
                 key=f"choices.window.{offer.key}",
-                payload=rows.fragment(0, len(offer.payload.items)),
+                payload=rows.fragment(0, len(offer.payload.items)).payload,
                 fragments=replace(offer.fragments, payload=rows.fragment),
                 region=replace(
                     region,
