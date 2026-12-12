@@ -5,7 +5,6 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, Protocol, cast
 
-from squid_reactivity._access import _checkpoint
 from squid_reactivity.diagnostics import emit_continuation_failure
 from squid_reactivity.transactions._context import ExceptionReport, TransactionContext
 from squid_reactivity.transactions._results import CellTarget, SlotValue, TransactionCommit, TransactionContribution
@@ -95,9 +94,7 @@ class _Participants:
 
     def prepare(self, view: TransactionView) -> tuple[TransactionContribution, ...]:
         for entry in self._entries.values():
-            _checkpoint("commit.before_participant_prepare")
             entry.prepared = entry.participant.prepare(view)
-            _checkpoint("commit.after_participant_prepare")
         return tuple(
             change
             for entry in self._entries.values()
@@ -108,14 +105,12 @@ class _Participants:
         try:
             for entry in self._entries.values():
                 entry.participant.apply(entry.prepared)
-                _checkpoint("commit.after_participant_apply")
         except BaseException:
             _log.critical("an infallible transaction participant apply failed", exc_info=True)
             raise
 
     def finalize(self, commit: TransactionCommit) -> None:
         for entry in self._entries.values():
-            _checkpoint("continuation.before_participant_finalize")
             try:
                 entry.participant.finalize(entry.prepared)
             except Exception as error:

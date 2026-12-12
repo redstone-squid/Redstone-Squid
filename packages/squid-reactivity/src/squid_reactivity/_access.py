@@ -5,7 +5,7 @@ package, which builds on them. The transaction type is needed only for annotatio
 """
 
 import asyncio
-from collections.abc import Callable, Collection, Generator
+from collections.abc import Collection, Generator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from enum import Enum
@@ -159,18 +159,3 @@ def strong_read() -> Generator[None]:
         policy = _ReadConsistency.STRONG
     with _READ_CONSISTENCY.set(policy):
         yield
-
-
-_INTERLEAVER: ContextVar[Callable[[str], None] | None] = ContextVar(
-    "squid_reactivity_deterministic_interleaver", default=None
-)
-"""Test-only checkpoint callback installed by InterleavingHarness.
-
-It inherits into child tasks like transaction state.
-"""
-
-
-def _checkpoint(name: str) -> None:
-    interleaver = _INTERLEAVER.get()
-    if interleaver is not None:
-        interleaver(name)

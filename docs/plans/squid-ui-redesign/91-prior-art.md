@@ -350,16 +350,10 @@ concurrent actions are ordinary is the one that wants both serializable-by-defau
 
 "Stop adding primitives for a while; build hostile workloads and see where the five become
 awkward; if the same awkward pattern appears five to ten times, then it deserves a primitive."
-Agreed, and worth recording that the instrumentation for it is already built rather than being
-the next thing to design. `_checkpoint` places named deterministic pause points through the whole
-commit path — `commit.before_validation`, `transaction.close_staging`,
-`commit.after_participant_prepare`, `aftermath.before_hook` (`core.py:203`) — and
-`InterleavingHarness` (`squid_reactivity.testing`) drives them, so an adversarial schedule is
-written as `schedule.at("commit.before_validation", ...)`. `packages/squid-reactivity/tests/
-test_interleaving.py` already reproduces write skew and A→B→A lineage movement on demand.
 
-What is missing is not a harness. It is volume, and a workload contended enough to produce the
-conflict sample (A) needs.
+`packages/squid-reactivity/tests/test_interleaving.py` reproduces write skew and A→B→A
+changes by running a competing write in a separate Python context before validation.
+We still need enough contention to collect the conflict sample (A) needs.
 
 ### 6.5 What to do
 

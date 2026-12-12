@@ -3,11 +3,12 @@
 import asyncio
 from contextvars import Context, copy_context
 from typing import override
+from unittest.mock import patch
 
 import pytest
 
 from squid_reactivity import Reactive, state, transaction
-from squid_reactivity.testing import InterleavingHarness
+from squid_reactivity.diagnostics import EventLedger, observe_events
 from squid_reactivity.transactions import (
     FrameworkIntegrityError,
     StaleReactiveContextError,
@@ -16,39 +17,44 @@ from squid_reactivity.transactions import (
     TransactionRollback,
     readonly_transaction,
 )
+from squid_reactivity.transactions._engine import _TransactionEngine
+from squid_reactivity.transactions._participants import _Participants
 
 
 @pytest.mark.parametrize("readonly", [False, True])
-@pytest.mark.parametrize(
-    "checkpoint", ["transaction.enter_body", "commit.before_validation", "commit.before_publication"]
-)
-def test_cancellation_before_commit_clears_the_transaction_context(readonly: bool, checkpoint: str) -> None:
-    schedule = InterleavingHarness()
+@pytest.mark.parametrize("method", ["check_preconditions", "publish"])
+def test_cancellation_before_publication_rolls_back_once(readonly: bool, method: str) -> None:
+    class Model(Reactive):
+        value: int = state(0)
 
-    def cancel() -> None:
-        raise asyncio.CancelledError
-
-    schedule.at(checkpoint, cancel)
+    model = Model()
+    ledger = EventLedger()
     scope = readonly_transaction if readonly else transaction
-    with schedule.installed(), pytest.raises(asyncio.CancelledError), scope():
-        pass
-    # A failed entry must also clear its context, allowing an independent action.
-    with transaction() as recovery:
-        pass
-    assert isinstance(recovery.result, TransactionCommit)
+    with (
+        observe_events(ledger),
+        patch.object(_TransactionEngine, method, side_effect=asyncio.CancelledError),
+        pytest.raises(asyncio.CancelledError),
+        scope() as tx,
+    ):
+        if not readonly:
+            model.value = 1
+
+    assert model.value == 0
+    assert isinstance(tx.result, TransactionRollback)
+    assert len(ledger.results) == 1
+    assert ledger.results[0].terminal == "rolled_back"
+    assert ledger.results[0].reason == "cancelled"
 
 
 @pytest.mark.parametrize("readonly", [False, True])
 def test_cancellation_during_notifications_preserves_the_commit_result(readonly: bool) -> None:
-    schedule = InterleavingHarness()
     seen: list[TransactionResult] = []
-
-    def cancel() -> None:
-        raise asyncio.CancelledError
-
-    schedule.at("commit.before_notifications", cancel)
     scope = readonly_transaction if readonly else transaction
-    with schedule.installed(), pytest.raises(asyncio.CancelledError), scope() as tx:
+    with (
+        patch.object(_TransactionEngine, "finalize_commit", side_effect=asyncio.CancelledError),
+        pytest.raises(asyncio.CancelledError),
+        scope() as tx,
+    ):
         tx.after_result(seen.append)
     assert isinstance(tx.result, TransactionCommit)
     assert seen == [tx.result]
@@ -56,14 +62,12 @@ def test_cancellation_during_notifications_preserves_the_commit_result(readonly:
 
 @pytest.mark.parametrize("readonly", [False, True])
 def test_failure_after_publication_is_a_damaged_commit_in_either_mode(readonly: bool) -> None:
-    schedule = InterleavingHarness()
-
-    def fail() -> None:
-        raise RuntimeError("publication failed")
-
-    schedule.at("commit.after_cell_publication", fail)
     scope = readonly_transaction if readonly else transaction
-    with schedule.installed(), pytest.raises(FrameworkIntegrityError), scope() as tx:
+    with (
+        patch.object(_Participants, "apply", side_effect=RuntimeError("publication failed")),
+        pytest.raises(FrameworkIntegrityError),
+        scope() as tx,
+    ):
         pass
     assert isinstance(tx.result, TransactionCommit)
     assert "framework_integrity_failure" in tx.result.tags
@@ -78,6 +82,9 @@ def test_body_failure_exposes_rollback_and_delivers_callbacks_once(readonly: boo
         raise ValueError("body failed")
     assert isinstance(tx.result, TransactionRollback)
     assert seen == [tx.result]
+    with transaction() as recovery:
+        pass
+    assert isinstance(recovery.result, TransactionCommit)
 
 
 def test_inherited_transaction_is_closed_before_owner_notifications() -> None:

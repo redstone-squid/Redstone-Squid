@@ -8,10 +8,8 @@ import pytest
 from squid_reactivity import Reactive, ReactiveConflictError, current_transaction, state, transaction
 from squid_reactivity.diagnostics import TransactionResultSnapshot
 from squid_reactivity.inspection import inspect_cells
-from squid_reactivity.testing import InterleavingHarness
 from squid_reactivity.transactions import (
     ActorRef,
-    FrameworkIntegrityError,
     ReversalPlan,
     StaleReactiveContextError,
     TransactionCommit,
@@ -104,21 +102,6 @@ def test_blind_write_records_the_value_it_replaces_and_can_be_undone() -> None:
     with transaction():
         apply_conditional_patches(tx.result.patches.inverse())
     assert model.value == 2
-
-
-def test_failure_after_cell_publication_preserves_the_commit() -> None:
-    model = Counter()
-    schedule = InterleavingHarness()
-
-    def fail() -> None:
-        raise RuntimeError("after publication")
-
-    schedule.at("commit.after_cell_publication", fail)
-    with schedule.installed(), pytest.raises(FrameworkIntegrityError), transaction() as tx:
-        model.value = 1
-    assert isinstance(tx.result, TransactionCommit)
-    assert model.value == 1
-    assert "framework_integrity_failure" in tx.result.tags
 
 
 def test_rollback_notifies_each_owner_once_and_preserves_the_original_error() -> None:

@@ -11,7 +11,6 @@ from typing import Any
 from squid_reactivity._access import (
     _CURRENT_TRANSACTION,
     _active,
-    _checkpoint,
     _current_transaction,
 )
 from squid_reactivity._errors import (
@@ -234,7 +233,6 @@ def _run_transaction(context: TransactionContext, *, readonly: bool = False) -> 
     with causal_scope(context.causal_ref(), context.root_transaction_id):
         try:
             with _CURRENT_TRANSACTION.set(current):
-                _checkpoint("transaction.enter_body")
                 yield current.handle
         except BaseException as error:
             with _runtime.hold():

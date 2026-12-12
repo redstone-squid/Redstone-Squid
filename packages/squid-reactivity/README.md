@@ -314,9 +314,8 @@ and can change in any release.
 - `squid_reactivity.inspection` reports the versions and dependencies of a model's fields and
   computed values, for debugging tools.
 - `squid_reactivity.completion` has `Completion`, an asynchronous result several tasks can await.
-- `squid_reactivity.testing` runs callbacks at named points of a commit, to test interleavings.
 
-Inside the package, `_model` declares fields, `_cells` stores values, and `_derived` caches
-computations. `_evaluation` scopes each run and `_tracking` records and validates its inputs.
+Inside the package, `_model` declares fields, `_cells` stores values, and `_computed` caches
+computations. `_tracking` scopes each run and records and validates its inputs.
 Within `transactions`, `_scope` opens the transaction, `_engine` orders publication, and
 `_participants` manages changes outside model cells.

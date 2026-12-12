@@ -1,6 +1,5 @@
 """Exercise transaction conflicts and failures without relying on task timing."""
 
-import asyncio
 from contextvars import Context
 from typing import override
 
@@ -8,8 +7,13 @@ import pytest
 
 from squid_reactivity import Reactive, ReactiveConflictError, state, transaction
 from squid_reactivity.diagnostics import EventLedger, observe_events
-from squid_reactivity.testing import InterleavingHarness
-from squid_reactivity.transactions import TransactionParticipant, enlist, strong_read
+from squid_reactivity.transactions import (
+    FrameworkIntegrityError,
+    TransactionCommit,
+    TransactionParticipant,
+    enlist,
+    strong_read,
+)
 
 
 class Model(Reactive):
@@ -31,23 +35,7 @@ def test_strong_read_rejects_a_competing_write_even_if_the_value_is_restored(res
     assert model.result == ""
 
 
-def test_scheduler_classifies_cancellation_before_publication_once() -> None:
-    model = Model()
-    schedule = InterleavingHarness()
-    ledger = EventLedger()
-    with observe_events(ledger):
-        schedule.at("commit.before_validation", lambda: (_ for _ in ()).throw(asyncio.CancelledError()))
-        with schedule.installed(), pytest.raises(asyncio.CancelledError), transaction():
-            model.result = "never"
-
-        assert model.result == ""
-        assert len(ledger.results) == 1
-        assert ledger.results[0].terminal == "rolled_back"
-        assert ledger.results[0].reason == "cancelled"
-
-
-def test_scheduler_observes_prepare_abort_and_failure_isolated_hook_order() -> None:
-    schedule = InterleavingHarness()
+def test_failed_preparation_aborts_once() -> None:
     ledger = EventLedger()
     with observe_events(ledger):
         calls: list[str] = []
@@ -69,30 +57,39 @@ def test_scheduler_observes_prepare_abort_and_failure_isolated_hook_order() -> N
             def finalize(self, prepared: None) -> None:
                 raise AssertionError("unreachable")
 
-        with schedule.installed(), pytest.raises(RuntimeError, match="prepare rejected"), transaction():
+        with pytest.raises(RuntimeError, match="prepare rejected"), transaction():
             enlist(object(), Participant)
 
         assert calls == ["prepare", "abort"]
         assert len(ledger.results) == 1
         assert ledger.results[0].reason == "participant_prepare_failed"
-        assert schedule.seen.index("commit.before_participant_prepare") < schedule.seen.index("rollback.before_abort")
-
-        hook_schedule = InterleavingHarness()
-        with hook_schedule.installed(), transaction() as tx:
-            tx.after_commit(lambda commit: (_ for _ in ()).throw(RuntimeError("hook")))
-        assert "continuation.before_hook" in hook_schedule.seen
 
 
-def test_scheduler_records_read_only_noop_and_integrity_commit_exactly_once() -> None:
+def test_failing_commit_hook_does_not_skip_later_hooks() -> None:
+    seen: list[TransactionCommit] = []
+
+    def fail(commit: TransactionCommit) -> None:
+        raise RuntimeError("hook")
+
+    with transaction() as tx:
+        tx.after_commit(fail)
+        tx.after_commit(seen.append)
+    assert seen == [tx.result]
+
+
+def test_empty_commit_is_recorded_once() -> None:
+    ledger = EventLedger()
+    with observe_events(ledger), transaction():
+        pass
+    assert len(ledger.results) == 1
+    assert ledger.results[0].terminal == "committed"
+    assert ledger.results[0].changes.cells == 0
+
+
+def test_failed_apply_preserves_published_cells_and_records_one_damaged_commit() -> None:
+    model = Model()
     ledger = EventLedger()
     with observe_events(ledger):
-        read_only = InterleavingHarness()
-        with read_only.installed(), transaction():
-            pass
-        assert len(ledger.results) == 1
-        assert ledger.results[0].terminal == "committed"
-        assert ledger.results[0].changes.cells == 0
-        assert read_only.seen[:2] == ["transaction.enter_body", "transaction.close_staging"]
 
         class BrokenParticipant:
             def prepare(self, view) -> None:
@@ -110,15 +107,15 @@ def test_scheduler_records_read_only_noop_and_integrity_commit_exactly_once() ->
             def finalize(self, prepared: None) -> None:
                 pass
 
-        integrity = InterleavingHarness()
-        with integrity.installed(), pytest.raises(RuntimeError, match="integrity failure"), transaction():
+        with pytest.raises(FrameworkIntegrityError, match="integrity failure"), transaction() as tx:
+            model.result = "published"
             enlist(object(), BrokenParticipant)
 
-        assert len(ledger.results) == 2
-        assert ledger.results[1].terminal == "committed"
-        assert ledger.results[1].tags == frozenset({"framework_integrity_failure"})
-        assert "commit.before_publication" in integrity.seen
-        assert "commit.after_cell_publication" in integrity.seen
+    assert model.result == "published"
+    assert isinstance(tx.result, TransactionCommit)
+    assert len(ledger.results) == 1
+    assert ledger.results[0].terminal == "committed"
+    assert ledger.results[0].tags == tx.result.tags == frozenset({"framework_integrity_failure"})
 
 
 def test_change_description_failure_aborts_with_the_prepared_value() -> None:

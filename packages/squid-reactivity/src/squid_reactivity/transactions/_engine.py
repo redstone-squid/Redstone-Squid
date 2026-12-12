@@ -21,7 +21,6 @@ from squid_reactivity._access import (
     ReactiveStateOwner,
     _active,
     _check_write,
-    _checkpoint,
     _current_task,
     _current_transaction,
     block_writes,
@@ -261,9 +260,7 @@ class _TransactionEngine:
     def finish(self) -> None:
         """Publish staged work and deliver its outcome, preserving the commit on later failure."""
         try:
-            _checkpoint("transaction.close_staging")
             commit = self.prepare()
-            _checkpoint("commit.before_publication")
             self.publish(commit.patches)
         except BaseException as error:
             self.rollback(error, during_commit=True)
@@ -276,7 +273,6 @@ class _TransactionEngine:
             self.computed_caches.clear()
             if commit.patches:
                 _runtime.bump_epoch()
-            _checkpoint("commit.after_cell_publication")
             self.participants.apply()
         except BaseException as error:
             damaged = replace(commit, tags=frozenset({RollbackReason.FRAMEWORK_INTEGRITY_FAILURE.value}))
@@ -284,7 +280,6 @@ class _TransactionEngine:
             message = f"an infallible transaction adapter failed after the commit point: {error}"
             raise FrameworkIntegrityError(message) from error
         try:
-            _checkpoint("commit.before_notifications")
             self.finalize_commit(commit)
         finally:
             self._deliver_result(commit)
@@ -298,7 +293,6 @@ class _TransactionEngine:
         are not written. Ordinary reads of cells that remain unwritten impose no
         precondition. Blind writes have no read precondition, so the last commit wins.
         """
-        _checkpoint("commit.before_validation")
         required: dict[_Cell[Any], int] = {}
         if self.writes or self.participants:
             required = {cell: version for cell, version in self.observed.items() if cell in self.writes}
@@ -333,7 +327,6 @@ class _TransactionEngine:
                 f"{version}, found {cell.version}. Nothing was published."
             )
             raise ReactiveConflictError(detail, message)
-        _checkpoint("commit.after_validation")
 
     @contextmanager
     def preparing(self) -> Generator[None]:
@@ -397,7 +390,6 @@ class _TransactionEngine:
         """Notify reactive consumers after publication, isolating continuation failures."""
         if not self.changed and not self.participants:
             return
-        _checkpoint("continuation.before_notification")
         for owner, addresses in self.changed.values():
             try:
                 owner._state_changed(addresses)
@@ -433,7 +425,6 @@ class _TransactionEngine:
         assert not self.closed
         self.closed = True
         self.computed_caches.clear()
-        _checkpoint("rollback.before_abort")
         errors = self.participants.abort(cause)
         for owner, _ in reversed(self.changed.values()):
             try:
@@ -453,7 +444,6 @@ class _TransactionEngine:
             return
         with continuation_callback():
             for callback in callbacks:
-                _checkpoint("continuation.before_hook")
                 try:
                     callback_result = callback(result)
                     if inspect.isawaitable(callback_result):
