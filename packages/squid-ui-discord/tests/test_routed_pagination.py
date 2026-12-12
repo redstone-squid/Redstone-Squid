@@ -8,10 +8,11 @@ import pytest
 import squid_ui as sl
 import squid_ui_widgets as sp
 from squid_ui import scene, testing
-from squid_ui.ext.discord import DISCORD_V1_DPY27, DISCORD_V2_DPY27, render_message
+from squid_ui.ext.discord import DISCORD_V1_DPY27, DISCORD_V2_DPY27
 from squid_ui.ext.discord import scene as discord_scene
 from squid_ui.ext.discord.modal import build_form_modal
 from squid_ui.ext.discord.primitives import Lines
+from squid_ui.ext.discord.rendering import render_message
 from squid_ui.ext.discord.routing import Router
 from squid_ui.ext.discord.testing import interaction_harness, query
 from squid_ui.pages import PagePosition, RoutedPage

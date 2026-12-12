@@ -15,10 +15,10 @@ import squid_ui as sl
 import squid_ui.ext.discord
 import squid_ui.ext.discord.preview
 from squid_ui.errors import LayoutInvariantError
-from squid_ui.ext.discord import render_static
 from squid_ui.ext.discord import scene as discord_scene
 from squid_ui.ext.discord import testing as sd
 from squid_ui.ext.discord.primitives import Option, Panel, RoutedButton, RoutedSelect, Row
+from squid_ui.ext.discord.rendering import render_static
 from squid_ui.ext.discord.routing import Router
 from squid_ui.ext.discord.routing._client import _dispatch_item
 from squid_ui.ext.discord.testing import interaction_harness, query
@@ -943,7 +943,7 @@ class TestAcknowledgement:
 
         @router.route(POLL_CLOSE)
         async def respond(current: discord.Interaction[Any]) -> None:
-            destination = squid_ui.ext.discord.respond_to(current, ephemeral=True, wait=True)
+            destination = squid_ui.ext.discord.delivery.respond_to(current, ephemeral=True, wait=True)
             result = await destination(render_static([sl.paragraph("editor")]))
             assert result.message_id == 42
 

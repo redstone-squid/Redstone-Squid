@@ -456,7 +456,10 @@ def test_static_layout_rendering_stays_behind_the_host_wrapper() -> None:
             resolved = ".".join((aliases.get(target.id, target.id), *reversed(parts)))
             # Resolve the spelling used at the call site through its import alias.
             # This checks the public facade paths, not the function's defining module.
-            if resolved in {"squid_ui.ext.discord.render_message", "squid_ui.ext.discord.render_static"}:
+            if resolved in {
+                "squid_ui.ext.discord.rendering.render_message",
+                "squid_ui.ext.discord.rendering.render_static",
+            }:
                 violations.append(f"{path}:{node.lineno}")
 
     assert violations == []

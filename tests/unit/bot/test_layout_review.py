@@ -2,7 +2,8 @@
 
 from squid.bot.showcase.review import Reviewer, ReviewerPanel, ReviewRoom, ReviewSummary
 from squid_reactivity import LocalTopicBus
-from squid_ui.ext.discord import Everyone, MessageRoot, MessageRootScheduler, Owner
+from squid_ui.ext.discord import Everyone, MessageRoot, Owner
+from squid_ui.ext.discord.messages.scheduler import MessageRootScheduler
 from squid_ui.ext.discord.testing import (
     assert_within_limits,
     commit_render,

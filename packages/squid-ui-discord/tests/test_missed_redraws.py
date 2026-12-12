@@ -6,6 +6,7 @@ import pytest
 
 import squid_ui as sl
 import squid_ui.ext.discord as sd
+from squid_ui.ext.discord.messages.scheduler import MessageRootScheduler
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 
@@ -75,7 +76,7 @@ async def test_live_updates_redraw_instead_of_reporting(caplog: pytest.LogCaptur
     shared = Shared()
     async with sd.testing.stage(Counter(shared), live_updates=True) as ui:
         shared.count = 5
-        assert isinstance(ui.root.scheduler, sd.MessageRootScheduler)
+        assert isinstance(ui.root.scheduler, MessageRootScheduler)
         await ui.root.scheduler.wait_idle()
         assert any("Count 5" in text for text in ui.texts())
 

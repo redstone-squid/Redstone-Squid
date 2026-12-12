@@ -33,7 +33,7 @@ from squid.core.voting.application.recount import BallotRecounter
 from squid.core.voting.domain import CastVoteResult, Voter, VoteRejection, VoteSessionSnapshot
 from squid.runtime import JobHandle
 from squid_ui.content.text import localization_scope
-from squid_ui.ext.discord import send_to
+from squid_ui.ext.discord.delivery import send_to
 
 if TYPE_CHECKING:
     import squid.bot.app

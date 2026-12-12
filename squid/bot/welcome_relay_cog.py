@@ -13,7 +13,7 @@ from squid.core.community.application import WelcomeRelayService
 from squid.core.community.domain import WelcomeRelayDecision, WelcomeRelayPolicy
 from squid.core.settings.domain.runtime import RuntimeSettings
 from squid_i18n import Text, mention
-from squid_ui.ext.discord import send_to
+from squid_ui.ext.discord.delivery import send_to
 
 if TYPE_CHECKING:
     import squid.bot.app

@@ -18,9 +18,10 @@ import squid_ui as sl
 from squid_reactivity import CellAddress, LocalTopicBus, Topic, TopicName, TransactionCommit, strong_read, transaction
 from squid_reactivity.resources import PendingMode
 from squid_ui import Component, resource, state
-from squid_ui.ext.discord import Everyone, MessageRoot, MessageRootScheduler
+from squid_ui.ext.discord import Everyone, MessageRoot
 from squid_ui.ext.discord import testing as sd
 from squid_ui.ext.discord.delivery import DeliveryResult, handle_for
+from squid_ui.ext.discord.messages.scheduler import MessageRootScheduler
 from squid_ui.ext.discord.primitives import Text
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.ext.discord.testing import delivered_to, message_harness

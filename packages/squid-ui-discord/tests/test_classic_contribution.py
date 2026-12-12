@@ -4,8 +4,8 @@ import discord
 import pytest
 
 from squid_ui.authoring.semantic import Heading, Paragraph, Section
-from squid_ui.errors import UnsolvableLayoutError
-from squid_ui.ext.discord import ExistingLayoutError, classic
+from squid_ui.errors import ExistingLayoutError, UnsolvableLayoutError
+from squid_ui.ext.discord import classic
 from squid_ui.ext.discord.inspection import measure
 from squid_ui.ext.discord.limits import CLASSIC_LIMITS, Axis, DiscordAxis
 from squid_ui.ext.discord.messages.payload import MessageModeError, MessagePayload

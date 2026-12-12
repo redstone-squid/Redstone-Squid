@@ -11,8 +11,9 @@ import pytest
 
 import squid_ui as sl
 from squid_reactivity import CellAddress, LocalTopicBus, transaction
-from squid_ui.ext.discord import Everyone, MessageRoot, MessageRootScheduler
+from squid_ui.ext.discord import Everyone, MessageRoot
 from squid_ui.ext.discord import testing as sd
+from squid_ui.ext.discord.messages.scheduler import MessageRootScheduler
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.ext.discord.testing import delivered_to, message_harness
 

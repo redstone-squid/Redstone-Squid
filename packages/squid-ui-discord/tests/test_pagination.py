@@ -12,8 +12,8 @@ import squid_ui as sl
 from squid_ui import Component, field, fields, paragraph, section
 from squid_ui.authoring.semantic import Item, Items, Paragraph
 from squid_ui.ext.discord import DISCORD_V2_DPY27, Everyone, MessageRoot, conform
-from squid_ui.ext.discord import V2_LIMITS as LIMITS
 from squid_ui.ext.discord import scene as discord_scene
+from squid_ui.ext.discord.limits import LIMITS
 from squid_ui.ext.discord.modal import LabelSpec, ModalSpec, TextInputSpec, build_modal
 from squid_ui.ext.discord.planning import components_v2_target
 from squid_ui.ext.discord.primitives import Button, Code, Heading, Lines, Row

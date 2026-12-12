@@ -158,7 +158,7 @@ class FakeRenderer:
                 channel_id=channel.id,
                 guild_id=GUILD,
                 surface="build_card",
-                payload=sd.render_static([sl.paragraph("card")]),
+                payload=sd.rendering.render_static([sl.paragraph("card")]),
             )
             for channel in self.channels
         ]

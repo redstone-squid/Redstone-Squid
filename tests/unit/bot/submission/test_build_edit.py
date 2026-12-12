@@ -613,7 +613,7 @@ async def test_many_valued_showcase_tags_render_within_discord_limits() -> None:
     del tags[-1]["value"]
     assert screen.workspace.prefill({"showcase_tags": tags}) is None
 
-    limits = replace(sd.V2_LIMITS, total_text=768)
+    limits = replace(sd.limits.LIMITS, total_text=768)
     target = replace(sd.DISCORD_V2_DPY27, limits=limits)
     view = commit_render(sd.MessageRoot(child, target=target, access=sd.Owner(7), timeout=None))
     assert_within_limits(view, limits=limits)

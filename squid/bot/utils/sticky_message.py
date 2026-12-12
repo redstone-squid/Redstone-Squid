@@ -10,7 +10,7 @@ from discord import TextChannel
 
 import squid_ui.ext.discord as sd
 from squid.runtime import BackgroundTaskSupervisor, JobHandle
-from squid_ui.ext.discord import send_to
+from squid_ui.ext.discord.delivery import send_to
 
 logger = logging.getLogger(__name__)
 

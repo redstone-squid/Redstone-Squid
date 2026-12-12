@@ -19,6 +19,7 @@ from squid.core.catalogue.domain.baseline import display_baseline
 from squid.core.i18n import tr
 from squid_i18n import NEUTRAL, Text, resolve_text
 from squid_ui.ext.discord.target_types import ComponentsV2Target
+from squid_ui.planning.resources import EMPTY_COST, ResourceCost
 
 
 class DiscordColour(IntEnum):
@@ -82,10 +83,10 @@ def render_item(
     node: ui.LayoutNode[ComponentsV2Target, sd.Request],
     *,
     localization: ui.text.Localization = ui.text.NEUTRAL,
-    reservation: sd.ResourceCost = sd.EMPTY_COST,
+    reservation: ResourceCost = EMPTY_COST,
 ) -> discord.ui.Item[Any]:
     """Render one node to a detached item through the bot's chrome and catalogue."""
-    return sd.render_item(
+    return sd.rendering.render_item(
         node,
         chrome=CHROME,
         localization=localization,
@@ -100,10 +101,10 @@ def render_payload(
     localization: ui.text.Localization = ui.text.NEUTRAL,
     strict: bool = False,
     composition: ui.planning.CompositionOptions | None = None,
-    reservation: sd.ResourceCost = sd.EMPTY_COST,
+    reservation: ResourceCost = EMPTY_COST,
 ) -> sd.messages.payload.MessagePayload:
     """Render a complete Discord payload through the bot's chrome and catalogue."""
-    return sd.render_static(
+    return sd.rendering.render_static(
         nodes,
         chrome=CHROME,
         localization=localization,

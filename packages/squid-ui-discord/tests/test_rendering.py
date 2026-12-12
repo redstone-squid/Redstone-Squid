@@ -1007,7 +1007,7 @@ class TestRenderItem:
     """One node, drawn to an item a host places into a view it assembles itself."""
 
     def test_the_item_is_detached_from_the_view_the_renderer_built(self) -> None:
-        item = sd.render_item(sl.heading("Title"))
+        item = sd.rendering.render_item(sl.heading("Title"))
 
         assert isinstance(item, discord.ui.TextDisplay)
         assert item._view is None
@@ -1017,7 +1017,7 @@ class TestRenderItem:
         """Nothing half-built survives the call: the renderer's view is discarded here."""
         host = discord.ui.LayoutView(timeout=None)
 
-        host.add_item(sd.render_item(sl.section(sl.paragraph("Body"), title=sl.heading("Title"))))
+        host.add_item(sd.rendering.render_item(sl.section(sl.paragraph("Body"), title=sl.heading("Title"))))
 
         assert len(host.children) == 1
         assert host.children[0]._view is host
@@ -1025,4 +1025,4 @@ class TestRenderItem:
     @pytest.mark.parametrize("node", [sl.stack(), sl.stack(sl.heading("First"), sl.heading("Second"))])
     def test_a_node_that_does_not_draw_exactly_one_item_is_refused(self, node: LayoutNode[ComponentsV2Target]) -> None:
         with pytest.raises(sd.MessageModeError, match="exactly one Discord item"):
-            sd.render_item(node)
+            sd.rendering.render_item(node)

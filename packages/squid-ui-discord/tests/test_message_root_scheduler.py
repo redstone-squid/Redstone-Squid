@@ -11,8 +11,9 @@ import pytest
 
 from squid_reactivity import CellAddress, LocalTopicBus, Reactive, TopicName, state, transaction
 from squid_ui import Component
-from squid_ui.ext.discord import Everyone, MessageRoot, MessageRootScheduler, PauseUpdates, RenewEphemeral, delivery
+from squid_ui.ext.discord import Everyone, MessageRoot, PauseUpdates, RenewEphemeral, delivery
 from squid_ui.ext.discord import testing as sd
+from squid_ui.ext.discord.messages.scheduler import MessageRootScheduler
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.ext.discord.testing import AsyncCallRecorder, delivered_to, interaction_harness, message_harness
 from squid_ui.profiling import MemoryProfiler, OperationKind, TraceLink

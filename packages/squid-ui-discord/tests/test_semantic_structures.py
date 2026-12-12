@@ -25,8 +25,9 @@ from squid_ui.authoring.semantic import (
     TableRow,
 )
 from squid_ui.content.text import Markup
-from squid_ui.ext.discord import DISCORD_V1_DPY27, DISCORD_V2_DPY27, render_static
+from squid_ui.ext.discord import DISCORD_V1_DPY27, DISCORD_V2_DPY27
 from squid_ui.ext.discord import scene as discord_scene
+from squid_ui.ext.discord.rendering import render_static
 from squid_ui.interactions.ownership import Controlled
 from squid_ui.pages import PagePosition
 from squid_ui.planning import plan

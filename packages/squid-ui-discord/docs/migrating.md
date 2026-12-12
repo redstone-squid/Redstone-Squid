@@ -129,7 +129,7 @@ authorization, tracing, and rate policy. Routed controls do not inherit a legacy
 
 ## Adopt an unsent classic view
 
-Between a router and a full rewrite sits a view you already have. `sd.adopt` takes a
+Between a router and a full rewrite sits a view you already have. `sd.adoption.adopt` takes a
 classic `discord.ui.View` that has **not** been sent and returns a `Component`. Squid reads
 `view.children`, builds its own controls from them, owns the message, and dispatches back into
 the legacy callbacks. Nothing in the callback body changes.
@@ -147,8 +147,8 @@ class Paginator(discord.ui.View):
         await interaction.response.edit_message(view=self)  # no HTTP; the message root flushes
 
 
-message_root = defaults.mount(sd.adopt(Paginator()), access=sd.Owner(user.id))
-await message_root.send(sd.respond_to(interaction))
+message_root = defaults.mount(sd.adoption.adopt(Paginator()), access=sd.Owner(user.id))
+await message_root.send(sd.delivery.respond_to(interaction))
 ```
 
 `await interaction.response.edit_message(view=self)` is the line that makes this worth doing: it
@@ -201,7 +201,7 @@ message_root = defaults.mount(
 
 result = await sessions.open(
     message_root,
-    sd.respond_to(interaction, ephemeral=True, wait=True),
+    sd.delivery.respond_to(interaction, ephemeral=True, wait=True),
     key=sd.SessionKey.user_guild(
         "settings",
         interaction.user.id,
@@ -316,7 +316,7 @@ runtime = sd.devtools.runtime.DevToolsRuntime(
 The bundled Cog exposes one hybrid `/dev ui` command (prefix: `dev ui`).
 Use the dashboard controls: select roots and sessions inside their tabs, find action results
 and dispatches under Activity, and download the snapshot from Overview. A custom command
-can call `sd.open_devtools(ctx, runtime=runtime)` instead of installing that Cog.
+can call `sd.devtools.open_devtools(ctx, runtime=runtime)` instead of installing that Cog.
 
 `Screen[OwnerT]` becomes `Screen[None, OwnerT]`: the first type argument now describes the screen's
 result. Presentation still goes through `Request.respond(ScreenInstance())`. `opening` is that
@@ -441,28 +441,20 @@ Use `str(address)` for diagnostic state/topic addresses, `inspection.measure_cla
 for an existing classic payload's cost, and `SolveNote(...)` to construct solver diagnostics. The
 `describe`, `classic.measure_host`, and diagnostic `note` forwarding functions have been removed.
 
-## Message ownership package
+## Specialized imports
 
-Low-level message modules now live under `squid_ui.ext.discord.messages`:
-`root`, `payload`, `contracts`, `defaults`, `scheduler`, `candidates`, `publication`,
-`continuations`, `wiring`, `authority`, and `attachments`. The old flat
-`message_root_*`, `message_payload`, and `message_delivery` modules are removed.
-Application imports such as `sd.MessageRoot` and `sd.MessagePayload` remain available;
-use `sd.messages.payload` when importing the payload module itself.
+Keep application code on `sd.Screen`, `sd.Request`, typed events, commands and response
+policies. Import lower-level APIs from the module that owns them.
 
-## Rendering modules
+| Task | Import or call |
+|---|---|
+| Render a document or item | `sd.rendering.render_static`, `render_message`, `render_item` |
+| Send or edit a payload | `sd.delivery.send_to`, `edit_to`, `reply_to`, `respond_to`, `deliver_to` |
+| Adopt a view or build a role panel | `sd.adoption.adopt`, `sd.roles.RolePanel` |
+| Inspect live roots or open the dashboard | `sd.live.message_roots`, `sd.devtools.open_devtools` |
+| Configure scheduling | `from squid_ui.ext.discord.messages.scheduler import MessageRootScheduler` |
+| Budget and validate layouts | `sd.limits.LIMITS`, `squid_ui.planning.resources`, `squid_ui.errors` |
 
-Native drawing now lives in `squid_ui.ext.discord.rendering`: `v2` and `classic`
-contain the renderers, `controls` draws shared controls, and `cache` owns program
-reuse. `contracts` defines `MountedRenderer`, and `result` defines `RenderedMessage`.
-The `rendering` package still exports `RenderedMessage`, `render_message`,
-`render_static`, and `render_item`. Replace imports from the former `renderer`,
-`classic_renderer`, `native_controls`, and `render_cache` modules with these paths.
-
-## Developer tools
-
-Developer commands, runtime operations, dashboard views, and snapshot formatting
-now live in `devtools.commands`, `devtools.runtime`, `devtools.views`, and
-`devtools.presentation`. The old `devtools_runtime`, `devtools_view`, and
-`devtools_presentation` modules are removed. `sd.open_devtools` and
-`sd.devtools.DevTools` remain the dashboard entry points.
+`sd.MessageRoot` and `sd.MessagePayload` remain available. Import snapshots and challenge
+contracts from `squid_ui.ext.discord.messages.contracts`, adapter types from
+`squid_ui.ext.discord.target_types`, and native command option types from `sd.commands`.

@@ -14,6 +14,7 @@ import squid_ui.ext.discord
 from squid_reactivity import LocalTopicBus, ReactiveCycleError, Topic, TopicName
 from squid_ui.ext.discord import Everyone, MessageRoot
 from squid_ui.ext.discord import testing as sd
+from squid_ui.ext.discord.messages.scheduler import MessageRootScheduler
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.ext.discord.testing import delivered_to, message_harness
 
@@ -186,7 +187,7 @@ async def test_a_chain_settles_in_one_send_and_draws_once() -> None:
 
 async def test_a_publish_redraws_the_whole_chain_without_a_torn_paint() -> None:
     bus = LocalTopicBus()
-    scheduler = squid_ui.ext.discord.MessageRootScheduler(bus)
+    scheduler = MessageRootScheduler(bus)
     panel = Chain(changes=bus.topic("build", "1"))
     message: Any = message_harness()
     message_root = MessageRoot(panel, access=Everyone(), scheduler=scheduler, timeout=None)

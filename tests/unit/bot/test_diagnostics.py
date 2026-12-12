@@ -17,10 +17,8 @@ from squid.core.diagnostics.application import ErrorReportService
 from squid.core.diagnostics.domain import EVERY_REPORT, ErrorReportFilters
 from squid.core.diagnostics.models import ErrorReport
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector, offset_page
-from squid_ui.ext.discord import (
-    V2_LIMITS as LIMITS,
-)
 from squid_ui.ext.discord import MessageRoot, Owner, Private, SessionSpec
+from squid_ui.ext.discord.limits import LIMITS
 from squid_ui.ext.discord.testing import AsyncCallRecorder, assert_within_limits, commit_render, interaction_harness
 from squid_ui.pages import PagePosition
 from squid_ui.runtime import UIExecutionHost

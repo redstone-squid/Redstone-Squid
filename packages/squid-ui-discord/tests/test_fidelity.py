@@ -7,9 +7,9 @@ import pytest
 from squid_ui import paragraph
 from squid_ui.authoring.presentations import Replacement, corresponds, losses, ref
 from squid_ui.content.text import Markup
-from squid_ui.ext.discord import V2_LIMITS as LIMITS
 from squid_ui.ext.discord import scene as discord_scene
 from squid_ui.ext.discord import testing as sd
+from squid_ui.ext.discord.limits import LIMITS
 from squid_ui.ext.discord.primitives import Fidelity, Panel, Text, Variant, Variants
 from squid_ui.planning import plan
 from squid_ui.planning.composition import CertificateScope

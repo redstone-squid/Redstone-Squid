@@ -51,7 +51,7 @@ def a_root() -> squid_ui.ext.discord.MessageRoot:
 _DEFAULT_MESSAGE = object()
 
 
-def to_message(message: Any = _DEFAULT_MESSAGE) -> squid_ui.ext.discord.MessageDestination:
+def to_message(message: Any = _DEFAULT_MESSAGE) -> squid_ui.ext.discord.delivery.MessageDestination:
     """Return a destination using a fresh harness by default; explicit None yields no edit handle."""
     delivered = message_harness() if message is _DEFAULT_MESSAGE else message
 
@@ -64,7 +64,7 @@ def to_message(message: Any = _DEFAULT_MESSAGE) -> squid_ui.ext.discord.MessageD
     return send
 
 
-def slowly() -> squid_ui.ext.discord.MessageDestination:
+def slowly() -> squid_ui.ext.discord.delivery.MessageDestination:
     """Yield during delivery so concurrent admissions can pass their preliminary checks."""
 
     async def send(
@@ -77,7 +77,7 @@ def slowly() -> squid_ui.ext.discord.MessageDestination:
     return send
 
 
-def abandoning() -> squid_ui.ext.discord.MessageDestination:
+def abandoning() -> squid_ui.ext.discord.delivery.MessageDestination:
     async def send(
         payload: squid_ui.ext.discord.messages.payload.MessagePayload,
     ) -> squid_ui.ext.discord.delivery.DeliveryResult:
@@ -86,7 +86,7 @@ def abandoning() -> squid_ui.ext.discord.MessageDestination:
     return send
 
 
-def failing(error: Exception) -> squid_ui.ext.discord.MessageDestination:
+def failing(error: Exception) -> squid_ui.ext.discord.delivery.MessageDestination:
     async def send(
         payload: squid_ui.ext.discord.messages.payload.MessagePayload,
     ) -> squid_ui.ext.discord.delivery.DeliveryResult:

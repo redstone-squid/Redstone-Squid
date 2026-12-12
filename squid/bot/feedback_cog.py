@@ -90,7 +90,7 @@ class FeedbackCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
         owner_visible = await owner_can_view(channel, owner_id)
         content = mention(owner_id) + "\n" + report if owner_visible else report
         # Ordinary channel messages do not expose the invoking user through interaction metadata.
-        await sd.send_to(
+        await sd.delivery.send_to(
             channel,
             allowed_mentions=discord.AllowedMentions(
                 users=[discord.Object(owner_id)] if owner_visible else False,
@@ -115,7 +115,7 @@ class FeedbackCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
             context = tr(t"feedback-context-dm = Submitted in a direct message.")
         try:
             owner = self.bot.get_user(owner_id) or await self.bot.fetch_user(owner_id)
-            await sd.send_to(owner, allowed_mentions=discord.AllowedMentions.none())(
+            await sd.delivery.send_to(owner, allowed_mentions=discord.AllowedMentions.none())(
                 render_payload([text_node(report + "\n\n" + context)], localization=request.localization)
             )
         except discord.HTTPException:

@@ -189,7 +189,7 @@ async def test_stream_delivery_reads_off_loop_and_replays_after_close() -> None:
     stream = Stream(b"prefix-image")
     stream.seek(7)
     asset = sl.file(stream, filename="image.png")
-    payload = squid_ui.ext.discord.render_static(
+    payload = squid_ui.ext.discord.rendering.render_static(
         sl.stack(sl.media(asset, key="preview"), sl.download(asset, key="download"))
     )
     assert read_threads == []
@@ -216,7 +216,11 @@ async def test_stream_delivery_reads_off_loop_and_replays_after_close() -> None:
 @pytest.mark.parametrize("classic", [False, True])
 def test_url_download_needs_no_upload(classic: bool) -> None:
     node = sl.download("https://example.org/report.txt", label="Report", key="report")
-    rendered = squid_ui.ext.discord.classic.render_static(node) if classic else squid_ui.ext.discord.render_static(node)
+    rendered = (
+        squid_ui.ext.discord.classic.render_static(node)
+        if classic
+        else squid_ui.ext.discord.rendering.render_static(node)
+    )
     assert rendered.build_files() == []
 
 
@@ -224,7 +228,7 @@ def test_url_download_needs_no_upload(classic: bool) -> None:
 def test_path_media_and_download_share_one_upload(tmp_path: Path, display: sl.semantic.MediaDisplay) -> None:
     path = tmp_path / "image.png"
     document = sl.stack(sl.media(path, key="preview", display=display), sl.download(path, key="download"))
-    rendered = squid_ui.ext.discord.render_static(document)
+    rendered = squid_ui.ext.discord.rendering.render_static(document)
     path.write_bytes(b"image")
     files = rendered.build_files()
     try:
@@ -243,4 +247,4 @@ def test_different_files_cannot_share_an_attachment_name() -> None:
         key="gallery",
     )
     with pytest.raises(sl.errors.LayoutInvariantError, match="share filename"):
-        squid_ui.ext.discord.render_static(document)
+        squid_ui.ext.discord.rendering.render_static(document)

@@ -11,7 +11,8 @@ from squid.bot.showcase.workbench import BuildForm, BuildInput, BuildPreview, Bu
 from squid_i18n import source_text
 from squid_reactivity import LocalTopicBus, transaction
 from squid_replication import LoroBackend, Replica
-from squid_ui.ext.discord import MessageRoot, MessageRootScheduler, Owner
+from squid_ui.ext.discord import MessageRoot, Owner
+from squid_ui.ext.discord.messages.scheduler import MessageRootScheduler
 from squid_ui.ext.discord.testing import (
     assert_within_limits,
     commit_render,

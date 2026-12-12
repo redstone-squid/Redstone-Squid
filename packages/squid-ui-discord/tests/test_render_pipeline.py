@@ -4,16 +4,8 @@ import discord
 import pytest
 
 from squid_ui import PressEvent
-from squid_ui.ext.discord import (
-    V2_LIMITS as LIMITS,
-)
-from squid_ui.ext.discord import (
-    ResourceCost,
-    render_message,
-    render_static,
-)
 from squid_ui.ext.discord import testing as sd
-from squid_ui.ext.discord.limits import Axis
+from squid_ui.ext.discord.limits import LIMITS, Axis
 from squid_ui.ext.discord.primitives import (
     Button,
     Code,
@@ -23,6 +15,8 @@ from squid_ui.ext.discord.primitives import (
     Sep,
     Text,
 )
+from squid_ui.ext.discord.rendering import render_message, render_static
+from squid_ui.planning.resources import ResourceCost
 
 
 class TestRenderMessage:

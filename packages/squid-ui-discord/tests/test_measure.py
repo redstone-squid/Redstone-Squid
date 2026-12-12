@@ -5,13 +5,10 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from squid_ui.ext.discord import (
-    V2_LIMITS as LIMITS,
-)
-from squid_ui.ext.discord import ResourceCost, conform, render_static
+from squid_ui.ext.discord import conform
 from squid_ui.ext.discord import testing as sd
 from squid_ui.ext.discord.conformance import ELLIPSIS
-from squid_ui.ext.discord.limits import Axis
+from squid_ui.ext.discord.limits import LIMITS, Axis
 from squid_ui.ext.discord.primitives import (
     Code,
     Footer,
@@ -26,8 +23,10 @@ from squid_ui.ext.discord.primitives import (
     Text,
     Thumbnail,
 )
+from squid_ui.ext.discord.rendering import render_static
 from squid_ui.ext.discord.testing import assert_within_limits
 from squid_ui.planning.errors import CompositionInfeasibleError
+from squid_ui.planning.resources import ResourceCost
 
 
 def _text_of(view: discord.ui.LayoutView) -> str:

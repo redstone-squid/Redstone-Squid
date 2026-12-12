@@ -26,8 +26,8 @@ async def check(
 ) -> None:
     sd.MessageRoot(portable, access=sd.Everyone())
     sd.MessageRoot(matching, access=sd.Owner(1))
-    sd.render_static(portable)
-    sd.render_static(matching)
+    sd.rendering.render_static(portable)
+    sd.rendering.render_static(matching)
     runtime.mount(portable, access=sd.Everyone())
     runtime.mount(matching, access=sd.Everyone())
     await request.respond(matching)
@@ -37,9 +37,9 @@ async def check(
     sd.MessageRoot(wrong_classic, access=sd.Everyone(), target=sd.DISCORD_V1_DPY27)  # reject
     sd.MessageRootDefaults().mount(wrong, access=sd.Everyone())  # reject
     runtime.mount(wrong, access=sd.Everyone())  # reject
-    sd.render_message(wrong_node)  # reject
-    sd.render_static(wrong)  # reject
-    sd.render_item(wrong_node)  # reject
+    sd.rendering.render_message(wrong_node)  # reject
+    sd.rendering.render_static(wrong)  # reject
+    sd.rendering.render_item(wrong_node)  # reject
     sd.classic.render_message(wrong_classic_node)  # reject
     sd.classic.render_static(wrong_classic)  # reject
     await request.respond(wrong)  # reject

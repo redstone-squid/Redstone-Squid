@@ -7,7 +7,7 @@ from squid_ui import scene
 from squid_ui.authoring.presentations import Replacement, corresponds, losses, ref
 from squid_ui.content.emoji import Emoji
 from squid_ui.content.text import Markup
-from squid_ui.ext.discord import DISCORD_V2_DPY27, classic, render_static, v2
+from squid_ui.ext.discord import DISCORD_V2_DPY27, classic, v2
 from squid_ui.ext.discord import scene as discord_scene
 from squid_ui.ext.discord.preview import DiscordPreviewRenderer
 from squid_ui.ext.discord.primitives import (
@@ -21,6 +21,7 @@ from squid_ui.ext.discord.primitives import (
     Variant,
     Variants,
 )
+from squid_ui.ext.discord.rendering import render_static
 from squid_ui.ext.discord.testing import without_capabilities
 from squid_ui.planning import plan
 from squid_ui.planning.errors import CompositionUnsupportedError

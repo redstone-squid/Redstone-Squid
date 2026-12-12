@@ -818,7 +818,6 @@ def _record(errors: list[BaseException]) -> Any:
 
 def test_adoption_error_is_a_layout_error() -> None:
     assert issubclass(AdoptionError, sl.errors.LayoutError)
-    assert AdoptionError in (squid_ui.ext.discord.AdoptionError,)
 
 
 def test_button_translation_keeps_style_and_emoji() -> None:

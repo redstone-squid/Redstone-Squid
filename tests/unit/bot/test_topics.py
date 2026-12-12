@@ -13,6 +13,7 @@ from squid.bot.app import RedstoneSquid
 from squid.runtime import JobHandle
 from squid_reactivity import CellAddress, LocalTopicBus, Topic
 from squid_ui.ext.discord import Everyone
+from squid_ui.ext.discord.messages.scheduler import MessageRootScheduler
 from squid_ui.ext.discord.testing import delivered_to, message_harness
 
 pytestmark = [
@@ -48,7 +49,7 @@ class Projection(sl.Component):
                 return sl.paragraph("loading")
 
 
-async def _drain_scheduler(scheduler: sd.MessageRootScheduler) -> None:
+async def _drain_scheduler(scheduler: MessageRootScheduler) -> None:
     async with anyio.create_task_group() as tasks:
         tasks.start_soon(scheduler.run)
         await asyncio.wait_for(scheduler._queue.join(), timeout=1)
@@ -57,7 +58,7 @@ async def _drain_scheduler(scheduler: sd.MessageRootScheduler) -> None:
 
 async def test_one_resource_publish_refreshes_two_panels_without_second_post_writer() -> None:
     bus = LocalTopicBus()
-    scheduler = sd.MessageRootScheduler(bus)
+    scheduler = MessageRootScheduler(bus)
     messages = [message_harness(message_id=1), message_harness(message_id=2)]
     source = "before"
     panels = [

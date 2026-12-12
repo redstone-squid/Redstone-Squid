@@ -49,6 +49,7 @@ from squid_ui.ext.discord.devtools.runtime import (
     DurableRecordInspection,
     OperationalSnapshot,
 )
+from squid_ui.ext.discord.messages.contracts import MessageRootSnapshot
 from squid_ui.ext.discord.queries import query
 from squid_ui.selectors import SelectorSyntaxError
 
@@ -97,7 +98,7 @@ class MessageRootInspector(sl.Component):
         # reactive. Observe them even when an empty manager makes their usual branches
         # unreachable, otherwise a cached empty list cannot be refreshed.
         _ = self.revision, self.own_id
-        message_roots = squid_ui.ext.discord.message_roots()
+        message_roots = squid_ui.ext.discord.live.message_roots()
         if self.focus is not None:
             target = squid_ui.ext.discord.live.find(self.focus)
             if target is not None:
@@ -140,7 +141,7 @@ class MessageRootInspector(sl.Component):
         nodes.append(self._controls(back=False))
         return nodes
 
-    def _row(self, snapshot: squid_ui.ext.discord.MessageRootSnapshot) -> sl.TextLike:
+    def _row(self, snapshot: MessageRootSnapshot) -> sl.TextLike:
         mine = sl.md(" *(this panel)*") if snapshot.id == self.own_id else ""
         key = self._session_key(snapshot.id)
         session = "" if key is None else sl.md(t" · session `{key!r}`")
@@ -168,7 +169,7 @@ class MessageRootInspector(sl.Component):
     # --- Detail -------------------------------------------------------------------------
 
     def _detail(
-        self, snapshot: squid_ui.ext.discord.MessageRootSnapshot, message_root: squid_ui.ext.discord.MessageRoot
+        self, snapshot: MessageRootSnapshot, message_root: squid_ui.ext.discord.MessageRoot
     ) -> Sequence[sl.LayoutNode]:
         children: list[sl.LayoutNode] = [sl.bullets(*root_summary(snapshot), key="summary")]
         if snapshot.handler_keys:
@@ -207,7 +208,7 @@ class MessageRootInspector(sl.Component):
             self._controls(back=True),
         ]
 
-    def _plan_section(self, snapshot: squid_ui.ext.discord.MessageRootSnapshot) -> Iterable[sl.LayoutNode]:
+    def _plan_section(self, snapshot: MessageRootSnapshot) -> Iterable[sl.LayoutNode]:
         if snapshot.report is None or snapshot.metrics is None:
             yield sl.section(sl.note("nothing has been committed yet"), title=sl.heading("Plan"))
             return

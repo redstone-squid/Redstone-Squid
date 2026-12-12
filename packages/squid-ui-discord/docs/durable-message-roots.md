@@ -91,7 +91,7 @@ message_root = defaults.mount(
 )
 result = await runtime.open(
     message_root,
-    sd.respond_to(interaction, ephemeral=False, wait=True),
+    sd.delivery.respond_to(interaction, ephemeral=False, wait=True),
     recipe="review",
     key=sd.SessionKey.user_guild("review", interaction.user.id, interaction.guild_id),
     actor_id=interaction.user.id,

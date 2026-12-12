@@ -24,7 +24,7 @@ from squid.core.catalogue.domain.baseline import display_baseline
 from squid.core.concurrency import DISCORD_FANOUT_LIMIT, run_all
 from squid.core.posts.domain import ResourceKind
 from squid.core.posts.models import DiscordPost, DiscordPostSend
-from squid_ui.ext.discord import send_to
+from squid_ui.ext.discord.delivery import send_to
 
 if TYPE_CHECKING:
     import squid.bot.app
@@ -173,7 +173,7 @@ class PostReconciler[BotT: squid.bot.app.RedstoneSquid]:
         message = await self._fetch(post)
         if message is None:
             return False
-        await sd.edit_to(message)(want.payload)
+        await sd.delivery.edit_to(message)(want.payload)
         await self.bot.current_application().posts.mark_rendered(post.message_id, generation)
         return True
 

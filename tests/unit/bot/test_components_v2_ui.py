@@ -51,6 +51,7 @@ from squid_ui.ext.discord.testing import (
     interaction_harness,
     message_harness,
 )
+from squid_ui.planning.resources import ResourceCost
 from squid_ui.selectors import index_tree, query, scope, select
 from tests.support.build_edit_runner import BuildEditRecorder, build_edit_actor, edit_workspace
 from tests.support.catalogue import catalogue_name
@@ -525,13 +526,13 @@ def test_build_card_escapes_inline_title_and_fits_a_long_description(display_bui
     )
 
     available = 512
-    reservation = sd.ResourceCost({Axis.DISPLAY_TEXT: sd.V2_LIMITS.total_text - available})
+    reservation = ResourceCost({Axis.DISPLAY_TEXT: sd.limits.LIMITS.total_text - available})
     presentation = render_payload([build_card_module.build_card(build)], reservation=reservation)
     payload = str(presentation.layout.to_components())
     assert repr(r"\*Custom\* restriction")[1:-1] in payload
     assert "Uses *two* observers." in payload
     assert "End of description." not in payload
-    assert_within_limits(presentation.layout, limits=replace(sd.V2_LIMITS, total_text=available))
+    assert_within_limits(presentation.layout, limits=replace(sd.limits.LIMITS, total_text=available))
 
 
 def test_build_card_credits_the_sponsoring_server_and_website(display_build: Build) -> None:

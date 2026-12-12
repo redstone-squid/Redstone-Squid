@@ -28,6 +28,7 @@ from squid_ui.ext.discord.devtools.views import (
     OperationalInspector,
 )
 from squid_ui.ext.discord.durability import ComponentRegistry, DiscordFrontend, DurableSessionRuntime
+from squid_ui.ext.discord.messages.scheduler import MessageRootScheduler
 from squid_ui.ext.discord.primitives import Button, Heading, Row, Text
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.ext.discord.testing import assert_within_limits, commit_render, delivered_to, interaction_harness
@@ -120,7 +121,7 @@ class TestDetail:
 
     async def test_a_detail_view_distinguishes_an_armed_dirty_application(self) -> None:
         now = datetime.now(UTC)
-        scheduler = squid_ui.ext.discord.MessageRootScheduler(clock=lambda: now)
+        scheduler = MessageRootScheduler(clock=lambda: now)
         interaction = interaction_harness(message_id=42)
         interaction.expires_at = now + timedelta(seconds=30)
         subject = MessageRoot(

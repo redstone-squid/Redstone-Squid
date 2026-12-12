@@ -28,11 +28,12 @@ from squid_ui.authoring.semantic import (
     Status,
 )
 from squid_ui.content.text import Localization, Markup
-from squid_ui.ext.discord import DISCORD_V1_DPY27, DISCORD_V2_DPY27, render_message
+from squid_ui.ext.discord import DISCORD_V1_DPY27, DISCORD_V2_DPY27
 from squid_ui.ext.discord import scene as discord_scene
 from squid_ui.ext.discord import testing as sd
 from squid_ui.ext.discord.planning.composition.v2 import V2CompositionRules
 from squid_ui.ext.discord.primitives import Button, Lines, Panel, Row, Text, Variant, Variants
+from squid_ui.ext.discord.rendering import render_message
 from squid_ui.ext.html.target_types import HtmlAdapterCapability
 from squid_ui.interactions.forms import FormSpec, TextField
 from squid_ui.interactions.ownership import Controlled

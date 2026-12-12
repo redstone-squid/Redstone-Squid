@@ -28,7 +28,7 @@ await destination(presentation)
 
 That one document becomes one embed: the heading is its title, the paragraph its description,
 the fields real embed fields, and the trailing note its footer. The same document under
-`sd.render_static` becomes a `LayoutView` instead. Nothing in the document changed.
+`sd.rendering.render_static` becomes a `LayoutView` instead. Nothing in the document changed.
 
 ## What the targets differ in
 
@@ -119,7 +119,7 @@ class Door(sl.Component):
 
 
 message_root = sd.MessageRoot(Door(), target=DISCORD_V1_DPY27, access=sd.Owner(user_id), execution_host=execution)
-await message_root.send(sd.reply_to(ctx))
+await message_root.send(sd.delivery.reply_to(ctx))
 ```
 
 The message root's access policy, generation-qualified custom IDs, transaction funnel, timeout, error

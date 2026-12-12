@@ -11,11 +11,9 @@ from squid_ui import Renderable, paragraph
 from squid_ui.authoring.adaptations import Importance
 from squid_ui.authoring.presentations import Replacement, corresponds, losses, ref
 from squid_ui.authoring.semantic import ListItem
-from squid_ui.ext.discord import DISCORD_V2_DPY27, render_message
-from squid_ui.ext.discord import (
-    V2_LIMITS as LIMITS,
-)
+from squid_ui.ext.discord import DISCORD_V2_DPY27
 from squid_ui.ext.discord import scene as discord_scene
+from squid_ui.ext.discord.limits import LIMITS
 from squid_ui.ext.discord.primitives import (
     ControlGroup,
     Fidelity,
@@ -29,6 +27,7 @@ from squid_ui.ext.discord.primitives import (
     Variants,
 )
 from squid_ui.ext.discord.primitives.nodes import Node
+from squid_ui.ext.discord.rendering import render_message
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.planning import CompositionOptions, OccurrenceId, plan
 from squid_ui.planning.allocation import AllocationSnapshot

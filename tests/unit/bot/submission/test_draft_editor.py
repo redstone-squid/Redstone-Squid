@@ -86,6 +86,7 @@ from squid.core.tags.models import TagDefinition
 from squid.runtime import BotApplication
 from squid_reactivity import LocalTopicBus, transaction
 from squid_ui.content.text import source_text
+from squid_ui.ext.discord.messages.scheduler import MessageRootScheduler
 from squid_ui.ext.discord.modal import build_form_modal
 from squid_ui.ext.discord.testing import commit_render, payload_problems, stage
 from squid_ui.interactions.forms import FormValueError
@@ -778,7 +779,7 @@ async def test_changes_made_elsewhere_redraw_the_panel_message() -> None:
     async with sd.testing.stage(editor) as ui:
         with transaction() as tx:
             await editor.workspace.save_values(tx, {"display_name": "Changed elsewhere"})
-        assert isinstance(ui.root.scheduler, sd.MessageRootScheduler)
+        assert isinstance(ui.root.scheduler, MessageRootScheduler)
         with anyio.fail_after(2):
             await ui.root.scheduler.wait_idle()
 

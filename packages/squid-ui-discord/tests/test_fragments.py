@@ -9,16 +9,14 @@ import pytest
 import squid_ui.ext.discord
 from squid_ui.authoring.semantic import Document
 from squid_ui.content.assets import Asset, InlineAsset
-from squid_ui.errors import LayoutInvariantError
-from squid_ui.ext.discord import (
-    V2_LIMITS as LIMITS,
-)
-from squid_ui.ext.discord import ComponentsV2Target, ExistingLayoutError, Request, ResourceCost, contribute, primitives
+from squid_ui.errors import ExistingLayoutError, LayoutInvariantError
+from squid_ui.ext.discord import ComponentsV2Target, Request, contribute, primitives
 from squid_ui.ext.discord import testing as sd
 from squid_ui.ext.discord.fragments import FragmentOwnershipError, StaleReservationError, fragment
 from squid_ui.ext.discord.inspection import audit
-from squid_ui.ext.discord.limits import Axis
+from squid_ui.ext.discord.limits import LIMITS, Axis
 from squid_ui.ext.discord.rendering.controls import RoutedItem
+from squid_ui.planning.resources import ResourceCost
 
 
 def _text(content: str) -> list:
@@ -224,7 +222,9 @@ class TestRelease:
 def test_a_fragment_never_exceeds_whole_document_planning():
     """The combined result must obey the same limits as composing everything at once."""
     body = "x" * 6000
-    whole = squid_ui.ext.discord.render_message([primitives.Text("header"), primitives.Text(body).truncate()]).view
+    whole = squid_ui.ext.discord.rendering.render_message(
+        [primitives.Text("header"), primitives.Text(body).truncate()]
+    ).view
 
     host = sd.layout_view(discord.ui.TextDisplay("header"))
     contribute([primitives.Text(body).truncate()], to=host)

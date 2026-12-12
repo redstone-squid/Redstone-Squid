@@ -17,7 +17,7 @@ from squid_ui.ext.discord.testing import MessageHarness
 class StubStickyMessage(StickyMessage):
     @override
     async def render(self, channel: discord.TextChannel) -> sd.messages.payload.MessagePayload:
-        return sd.render_static([])
+        return sd.rendering.render_static([])
 
 
 class ChannelHarness:

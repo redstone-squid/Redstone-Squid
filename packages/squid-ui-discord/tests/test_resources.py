@@ -6,10 +6,9 @@ from squid_ui import paragraph
 from squid_ui.authoring.presentations import corresponds
 from squid_ui.errors import LayoutInvariantError, UnsolvableLayoutError
 from squid_ui.ext.discord import DISCORD_V2_DPY27
-from squid_ui.ext.discord import V2_LIMITS as LIMITS
 from squid_ui.ext.discord import scene as discord_scene
 from squid_ui.ext.discord import testing as sd
-from squid_ui.ext.discord.limits import Axis, DiscordAxis
+from squid_ui.ext.discord.limits import LIMITS, Axis, DiscordAxis
 from squid_ui.ext.discord.primitives import Panel, Text, Variant, Variants
 from squid_ui.planning import plan
 from squid_ui.planning.resources import ResourceCost
