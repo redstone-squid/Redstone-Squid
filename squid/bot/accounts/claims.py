@@ -2,7 +2,6 @@
 
 from collections.abc import Awaitable, Callable, Sequence
 from functools import partial
-from itertools import batched
 from math import ceil
 from typing import TYPE_CHECKING, Any, override
 from uuid import UUID
@@ -112,19 +111,17 @@ class ClaimReviewComponent(sl.Component[ComponentsV2Target, sd.Request]):
         credits = None
         if self.selected is not None and self.selected.selected_credits:
             targets = self.selected.selected_credits
-            included = set(targets if self.included is None else self.included)
-            credit_pages = [
-                sl.choices(
-                    *(sl.choice(f"Build #{targets[key]['build_id']}", key=key, description=key) for key in page),
-                    key=f"selected-credits-{index}",
-                    selection=tuple(key for key in page if key in included),
-                    on_change=partial(self._select_credits, page),
-                    minimum=0,
-                    maximum=len(page),
-                )
-                for index, page in enumerate(batched(targets, 25, strict=False))
-            ]
-            credits = sl.paginated(*credit_pages, key="credit-pages", title="", page_size=1)
+            credits = sl.choices(
+                *(
+                    sl.choice(f"Build #{target['build_id']}", key=key, description=key)
+                    for key, target in targets.items()
+                ),
+                key="selected-credits",
+                selection=tuple(targets) if self.included is None else self.included,
+                on_change=self._select_credits,
+                minimum=0,
+                maximum=len(targets),
+            ).windowed()
         buttons: list[sl.semantic.Action[sd.Request]] = []
         if ACCOUNT_CLAIM_APPROVE in self.grants:
             buttons.append(
@@ -168,10 +165,8 @@ class ClaimReviewComponent(sl.Component[ComponentsV2Target, sd.Request]):
         self.selected_id = int(event.selected[0])
         self.reassign_armed = None
 
-    async def _select_credits(self, page: tuple[str, ...], event: sd.ChoiceEvent) -> None:
-        assert self.selected is not None
-        previous = self.selected.selected_credits if self.included is None else self.included
-        self.included = tuple(key for key in previous if key not in page) + tuple(event.selected)
+    async def _select_credits(self, event: sd.ChoiceEvent) -> None:
+        self.included = event.selected
         self.reassign_armed = None
 
     async def _approve(self, event: sd.PressEvent) -> None:

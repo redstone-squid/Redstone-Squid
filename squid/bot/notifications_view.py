@@ -42,8 +42,7 @@ from squid.core.tags.domain import TagValueType
 from squid_i18n import md_tr
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
-MAX_LISTED = 25
-"""Maximum subscriptions or inbox items offered by one Discord select."""
+INBOX_PAGE_SIZE = 25
 
 
 def _kind_label(kind: SubscriptionKind) -> sl.TextLike:
@@ -215,26 +214,21 @@ class NotificationSubscriptions(sl.Component[ComponentsV2Target, sd.Request[Any,
     @override
     def render(self) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]], ...]:
         follows = self._settings.follows
-        windows: list[sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]] = []
-        for start in range(0, len(follows), MAX_LISTED):
-            shown = follows[start : start + MAX_LISTED]
-            visible = tuple(str(follow.subscription.id) for follow in shown)
-            windows.append(
-                sl.choices(
-                    *(
-                        sl.choice(
-                            self.describe(follow), key=str(follow.subscription.id), description=self.detail(follow)
-                        )
-                        for follow in shown
-                    ),
-                    key=f"unfollow-{start}",
-                    selection=tuple(key for key in self.selected_ids if key in visible),
-                    on_change=partial(self._selection_changed, visible),
-                    minimum=0,
-                    maximum=len(shown),
-                ).unbreakable()
-            )
-        selection = (sl.paginated(*windows, key="follows", title="", page_size=1),) if windows else ()
+        selection = (
+            sl.choices(
+                *(
+                    sl.choice(self.describe(follow), key=str(follow.subscription.id), description=self.detail(follow))
+                    for follow in follows
+                ),
+                key="unfollow",
+                selection=self.selected_ids,
+                on_change=self._selection_changed,
+                minimum=0,
+                maximum=len(follows),
+            ).windowed()
+            if follows
+            else None
+        )
         actions = sl.actions(
             sl.action(
                 tr(t"bot-notifications-view-follow-creator = Follow creator"),
@@ -274,7 +268,7 @@ class NotificationSubscriptions(sl.Component[ComponentsV2Target, sd.Request[Any,
                 and sl.note(tr(t"notifications-following-empty = Nothing followed yet. Add your first follow below.")),
                 title=sl.heading(tr(t"notifications-following-heading = Your follows")),
             ),
-            *selection,
+            *((selection,) if selection is not None else ()),
             *((sl.note(self.filter_tag.label),) if self.filter_tag is not None else ()),
             sl.actions(
                 sl.action(
@@ -294,8 +288,8 @@ class NotificationSubscriptions(sl.Component[ComponentsV2Target, sd.Request[Any,
             actions,
         )
 
-    async def _selection_changed(self, visible: tuple[str, ...], event: sl.ChoiceEvent) -> None:
-        self.selected_ids = tuple(key for key in self.selected_ids if key not in visible) + event.selected
+    async def _selection_changed(self, event: sl.ChoiceEvent) -> None:
+        self.selected_ids = event.selected
 
     async def _unfollow(self, event: sd.PressEvent[RedstoneSquid]) -> None:
         await event.acknowledge()
@@ -478,10 +472,10 @@ class NotificationInbox(sl.Component[ComponentsV2Target, sd.Request[Any, Redston
 
     async def refresh(self) -> None:
         notifications = (await self.edits.application()).notifications
-        inbox = await notifications.inbox(selector=self._selector, page_size=MAX_LISTED)
+        inbox = await notifications.inbox(selector=self._selector, page_size=INBOX_PAGE_SIZE)
         if self._selector != FIRST_PAGE and not inbox.page.items and inbox.page.total:
             # Retention or a visibility change can remove the page while the inbox is open.
-            inbox = await notifications.inbox(page_size=MAX_LISTED)
+            inbox = await notifications.inbox(page_size=INBOX_PAGE_SIZE)
         if inbox.page.prev is None:
             self._selector = FIRST_PAGE
         self.page = inbox.page

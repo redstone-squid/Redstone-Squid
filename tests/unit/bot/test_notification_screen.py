@@ -343,22 +343,22 @@ async def test_follows_after_the_first_page_can_be_selected_and_named() -> None:
         for index in range(1, 32)
     )
     async with stage(screen.subscriptions) as ui:
-        await ui.select("unfollow-0", ["1"])
+        await ui.select("unfollow", ["1"])
         await ui.press(selector='Button[label="Next"]')
-        shown = ui.control("unfollow-25").payload["options"]
+        shown = ui.control("unfollow").payload["options"]
         assert [option["value"] for option in shown] == [str(index) for index in range(26, 32)]
         assert any(option["label"] == "Last builder" for option in shown)
-        await ui.select("unfollow-25", ["31"])
+        await ui.select("unfollow", ["31"])
         assert screen.subscriptions.selected_ids == ("1", "31")
         await ui.press(selector='Button[label="Previous"]')
         assert screen.subscriptions.selected_ids == ("1", "31")
-        await ui.select("unfollow-0", [])
+        await ui.select("unfollow", [])
         assert screen.subscriptions.selected_ids == ("31",)
         screen.settings.follows = screen.settings.follows[:10]
         screen.subscriptions.reconcile_selection()
         await ui.root.refresh()
         assert screen.subscriptions.selected_ids == ()
-        assert len(ui.control("unfollow-0").payload["options"]) == 10
+        assert len(ui.control("unfollow").payload["options"]) == 10
         ui.assert_within_limits()
 
 

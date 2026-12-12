@@ -163,11 +163,16 @@ async def test_selecting_a_page_of_credits_keeps_other_pages_selected() -> None:
     claim = make_claim(7)
     claim.selected_credits = {str(UUID(int=i)): {"build_id": i, "account_id": None} for i in range(1, 27)}
     component = make_component((claim,)).component
-    await choose(component, "claim", "7")
-    payload = commit_render(make_layout_bot().ui.mount(component, access=sd.Owner(7), timeout=300)).to_components()
-    assert "Build #25" in str(payload)
-    await choose(component, "selected-credits-0", str(UUID(int=1)))
-    assert set(component.included or ()) == {str(UUID(int=1)), str(UUID(int=26))}
+    async with stage(component) as ui:
+        await ui.select("claim", ["7"])
+        assert len(ui.control("selected-credits").payload["options"]) == 25
+        await ui.select("selected-credits", [str(UUID(int=1))])
+        assert set(component.included or ()) == {str(UUID(int=1)), str(UUID(int=26))}
+        await ui.press(selector='Button[label="Next"]')
+        assert ui.control("selected-credits").payload["options"][0]["default"]
+        await ui.select("selected-credits", [])
+        assert component.included == (str(UUID(int=1)),)
+        assert not ui.control("approve").payload["disabled"]
 
 
 @pytest.mark.parametrize(
