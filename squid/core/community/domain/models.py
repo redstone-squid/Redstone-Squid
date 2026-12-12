@@ -70,6 +70,7 @@ class PendingWelcomeMember:
 class PendingWelcomeMessage:
     """A recent welcome message waiting for its member join event."""
 
+    user_id: int
     system_content: str
     received_at: float
     """Time from the same monotonic clock used for member joins."""

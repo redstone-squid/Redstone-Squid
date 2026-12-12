@@ -47,6 +47,7 @@ class WelcomeRelay[BotT: squid.bot.app.RedstoneSquid](Cog):
             return
         decision = relay.record_message(
             channel_id=message.channel.id,
+            user_id=message.author.id,
             is_new_member_message=message.type is discord.MessageType.new_member,
             system_content=message.system_content,
         )

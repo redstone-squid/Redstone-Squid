@@ -67,11 +67,9 @@ class WelcomeRelayService:
     decision supplies the member ID and matching name so the bot can replace that
     name with a mention when relaying the message to its configured channel.
 
-    A username must appear as a case-sensitive substring of the welcome text.
-    Return a decision only when exactly one pending member matches; ambiguous
-    matches remain pending. A join also needs exactly one matching pending
-    message. Each pending list is bounded. New joins and accepted messages remove
-    entries older than the TTL using the injected monotonic clock.
+    Pair events by Discord user ID. Return a decision only when the name to
+    replace appears in the message. Each pending list is bounded. New joins
+    and accepted messages remove entries older than the TTL.
 
     Sampling happens once when a welcome message arrives. A message rejected by
     forward_chance is not retained for a later join event.
@@ -107,7 +105,7 @@ class WelcomeRelayService:
         self._pending_members.append(PendingWelcomeMember(user_id, username, now))
         self._trim(self._pending_members)
 
-        matching_messages = [message for message in self._pending_messages if username in message.system_content]
+        matching_messages = [message for message in self._pending_messages if message.user_id == user_id]
         if len(matching_messages) != 1:
             return None
         message = matching_messages[0]
@@ -117,7 +115,7 @@ class WelcomeRelayService:
         return decision
 
     def record_message(
-        self, *, channel_id: int, is_new_member_message: bool, system_content: str
+        self, *, channel_id: int, user_id: int, is_new_member_message: bool, system_content: str
     ) -> WelcomeRelayDecision | None:
         """Record one eligible message and return a decision when its join arrived first."""
         if channel_id != self._policy.welcome_channel_id or not is_new_member_message:
@@ -127,7 +125,7 @@ class WelcomeRelayService:
 
         now = self._clock()
         self._prune(now)
-        message = PendingWelcomeMessage(system_content, now)
+        message = PendingWelcomeMessage(user_id, system_content, now)
         decision = self._resolve(message)
         if decision is not None:
             return decision
@@ -136,8 +134,8 @@ class WelcomeRelayService:
         return None
 
     def _resolve(self, message: PendingWelcomeMessage) -> WelcomeRelayDecision | None:
-        matches = [member for member in self._pending_members if member.username in message.system_content]
-        if len(matches) != 1:
+        matches = [member for member in self._pending_members if member.user_id == message.user_id]
+        if len(matches) != 1 or matches[0].username not in message.system_content:
             return None
 
         member = matches[0]

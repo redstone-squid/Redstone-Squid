@@ -59,6 +59,7 @@ class Message:
     channel: Channel
     type: discord.MessageType
     system_content: str
+    author: Member
 
 
 @dataclass(frozen=True, slots=True)
@@ -91,7 +92,9 @@ async def test_welcome_relay_forwards_once_in_either_event_order_without_cache_o
     cog = welcome_relay.WelcomeRelay(cast(Any, bot))
     message = cast(
         discord.Message,
-        Message(Channel(10), discord.MessageType.new_member, "Everyone welcome Alice!"),
+        Message(
+            Channel(10), discord.MessageType.new_member, "Everyone welcome Alice!", Member(42, "Alice", Channel(1))
+        ),
     )
     member = cast(discord.Member, Member(42, "Alice", Channel(1)))
     sent: list[object] = []
