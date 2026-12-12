@@ -10,6 +10,7 @@ import pytest
 import squid_ui as sl
 import squid_ui.ext.discord as sd
 from squid.bot.lookup import LookupScreen, SuggestionSource, pick
+from squid.core.actors import UserActor
 from squid.core.suggestions.application import Candidate, SuggestionRegistry, SuggestionService
 from squid.core.suggestions.application import SuggestionSource as RegisteredSource
 from squid.core.suggestions.domain import SourceKind, Suggestion, SuggestionRequest
@@ -131,14 +132,15 @@ async def test_lookup_returns_the_selected_identity_at_the_requested_step(kind: 
         assert child.root.finished
 
 
-async def test_pick_opens_child_with_the_event_request() -> None:
+@pytest.mark.parametrize("guild_id", [123, None])
+async def test_pick_opens_child_with_the_event_request(guild_id: int | None) -> None:
     provider = RecordingProvider((Candidate.create("creator-id", "Creator"),))
     service = SuggestionService(
         SuggestionRegistry.of((RegisteredSource("creators", provider),)), actor=TEST_WORKER.effective
     )
     parent = Mock(spec=sd.Screen)
     parent.open_child = AsyncMock()
-    resolve = AsyncMock(return_value=None)
+    resolve = AsyncMock(return_value=UserActor(discord_user_id=1, guild_id=guild_id))
     request = SimpleNamespace(
         root=SimpleNamespace(component=parent),
         client=FakeClient(actors=SimpleNamespace(resolve=resolve), application=SimpleNamespace(suggestions=service)),
@@ -153,7 +155,7 @@ async def test_pick_opens_child_with_the_event_request() -> None:
     parent.open_child.assert_awaited_once()
     child = parent.open_child.call_args.args[1]
     source = child.picker.search("")
-    assert source.request.context == {"guild_id": "123"}
+    assert source.request.context == ({} if guild_id is None else {"guild_id": "123"})
     assert source.authorizer.request is request
     assert child.confirm == "Follow"
     selected = parent.open_child.call_args.kwargs["on_result"]

@@ -12,7 +12,6 @@ from typing import Any, cast, override
 import squid_ui as sl
 import squid_ui.ext.discord as sd
 import squid_ui_widgets as sp
-from squid.bot.actors import user_install_only
 from squid.bot.app import RedstoneSquid
 from squid.bot.catalogue.search.clauses import CatalogueQuery
 from squid.bot.catalogue.search.labels import filter_label
@@ -457,8 +456,8 @@ class GuidedSearch(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
         request = event.context
         viewer = await request.client.actors.resolve(request)
         source_context = dict(context or {})
-        if request.guild is not None and not user_install_only(request.interaction):
-            source_context["guild_id"] = str(request.guild.id)
+        if viewer.guild_id is not None:
+            source_context["guild_id"] = str(viewer.guild_id)
 
         def search(query: str) -> SuggestionSource:
             suggestion = SuggestionRequest(

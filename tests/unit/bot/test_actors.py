@@ -67,7 +67,7 @@ async def test_sources_share_actor_construction(bot: Mock, member: Mock, kind: s
     if kind == "request":
         source = Mock(spec=sd.Request, user=member, guild=member.guild)
     elif kind == "context":
-        source = Mock(spec=Context, author=member, guild=member.guild)
+        source = Mock(spec=Context, interaction=None, author=member, guild=member.guild)
     else:
         source = member
 
@@ -114,7 +114,7 @@ async def test_refresh_replaces_membership_and_account_but_preserves_owner(bot: 
 
 
 async def test_refresh_bypasses_command_memo_without_replacing_it(bot: Mock, member: Mock) -> None:
-    context = Mock(spec=Context, author=member, guild=member.guild)
+    context = Mock(spec=Context, interaction=None, author=member, guild=member.guild)
     first = await bot.actors.resolve(context)
     assert await bot.actors.resolve(context) is first
     bot.current_application().accounts.account_id_for_identity.return_value = None
@@ -162,7 +162,7 @@ async def test_foreign_guild_membership_is_rejected(bot: Mock, member: Mock, kin
     source = (
         Mock(spec=sd.Request, user=member, guild=guild)
         if kind == "request"
-        else Mock(spec=Context, author=member, guild=guild)
+        else Mock(spec=Context, interaction=None, author=member, guild=guild)
     )
     with pytest.raises(AuthorizationError):
         await bot.actors.resolve(source)

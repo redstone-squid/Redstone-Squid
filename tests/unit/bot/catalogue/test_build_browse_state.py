@@ -195,7 +195,10 @@ async def pick_sort(ui: StagedUI[BuildBrowseScreen], sort: str, monkeypatch: pyt
             SuggestionRegistry.of((RegisteredSource("search_sorts", provider),)), actor=AnonymousActor()
         )
         monkeypatch.setattr(
-            ui._client, "actors", SimpleNamespace(resolve=AsyncMock(return_value=AnonymousActor())), raising=False
+            ui._client,
+            "actors",
+            SimpleNamespace(resolve=AsyncMock(return_value=UserActor(discord_user_id=1))),
+            raising=False,
         )
         serve(ui._client, SimpleNamespace(suggestions=suggestions))
         await ui.press("sort")
@@ -231,7 +234,7 @@ async def test_direct_build_route_rejects_an_unavailable_build(monkeypatch: pyte
 async def test_public_detail_rechecks_visibility_before_rendering() -> None:
     async with stage(_screen(status=BuildStatus.PENDING, personal=False)) as ui:
         assert "Build #7" not in ui.texts()
-        assert "That build is no longer available." in ui.texts()
+        assert "-# That build is no longer available." in ui.texts()
 
 
 async def test_public_schematic_button_opens_a_personal_screen() -> None:
@@ -245,6 +248,8 @@ async def test_public_schematic_button_opens_a_personal_screen() -> None:
     child = request.respond.await_args.args[0]
     assert child.__response_spec__.audience == "personal"
     assert not detail._show_schematics
+    async with stage(child) as ui:
+        ui.control("schematic-download")
 
 
 async def test_back_to_builds_replaces_the_detail_with_the_catalogue() -> None:
@@ -1338,7 +1343,10 @@ async def test_search_panel_and_pickers_keep_browse_controls_and_results(monkeyp
     screen._query = CatalogueQuery.from_text(screen._search_parser, "width:3 AND height:5")
     async with stage(screen) as ui:
         monkeypatch.setattr(
-            ui._client, "actors", SimpleNamespace(resolve=AsyncMock(return_value=AnonymousActor())), raising=False
+            ui._client,
+            "actors",
+            SimpleNamespace(resolve=AsyncMock(return_value=UserActor(discord_user_id=1))),
+            raising=False,
         )
         serve(ui._client, SimpleNamespace(suggestions=suggestions))
         await ui.press("guided-search")
