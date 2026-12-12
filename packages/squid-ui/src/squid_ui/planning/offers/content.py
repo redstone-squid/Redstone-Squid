@@ -803,6 +803,7 @@ def container_offers[RenderTargetT](
                 scope.context,
                 scope.policy.disabled_controls,
                 value.footer if isinstance(value, adaptations.Paged) else None,
+                controls=value.controls if isinstance(value, adaptations.Paged) else None,
             ),
             value.chars if isinstance(value, adaptations.Paged) else None,
             value.min_fill if isinstance(value, adaptations.Paged) else 0,

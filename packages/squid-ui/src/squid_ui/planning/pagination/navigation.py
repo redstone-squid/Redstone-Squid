@@ -7,7 +7,7 @@ are separate from cursor offsets: a source cursor may address items, not pages.
 
 """
 
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from dataclasses import field as dataclass_field
 from enum import StrEnum
@@ -18,7 +18,7 @@ from squid_ui.chrome import DEFAULT_CHROME, Chrome
 from squid_ui.content.text import TextLike
 from squid_ui.context_keys import ContextKey
 from squid_ui.interactions import ActionEvent, ActionMode, ChoiceEvent, SubmitEvent
-from squid_ui.interactions.forms import FormSpec, IntField
+from squid_ui.interactions.forms import FieldError, FormSpec, IntField
 from squid_ui.interactions.handlers import _HandlerBinder, _HandlerComposition
 from squid_ui.interactions.ownership import Controlled
 from squid_ui.sources import CountPrecision
@@ -107,6 +107,72 @@ class NavigationContext:
     """Persistent button route that opens a page-number form, when provided by the host."""
     fetch_size: sem.FormTrigger | None = dataclass_field(default=None, kw_only=True)
     """Optional batch-size form to include alongside the navigation buttons."""
+
+    on_configure: Callable[[SubmitEvent], Awaitable[None]] | None = None
+    part: tuple[int, int] | None = None
+
+    @property
+    def page(self) -> int | None:
+        return None if self.index is None else self.index + 1
+
+    def _step(
+        self, label: TextLike, binding: Callable[..., Awaitable[None]] | str, key: str, enabled: bool
+    ) -> sem.Action | sem.RoutedAction:
+        if isinstance(binding, str):
+            return sem.RoutedAction(key, label, binding, available=self.available and enabled)
+        return sem.Action(key, label, binding, available=self.available and enabled)
+
+    def previous(self, label: TextLike | None = None) -> sem.Action | sem.RoutedAction | None:
+        if not self.state.backward:
+            return None
+        return self._step(
+            label or self.state.previous_label, self.on_previous, self.state.previous_key, self.has_previous
+        )
+
+    def next(self, label: TextLike | None = None) -> sem.Action | sem.RoutedAction:
+        return self._step(label or self.state.next_label, self.on_next, self.state.next_key, self.has_next)
+
+    def jump(self) -> sem.FormTrigger | sem.RoutedAction | None:
+        """Show the current position and open the page and size fields together."""
+        page = self.page
+        if page is None or self.extent in (0, 1) or not (self.jump_route or callable(self.on_seek)):
+            return self.fetch_size
+        label = f"{page} / {self.extent}" if self.extent is not None else self.chrome.page_option(page)
+        if self.part is not None and self.extent is not None:
+            label = f"{page} / {self.extent} · {self.part[0]}/{self.part[1]}"
+        key = f"{self.state.seek_key}.jump"
+        if self.jump_route is not None:
+            return sem.RoutedAction(key, label, self.jump_route, available=self.available)
+        assert callable(self.on_seek)
+        size = self.fetch_size
+        field = IntField(
+            key="page",
+            chrome=self.chrome,
+            label=self.chrome.page_jump_number,
+            minimum=1,
+            maximum=self.extent if size is None else None,
+            default=page,
+        )
+
+        def validate(values: Mapping[str, object]) -> Iterable[FieldError]:
+            if size is None or self.state.count is not CountPrecision.EXACT or self.state.total is None:
+                return
+            new_size = cast(int, values["fetch_size"])
+            target = cast(int, values["page"])
+            last = max(1, (self.state.total + new_size - 1) // new_size)
+            if target != page and target > last:
+                yield FieldError(field, message=self.chrome.page_jump_range(last))
+
+        spec = FormSpec(
+            self.chrome.jump_to_page,
+            (field, *size.spec.items) if size else (field,),
+            validator=validate if size else None,
+            on_submit=self.on_configure or SubmitPageJump(self.on_seek),
+            mode=ActionMode.REBASE,
+        )
+        return sem.FormTrigger(
+            key, label, spec, unavailable=self.chrome.page_jump_unavailable, available=self.available
+        )
 
     @property
     def key(self) -> str:
@@ -206,6 +272,7 @@ __all__ = [
     "NavigationUnit",
     "SeekPageSelection",
     "SubmitPageJump",
+    "auto_nav",
     "default_nav",
     "fetch_size_button",
     "fetch_size_form",
@@ -226,36 +293,15 @@ class NavigationActions(sem.Actions[Any]):
 
 
 def _controls(context: NavigationContext, *extra: sem.RoutedAction | sem.FormTrigger[Any]) -> sem.Actions[Any]:
-    """Previous/Next buttons, then ``extra`` and the optional batch-size form."""
-    state = context.state
-
-    def control(
-        label: TextLike, binding: Callable[..., Awaitable[None]] | str, key: str, available: bool
-    ) -> sem.Action | sem.RoutedAction:
-        return (
-            sem.RoutedAction(key, label, binding, available=available)
-            if isinstance(binding, str)
-            else sem.Action(key, label, binding, available=available)
-        )
-
-    previous = (
-        (
-            control(
-                state.previous_label, context.on_previous, state.previous_key, context.available and state.has_previous
-            ),
-        )
-        if state.backward
-        else ()
-    )
-    size = (context.fetch_size,) if context.fetch_size is not None else ()
+    previous = context.previous()
     return NavigationActions(
         (
-            *previous,
-            control(state.next_label, context.on_next, state.next_key, context.available and state.has_next),
+            *((previous,) if previous else ()),
             *extra,
-            *size,
+            context.next(),
+            *((context.fetch_size,) if not extra and context.fetch_size else ()),
         ),
-        key=f"{state.next_key}.navigation",
+        key=f"{context.state.next_key}.navigation",
     )
 
 
@@ -340,33 +386,11 @@ def page_select_nav(context: NavigationContext) -> Sequence[NavNode]:
 
 
 def page_jump_nav(context: NavigationContext) -> Sequence[NavNode]:
-    """`default_nav` plus a button that opens a page-number form for an addressable pager.
+    """Put the page form between the two step buttons."""
+    trigger = context.jump()
+    return (_controls(context, trigger),) if trigger else default_nav(context)
 
-    Opt in per mount (``nav=page_jump_nav``). Unlike a jump menu, the form accepts
-    every page. A routed pager shows its host's `jump_route` button instead.
-    """
-    state, seek = context.state, context.on_seek
-    if state.index is None or state.extent is None or state.extent < 2:
-        return default_nav(context)
-    label = state.seek_label or context.chrome.jump_to_page
-    if context.jump_route is not None:
-        return (
-            _controls(
-                context,
-                sem.RoutedAction(f"{state.seek_key}.jump", label, context.jump_route, available=context.available),
-            ),
-        )
-    if not callable(seek):
-        return default_nav(context)
-    trigger = sem.FormTrigger(
-        f"{state.seek_key}.jump",
-        label,
-        FormSpec.of(
-            page_jump_form(state.index, state.extent, title=label, chrome=context.chrome),
-            on_submit=SubmitPageJump(seek),
-            mode=ActionMode.REBASE,
-        ),
-        unavailable=context.chrome.page_jump_unavailable,
-        available=context.available,
-    )
-    return (_controls(context, trigger),)
+
+def auto_nav(context: NavigationContext) -> Sequence[NavNode]:
+    """Offer direct navigation when the host can address a page."""
+    return page_jump_nav(context) if context.jump_route or callable(context.on_seek) else default_nav(context)

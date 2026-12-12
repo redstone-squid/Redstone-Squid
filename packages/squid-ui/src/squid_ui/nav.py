@@ -1,0 +1,58 @@
+"""Render navigation controls or inject the nearest collection navigator."""
+
+from typing import Protocol
+
+from squid_ui.context_keys import ContextKey
+from squid_ui.planning.pagination.navigation import (
+    NavigationContext as Controls,
+)
+from squid_ui.planning.pagination.navigation import (
+    auto_nav as auto,
+)
+from squid_ui.planning.pagination.navigation import (
+    default_nav as steps,
+)
+from squid_ui.planning.pagination.navigation import (
+    page_jump_nav as jump,
+)
+from squid_ui.planning.pagination.navigation import (
+    page_select_nav as select,
+)
+
+
+class Navigator(Protocol):
+    """Observe and move through one collection in a reactive transaction."""
+
+    @property
+    def page(self) -> int | None: ...
+
+    @property
+    def total_pages(self) -> int | None: ...
+
+    @property
+    def busy(self) -> bool: ...
+
+    @property
+    def can_next(self) -> bool: ...
+
+    @property
+    def can_previous(self) -> bool: ...
+
+    def resize(self, size: int) -> None: ...
+    def first(self) -> None: ...
+    def last(self) -> None: ...
+
+    def next(self) -> None: ...
+
+    def previous(self) -> None: ...
+
+    def go_to_page(self, page: int) -> None: ...
+
+    def reveal(self, key: str) -> None: ...
+
+    def refresh(self) -> None: ...
+
+
+current = ContextKey[Navigator]("navigator")
+
+__all__ = ["Controls", "Navigator", "auto", "current", "jump", "select", "steps"]

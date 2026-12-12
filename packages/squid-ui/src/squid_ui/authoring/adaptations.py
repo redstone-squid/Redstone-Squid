@@ -22,6 +22,7 @@ from squid_ui.target_types import Axis, Renderable, RenderTarget, Structure
 
 if TYPE_CHECKING:
     from squid_ui.layout import LayoutContext
+    from squid_ui.planning.pagination.navigation import NavFactory
 
 
 class Importance(IntEnum):
@@ -96,6 +97,7 @@ class Adaptable[RenderTargetT = RenderTarget, ContextT = object](Renderable[Rend
         page: int | InitialPage | RoutedPage = 0,
         on_change: Callable[[PageEvent], Awaitable[None]] | None = None,
         footer: Callable[[LayoutContext], TextLike] | None = None,
+        controls: NavFactory | None = None,
     ) -> Paged[RenderTargetT, ContextT] | Budgeted[RenderTargetT, ContextT]:
         """Split this node into pages keyed by ``key``.
 
@@ -105,7 +107,7 @@ class Adaptable[RenderTargetT = RenderTarget, ContextT = object](Renderable[Rend
         when more would fit. ``page`` is where it opens; ``-1`` opens on the last page.
         With ``on_change`` the application keeps the page.
         """
-        paged = Paged(self, key, chars, min_fill, widows, page_owner(page, on_change), footer, page_size)
+        paged = Paged(self, key, chars, min_fill, widows, page_owner(page, on_change), footer, page_size, controls)
         if chars is None:
             if min or stretch:
                 message = "paged() needs chars to budget min or stretch"
@@ -262,6 +264,7 @@ class Paged[RenderTargetT = RenderTarget, ContextT = object](
     page: PageOwnership = FIRST_PAGE
     footer: Callable[[LayoutContext], TextLike] | None = None
     page_size: int | None = None
+    controls: NavFactory | None = None
 
     def __post_init__(self) -> None:
         if not self.key:

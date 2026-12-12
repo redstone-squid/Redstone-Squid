@@ -64,8 +64,13 @@ class _PaginationContent:
         label = None
         if self.footer is not None:
             label = self.footer(ctx)
-        elif selection is not None and isinstance(selection.number, Known) and isinstance(total, Known):
-            label = (self.page_footer or navigation.chrome.page_footer)(selection.number.value, total.value)
+        elif (
+            self.page_footer is not None
+            and selection is not None
+            and isinstance(selection.number, Known)
+            and isinstance(total, Known)
+        ):
+            label = self.page_footer(selection.number.value, total.value)
         footer = (sem.Paragraph(label, key="footer"),) if label is not None else ()
         controls = self.factory(navigation) if self.factory is not None else ()
         return (*footer, *cast(tuple[sem.LayoutNode[Any, Any], ...], tuple(controls)))
@@ -110,9 +115,10 @@ def pagination_chrome[R](
     *,
     default_controls: bool = False,
     page_footer: Callable[[int, int], TextLike] | None = None,
+    controls: NavFactory | None = None,
 ) -> ContextualChrome[R, Realization]:
     """Navigation chrome for a paged region. `page_footer` replaces the chrome's "Page n of m"."""
-    factory = context.navigation or (default_nav if default_controls or not context.mounted else None)
+    factory = controls or context.navigation or (default_nav if default_controls or not context.mounted else None)
     return ContextualChrome(
         contextual(_PaginationContent(factory, footer, page_footer), key="@pagination"),
         _PaginationRealization(occurrence, disabled_controls),
@@ -131,7 +137,7 @@ def navigation_candidate[R](
     form = None
     if isinstance(node, sem.Paragraph):
         payload = TextRealization(resolve_text(node.content, context.localization).nodes)
-    elif isinstance(node, sem.Actions):
+    elif isinstance(node, sem.Actions | sem.ActionRow):
         payload = ActionsRealization(navigation=True)
         children = tuple(
             navigation_candidate(

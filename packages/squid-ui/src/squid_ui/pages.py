@@ -2,11 +2,14 @@
 
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, replace
-from typing import Protocol
+from typing import TYPE_CHECKING, Literal, Protocol
 
 from squid_ui.interactions import ActionEvent
 from squid_ui.interactions.ownership import Controlled, Uncontrolled
 from squid_ui.layout import ElementRef
+
+if TYPE_CHECKING:
+    from squid_ui.planning.pagination.navigation import NavFactory
 
 
 @dataclass(frozen=True, slots=True)
@@ -137,3 +140,56 @@ def resolve_page(page: int, extent: int) -> int:
     if page < 0:
         page += extent
     return max(0, min(page, extent - 1))
+
+
+@dataclass(frozen=True, slots=True)
+class Pagination:
+    """Group source results and choose controls for a collection."""
+
+    mode: Literal["auto", "numbered", "windows"]
+    size: int = 10
+    adjustable: bool = False
+    maximum: int | None = None
+    controls: NavFactory | None = None
+    footer: bool = False
+
+    def __post_init__(self) -> None:
+        if self.size < 1 or (self.maximum is not None and self.maximum < self.size):
+            message = "page size must be positive and within the configured maximum"
+            raise ValueError(message)
+
+
+def auto(
+    *,
+    size: int = 10,
+    adjustable: bool = False,
+    maximum: int | None = None,
+    controls: NavFactory | None = None,
+    footer: bool = False,
+) -> Pagination:
+    """Use numbered pages for complete random-access groups, windows otherwise."""
+    return Pagination("auto", size, adjustable, maximum, controls, footer)
+
+
+def numbered(
+    *,
+    size: int = 10,
+    adjustable: bool = False,
+    maximum: int | None = None,
+    controls: NavFactory | None = None,
+    footer: bool = False,
+) -> Pagination:
+    """Require complete offset-addressable pages."""
+    return Pagination("numbered", size, adjustable, maximum, controls, footer)
+
+
+def windows(
+    *,
+    size: int = 10,
+    adjustable: bool = False,
+    maximum: int | None = None,
+    controls: NavFactory | None = None,
+    footer: bool = False,
+) -> Pagination:
+    """Follow source links without exposing page numbers."""
+    return Pagination("windows", size, adjustable, maximum, controls, footer)

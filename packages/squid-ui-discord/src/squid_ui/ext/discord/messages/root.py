@@ -57,7 +57,7 @@ from squid_ui.interactions import ActionEvent, ActionMode
 from squid_ui.interactions.forms import FormSpec, SubmitHandler
 from squid_ui.interactions.guards import GuardLedger
 from squid_ui.palette import Palette
-from squid_ui.planning.pagination.navigation import NAV_FACTORY_CONTEXT, default_nav
+from squid_ui.planning.pagination.navigation import NAV_FACTORY_CONTEXT, auto_nav
 from squid_ui.planning.result import PlanResult
 from squid_ui.planning.target import AnyTarget, Target
 from squid_ui.presentation_state import PresentationState
@@ -212,7 +212,7 @@ class MessageRoot[
         self.localization = config.localization
         self.palette = config.palette
         self.chrome = localize_chrome(config.chrome, self.localization)
-        self.nav = config.nav if config.nav is not None else default_nav
+        self.nav = config.nav if config.nav is not None else auto_nav
         self.runtime = ComponentRuntime(
             component,
             on_invalidate=lambda: self._presenter.mark_dirty(),
