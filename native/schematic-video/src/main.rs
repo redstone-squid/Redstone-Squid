@@ -162,15 +162,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let out = simulate(
                 snbt_path,
                 ticks,
-                &clicks,
-                &pulses,
-                &breaks,
-                &places,
-                settle,
-                in_world,
-                hash_origin,
-                seed,
-                args.iter().any(|arg| arg == "--static"),
+                SimulationOptions {
+                    clicks,
+                    pulses,
+                    breaks,
+                    places,
+                    settle,
+                    in_world,
+                    hash_origin,
+                    seed,
+                    static_only: args.iter().any(|arg| arg == "--static"),
+                },
             );
             println!("simulated {ticks} ticks, {} block changes", out.1.len());
             out
@@ -790,18 +792,22 @@ fn replay(
     (initial, changes)
 }
 
-fn simulate(
-    snbt_path: &str,
-    ticks: u64,
-    clicks: &[(Pos, u64)],
-    pulses: &[(Pos, u64)],
-    breaks: &[(Pos, u64)],
-    places: &[(Pos, u64)],
+struct SimulationOptions {
+    clicks: Vec<(Pos, u64)>,
+    pulses: Vec<(Pos, u64)>,
+    breaks: Vec<(Pos, u64)>,
+    places: Vec<(Pos, u64)>,
     settle: bool,
     in_world: bool,
     hash_origin: Pos,
     seed: Option<i64>,
     static_only: bool,
+}
+
+fn simulate(
+    snbt_path: &str,
+    ticks: u64,
+    options: SimulationOptions,
 ) -> (
     Vec<(Pos, String)>,
     Vec<(u64, Pos, String, String)>,
@@ -811,7 +817,7 @@ fn simulate(
     let structure = Structure::parse(&text).expect("parse structure");
 
     let mut sim = Simulation::new(structure.bounds(4));
-    if let Some(seed) = seed {
+    if let Some(seed) = options.seed {
         sim.set_rng_seed(seed);
     }
     {
@@ -835,7 +841,7 @@ fn simulate(
     mc_tick::intern_companions(sim.registry_mut());
     {
         let mut table = std::mem::take(sim.behaviours_mut());
-        mc_tick::register_all_at(sim.registry_mut(), &mut table, hash_origin);
+        mc_tick::register_all_at(sim.registry_mut(), &mut table, options.hash_origin);
         *sim.behaviours_mut() = table;
     }
     if let Some(report) = sim.unknown_report() {
@@ -919,7 +925,7 @@ fn simulate(
         .expect("intern redstone block");
     {
         let mut table = std::mem::take(sim.behaviours_mut());
-        mc_tick::register_all_at(sim.registry_mut(), &mut table, hash_origin);
+        mc_tick::register_all_at(sim.registry_mut(), &mut table, options.hash_origin);
         *sim.behaviours_mut() = table;
     }
     for (pos, entry) in &structure.blocks {
@@ -939,20 +945,20 @@ fn simulate(
         mc_tick::vanilla::is_collision_full_cube,
         mc_tick::vanilla::has_dynamic_shape,
     );
-    if !in_world {
+    if !options.in_world {
         sim.place_on_place(&order);
-        if settle {
+        if options.settle {
             sim.settle_with_order(&order);
         }
     }
     sim.record();
     for t in 0..ticks {
-        for (pos, at) in clicks {
+        for (pos, at) in &options.clicks {
             if *at == t {
                 sim.use_block(*pos);
             }
         }
-        for (pos, at) in pulses {
+        for (pos, at) in &options.pulses {
             if *at == t {
                 sim.place_block(*pos, redstone_block);
             }
@@ -960,17 +966,17 @@ fn simulate(
                 sim.place_block(*pos, mc_tick::StateId::AIR);
             }
         }
-        for (pos, at) in breaks {
+        for (pos, at) in &options.breaks {
             if *at == t {
                 sim.place_block(*pos, mc_tick::StateId::AIR);
             }
         }
-        for (pos, at) in places {
+        for (pos, at) in &options.places {
             if *at == t {
                 sim.place_block(*pos, redstone_block);
             }
         }
-        if !static_only {
+        if !options.static_only {
             sim.step();
         }
     }
