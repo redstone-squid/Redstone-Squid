@@ -547,7 +547,13 @@ async def change_draft(
     drafts: Drafts,
     context: SubmissionContext,
     edits: NamedDependency[SkipValidation[EditRunner]],
-    if_match: Annotated[str | None, HeaderParameter(name="If-Match")] = None,
+    if_match: Annotated[
+        str | None,
+        HeaderParameter(
+            name="If-Match",
+            description="Optional draft ETag. Its revision must agree with base_revision in the change.",
+        ),
+    ] = None,
     *,
     _reservation: NamedDependency[SkipValidation[None]],
 ) -> Response[DraftChangeResponse]:

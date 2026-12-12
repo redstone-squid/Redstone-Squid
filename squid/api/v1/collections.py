@@ -5,7 +5,7 @@ from uuid import UUID
 
 from litestar import Response, Router, delete, get, post, put
 from litestar.di import NamedDependency, Provide
-from litestar.params import FromPath, FromQuery, HeaderParameter, JSONBody, QueryParameter, SkipValidation
+from litestar.params import FromPath, FromQuery, JSONBody, QueryParameter, SkipValidation
 from pydantic import BaseModel, Field
 
 from squid.api.contract import ANONYMOUS, DEVICE, WEB, WEB_WRITE, contract, transport_only
@@ -13,7 +13,7 @@ from squid.api.dependencies import Application, CurrentCaller
 from squid.api.errors import responses
 from squid.api.idempotency import reserve_idempotent_request
 from squid.api.pagination import CursorParam, OffsetParam, Page, PageSizeParam, resolve_selector
-from squid.api.revisions import EDIT_ETAG, expected_revision, revision_etag
+from squid.api.revisions import EDIT_ETAG, IfMatch, expected_revision, revision_etag
 from squid.api.security import requires
 from squid.core.collections.service import (
     AddEntry,
@@ -31,8 +31,6 @@ from squid.core.edits.domain import EditTarget, Revision
 from squid.core.errors import ValidationError
 from squid.core.pagination import ChronologicalSort
 from squid.core.permissions.domain.catalogue import ACCOUNT_SELF_MANAGE, ACCOUNT_SELF_READ
-
-IfMatch = Annotated[str | None, HeaderParameter(name="If-Match")]
 
 
 class CollectionEntryNote(BaseModel):

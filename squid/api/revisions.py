@@ -1,12 +1,28 @@
 """Optional strong revision preconditions shared by HTTP editors."""
 
 import re
+from typing import Annotated
 
 from litestar.datastructures import ResponseHeader
+from litestar.params import HeaderParameter
 
 from squid.core.edits.domain import EditTarget, LatestRevision, Revision
 from squid.core.errors import ConflictError, DomainError, ErrorCode
 from squid.core.i18n import tr
+
+IfMatch = Annotated[
+    str | None,
+    HeaderParameter(
+        name="If-Match", description="Send the edit target's ETag unchanged. Omitting it edits the latest revision."
+    ),
+]
+# Keep missing preconditions in the handler so clients get 428.
+RequiredIfMatch = Annotated[
+    str | None,
+    HeaderParameter(
+        name="If-Match", required=True, description="Send the ETag of the revision you reviewed. Omission returns 428."
+    ),
+]
 
 EDIT_ETAG = ResponseHeader(
     name="ETag",

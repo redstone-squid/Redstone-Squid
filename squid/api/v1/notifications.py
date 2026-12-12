@@ -6,7 +6,7 @@ from uuid import UUID
 from litestar import Response, Router, delete, get, patch, post
 from litestar import status_codes as status
 from litestar.di import NamedDependency, Provide
-from litestar.params import FromPath, FromQuery, HeaderParameter, JSONBody, QueryParameter, SkipValidation
+from litestar.params import FromPath, FromQuery, JSONBody, QueryParameter, SkipValidation
 
 from squid.api.contract import WEB, WEB_WRITE, browser_only, contract
 from squid.api.dependencies import Application, Notifications, get_notifications
@@ -19,7 +19,7 @@ from squid.api.pagination import (
     PageSizeParam,
     resolve_selector,
 )
-from squid.api.revisions import expected_revision, revision_etag
+from squid.api.revisions import EDIT_ETAG, IfMatch, expected_revision, revision_etag
 from squid.api.security import Caller, requires
 from squid.api.v1.schemas.notifications import (
     InboxPage,
@@ -51,6 +51,7 @@ UserCaller = NamedDependency[SkipValidation[Caller]]
 @get(
     "/preferences",
     responses=responses(401, 403, 503),
+    response_headers=[EDIT_ETAG],
     operation_id="notification_preferences_get",
     security=[WEB],
     opt=contract(cli=browser_only()),
@@ -73,6 +74,7 @@ async def get_preferences(notifications: Notifications, caller: UserCaller) -> R
 @patch(
     "/preferences",
     responses=responses(400, 401, 403, 412, 422, 503),
+    response_headers=[EDIT_ETAG],
     operation_id="notification_preferences_update",
     security=[WEB_WRITE],
     opt=contract(cli=browser_only()),
@@ -89,7 +91,7 @@ async def update_preferences(
     caller: UserCaller,
     application: Application,
     operation_id: NamedDependency[SkipValidation[UUID]],
-    if_match: Annotated[str | None, HeaderParameter(name="If-Match")] = None,
+    if_match: IfMatch = None,
     *,
     _reservation: NamedDependency[SkipValidation[None]],
 ) -> Response[NotificationPreferencesDetail]:
@@ -159,6 +161,7 @@ async def list_subscriptions(
     "/subscriptions",
     status_code=status.HTTP_201_CREATED,
     responses=responses(400, 401, 403, 404, 409, 412, 422, 503),
+    response_headers=[EDIT_ETAG],
     operation_id="notification_subscription_create",
     security=[WEB_WRITE],
     opt=contract(cli=browser_only()),
@@ -174,7 +177,7 @@ async def create_subscription(
     caller: UserCaller,
     application: Application,
     operation_id: NamedDependency[SkipValidation[UUID]],
-    if_match: Annotated[str | None, HeaderParameter(name="If-Match")] = None,
+    if_match: IfMatch = None,
     *,
     _reservation: NamedDependency[SkipValidation[None]],
 ) -> Response[NotificationSubscriptionDetail]:
@@ -205,6 +208,7 @@ async def create_subscription(
     "/subscriptions/{subscription_id:int}",
     status_code=status.HTTP_204_NO_CONTENT,
     responses=responses(401, 403, 404, 409, 412, 503),
+    response_headers=[EDIT_ETAG],
     operation_id="notification_subscription_delete",
     security=[WEB_WRITE],
     opt=contract(cli=browser_only()),
@@ -219,7 +223,7 @@ async def delete_subscription(
     application: Application,
     caller: UserCaller,
     operation_id: NamedDependency[SkipValidation[UUID]],
-    if_match: Annotated[str | None, HeaderParameter(name="If-Match")] = None,
+    if_match: IfMatch = None,
     *,
     _reservation: NamedDependency[SkipValidation[None]],
 ) -> Response[None]:
@@ -325,6 +329,7 @@ async def dismiss(notification_id: FromPath[int], notifications: Notifications, 
     "/inbox/{notification_id:int}/read",
     status_code=status.HTTP_204_NO_CONTENT,
     responses=responses(401, 403, 404, 409, 412, 503),
+    response_headers=[EDIT_ETAG],
     operation_id="notification_inbox_mark_read",
     security=[WEB_WRITE],
     opt=contract(cli=browser_only()),
@@ -339,7 +344,7 @@ async def mark_read(
     application: Application,
     caller: UserCaller,
     operation_id: NamedDependency[SkipValidation[UUID]],
-    if_match: Annotated[str | None, HeaderParameter(name="If-Match")] = None,
+    if_match: IfMatch = None,
     *,
     _reservation: NamedDependency[SkipValidation[None]],
 ) -> Response[None]:
@@ -364,6 +369,7 @@ async def mark_read(
     "/inbox/{notification_id:int}/unread",
     status_code=status.HTTP_204_NO_CONTENT,
     responses=responses(401, 403, 404, 409, 412, 503),
+    response_headers=[EDIT_ETAG],
     operation_id="notification_inbox_mark_unread",
     security=[WEB_WRITE],
     opt=contract(cli=browser_only()),
@@ -378,7 +384,7 @@ async def mark_unread(
     application: Application,
     caller: UserCaller,
     operation_id: NamedDependency[SkipValidation[UUID]],
-    if_match: Annotated[str | None, HeaderParameter(name="If-Match")] = None,
+    if_match: IfMatch = None,
     *,
     _reservation: NamedDependency[SkipValidation[None]],
 ) -> Response[None]:

@@ -1,17 +1,16 @@
 """Global runtime settings, authorized identically for every HTTP credential surface."""
 
-from typing import Annotated
 from uuid import UUID
 
 from litestar import Response, Router, get, patch
 from litestar.di import NamedDependency, Provide
-from litestar.params import HeaderParameter, JSONBody, SkipValidation
+from litestar.params import JSONBody, SkipValidation
 
 from squid.api.contract import DEVICE, MINECRAFT, PAPER, SERVICE, WEB, WEB_WRITE, cli_command, contract, transport_only
 from squid.api.dependencies import Application
 from squid.api.errors import responses
 from squid.api.idempotency import edit_operation_id, reserve_edit_request
-from squid.api.revisions import expected_revision, revision_etag
+from squid.api.revisions import EDIT_ETAG, IfMatch, expected_revision, revision_etag
 from squid.api.security import Caller, requires
 from squid.api.v1.schemas.settings import (
     DiscordChannelDetail,
@@ -31,6 +30,7 @@ EditCaller = NamedDependency[SkipValidation[Caller]]
 @get(
     "/",
     responses=responses(401, 403, 503),
+    response_headers=[EDIT_ETAG],
     operation_id="runtime_settings_get",
     security=[WEB, DEVICE, MINECRAFT, MINECRAFT | PAPER, SERVICE],
     opt=contract(
@@ -60,6 +60,7 @@ async def get_runtime_settings(application: Application, caller: ViewCaller) -> 
 @patch(
     "/",
     responses=responses(401, 403, 412, 422, 503),
+    response_headers=[EDIT_ETAG],
     operation_id="runtime_settings_update",
     security=[WEB_WRITE, DEVICE, MINECRAFT, MINECRAFT | PAPER, SERVICE],
     opt=contract(
@@ -78,7 +79,7 @@ async def update_runtime_settings(
     application: Application,
     caller: EditCaller,
     operation_id: NamedDependency[SkipValidation[UUID]],
-    if_match: Annotated[str | None, HeaderParameter(name="If-Match")] = None,
+    if_match: IfMatch = None,
     *,
     _reservation: NamedDependency[SkipValidation[None]],
 ) -> Response[RuntimeSettingsDetail]:

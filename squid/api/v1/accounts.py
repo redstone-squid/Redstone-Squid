@@ -9,7 +9,6 @@ from litestar.dto import DataclassDTO, DTOConfig
 from litestar.params import (
     FromPath,
     FromQuery,
-    HeaderParameter,
     JSONBody,
     PathParameter,
     QueryParameter,
@@ -42,7 +41,14 @@ from squid.api.errors import responses
 from squid.api.exports import FormatParam, export_contract, export_response
 from squid.api.idempotency import edit_operation_id, reserve_edit_request, reserve_idempotent_request
 from squid.api.pagination import CursorParam, ListResponse, OffsetParam, Page, PageSizeParam, resolve_selector
-from squid.api.revisions import EDIT_ETAG, RevisionRequiredError, expected_revision, revision_etag
+from squid.api.revisions import (
+    EDIT_ETAG,
+    IfMatch,
+    RequiredIfMatch,
+    RevisionRequiredError,
+    expected_revision,
+    revision_etag,
+)
 from squid.api.security import Caller, requires
 from squid.api.v1.auth import signed_out_response
 from squid.api.v1.browser_views import BrowserViews
@@ -295,7 +301,7 @@ async def update_profile(
     caller: ManageCaller,
     application: Application,
     operation_id: NamedDependency[SkipValidation[UUID]],
-    if_match: Annotated[str | None, HeaderParameter(name="If-Match")] = None,
+    if_match: IfMatch = None,
     *,
     _reservation: NamedDependency[SkipValidation[None]],
 ) -> Response[ProfileEditorDetail]:
@@ -365,6 +371,7 @@ async def list_identities(
 @put(
     "/me/identities/{identity_id:int}/visibility",
     responses=responses(401, 403, 404, 412, 422, 503),
+    response_headers=[EDIT_ETAG],
     operation_id="account_identity_visibility_set",
     security=[WEB_WRITE],
     opt=contract(cli=browser_only()),
@@ -382,7 +389,7 @@ async def set_identity_visibility(
     caller: ManageCaller,
     application: Application,
     operation_id: NamedDependency[SkipValidation[UUID]],
-    if_match: Annotated[str | None, HeaderParameter(name="If-Match")] = None,
+    if_match: IfMatch = None,
     *,
     _reservation: NamedDependency[SkipValidation[None]],
 ) -> Response[IdentityDetail]:
@@ -412,6 +419,7 @@ async def set_identity_visibility(
     "/me/identities/{identity_id:int}",
     status_code=204,
     responses=responses(401, 403, 404, 409, 412, 422, 503),
+    response_headers=[EDIT_ETAG],
     operation_id="account_identity_unlink",
     security=[WEB_WRITE, DEVICE],
     opt=contract(cli=cli_command("account.identity.unlink", interaction="direct")),
@@ -426,7 +434,7 @@ async def unlink_identity(
     caller: ManageCaller,
     application: Application,
     operation_id: NamedDependency[SkipValidation[UUID]],
-    if_match: Annotated[str | None, HeaderParameter(name="If-Match")] = None,
+    if_match: IfMatch = None,
     *,
     _reservation: NamedDependency[SkipValidation[None]],
 ) -> Response[None]:
@@ -748,7 +756,7 @@ async def clear_profile(
     caller: NamedDependency[SkipValidation[Caller]],
     application: Application,
     operation_id: NamedDependency[SkipValidation[UUID]],
-    if_match: Annotated[str | None, HeaderParameter(name="If-Match")] = None,
+    if_match: RequiredIfMatch = None,
     *,
     _reservation: NamedDependency[SkipValidation[None]],
 ) -> Response[ProfileEditorDetail]:
