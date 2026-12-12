@@ -145,7 +145,8 @@ async def replace_showcase_tags(build: Build, tags: Sequence[ShowcaseTag], resol
     invalid: list[str] = []
     for tag in requested:
         try:
-            values[tag.key] = coerce_assignment_value(definitions[tag.key], tag.value)
+            definition = definitions[tag.key]
+            values[tag.key] = coerce_assignment_value(definition.display_name, definition.value_type, tag.value)
         except KeyError, ValidationError:
             invalid.append(tag.key)
     if invalid:

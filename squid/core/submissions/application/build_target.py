@@ -210,7 +210,11 @@ class SubmissionBuildPreparation:
                 continue
             try:
                 showcase.append(
-                    TagAssignment(definition, coerce_assignment_value(definition, tag.value), origin="submitted")
+                    TagAssignment(
+                        definition,
+                        coerce_assignment_value(definition.display_name, definition.value_type, tag.value),
+                        origin="submitted",
+                    )
                 )
             except ValidationError:
                 issues.append(SubmissionAttentionIssue("showcase_tags", SubmissionAttentionReason.WRONG_TYPE))
@@ -359,7 +363,11 @@ def _preview_showcase(answer: JSONValue, definitions: Mapping[str, TagDefinition
             continue
         with suppress(ValidationError):
             assignments.append(
-                TagAssignment(definition, coerce_assignment_value(definition, tag.value), origin="submitted")
+                TagAssignment(
+                    definition,
+                    coerce_assignment_value(definition.display_name, definition.value_type, tag.value),
+                    origin="submitted",
+                )
             )
     return assignments
 

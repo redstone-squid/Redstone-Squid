@@ -1,7 +1,6 @@
 """Parse and format the scalar values assigned to valued tags."""
 
 from decimal import Decimal, InvalidOperation
-from typing import Protocol
 
 from squid.core.errors import ValidationError
 from squid.core.tags.domain.models import TagValue, TagValueType
@@ -9,17 +8,7 @@ from squid.core.validation import FieldErrorCode, SimpleIssue
 from squid_i18n import md_tr
 
 
-class ValuedTag(Protocol):
-    """The parts of a tag definition that decide which values it accepts."""
-
-    @property
-    def display_name(self) -> str: ...
-
-    @property
-    def value_type(self) -> TagValueType: ...
-
-
-def coerce_assignment_value(definition: ValuedTag, raw_value: str | None) -> TagValue:
+def coerce_assignment_value(display_name: str, kind: TagValueType, raw_value: str | None) -> TagValue:
     """Parse a tag value without converting units.
 
     Numeric values must be finite decimals in the tag's canonical unit. Boolean
@@ -29,8 +18,7 @@ def coerce_assignment_value(definition: ValuedTag, raw_value: str | None) -> Tag
         ValidationError: The tag takes no value and one was given, or it takes a value
             and `raw_value` is missing, blank, or not of its type.
     """
-    display_name = definition.display_name
-    if definition.value_type is TagValueType.NONE:
+    if kind is TagValueType.NONE:
         if raw_value not in {None, ""}:
             raise ValidationError(
                 md_tr(t"tags-does-not-accept-value = {display_name} does not accept a value."),
@@ -38,15 +26,15 @@ def coerce_assignment_value(definition: ValuedTag, raw_value: str | None) -> Tag
             )
         return None
     if raw_value is None or not raw_value.strip():
-        value_type = definition.value_type.value
+        value_type = kind.value
         raise ValidationError(
             md_tr(t"tags-requires-value = {display_name} requires a {value_type} value."),
             issues=(SimpleIssue(field="value", code=FieldErrorCode.REQUIRED),),
         )
     value = raw_value.strip()
-    if definition.value_type is TagValueType.TEXT:
+    if kind is TagValueType.TEXT:
         return value
-    if definition.value_type is TagValueType.BOOLEAN:
+    if kind is TagValueType.BOOLEAN:
         normalized = value.casefold()
         if normalized in {"true", "yes", "1"}:
             return True

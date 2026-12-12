@@ -157,6 +157,6 @@ class _TagValueField(sl.forms.TextField[Any]):
     def parse(self, raw: object) -> str | None:
         text = super().parse(raw)
         try:
-            return assignment_value(coerce_assignment_value(self, text))
+            return assignment_value(coerce_assignment_value(self.display_name, self.value_type, text))
         except ValidationError as error:
             raise sl.forms.FormValueError(error.public_text()) from error

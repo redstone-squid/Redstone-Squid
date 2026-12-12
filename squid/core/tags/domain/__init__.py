@@ -9,7 +9,7 @@ from squid.core.tags.domain.models import (
     TagValue,
     TagValueType,
 )
-from squid.core.tags.domain.values import ValuedTag, assignment_value, coerce_assignment_value
+from squid.core.tags.domain.values import assignment_value, coerce_assignment_value
 
 __all__ = [
     "PatternGroup",
@@ -19,7 +19,6 @@ __all__ = [
     "TagSemanticKind",
     "TagValue",
     "TagValueType",
-    "ValuedTag",
     "assignment_value",
     "coerce_assignment_value",
 ]

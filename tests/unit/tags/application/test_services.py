@@ -51,4 +51,4 @@ def test_showcase_values_are_coerced_to_the_declared_type(
         value_type=kind,
         moderation_status=TagModerationStatus.APPROVED,
     )
-    assert coerce_assignment_value(definition, raw) == expected
+    assert coerce_assignment_value(definition.display_name, definition.value_type, raw) == expected
