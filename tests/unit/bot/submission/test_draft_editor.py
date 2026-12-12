@@ -1016,8 +1016,9 @@ async def test_catalogue_search_keeps_selections_outside_the_results() -> None:
         assert ws.stored_answers["restrictions"] == ["funnel", "full_lamp"]
         await ui.select("pick_restrictions", [])
         assert ws.stored_answers["restrictions"] == ["funnel"]
-    await child._search_options("restrictions", Mock(spec=sl.SubmitEvent, values={"query": "absent-tag"}))
-    assert "No matching choices. Clear the search to see all choices." in rendered_text(child)
+        form = await ui.press_for_form("search_restrictions")
+        await form.submit({"query": "absent-tag"})
+        assert any("No matching choices. Clear the search to see all choices." in text for text in ui.texts())
 
 
 async def test_credit_row_edit_keeps_provider_identity_and_evidence() -> None:
