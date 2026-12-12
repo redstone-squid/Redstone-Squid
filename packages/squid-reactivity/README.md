@@ -182,72 +182,71 @@ To save and restore state across restarts, declare the fields to keep with
 `restore_state(model, values)` assigns them back in one transaction. Other fields are
 runtime-only: they are not exported, and restoring one is an error.
 
-## Finding out what happened
+## Debugging reactive state
+
+| Question | Where to start |
+| --- | --- |
+| What did my transaction publish or discard? | `tx.result` |
+| Which transaction started this operation or resource load? | `observe_events(ledger)` |
+| Why did a commit conflict? | `tx.result.conflict`, then `include_validation=True` for all version checks |
+| Which inputs does a cached value depend on? | `inspect_cells(model)` and `inspect_computed(model)` |
+| Why did a computed rerun or a listener skip a change? | `trace()` |
+
+### Following a transaction
 
 ```python
 from squid_reactivity.diagnostics import EventLedger, observe_events
 from squid_reactivity.transactions import TransactionCommit
 
-
-def record_commit(result: TransactionCommit) -> None:
-    print(result.context.name, len(result.patches))
-
-
 ledger = EventLedger(limit=100)
-with observe_events(ledger):
+with observe_events(ledger, include_validation=True):
     with transaction("Increment counter") as tx:
-        tx.after_commit(record_commit)
         counter.count += 1
 
 assert isinstance(tx.result, TransactionCommit)
+for event in ledger.events:
+    print(event)
 ```
 
-`tx.context` is the transaction's `TransactionContext`: its name, its actor, and the earlier
-transaction that caused it. `tx.result` is set once the outermost block exits, even if it raised.
-It is a `TransactionCommit` listing what was published, or a `TransactionRollback` saying
-what was discarded and why.
+`tx.context` identifies the transaction, its actor and its cause. A `TransactionRelation`
+can link an undo, redo or compensation to the original transaction.
+The outermost block sets `tx.result` even if it raises. A `TransactionCommit` holds the
+published patches. A `TransactionRollback` records the reason and any conflict.
+Use `after_commit`, `after_rollback`, or `after_result` to run a callback once the outcome
+is fixed. To write from a callback, open a transaction with `caused_by=result.context`.
 
-`after_commit`, `after_rollback`, and `after_result` run a callback with that result. A
-callback cannot change the result, even by raising. To write from one, open a new
-transaction with `caused_by=result.context` so the two stay linked. `TransactionRelation` marks a
-transaction as the undo, redo, or compensation of an earlier transaction.
+The ledger collects snapshots of transaction results, operation and resource transitions,
+and callback failures. Follow `cause` to the preceding event or group related work by
+`root_transaction_id`. Observation ends when the scope exits, including in child tasks.
+A custom sink implements `accept(event)`. By default, `RedactionPolicy` omits metadata
+and hides exception messages.
 
-`observe_events(sink)` is for code that did not start the work. While the block is open, and
-in tasks started inside it, the sink receives a snapshot of each transaction result, resource
-or operation change, and callback failure. Snapshots omit metadata and exception messages
-unless you pass a `RedactionPolicy`. `EventLedger` keeps the most recent ones. For logs or
-storage, write your own sink: any object with `accept(event)`.
+With `include_validation=True`, a transaction that reached validation also reports the
+versions it checked. Find the first precondition whose expected and actual versions differ.
+Its origin tells you which rule applied. Explicit checks take precedence over strong reads,
+then ordinary reads of written cells. The engine samples versions before publication and
+delivers them after the result. Participant-specific checks are separate.
 
-To inspect transaction validation, use `observe_events(sink, include_validation=True)`.
-It additionally delivers a `TransactionValidationSnapshot` after each outcome that reached
-validation. Its `preconditions` list opaque target IDs, expected and actual versions, and
-the effective origin: `read_write`, `strong_read`, or `explicit`. Explicit conditions take
-precedence over strong reads, which take precedence over ordinary reads of written cells.
-Versions are sampled at validation, before publication; snapshots retain no cell values or owners.
-Empty conditions mean no cell version checks applied. Participant-specific checks are not included.
-
-## Tracing invalidation
-
-Use a local trace to see why a computed ran or a listener skipped a change.
+### Following a dependency
 
 ```python
-from squid_reactivity.inspection import trace
+from squid_reactivity.inspection import inspect_cells, inspect_computed, trace
 
 with trace() as recording:
     before = counter.doubled
     counter.count += 1
     after = counter.doubled
 
+print(inspect_cells(counter), inspect_computed(counter))
 for event in recording.events:
     print(event)
 ```
 
-Validation stops at the first changed input. Each `Invalidation` links that input to a
-computed, resource, or observation by identity and records the versions it compared.
-Match those IDs with `inspect_cells()`, `inspect_computed()`, or a listener decision's
-`observation_id`. `Computation` records cache hits and timed evaluations, including equal
-results that leave downstream caches valid. The innermost trace keeps the last 100 events
-by default. It stores no model instances or field values.
+Match an `Invalidation` event's `source_id` to a field or computed report to find the first
+input that changed. `Computation` records cache hits and timed evaluations. An `equal`
+result can leave downstream caches valid. `ListenerDecision` links the listener to its
+observation and says whether it needed to rerun. The innermost trace keeps the last 100
+events by default, without retaining models or field values.
 
 ## Asynchronous values
 
