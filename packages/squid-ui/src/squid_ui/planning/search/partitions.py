@@ -180,14 +180,14 @@ class PartitionExplorer[RenderTargetT, PayloadT]:
                         return OversizedPage(index, start, end, last_cut, f"page.{weights.axis}", used, capacity)
         return None
 
-    def earliest_partition(
+    def preferred_partition(
         self, task: PartitionTask[RenderTargetT, PayloadT], oversized: OversizedPage
     ) -> PartitionTask[RenderTargetT, PayloadT] | None:
-        """For one oversized region, find the earliest cuts with the fewest possible pages.
+        """Pack one region from its preferred end under a hard page bound.
 
-        Fill pages backwards under the violated bound. No legal final page can
-        start earlier, and the same holds for each preceding suffix. This is
-        the tie winner if certification also admits the other costs and goals.
+        No legal first page can hold more, and the same holds for each
+        remaining suffix. Packing backwards instead gives the earliest cuts.
+        Certification must still check the other costs and goals.
         """
         if not task.probe or len(task.regions) != 1 or len(task.cuts[0]) != 1 or self.fixed_cuts:
             return None
@@ -201,13 +201,19 @@ class PartitionExplorer[RenderTargetT, PayloadT]:
         if weights is not None and contract.max_units is not None:
             # The two independent limits need not force the same cuts.
             return None
-        ends = [len(node.units)]
-        for end, start in pairwise(reversed((0, *node.legal_ends))):
-            if prefix[end] - prefix[start] > capacity:
+        boundaries = (0, *node.legal_ends)
+        if not contract.fill_first:
+            boundaries = boundaries[::-1]
+        cuts = [boundaries[0]]
+        for start, end in pairwise(boundaries):
+            if abs(prefix[end] - prefix[start]) > capacity:
                 return None
-            if prefix[ends[-1]] - prefix[start] > capacity:
-                ends.append(end)
-        return replace(task, cuts=(tuple(reversed(ends)),))
+            if abs(prefix[end] - prefix[cuts[-1]]) > capacity:
+                cuts.append(start)
+        cuts.append(boundaries[-1])
+        if not contract.fill_first:
+            cuts.reverse()
+        return replace(task, cuts=(tuple(cuts[1:]),))
 
     def refine_oversized(
         self, task: PartitionTask[RenderTargetT, PayloadT], oversized: OversizedPage

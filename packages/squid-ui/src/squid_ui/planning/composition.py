@@ -149,6 +149,8 @@ class RegionContract[RenderTargetT, PayloadT]:
     max_units: int | None = None
     """Hard maximum source units per page, independent of page contents and chrome."""
     weights: PageWeights | None = None
+    fill_first: bool = False
+    """Prefer later cuts when otherwise equivalent pages can show more entries up front."""
 
     def __post_init__(self) -> None:
         if self.max_units is not None and self.max_units < 1:

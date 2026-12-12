@@ -140,7 +140,9 @@ def score_family[RenderTargetT, PayloadT, OutputT](
             (
                 offer.occurrence.identity.path,
                 offer.key,
-                family.regions[offer.occurrence.identity].cuts if offer.occurrence.identity in family.regions else (),
+                family.regions[offer.occurrence.identity].tie_break
+                if offer.occurrence.identity in family.regions
+                else (),
             )
             for offer, _ in choices
         )

@@ -50,6 +50,11 @@ class RegionAllocation[RenderTargetT, PayloadT]:
     source_order: tuple[SemanticRef, ...] = ()
 
     @property
+    def tie_break(self) -> tuple[int, ...]:
+        """Sort equivalent lists by the number of entries on their earliest differing page."""
+        return tuple(-end for end in self.cuts) if self.contract.fill_first else self.cuts
+
+    @property
     def source_prefix(self) -> tuple[str, ...]:
         return self.pages[0].offer.occurrence.page_source.keys
 

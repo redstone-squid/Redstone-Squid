@@ -192,6 +192,7 @@ def _items_offers[RenderTargetT](
                 pager,
                 pagination_chrome(occurrence, scope.context, scope.policy.disabled_controls, default_controls=True),
                 cursor_key=pager,
+                fill_first=True,
                 max_units=scope.policy.select_options_per_page,
             ),
         ),
@@ -417,6 +418,7 @@ def _choice_window_offers[R](scope: OfferScope[R], window: sem.ChoiceWindow[Any]
             footer=(lambda _: footer) if (footer := window.footer) is not None else None,
         ),
         cursor_key=pager,
+        fill_first=True,
         max_units=capacity,
     )
     full = fitted.fragment(0, count)
@@ -701,6 +703,7 @@ def _choices_offers[RenderTargetT](
                 pager,
                 pagination_chrome(occurrence, scope.context, scope.policy.disabled_controls, default_controls=True),
                 cursor_key=pager,
+                fill_first=True,
                 max_units=scope.policy.select_options_per_page,
             ),
         )

@@ -130,7 +130,7 @@ class _CompositionSearch[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT
                 can_split = best is None or turns < best
                 if (oversized := self.partitions.oversized_page(task)) is not None:
                     if can_split:
-                        if (ideal := self.partitions.earliest_partition(task, oversized)) is not None:
+                        if (ideal := self.partitions.preferred_partition(task, oversized)) is not None:
                             self.generated += 1
                             _, satisfied = self._certify(ideal)
                             if self.unavoidable_overflow:
