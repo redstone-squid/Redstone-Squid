@@ -193,6 +193,7 @@ class BotApplication:
     collections: CollectionService
     record_previews: RecordPreviews
     builds: BuildService
+    catalogue_stats: CatalogueStatsService
     catalogue_reports: CatalogueReports
     error_reports: ErrorReportService
     build_inference: BuildInferenceService

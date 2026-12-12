@@ -959,6 +959,7 @@ def create_bot_applications(
             impersonation=services.impersonation,
             builds=services.builds,
             build_compatibility=services.build_compatibility,
+            catalogue_stats=CatalogueStatsService(uow_factory=services.read_uow_factory),
             catalogue_reports=services.catalogue_reports,
             error_reports=services.error_reports,
             build_inference=services.build_inference,

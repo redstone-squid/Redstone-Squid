@@ -8,16 +8,15 @@ import discord
 
 import squid_ui as sl
 import squid_ui.ext.discord as sd
-from squid.bot.accounts.creator_page import CreatorPage
+from squid.bot.accounts.creator_page import CreatorPage, CreditedNamePage
+from squid.bot.accounts.portfolio import PortfolioScreen, Specialists
 from squid.bot.accounts.workspace import AccountWorkspace
 from squid.bot.actors import user_install_only
-from squid.bot.catalogue.browse import BuildBrowseScreen
 from squid.bot.routes import ScreenUnavailable
 from squid.bot.ui import text_node
 from squid.bot.utils.autocomplete import suggests
 from squid.core.accounts.domain import IdentityProvider
 from squid.core.i18n import tr
-from squid.core.search.application.completion import render_value
 from squid_i18n import md_tr
 from squid_ui.content.text import Text
 from squid_ui.ext.discord.commands import to_locale_str
@@ -78,9 +77,18 @@ class VerifyCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT], name="verify"):
         alias = await self.bot.current_application().accounts.get_creator_alias(name)
         if alias is None:
             return _personal(_missing_creator_page(name))
-        query = f"creator:{render_value(alias.name, quoted=True)}"
         await request.defer("private" if audience == "personal" else "public")
-        return await BuildBrowseScreen.create_search(request, query=query, typed=False)
+        ownership = await self.bot.current_application().accounts.credit_ownership(alias.id)
+        return await request.respond(CreditedNamePage(alias.id, alias.name, ownership.owners), audience=audience)
+
+    @discord.app_commands.allowed_installs(guilds=True, users=True)
+    @discord.app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
+    @sd.command(
+        name=tr(t"command-specialists-name = specialists"),
+        description=tr(t"command-specialists-help = Find creators by build type"),
+    )
+    async def specialists(self, request: sd.Request[Self, BotT]) -> sd.CommandResult:
+        return await Specialists.open(request)
 
     @sd.context_menu(
         allowed_installs=discord.app_commands.AppInstallationType(guild=True, user=True),
@@ -131,7 +139,14 @@ def _missing_creator_page(user: str) -> Text:
 async def setup(bot: squid.bot.app.RedstoneSquid):
     """Called by discord.py when the cog is added to the bot via bot.load_extension."""
     await bot.add_cog(VerifyCog(bot))
-    bot.ui_router.mount(__name__, AccountWorkspace.open_account, CreatorPage.open)
+    bot.ui_router.mount(
+        __name__,
+        AccountWorkspace.open_account,
+        CreatorPage.open,
+        PortfolioScreen.open,
+        PortfolioScreen.credited,
+        Specialists.open,
+    )
 
 
 async def teardown(bot: squid.bot.app.RedstoneSquid) -> None:
