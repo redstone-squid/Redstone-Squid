@@ -3573,7 +3573,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/build_card.py:349"
+      "squid/bot/submission/build_card.py:397"
     ]
   },
   "attachment-review-original-missing": {
@@ -6415,7 +6415,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/voting/controls.py:54"
+      "squid/bot/voting/controls.py:63"
     ]
   },
   "bot-voting-controls-poll-closed": {
@@ -6424,7 +6424,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/voting/controls.py:152"
+      "squid/bot/voting/controls.py:161"
     ]
   },
   "bot-voting-poll-wizard-cancel": {
@@ -6868,6 +6868,476 @@
     "arguments": [],
     "locations": [
       "squid/bot/catalogue/browse.py:775"
+    ]
+  },
+  "build-card-compatibility": {
+    "fingerprint": "ef97171b107ff7cf09e85d02dcbde9509315643e119d5e048bffd19ceda049e5",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/submission/build_card.py:319"
+    ]
+  },
+  "build-card-configuration": {
+    "fingerprint": "51277e0dff5e2c88617f14bc0d1ac062338c00de43c7b5f5bd3b29796fcb0223",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [
+      {
+        "name": "index",
+        "function": null,
+        "options": []
+      }
+    ],
+    "locations": [
+      "squid/bot/submission/build_card.py:537"
+    ]
+  },
+  "build-card-credits": {
+    "fingerprint": "d218c67e1b617e918cf7d7d8d66b4eec091e11af3566c2a7fe19157b0cf29df4",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/submission/build_card.py:322"
+    ]
+  },
+  "build-card-directional-fixes": {
+    "fingerprint": "4273e7533fad608195ea679c4618bfdfb031714e3bcab4b28042b3f0e0818ffd",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/submission/build_card.py:503"
+    ]
+  },
+  "build-card-duplicate-identical": {
+    "fingerprint": "06a7d5d14df151941915ac8299e318357ab6fe68ea054b2f1d5b2d2643877594",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/submission/build_card.py:102"
+    ]
+  },
+  "build-card-duplicate-near": {
+    "fingerprint": "d3e65ac77b86c1a226eed8d8ed2a304931e7867e6c874da0fc5b87bfe4768d73",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/submission/build_card.py:104"
+    ]
+  },
+  "build-card-duplicate-source": {
+    "fingerprint": "8912c567342223e29f2fc9fe55029c8b2ff9faf10bf6eea8a6a991898eefc78b",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [
+      {
+        "name": "filenames_text",
+        "function": null,
+        "options": []
+      }
+    ],
+    "locations": [
+      "squid/bot/submission/build_card.py:115"
+    ]
+  },
+  "build-card-duplicate-structural-match": {
+    "fingerprint": "060ee5bc3fef03cdacbc76cb8cb90a0bc8b5e9c104dbf111b7c540ac24d614a2",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/submission/build_card.py:103"
+    ]
+  },
+  "build-card-evidence-omitted": {
+    "fingerprint": "55f9f0de575a6251900a3da04818d72afc13abaf67a9379e566e50e63fb7e42a",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [
+      {
+        "name": "count",
+        "function": null,
+        "options": []
+      }
+    ],
+    "locations": [
+      "squid/bot/submission/build_card.py:124",
+      "squid/bot/submission/build_card.py:138"
+    ]
+  },
+  "build-card-extra-source": {
+    "fingerprint": "57105e25d1fe996b396ee34968ed40c723f4fd959ef6911347f9383cfefb28fd",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [
+      {
+        "name": "extra",
+        "function": null,
+        "options": []
+      }
+    ],
+    "locations": [
+      "squid/bot/submission/build_card.py:113"
+    ]
+  },
+  "build-card-field-attachment-issues": {
+    "fingerprint": "dd6877b3fc80820c883796b4e279c77033680e9d62508bc54a7451dc779ee8d8",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/submission/build_card.py:90"
+    ]
+  },
+  "build-card-field-closing": {
+    "fingerprint": "0cafb38897b4f66fca7b39917b2d0b261c9135f3b7ca73bab04387e0a605335c",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/submission/build_card.py:69"
+    ]
+  },
+  "build-card-field-closing-reset": {
+    "fingerprint": "40ddb4de0d684b380eb2b96a79dc63f3737955e8804789a2df1b8763ca8d46b3",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/submission/build_card.py:73"
+    ]
+  },
+  "build-card-field-command": {
+    "fingerprint": "1d2c584322a5042367a011f28bdaa522a7a68ecff545d8ce0cdf058a76a65629",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/submission/build_card.py:82"
+    ]
+  },
+  "build-card-field-completion": {
+    "fingerprint": "91b924bb1f9fb98d0a929c206b88d910aaaee1db1c89da6785e92ccf720c4c24",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/submission/build_card.py:78"
+    ]
+  },
+  "build-card-field-configuration-volumes": {
+    "fingerprint": "1b35587f550279ea996b74dd2c81bc542cf05026c8b0376d5d98fcb570196983",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/submission/build_card.py:67"
+    ]
+  },
+  "build-card-field-coordinates": {
+    "fingerprint": "fc640ae224fd65eb1a78bb1cb4ed8e80f3486cf1009fa2f5a842876945753a8a",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/submission/build_card.py:81"
+    ]
+  },
+  "build-card-field-creators": {
+    "fingerprint": "662539d67d47e506960019de47c3b6e7cf84129b3efba2ba6580b715f3c5a0f1",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/submission/build_card.py:77"
+    ]
+  },
+  "build-card-field-dimensions": {
+    "fingerprint": "8a2945c2a90046b8df86edc0c15940047e01b62c341c3606030bd29caf092af4",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/submission/build_card.py:62"
+    ]
+  },
+  "build-card-field-duplicate": {
+    "fingerprint": "25c9be15aba0b327a92017e99817450414d22ff53ab5ceccd18fe2ec7ef13fdf",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/submission/build_card.py:89"
+    ]
+  },
+  "build-card-field-extension": {
+    "fingerprint": "bc09a2909f8e0e4b6ae4824261e20cb4c827d95d8921c8fe6480e43d519474e6",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/submission/build_card.py:74"
+    ]
+  },
+  "build-card-field-images": {
+    "fingerprint": "f8c794f7a7bf74bbd40d6abbaefd25f172963c946cd047586a7ac20dc6a05dad",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/submission/build_card.py:86"
+    ]
+  },
+  "build-card-field-opening": {
+    "fingerprint": "bd15d72ac6fc6a8c423c0dc7748f45840aeefeea6d4ca9ffe220c95772af6156",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/submission/build_card.py:68"
+    ]
+  },
+  "build-card-field-opening-reset": {
+    "fingerprint": "cc3598e13eb12de37a78c204b55edcbbe6307fcee36b4e563384925a9f08e277",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/submission/build_card.py:72"
+    ]
+  },
+  "build-card-field-reported-dimensions": {
+    "fingerprint": "2a16dce2b303c9c30ede281f2bc8c4c354c9131859072c97da14ce6a29baf2fe",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/submission/build_card.py:66"
+    ]
+  },
+  "build-card-field-retraction": {
+    "fingerprint": "18598dfd520eef592be0fbd3623d18c30b07bfdc8fec7954ce9953e2bb9f7bb7",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/submission/build_card.py:75"
+    ]
+  },
+  "build-card-field-sample-dimensions": {
+    "fingerprint": "6b8532bca56e161451d4e287a82f8f9fc2333f71f48b01da1f74ef4789556499",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/submission/build_card.py:64"
+    ]
+  },
+  "build-card-field-sample-volume": {
+    "fingerprint": "54ec03fd9f041677e4207a140f1affead4e4bf3c79e326a62ce7231fffcd3431",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/submission/build_card.py:65"
+    ]
+  },
+  "build-card-field-schematic": {
+    "fingerprint": "68d918f95adda3211e1f00767ef3c516145393af5851fe462e70d684d0d584a0",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/submission/build_card.py:84"
+    ]
+  },
+  "build-card-field-server": {
+    "fingerprint": "b4e5f823005abbe718b4480050a2947ec3ebf9c5259d46a73b09c476659c8bb8",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/submission/build_card.py:80"
+    ]
+  },
+  "build-card-field-sponsor": {
+    "fingerprint": "4411fa875a2b858f28e682bd1724f9c96703b79b0606d9a5dce31eac6b0170a5",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/submission/build_card.py:79"
+    ]
+  },
+  "build-card-field-sponsor-site": {
+    "fingerprint": "8b9f7d121baf2fe85a42c20f512567085e41f12a4db36d03221fa42a60d49640",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/submission/build_card.py:87"
+    ]
+  },
+  "build-card-field-submitted-schematics": {
+    "fingerprint": "e5f57abdc37068ff84dfcf8c863012a5b5d316410daef764e05c8b05c5de454d",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/submission/build_card.py:88"
+    ]
+  },
+  "build-card-field-versions": {
+    "fingerprint": "6cd23f2b50d4451b60ed6aa825e9646a8673d62576094cb9d3d8d7adec65b01d",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/submission/build_card.py:76"
+    ]
+  },
+  "build-card-field-videos": {
+    "fingerprint": "e20d589ee0b4823db63b3a8c7f40900eb228c69225b45ee5cb740a543e171df5",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/submission/build_card.py:85"
+    ]
+  },
+  "build-card-field-visible-closing": {
+    "fingerprint": "d51f0c3135c29c6c06fdebbc8bbcf70e252b3ead95dfba26a848ca2a3880d75e",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/submission/build_card.py:71"
+    ]
+  },
+  "build-card-field-visible-opening": {
+    "fingerprint": "241074cce7f53ad2a9cd5c93eaea516b4868fbf4d4ede2c7b5832c7f6ee81e05",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/submission/build_card.py:70"
+    ]
+  },
+  "build-card-field-volume": {
+    "fingerprint": "d3b4e8aa058789a9e88b2984f24de9cea144a3a2774700e2bb81f945122c254e",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/submission/build_card.py:63"
+    ]
+  },
+  "build-card-field-volume-discrepancy": {
+    "fingerprint": "f352f7691a72656640346cf4afec4fed397a79da1ad28a400f4cc1c29ba4acdf",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/submission/build_card.py:91"
+    ]
+  },
+  "build-card-field-world-download": {
+    "fingerprint": "b4f11f1c79030e1428dd83f8378a788e9404a244698e6cb3fd6ce2c5779298a0",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/submission/build_card.py:83"
+    ]
+  },
+  "build-card-locational-fixes": {
+    "fingerprint": "82415836abec7c21d48b690084a7b836e220616be7c0991014284489df0512e0",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/submission/build_card.py:501"
+    ]
+  },
+  "build-card-paper-server": {
+    "fingerprint": "910563401b7df68a9a1e1bd38abffa1ff4b363050f42493645ae5a96230bb22d",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/submission/build_card.py:609"
+    ]
+  },
+  "build-card-predecessor": {
+    "fingerprint": "8d011f6f6d18300c697283bfdf770efc9cb8e1046c1b829a68df1c5eecac2f8c",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [
+      {
+        "name": "predecessor_id",
+        "function": null,
+        "options": []
+      },
+      {
+        "name": "iteration_note",
+        "function": null,
+        "options": []
+      }
+    ],
+    "locations": [
+      "squid/bot/submission/build_card.py:288"
+    ]
+  },
+  "build-card-resources": {
+    "fingerprint": "56629da9769b899192ad4c1b74c4a7cc953ee27b34c80bc4ad5b58dc38aa8741",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/submission/build_card.py:370",
+      "squid/bot/submission/build_card.py:386"
+    ]
+  },
+  "build-card-review-warnings": {
+    "fingerprint": "8af60e7d432011a7f9a824b8dffd44b35f29b08e429895e1f165c7d911035947",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/submission/build_card.py:292"
+    ]
+  },
+  "build-card-size-performance": {
+    "fingerprint": "09a1aec58ac12f316fa33e6f1991d6046e6aa4fbc670776c883584342ac4dce3",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/submission/build_card.py:299"
+    ]
+  },
+  "build-card-tags": {
+    "fingerprint": "3f7e98f18496137c4e17aa48a001e6f6546a7ef40adb6470c3fd7e76eb88ce2b",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/submission/build_card.py:320",
+      "squid/bot/submission/build_card.py:92"
+    ]
+  },
+  "build-card-unknown-version": {
+    "fingerprint": "1fa23c54d1b8add3cddc6c989e625b0e6cda245e4f3972c772c0acf4c1755e12",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/submission/build_card.py:625"
     ]
   },
   "build-category-choose": {
@@ -7345,7 +7815,7 @@
       }
     ],
     "locations": [
-      "squid/bot/voting/rendering.py:129"
+      "squid/bot/voting/rendering.py:134"
     ]
   },
   "build-edit-field-closing": {
@@ -7354,7 +7824,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/voting/rendering.py:138"
+      "squid/bot/voting/rendering.py:143"
     ]
   },
   "build-edit-field-credits": {
@@ -7363,7 +7833,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/voting/rendering.py:133"
+      "squid/bot/voting/rendering.py:138"
     ]
   },
   "build-edit-field-description": {
@@ -7372,7 +7842,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/voting/rendering.py:132"
+      "squid/bot/voting/rendering.py:137"
     ]
   },
   "build-edit-field-dimensions": {
@@ -7381,7 +7851,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/voting/rendering.py:134"
+      "squid/bot/voting/rendering.py:139"
     ]
   },
   "build-edit-field-display-name": {
@@ -7390,7 +7860,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/voting/rendering.py:131"
+      "squid/bot/voting/rendering.py:136"
     ]
   },
   "build-edit-field-door-dimensions": {
@@ -7399,7 +7869,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/voting/rendering.py:135"
+      "squid/bot/voting/rendering.py:140"
     ]
   },
   "build-edit-field-files": {
@@ -7408,7 +7878,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/voting/rendering.py:144"
+      "squid/bot/voting/rendering.py:149"
     ]
   },
   "build-edit-field-links": {
@@ -7417,7 +7887,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/voting/rendering.py:142"
+      "squid/bot/voting/rendering.py:147"
     ]
   },
   "build-edit-field-opening": {
@@ -7426,7 +7896,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/voting/rendering.py:137"
+      "squid/bot/voting/rendering.py:142"
     ]
   },
   "build-edit-field-reported-volume": {
@@ -7435,7 +7905,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/voting/rendering.py:136"
+      "squid/bot/voting/rendering.py:141"
     ]
   },
   "build-edit-field-verified": {
@@ -7444,7 +7914,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/voting/rendering.py:143"
+      "squid/bot/voting/rendering.py:148"
     ]
   },
   "build-edit-field-versions": {
@@ -7453,7 +7923,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/voting/rendering.py:141"
+      "squid/bot/voting/rendering.py:146"
     ]
   },
   "build-edit-field-visible-closing": {
@@ -7462,7 +7932,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/voting/rendering.py:140"
+      "squid/bot/voting/rendering.py:145"
     ]
   },
   "build-edit-field-visible-opening": {
@@ -7471,7 +7941,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/voting/rendering.py:139"
+      "squid/bot/voting/rendering.py:144"
     ]
   },
   "build-edit-first-release": {
@@ -7769,7 +8239,7 @@
       }
     ],
     "locations": [
-      "squid/bot/voting/rendering.py:168"
+      "squid/bot/voting/rendering.py:173"
     ]
   },
   "build-edit-vote-title": {
@@ -7778,7 +8248,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/voting/rendering.py:120"
+      "squid/bot/voting/rendering.py:125"
     ]
   },
   "build-editor-build-deleted": {
@@ -7889,6 +8359,15 @@
       "squid/bot/submission/ui/build_edit.py:175"
     ]
   },
+  "build-editor-ticks-placeholder": {
+    "fingerprint": "27dcde4ca1fa7f7d4b5c995a3e8ccc71f9e73128872f58cd03c3e1d4e169fb3a",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/submission/ui/sections.py:665"
+    ]
+  },
   "build-id-not-visible": {
     "fingerprint": "4af9d67ac6b41279d36aad7aa627052667def1bc5661c4606b503ed1c7b3b219",
     "attributes": [],
@@ -7905,7 +8384,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/build_card.py:287"
+      "squid/bot/submission/build_card.py:333"
     ]
   },
   "build-input-extender-orientation": {
@@ -7950,7 +8429,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/posts/renderers.py:58"
+      "squid/bot/posts/renderers.py:55"
     ]
   },
   "build-post-report": {
@@ -7960,7 +8439,7 @@
     "arguments": [],
     "locations": [
       "squid/bot/catalogue/browse.py:282",
-      "squid/bot/posts/renderers.py:68"
+      "squid/bot/posts/renderers.py:65"
     ]
   },
   "build-post-versions": {
@@ -7970,7 +8449,7 @@
     "arguments": [],
     "locations": [
       "squid/bot/catalogue/browse.py:275",
-      "squid/bot/posts/renderers.py:63"
+      "squid/bot/posts/renderers.py:60"
     ]
   },
   "build-recalculation-candidate": {
@@ -8193,7 +8672,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/posts/vote_renderer.py:112"
+      "squid/bot/posts/vote_renderer.py:122"
     ]
   },
   "build-schematic-missing": {
@@ -8312,7 +8791,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/build_card.py:379"
+      "squid/bot/submission/build_card.py:427"
     ]
   },
   "build-source-open": {
@@ -8321,7 +8800,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/build_card.py:375"
+      "squid/bot/submission/build_card.py:423"
     ]
   },
   "build-source-preview": {
@@ -8625,7 +9104,7 @@
       }
     ],
     "locations": [
-      "squid/bot/submission/build_card.py:479"
+      "squid/bot/submission/build_card.py:527"
     ]
   },
   "builds-alias-restriction": {
@@ -19819,7 +20298,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/voting/controls.py:149"
+      "squid/bot/voting/controls.py:158"
     ]
   },
   "poll-history-edit": {
@@ -28691,13 +29170,529 @@
       "squid/core/vocabulary.py:42"
     ]
   },
+  "vote-card-anonymous-reactions": {
+    "fingerprint": "bbf41e7139d6d2f1a556d2cc98b7bf41316cde0ca3e7e326961fbf52a6b47633",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/voting/rendering.py:54"
+    ]
+  },
+  "vote-card-approved": {
+    "fingerprint": "550b87951f12b4bf93007ce14f0ab62479c170a4da0a0a32db88754c35c68870",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/voting/rendering.py:77"
+    ]
+  },
+  "vote-card-choice-accept": {
+    "fingerprint": "6b934906625afb28cd62c9ce7e2ba9eccaf63b0a86f7649440b6d134dadd78fa",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/voting/controls.py:36",
+      "squid/bot/voting/controls.py:40"
+    ]
+  },
+  "vote-card-choice-delete": {
+    "fingerprint": "a24117ec492f25dfdedf905eb20e11e5ab5e894d3d8b82aadaca6e58c883aa87",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/voting/controls.py:44"
+    ]
+  },
+  "vote-card-choice-deny": {
+    "fingerprint": "35d71bdbc51b781925365bd30dc066e1cf2c2c49c73acef4a8be73a4d6154b3b",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/voting/controls.py:37",
+      "squid/bot/voting/controls.py:41"
+    ]
+  },
+  "vote-card-choice-keep": {
+    "fingerprint": "3df655e111b01f1665862c99a3f6a422a6e3bb959e1a6940a64380c7883fc561",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/voting/controls.py:45"
+    ]
+  },
+  "vote-card-delete-question": {
+    "fingerprint": "43e315c0f1cd1eb41b789cda279314e14432acbf4b065765304dd5b12c50e773",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/voting/rendering.py:229"
+    ]
+  },
+  "vote-card-denied": {
+    "fingerprint": "1592920e86077fcdec079aab2b11a3a26f35e1db47bd3d3e5f672393e6a59ecf",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/voting/rendering.py:78"
+    ]
+  },
+  "vote-card-log-content": {
+    "fingerprint": "53d1b61fd56d5536d7f5d6feabb9aa01755aed389d8826f86a43a1189f53dd81",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [
+      {
+        "name": "content",
+        "function": null,
+        "options": []
+      }
+    ],
+    "locations": [
+      "squid/bot/voting/rendering.py:223"
+    ]
+  },
+  "vote-card-log-deleted": {
+    "fingerprint": "74921c9c31582a5401a09a55a96df2352b5db43167d5f100c50dc206e747d8b7",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/voting/rendering.py:235"
+    ]
+  },
+  "vote-card-log-final-score": {
+    "fingerprint": "a5916fd3d211422e1e30cf329738b6b5453792858a6326ce3006b848815c2118",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [
+      {
+        "name": "final_score",
+        "function": null,
+        "options": []
+      }
+    ],
+    "locations": [
+      "squid/bot/voting/rendering.py:239"
+    ]
+  },
+  "vote-card-log-kept": {
+    "fingerprint": "15901168ef617b9211ef739cb602533a824fa4dd33c96cae656e6bc28f21c155",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/voting/rendering.py:236"
+    ]
+  },
+  "vote-card-log-no-decision": {
+    "fingerprint": "b04600a467aec9cf7be4da745990ea285f2e9881298a9c64ca4861486201828d",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/voting/rendering.py:237"
+    ]
+  },
+  "vote-card-no": {
+    "fingerprint": "97ca807fe4c37181a8c6fe3fb67b9469d19b32d68ec1d6b31cfed9e46a89e22a",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/voting/rendering.py:169"
+    ]
+  },
+  "vote-card-no-decision": {
+    "fingerprint": "7819babc8799b4bd72e65de931fd1b72cdb0735cbf3bce1ef26b4a8c0a36cb39",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/voting/rendering.py:79",
+      "squid/bot/voting/rendering.py:80"
+    ]
+  },
+  "vote-card-poll-closed": {
+    "fingerprint": "1bafa4a2d14c80b348cc66c659cc2c8833448bb07adeaaa4bcbc40adb0710a38",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [
+      {
+        "name": "outcome",
+        "function": null,
+        "options": []
+      }
+    ],
+    "locations": [
+      "squid/bot/voting/rendering.py:351"
+    ]
+  },
+  "vote-card-poll-counting": {
+    "fingerprint": "1fa846a7bf17535ebcf7cae9540f09ebd957420b601a2859d9e879610d098d19",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/voting/rendering.py:280"
+    ]
+  },
+  "vote-card-poll-due": {
+    "fingerprint": "9735946dce314db72a0d0b8350156aeed09bc7627ad2eb165f1237c67bfd27c6",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [
+      {
+        "name": "closed",
+        "function": null,
+        "options": []
+      },
+      {
+        "name": "due",
+        "function": null,
+        "options": []
+      }
+    ],
+    "locations": [
+      "squid/bot/voting/rendering.py:359"
+    ]
+  },
+  "vote-card-poll-empty": {
+    "fingerprint": "5b097fe5a5923d7baf2eb2c445e6f651c9c88d978decdfd7db11aa9d90d1e67b",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/voting/rendering.py:344"
+    ]
+  },
+  "vote-card-poll-ended": {
+    "fingerprint": "f1a5b65537b5b416426560847ceffc77b6b3dfb9d8c0f461be13d217bf871a41",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [
+      {
+        "name": "ended",
+        "function": null,
+        "options": []
+      }
+    ],
+    "locations": [
+      "squid/bot/voting/rendering.py:355"
+    ]
+  },
+  "vote-card-poll-paused": {
+    "fingerprint": "728b104fea158dfec3ca93a55b6d0413bbce3cf139b4fc82dde5c7729492c5eb",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [
+      {
+        "name": "poll_id",
+        "function": null,
+        "options": []
+      }
+    ],
+    "locations": [
+      "squid/bot/voting/rendering.py:274"
+    ]
+  },
+  "vote-card-poll-reveal": {
+    "fingerprint": "6b83c99b6a0712e4685586e5fea9d76fe0b3806a3621642243db7a7aab956103",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [
+      {
+        "name": "anonymous",
+        "function": null,
+        "options": []
+      }
+    ],
+    "locations": [
+      "squid/bot/voting/rendering.py:289"
+    ]
+  },
+  "vote-card-poll-tie": {
+    "fingerprint": "0e793a194b45360706a1099c66c9123cae7788f9952cce5e843bacfe9a48a3d1",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [
+      {
+        "name": "nominees",
+        "function": null,
+        "options": []
+      }
+    ],
+    "locations": [
+      "squid/bot/voting/rendering.py:346"
+    ]
+  },
+  "vote-card-poll-void": {
+    "fingerprint": "ef81299017d92d5c29a2e7d4ea9a1719465c0d205b7cea4aed0a4a6e1df8eab8",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/voting/rendering.py:270"
+    ]
+  },
+  "vote-card-poll-vote": {
+    "fingerprint": "1a168a984acf97356009093ee9f7729bf1de85ac71e35b7f126593d2f12ea1c3",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [
+      {
+        "name": "how",
+        "function": null,
+        "options": []
+      },
+      {
+        "name": "closes",
+        "function": null,
+        "options": []
+      }
+    ],
+    "locations": [
+      "squid/bot/voting/rendering.py:292",
+      "squid/bot/voting/rendering.py:335"
+    ]
+  },
+  "vote-card-poll-vote-count": {
+    "fingerprint": "73ae266c7e3ec5a63868c9e2bd9f2c5622487eca47bc4a51c148ecfacd4df0e8",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [
+      {
+        "name": "count",
+        "function": null,
+        "options": []
+      }
+    ],
+    "locations": [
+      "squid/bot/voting/rendering.py:305"
+    ]
+  },
+  "vote-card-poll-voters-visible": {
+    "fingerprint": "d74bef39fd2f3f0585c93b46458bd4b2047c05a457b7900a09e078fea93b9aec",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/voting/rendering.py:330"
+    ]
+  },
+  "vote-card-poll-weighted": {
+    "fingerprint": "47a0f7d45b61e85bb84c7eebcfb2cfe1f0c6366298ccf5cd850fbe52d88bdf5a",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [
+      {
+        "name": "weighted_score",
+        "function": null,
+        "options": []
+      },
+      {
+        "name": "votes",
+        "function": null,
+        "options": []
+      },
+      {
+        "name": "percent",
+        "function": null,
+        "options": []
+      }
+    ],
+    "locations": [
+      "squid/bot/voting/rendering.py:314"
+    ]
+  },
+  "vote-card-poll-winner": {
+    "fingerprint": "6ada9220e051c87fcdfa2a9e53eb9dade2a4680fa0164e296a9f188fa6618ef3",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [
+      {
+        "name": "winner",
+        "function": null,
+        "options": []
+      }
+    ],
+    "locations": [
+      "squid/bot/voting/rendering.py:348"
+    ]
+  },
+  "vote-card-result": {
+    "fingerprint": "4abb2af705dcaf6e4ebc41ddf8a117f32413417db30f2d86a4c8a0e5f5095e5b",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [
+      {
+        "name": "result_label",
+        "function": null,
+        "options": []
+      },
+      {
+        "name": "final_score",
+        "function": null,
+        "options": []
+      }
+    ],
+    "locations": [
+      "squid/bot/voting/rendering.py:88"
+    ]
+  },
+  "vote-card-review-heading": {
+    "fingerprint": "894b72fa7c3fb7fff72e151bd821ec8bb7da375848ad9f27f3a2f193e897221d",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [
+      {
+        "name": "score",
+        "function": null,
+        "options": []
+      }
+    ],
+    "locations": [
+      "squid/bot/voting/rendering.py:92"
+    ]
+  },
+  "vote-card-staff-result": {
+    "fingerprint": "53bc1f2905af6deca9d5c7d83ac814ab750b66da1d24c87d143ad165a2bfa22e",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [
+      {
+        "name": "result_label",
+        "function": null,
+        "options": []
+      },
+      {
+        "name": "final_score",
+        "function": null,
+        "options": []
+      }
+    ],
+    "locations": [
+      "squid/bot/voting/rendering.py:85"
+    ]
+  },
+  "vote-card-submission-link": {
+    "fingerprint": "886edea07d44ebf8bea01613b36665846be77d3b06fd2d5b3deb7c0e4e7bb7d8",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [
+      {
+        "name": "submission_url",
+        "function": null,
+        "options": []
+      }
+    ],
+    "locations": [
+      "squid/bot/voting/rendering.py:94"
+    ]
+  },
+  "vote-card-threshold-instructions": {
+    "fingerprint": "b4621e5c4f38bf7c19f8007135922c7e3e2bd411469d817d859795620f1e658e",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [
+      {
+        "name": "approve",
+        "function": null,
+        "options": []
+      },
+      {
+        "name": "approve_verb",
+        "function": null,
+        "options": []
+      },
+      {
+        "name": "deny",
+        "function": null,
+        "options": []
+      },
+      {
+        "name": "deny_verb",
+        "function": null,
+        "options": []
+      },
+      {
+        "name": "anonymous",
+        "function": null,
+        "options": []
+      }
+    ],
+    "locations": [
+      "squid/bot/voting/rendering.py:210"
+    ]
+  },
+  "vote-card-threshold-score": {
+    "fingerprint": "ecfa835ca2261575b384eb6aafa225684c5530078b05572476b617638b1e6c37",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [
+      {
+        "name": "net",
+        "function": null,
+        "options": []
+      },
+      {
+        "name": "pass_score",
+        "function": null,
+        "options": []
+      },
+      {
+        "name": "fail_score",
+        "function": null,
+        "options": []
+      },
+      {
+        "name": "upvotes",
+        "function": null,
+        "options": []
+      },
+      {
+        "name": "approve_verb",
+        "function": null,
+        "options": []
+      },
+      {
+        "name": "downvotes",
+        "function": null,
+        "options": []
+      },
+      {
+        "name": "deny_verb",
+        "function": null,
+        "options": []
+      }
+    ],
+    "locations": [
+      "squid/bot/voting/rendering.py:205"
+    ]
+  },
+  "vote-card-yes": {
+    "fingerprint": "290fc38b72ca98434b4948a2196a6637988b2b56f78defdf5938a287aba6b9c7",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/voting/rendering.py:169"
+    ]
+  },
   "vote-controls-mine": {
     "fingerprint": "6fa22d7ed8051d7d71b096b269589e41183351c0b9e4fc3607234d154315f691",
     "attributes": [],
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/voting/controls.py:50"
+      "squid/bot/voting/controls.py:59"
     ]
   },
   "vote-message-guild-mismatch": {
@@ -28735,7 +29730,7 @@
       }
     ],
     "locations": [
-      "squid/bot/voting/controls.py:97"
+      "squid/bot/voting/controls.py:106"
     ]
   },
   "vote-mine-change": {
@@ -28744,7 +29739,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/voting/controls.py:98"
+      "squid/bot/voting/controls.py:107"
     ]
   },
   "vote-mine-none": {
@@ -28753,7 +29748,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/voting/controls.py:83"
+      "squid/bot/voting/controls.py:92"
     ]
   },
   "vote-mine-withdraw": {
@@ -28762,7 +29757,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/voting/controls.py:90"
+      "squid/bot/voting/controls.py:99"
     ]
   },
   "vote-mine-withdrawn": {
@@ -28771,8 +29766,8 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/voting/controls.py:118",
-      "squid/bot/voting/controls.py:125"
+      "squid/bot/voting/controls.py:127",
+      "squid/bot/voting/controls.py:134"
     ]
   },
   "vote-option-unavailable": {

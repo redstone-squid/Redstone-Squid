@@ -23,7 +23,7 @@ from squid.core.voting.domain import (
     VoteSessionSnapshot,
     VoteStatus,
 )
-from squid_i18n import Text, discord_markup
+from squid_i18n import Text, current_localization, discord_markup, md_tr
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 
@@ -51,7 +51,9 @@ def _rows(snapshot: VoteSessionSnapshot, guild_id: int | None) -> list[tuple[Vot
     ]
 
 
-ANONYMOUS_REACTIONS = "Your reaction is removed once counted. Use My vote to check or withdraw it."
+ANONYMOUS_REACTIONS = tr(
+    t"vote-card-anonymous-reactions = Your reaction is removed once counted. Use My vote to check or withdraw it."
+)
 """Explains why an anonymous vote's reaction vanishes, so voters do not assume it failed."""
 
 
@@ -72,21 +74,24 @@ def render_build_review(
     state: list[sl.LayoutNode[ComponentsV2Target, sd.Request]] = [sl.divider().keep_with_next()]
     if snapshot.status == "closed":
         result_label = {
-            "approved": "Approved",
-            "denied": "Denied",
-            "cancelled": "Closed without a decision",
-            "pending": "Closed without a decision",
+            "approved": tr(t"vote-card-approved = Approved"),
+            "denied": tr(t"vote-card-denied = Denied"),
+            "cancelled": tr(t"vote-card-no-decision = Closed without a decision"),
+            "pending": tr(t"vote-card-no-decision = Closed without a decision"),
         }[snapshot.result]
+        final_score = format(snapshot.net_votes, "+g")
         if snapshot.decided_by_staff:
-            state.append(sl.paragraph(sl.md(t"### {result_label} by staff · score {snapshot.net_votes:+g}")))
+            state.append(
+                sl.paragraph(md_tr(t"vote-card-staff-result = ### {result_label} by staff · score {final_score}"))
+            )
         else:
-            state.append(sl.paragraph(sl.md(t"### {result_label} · final score {snapshot.net_votes:+g}")))
+            state.append(sl.paragraph(md_tr(t"vote-card-result = ### {result_label} · final score {final_score}")))
         instructions = None
     else:
         score, instructions = _threshold_progress(snapshot, guild_id)
-        state.append(sl.paragraph(sl.md(t"### Review vote\n{score}")))
+        state.append(sl.paragraph(md_tr(t"vote-card-review-heading = ### Review vote\n    {score}")))
     if submission_url:
-        state.append(sl.paragraph(sl.md(t"[View submission]({submission_url})")))
+        state.append(sl.paragraph(md_tr(t"vote-card-submission-link = [View submission]({submission_url})")))
     if instructions is not None:
         # The instructions end the card, just above the reactions they describe.
         state.append(instructions)
@@ -99,7 +104,7 @@ def render_build_review(
     else:
         # Other node types have no container children to extend.
         post = sl.stack(card, *state)
-    return render_payload([post, *vote_controls(snapshot)])
+    return render_payload([post, *vote_controls(snapshot)], localization=current_localization())
 
 
 def render_build_edit(build: Build, target: BuildEditVoteTarget) -> sl.semantic.Section[ComponentsV2Target, sd.Request]:
@@ -161,7 +166,7 @@ def _edit_value(field: str, value: object) -> Text:
     if value is None or value == [] or value == "":
         return Text("—")
     if isinstance(value, bool):
-        return Text("Yes" if value else "No")
+        return tr(t"vote-card-yes = Yes") if value else tr(t"vote-card-no = No")
     if field.endswith("dimensions") and isinstance(value, list) and len(value) == 3:
         return Text(format_dimensions(tuple(side if isinstance(side, int) else None for side in value)))
     if field == "reported_volume" and isinstance(value, int):
@@ -192,13 +197,19 @@ def _threshold_progress(snapshot: VoteSessionSnapshot, guild_id: int | None = No
     )
     approve = sl.emoji_text(primary_emoji(snapshot, VoteChoice.APPROVE, guild_id))
     deny = sl.emoji_text(primary_emoji(snapshot, VoteChoice.DENY, guild_id))
-    score = sl.md(
-        t"**Score {snapshot.net_votes:+g}** · passes at {snapshot.pass_threshold:+d}, "
-        t"fails at {snapshot.fail_threshold:+d} · "
-        t"{snapshot.upvotes:g} {approve_verb}, {snapshot.downvotes:g} {deny_verb}"
+    net = format(snapshot.net_votes, "+g")
+    pass_score = format(snapshot.pass_threshold, "+d")
+    fail_score = format(snapshot.fail_threshold, "+d")
+    upvotes = format(snapshot.upvotes, "g")
+    downvotes = format(snapshot.downvotes, "g")
+    score = md_tr(
+        t"vote-card-threshold-score = **Score {net}** · passes at {pass_score}, fails at {fail_score} · {upvotes} {approve_verb}, {downvotes} {deny_verb}"
     )
+    anonymous = ANONYMOUS_REACTIONS
     instructions = sl.note(
-        sl.md(t"React with {approve} to {approve_verb} or {deny} to {deny_verb}. {ANONYMOUS_REACTIONS}")
+        md_tr(
+            t"vote-card-threshold-instructions = React with {approve} to {approve_verb} or {deny} to {deny_verb}. {anonymous}"
+        )
     )
     return score, instructions
 
@@ -209,25 +220,26 @@ def render_delete_log(snapshot: VoteSessionSnapshot, target_content: str) -> sd.
     The logged message comes first: voters judge it before they read the tally.
     """
     content = discord_markup(target_content)
-    body = sl.md(t"**Log content**\n{content}")
+    body = md_tr(t"vote-card-log-content = **Log content**\n    {content}")
     # Compare enum members rather than their string values: `status == "closed"` is true at
     # runtime for a StrEnum but reads as a non-overlapping comparison to a type checker, which
     # then treats every branch below `pending` as unreachable.
     match snapshot.result if snapshot.status is VoteStatus.CLOSED else VoteSessionResult.PENDING:
         case VoteSessionResult.PENDING:
-            title = "Delete this log?"
+            title = tr(t"vote-card-delete-question = Delete this log?")
             score, instructions = _threshold_progress(snapshot)
             state = (sl.paragraph(score), instructions)
             accent_colour = sl.Tone.WARNING
         case result:
             title, accent_colour = {
-                VoteSessionResult.APPROVED: ("Log deleted by vote", sl.Tone.SUCCESS),
-                VoteSessionResult.DENIED: ("Log kept by vote", sl.Tone.DANGER),
-            }.get(result, ("Deletion vote closed without a decision", sl.Tone.NEUTRAL))
-            state = (sl.paragraph(sl.md(t"**Final score {snapshot.net_votes:+g}**")),)
+                VoteSessionResult.APPROVED: (tr(t"vote-card-log-deleted = Log deleted by vote"), sl.Tone.SUCCESS),
+                VoteSessionResult.DENIED: (tr(t"vote-card-log-kept = Log kept by vote"), sl.Tone.DANGER),
+            }.get(result, (tr(t"vote-card-log-no-decision = Deletion vote closed without a decision"), sl.Tone.NEUTRAL))
+            final_score = format(snapshot.net_votes, "+g")
+            state = (sl.paragraph(md_tr(t"vote-card-log-final-score = **Final score {final_score}**")),)
     # Only the logged message may shrink: a card without its tally cannot be voted on.
     card = sl.section(sl.paragraph(body).truncate(), *state, title=title, accent=accent_colour)
-    return render_payload([card, *vote_controls(snapshot)])
+    return render_payload([card, *vote_controls(snapshot)], localization=current_localization())
 
 
 def render_generic_poll(
@@ -243,7 +255,7 @@ def render_generic_poll(
     poll = snapshot.poll
     assert poll is not None
     card = sl.section(*_poll_body(snapshot, voter_discord_ids), title=poll_question(poll.question))
-    return render_payload([card, *vote_controls(snapshot)])
+    return render_payload([card, *vote_controls(snapshot)], localization=current_localization())
 
 
 def _poll_body(
@@ -252,17 +264,20 @@ def _poll_body(
     """The poll's choices and state, from the tally down to how to vote or what won."""
     poll = snapshot.poll
     assert poll is not None
+    poll_id = snapshot.id
     match snapshot.status:
         case VoteStatus.VOID:
-            return [sl.status("Poll voided.")]
+            return [sl.status(tr(t"vote-card-poll-void = Poll voided."))]
         case VoteStatus.REVIEW:
             return [
                 sl.status(
-                    sl.md(t"Voting paused · Awaiting review. Staff can use /poll-review with poll ID {snapshot.id}.")
+                    tr(
+                        t"vote-card-poll-paused = Voting paused · Awaiting review. Staff can use /poll-review with poll ID {poll_id!s}."
+                    )
                 )
             ]
         case VoteStatus.COUNTING:
-            return [sl.status("Voting paused · Counting votes")]
+            return [sl.status(tr(t"vote-card-poll-counting = Voting paused · Counting votes"))]
         case _:
             pass
 
@@ -270,8 +285,12 @@ def _poll_body(
     choices = [(option.id, option.label or option.id, emoji) for option, emoji in rows]
     closes = sl.timestamp(poll.deadline.to_stdlib(), style=sl.semantic.TimeStyle.RELATIVE)
     if not snapshot.shows_tallies:
-        how = t"Results are revealed when the poll closes. {ANONYMOUS_REACTIONS}"
-        return [poll_choices(choices), sl.note(sl.md(t"React with an option's emoji to vote. {how}\nCloses {closes}."))]
+        anonymous = ANONYMOUS_REACTIONS
+        how = tr(t"vote-card-poll-reveal = Results are revealed when the poll closes. {anonymous}")
+        return [
+            poll_choices(choices),
+            sl.note(md_tr(t"vote-card-poll-vote = React with an option's emoji to vote. {how}\n    Closes {closes}.")),
+        ]
 
     raw = snapshot.raw_tallies()
     weighted = snapshot.weighted_tallies()
@@ -283,9 +302,18 @@ def _poll_body(
         count = raw.get(option.id, 0)
         score = weighted.get(option.id, 0)
         share = score / total if total else 0
-        votes = "1 vote" if count == 1 else f"{count} votes"
-        detail = sl.md(
-            t"**{score:g} weighted** · {votes} · {share:.0%}" if show_weight else t"**{votes}** · {share:.0%}"
+        votes = tr(t"""
+            vote-card-poll-vote-count = {{ {count} ->
+                [one] 1 vote
+               *[other] {count} votes
+            }}
+            """)
+        percent = format(share, ".0%")
+        weighted_score = format(score, "g")
+        detail = (
+            md_tr(t"vote-card-poll-weighted = **{weighted_score} weighted** · {votes} · {percent}")
+            if show_weight
+            else sl.md(t"**{votes}** · {percent}")
         )
         voters = [
             sl.mention(discord_id)
@@ -298,21 +326,36 @@ def _poll_body(
     nodes: list[sl.LayoutNode[ComponentsV2Target, sd.Request]] = [poll_choices(choices, details)]
 
     if snapshot.status is not VoteStatus.CLOSED:
-        how = "Voters are shown by name." if not snapshot.is_anonymous else ANONYMOUS_REACTIONS
-        nodes.append(sl.note(sl.md(t"React with an option's emoji to vote. {how}\nCloses {closes}.")))
+        how = (
+            tr(t"vote-card-poll-voters-visible = Voters are shown by name.")
+            if not snapshot.is_anonymous
+            else ANONYMOUS_REACTIONS
+        )
+        nodes.append(
+            sl.note(md_tr(t"vote-card-poll-vote = React with an option's emoji to vote. {how}\n    Closes {closes}."))
+        )
         return nodes
 
     best = max(weighted.values(), default=0)
     winners = [option.label or option.id for option in snapshot.menu.options if weighted.get(option.id, 0) == best]
+    nominees = ", ".join(winners)
+    winner = winners[0] if winners else ""
     outcome = (
-        "No votes" if not weighted else f"Tie: {', '.join(winners)}" if len(winners) > 1 else f"Winner: {winners[0]}"
+        tr(t"vote-card-poll-empty = No votes")
+        if not weighted
+        else tr(t"vote-card-poll-tie = Tie: {nominees}")
+        if len(winners) > 1
+        else tr(t"vote-card-poll-winner = Winner: {winner}")
     )
-    nodes.append(sl.status(sl.md(t"Poll closed — {outcome}"), emphasis=sl.semantic.Emphasis.STRONG))
+    nodes.append(
+        sl.status(tr(t"vote-card-poll-closed = Poll closed — {outcome}"), emphasis=sl.semantic.Emphasis.STRONG)
+    )
     if poll.voting_ended_at is not None:
         ended = sl.timestamp(poll.voting_ended_at.to_stdlib(), style=sl.semantic.TimeStyle.RELATIVE)
-        closed = sl.md(t"Closed {ended}.")
+        closed = tr(t"vote-card-poll-ended = Closed {ended}.")
         # A poll that closed well after its deadline, such as after a review, says when it was due.
         if (poll.voting_ended_at - poll.deadline).total("minutes") >= 15:
-            closed = sl.md(t"{closed} Scheduled for {sl.timestamp(poll.deadline.to_stdlib())}.")
+            due = sl.timestamp(poll.deadline.to_stdlib())
+            closed = tr(t"vote-card-poll-due = {closed} Scheduled for {due}.")
         nodes.append(sl.note(closed))
     return nodes

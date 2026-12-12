@@ -7,7 +7,9 @@ from typing import TYPE_CHECKING, final, override
 import discord
 
 import squid_ui as sl
+import squid_ui.ext.discord as sd
 from squid.bot.catalogue.build_label import build_label
+from squid.bot.i18n import publication_localization
 from squid.bot.posts.renderer import DesiredPost, PostRenderer
 from squid.bot.submission.build_card import render_build_card
 from squid.bot.voting.rendering import render_build_edit, render_build_review, render_delete_log, render_generic_poll
@@ -23,6 +25,8 @@ from squid.core.voting.domain import (
     Voter,
     VoteSessionSnapshot,
 )
+from squid_i18n import Localization, localization_scope
+from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 if TYPE_CHECKING:
     import squid.bot.app
@@ -101,45 +105,50 @@ class VoteSessionRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
                 )
             )
 
-        if isinstance(target, BuildEditVoteTarget):
-            card = render_build_edit(build, target)
-        elif target.reviewed_revision is not None and target.reviewed_revision != build.revision:
-            # The build changed after review began, which closes this vote; its card stops
-            # describing a revision nobody can see any more.
-            card = sl.section(
-                sl.paragraph(sl.md(t"**{build_label(build)}**")),
-                sl.note(
-                    tr(
-                        t"build-review-superseded = The build changed after this review started, so the vote was closed."
-                    )
-                ),
-                accent=None,
-            )
-        else:
-            card = await render_build_card(
-                build,
-                self.bot.media_previews,
-                schematic_summaries=application.schematic_summaries,
-                published_media=application.published_build_media,
-            )
+        cards: dict[Localization, sl.LayoutNode[ComponentsV2Target, sd.Request]] = {}
         posts: list[DesiredPost] = []
         for channel_id, guild_id in channels.items():
-            # Rendered per post: the guild decides which emoji the instructions name.
-            posts.append(
-                DesiredPost(
-                    channel_id=channel_id,
-                    guild_id=guild_id,
-                    surface="build_review",
-                    payload=render_build_review(
-                        card,
-                        snapshot,
-                        guild_id,
-                        f"{self.bot.notification_site_url}/submissions/{target.submission_id}?review_session_id={snapshot.id}"
-                        if target.submission_id and self.bot.notification_site_url
-                        else None,
-                    ),
+            localization = await publication_localization(self.bot, guild_id)
+            with localization_scope(localization):
+                if localization not in cards:
+                    if isinstance(target, BuildEditVoteTarget):
+                        card = render_build_edit(build, target)
+                    elif target.reviewed_revision is not None and target.reviewed_revision != build.revision:
+                        # The build changed after review began, which closes this vote; its card stops
+                        # describing a revision nobody can see any more.
+                        card = sl.section(
+                            sl.paragraph(sl.md(t"**{build_label(build)}**")),
+                            sl.note(
+                                tr(
+                                    t"build-review-superseded = The build changed after this review started, so the vote was closed."
+                                )
+                            ),
+                            accent=None,
+                        )
+                    else:
+                        card = await render_build_card(
+                            build,
+                            self.bot.media_previews,
+                            schematic_summaries=application.schematic_summaries,
+                            published_media=application.published_build_media,
+                        )
+                    cards[localization] = card
+                # Rendered per post: the guild decides which emoji the instructions name.
+                posts.append(
+                    DesiredPost(
+                        channel_id=channel_id,
+                        guild_id=guild_id,
+                        surface="build_review",
+                        payload=render_build_review(
+                            cards[localization],
+                            snapshot,
+                            guild_id,
+                            f"{self.bot.notification_site_url}/submissions/{target.submission_id}?review_session_id={snapshot.id}"
+                            if target.submission_id and self.bot.notification_site_url
+                            else None,
+                        ),
+                    )
                 )
-            )
         return posts
 
     async def _delete_log(self, snapshot: VoteSessionSnapshot) -> Sequence[DesiredPost]:
@@ -156,16 +165,18 @@ class VoteSessionRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
         channels = await self._published_channels(snapshot)
         if isinstance(target, DeleteLogVoteTarget) and snapshot.is_open:
             channels[target.channel_id] = target.server_id
-        layout = render_delete_log(snapshot, content)
-        return [
-            DesiredPost(channel_id=channel_id, guild_id=guild_id, surface="vote_card", payload=layout)
-            for channel_id, guild_id in channels.items()
-        ]
+        posts: list[DesiredPost] = []
+        for channel_id, guild_id in channels.items():
+            localization = await publication_localization(self.bot, guild_id)
+            with localization_scope(localization):
+                payload = render_delete_log(snapshot, content)
+            posts.append(DesiredPost(channel_id=channel_id, guild_id=guild_id, surface="vote_card", payload=payload))
+        return posts
 
     async def _generic_poll(self, snapshot: VoteSessionSnapshot) -> Sequence[DesiredPost]:
         if snapshot.poll is None:
             return ()
-        layout = render_generic_poll(snapshot, await self._voter_discord_ids(snapshot))
+        voter_ids = await self._voter_discord_ids(snapshot)
         channels = await self._published_channels(snapshot)
         if (
             snapshot.is_open
@@ -181,10 +192,13 @@ class VoteSessionRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
                     (guild.id for guild in self.bot.guilds), "Vote"
                 )
             )
-        return [
-            DesiredPost(channel_id=channel_id, guild_id=guild_id, surface="vote_card", payload=layout)
-            for channel_id, guild_id in channels.items()
-        ]
+        posts: list[DesiredPost] = []
+        for channel_id, guild_id in channels.items():
+            localization = await publication_localization(self.bot, guild_id)
+            with localization_scope(localization):
+                payload = render_generic_poll(snapshot, voter_ids)
+            posts.append(DesiredPost(channel_id=channel_id, guild_id=guild_id, surface="vote_card", payload=payload))
+        return posts
 
     async def _voter_discord_ids(self, snapshot: VoteSessionSnapshot) -> dict[Voter, int]:
         """Snowflakes to mention this poll's voters by, only when the card shows them."""

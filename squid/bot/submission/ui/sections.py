@@ -662,7 +662,7 @@ def _form_entry(field: FormField, value: JSONValue, *, editing: bool = False) ->
             description=description,
             required=required,
             default=cast(int | None, value),
-            placeholder="30gt, 15rt, or 1.5s",
+            placeholder=tr(t"build-editor-ticks-placeholder = 30gt, 15rt, or 1.5s"),
             parser=_parse_edit_ticks if editing else parse_build_ticks,
         )
     if field.value_kind is ValueKind.INTEGER:

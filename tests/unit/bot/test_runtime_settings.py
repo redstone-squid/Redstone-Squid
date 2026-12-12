@@ -7,6 +7,7 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 
 from squid.bot.admin_cog import Admin
+from squid.bot.ui import render_payload
 from squid.core.accounts.domain import IdentityProvider
 from squid.core.actors import ActingContext, UserActor, current_acting_context
 from squid.core.edits.domain import EditValues, LatestRevision, Revision
@@ -90,7 +91,7 @@ async def test_runtime_inspection_includes_json_type_constraints_and_example(mon
     )
     with current_acting_context.set(ActingContext.direct(UserActor(account_id=17))):
         result = await cast(Any, Admin)._runtime_settings(owner, SimpleNamespace(), "welcome_forward_chance")
-    rendered = str(result)
+    rendered = str(render_payload([result]).layout.to_components())
     assert '"type": "number"' in rendered
     assert '"minimum": 0' in rendered
     assert '"maximum": 1' in rendered

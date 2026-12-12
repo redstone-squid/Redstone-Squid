@@ -43,6 +43,10 @@ class Settings(SettingsService):
         self.requested: list[Setting] = []
 
     @override
+    async def get_locale(self, server_id: int) -> str | None:
+        return None
+
+    @override
     async def get_many(self, server_ids: Iterable[int], setting: Setting) -> Mapping[int, int | None]:
         assert list(server_ids) == [10, 20, 30]
         self.requested.append(setting)

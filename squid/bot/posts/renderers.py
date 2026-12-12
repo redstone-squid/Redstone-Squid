@@ -6,11 +6,14 @@ from typing import TYPE_CHECKING, final, override
 import discord
 
 import squid_ui as sl
+from squid.bot.i18n import publication_localization
 from squid.bot.posts.renderer import DesiredPost, PostRenderer
 from squid.bot.submission.build_card import render_build_card
 from squid.bot.ui import render_payload, tr
 from squid.core.builds.domain import BuildStatus
 from squid.core.posts.domain import ResourceKind
+from squid_i18n import Localization, localization_scope
+from squid_ui.ext.discord.messages.payload import MessagePayload
 
 if TYPE_CHECKING:
     import squid.bot.app
@@ -41,12 +44,6 @@ class BuildCardRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
         if build.submission_status != BuildStatus.APPROVED:
             return ()
 
-        card = await render_build_card(
-            build,
-            self.bot.media_previews,
-            schematic_summaries=application.schematic_summaries,
-            published_media=application.published_build_media,
-        )
         assert build.id is not None
         # Imported here because the catalogue imports squid.bot.app, which imports this module.
         from squid.bot.catalogue.browse import BuildCreatorsScreen
@@ -72,12 +69,26 @@ class BuildCardRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
             key="build-post-actions",
             overflow="menu",
         )
-        payload = render_payload([card, actions])
         channels = await application.settings.publication_channels((guild.id for guild in self.bot.guilds), "Builds")
-        return [
-            DesiredPost(channel_id=channel_id, guild_id=guild_id, surface="build_card", payload=payload)
-            for channel_id, guild_id in channels.items()
-        ]
+        payloads: dict[Localization, MessagePayload] = {}
+        posts: list[DesiredPost] = []
+        for channel_id, guild_id in channels.items():
+            localization = await publication_localization(self.bot, guild_id)
+            if localization not in payloads:
+                with localization_scope(localization):
+                    card = await render_build_card(
+                        build,
+                        self.bot.media_previews,
+                        schematic_summaries=application.schematic_summaries,
+                        published_media=application.published_build_media,
+                    )
+                    payloads[localization] = render_payload([card, actions], localization=localization)
+            posts.append(
+                DesiredPost(
+                    channel_id=channel_id, guild_id=guild_id, surface="build_card", payload=payloads[localization]
+                )
+            )
+        return posts
 
     @override
     async def after_send(self, resource_key: str, message: discord.Message) -> None:

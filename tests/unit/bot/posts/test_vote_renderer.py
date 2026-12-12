@@ -50,6 +50,10 @@ class SettingsRecorder(SettingsService):
         self.vote_channels = vote_channels
 
     @override
+    async def get_locale(self, server_id: int) -> str | None:
+        return "zh-CN" if server_id == OTHER_GUILD_ID else None
+
+    @override
     async def get_many(self, server_ids: Iterable[int], setting: Setting) -> Mapping[int, int | None]:
         assert setting == "Vote"
         return {guild_id: channel_id for channel_id, guild_id in self.vote_channels.items() if guild_id in server_ids}
@@ -92,6 +96,9 @@ class Bot:
 
     def __post_init__(self) -> None:
         serve(self, self.application)
+
+    def get_guild(self, guild_id: int) -> None:
+        return None
 
     def get_channel(self, channel_id: int) -> discord.TextChannel | None:
         return self.channels.get(channel_id)
@@ -151,6 +158,9 @@ async def test_an_open_network_poll_reaches_every_configured_vote_channel() -> N
     assert posts is not None
     assert sorted(post.channel_id for post in posts) == [200, 201]
     assert {post.channel_id: post.guild_id for post in posts}[201] == OTHER_GUILD_ID
+    rendered = {post.channel_id: str(post.payload.layout.to_components()) for post in posts}
+    assert "React with an option" in rendered[200]
+    assert "用选项对应的表情回应来投票" in rendered[201]
 
 
 async def test_a_closed_network_poll_gains_no_new_cards() -> None:
@@ -190,7 +200,8 @@ async def test_a_deleted_vote_target_is_shown_from_its_stored_copy(monkeypatch: 
         return object()
 
     bot = make_layout_bot(
-        fetch_stored_message=fetch_stored_message, application=bot_application(messages=StoredMessages())
+        fetch_stored_message=fetch_stored_message,
+        application=bot_application(messages=StoredMessages(), settings=SettingsRecorder({})),
     )
     renderer = VoteSessionRenderer(cast(Any, bot))
 

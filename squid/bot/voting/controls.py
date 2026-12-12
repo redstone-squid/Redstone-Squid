@@ -32,9 +32,18 @@ polls = router.group("/polls")
 votes = router.group("/votes")
 
 CHOICE_VERBS = {
-    "build": {VoteChoice.APPROVE: "accept", VoteChoice.DENY: "deny"},
-    "build_edit": {VoteChoice.APPROVE: "accept", VoteChoice.DENY: "deny"},
-    "delete_log": {VoteChoice.APPROVE: "delete", VoteChoice.DENY: "keep"},
+    "build": {
+        VoteChoice.APPROVE: tr(t"vote-card-choice-accept = accept"),
+        VoteChoice.DENY: tr(t"vote-card-choice-deny = deny"),
+    },
+    "build_edit": {
+        VoteChoice.APPROVE: tr(t"vote-card-choice-accept = accept"),
+        VoteChoice.DENY: tr(t"vote-card-choice-deny = deny"),
+    },
+    "delete_log": {
+        VoteChoice.APPROVE: tr(t"vote-card-choice-delete = delete"),
+        VoteChoice.DENY: tr(t"vote-card-choice-keep = keep"),
+    },
 }
 """What approving and denying mean on each kind of threshold vote, as cards word them."""
 
@@ -60,7 +69,7 @@ def vote_controls(snapshot: VoteSessionSnapshot) -> tuple[sl.semantic.Actions, .
     return (sl.actions(*controls, key="vote.controls", overflow="menu"),) if controls else ()
 
 
-def option_name(snapshot: VoteSessionSnapshot, option_id: str) -> str:
+def option_name(snapshot: VoteSessionSnapshot, option_id: str) -> sl.TextLike:
     """How cards name an option: its label, or what choosing it does on a threshold vote."""
     option = snapshot.menu.option(option_id)
     if option is None:

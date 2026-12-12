@@ -59,6 +59,14 @@ async def resolve_locale(
     return DEFAULT_LOCALE
 
 
+async def publication_localization(client: RedstoneSquid, guild_id: int) -> Localization:
+    """Resolve the destination server's language for a public post."""
+    override = await client.current_application().settings.get_locale(guild_id)
+    guild = client.get_guild(guild_id)
+    preferred = str(guild.preferred_locale) if guild is not None else None
+    return localization_for(override or preferred)
+
+
 async def localization_resolver(source: RequestSource) -> Localization:
     """Resolve one installed bot invocation into its render-time localization."""
     client = cast(Any, DiscordUIRuntime.of(source).client)

@@ -36,7 +36,7 @@ from squid.core.i18n import tr
 from squid.core.media.application.build_media import PublishedBuildMedia
 from squid.core.observability import add_counter
 from squid.core.tags.domain import TagModerationStatus, TagSemanticKind
-from squid_i18n import Text
+from squid_i18n import Text, md_tr
 from squid_ui.ext.discord.limits import V2Limits
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
@@ -58,15 +58,50 @@ _EVIDENCE_FIELD_MAX_CHARACTERS = 1_000
 _EVIDENCE_LINE_MAX_CHARACTERS = 240
 
 
+_FIELD_LABELS = {
+    "Build dimensions": tr(t"build-card-field-dimensions = Build dimensions"),
+    "Volume": tr(t"build-card-field-volume = Volume"),
+    "Sample dimensions": tr(t"build-card-field-sample-dimensions = Sample dimensions"),
+    "Sample volume": tr(t"build-card-field-sample-volume = Sample volume"),
+    "Reported dimensions": tr(t"build-card-field-reported-dimensions = Reported dimensions"),
+    "Configuration volumes": tr(t"build-card-field-configuration-volumes = Configuration volumes"),
+    "Opening Time": tr(t"build-card-field-opening = Opening Time"),
+    "Closing Time": tr(t"build-card-field-closing = Closing Time"),
+    "Visible Opening Time": tr(t"build-card-field-visible-opening = Visible Opening Time"),
+    "Visible Closing Time": tr(t"build-card-field-visible-closing = Visible Closing Time"),
+    "Opening Reset Time": tr(t"build-card-field-opening-reset = Opening Reset Time"),
+    "Closing Reset Time": tr(t"build-card-field-closing-reset = Closing Reset Time"),
+    "Extension Time": tr(t"build-card-field-extension = Extension Time"),
+    "Retraction Time": tr(t"build-card-field-retraction = Retraction Time"),
+    "Versions": tr(t"build-card-field-versions = Versions"),
+    "Creators": tr(t"build-card-field-creators = Creators"),
+    "Date Of Completion": tr(t"build-card-field-completion = Date Of Completion"),
+    "Sponsoring Server": tr(t"build-card-field-sponsor = Sponsoring Server"),
+    "Server": tr(t"build-card-field-server = Server"),
+    "Coordinates": tr(t"build-card-field-coordinates = Coordinates"),
+    "Command": tr(t"build-card-field-command = Command"),
+    "World Download": tr(t"build-card-field-world-download = World Download"),
+    "Schematic": tr(t"build-card-field-schematic = Schematic"),
+    "Videos": tr(t"build-card-field-videos = Videos"),
+    "Images": tr(t"build-card-field-images = Images"),
+    "Sponsor Website": tr(t"build-card-field-sponsor-site = Sponsor Website"),
+    "Submitted schematic links": tr(t"build-card-field-submitted-schematics = Submitted schematic links"),
+    "⚠ Possible duplicate": tr(t"build-card-field-duplicate = ⚠ Possible duplicate"),
+    "⚠ Attachment issues": tr(t"build-card-field-attachment-issues = ⚠ Attachment issues"),
+    "⚠ Volume discrepancy": tr(t"build-card-field-volume-discrepancy = ⚠ Volume discrepancy"),
+    "Tags": tr(t"build-card-tags = Tags"),
+}
+
+
 def _compact_plain(value: str) -> str:
     return " ".join(value.split())
 
 
 def _duplicate_summary(duplicates: Sequence[SchematicDuplicateInfo]) -> str:
     labels = {
-        "identical": "byte-identical file",
-        "structural-match": "same structure, moved or rotated",
-        "near": "near structural match",
+        "identical": tr(t"build-card-duplicate-identical = byte-identical file"),
+        "structural-match": tr(t"build-card-duplicate-structural-match = same structure, moved or rotated"),
+        "near": tr(t"build-card-duplicate-near = near structural match"),
     }
     lines: list[str] = []
     for candidate in duplicates[:5]:
@@ -74,16 +109,19 @@ def _duplicate_summary(duplicates: Sequence[SchematicDuplicateInfo]) -> str:
         title = truncate_display_text(_compact_plain(candidate.get("title") or f"Build #{build_id}"), 100)
         sources = candidate.get("source_attachments", [])
         filenames = [truncate_display_text(_compact_plain(source["filename"]), 70) for source in sources[:2]]
-        omitted = f" and {len(sources) - 2} more" if len(sources) > 2 else ""
-        source = f" · from {', '.join(filenames)}{omitted}" if filenames else ""
+        extra = len(sources) - 2
+        omitted = " " + tr(t"build-card-extra-source = and {extra} more").resolve() if extra > 0 else ""
+        filenames_text = ", ".join(filenames) + omitted
+        source = " · " + tr(t"build-card-duplicate-source = from {filenames_text}").resolve() if filenames else ""
         lines.append(
             truncate_display_text(
-                f"{title} (#{build_id}) — {labels[candidate['tier']]}{source}",
+                f"{title} (#{build_id}) — {labels[candidate['tier']].resolve()}{source}",
                 _EVIDENCE_LINE_MAX_CHARACTERS,
             )
         )
     if len(duplicates) > 5:
-        lines.append(f"…and {len(duplicates) - 5} more")
+        count = len(duplicates) - 5
+        lines.append(tr(t"build-card-evidence-omitted = …and {count} more").resolve())
     return truncate_display_text("\n".join(lines), _EVIDENCE_FIELD_MAX_CHARACTERS)
 
 
@@ -96,7 +134,8 @@ def _attachment_failure_summary(failures: Sequence[AttachmentFailureInfo]) -> st
         for failure in failures[:4]
     ]
     if len(failures) > 4:
-        lines.append(f"…and {len(failures) - 4} more")
+        count = len(failures) - 4
+        lines.append(tr(t"build-card-evidence-omitted = …and {count} more").resolve())
     return truncate_display_text("\n".join(lines), _EVIDENCE_FIELD_MAX_CHARACTERS)
 
 
@@ -235,6 +274,8 @@ def build_card(
     fallbacks = _field_ladders(build)
     restrictions = _build_restrictions(build)
     description = build.description
+    predecessor_id = build.predecessor_id
+    iteration_note = user_inline_text(str(build.iteration_note))
     return sl.section(
         # A creator's name heads the card, so the whole catalogue name moves under it.
         sl.note(user_inline_text(name.inline))
@@ -244,18 +285,18 @@ def build_card(
         else None,
         restrictions and sl.paragraph(restrictions),
         description and user_markdown_paragraph(description),
-        sl.paragraph(user_inline_text(f"Based on #{build.predecessor_id} · {build.iteration_note}"))
+        sl.paragraph(tr(t"build-card-predecessor = Based on #{predecessor_id!s} · {iteration_note}"))
         if build.predecessor_id
         else None,
         _field_section(
-            "Review warnings",
+            tr(t"build-card-review-warnings = Review warnings"),
             fields,
             fallbacks,
             {"⚠ Possible duplicate", "⚠ Attachment issues", "⚠ Volume discrepancy"},
         ),
         _attachment_review_action(build),
         _field_section(
-            "Size & performance",
+            tr(t"build-card-size-performance = Size & performance"),
             fields,
             fallbacks,
             {
@@ -275,9 +316,14 @@ def build_card(
                 "Retraction Time",
             },
         ),
-        _field_section("Compatibility", fields, fallbacks, {"Versions"}),
-        _field_section("Tags", fields, fallbacks, {"Tags"}),
-        _field_section("Credits", fields, fallbacks, {"Creators", "Date Of Completion", "Sponsoring Server"}),
+        _field_section(tr(t"build-card-compatibility = Compatibility"), fields, fallbacks, {"Versions"}),
+        _field_section(tr(t"build-card-tags = Tags"), fields, fallbacks, {"Tags"}),
+        _field_section(
+            tr(t"build-card-credits = Credits"),
+            fields,
+            fallbacks,
+            {"Creators", "Date Of Completion", "Sponsoring Server"},
+        ),
         _build_resources(build, fields, fallbacks, schematic),
         *(
             sl.media(*items, key=f"media-{index}")
@@ -298,7 +344,7 @@ def build_card(
 
 
 def _field_section(
-    title: str,
+    title: Text,
     fields: dict[str, str],
     fallbacks: dict[str, tuple[str, ...]],
     names: set[str],
@@ -306,7 +352,9 @@ def _field_section(
     leading: Sequence[sl.semantic.Field] = (),
 ) -> sl.LayoutNode[ComponentsV2Target, sd.Request] | None:
     entries = tuple(
-        sl.field(name, value, fallbacks=fallbacks.get(name, ())) for name, value in fields.items() if name in names
+        sl.field(_FIELD_LABELS[name], value, fallbacks=fallbacks.get(name, ()))
+        for name, value in fields.items()
+        if name in names
     )
     return sl.section(sl.fields(*leading, *entries), title=sl.heading(title)) if leading or entries else None
 
@@ -319,7 +367,7 @@ def _build_resources(
 ) -> sl.LayoutNode[ComponentsV2Target, sd.Request] | None:
     names = {"Server", "Coordinates", "Command", "World Download", "Schematic", "Videos", "Images", "Sponsor Website"}
     if schematic is None:
-        return _field_section("Resources", fields, fallbacks, names)
+        return _field_section(tr(t"build-card-resources = Resources"), fields, fallbacks, names)
     multiple = schematic.multiple_files or len(build.schematic_urls) > 1
     caption, download = schematic_caption(
         schematic.width,
@@ -328,14 +376,14 @@ def _build_resources(
         filename=schematic.filename if multiple else None,
         download_url=schematic.download_url,
     )
-    featured = sl.field("Schematic", caption, fallbacks=(download,))
+    featured = sl.field(_FIELD_LABELS["Schematic"], caption, fallbacks=(download,))
     if "Schematic" in fields:
         fields = {"Submitted schematic links" if name == "Schematic" else name: value for name, value in fields.items()}
         fallbacks = {
             "Submitted schematic links" if name == "Schematic" else name: values for name, values in fallbacks.items()
         }
         names.add("Submitted schematic links")
-    return _field_section("Resources", fields, fallbacks, names, leading=(featured,))
+    return _field_section(tr(t"build-card-resources = Resources"), fields, fallbacks, names, leading=(featured,))
 
 
 def _attachment_review_action(build: Build) -> sl.LayoutNode[ComponentsV2Target, sd.Request] | None:
@@ -450,9 +498,9 @@ def _build_restrictions(build: Build) -> Text | None:
 
     restrictions = {name.casefold() for name in build.miscellaneous_restrictions}
     if "locational with fixes" in restrictions:
-        desc.append(sl.md("**Locational** with known fixes for each location."))
+        desc.append(md_tr(t"build-card-locational-fixes = **Locational** with known fixes for each location."))
     if "directional with fixes" in restrictions:
-        desc.append(sl.md("**Directional** with known fixes for each direction."))
+        desc.append(md_tr(t"build-card-directional-fixes = **Directional** with known fixes for each direction."))
 
     return Text.join("\n", desc) if desc else None
 
@@ -485,7 +533,11 @@ def build_metadata_fields(build: Build) -> dict[str, str]:
         dimensions: list[str] = []
         volumes: list[str] = []
         for index, branch in enumerate(build.parameterization.branches, start=1):
-            label = branch.label or (f"Configuration {index}" if len(build.parameterization.branches) > 1 else "")
+            label = branch.label or (
+                tr(t"build-card-configuration = Configuration {index}").resolve()
+                if len(build.parameterization.branches) > 1
+                else ""
+            )
             context = " · ".join(part for part in (label, branch.domain) if part)
             prefix = f"{context}: " if context else ""
             opening = (branch.opening_width, branch.opening_height, branch.opening_depth)
@@ -553,7 +605,9 @@ def build_metadata_fields(build: Build) -> dict[str, str]:
         fields["Date Of Completion"] = build.completion_at.to_stdlib().date().isoformat()
 
     if sponsor := build.sponsor:
-        credit = sponsor.display_name or sponsor.address or "Public Paper server"
+        credit = (
+            sponsor.display_name or sponsor.address or tr(t"build-card-paper-server = Public Paper server").resolve()
+        )
         fields["Sponsoring Server"] = truncate_display_text(credit, _SPONSOR_CREDIT_MAX_CHARACTERS)
         if sponsor.website_url is not None:
             fields["Sponsor Website"] = truncate_display_text(
@@ -567,7 +621,9 @@ def build_metadata_fields(build: Build) -> dict[str, str]:
     if declaration := build.compatibility:
         fields["Versions"] = compatibility_summary(declaration, ranges)
     else:
-        fields["Versions"] = ", ".join(map(str, ranges)) or build.version_spec or "Unknown"
+        fields["Versions"] = (
+            ", ".join(map(str, ranges)) or build.version_spec or tr(t"build-card-unknown-version = Unknown").resolve()
+        )
 
     showcase = [
         assignment.rendered

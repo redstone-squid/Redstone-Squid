@@ -1064,7 +1064,7 @@ attachment-review-next-item = Next attachment
 # squid/bot/submission/ui/attachment_review.py:203
 attachment-review-no-other = No other approved build from these messages has this attachment awaiting review.
 
-# squid/bot/submission/build_card.py:349
+# squid/bot/submission/build_card.py:397
 attachment-review-open = Review attachments
 
 # squid/bot/submission/ui/attachment_review.py:252
@@ -1911,10 +1911,10 @@ bot-voting-actors-that-vote-is-already-closed = That vote is already closed.
 # squid/bot/voting/actors.py:27
 bot-voting-actors-you-do-not-have-a-trusted-role = You do not have a trusted role.
 
-# squid/bot/voting/controls.py:54
+# squid/bot/voting/controls.py:63
 bot-voting-controls-close-poll = Close poll
 
-# squid/bot/voting/controls.py:152
+# squid/bot/voting/controls.py:161
 bot-voting-controls-poll-closed = Poll closed.
 
 # squid/bot/voting/poll_wizard.py:494
@@ -2064,6 +2064,150 @@ build-browser-close-search = Done
 # squid/bot/catalogue/browse.py:775
 build-browser-edit-search = Edit search
 
+# squid/bot/submission/build_card.py:319
+build-card-compatibility = Compatibility
+
+# squid/bot/submission/build_card.py:537
+build-card-configuration = Configuration { $index }
+
+# squid/bot/submission/build_card.py:322
+build-card-credits = Credits
+
+# squid/bot/submission/build_card.py:503
+build-card-directional-fixes = **Directional** with known fixes for each direction.
+
+# squid/bot/submission/build_card.py:102
+build-card-duplicate-identical = byte-identical file
+
+# squid/bot/submission/build_card.py:104
+build-card-duplicate-near = near structural match
+
+# squid/bot/submission/build_card.py:115
+build-card-duplicate-source = from { $filenames_text }
+
+# squid/bot/submission/build_card.py:103
+build-card-duplicate-structural-match = same structure, moved or rotated
+
+# squid/bot/submission/build_card.py:124, squid/bot/submission/build_card.py:138
+build-card-evidence-omitted = …and { $count } more
+
+# squid/bot/submission/build_card.py:113
+build-card-extra-source = and { $extra } more
+
+# squid/bot/submission/build_card.py:90
+build-card-field-attachment-issues = ⚠ Attachment issues
+
+# squid/bot/submission/build_card.py:69
+build-card-field-closing = Closing Time
+
+# squid/bot/submission/build_card.py:73
+build-card-field-closing-reset = Closing Reset Time
+
+# squid/bot/submission/build_card.py:82
+build-card-field-command = Command
+
+# squid/bot/submission/build_card.py:78
+build-card-field-completion = Date Of Completion
+
+# squid/bot/submission/build_card.py:67
+build-card-field-configuration-volumes = Configuration volumes
+
+# squid/bot/submission/build_card.py:81
+build-card-field-coordinates = Coordinates
+
+# squid/bot/submission/build_card.py:77
+build-card-field-creators = Creators
+
+# squid/bot/submission/build_card.py:62
+build-card-field-dimensions = Build dimensions
+
+# squid/bot/submission/build_card.py:89
+build-card-field-duplicate = ⚠ Possible duplicate
+
+# squid/bot/submission/build_card.py:74
+build-card-field-extension = Extension Time
+
+# squid/bot/submission/build_card.py:86
+build-card-field-images = Images
+
+# squid/bot/submission/build_card.py:68
+build-card-field-opening = Opening Time
+
+# squid/bot/submission/build_card.py:72
+build-card-field-opening-reset = Opening Reset Time
+
+# squid/bot/submission/build_card.py:66
+build-card-field-reported-dimensions = Reported dimensions
+
+# squid/bot/submission/build_card.py:75
+build-card-field-retraction = Retraction Time
+
+# squid/bot/submission/build_card.py:64
+build-card-field-sample-dimensions = Sample dimensions
+
+# squid/bot/submission/build_card.py:65
+build-card-field-sample-volume = Sample volume
+
+# squid/bot/submission/build_card.py:84
+build-card-field-schematic = Schematic
+
+# squid/bot/submission/build_card.py:80
+build-card-field-server = Server
+
+# squid/bot/submission/build_card.py:79
+build-card-field-sponsor = Sponsoring Server
+
+# squid/bot/submission/build_card.py:87
+build-card-field-sponsor-site = Sponsor Website
+
+# squid/bot/submission/build_card.py:88
+build-card-field-submitted-schematics = Submitted schematic links
+
+# squid/bot/submission/build_card.py:76
+build-card-field-versions = Versions
+
+# squid/bot/submission/build_card.py:85
+build-card-field-videos = Videos
+
+# squid/bot/submission/build_card.py:71
+build-card-field-visible-closing = Visible Closing Time
+
+# squid/bot/submission/build_card.py:70
+build-card-field-visible-opening = Visible Opening Time
+
+# squid/bot/submission/build_card.py:63
+build-card-field-volume = Volume
+
+# squid/bot/submission/build_card.py:91
+build-card-field-volume-discrepancy = ⚠ Volume discrepancy
+
+# squid/bot/submission/build_card.py:83
+build-card-field-world-download = World Download
+
+# squid/bot/submission/build_card.py:501
+build-card-locational-fixes = **Locational** with known fixes for each location.
+
+# squid/bot/submission/build_card.py:609
+build-card-paper-server = Public Paper server
+
+# squid/bot/submission/build_card.py:288
+build-card-predecessor = Based on #{ $predecessor_id } · { $iteration_note }
+
+# squid/bot/submission/build_card.py:370, squid/bot/submission/build_card.py:386
+build-card-resources = Resources
+
+# squid/bot/submission/build_card.py:292
+build-card-review-warnings = Review warnings
+
+# squid/bot/submission/build_card.py:299
+build-card-size-performance = Size & performance
+
+# squid/bot/submission/build_card.py:320, squid/bot/submission/build_card.py:92
+build-card-tags = Tags
+
+# squid/bot/submission/build_card.py:625
+build-card-unknown-version = Unknown
+
 # squid/bot/submission/ui/category_change.py:96
 build-category-choose = Choose the new build kind
 
@@ -2202,49 +2346,49 @@ build-edit-editions = Editions
 # squid/bot/submission/ui/compatibility.py:170
 build-edit-exclude = Exclude
 
-# squid/bot/voting/rendering.py:129
+# squid/bot/voting/rendering.py:134
 build-edit-field-approximate = { $base } is approximate
 
-# squid/bot/voting/rendering.py:138
+# squid/bot/voting/rendering.py:143
 build-edit-field-closing = Closing time
 
-# squid/bot/voting/rendering.py:133
+# squid/bot/voting/rendering.py:138
 build-edit-field-credits = Credits
 
-# squid/bot/voting/rendering.py:132
+# squid/bot/voting/rendering.py:137
 build-edit-field-description = Description
 
-# squid/bot/voting/rendering.py:134
+# squid/bot/voting/rendering.py:139
 build-edit-field-dimensions = Build dimensions
 
-# squid/bot/voting/rendering.py:131
+# squid/bot/voting/rendering.py:136
 build-edit-field-display-name = Name
 
-# squid/bot/voting/rendering.py:135
+# squid/bot/voting/rendering.py:140
 build-edit-field-door-dimensions = Door size
 
-# squid/bot/voting/rendering.py:144
+# squid/bot/voting/rendering.py:149
 build-edit-field-files = Files
 
-# squid/bot/voting/rendering.py:142
+# squid/bot/voting/rendering.py:147
 build-edit-field-links = Links
 
-# squid/bot/voting/rendering.py:137
+# squid/bot/voting/rendering.py:142
 build-edit-field-opening = Opening time
 
-# squid/bot/voting/rendering.py:136
+# squid/bot/voting/rendering.py:141
 build-edit-field-reported-volume = Volume
 
-# squid/bot/voting/rendering.py:143
+# squid/bot/voting/rendering.py:148
 build-edit-field-verified = Details checked
 
-# squid/bot/voting/rendering.py:141
+# squid/bot/voting/rendering.py:146
 build-edit-field-versions = Versions
 
-# squid/bot/voting/rendering.py:140
+# squid/bot/voting/rendering.py:145
 build-edit-field-visible-closing = Visible closing time
 
-# squid/bot/voting/rendering.py:139
+# squid/bot/voting/rendering.py:144
 build-edit-field-visible-opening = Visible opening time
 
 # squid/bot/submission/ui/compatibility.py:156
@@ -2337,10 +2481,10 @@ build-edit-verify-details = I've verified all the build details
 # squid/core/builds/form/manifest.py:518
 build-edit-verify-details-help = Once this edit is applied, 🤖 will disappear from the title.
 
-# squid/bot/voting/rendering.py:168
+# squid/bot/voting/rendering.py:173
 build-edit-volume = { $value } blocks
 
-# squid/bot/voting/rendering.py:120
+# squid/bot/voting/rendering.py:125
 build-edit-vote-title = Proposed edit
 
 # squid/bot/submission/ui/controls.py:34
@@ -2379,10 +2523,13 @@ build-editor-staging-hint = Edit each section, then review and save. Changes are
 # squid/bot/submission/ui/build_edit.py:175
 build-editor-stale-form = These answers changed while the form was open. Open it again.
 
+# squid/bot/submission/ui/sections.py:665
+build-editor-ticks-placeholder = 30gt, 15rt, or 1.5s
+
 # squid/bot/catalogue/browse.py:758, squid/bot/catalogue/browse.py:920
 build-id-not-visible = No visible build has that ID.
 
-# squid/bot/submission/build_card.py:287
+# squid/bot/submission/build_card.py:333
 build-import-needs-verification = 🤖 A language model imported these build details. Verification is pending.
 
 # squid/core/builds/application/input.py:46
@@ -2397,13 +2544,13 @@ build-input-time-unit = Add a unit: gt for game ticks, rt for redstone ticks, or
 # squid/bot/catalogue/browse.py:491
 build-list-empty = No builds are available.
 
-# squid/bot/posts/renderers.py:58
+# squid/bot/posts/renderers.py:55
 build-post-creators = Creators
 
-# squid/bot/catalogue/browse.py:282, squid/bot/posts/renderers.py:68
+# squid/bot/catalogue/browse.py:282, squid/bot/posts/renderers.py:65
 build-post-report = Report
 
-# squid/bot/catalogue/browse.py:275, squid/bot/posts/renderers.py:63
+# squid/bot/catalogue/browse.py:275, squid/bot/posts/renderers.py:60
 build-post-versions = Versions
 
 # squid/bot/submission/message_intake.py:173
@@ -2469,7 +2616,7 @@ build-review-reject-title = Reject build #{ $build_id }?
 # squid/bot/catalogue/browse.py:391, squid/bot/catalogue/browse.py:393
 build-review-state-updated = Build review state updated.
 
-# squid/bot/posts/vote_renderer.py:112
+# squid/bot/posts/vote_renderer.py:122
 build-review-superseded = The build changed after this review started, so the vote was closed.
 
 # squid/bot/catalogue/schematics/tools.py:158
@@ -2508,10 +2655,10 @@ build-search-sort-help = Order results by a field, ascending or descending.
 # squid/bot/submission/cog.py:91
 build-search-target-types-help = What to look through: records, builds, patterns, restrictions, or all.
 
-# squid/bot/submission/build_card.py:379
+# squid/bot/submission/build_card.py:427
 build-source-link = Original Discord message
 
-# squid/bot/submission/build_card.py:375
+# squid/bot/submission/build_card.py:423
 build-source-open = Preview original
 
 # squid/bot/submission/ui/source_preview.py:37
@@ -2594,7 +2741,7 @@ build-versions-waiting = Waiting for confirmation
 # squid/bot/catalogue/build_feedback.py:206
 build-versions-works = Works in: { $works }
 
-# squid/bot/submission/build_card.py:479
+# squid/bot/submission/build_card.py:527
 build-volume-discrepancy = Dimensions imply { $calculated } blocks. Submitted volume is { $submitted } blocks.
 
 # squid/core/builds/errors.py:98
@@ -6008,7 +6155,7 @@ poll-command-visibility-name = visibility
 # squid/bot/voting/cog.py:212, squid/bot/voting/poll_wizard.py:462
 poll-created-in-channel = Poll created in { $published_url }
 
-# squid/bot/voting/controls.py:149
+# squid/bot/voting/controls.py:158
 poll-final-count-pending = The final count is pending.
 
 # squid/bot/voting/poll_wizard.py:450
@@ -8572,7 +8719,124 @@ vocabulary-version-scope-all-time = All time
 # squid/core/vocabulary.py:42
 vocabulary-version-scope-up-to-date = Current version
 
-# squid/bot/voting/controls.py:50
+# squid/bot/voting/rendering.py:54
+vote-card-anonymous-reactions = Your reaction is removed once counted. Use My vote to check or withdraw it.
+
+# squid/bot/voting/rendering.py:77
+vote-card-approved = Approved
+
+# squid/bot/voting/controls.py:36, squid/bot/voting/controls.py:40
+vote-card-choice-accept = accept
+
+# squid/bot/voting/controls.py:44
+vote-card-choice-delete = delete
+
+# squid/bot/voting/controls.py:37, squid/bot/voting/controls.py:41
+vote-card-choice-deny = deny
+
+# squid/bot/voting/controls.py:45
+vote-card-choice-keep = keep
+
+# squid/bot/voting/rendering.py:229
+vote-card-delete-question = Delete this log?
+
+# squid/bot/voting/rendering.py:78
+vote-card-denied = Denied
+
+# squid/bot/voting/rendering.py:223
+vote-card-log-content = **Log content**
+    { $content }
+
+# squid/bot/voting/rendering.py:235
+vote-card-log-deleted = Log deleted by vote
+
+# squid/bot/voting/rendering.py:239
+vote-card-log-final-score = **Final score { $final_score }**
+
+# squid/bot/voting/rendering.py:236
+vote-card-log-kept = Log kept by vote
+
+# squid/bot/voting/rendering.py:237
+vote-card-log-no-decision = Deletion vote closed without a decision
+
+# squid/bot/voting/rendering.py:169
+vote-card-no = No
+
+# squid/bot/voting/rendering.py:79, squid/bot/voting/rendering.py:80
+vote-card-no-decision = Closed without a decision
+
+# squid/bot/voting/rendering.py:351
+vote-card-poll-closed = Poll closed — { $outcome }
+
+# squid/bot/voting/rendering.py:280
+vote-card-poll-counting = Voting paused · Counting votes
+
+# squid/bot/voting/rendering.py:359
+vote-card-poll-due = { $closed } Scheduled for { $due }.
+
+# squid/bot/voting/rendering.py:344
+vote-card-poll-empty = No votes
+
+# squid/bot/voting/rendering.py:355
+vote-card-poll-ended = Closed { $ended }.
+
+# squid/bot/voting/rendering.py:274
+vote-card-poll-paused = Voting paused · Awaiting review. Staff can use /poll-review with poll ID { $poll_id }.
+
+# squid/bot/voting/rendering.py:289
+vote-card-poll-reveal = Results are revealed when the poll closes. { $anonymous }
+
+# squid/bot/voting/rendering.py:346
+vote-card-poll-tie = Tie: { $nominees }
+
+# squid/bot/voting/rendering.py:270
+vote-card-poll-void = Poll voided.
+
+# squid/bot/voting/rendering.py:292, squid/bot/voting/rendering.py:335
+vote-card-poll-vote =
+    React with an option's emoji to vote. { $how }
+    Closes { $closes }.
+
+# squid/bot/voting/rendering.py:305
+vote-card-poll-vote-count =
+    { $count ->
+        [one] 1 vote
+       *[other] { $count } votes
+    }
+
+# squid/bot/voting/rendering.py:330
+vote-card-poll-voters-visible = Voters are shown by name.
+
+# squid/bot/voting/rendering.py:314
+vote-card-poll-weighted = **{ $weighted_score } weighted** · { $votes } · { $percent }
+
+# squid/bot/voting/rendering.py:348
+vote-card-poll-winner = Winner: { $winner }
+
+# squid/bot/voting/rendering.py:88
+vote-card-result = ### { $result_label } · final score { $final_score }
+
+# squid/bot/voting/rendering.py:92
+vote-card-review-heading =
+    ### Review vote
+    { $score }
+
+# squid/bot/voting/rendering.py:85
+vote-card-staff-result = ### { $result_label } by staff · score { $final_score }
+
+# squid/bot/voting/rendering.py:94
+vote-card-submission-link = [View submission]({ $submission_url })
+
+# squid/bot/voting/rendering.py:210
+vote-card-threshold-instructions = React with { $approve } to { $approve_verb } or { $deny } to { $deny_verb }. { $anonymous }
+
+# squid/bot/voting/rendering.py:205
+vote-card-threshold-score = **Score { $net }** · passes at { $pass_score }, fails at { $fail_score } · { $upvotes } { $approve_verb }, { $downvotes } { $deny_verb }
+
+# squid/bot/voting/rendering.py:169
+vote-card-yes = Yes
+
+# squid/bot/voting/controls.py:59
 vote-controls-mine = My vote
 
 # squid/bot/voting/cog.py:354
@@ -8581,19 +8845,19 @@ vote-message-guild-mismatch = The message is not from this guild.
 # squid/bot/voting/actors.py:25
 vote-message-not-open = That message is not an open vote.
 
-# squid/bot/voting/controls.py:97
+# squid/bot/voting/controls.py:106
 vote-mine-cast = You voted { $emoji } **{ $choice }**.
 
-# squid/bot/voting/controls.py:98
+# squid/bot/voting/controls.py:107
 vote-mine-change = React with another option to change your vote.
 
-# squid/bot/voting/controls.py:83
+# squid/bot/voting/controls.py:92
 vote-mine-none = You have not voted on this. React to the card to vote.
 
-# squid/bot/voting/controls.py:90
+# squid/bot/voting/controls.py:99
 vote-mine-withdraw = Withdraw vote
 
-# squid/bot/voting/controls.py:118, squid/bot/voting/controls.py:125
+# squid/bot/voting/controls.py:127, squid/bot/voting/controls.py:134
 vote-mine-withdrawn = Your vote was withdrawn.
 
 # squid/bot/voting/actors.py:30
