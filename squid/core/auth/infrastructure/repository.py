@@ -1,8 +1,8 @@
 """PostgreSQL API-key repository."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 
-from sqlalchemy import or_, select, update
+from sqlalchemy import func, literal, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from whenever import Instant
 
@@ -47,6 +47,20 @@ class PostgresApiKeyRepository:
         """Return the credential matching its indexed public ID."""
         session = self._active_session()
         return await session.scalar(select(ApiKey).where(ApiKey.key_id == key_id))
+
+    async def list_keys(self) -> Sequence[ApiKey]:
+        session = self._active_session()
+        return (await session.scalars(select(ApiKey).order_by(ApiKey.id))).all()
+
+    async def revoke(self, key_id: str, *, now: Instant) -> bool:
+        session = self._active_session()
+        result = await session.scalar(
+            update(ApiKey)
+            .where(ApiKey.key_id == key_id)
+            .values(revoked_at=func.coalesce(ApiKey.revoked_at, literal(now, type_=ApiKey.revoked_at.type)))
+            .returning(ApiKey.id)
+        )
+        return result is not None
 
     async def touch_last_used(
         self,

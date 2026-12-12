@@ -4,7 +4,7 @@ import base64
 import hashlib
 import hmac
 import secrets
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
 
 from whenever import Instant
 
@@ -158,6 +158,22 @@ class ApiKeyService:
             )
             await uow.commit()
             return key
+
+    async def list_keys(self) -> Sequence[ApiKey]:
+        """List credentials for the deployment operator."""
+        if not isinstance(self._actor, WorkerActor):
+            raise AuthorizationError
+        async with self._uow_factory() as uow:
+            return await uow.api_keys.list_keys()
+
+    async def revoke(self, key_id: str) -> bool:
+        """Retire a credential by public ID. Repeating revocation is safe."""
+        if not isinstance(self._actor, WorkerActor):
+            raise AuthorizationError
+        async with self._uow_factory() as uow:
+            found = await uow.api_keys.revoke(key_id, now=self._now())
+            await uow.commit()
+            return found
 
     def hash_secret(self, secret: str) -> bytes:
         """Return the keyed digest stored for a credential secret."""

@@ -71,6 +71,12 @@ class ApiKeyRepository(Protocol):
 
     async def get_by_key_id(self, key_id: str) -> ApiKey | None: ...
 
+    async def list_keys(self) -> Sequence[ApiKey]: ...
+
+    async def revoke(self, key_id: str, *, now: Instant) -> bool:
+        """Return whether the key exists, preserving its earliest revocation time."""
+        ...
+
     async def touch_last_used(
         self,
         key_id: str,

@@ -51,3 +51,28 @@ async def test_issue_persists_one_sorted_array_for_duplicate_unsorted_scopes(
             text("SELECT scopes FROM api_keys WHERE key_id = :key_id"), {"key_id": issued.key.key_id}
         )
     assert stored == ["account.self.read", "build.submission.read", "vote.poll.cast"]
+
+
+async def test_rotate_and_retire_service_credential(
+    api_key_tables: None,
+    async_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    service = ApiKeyService(
+        "test-pepper",
+        uow_factory=partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER),
+        actor=WorkerActor(worker_name="api-key-operator"),
+    )
+    old = await service.issue(label="collector", scopes=["build.submission.read"])
+    new = await service.issue(label="collector v2", scopes=["build.submission.read"])
+    assert await service.authenticate(new.token)
+    assert await service.revoke(old.key.key_id)
+    first, second = await service.list_keys()
+    assert first.key_id == old.key.key_id
+    assert first.revoked_at is not None
+    assert second.key_id == new.key.key_id
+    assert second.last_used_at is not None
+    assert await service.revoke(old.key.key_id)
+    assert (await service.list_keys())[0].revoked_at == first.revoked_at
+    assert await service.authenticate(old.token) is None
+    assert await service.authenticate(new.token)
+    assert not await service.revoke("unknown-key")
