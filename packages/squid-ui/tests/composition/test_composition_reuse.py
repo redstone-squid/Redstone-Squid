@@ -17,7 +17,7 @@ from squid_ui.planning.composition import CertificateScope
 from squid_ui.planning.identity import stable_fingerprint
 from squid_ui.planning.pagination.materialized import TurnPage
 from squid_ui.planning.pagination.navigation import default_nav
-from squid_ui.planning.pagination.reuse import same_allocation_document
+from squid_ui.planning.pagination.reuse import AllocationMatch
 from squid_ui.planning.result import PlanReuse
 from squid_ui.planning.target import AdapterProfile
 from squid_ui.presentation_state import PresentationState
@@ -42,9 +42,9 @@ def test_allocation_comparison_preserves_container_invariants() -> None:
 
     first = Nonempty((sl.paragraph("first"),), key="items")
     original = sl.Document((first,))
-    assert same_allocation_document(original, sl.Document((replace(first),)))
-    assert not same_allocation_document(original, sl.Document((replace(first, key="other"),)))
-    assert not same_allocation_document(original, sl.Document((replace(first, children=(sl.paragraph("second"),)),)))
+    assert AllocationMatch.compare(original, sl.Document((replace(first),)))
+    assert not AllocationMatch.compare(original, sl.Document((replace(first, key="other"),)))
+    assert not AllocationMatch.compare(original, sl.Document((replace(first, children=(sl.paragraph("second"),)),)))
 
 
 def test_partition_store_is_bounded_and_immutable() -> None:
@@ -258,3 +258,74 @@ async def test_repeated_rebinding_keeps_control_identity_and_selects_frontend() 
         await current.bindings["second"].handler(event)
         session.apply_updates(current.session_updates)
     assert called == ["one", "original", "two", "original", "three", "original"]
+
+
+async def test_rebound_controls_match_a_cold_plan_on_every_page() -> None:
+    calls: list[str] = []
+
+    def make(version: str) -> sl.semantic.Paginated:
+        async def changed(event: object) -> None:
+            calls.append(version)
+
+        return sl.paginated(
+            sl.choices(sl.choice("A", key="a"), key="menu", on_change=changed),
+            sl.toggle("Toggle", key="toggle", on_change=changed),
+            sl.choices(sl.choice_row(sl.choice("B", key="b"), sl.choice("C", key="c")), key="board", on_change=changed),
+            sl.form_trigger(
+                "Edit", sl.forms.FormSpec("Edit", (sl.forms.TextField("Name", "name"),)), key="edit", on_submit=changed
+            ),
+            key="r",
+            title="R",
+        )
+
+    session = PresentationState()
+    first = plan(make("old"), target=V2, session=session, composition=OPTIONS)
+    session.apply_updates(first.session_updates)
+    document = make("new")
+    current = plan(document, target=V2, session=session, composition=OPTIONS)
+    cold = plan(document, target=V2, composition=OPTIONS)
+    assert current.metrics.reuse == PlanReuse.ALLOCATION
+    assert current.metrics.target_evaluations == 0
+    for page in (0, 1):
+        reused = current.for_page({REGION: page})
+        fresh = cold.for_page({REGION: page})
+        assert reused.scene == fresh.scene
+        assert reused.bindings == fresh.bindings
+        assert reused.form_bindings == fresh.form_bindings
+    await current.bindings["menu"].handler(testing.selection_event("a"))
+    await current.bindings["toggle"].handler(testing.press_event())
+    second = current.for_page({REGION: 1})
+    await second.bindings["board.b"].handler(testing.press_event())
+    await second.form_bindings["edit"].on_submit(testing.submit_event())
+    await first.bindings["toggle"].handler(testing.press_event())
+    assert calls == ["new"] * 4 + ["old"]
+
+
+def test_equal_form_specs_refresh_validation_callbacks() -> None:
+    async def submit(event: object) -> None: ...
+
+    async def invalid(event: object) -> None: ...
+
+    spec = sl.forms.FormSpec("Edit", (sl.forms.TextField("Name", "name"),), on_submit=submit)
+    changed = replace(spec, validator=lambda values: (), on_invalid=invalid)
+    assert changed == spec
+    session = PresentationState()
+    first = plan(sl.form_trigger("Edit", spec, key="form"), target=V2, session=session)
+    session.apply_updates(first.session_updates)
+    current = plan(sl.form_trigger("Edit", changed, key="form"), target=V2, session=session)
+    assert current.metrics.reuse == PlanReuse.ALLOCATION
+    bound = current.form_bindings["form"].spec
+    assert bound.validator is changed.validator
+    assert bound.on_invalid is invalid
+    assert first.form_bindings["form"].spec.on_invalid is None
+
+
+def test_changed_selection_recertifies_even_with_fresh_callbacks() -> None:
+    async def change(event: object) -> None: ...
+
+    session = PresentationState()
+    choices = sl.choices(sl.choice("A", key="a"), key="menu", on_change=change)
+    first = plan(choices, target=V2, session=session)
+    session.apply_updates(first.session_updates)
+    selected = replace(choices, selection=replace(choices.selection, value=("a",)))
+    assert plan(selected, target=V2, session=session).metrics.reuse == PlanReuse.MISS

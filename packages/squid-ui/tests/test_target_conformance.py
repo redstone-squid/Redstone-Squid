@@ -28,7 +28,7 @@ from squid_ui.ext.slack.target_types import SlackAdapter
 from squid_ui.interactions import ActionEvent, SubmitEvent
 from squid_ui.interactions.forms import FormSpec, TextField
 from squid_ui.palette import Palette
-from squid_ui.planning.pagination.reuse import same_allocation_document
+from squid_ui.planning.pagination.reuse import AllocationMatch
 from squid_ui.planning.target import AdapterProfile
 
 
@@ -168,7 +168,7 @@ def test_portable_allocation_reuse(member: type) -> None:
     document = sl.Document.of(node)
     # These fixtures leave visibility or navigation to mutable session state.
     session_owned = {semantic.Items, semantic.Details, semantic.Navigation}
-    assert same_allocation_document(document, document) == (member not in session_owned)
+    assert (AllocationMatch.compare(document, document) is not None) == (member not in session_owned)
 
 
 def _non_trivial(body: object) -> bool:

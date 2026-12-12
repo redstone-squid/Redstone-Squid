@@ -322,7 +322,7 @@ async def test_live_templates_preserve_selected_fallback_handlers() -> None:
     result = plan(node, target=TARGET, session=session, composition=options)
     allocation = retained_allocation(result)
     assert isinstance(allocation, BoundAllocation)
-    assert set(allocation.controls.actions) == {"other"}
+    assert set(allocation.controls.by_key) == {"other"}
     for binding in result.bindings.values():
         await binding.handler(testing.press_event())
     assert sorted(calls) == ["ordinary", "replacement"]

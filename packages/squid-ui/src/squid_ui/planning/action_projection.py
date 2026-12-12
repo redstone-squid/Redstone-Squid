@@ -1,10 +1,7 @@
-"""Bind certified pages to one owner's current callbacks.
+"""Detach portable controls from certified pages and bind them for each owner.
 
-Certification detaches ordinary semantic actions into slots, so a retained
-allocation holds no application callbacks. Presenting a page fills those slots
-from the owner's current controls and resolves frontend handlers once. Alternate
-placements keep their chosen bindings because their source correspondence can
-change keys.
+Alternate placements keep their chosen bindings because correspondence can
+remap their keys. Generated navigation and custom rules own their bindings.
 """
 
 import sys
@@ -15,15 +12,24 @@ from typing import Any
 
 from squid_ui import scene
 from squid_ui.authoring.presentations import Alternatives
-from squid_ui.authoring.semantic import Action, Actions, FallbackContent
+from squid_ui.authoring.semantic import Action, Actions, Choices, EntityPicker, FallbackContent, FormTrigger, Toggle
+from squid_ui.content.text import TextLike
 from squid_ui.errors import LayoutInvariantError
 from squid_ui.interactions import ActionBinding, ActionMode
 from squid_ui.interactions.handlers import _ScopedHandler
 from squid_ui.native import NativeTraits
 from squid_ui.planning.allocation import AllocationSelection, AllocationSnapshot, RegionPages
 from squid_ui.planning.composition import OccurrenceId, SemanticOccurrence
+from squid_ui.planning.control_bindings import (
+    ProjectedControl,
+    action_binding,
+    choice_binding,
+    entity_binding,
+    form_binding,
+    toggle_binding,
+)
 from squid_ui.planning.identity import CacheStats, IdentityCache
-from squid_ui.planning.interaction_handlers import RouteSelection
+from squid_ui.planning.interaction_handlers import RouteSelection, SelectChoices
 from squid_ui.planning.offers.navigation import control_key, grouped_control_key
 from squid_ui.planning.request import PlanRequest
 from squid_ui.planning.result import PlanResult, prepare_bindings
@@ -32,9 +38,11 @@ from squid_ui.planning.semantic_index import SemanticGraph
 
 @dataclass(frozen=True, slots=True)
 class ActionSlot:
-    """A reference to an ordinary action in the owner's current control snapshot."""
+    """Keep only the control key and the presentation choices needed for binding."""
 
     key: str
+    toggle_label: TextLike = ""
+    entity_fallback: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -46,20 +54,20 @@ class ActionGroupSlot:
 
 @dataclass(frozen=True, slots=True)
 class ControlTable:
-    """A document's ordinary actions by control key, and grouped controls' route aliases.
+    """A document's portable controls by key, and grouped controls' route aliases.
 
     Actions under an alternate placement are excluded: their chosen binding stays on the page.
     """
 
-    actions: Mapping[str, Action[Any]]
+    by_key: Mapping[str, ProjectedControl]
     groups: Mapping[str, Mapping[str, str]]
 
     @classmethod
     def of(cls, graph: SemanticGraph[Any, Any]) -> ControlTable:
-        actions: dict[str, Action[Any]] = {}
+        by_key: dict[str, ProjectedControl] = {}
         groups: dict[str, dict[str, str]] = {}
         for reference, unit in graph.units.items():
-            if not isinstance(unit.value, Action):
+            if not isinstance(unit.value, Action | Choices | Toggle | FormTrigger | EntityPicker):
                 continue
             parent = unit.parent
             while parent is not None:
@@ -72,35 +80,32 @@ class ControlTable:
                 parent = ancestor.parent
             else:
                 key = control_key(SemanticOccurrence(OccurrenceId(reference.keys), graph, reference))
-                actions[key] = unit.value
-                if unit.parent is not None and isinstance(graph.units[unit.parent].value, Actions):
+                by_key[key] = unit.value
+                if (
+                    isinstance(unit.value, Action)
+                    and unit.parent is not None
+                    and isinstance(graph.units[unit.parent].value, Actions)
+                ):
                     group = SemanticOccurrence(OccurrenceId(unit.parent.keys), graph, unit.parent)
                     groups.setdefault(grouped_control_key(group), {})[unit.value.key] = key
-        return cls(MappingProxyType(actions), MappingProxyType(groups))
+        return cls(MappingProxyType(by_key), MappingProxyType(groups))
 
-    def bind(self, slot: ActionSlot, request: PlanRequest[Any, Any, Any], *, key: str | None = None) -> ActionBinding:
-        control = self.actions[slot.key]
-        handler = control.on_trigger
+    def route(self, slot: ActionSlot, request: PlanRequest[Any, Any, Any], key: str) -> ActionBinding:
+        control = self.by_key[slot.key]
+        assert isinstance(control, Action)
+        binding = action_binding(key, control)
         # A grouped route's own key is local; its placement scope follows the control key.
         if (scope := request.presentation.placements.for_key(slot.key)) is not None:
-            handler = _ScopedHandler(handler, scope)
-        return ActionBinding(
-            slot.key if key is None else key,
-            handler,
-            control.mode,
-            guard=control.guard,
-            busy=control.busy,
-            label=control.label,
-            record=control.record,
-        )
+            return replace(binding, handler=_ScopedHandler(binding.handler, scope))
+        return binding
 
 
 @dataclass(frozen=True, slots=True)
 class DetachedPage[BodyT: scene.Body]:
-    """A certified page whose ordinary actions are slots rather than callbacks.
+    """A certified page with slots for the current controls.
 
     The result keeps the bindings no slot can describe, such as alternate placements
-    and framework controls, along with forms and resources. Nothing is frontend-bound.
+    and framework controls, along with resources. Nothing is frontend-bound.
     """
 
     result: PlanResult[BodyT]
@@ -110,10 +115,11 @@ class DetachedPage[BodyT: scene.Body]:
     def detach(cls, result: PlanResult[BodyT], controls: ControlTable) -> DetachedPage[BodyT]:
         slots: dict[str, ActionSlot | ActionGroupSlot] = {}
         kept: dict[str, ActionBinding] = {}
+        forms = dict(result.form_bindings)
         for key, binding in result.bindings.items():
             if isinstance(binding.handler, RouteSelection):
                 aliases = controls.groups.get(key)
-                if aliases is None or not all(aliases.get(route) in controls.actions for route in binding.routes):
+                if aliases is None or not all(aliases.get(route) in controls.by_key for route in binding.routes):
                     kept[key] = binding
                     continue
                 # Framework grouped controls carry per-action policy in their routes.
@@ -123,25 +129,47 @@ class DetachedPage[BodyT: scene.Body]:
                 slots[key] = ActionGroupSlot(
                     key, binding.mode, MappingProxyType({route: ActionSlot(aliases[route]) for route in binding.routes})
                 )
-            elif key in controls.actions:
-                slots[key] = ActionSlot(key)
+            elif (control := controls.by_key.get(key)) is not None:
+                if isinstance(control, FormTrigger):
+                    del forms[key]
+                slots[key] = ActionSlot(
+                    key,
+                    toggle_label=binding.label if isinstance(control, Toggle) else "",
+                    entity_fallback=isinstance(control, EntityPicker) and isinstance(binding.handler, SelectChoices),
+                )
             else:
                 kept[key] = binding
-        return cls(replace(result, bindings=MappingProxyType(kept)), MappingProxyType(slots))
+        return cls(
+            replace(result, bindings=MappingProxyType(kept), form_bindings=MappingProxyType(forms)),
+            MappingProxyType(slots),
+        )
 
     def bind(self, controls: ControlTable, request: PlanRequest[BodyT, Any, Any]) -> PlanResult[BodyT]:
         """Fill the slots from current controls and bind every handler for the request's frontend."""
         bindings = dict(self.result.bindings)
+        forms = dict(self.result.form_bindings)
         for key, slot in self.slots.items():
             match slot:
                 case ActionSlot():
-                    bindings[key] = controls.bind(slot, request)
+                    match controls.by_key[key]:
+                        case Action() as action:
+                            bindings[key] = action_binding(key, action)
+                        case Toggle() as toggle:
+                            bindings[key] = toggle_binding(key, toggle, slot.toggle_label)
+                        case Choices() as choices:
+                            bindings[key] = choice_binding(key, choices)
+                        case EntityPicker() as picker:
+                            bindings[key] = entity_binding(key, picker, fallback=slot.entity_fallback)
+                        case FormTrigger() as trigger:
+                            bindings[key], forms[key] = form_binding(key, trigger, request.target.capabilities)
                 case ActionGroupSlot():
                     routes = MappingProxyType(
-                        {route: controls.bind(target, request, key=route) for route, target in slot.routes.items()}
+                        {route: controls.route(target, request, route) for route, target in slot.routes.items()}
                     )
                     bindings[key] = ActionBinding(slot.key, RouteSelection(routes), slot.mode, routes=routes)
-        return prepare_bindings(replace(self.result, bindings=MappingProxyType(bindings)), request)
+        return prepare_bindings(
+            replace(self.result, bindings=MappingProxyType(bindings), form_bindings=MappingProxyType(forms)), request
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -165,9 +193,7 @@ class BoundAllocation[BodyT: scene.Body]:
         )
 
     def rebind(self, controls: ControlTable, request: PlanRequest[BodyT, Any, Any]) -> BoundAllocation[BodyT]:
-        """Keep this view for unchanged controls; otherwise bind the same source afresh."""
-        if controls == self.controls:
-            return self
+        """Start a fresh page cache for a changed callback generation."""
         return BoundAllocation(self.source, controls, request, self.capacity, self.max_bytes)
 
     def cache_snapshot(self) -> CacheStats:

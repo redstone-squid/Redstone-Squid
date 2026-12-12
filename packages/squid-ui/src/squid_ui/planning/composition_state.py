@@ -18,7 +18,7 @@ from squid_ui.planning.composition import CertificateScope, OccurrenceId, Semant
 from squid_ui.planning.identity import stable_fingerprint
 from squid_ui.planning.offers import cursor_key
 from squid_ui.planning.pagination.cursors import CursorCoordinator, MaterializedCursorRequest
-from squid_ui.planning.pagination.reuse import same_allocation_document
+from squid_ui.planning.pagination.reuse import AllocationMatch
 from squid_ui.planning.request import CompositionOptions, PlanRequest
 from squid_ui.planning.result import PlanMetrics, PlanReport, PlanResult, PlanReuse, RegionReport
 from squid_ui.planning.reveals import PendingReveals
@@ -81,38 +81,37 @@ class RetainedComposition[BodyT: scene.Body = Any, RenderTargetT = Any, AdapterT
             fingerprint,
         )
 
-    def reuse(
+    def try_reuse(
         self,
         document: Document[RenderTargetT],
         request: PlanRequest[BodyT, RenderTargetT, AdapterT],
         options: CompositionOptions,
-    ) -> PlanResult[BodyT]:
-        """Present matching certified cuts with the current authored ownership values."""
-        # Controlled coordinates do not invalidate cuts, but their new values must
-        # participate in cursor resolution. Unchanged snapshots keep the prepared graph.
+    ) -> PlanResult[BodyT] | None:
+        """Reuse only when each changed callback has a slot on the certified allocation."""
+        if (
+            request.allocation_key() != self.environment
+            or not isinstance(getattr(request.nav, "version", 0), int)
+            or request.presentation is not self.request.presentation
+            or replace(options, pages={}) != self.options
+        ):
+            return None
+        match = AllocationMatch.compare(self.document, document)
+        if match is None:
+            return None
         owner = self
-        if document != self.document:
+        if match.moved or match.rebind:
+            allocation = self.allocation
+            if match.rebind and request.custom_rules is not None:
+                return None
             graph = semantic_graph(Group(document.children, key=document.key or "@document"))
-            fingerprint = stable_fingerprint((document,), cache=request.fingerprints) if self.allocation.regions else ""
-            owner = self.prepare(
-                document, request, options, self.allocation, self.report, self.metrics, graph, fingerprint
-            )
-            owner = replace(owner, allocation=self.allocation.rebind(ControlTable.of(owner.graph), request))
+            if match.rebind:
+                controls = ControlTable.of(graph)
+                if not match.rebind.issubset(map(id, controls.by_key.values())):
+                    return None
+                allocation = allocation.rebind(controls, request)
+            fingerprint = stable_fingerprint((document,), cache=request.fingerprints) if allocation.regions else ""
+            owner = self.prepare(document, request, options, allocation, self.report, self.metrics, graph, fingerprint)
         return owner.present(options.pages, request=request, options=options)
-
-    def matches(
-        self,
-        document: Document[RenderTargetT],
-        request: PlanRequest[BodyT, RenderTargetT, AdapterT],
-        options: CompositionOptions,
-    ) -> bool:
-        return (
-            same_allocation_document(document, self.document)
-            and request.allocation_key() == self.environment
-            and isinstance(getattr(request.nav, "version", 0), int)
-            and request.presentation is self.request.presentation
-            and replace(options, pages={}) == self.options
-        )
 
     def _cursor_fingerprint(self, identity: OccurrenceId, region: RegionPages) -> str:
         """Fingerprint a region's content and cuts once per retained snapshot.

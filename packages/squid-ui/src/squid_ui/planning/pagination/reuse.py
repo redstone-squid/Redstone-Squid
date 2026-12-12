@@ -1,12 +1,6 @@
-"""Compare allocation inputs while keeping controlled coordinates out of layout identity.
+"""Compare certified layout inputs and identify the state a new render must refresh."""
 
-This comparison follows supported semantic node types. Resources,
-policies, and container structure still participate; only Controlled.value is
-ignored along with Action.on_trigger. Current action handlers must be rebound
-when presenting a reused allocation. Unknown extensions prevent reuse until they supply an explicit contract.
-"""
-
-from dataclasses import fields, replace
+from dataclasses import dataclass, field, fields, replace
 from typing import Any
 
 from squid_ui.authoring import adaptations
@@ -15,11 +9,11 @@ from squid_ui.authoring.presentations import Alternatives, TextPresentation
 from squid_ui.authoring.semantic import Document
 from squid_ui.interactions.ownership import Controlled
 from squid_ui.native import NativeNode
-from squid_ui.pages import PageOwnership
 from squid_ui.target_types import Renderable, Structure
 
 type AllocationNode = (
     Renderable[Any, Any]
+    | sem.Item[Any, Any]
     | sem.ActionRow[Any]
     | sem.Action[Any]
     | sem.RoutedAction
@@ -29,23 +23,19 @@ type AllocationNode = (
 )
 
 
-def same_allocation_document[RenderTargetT, ContextT](
-    left: Document[RenderTargetT, ContextT], right: Document[RenderTargetT, ContextT]
-) -> bool:
-    return (
-        left.key == right.key
-        and left.assets == right.assets
-        and _AllocationComparison().same_children(left.children, right.children)
-    )
+@dataclass(slots=True)
+class AllocationMatch:
+    """Changes that preserve page cuts. Control identities refer to the current document."""
 
+    moved: bool = False
+    rebind: set[int] = field(default_factory=set)
 
-class _AllocationComparison:
-    def __init__(self, *, rebind_actions: bool = True) -> None:
-        self.rebind_actions = rebind_actions
-
-    @staticmethod
-    def _page_configuration(owner: PageOwnership) -> PageOwnership:
-        return replace(owner, value=0) if isinstance(owner, Controlled) else owner
+    @classmethod
+    def compare(cls, previous: Document[Any, Any], current: Document[Any, Any]) -> AllocationMatch | None:
+        match = cls()
+        if previous.key != current.key or previous.assets != current.assets:
+            return None
+        return match if match.same_children(previous.children, current.children) else None
 
     def same_children(
         self,
@@ -60,7 +50,7 @@ class _AllocationComparison:
         match left, right:
             case sem.Details(), _ if not isinstance(left.open, Controlled):
                 return False
-            case sem.Container() | sem.Details() | adaptations.Wrapper() | sem.List(), _:
+            case sem.Container() | sem.Details() | sem.Item() | adaptations.Wrapper() | sem.List(), _:
                 # Compare metadata in place. Some classes reject empty child slots.
                 layout = Structure.of(left).layout
                 for item in fields(left):
@@ -74,13 +64,40 @@ class _AllocationComparison:
                         elif not self.same_node(a, b):
                             return False
                     elif item.name == "page" and isinstance(left, sem.Paginated | adaptations.Paged | sem.List):
-                        if self._page_configuration(a) != self._page_configuration(b):
-                            return False
+                        if a != b:
+                            if (
+                                not isinstance(a, Controlled)
+                                or not isinstance(b, Controlled)
+                                or a.on_change != b.on_change
+                            ):
+                                return False
+                            self.moved = True
                     elif a != b:
                         return False
                 return True
             case sem.Action(), sem.Action():
-                return replace(left, on_trigger=right.on_trigger) == right if self.rebind_actions else left == right
+                if left.on_trigger is not right.on_trigger:
+                    self.rebind.add(id(right))
+                    return replace(left, on_trigger=right.on_trigger) == right
+                return left == right
+            case sem.Toggle(), sem.Toggle():
+                if left.on.on_change is not right.on.on_change:
+                    self.rebind.add(id(right))
+                return left.on.value == right.on.value and replace(left, on=right.on) == right
+            case (sem.Choices(), sem.Choices()) | (sem.EntityPicker(), sem.EntityPicker()):
+                if left.selection.on_change is not right.selection.on_change:
+                    self.rebind.add(id(right))
+                return (
+                    left.selection.value == right.selection.value and replace(left, selection=right.selection) == right
+                )
+            case sem.FormTrigger(), sem.FormTrigger():
+                # Specs exclude validators and invalid-submit callbacks from equality.
+                if left.spec is not right.spec:
+                    self.rebind.add(id(right))
+                return (
+                    replace(left, spec=right.spec) == right
+                    and replace(left.spec, on_submit=right.spec.on_submit) == right.spec
+                )
             case sem.Actions(), sem.Actions():
                 return replace(left, items=()) == replace(right, items=()) and self.same_children(
                     left.items, right.items
@@ -90,13 +107,17 @@ class _AllocationComparison:
                     left.controls, right.controls
                 )
             case sem.Items(), sem.Items():
-                return isinstance(left.opened, Controlled) and left == right
+                return (
+                    isinstance(left.opened, Controlled)
+                    and replace(left, items=right.items) == right
+                    and self.same_children(left.items, right.items)
+                )
             case sem.Navigation(), sem.Navigation():
                 return isinstance(left.current, Controlled) and left == right
             case Alternatives(), Alternatives():
                 # Alternate realizations can remap source identities. Until rebinding
                 # carries that correspondence, their handlers remain allocation inputs.
-                comparison = _AllocationComparison(rebind_actions=False)
+                comparison = AllocationMatch()
                 return (
                     left.key == right.key
                     and left.priority == right.priority
@@ -107,11 +128,16 @@ class _AllocationComparison:
                         and comparison.same_node(a.node, b.node)
                         for a, b in zip(left.choices, right.choices, strict=True)
                     )
+                    and not comparison.rebind
+                    and not comparison.moved
                 )
             case sem.FallbackContent(), sem.FallbackContent():
-                comparison = _AllocationComparison(rebind_actions=False)
-                return comparison.same_node(left.primary, right.primary) and comparison.same_children(
-                    left.alternates, right.alternates
+                comparison = AllocationMatch()
+                return (
+                    comparison.same_node(left.primary, right.primary)
+                    and comparison.same_children(left.alternates, right.alternates)
+                    and not comparison.rebind
+                    and not comparison.moved
                 )
             case _ if sem.is_semantic_leaf(left):
                 return left == right

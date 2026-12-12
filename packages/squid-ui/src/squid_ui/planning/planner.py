@@ -158,15 +158,10 @@ def plan_request[RenderTargetT, AdapterT, BodyT: scene.Body](
         cache = None
         snapshot = None
     retained = request.presentation.retained_composition
-    if (
-        reuse
-        and options.automatic
-        and kind is PreparationKind.STATIC
-        and retained is not None
-        and retained.matches(document, request, options)
-    ):
-        result = retained.reuse(document, request, options)
-    else:
+    result = None
+    if reuse and options.automatic and kind is PreparationKind.STATIC and retained is not None:
+        result = retained.try_reuse(document, request, options)
+    if result is None:
         result = _Planner(
             document,
             request,
@@ -389,7 +384,7 @@ def _plan_once[RenderTargetT, AdapterT, BodyT: scene.Body, PayloadT, ResourceT, 
         raise CompositionRejectedError((UnsupportedCapability(OccurrenceId(("root",)), error.kind),)) from error
     root = next(ref for ref, unit in graph.units.items() if unit.parent is None)
     if automatic:
-        controls = ControlTable.of(graph)
+        controls = ControlTable.of(graph) if request.custom_rules is None else ControlTable({}, {})
 
         def finalize(
             built: BuiltComposition[ResourceT, BodyT, PreparationT], work_context: PlanningContext

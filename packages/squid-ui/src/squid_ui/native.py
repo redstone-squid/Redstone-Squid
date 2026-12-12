@@ -61,8 +61,6 @@ class NativeSemantics(Protocol):
 
 
 class AllocationComparison(Protocol):
-    rebind_actions: bool
-
     def same_node(self, left: Any, right: Any) -> bool: ...
 
     def same_children(self, left: tuple[Any, ...], right: tuple[Any, ...]) -> bool: ...
