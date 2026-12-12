@@ -14,7 +14,7 @@ from typing import Self, override
 from squid_reactivity._access import _CURRENT_TRANSACTION
 from squid_reactivity._cells import CellAddress
 from squid_reactivity._runtime import _runtime
-from squid_reactivity._trace import ListenerDecision, _recording
+from squid_reactivity._trace import _recording
 from squid_reactivity._tracking import Dependencies, _equal, capture_reads, observe_reads
 from squid_reactivity.topics import DependencyAddress, Topic
 from squid_reactivity.transactions._context import continuation_callback
@@ -166,11 +166,7 @@ class _QueuedConsumer:
             if self._closed:
                 return
             if recording := _recording():
-                recording._events.append(
-                    ListenerDecision(
-                        id(self), self.describe(), id(previous) if previous is not None else None, not current
-                    )
-                )
+                recording._listener(self, previous, run=not current)
             if current and previous is not None:
                 # Validation can switch a computed to new inputs without changing its value.
                 self._subscribe(previous)

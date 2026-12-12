@@ -9,7 +9,7 @@ from typing import Any, overload, override
 from squid_reactivity._access import _CURRENT_TRANSACTION, _READ_CONSISTENCY, ReactiveStateOwner, _active
 from squid_reactivity._errors import AtomicResourcePending
 from squid_reactivity._runtime import _runtime
-from squid_reactivity._trace import Computation, _recording
+from squid_reactivity._trace import _recording
 from squid_reactivity._tracking import FRAME, Dependencies, _equal, _ReactiveSource, read_only
 from squid_reactivity.resources import Failed, _AtomicResourceDescriptor
 
@@ -100,7 +100,7 @@ class _ComputedNode(_ReactiveSource):
                 current = True
         if current:
             if recording is not None:
-                recording._events.append(Computation(id(self), self._label, "hit"))
+                recording._computation(self, "hit")
             return cache
 
         # Cleared before the run, not after: a body that raises must leave the node asking to
@@ -114,13 +114,8 @@ class _ComputedNode(_ReactiveSource):
                 value = self._function(self.owner)
         except Exception as error:
             if recording:
-                recording._events.append(
-                    Computation(
-                        id(self),
-                        self._label,
-                        "pending" if isinstance(error, AtomicResourcePending) else "failed",
-                        perf_counter_ns() - start,
-                    )
+                recording._computation(
+                    self, "pending" if isinstance(error, AtomicResourcePending) else "failed", perf_counter_ns() - start
                 )
             raise
         elapsed = perf_counter_ns() - start if recording else None
@@ -130,7 +125,7 @@ class _ComputedNode(_ReactiveSource):
         cache.epoch = _runtime.epoch
         changed = cache.version == 0 or not _equal(cache.value, value)
         if recording:
-            recording._events.append(Computation(id(self), self._label, "changed" if changed else "equal", elapsed))
+            recording._computation(self, "changed" if changed else "equal", elapsed)
         if changed:
             cache.value = value
             # Versions are unique across this node's views. Separate caches starting

@@ -8,7 +8,11 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal
 
 if TYPE_CHECKING:
-    from squid_reactivity._tracking import _ReactiveSource
+    from squid_reactivity._computed import _ComputedNode
+    from squid_reactivity._tracking import Dependencies, _ReactiveSource
+    from squid_reactivity.subscriptions import _QueuedConsumer
+
+type _Outcome = Literal["hit", "changed", "equal", "failed", "pending"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -29,7 +33,7 @@ class Computation:
 
     identity: int
     name: str
-    outcome: Literal["hit", "changed", "equal", "failed", "pending"]
+    outcome: _Outcome
     duration_ns: int | None = None
 
 
@@ -43,21 +47,31 @@ class ListenerDecision:
     run: bool
 
 
+type _TraceEvent = Invalidation | Computation | ListenerDecision
+
+
 class Trace:
     """A rolling record of local events. Identities match model inspection reports."""
 
     def __init__(self, limit: int) -> None:
-        self._events: deque[Invalidation | Computation | ListenerDecision] = deque(maxlen=limit)
+        self._events: deque[_TraceEvent] = deque(maxlen=limit)
         self._active = True
 
     @property
-    def events(self) -> tuple[Invalidation | Computation | ListenerDecision, ...]:
+    def events(self) -> tuple[_TraceEvent, ...]:
         return tuple(self._events)
 
     def _invalidate(self, target: object, name: str, source: _ReactiveSource, expected: int, actual: int) -> None:
         address = source.address
         label = address._trace_label if address is not None else getattr(source, "_label", type(source).__name__)
         self._events.append(Invalidation(id(target), name, id(source), label, expected, actual))
+
+    def _computation(self, node: _ComputedNode, outcome: _Outcome, duration_ns: int | None = None) -> None:
+        self._events.append(Computation(id(node), node._label, outcome, duration_ns))
+
+    def _listener(self, listener: _QueuedConsumer, previous: Dependencies | None, *, run: bool) -> None:
+        observation = id(previous) if previous is not None else None
+        self._events.append(ListenerDecision(id(listener), listener.describe(), observation, run))
 
 
 _TRACE: ContextVar[Trace | None] = ContextVar("squid_reactivity_trace", default=None)
