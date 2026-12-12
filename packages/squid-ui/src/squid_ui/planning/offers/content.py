@@ -35,6 +35,7 @@ from squid_ui.planning.interaction_handlers import (
 )
 from squid_ui.planning.offers.navigation import cursor_key, grouped_control_key, pagination_chrome
 from squid_ui.planning.offers.policy import Offers, OfferScope
+from squid_ui.planning.pagination.navigation import NavigationActions
 from squid_ui.planning.realizations import (
     ActionsRealization,
     ClusterRealization,
@@ -742,6 +743,8 @@ def container_offers[RenderTargetT](
     occurrence = scope.occurrence
     context = scope.context
     refs = occurrence.graph.children.get(occurrence.reference, ())
+    if isinstance(value, NavigationActions) and not scope.policy.disabled_controls:
+        refs = tuple(ref for ref in refs if value.can_show(occurrence.graph.units[ref].value, disabled_controls=False))
     context.work.consume(len(refs))
     children = tuple(
         SemanticOccurrence(

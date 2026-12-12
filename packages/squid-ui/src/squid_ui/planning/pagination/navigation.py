@@ -216,6 +216,16 @@ __all__ = [
 ]
 
 
+class NavigationActions(sem.Actions[Any]):
+    """Page controls whose unavailable movements can be omitted on button-limited targets."""
+
+    __slots__ = ()
+
+    @staticmethod
+    def can_show(item: object, *, disabled_controls: bool) -> bool:
+        return disabled_controls or not isinstance(item, sem.Action | sem.RoutedAction) or item.available
+
+
 def _controls(context: NavigationContext, *extra: sem.RoutedAction | sem.FormTrigger[Any]) -> sem.Actions[Any]:
     """Previous/Next buttons, then ``extra`` and the optional batch-size form."""
     state = context.state
@@ -239,7 +249,7 @@ def _controls(context: NavigationContext, *extra: sem.RoutedAction | sem.FormTri
         else ()
     )
     size = (context.fetch_size,) if context.fetch_size is not None else ()
-    return sem.Actions(
+    return NavigationActions(
         (
             *previous,
             control(state.next_label, context.on_next, state.next_key, context.available and state.has_next),

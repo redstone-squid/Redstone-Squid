@@ -25,10 +25,11 @@ from squid_ui.factories import (
 )
 from squid_ui.interactions import ActionEvent, ChoiceEvent, SubmitEvent
 from squid_ui.interactions.forms import FormSpec, TextField
+from squid_ui.planning.pagination.navigation import NavigationContext, default_nav
 from squid_ui.runtime.definition import Component
 from squid_ui.sources import BatchSource, batch_footer
 from squid_ui_widgets._content import require_key
-from squid_ui_widgets._source_page import LoadingCopy
+from squid_ui_widgets._source_page import LoadingCopy, source_navigation_state
 from squid_ui_widgets.browsing import BrowseSession, BrowseSnapshot, Movement
 
 type SearchProvider[ItemT] = Callable[[str], BatchSource[ItemT]]
@@ -252,30 +253,25 @@ class SearchPicker[ItemT](Component):
             if entries
             else note(chrome.no_results)
         )
+        state = source_navigation_state(
+            current.loaded, self.session.source.capabilities, key=self.key, fetch_size=self.fetch_size, chrome=chrome
+        )
         navigation = (
-            build_actions(
-                action(
-                    chrome.previous,
+            default_nav(
+                NavigationContext(
+                    state,
                     partial(self._move, "previous", self.session.revision),
-                    key=f"{self.key}.previous",
-                    available=self.session.source.capabilities.backward and batch.has_previous,
-                ),
-                action(
-                    chrome.next,
                     partial(self._move, "next", self.session.revision),
-                    key=f"{self.key}.next",
-                    available=batch.has_next,
-                ),
-                key=f"{self.key}.navigation",
-                overflow="menu",
+                    chrome=chrome,
+                )
             )
-            if batch.has_previous or batch.has_next
-            else None
+            if state is not None
+            else ()
         )
         footer = batch_footer(chrome, self.session.source, current.loaded, self.fetch_size)
         return (
             picker,
-            navigation,
+            *navigation,
             note(status_text) if status_text is not None else None,
             build_actions(
                 action(self.copy.retry, partial(self._retry, self.session.revision), key=f"{self.key}.retry"),

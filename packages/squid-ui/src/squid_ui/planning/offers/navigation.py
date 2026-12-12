@@ -35,7 +35,7 @@ from squid_ui.planning.composition_input import RootRegion
 from squid_ui.planning.interaction_handlers import PresentForm
 from squid_ui.planning.interaction_semantics import DisclosureToggle, ItemBack, NavigationChoice
 from squid_ui.planning.offers.choices import choice_select
-from squid_ui.planning.pagination.navigation import NavFactory, default_nav
+from squid_ui.planning.pagination.navigation import NavFactory, NavigationActions, default_nav
 from squid_ui.planning.realizations import (
     ActionsRealization,
     ControlRealization,
@@ -138,7 +138,7 @@ def navigation_candidate[R](
                 child, replace(occurrence, identity=OccurrenceId((*occurrence.identity.path, str(index)))), context
             )
             for index, child in enumerate(node.items)
-            if (disabled_controls or not isinstance(child, sem.Action | sem.RoutedAction) or child.available)
+            if NavigationActions.can_show(child, disabled_controls=disabled_controls)
             and (not isinstance(child, sem.FormTrigger) or _FORM_CAPABILITIES.intersection(context.capabilities))
         )
     elif isinstance(node, sem.Action | sem.RoutedAction):
