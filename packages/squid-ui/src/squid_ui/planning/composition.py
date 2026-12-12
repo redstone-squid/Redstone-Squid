@@ -113,7 +113,11 @@ class ContextualChrome[RenderTargetT, PayloadT]:
 
 @dataclass(frozen=True, slots=True)
 class PageWeights:
-    """A lower bound per source unit, stored as cumulative costs for contiguous cuts."""
+    """Cumulative costs for contiguous cuts plus a fixed adjustment per page.
+
+    A list can charge each row for its separator and subtract one separator
+    per page. Even a single unit must cost at least zero after adjustment.
+    """
 
     axis: Axis
     prefix: tuple[int, ...]
@@ -123,8 +127,7 @@ class PageWeights:
         if (
             not self.prefix
             or self.prefix[0] != 0
-            or self.overhead < 0
-            or any(left > right for left, right in pairwise(self.prefix))
+            or any(right - left < max(0, -self.overhead) for left, right in pairwise(self.prefix))
         ):
             message = "page weights require nonnegative costs and a prefix starting at zero"
             raise LayoutInvariantError(message)
