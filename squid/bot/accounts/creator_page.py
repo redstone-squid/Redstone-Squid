@@ -5,10 +5,11 @@ from uuid import UUID
 
 import squid_ui as sl
 import squid_ui.ext.discord as sd
-from squid.bot.accounts.portfolio import PortfolioScreen, Specialists, build_count
+from squid.bot.accounts.portfolio import PortfolioScreen, Specialists
 from squid.bot.accounts.profile_render import public_profile_fields
 from squid.bot.app import RedstoneSquid
 from squid.bot.catalogue.browse import BuildBrowseScreen
+from squid.bot.catalogue.build_label import build_count
 from squid.bot.follows import follow_control
 from squid.bot.routes import AppRequest, AppRoutes, ScreenUnavailable
 from squid.bot.ui import card_node, tr, truncate_display_text

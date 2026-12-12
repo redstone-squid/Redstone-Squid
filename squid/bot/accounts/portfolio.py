@@ -9,6 +9,7 @@ import squid_ui as sl
 import squid_ui.ext.discord as sd
 from squid.bot.app import RedstoneSquid
 from squid.bot.catalogue.browse import BuildBrowseScreen
+from squid.bot.catalogue.build_label import build_count
 from squid.bot.catalogue.build_records import HistoryScreen
 from squid.bot.routes import AppRequest, AppRoutes, ScreenUnavailable
 from squid.bot.ui import tr, truncate_display_text
@@ -19,7 +20,6 @@ from squid.core.records.application.metrics import MetricUnit, RecordMetric
 from squid.core.records.domain import BuildKind, RecordFact
 from squid.core.search.application.completion import render_value
 from squid.core.vocabulary import BUILD_KINDS, DOOR_ORIENTATIONS, RECORD_FACTS
-from squid_i18n import Text
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 router = AppRoutes()
@@ -99,17 +99,6 @@ class Specialists(sd.Screen[None, Any, RedstoneSquid]):
             choose,
             pages[0] if len(pages) == 1 else sl.paginated(*pages, key=f"people-{self.category}", title="", page_size=1),
         )
-
-
-def build_count(count: int) -> Text:
-    return tr(
-        t"""
-        creator-page-build-count = {{ $count ->
-            [one] {count} build
-           *[other] {count} builds
-        }}
-        """
-    )
 
 
 class PortfolioScreen(sd.Screen[None, Any, RedstoneSquid]):

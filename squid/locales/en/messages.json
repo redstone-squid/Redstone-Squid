@@ -3686,21 +3686,6 @@
       "squid/bot/accounts/claims.py:247"
     ]
   },
-  "bot-consent-build": {
-    "fingerprint": "9ae67994ebac87ab5edea812c32d5c555a33f9d3697ab6db899e7624314ca151",
-    "attributes": [],
-    "has_value": true,
-    "arguments": [
-      {
-        "name": "count",
-        "function": null,
-        "options": []
-      }
-    ],
-    "locations": [
-      "squid/bot/accounts/link_confirmation.py:155"
-    ]
-  },
   "bot-consent-value": {
     "fingerprint": "5990ad7923c965b8500cc659e96641e5fd9a0d17054f4cedfc853755cccb4539",
     "attributes": [],
@@ -12673,7 +12658,7 @@
       }
     ],
     "locations": [
-      "squid/bot/accounts/portfolio.py:105"
+      "squid/bot/catalogue/build_label.py:23"
     ]
   },
   "creator-page-builds": {
@@ -25136,21 +25121,6 @@
       "squid/bot/catalogue/search/labels.py:91"
     ]
   },
-  "search-grouped-build-count": {
-    "fingerprint": "4938b522e2b3f2b3e50a8b03e3cc7829e582da54c7440b57152d9d9901bfec2e",
-    "attributes": [],
-    "has_value": true,
-    "arguments": [
-      {
-        "name": "total",
-        "function": null,
-        "options": []
-      }
-    ],
-    "locations": [
-      "squid/bot/catalogue/search/results.py:575"
-    ]
-  },
   "search-grouped-build-details": {
     "fingerprint": "1894a276add7f3a75fc29dc5594ec207456f20b89b8e4077dda1a288761b1eb6",
     "attributes": [],
@@ -25188,7 +25158,7 @@
     ]
   },
   "search-grouped-result-count": {
-    "fingerprint": "dcfbfc91f893e37e9d6ad952702c48caad81f85bb84b5ea1cc97a32d2975d0c8",
+    "fingerprint": "f9182d10f7589cabfb7daabc9ddead6f21355a506d9179f6fd300cd374866236",
     "attributes": [],
     "has_value": true,
     "arguments": [
@@ -25199,7 +25169,7 @@
       }
     ],
     "locations": [
-      "squid/bot/catalogue/search/results.py:577"
+      "squid/bot/catalogue/search/results.py:571"
     ]
   },
   "search-grouped-tied-holders": {

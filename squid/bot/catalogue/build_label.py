@@ -6,6 +6,7 @@ from squid.core.builds.application.queries import CatalogueBuildRow, PublicBuild
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import Build
 from squid.core.catalogue.domain import CatalogueName
+from squid.core.i18n import tr
 from squid.core.notifications.domain import NotifiedBuild
 from squid.core.records.application.metrics import RecordHolderSummary
 from squid.core.search.application.results import BuildSearchHit
@@ -15,6 +16,18 @@ from squid_i18n import Text
 type LabelledBuild = (
     Build | CatalogueBuildRow | PublicBuildSummary | BuildSearchHit | RecordHolderSummary | NotifiedBuild
 )
+
+
+def build_count(count: int | str) -> Text:
+    """Use a number for exact counts and a label such as 100+ for a lower bound."""
+    return tr(
+        t"""
+        creator-page-build-count = {{ $count ->
+            [one] {count} build
+           *[other] {count} builds
+        }}
+        """
+    )
 
 
 def build_label(

@@ -5,6 +5,7 @@ from typing import override
 
 import squid_ui as sl
 import squid_ui.ext.discord as sd
+from squid.bot.catalogue.build_label import build_count
 from squid.bot.ui import tr
 from squid.core.accounts.domain import (
     PRIVACY_NOTICE,
@@ -151,15 +152,7 @@ def _link_credit_value(preview: LinkPreview) -> sl.TextLike:
         return md_tr(
             t"consent-no-credits-notice = No build credits **{username}** yet, so nothing is reattributed.",
         )
-    count = credit.build_count
-    builds = md_tr(
-        t"""
-        bot-consent-build = {{ $count ->
-            [one] {count} build
-           *[other] {count} builds
-        }}
-        """,
-    )
+    builds = build_count(credit.build_count)
     if credit.is_contested:
         name = credit.name
         return md_tr(

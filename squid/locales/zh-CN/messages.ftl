@@ -591,11 +591,6 @@ auth-key-pepper-required = API密钥胡椒不得为空。
 bot-claims-view-value =
     { "*" }*{ $heading }**
     { $detail }
-bot-consent-build =
-    { $count ->
-        [one] { $count }建筑
-       *[other] { $count }建筑
-    }
 bot-consent-value =
     { "*" }*{ $username }**
     `{ $uuid }`
@@ -2398,12 +2393,11 @@ search-filter-is-set = { $name }设定
 search-filter-keywords = 关键词:{ $words }
 search-filter-not = 否:{ $inner }
 search-filter-range = { $name }{ $lower }改为{ $upper }
-search-grouped-build-count = { $total }作品
 search-grouped-build-details = 作品详情
 search-grouped-loading-build = 正在装入构建...
 search-grouped-matching-records = 匹配记录
 search-grouped-records = 纪录
-search-grouped-result-count = { $total }结果
+search-grouped-result-count = { $total } 条结果
 search-grouped-tied-holders = 共同保持此纪录的作品
 search-k-positive = K 必须是正数
 search-match-holder = 保持纪录的作品

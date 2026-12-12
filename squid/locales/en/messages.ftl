@@ -1099,13 +1099,6 @@ bot-claims-view-value =
     { "*" }*{ $heading }**
     { $detail }
 
-# squid/bot/accounts/link_confirmation.py:155
-bot-consent-build =
-    { $count ->
-        [one] { $count } build
-       *[other] { $count } builds
-    }
-
 # squid/bot/accounts/link_confirmation.py:83
 bot-consent-value =
     { "*" }*{ $username }**
@@ -3815,7 +3808,7 @@ core-supplied-value-invalid = The supplied value is invalid.
 # squid/bot/accounts/creator_page.py:92
 creator-name-portfolio = Explore a credited name
 
-# squid/bot/accounts/portfolio.py:105
+# squid/bot/catalogue/build_label.py:23
 creator-page-build-count =
     { $count ->
         [one] { $count } build
@@ -7499,9 +7492,6 @@ search-filter-not = Not: { $inner }
 # squid/bot/catalogue/search/labels.py:91
 search-filter-range = { $name } { $lower } to { $upper }
 
-# squid/bot/catalogue/search/results.py:575
-search-grouped-build-count = { $total } builds
-
 # squid/bot/catalogue/search/results.py:337
 search-grouped-build-details = Build details
 
@@ -7514,8 +7504,12 @@ search-grouped-matching-records = Matching records
 # squid/bot/catalogue/search/results.py:268
 search-grouped-records = Records
 
-# squid/bot/catalogue/search/results.py:577
-search-grouped-result-count = { $total } results
+# squid/bot/catalogue/search/results.py:571
+search-grouped-result-count =
+    { $total ->
+        [one] { $total } result
+       *[other] { $total } results
+    }
 
 # squid/bot/catalogue/record_display.py:77
 search-grouped-tied-holders = Builds sharing this record

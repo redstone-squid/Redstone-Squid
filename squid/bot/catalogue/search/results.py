@@ -9,7 +9,7 @@ import squid_ui.ext.discord as sd
 import squid_ui_widgets as sp
 from squid.bot.app import RedstoneSquid
 from squid.bot.catalogue import MAX_CATALOGUE_PAGE_SIZE
-from squid.bot.catalogue.build_label import build_label, build_subtitle
+from squid.bot.catalogue.build_label import build_count, build_label, build_subtitle
 from squid.bot.catalogue.build_records import history_action
 from squid.bot.catalogue.record_display import BuildOpener, record_result_line, record_results
 from squid.bot.catalogue.rows import DETAIL_INDENT, build_row, catalogue_row
@@ -562,13 +562,21 @@ class SearchScreen(sd.Screen[None, Any, RedstoneSquid]):
         page = loaded.batch.page
         request = loaded.batch.request
         notes: list[sl.TextLike] = []
-        if request.scope is not SearchScope.RECORDS and (request.group_by_build or page.total_is_bounded):
-            total = f"{page.total}+" if page.total_is_bounded else str(page.total)
-            notes.append(
-                tr(t"search-grouped-build-count = {total} builds")
-                if request.group_by_build and request.scope in {SearchScope.BUILDS, SearchScope.RECORDS}
-                else tr(t"search-grouped-result-count = {total} results")
-            )
+        if page.hits and request.scope is not SearchScope.RECORDS and (request.group_by_build or page.total_is_bounded):
+            total = f"{page.total}+" if page.total_is_bounded else page.total
+            if request.group_by_build and request.scope is SearchScope.BUILDS:
+                notes.append(build_count(total))
+            else:
+                notes.append(
+                    tr(
+                        t"""
+                        search-grouped-result-count = {{ $total ->
+                            [one] {total} result
+                           *[other] {total} results
+                        }}
+                        """
+                    )
+                )
         if page.records_indexing:
             notes.append(tr(t"search-records-indexing = Records are still being indexed."))
         elif not page.hits:
