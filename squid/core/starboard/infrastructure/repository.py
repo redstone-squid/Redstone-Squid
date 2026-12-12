@@ -1,8 +1,9 @@
 """PostgreSQL starboard repository."""
 
 from collections.abc import Callable, Collection, Mapping, Sequence
+from itertools import batched
 
-from sqlalchemy import case, delete, func, or_, select, union, update
+from sqlalchemy import case, delete, func, insert, or_, select, union, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -159,24 +160,30 @@ class PostgresStarboardRepository:
                 .returning(StarboardVote.starboard_id)
             )
         )
-        for user_id, vote in votes:
-            starboard_ids.add(vote.config.id)
+        for batch in batched(votes, 1000, strict=False):
             await session.execute(
-                pg_insert(StarboardVote).values(
-                    starboard_id=vote.config.id,
-                    origin_message_id=origin.id,
-                    user_id=user_id,
-                    emoji=vote.emoji,
-                    direction=vote.direction,
-                    weight=vote.weight,
-                    target_author_id=origin.author_id,
-                )
+                insert(StarboardVote),
+                [
+                    {
+                        "starboard_id": vote.config.id,
+                        "origin_message_id": origin.id,
+                        "user_id": user_id,
+                        "emoji": vote.emoji,
+                        "direction": vote.direction,
+                        "weight": vote.weight,
+                        "target_author_id": origin.author_id,
+                    }
+                    for user_id, vote in batch
+                ],
             )
+        if votes:
+            current_boards = {vote.config.id for _, vote in votes}
             await session.execute(
-                pg_insert(StarboardEntry)
-                .values(starboard_id=vote.config.id, origin_message_id=origin.id)
-                .on_conflict_do_nothing()
+                pg_insert(StarboardEntry).on_conflict_do_nothing(),
+                [{"starboard_id": board_id, "origin_message_id": origin.id} for board_id in current_boards],
             )
+            # Boards that lost their last vote still need their scores reset.
+            starboard_ids.update(current_boards)
         return await self._refresh_locked(session, origin.id, starboard_ids, force=True)
 
     async def clear_votes(self, origin_message_id: int, emoji: str | None = None) -> Sequence[EntryKey]:

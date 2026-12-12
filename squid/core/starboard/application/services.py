@@ -50,9 +50,14 @@ class StarboardService:
 
     @staticmethod
     def _weight_policy(repository: StarboardRepository) -> RoleWeightPolicy:
+        # The policy lives for one transaction with the matching boards locked.
+        weights: dict[WeightScope, tuple[RoleMultiplier, ...]] = {}
+
         async def multipliers(scope: WeightScope) -> tuple[RoleMultiplier, ...]:
-            configured = await repository.role_multipliers(scope.scope_id or 0)
-            return tuple(RoleMultiplier(scope, role_id, value) for role_id, value in configured.items())
+            if scope not in weights:
+                configured = await repository.role_multipliers(scope.scope_id or 0)
+                weights[scope] = tuple(RoleMultiplier(scope, role_id, value) for role_id, value in configured.items())
+            return weights[scope]
 
         return RoleWeightPolicy(multipliers, staff_multiplier=1.0)
 
