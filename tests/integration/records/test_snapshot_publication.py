@@ -1,5 +1,6 @@
 """Publication ordering and catch-up use captured inputs, not worker completion order."""
 
+from dataclasses import replace
 from datetime import UTC, datetime
 from decimal import Decimal
 from functools import partial
@@ -18,7 +19,7 @@ from squid.core.accounts.models import Account
 from squid.core.actors import ActingContext, AnonymousActor, WorkerActor
 from squid.core.auth.application.viewer import ViewerQueries
 from squid.core.builds.domain import BuildStatus
-from squid.core.builds.form import SubmissionOrigin
+from squid.core.builds.form import CURRENT_SUBMISSION_SCHEMA_REVISION, SubmissionOrigin
 from squid.core.builds.models import BuildVersion, Door
 from squid.core.records.application import RecordComputationService
 from squid.core.records.application.computation.batch import ComputationBatch, RebuildSummary
@@ -323,6 +324,38 @@ async def test_preview_saved_draft_and_historical_edit_without_publishing(
     assert first.outcome == "undecided"
     assert first.missing[0].fields == ("completion",)
     drafts.get_accessible.assert_awaited_once_with(key)
+    # New drafts keep their family formula in answers, with no fixed opening required.
+    draft = drafts.get_accessible.return_value
+    drafts.get_accessible.return_value = replace(
+        draft,
+        snapshot=replace(
+            draft.snapshot,
+            schema_revision=CURRENT_SUBMISSION_SCHEMA_REVISION,
+            answers={
+                "door_orientation": "door",
+                "door_expansion": {
+                    "parameters": [
+                        {
+                            "name": "n",
+                            "minimum": 1,
+                            "maximum_kind": "unbounded",
+                            "initial_steps": [],
+                            "repeating_steps": [1],
+                        }
+                    ],
+                    "branches": [
+                        {"opening_width": "n", "opening_height": "2", "opening_depth": "1", "volume": "40+20n"}
+                    ],
+                },
+            },
+        ),
+    )
+    family = await previews.draft(key)
+    assert not family.missing_fields
+    award = next(row for row in family.records if row.record_id == smallest.record_id and row.release is None)
+    assert award.outcome == "holds"
+    assert next(delta.difference for delta in award.current_holders[0].deltas if delta.metric == "volume") == -20
+
     views.submission.return_value = SubmissionDetail(
         SubmissionSummary(
             key,

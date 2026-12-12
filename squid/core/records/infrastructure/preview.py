@@ -96,14 +96,8 @@ class PostgresPreviewReader:
             build = preview_build(
                 subject.snapshot.category, subject.snapshot.answers, approved, ai_generated=subject.ingested
             )
-            if build is not None:
-                for field in ("patterns", "restrictions"):
-                    keys = subject.snapshot.answers.get(field)
-                    if isinstance(keys, list):
-                        build.tags.extend(
-                            TagAssignment(approved[key]) for key in keys if isinstance(key, str) and key in approved
-                        )
-            if isinstance(build, Door):
+            # Current forms carry expansion in answers. Only older drafts store it separately.
+            if isinstance(build, Door) and subject.door_expansion is not None:
                 build.parameterization = subject.door_expansion
             if build is not None:
                 if subject.snapshot.schema_revision >= COMPATIBILITY_ATTESTATION_REVISION:
@@ -197,18 +191,25 @@ class PostgresPreviewReader:
                 missing.append("movement_orientation")
             if build.extension_length is None:
                 missing.append("extension_length")
-            candidate = None if missing else extender_candidate(build, versions=compatible, bedrock=bedrock)
+            candidate = (
+                None
+                if missing
+                else extender_candidate(build, versions=compatible, bedrock=bedrock, definitions=approved)
+            )
         if candidate is None:
             return RecordPreview(revision, at, tuple(missing), (), name)
         kind = candidate.kind
         pin = await self._settings.active_current_version_id()
+        bedrock_pin = await self._settings.active_current_version_id("Bedrock")
         generation = await self._publication.input_generation(kind)
         snapshot = RecordSnapshot(
             rules_revision_id=await self._settings.active_rules_revision_id(),
             kind=kind,
-            version_ids=tuple(dict.fromkeys((None, pin))),
+            version_ids=tuple(dict.fromkeys((None, pin, bedrock_pin))),
+            bedrock_version_ids=bedrock,
+            java_pin=pin,
             sources=await cache.get(kind, generation, partial(candidates.list_confirmed, kind)),
-            bedrock_pin=await self._settings.active_current_version_id("Bedrock"),
+            bedrock_pin=bedrock_pin,
             requested=tuple(await self._publication.list_requested_categories(kind)),
             captured_at=at,
             input_generation=generation,
