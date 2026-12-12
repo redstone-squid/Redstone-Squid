@@ -15,6 +15,7 @@ from squid_reactivity._access import _CURRENT_TRANSACTION
 from squid_reactivity._addresses import CellAddress
 from squid_reactivity._delivery import schedule
 from squid_reactivity._evaluation import _equal
+from squid_reactivity._trace import ListenerDecision, _recording
 from squid_reactivity._tracking import Dependencies, capture_reads, observe_reads
 from squid_reactivity.topics import DependencyAddress, Topic
 from squid_reactivity.transactions._context import continuation_callback
@@ -23,7 +24,7 @@ _log = logging.getLogger(__name__)
 
 
 def _name(function: Callable[..., object]) -> str:
-    return getattr(function, "__qualname__", None) or repr(function)
+    return getattr(function, "__qualname__", None) or type(function).__qualname__
 
 
 class Subscriptions:
@@ -171,10 +172,20 @@ class _QueuedConsumer:
         if self._closed:
             return
         try:
-            if self._dependencies is not None and self._dependencies.current():
+            previous = self._dependencies
+            current = previous is not None and previous.current()
+            if self._closed:
+                return
+            if recording := _recording():
+                recording._events.append(
+                    ListenerDecision(
+                        id(self), self.describe(), id(previous) if previous is not None else None, not current
+                    )
+                )
+            if current and previous is not None:
                 # Validation can switch a computed to new inputs without changing its value.
-                self._subscribe(self._dependencies)
-            elif not self._closed:
+                self._subscribe(previous)
+            else:
                 self._rerun()
         except Exception:
             # Validation can execute user code too. Keep the last subscriptions for retry.

@@ -40,7 +40,7 @@ from squid_reactivity._errors import ResourceNotReadyError as ResourceNotReadyEr
 from squid_reactivity._evaluation import cycle_path, settling
 from squid_reactivity._frame import FRAME
 from squid_reactivity._runtime import _bump_epoch
-from squid_reactivity._tracking import _DependencyCollector, _ReactiveSource
+from squid_reactivity._tracking import _DependencyCollector, _inputs_current, _ReactiveSource
 from squid_reactivity.completion import Completion
 from squid_reactivity.diagnostics import ResourceEventSnapshot
 from squid_reactivity.diagnostics._observers import emit_async_event
@@ -344,7 +344,7 @@ class Resource[ValueT](AsyncBinding[ResourceStatus[ValueT]], _ReactiveSource, Su
         try:
             # Snapshotted: `settle()` re-checks a source, which can reach back into this
             # resource, and a load still recording would otherwise resize the dict under us.
-            moved = watched and any(source.validated_version() != seen for source, seen in tuple(watched.items()))
+            moved = not _inputs_current(self, self._label, tuple(watched.items()))
         finally:
             self._rechecking = False
         if moved:

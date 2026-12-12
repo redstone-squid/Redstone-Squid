@@ -2,6 +2,7 @@
 
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
+from time import perf_counter_ns
 from typing import Any, override
 
 from squid_reactivity._access import _READ_CONSISTENCY, ReactiveStateOwner, _active
@@ -9,7 +10,8 @@ from squid_reactivity._errors import _AtomicResourcePending
 from squid_reactivity._evaluation import _equal, entering
 from squid_reactivity._frame import FRAME
 from squid_reactivity._runtime import _runtime
-from squid_reactivity._tracking import _DependencyCollector, _ReactiveSource
+from squid_reactivity._trace import Computation, _recording
+from squid_reactivity._tracking import _DependencyCollector, _inputs_current, _ReactiveSource
 
 
 class _ComputedProperty:
@@ -84,27 +86,43 @@ class _Derived(_ReactiveSource):
 
     def _validated_cache(self) -> _ComputedCache:
         cache = self.current_cache()
-        if cache.epoch == _runtime.epoch:
+        recording = _recording()
+        if cache.epoch == _runtime.epoch or (
+            cache.settled and _inputs_current(self, self._label, cache.sources.items())
+        ):
+            cache.epoch = _runtime.epoch
+            if recording:
+                recording._events.append(Computation(id(self), self._label, "hit"))
             return cache
-        if cache.settled:
-            for source, seen in cache.sources.items():
-                if source.validated_version() != seen:
-                    break
-            else:
-                cache.epoch = _runtime.epoch
-                return cache
         # Cleared before the run, not after: a body that raises must leave the node asking to
         # be recomputed rather than holding a value nothing verified.
         cache.settled = False
         cache.epoch = -1
         cache.sources = {}
-        with FRAME.set(FRAME.get()._replace(collector=cache, stack=entering(self), read_only=object())):
-            value = self._function(self.owner)
+        start = perf_counter_ns() if recording else 0
+        try:
+            with FRAME.set(FRAME.get()._replace(collector=cache, stack=entering(self), read_only=object())):
+                value = self._function(self.owner)
+        except Exception as error:
+            if recording:
+                recording._events.append(
+                    Computation(
+                        id(self),
+                        self._label,
+                        "pending" if isinstance(error, _AtomicResourcePending) else "failed",
+                        perf_counter_ns() - start,
+                    )
+                )
+            raise
+        elapsed = perf_counter_ns() - start if recording else None
         cache.settled = True
         # Recomputing is not a write, so the epoch stays put: nothing downstream can be stale
         # from it, and bumping would make every settled node on the thread walk its sources.
         cache.epoch = _runtime.epoch
-        if cache.version == 0 or not _equal(cache.value, value):
+        changed = cache.version == 0 or not _equal(cache.value, value)
+        if recording:
+            recording._events.append(Computation(id(self), self._label, "changed" if changed else "equal", elapsed))
+        if changed:
             cache.value = value
             # Versions are unique across this node's views. Separate caches starting
             # at version 1 could otherwise make different results appear identical.

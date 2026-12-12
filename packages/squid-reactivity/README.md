@@ -225,6 +225,29 @@ precedence over strong reads, which take precedence over ordinary reads of writt
 Versions are sampled at validation, before publication; snapshots retain no cell values or owners.
 Empty conditions mean no cell version checks applied. Participant-specific checks are not included.
 
+## Tracing invalidation
+
+Use a local trace to see why a computed ran or a listener skipped a change.
+
+```python
+from squid_reactivity.inspection import trace
+
+with trace() as recording:
+    before = counter.doubled
+    counter.count += 1
+    after = counter.doubled
+
+for event in recording.events:
+    print(event)
+```
+
+Validation stops at the first changed input. Each `Invalidation` links that input to a
+computed, resource, or observation by identity and records the versions it compared.
+Match those IDs with `inspect_cells()`, `inspect_computed()`, or a listener decision's
+`observation_id`. `Computation` records cache hits and timed evaluations, including equal
+results that leave downstream caches valid. The innermost trace keeps the last 100 events
+by default. It stores no model instances or field values.
+
 ## Asynchronous values
 
 ```python

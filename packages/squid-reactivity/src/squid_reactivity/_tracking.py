@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Protocol
 
 from squid_reactivity._frame import FRAME
+from squid_reactivity._trace import _recording
 
 if TYPE_CHECKING:
     from squid_reactivity.topics import DependencyAddress
@@ -39,6 +40,17 @@ class _ReactiveSource(Protocol):
         ...
 
 
+def _inputs_current(target: object, name: str, inputs: Iterable[tuple[_ReactiveSource, int]]) -> bool:
+    """Stop at the first mismatch. Further validation could run more user code."""
+    for source, seen in inputs:
+        actual = source.validated_version()
+        if actual != seen:
+            if recording := _recording():
+                recording._invalidate(target, name, source, seen, actual)
+            return False
+    return True
+
+
 class _DependencyCollector(Protocol):
     """Receive source versions observed by a computation or asynchronous load."""
 
@@ -65,7 +77,7 @@ class Dependencies(_DependencyCollector):
         recomputes to the same value leaves the computed's version unchanged and therefore does
         not invalidate a cached pure projection.
         """
-        return all(source.validated_version() == seen for source, seen in tuple(self.sources.items()))
+        return _inputs_current(self, "Dependencies", tuple(self.sources.items()))
 
     def addresses(self) -> tuple[DependencyAddress, ...]:
         """Every addressed cell this run reached, deduplicated, in read order.
