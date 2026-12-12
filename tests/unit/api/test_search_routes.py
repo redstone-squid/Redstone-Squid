@@ -1,6 +1,7 @@
 """Cross-resource search and suggestion route tests."""
 
 from collections.abc import Sequence
+from dataclasses import replace
 from typing import NamedTuple, override
 
 import pytest
@@ -40,12 +41,12 @@ class SearchRecorder(SearchService):
     @override
     async def search(self, request: SearchRequest, *, registry: FieldRegistry | None = None) -> SearchPage:
         self.requests.append(request)
+        if request.include_counts:
+            return replace(
+                self.page,
+                counts={SearchScope.ALL: 7, SearchScope.BUILDS: 4, SearchScope.RECORDS: None, SearchScope.METADATA: 3},
+            )
         return self.page
-
-    @override
-    async def counts(self, request: SearchRequest) -> dict[SearchScope, int | None]:
-        self.requests.append(request)
-        return {SearchScope.ALL: 7, SearchScope.BUILDS: 4, SearchScope.RECORDS: None, SearchScope.METADATA: 3}
 
     @override
     async def suggest(self, query: str | SearchQuery, *, limit: int = 5) -> tuple[str, ...]:

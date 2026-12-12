@@ -8,7 +8,6 @@ from uuid import UUID
 
 import pytest
 
-from squid.core.actors import ActingContext, AnonymousActor
 from squid.core.builds.application.queries import (
     PublicBuildCreator,
     PublicBuildDimensions,
@@ -363,9 +362,9 @@ async def test_service_lists_the_parsed_clauses_with_each_page() -> None:
 async def test_service_counts_each_scope_and_skips_scopes_that_cannot_run_the_query() -> None:
     service = SearchService(uow_factory=partial(SearchUnitOfWork, FakeSearchBackend()), builds=NoPublicBuilds())
 
-    counts = await service.counts(SearchRequest("criterion:fastest"))
+    page = await service.search(SearchRequest("criterion:fastest", include_counts=True))
 
-    assert counts == {
+    assert page.counts == {
         SearchScope.RECORDS: len("records"),
         SearchScope.BUILDS: None,
         SearchScope.METADATA: len("metadata"),
@@ -380,10 +379,10 @@ async def test_distribution_omits_only_its_own_control() -> None:
         "width:2 OR width:9",
         scope=SearchScope.BUILDS,
         ranges=(SearchRange("width", None, 3), SearchRange("opening_time", 4, None)),
+        distributions=("width",),
     )
-    context = ActingContext.direct(AnonymousActor())
-    assert await service.distributions(request, ("width",)) == {"width": [(1, 2, 3)]}
+    page = await service.search(request)
+    assert page.distributions == {"width": [(1, 2, 3)]}
     parser = SearchQueryParser(DEFAULT_FIELD_REGISTRY, scope=request.scope)
     assert backend.calls[-1][1] == parser.parse("(width:2 OR width:9) opening_time>=4")
-    await service.search(request)
-    assert backend.calls[-1][1] == parser.parse("(width:2 OR width:9) width<=3 opening_time>=4")
+    assert backend.calls[-2][1] == parser.parse("(width:2 OR width:9) width<=3 opening_time>=4")

@@ -15,7 +15,7 @@ from squid.core.search.application.ports import QueryEmbedding, SearchBackend
 from squid.core.search.application.query_analysis import is_filter_only
 from squid.core.search.application.results import BuildSearchHit, RecordSearchHit, SearchHit, SearchPage
 from squid.core.search.domain import QueryClause, SearchMode, SearchQuery, SearchRequest, SearchScope
-from squid.core.search.domain.models import HistogramField, SearchRange
+from squid.core.search.domain.models import SearchRange
 from squid.core.search.domain.query import BooleanOperator, combine_clauses
 from squid.core.unit_of_work import UnitOfWork, UnitOfWorkFactory
 from squid.core.validation import (
@@ -89,7 +89,13 @@ class SearchService:
         transaction. An embedding failure is logged and leaves the backend to
         return lexical results with a warning.
         """
-        if registry is None and (request.parsed_query is None or request.sort is not None or request.ranges):
+        if registry is None and (
+            request.parsed_query is None
+            or request.sort is not None
+            or request.ranges
+            or request.include_counts
+            or request.distributions
+        ):
             registry = await self.fields()
         query: SearchQuery | None = request.parsed_query
         clauses: tuple[QueryClause, ...] = ()
@@ -128,8 +134,22 @@ class SearchService:
                     query_embedding = QueryEmbedding(vector, self._embedding_model.model_name)
             except Exception:
                 logger.exception("Search query embedding generation failed")
+        counts = None
+        bins = None
         async with self._uow_factory() as uow:
-            result = await uow.search.search(request, query, sort_field=sort_field, query_embedding=query_embedding)
+            backend = uow.search
+            result = await backend.search(request, query, sort_field=sort_field, query_embedding=query_embedding)
+            if request.distributions:
+                assert registry is not None
+                parser = SearchQueryParser(registry, scope=request.scope)
+                bins = {}
+                for field in request.distributions:
+                    ranges = tuple(control for control in request.ranges if control.field != field)
+                    filtered = _apply_ranges(parser, input_query, ranges)
+                    bins[field] = await backend.histogram(request, filtered, field)
+            if request.include_counts:
+                assert registry is not None
+                counts = await self._counts(backend, registry, request, query)
         offset = request.offset if result.offset is None else result.offset
         following = offset + request.page_size
         return SearchPage(
@@ -143,6 +163,8 @@ class SearchService:
             offset=offset,
             clauses=clauses,
             query=input_query,
+            counts=counts,
+            distributions=bins,
         )
 
     async def build_records(
@@ -186,38 +208,25 @@ class SearchService:
             for hit in hits
         )
 
-    async def distributions(
-        self, request: SearchRequest, fields: tuple[HistogramField, ...]
-    ) -> dict[str, list[tuple[int, int, int]]]:
-        async with self._uow_factory() as uow:
-            registry = await uow.search_fields.registry()
-            parser = SearchQueryParser(registry, scope=request.scope)
-            typed = request.parsed_query or parser.parse(request.query)
-            bins: dict[str, list[tuple[int, int, int]]] = {}
-            for field in fields:
-                ranges = tuple(control for control in request.ranges if control.field != field)
-                query = _apply_ranges(parser, typed, ranges)
-                bins[field] = await uow.search.histogram(request, query, field)
-            return bins
-
-    async def counts(self, request: SearchRequest) -> dict[SearchScope, int | None]:
-        """Count the matches of `request.query` in every scope.
-
-        Counts ignore grouping and the ranked candidate limit, so they can exceed
-        a page's total. A scope that cannot express the query counts None.
-        """
-        async with self._uow_factory() as uow:
-            registry = await uow.search_fields.registry()
-            counts: dict[SearchScope, int | None] = {}
-            for scope in SearchScope:
-                try:
-                    parser = SearchQueryParser(registry, scope=scope)
-                    query = _apply_ranges(parser, parser.parse(request.query), request.ranges)
-                except ValidationError:
-                    counts[scope] = None
-                    continue
-                counts[scope] = await uow.search.count(replace(request, scope=scope), query)
-            return counts
+    @staticmethod
+    async def _counts(
+        backend: SearchBackend, registry: FieldRegistry, request: SearchRequest, current: SearchQuery
+    ) -> dict[SearchScope, int | None]:
+        """Count ungrouped matches without the ranking limit, skipping incompatible scopes."""
+        counts: dict[SearchScope, int | None] = {}
+        for scope in SearchScope:
+            if scope is request.scope:
+                counts[scope] = await backend.count(request, current)
+                continue
+            try:
+                parser = SearchQueryParser(registry, scope=scope)
+                query = _apply_ranges(parser, parser.parse(request.query), request.ranges)
+            except ValidationError:
+                counts[scope] = None
+                continue
+            scoped = replace(request, scope=scope, parsed_query=None, related_record_limit=None)
+            counts[scope] = await backend.count(scoped, query)
+        return counts
 
     async def suggest(self, query: str | SearchQuery, *, limit: int = 5) -> tuple[str, ...]:
         """Suggest indexed titles; limit must be between 1 and 25."""

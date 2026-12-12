@@ -11,7 +11,7 @@ from squid.core.pagination import PageAnchor
 from squid.core.records.application.metrics import RecordHolderSummary, RecordMetric
 from squid.core.records.domain import RecordCriterion
 from squid.core.records.domain.models import RecordRelease
-from squid.core.search.domain import QueryClause, SearchEvidence, SearchMatch, SearchQuery
+from squid.core.search.domain import QueryClause, SearchEvidence, SearchMatch, SearchQuery, SearchScope
 from squid.core.versions.domain import Edition
 
 
@@ -137,3 +137,5 @@ class SearchPage:
     query: SearchQuery = SearchQuery(None, "")
     total_is_bounded: bool = False
     records_indexing: bool = False
+    counts: dict[SearchScope, int | None] | None = None
+    distributions: dict[str, list[tuple[int, int, int]]] | None = None

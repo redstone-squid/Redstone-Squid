@@ -81,7 +81,7 @@ class PostgresSearchBackend(SearchBackend):
     ) -> SearchSlice:
         """Search indexed documents and return the window starting at `request.offset`."""
         session = self._active_session()
-        expansion = await self._expansion(session, query)
+        expansion = await self._summary_expansion(session, query)
         predicate = self.compile_predicate(request, query, expansion)
         order: ResultOrder = sort_field
         warnings: tuple[str, ...] = ()
@@ -238,7 +238,7 @@ class PostgresSearchBackend(SearchBackend):
         return await self._expand_words(session, close_match_terms(query))
 
     async def _summary_expansion(self, session: AsyncSession, query: SearchQuery) -> TermExpansion:
-        """Share one vocabulary scan across scope counts or histograms in the same transaction."""
+        """Share one vocabulary scan across a page, its histograms and its scope counts."""
         words = close_match_terms(query)
         if not words:
             return TermExpansion()
@@ -247,7 +247,7 @@ class PostgresSearchBackend(SearchBackend):
         if cached is not None and cached[0] is transaction and cached[1] == words:
             return cached[2]
         expansion = await self._expand_words(session, words)
-        if transaction is not None:
+        if (transaction := session.get_transaction()) is not None:
             self._last_summary_expansion = (transaction, words, expansion)
         return expansion
 

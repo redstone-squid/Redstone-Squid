@@ -67,9 +67,14 @@ def search_request(
     opening_time_max: TickBound = None,
     page_size: int = 50,
     offset: int = 0,
+    *,
+    counts: bool = False,
+    distributions: tuple[HistogramField, ...] = (),
 ) -> SearchRequest:
     return SearchRequest(
         query=q,
+        include_counts=counts,
+        distributions=distributions,
         ranges=tuple(
             control
             for control in (
@@ -210,6 +215,8 @@ async def search(
         opening_time_max,
         page_size,
         offset or 0,
+        counts=counts,
+        distributions=tuple(fields),
     )
     result = await search_service.search(request)
     builds = await hydrate_builds(build_queries, result.hits)
@@ -242,13 +249,11 @@ async def search(
                         evidence=list(hit.evidence.matches),
                     )
                 )
-    scope_counts = await search_service.counts(request) if counts else None
     histograms = None
-    if fields:
-        bins = await search_service.distributions(request, tuple(fields))
+    if result.distributions is not None:
         histograms = {
             field: SearchHistogram(bins=[{"from": lo, "to": hi, "count": count} for lo, hi, count in values])
-            for field, values in bins.items()
+            for field, values in result.distributions.items()
         }
     return SearchResultPage(
         title_baseline=baseline_search_option(),
@@ -260,7 +265,7 @@ async def search(
         normalized_query=result.query.normalized,
         expression=search_node(result.query.expression) if result.query.expression is not None else None,
         filters=[SearchFilter.from_domain(clause) for clause in result.clauses],
-        counts=SearchCounts.from_domain(scope_counts) if scope_counts is not None else None,
+        counts=SearchCounts.from_domain(result.counts) if result.counts is not None else None,
     )
 
 

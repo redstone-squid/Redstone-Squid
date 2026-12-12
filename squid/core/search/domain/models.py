@@ -99,6 +99,8 @@ class SearchRequest:
     anchor: SearchResultAnchor | None = None
     ranges: tuple[SearchRange, ...] = ()
     include_record_index_health: bool = False
+    include_counts: bool = False
+    distributions: tuple[HistogramField, ...] = ()
     related_record_limit: int | None = None
     """Number of related records to hydrate per grouped build in build scope."""
 
