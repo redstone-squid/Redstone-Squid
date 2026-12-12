@@ -461,7 +461,7 @@ class GuidedSearch(sl.Component[ComponentsV2Target, AppRequest]):
             return SuggestionSource(request.client, suggestion, RequestAuthorizer(request))
 
         initial_source = search("")
-        picker = sp.SearchPicker(
+        return sp.SearchPicker(
             search,
             key=key,
             identity=lambda item: item.value,
@@ -470,13 +470,12 @@ class GuidedSearch(sl.Component[ComponentsV2Target, AppRequest]):
             on_pick=on_pick,
             maximum=maximum,
             pagination=sl.pages.auto(size=_PICKER_PAGE_SIZE),
+            initial_source=initial_source,
             show_heading=False,
             show_query=True,
             search_label=search_label,
             hide_search_when_complete=initial_source.enumerable,
         )
-        picker.session = sp.BrowseSession(initial_source, identity=picker.identity, pagination=picker.pagination)
-        return picker
 
     async def _toggle_filter(self, event: sd.PressEvent[RedstoneSquid]) -> None:
         if self.filter_open:

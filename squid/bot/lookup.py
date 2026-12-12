@@ -89,13 +89,8 @@ class LookupScreen(sd.Screen[Suggestion]):
             description=lambda item: item.description or f"{item.kind} · {item.value[:8]}",
             on_pick=self._picked,
             pagination=sl.pages.auto(size=25),
+            initial_source=search(""),
             hide_search_when_complete=not self.bounded,
-        )
-
-    @override
-    async def on_load(self) -> None:
-        self.picker.session = sp.BrowseSession(
-            self.picker.search(""), identity=lambda item: item.value, pagination=self.picker.pagination
         )
 
     async def _picked(self, event: sl.ActionEvent[Any], items: tuple[Suggestion, ...]) -> None:

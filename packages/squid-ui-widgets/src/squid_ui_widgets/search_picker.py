@@ -43,7 +43,9 @@ class SearchPicker[ItemT](Component):
     With maximum=1 a new pick replaces the previous one. Higher limits allow
     selecting several visible results at once and accumulating picks across pages.
     Pick callbacks run after local state changes. The host owns durable persistence.
-    Enable `hide_search_when_complete` if the unfiltered source provides every option.
+    Pass `initial_source` to show results before the first query. Clearing a query
+    searches for the empty string. `hide_search_when_complete` skips the search
+    control when the unfiltered results fit in a single batch.
     """
 
     query: str | None = state(None)
@@ -63,6 +65,7 @@ class SearchPicker[ItemT](Component):
         picked: Sequence[ItemT] = (),
         on_pick: SearchPickHandler[ItemT],
         pagination: pages.Pagination | None = None,
+        initial_source: BatchSource[ItemT] | None = None,
         copy: LoadingCopy = DEFAULT_LOADING_COPY,
         show_heading: bool = True,
         search_label: TextLike | None = None,
@@ -95,9 +98,11 @@ class SearchPicker[ItemT](Component):
         self.search_label = search_label
         self.show_query = show_query
         self.hide_search_when_complete = hide_search_when_complete
+        if initial_source is not None:
+            self.session = BrowseSession(initial_source, identity=identity, pagination=self.pagination)
 
     async def _searched(self, event: SubmitEvent) -> None:
-        query = str(event.values["query"]).strip()
+        query = str(event.values.get("query") or "").strip()
         source = self.search(query)
         self.query = query
         if self.session is None:
@@ -171,7 +176,8 @@ class SearchPicker[ItemT](Component):
         if self.maximum > 1 and len(self.picked) == self.maximum:
             return picked
         label = self.search_label or chrome.search
-        search_form = FormSpec(label, (TextField(key="query", label=label, default=self.query or ""),))
+        field = TextField(key="query", label=label, default=self.query or "", required=not self.query)
+        search_form = FormSpec(label, (field,))
         search_control = form_trigger(
             label,
             search_form,
