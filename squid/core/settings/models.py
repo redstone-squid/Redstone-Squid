@@ -78,6 +78,14 @@ class RuntimeSetting(Revisioned, Base):
     build_log_channel_ids: Mapped[list[int]] = mapped_column(ARRAY(BigInteger), nullable=False)
 
 
+class DiscordLocalePreference(Base):
+    """Language for private bot replies to a Discord user."""
+
+    __tablename__ = "discord_locale_preferences"
+    discord_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=False)
+    locale: Mapped[str] = mapped_column(Text)
+
+
 class DiscordTitlePreference(Base):
     """Title preference for a Discord identity without a linked account."""
 

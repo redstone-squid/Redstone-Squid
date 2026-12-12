@@ -8,6 +8,7 @@ from squid.core.actors import Actor, UserActor
 from squid.core.cache import TtlCache
 from squid.core.catalogue.domain.baseline import BaselinePreferences, TitleBaseline
 from squid.core.errors import ValidationError
+from squid.core.i18n import SUPPORTED_LOCALES
 from squid.core.permissions.application.services import PermissionService
 from squid.core.permissions.domain.catalogue import SETTINGS_RUNTIME_EDIT, SETTINGS_RUNTIME_VIEW
 from squid.core.settings.application.discord import (
@@ -50,6 +51,21 @@ class SettingsService:
             result = RuntimeSettings.model_validate(row)
             await uow.commit()
             return result
+
+    async def personal_locale(self) -> str | None:
+        """Return the reader's Discord override, or None to follow their client."""
+        discord_id = self._actor.require_discord_user_id()
+        async with self._uow_factory() as uow:
+            return await uow.settings.discord_locale(discord_id)
+
+    async def save_personal_locale(self, locale: str | None) -> None:
+        discord_id = self._actor.require_discord_user_id()
+        if locale is not None and locale not in SUPPORTED_LOCALES:
+            message = "Choose a supported bot language."
+            raise ValidationError(message)
+        async with self._uow_factory() as uow:
+            await uow.settings.save_discord_locale(discord_id, locale)
+            await uow.commit()
 
     async def effective_baseline(self, *, shared: bool = False) -> TitleBaseline | None:
         """Resolve the title baseline for display, ignoring retired restrictions."""

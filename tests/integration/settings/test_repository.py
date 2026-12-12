@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.models import Account
-from squid.core.actors import AnonymousActor, WorkerActor
+from squid.core.actors import AnonymousActor, UserActor, WorkerActor
 from squid.core.errors import InvalidStateError, ValidationError
 from squid.core.permissions.application.services import PermissionService
 from squid.core.persistence.base import Base
@@ -27,7 +27,14 @@ from tests.support.runtime_edits import edit_runtime
 
 _TABLES = [
     Base.metadata.tables[name]
-    for name in ("edit_operations", "accounts", "server_settings", "runtime_settings", "runtime_setting_changes")
+    for name in (
+        "edit_operations",
+        "accounts",
+        "discord_locale_preferences",
+        "server_settings",
+        "runtime_settings",
+        "runtime_setting_changes",
+    )
 ]
 
 
@@ -52,6 +59,22 @@ def service(
         permissions=PermissionService(uow_factory=partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)),
         uow_factory=partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER),
     )
+
+
+async def test_personal_locale_follows_discord_identity_across_servers(service: partial[SettingsService]) -> None:
+    reader = service(actor=UserActor(discord_user_id=42))
+    member = service(actor=UserActor(discord_user_id=42, guild_id=7, account_id=1))
+    other = service(actor=UserActor(discord_user_id=43, guild_id=7))
+    assert await reader.personal_locale() is None
+    await reader.save_personal_locale("zh-CN")
+    assert await member.personal_locale() == "zh-CN"
+    assert await other.personal_locale() is None
+    await member.save_personal_locale("en")
+    with pytest.raises(ValidationError):
+        await reader.save_personal_locale("unknown")
+    assert await reader.personal_locale() == "en"
+    await reader.save_personal_locale(None)
+    assert await member.personal_locale() is None
 
 
 async def _seed_channel(service: partial[SettingsService], server_id: int, setting: Setting, value: int | None) -> None:

@@ -13,7 +13,13 @@ from squid.core.catalogue.domain.baseline import BaselineRestriction
 from squid.core.edits.domain import Revision
 from squid.core.edits.revisions import flush_revision
 from squid.core.settings.domain.runtime import RuntimeSettings
-from squid.core.settings.models import DiscordTitlePreference, RuntimeSetting, RuntimeSettingChange, ServerSetting
+from squid.core.settings.models import (
+    DiscordLocalePreference,
+    DiscordTitlePreference,
+    RuntimeSetting,
+    RuntimeSettingChange,
+    ServerSetting,
+)
 from squid.core.tags.models import TagDefinition
 
 
@@ -85,6 +91,24 @@ class PostgresSettingsRepository:
             )
             for row in rows
         )
+
+    async def discord_locale(self, discord_id: int) -> str | None:
+        return await self._active_session().scalar(
+            select(DiscordLocalePreference.locale).where(DiscordLocalePreference.discord_id == discord_id)
+        )
+
+    async def save_discord_locale(self, discord_id: int, locale: str | None) -> None:
+        session = self._active_session()
+        if locale is None:
+            await session.execute(
+                delete(DiscordLocalePreference).where(DiscordLocalePreference.discord_id == discord_id)
+            )
+        else:
+            await session.execute(
+                insert(DiscordLocalePreference)
+                .values(discord_id=discord_id, locale=locale)
+                .on_conflict_do_update(index_elements=[DiscordLocalePreference.discord_id], set_={"locale": locale})
+            )
 
     async def title_preference(self, account: int | None, discord: int | None) -> tuple[int, ...] | None:
         if account is not None:
