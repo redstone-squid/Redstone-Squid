@@ -261,13 +261,12 @@ async def test_large_batch_pages_its_rows_and_picker_without_fetching_again() ->
             options = ui.control("browser.open").payload["options"]
             visible = tuple(option["value"] for option in options)
             assert visible == items[start : start + 25]
-            text = "\n".join(ui.texts())
-            assert tuple(key for key in items if key in text) == visible
+            assert tuple(key for key in items if ui.has_text(key)) == visible
         await ui.select("browser.open", ["entry-50"])
         await ui.press("browser.item-previous")
         assert "Detail entry-49" in ui.texts()
         await ui.press("browser.back")
-        assert "entry-49" in "\n".join(ui.texts())
+        assert ui.has_text("entry-49")
         assert ui.control("browser.open").payload["options"][-1]["value"] == "entry-49"
         assert sizes == [60]
 
@@ -322,15 +321,14 @@ async def test_long_summaries_can_page_within_a_menu_window() -> None:
         seen: list[str] = []
         while len(seen) < 26:
             options = tuple(option["value"] for option in ui.control("browser.open").payload["options"])
-            text = "\n".join(ui.texts())
-            assert options == tuple(str(i) for i in range(26) if f"Summary {i}:" in text)
+            assert options == tuple(str(i) for i in range(26) if ui.has_text(f"Summary {i}:"))
             seen.extend(options)
             if len(seen) < 26:
                 await ui.press(selector='Button[label="Next"]')
         assert seen == [str(i) for i in range(26)]
         await ui.select("browser.open", ["25"])
         await ui.press("browser.back")
-        assert "Summary 25:" in "\n".join(ui.texts())
+        assert ui.has_text("Summary 25:")
 
 
 @pytest.mark.parametrize("maximum", [25, 40])

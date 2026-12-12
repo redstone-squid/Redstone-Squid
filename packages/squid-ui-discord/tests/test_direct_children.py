@@ -78,7 +78,7 @@ async def test_direct_children_load_dispatch_reorder_and_remount() -> None:
         await ui.press("toggle")
         assert direct_key not in ui.root.snapshot().handler_keys
         await ui.press("toggle")
-        ui.control(direct_key)
+        assert ui.is_visible(direct_key)
         assert parent.first.loads == parent.second.loads == 1
         assert parent.first.value == 12
         assert parent.second.value == 11

@@ -32,9 +32,10 @@ async def test_page_capacity_tracks_off_page_picks_and_tallies_stay_in_sync() ->
     async with stage(picker) as ui:
         assert ui.control("pick").payload["min_values"] == 1
         await ui.press(selector='Button[label="Next"]')
-        assert ui.control("pick").payload["disabled"]
-        assert "Row c" in "\n".join(ui.texts())
-        assert "Row b" not in "\n".join(ui.texts())
+        assert ui.is_visible("pick")
+        assert not ui.is_enabled("pick")
+        assert ui.has_text("Row c")
+        assert not ui.has_text("Row b")
         assert picker.selected == ("a", "b")
         await ui.press(selector='Button[label="Previous"]')
         await ui.select("pick", ["a"])
@@ -53,7 +54,7 @@ async def test_initial_selection_opens_the_matching_group_once() -> None:
     picker = Picker()
     picker.selected = ("d",)
     async with stage(picker) as ui:
-        assert "Row d" in "\n".join(ui.texts())
+        assert ui.has_text("Row d")
         await ui.press(selector='Button[label="Previous"]')
-        assert "Row a" in "\n".join(ui.texts())
+        assert ui.has_text("Row a")
         assert picker.selected == ("d",)

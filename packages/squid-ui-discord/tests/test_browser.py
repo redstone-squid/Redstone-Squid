@@ -39,7 +39,7 @@ async def test_detail_steps_cross_windows_and_return_to_the_containing_overview(
         await ui.press("browser.item-previous")
         assert "Detail b" in ui.texts()
         await ui.press("browser.back")
-        assert "a" in " ".join(ui.texts())
+        assert ui.has_text("a")
 
 
 async def test_back_reveals_the_focused_item_without_overriding_later_layout_page_turns() -> None:
@@ -50,7 +50,7 @@ async def test_back_reveals_the_focused_item_without_overriding_later_layout_pag
             await ui.press("browser.item-next")
         assert "Detail 7" in ui.texts()
         await ui.press("browser.back")
-        assert any("Entry 7:" in text for text in ui.texts())
+        assert ui.has_text("Entry 7:")
         before = browser.session.displayed.part
         assert before > 0
         await ui.press(selector='Button[label="Previous"]')
@@ -88,7 +88,7 @@ async def test_back_during_a_boundary_fetch_does_not_reopen_the_fetched_detail()
                 source.release.set()
         assert browser.session.snapshot is not None
         assert browser.session.snapshot.loaded.batch.items == ("a",)
-        assert not any("Detail" in text for text in ui.texts())
+        assert not ui.has_text("Detail")
 
 
 async def test_failed_back_delivery_keeps_the_reveal_pending_for_retry(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -110,7 +110,7 @@ async def test_failed_back_delivery_keeps_the_reveal_pending_for_retry(monkeypat
         assert browser.session.snapshot is not None and browser.session.snapshot.anchor == "7"
         assert "Detail 7" in ui.texts()
         await ui.root.refresh()
-        assert any("Entry 7:" in text for text in ui.texts())
+        assert ui.has_text("Entry 7:")
         assert not ui.root.presentation.pending_reveals
 
 
@@ -129,22 +129,19 @@ def _long_entries(**options: object) -> sp.Browser[str]:
 
 async def test_a_page_too_big_for_one_message_continues_in_the_next() -> None:
     async with stage(_long_entries(), max_messages=3) as ui:
-        text = " ".join(ui.texts())
-        assert all(f"Entry {index}:" in text for index in range(8))
-        assert "Page too big to fit" not in text
+        assert all(ui.has_text(f"Entry {index}:") for index in range(8))
+        assert not ui.has_text("Page too big to fit")
         assert len(ui.root._presenter.publication.continuations) == 2
 
 
 async def test_a_page_that_cannot_fit_is_split_and_says_so() -> None:
     async with stage(_long_entries()) as ui:
-        text = " ".join(ui.texts())
-        assert "Page too big to fit · part 1 of" in text
-        assert "Entry 7:" not in text
+        assert ui.has_text("Page too big to fit · part 1 of")
+        assert not ui.has_text("Entry 7:")
 
 
 async def test_a_page_that_may_shorten_fits_in_one_message() -> None:
     async with stage(_long_entries(overflow=sp.PageOverflow.SHORTEN)) as ui:
-        text = " ".join(ui.texts())
-        assert all(f"Entry {index}:" in text for index in range(8))
-        assert "…" in text
-        assert "Page too big to fit" not in text
+        assert all(ui.has_text(f"Entry {index}:") for index in range(8))
+        assert ui.has_text("…")
+        assert not ui.has_text("Page too big to fit")

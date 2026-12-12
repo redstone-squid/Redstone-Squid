@@ -44,17 +44,17 @@ class Rows(sl.Component):
 
 async def test_same_target_can_be_revealed_again_without_sticking_to_later_renders() -> None:
     async with stage(Rows()) as ui:
-        ui.control("row-0")
+        assert ui.is_visible("row-0")
         await ui.press("reveal")
-        ui.control("row-2")
+        assert ui.is_visible("row-2")
         assert not ui.root.presentation.pending_reveals
         await ui.press(selector='Button[label="Previous"]')
         await ui.press(selector='Button[label="Previous"]')
-        ui.control("row-0")
+        assert ui.is_visible("row-0")
         await ui.root.refresh()
-        ui.control("row-0")
+        assert ui.is_visible("row-0")
         await ui.press("reveal")
-        ui.control("row-2")
+        assert ui.is_visible("row-2")
 
 
 async def test_failed_delivery_preserves_the_request_and_old_cursor(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -70,9 +70,9 @@ async def test_failed_delivery_preserves_the_request_and_old_cursor(monkeypatch:
                 await ui.press("reveal")
         assert ui.root.presentation.cursor("$/rows") == old
         assert ui.root.presentation.pending_reveals
-        ui.control("row-0")
+        assert ui.is_visible("row-0")
         await ui.root.refresh()
-        ui.control("row-2")
+        assert ui.is_visible("row-2")
         assert not ui.root.presentation.pending_reveals
 
 
@@ -104,8 +104,8 @@ async def test_shared_instance_reveal_is_scoped_to_the_pressed_placement() -> No
 
     async with stage(Screen()) as ui:
         await ui.press("left.reveal")
-        ui.control("left.row-2")
-        ui.control("right.row-0")
+        assert ui.is_visible("left.row-2")
+        assert ui.is_visible("right.row-0")
         assert not ui.root.presentation.pending_reveals
 
 
@@ -158,12 +158,12 @@ async def test_latest_commands_win_per_region_and_independent_regions_move_toget
 
     async with stage(Pair()) as ui:
         await ui.press("reveal")
-        ui.control("left-0")
-        ui.control("right-1")
+        assert ui.is_visible("left-0")
+        assert ui.is_visible("right-1")
         assert not ui.root.presentation.pending_reveals
         await ui.root.refresh()
-        ui.control("left-0")
-        ui.control("right-1")
+        assert ui.is_visible("left-0")
+        assert ui.is_visible("right-1")
 
 
 async def test_reveal_selects_both_nested_region_coordinates() -> None:
@@ -194,7 +194,7 @@ async def test_reveal_selects_both_nested_region_coordinates() -> None:
     async with stage(Nested()) as ui:
         assert "Introduction" in ui.texts()
         await ui.press("reveal")
-        ui.control("row-2")
+        assert ui.is_visible("row-2")
         assert "Introduction" not in ui.texts()
         assert not ui.root.presentation.pending_reveals
 
@@ -210,10 +210,10 @@ async def test_later_page_turn_supersedes_a_failed_reveal(monkeypatch: pytest.Mo
             with pytest.raises(RuntimeError, match="delivery failed"):
                 await ui.press("reveal")
         await ui.press(selector='Button[label="Next"]')
-        ui.control("row-1")
+        assert ui.is_visible("row-1")
         assert not ui.root.presentation.pending_reveals
         await ui.root.refresh()
-        ui.control("row-1")
+        assert ui.is_visible("row-1")
 
 
 async def test_absent_target_is_a_one_shot_noop() -> None:
@@ -224,7 +224,7 @@ async def test_absent_target_is_a_one_shot_noop() -> None:
 
     async with stage(Missing()) as ui:
         await ui.press("reveal")
-        ui.control("row-0")
+        assert ui.is_visible("row-0")
         assert not ui.root.presentation.pending_reveals
 
 
@@ -248,9 +248,9 @@ async def test_reveal_can_certify_a_partial_destination() -> None:
             )
 
     async with stage(Partial()) as ui:
-        assert any("a" * 2100 in text for text in ui.texts())
+        assert ui.has_text("a" * 2100)
         await ui.press("reveal")
-        assert any("c" * 2100 in text for text in ui.texts())
+        assert ui.has_text("c" * 2100)
         assert not ui.root.presentation.pending_reveals
         assert ui.root.plan is not None
         assert all(pager.pages is None for pager in ui.root.plan.scene.pagers)

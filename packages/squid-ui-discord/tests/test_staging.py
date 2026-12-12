@@ -147,6 +147,39 @@ async def test_control_lookup_prefers_full_keys_and_requires_unique_suffixes() -
         assert ui.control("second.editor.add").label == "Add to second"
 
 
+async def test_visibility_tracks_delivered_controls_and_text_displays() -> None:
+    class Panel(Editor):
+        @override
+        def render(self) -> sl.LayoutNode:
+            return sl.stack(
+                sl.paragraph("First line"),
+                sl.paragraph("Second line"),
+                sl.actions(
+                    sl.action("Add", self.add, key="editor.add", available=self.count == 0),
+                    key="actions",
+                    overflow="menu",
+                ),
+            )
+
+    async with sd.testing.stage(Panel()) as ui:
+        assert ui.has_text("irst")
+        assert not ui.has_text("line\nSecond")
+        assert not ui.has_text("Add")
+        assert not ui.is_visible("missing")
+        assert not ui.is_enabled("missing")
+        assert not ui.is_enabled(selector='Button[label="Missing"]')
+        add = ui.control("add")
+        assert ui.is_enabled(add)
+        assert ui.is_enabled(selector='Button[label="Add"]')
+        await ui.press(add)
+        assert not ui.is_visible(add)
+        assert not ui.is_enabled(add)
+        assert ui.is_visible("add")
+        assert not ui.is_enabled("add")
+        assert ui.is_visible(selector='Button[label="Add"]')
+        assert not ui.is_enabled(selector='Button[label="Add"]')
+
+
 async def test_long_semantic_keys_survive_native_id_shortening() -> None:
     namespace = "nested-component-" * 5
 

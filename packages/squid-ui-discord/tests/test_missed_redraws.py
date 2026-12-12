@@ -66,7 +66,7 @@ async def test_an_explicit_refresh_catches_the_message_up(caplog: pytest.LogCapt
     async with sd.testing.stage(Counter(shared)) as ui:
         shared.count = 5
         await ui.root.refresh()
-        assert any("Count 5" in text for text in ui.texts())
+        assert ui.has_text("Count 5")
         await ui.press("bump")
 
     assert missed(caplog) == []
@@ -78,6 +78,6 @@ async def test_live_updates_redraw_instead_of_reporting(caplog: pytest.LogCaptur
         shared.count = 5
         assert isinstance(ui.root.scheduler, MessageRootScheduler)
         await ui.root.scheduler.wait_idle()
-        assert any("Count 5" in text for text in ui.texts())
+        assert ui.has_text("Count 5")
 
     assert missed(caplog) == []

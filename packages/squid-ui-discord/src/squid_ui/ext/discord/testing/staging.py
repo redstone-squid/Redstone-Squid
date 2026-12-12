@@ -195,12 +195,53 @@ class StagedUI[ComponentT: Component[ComponentsV2Target, Request[Any, Any]]]:
         """
         return [text for view, _, _ in self._views() for text in payload_texts(view)]
 
+    def has_text(self, text: str) -> bool:
+        """Check for a substring within a single delivered text display."""
+        return any(text in content for content in self.texts())
+
+    def is_visible(
+        self, key: str | StagedControl | None = None, *, selector: Selector[Any] | str | None = None
+    ) -> bool:
+        """Check whether a match is present in any delivered message, even if disabled."""
+        return self._matches(key, selector, enabled_only=False)
+
+    def is_enabled(
+        self, key: str | StagedControl | None = None, *, selector: Selector[Any] | str | None = None
+    ) -> bool:
+        """Check whether any matching control is visible and enabled."""
+        return self._matches(key, selector, enabled_only=True)
+
+    def _matches(
+        self, key: str | StagedControl | None, selector: Selector[Any] | str | None, *, enabled_only: bool
+    ) -> bool:
+        if key is not None and selector is None:
+            located = self._find(key)
+            return located is not None and (not enabled_only or not located[0].payload.get("disabled", False))
+        if selector is not None and key is None:
+            matches = self.query(selector)
+            if not enabled_only:
+                return matches.exists()
+            return any(getattr(match.node, "disabled", None) is False for match in matches.all())
+        message = "expected exactly one of key or selector"
+        raise TypeError(message)
+
     def control(self, key: str) -> StagedControl:
         """Select one currently rendered control by stable semantic key."""
         return self._located(key)[0]
 
     def _located(self, target: str | StagedControl) -> tuple[StagedControl, int, int | None]:
         """A control with the generation and message id a press on it would carry."""
+        located = self._find(target)
+        if located is not None:
+            return located
+        if isinstance(target, StagedControl):
+            message = f"captured control {target.key!r} is not present in the delivered views"
+            raise KeyError(message)
+        available = ", ".join(self.root.snapshot().handler_keys)
+        message = f"no rendered control {target!r}; available semantic keys: {available}"
+        raise KeyError(message)
+
+    def _find(self, target: str | StagedControl) -> tuple[StagedControl, int, int | None] | None:
         keys = self.root.snapshot().handler_keys
         key = target.key if isinstance(target, StagedControl) else target
         if isinstance(target, str) and key not in keys:
@@ -218,12 +259,7 @@ class StagedUI[ComponentT: Component[ComponentsV2Target, Request[Any, Any]]]:
             payload = next((candidate for candidate in payloads if candidate.get("custom_id") == expected), None)
             if payload is not None:
                 return StagedControl(key, expected, payload), generation, message_id
-        if isinstance(target, StagedControl):
-            message = f"captured control {key!r} is not present in the delivered views"
-            raise KeyError(message)
-        available = ", ".join(keys)
-        message = f"no rendered control {key!r}; available semantic keys: {available}"
-        raise KeyError(message)
+        return None
 
     def _press_source(self, message_id: int | None, user_id: int | None) -> InteractionHarness:
         actor = self._user_id if user_id is None else user_id
