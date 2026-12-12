@@ -74,7 +74,9 @@ class PostgresCollectionRepository:
 
     async def lock_owner_and_count(self, owner: int) -> int:
         session = self._active_session()
-        await session.execute(select(Account.id).where(Account.id == owner).with_for_update())
+        account = select(Account.id).where(Account.id == owner, Account.deleted_at.is_(None)).with_for_update()
+        if await session.scalar(account) is None:
+            raise NotFoundError
         return (
             await session.execute(
                 select(func.count()).select_from(Collection).where(Collection.owner_account_id == owner)

@@ -99,7 +99,7 @@ async def merge_accounts(session: AsyncSession, context: AccountMergeContext) ->
     locked = (
         await session.scalars(
             select(AccountModel)
-            .where(AccountModel.id.in_((context.survivor, context.absorbed)))
+            .where(AccountModel.id.in_((context.survivor, context.absorbed)), AccountModel.deleted_at.is_(None))
             .order_by(AccountModel.id)
             .with_for_update()
         )

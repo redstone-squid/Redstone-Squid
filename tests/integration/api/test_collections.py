@@ -5,8 +5,10 @@ from uuid import UUID
 
 import anyio
 import httpx
+import pytest
 from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from whenever import Instant
 
 from squid.api import security
 from squid.api.security import UNBOUNDED, Caller
@@ -19,6 +21,7 @@ from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import Door
 from squid.core.collections.models import Collection, CollectionEntry
 from squid.core.collections.service import CollectionService
+from squid.core.errors import NotFoundError
 from squid.core.records.application import RecordComputationService
 from squid.core.records.domain import BuildKind
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
@@ -27,6 +30,17 @@ from tests.support.build_edits import build_edit_session
 from tests.support.database import TEST_WORKER
 from tests.support.litestar import asgi_transport, route_app
 from tests.unit.api.fakes import build_application
+
+
+async def test_collection_creation_requires_a_live_owner(
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    async with migrated_session_factory.begin() as session:
+        deleted = Account(deleted_at=Instant.now())
+        session.add(deleted)
+    async with SqlAlchemyUnitOfWork(migrated_session_factory, TEST_WORKER) as uow:
+        with pytest.raises(NotFoundError):
+            await uow.collections.lock_owner_and_count(deleted.id)
 
 
 async def test_mixed_collection_through_rest(

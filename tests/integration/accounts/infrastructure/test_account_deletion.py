@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from whenever import Instant
 
 from squid.core.accounts.domain import CreditRetention, IdentityProvider, PrivacyNoticeReceipt
-from squid.core.accounts.errors import AccountDeletionBlockedError
+from squid.core.accounts.errors import AccountDeletionBlockedError, AccountNotFoundError
 from squid.core.accounts.infrastructure.account_deletion import delete_account
 from squid.core.accounts.infrastructure.repository import PostgresAccountRepository
 from squid.core.accounts.models import Account, AccountIdentity, AccountProfile
@@ -98,6 +98,20 @@ async def test_deletion_keeps_credited_names_but_nothing_that_identifies_the_acc
         assert [credit["name"] for credit in live_credits] == ["Red", "Redstoner", "Coauthor"]
         repository = PostgresAccountRepository(lambda: session, verification_code_pepper="test-pepper")
         assert await repository.account_id_for_public_id(tombstone.public_account_id) is None
+
+
+async def test_merge_requires_two_live_accounts(migrated_session_factory: async_sessionmaker[AsyncSession]) -> None:
+    sessions = migrated_session_factory
+    async with sessions.begin() as session:
+        live = Account()
+        deleted = Account(deleted_at=Instant.now())
+        session.add_all((live, deleted))
+
+    for survivor, absorbed in ((live, deleted), (deleted, live)):
+        async with sessions() as session:
+            repository = PostgresAccountRepository(lambda: session, verification_code_pepper="test-pepper")
+            with pytest.raises(AccountNotFoundError):
+                await repository.merge(surviving_account_id=survivor.id, absorbed_account_id=absorbed.id)
 
 
 async def test_removing_credits_closes_the_gaps_they_leave(
