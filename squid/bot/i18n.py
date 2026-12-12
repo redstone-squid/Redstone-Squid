@@ -41,7 +41,7 @@ async def resolve_locale(
             context = current_acting_context.get()
             if context is None:
                 # Discord resolves localization while constructing requests, before action middleware.
-                user = target.user if isinstance(target, discord.Interaction) else target.author
+                user = getattr(target, "author", None) or cast(discord.Interaction[Any], target).user
                 context = ActingContext.direct(UserActor(discord_user_id=user.id, guild_id=guild_id))
             return await client.open(context).settings.get_locale(guild_id)
 
