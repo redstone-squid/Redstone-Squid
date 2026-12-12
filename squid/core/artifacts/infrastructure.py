@@ -308,7 +308,7 @@ def create_artifact_store(config: ObjectStorageConfig) -> LocalArtifactStore | S
 
 
 def _is_not_found(error: ClientError) -> bool:
-    code = str(error.response.get("Error", {}).get("Code", ""))
+    code = error.response.get("Error", {}).get("Code", "")
     return code in {"404", "NoSuchKey", "NotFound"}
 
 

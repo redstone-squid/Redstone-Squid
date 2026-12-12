@@ -194,7 +194,7 @@ class PostgresSuggestionRepository:
             .order_by(func.min(priority), label, Account.id)
             .limit(limit)
         )
-        return [(public_id, name) for public_id, name in (await self._active_session().execute(statement)).tuples()]
+        return [(public_id, name) for public_id, name in await self._active_session().execute(statement)]
 
     async def creator_profiles(self, query: str, *, limit: int) -> Sequence[tuple[str, str]]:
         """Suggest public accounts by ID, published credit, profile name or visible identity."""

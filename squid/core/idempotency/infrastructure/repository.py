@@ -85,7 +85,7 @@ class PostgresIdempotencyRepository(IdempotencyRepository):
         )
         assert existing is not None
         response = self._stored_response(existing) if existing.state is IdempotencyState.COMPLETED else None
-        return ExistingRequest(bytes(existing.request_fingerprint), response, PendingRequest(existing.id))
+        return ExistingRequest(existing.request_fingerprint, response, PendingRequest(existing.id))
 
     @override
     async def complete(self, request: PendingRequest, response: StoredResponse, *, now: Instant) -> StoredResponse:
@@ -142,8 +142,8 @@ class PostgresIdempotencyRepository(IdempotencyRepository):
         body = self._cipher_or_raise().decrypt(
             EncryptedResponseBody(
                 key_id=request.response_body_key_id,
-                nonce=bytes(request.response_body_nonce),
-                ciphertext=bytes(request.response_body_ciphertext),
+                nonce=request.response_body_nonce,
+                ciphertext=request.response_body_ciphertext,
             ),
             self._metadata(request, request.response_status, headers),
         )
@@ -169,7 +169,7 @@ class PostgresIdempotencyRepository(IdempotencyRepository):
             request_id=request.id,
             caller=request.caller,
             idempotency_key=request.idempotency_key,
-            request_fingerprint=bytes(request.request_fingerprint),
+            request_fingerprint=request.request_fingerprint,
             method=request.method,
             route=request.route,
             status_code=status_code,

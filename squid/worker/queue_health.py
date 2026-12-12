@@ -138,7 +138,7 @@ class PostgresQueueHealthMonitor:
                 )
             ).one()
         oldest_pending = float(record_age or 0)
-        max_attempts = int(record_attempts or 0)
+        max_attempts = record_attempts or 0
         record_gauge("squid.records.oldest_pending_recompute_age", oldest_pending)
         record_gauge("squid.records.pending_recompute_max_attempts", max_attempts)
         stalled = oldest_pending >= 3600 or max_attempts >= 3

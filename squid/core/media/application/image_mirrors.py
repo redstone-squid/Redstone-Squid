@@ -18,7 +18,7 @@ from squid.core.artifacts import ArtifactStore
 from squid.core.media.application.commands import MediaProcessingRequest
 from squid.core.media.application.services import MediaProcessingService
 from squid.core.media.domain import MediaKind
-from squid.core.media.errors import InvalidMediaError, MediaLimitExceededError, MediaProcessingError
+from squid.core.media.errors import MediaProcessingError
 from squid.core.unit_of_work import UnitOfWork, UnitOfWorkFactory
 
 PREVIEW_VERSION = 1
@@ -153,8 +153,6 @@ class BuildMediaWorker:
             ValueError,
             aiohttp.ClientError,
             TimeoutError,
-            InvalidMediaError,
-            MediaLimitExceededError,
             MediaProcessingError,
         ) as exc:
             logger.info("Image mirror %s attempt %s failed (%s)", claim.id, claim.attempts, type(exc).__name__)

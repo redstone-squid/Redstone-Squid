@@ -270,7 +270,7 @@ def handle_http_error(request: Request, exc: Exception) -> Response:
         ProblemDetail(
             title=title,
             status=exc.status_code,
-            detail=str(exc.detail),
+            detail=exc.detail,
             context=ValidationContext(fields=()) if exc.status_code in {400, 422} else None,
             instance=str(request.url),
             code=ErrorCode.NOT_FOUND if exc.status_code == HTTPStatus.NOT_FOUND else ErrorCode.INVALID_REQUEST,

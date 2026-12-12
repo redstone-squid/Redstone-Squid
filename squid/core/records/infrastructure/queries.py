@@ -420,7 +420,7 @@ class PostgresRecordQueries:
         listing = (await self._standings(replace(filters, door_opening=ANY_DOOR_OPENING))).where(
             TimelineCurrent.category_id.in_(category_ids)
         )
-        rows = (await session.execute(listing)).tuples().all()
+        rows = (await session.execute(listing)).all()
         definitions = await title_definitions(session, {title.id for title, _, _ in rows})
         standings = await describe_standings(session, rows, definitions=definitions)
         criteria = list(RecordCriterion)
@@ -850,9 +850,7 @@ class PostgresRecordQueries:
                 await session.execute(
                     select(TagSlug.slug, TagSlug.tag_id).where(TagSlug.slug.in_(slugs), TagSlug.tag_id.is_not(None))
                 )
-            )
-            .tuples()
-            .all()
+            ).all()
         )
         wanted = list(dict.fromkeys([*tag_ids, *(tag_id for tag_id in by_slug.values() if tag_id is not None)]))
         found = dict(
@@ -860,9 +858,7 @@ class PostgresRecordQueries:
                 await session.execute(
                     select(TagDefinition.id, TagDefinition.semantic_kind).where(TagDefinition.id.in_(wanted))
                 )
-            )
-            .tuples()
-            .all()
+            ).all()
         )
         if not partial and (len(by_slug) < len(set(slugs)) or len(found) < len(wanted)):
             return None

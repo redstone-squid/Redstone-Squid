@@ -188,7 +188,7 @@ class PostgresSearchBackend(SearchBackend):
         step = func.ceil((values.c.high - values.c.low + 1) / 20)
         lower = values.c.low + func.floor((values.c.value - values.c.low) / step) * step
         stmt = select(lower, lower + step, func.count(values.c.id.distinct())).group_by(lower, step).order_by(lower)
-        return [(int(lo), int(hi), int(count)) for lo, hi, count in await session.execute(stmt)]
+        return [(int(lo), int(hi), count) for lo, hi, count in await session.execute(stmt)]
 
     @override
     async def count(self, request: SearchRequest, query: SearchQuery) -> int:
@@ -251,7 +251,7 @@ class PostgresSearchBackend(SearchBackend):
             )
         )
         close: dict[str, set[str]] = {}
-        for word, term in rows.tuples():
+        for word, term in rows:
             close.setdefault(word, set()).add(term)
         return TermExpansion({word: frozenset(found) for word, found in close.items()})
 

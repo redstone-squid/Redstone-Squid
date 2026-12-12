@@ -450,10 +450,10 @@ class DraftWorkspace(sl.Reactive):
                 )
                 return
             values = {suggestion.field_id: suggestion.value for suggestion in result.suggestions}
-            self.notice = ""
-            await self.save_values(transaction, values, base_revision=result.draft_revision)
-            if self.notice:
-                return
+            if values:
+                await self.save_values(transaction, values, base_revision=result.draft_revision)
+                if self.notice:
+                    return
             self.notice = (
                 tr(
                     t"draft-inference-review = Schematic suggestions filled empty answers. "

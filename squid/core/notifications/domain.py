@@ -500,7 +500,7 @@ class RecordSubscriptionFilter:
                 tags=tuple(tags),
                 tag_match=MatchMode(value.get("tag_match", "all")),
             )
-        except (ValueError, ValidationError) as error:
+        except ValueError as error:
             raise DataIntegrityError(
                 tr(
                     t"notifications-persisted-record-filter = "

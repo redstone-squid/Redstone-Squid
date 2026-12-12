@@ -183,9 +183,7 @@ class PostgresRangePublicationRepository:
                     .where(RecordVersionAlias.name == "up_to_date")
                     .with_for_update(read=True)
                 )
-            )
-            .tuples()
-            .all()
+            ).all()
         )
         # All activation writers lock the registration first, including stale
         # workers. Finishing an older attempt cannot regress the active result.

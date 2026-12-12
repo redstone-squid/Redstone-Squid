@@ -634,7 +634,7 @@ class PostgresAccountRepository:
         rows = await self._active_session().execute(
             select(Account.id, Account.public_account_id).where(Account.id.in_(account_ids))
         )
-        return {account_id: public_id for account_id, public_id in rows.tuples()}
+        return {account_id: public_id for account_id, public_id in rows}
 
     @staticmethod
     async def _account_for_public_id(session: AsyncSession, public_id: uuid.UUID) -> Account | None:

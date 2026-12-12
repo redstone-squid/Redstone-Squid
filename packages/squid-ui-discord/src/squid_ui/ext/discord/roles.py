@@ -322,7 +322,7 @@ def _role_is_editable(role: RoleLike, guild: Any) -> bool:
     if top_role is None:
         return False
     try:
-        return int(role.position) < int(top_role.position)
+        return role.position < int(top_role.position)
     except AttributeError, TypeError, ValueError:
         return False
 
@@ -543,7 +543,7 @@ class RolePanel(Component[DiscordTarget, Any]):
             await self._notice(interaction, result)
             return
 
-        key = (int(guild.id), int(actor.id))
+        key = (guild.id, actor.id)
         async with _member_lock(key):
             result = await self._transition_locked(
                 guild,
@@ -593,7 +593,7 @@ class RolePanel(Component[DiscordTarget, Any]):
         role_by_id = {role_id: guild.get_role(role_id) for role_id in configured_ids}
         missing = frozenset(role_id for role_id, role in role_by_id.items() if role is None)
         member_roles = tuple(member.roles)
-        held_ids = frozenset(int(role.id) for role in member_roles if not role.is_default())
+        held_ids = frozenset(role.id for role in member_roles if not role.is_default())
         current = held_ids & {role.role_id for role in category.roles}
         if missing:
             return RoleConfigurationUnavailable(
@@ -627,7 +627,7 @@ class RolePanel(Component[DiscordTarget, Any]):
         complete_roles: list[discord.Role] = []
         seen: set[int] = set()
         for role in member_roles:
-            role_id = int(role.id)
+            role_id = role.id
             if role.is_default() or role_id in category_ids or role_id in seen:
                 continue
             complete_roles.append(role)

@@ -3,7 +3,7 @@
 from collections.abc import Callable
 from uuid import UUID
 
-from sqlalchemy import func, select, update
+from sqlalchemy import Numeric, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from squid.core.errors import ConflictError, NotFoundError, ValidationError
@@ -160,7 +160,7 @@ class PostgresAttachmentEdits:
                     raise ConflictError(msg)
                 selected.append(upload)
         outputs = await session.scalar(
-            select(func.coalesce(func.sum(MediaArtifactRecord.byte_size), 0)).where(
+            select(func.coalesce(func.sum(MediaArtifactRecord.byte_size, type_=Numeric()), 0)).where(
                 MediaArtifactRecord.upload_id.in_([upload.id for upload in selected]),
                 MediaArtifactRecord.role != MediaArtifactRole.REPORT,
             )

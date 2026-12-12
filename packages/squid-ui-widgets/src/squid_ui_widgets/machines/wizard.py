@@ -405,5 +405,5 @@ def _prefill_text(form_field: FormField[object], value: object) -> str:
         return ""
     shown = form_field.format(value)
     if isinstance(shown, list | tuple):
-        return ", ".join(str(item) for item in shown)
+        return ", ".join(shown)
     return str(shown)

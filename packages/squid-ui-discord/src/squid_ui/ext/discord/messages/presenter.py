@@ -254,7 +254,7 @@ class _Presenter[RenderTargetT: DiscordTarget]:
             channel_id=message.channel.id,
             guild_id=None if message.guild is None else message.guild.id,
             jump_url=message.jump_url,
-            ephemeral=bool(message.flags.ephemeral),
+            ephemeral=message.flags.ephemeral,
         )
 
     def message_index(self, interaction: discord.Interaction) -> int:

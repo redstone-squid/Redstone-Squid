@@ -42,6 +42,7 @@ def _equal(left: object, right: object) -> bool:
     if left is right:
         return True
     try:
-        return bool(left == right)
+        # Equality on third-party objects can return a non-boolean result.
+        return bool(left == right)  # pyrefly: ignore[unnecessary-type-conversion]
     except Exception:
         return False

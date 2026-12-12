@@ -258,7 +258,8 @@ class PostgresBuildRepository:
 
     async def _insert(self, session: AsyncSession, build: Build) -> None:
         """Insert a prepared build within the caller's transaction, including its database events."""
-        if build.id is not None:  # pyright: ignore[reportUnnecessaryComparison]
+        build_id = build.id
+        if build_id is not None:  # pyright: ignore[reportUnnecessaryComparison]
             message = "Transactional insertion requires a new build."
             raise InvalidStateError(message)
         build.edited_time = Instant.now()
@@ -418,9 +419,7 @@ class PostgresBuildRepository:
                         .outerjoin(AccountProfile, AccountProfile.account_id == Account.id)
                         .where(Account.public_account_id.in_(proposed_ids), AccountProfile.hidden.is_not(True))
                     )
-                )
-                .tuples()
-                .all()
+                ).all()
             )
             if accounts.keys() != proposed_ids:
                 msg = "A nominated profile is unavailable."

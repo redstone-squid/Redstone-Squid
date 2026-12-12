@@ -167,7 +167,7 @@ def render_message(message: text._Translation, localization: text.Localization) 
             errors: list[Exception] = []
             output = function(_arguments(message, localization), errors)
             if not errors:
-                parts = output.parts if isinstance(output, _SafeText) else (str(output),)
+                parts = output.parts if isinstance(output, _SafeText) else (output,)
                 if not message.markdown:
                     nodes = tuple(tree.literal(part) if isinstance(part, str) else part for part in parts)
                 else:

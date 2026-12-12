@@ -1320,7 +1320,7 @@ class LoroEngine:
                 base64.b64decode(envelope.shallow_root, validate=True),
                 envelope.backend_version,
             )
-        except (ValueError, TypeError, binascii.Error) as error:
+        except (ValueError, TypeError) as error:
             message = "Loro token contains corrupt frontier data"
             raise ReplicationCorruptUpdateError(message) from error
         if not _token_operations_valid(decoded_token.operations):

@@ -220,12 +220,12 @@ def compare(left: bytes, right: bytes, *, preset: FingerprintPreset) -> Schemati
     summary = diff.summary_json()
     return SchematicComparison(
         preset=preset,
-        identical=bool(nucleation.Fingerprint.is_duplicate(first, second, preset.value)),
+        identical=nucleation.Fingerprint.is_duplicate(first, second, preset.value),
         footprint_distance=float(nucleation.Fingerprint.footprint_distance(first, second, preset.value)),
         # `added`/`removed`/`changed` each hand back a whole `Schematic` of the differing
         # blocks rather than a count, so the scalar the engine already computed is the one to
         # use.
-        edit_distance=int(diff.distance()),
+        edit_distance=diff.distance(),
         support=float(diff.support()),
         summary=summary if isinstance(summary, str) else None,
     )
@@ -268,7 +268,7 @@ def _tick_simulation(schematic: nucleation.Schematic, origin: Vector3) -> nuclea
             "",
         )
     except Exception as exc:
-        detail = _optional_engine_evidence(lambda: str(nucleation.TickSimulation.last_error_detail()), "tick error")
+        detail = _optional_engine_evidence(nucleation.TickSimulation.last_error_detail, "tick error")
         msg = detail or str(exc) or "The tick engine could not load this schematic."
         raise InvalidSchematicError(
             context={"engine_error": msg},
@@ -355,7 +355,7 @@ def simulate(data: bytes, *, request: SimulationRequest) -> SimulationResult:
     schematic = _load(data)
     simulation = _tick_simulation(schematic, (0, 0, 0))
 
-    if int(simulation.changes_count()) != 0 or not bool(simulation.is_quiescent()):
+    if simulation.changes_count() != 0 or not simulation.is_quiescent():
         msg = "This schematic was already active when loaded, so a timing would be unreliable."
         raise InvalidSchematicError(msg, end_user_action="Save the build while it is completely at rest.")
 
@@ -373,7 +373,7 @@ def simulate(data: bytes, *, request: SimulationRequest) -> SimulationResult:
                 settled = True
                 break
     else:
-        settled = bool(simulation.run_until_quiescent(request.max_ticks))
+        settled = simulation.run_until_quiescent(request.max_ticks)
 
     # Audit the run before presenting its piston timing as usable evidence.
     event_rows = _engine_json(simulation.events_summary_json(), _EVENTS_WIRE, "simulation event summary")
@@ -382,7 +382,7 @@ def simulate(data: bytes, *, request: SimulationRequest) -> SimulationResult:
         nucleation.TickSimulation.block_entity_audit_json(schematic), _AUDIT_WIRE, "block entity audit"
     )
     missing_block_entities = audit.missing_total
-    unsupported_contacts = int(simulation.piston_retract_contacts())
+    unsupported_contacts = simulation.piston_retract_contacts()
     notes: list[str] = []
     if not settled:
         notes.append(f"The build did not settle within the {request.max_ticks} gt budget.")
@@ -392,12 +392,12 @@ def simulate(data: bytes, *, request: SimulationRequest) -> SimulationResult:
         notes.append(f"The run encountered {unsupported_contacts} unsupported piston/entity contact(s).")
 
     return SimulationResult(
-        ticks_run=int(simulation.tick_count()),
-        settled_tick=int(simulation.tick_count()) if settled else None,
+        ticks_run=simulation.tick_count(),
+        settled_tick=simulation.tick_count() if settled else None,
         input_position=input_position,
         input_source=input_source,
         last_piston_tick=max(piston_ticks) if piston_ticks else None,
-        block_changes=int(simulation.changes_count()),
+        block_changes=simulation.changes_count(),
         piston_events=sum(row.piston for row in event_rows),
         redstone_events=sum(row.redstone for row in event_rows),
         trustworthy=settled and missing_block_entities == 0 and unsupported_contacts == 0 and bool(piston_ticks),
@@ -439,7 +439,7 @@ def _simulation_samples(
             msg,
             context={"expected": len(watch_positions), "actual": len(payload)},
         )
-    tick = int(simulation.tick_count())
+    tick = simulation.tick_count()
     return tuple(
         _simulation_sample(tick, position, state) for position, state in zip(watch_positions, payload, strict=True)
     )
@@ -505,7 +505,7 @@ def _resolve_simulation_input(
 def _insign_input_positions(compiled: Mapping[str, Any]) -> set[Vector3]:
     positions: set[Vector3] = set()
     for name, raw_region in compiled.items():
-        if not str(name).startswith("io.") or not isinstance(raw_region, dict):
+        if not name.startswith("io.") or not isinstance(raw_region, dict):
             continue
         region = cast(Mapping[str, Any], raw_region)
         metadata = region.get("metadata")
@@ -595,7 +595,7 @@ def _guard_allocated_volume(schematic: nucleation.Schematic, limits: SchematicLi
             limit=limits.max_axis_length,
             measure="allocated axis length",
         )
-    volume = int(schematic.volume())
+    volume = schematic.volume()
     if volume > limits.max_allocated_volume:
         raise SchematicTooLargeError(actual=volume, limit=limits.max_allocated_volume, measure="allocated volume")
 
@@ -618,12 +618,12 @@ def _metrics(
         sha256=hashlib.sha256(data).hexdigest(),
         dimensions=tight,
         allocated_dimensions=_dimensions(schematic.dimensions()),
-        block_count=int(schematic.block_count()),
+        block_count=schematic.block_count(),
         # Materialised rather than derived so a SQL shortlist can range-scan on it. This is
         # the tight bounding box including air, which is *not* the Door Rules cumulative
         # volume: that has hallway, frame, and hitbox exceptions no static read can apply.
         bounding_volume=tight.volume,
-        entity_count=int(schematic.entity_count()),
+        entity_count=schematic.entity_count(),
         palette_size=len(_json_array(schematic.palette_json(), "palette")),
         region_names=tuple(_engine_json(schematic.region_names_json(), _REGION_NAMES_WIRE, "region names")),
         source_data_version=_optional_data_version(schematic),
@@ -653,11 +653,11 @@ def _fingerprints(schematic: nucleation.Schematic) -> SchematicFingerprints:
     Duplicate classification uses the shape preset for translation- and rotation-invariant matches.
     """
     return SchematicFingerprints(
-        structural=str(nucleation.Fingerprint.compute(schematic, FingerprintPreset.STRUCTURAL.value)),
-        shape=str(nucleation.Fingerprint.compute(schematic, FingerprintPreset.SHAPE.value)),
-        exact=str(nucleation.Fingerprint.compute(schematic, FingerprintPreset.EXACT.value)),
+        structural=nucleation.Fingerprint.compute(schematic, FingerprintPreset.STRUCTURAL.value),
+        shape=nucleation.Fingerprint.compute(schematic, FingerprintPreset.SHAPE.value),
+        exact=nucleation.Fingerprint.compute(schematic, FingerprintPreset.EXACT.value),
         signature_structural=_non_empty(
-            str(nucleation.Fingerprint.signature_json(schematic, FingerprintPreset.STRUCTURAL.value))
+            nucleation.Fingerprint.signature_json(schematic, FingerprintPreset.STRUCTURAL.value)
         ),
     )
 
@@ -783,7 +783,7 @@ def _dimensions(reported: object) -> SchematicDimensions:
 
 
 def _optional_data_version(schematic: nucleation.Schematic) -> int | None:
-    declared = int(schematic.source_data_version())
+    declared = schematic.source_data_version()
     return None if declared == _UNKNOWN_DATA_VERSION else declared
 
 
@@ -890,7 +890,7 @@ def render_video(
             simulation = nucleation.TickSimulation.from_schematic(
                 schematic, nucleation.TickSettleMode.InWorld, 0, 0, 0, ""
             )
-        simulation.run(interaction.tick - int(simulation.tick_count()))
+        simulation.run(interaction.tick - simulation.tick_count())
         snapshot = _engine_json(simulation.world_snapshot_json(), _SNAPSHOT_WIRE, "simulation snapshot")
         position, _ = _resolve_simulation_input(schematic, snapshot, position)
         simulation.use_block(*position)

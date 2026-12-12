@@ -437,7 +437,7 @@ class PostgresStarboardRepository:
         keys: list[EntryKey] = []
         for entry_row, score, raw_count in await session.execute(statement):
             entry_row.score = round_score(float(score))
-            entry_row.raw_count = int(raw_count)
+            entry_row.raw_count = raw_count
             if force or entry_row.last_rendered_score != entry_row.score:
                 keys.append((entry_row.starboard_id, origin_message_id))
         return keys

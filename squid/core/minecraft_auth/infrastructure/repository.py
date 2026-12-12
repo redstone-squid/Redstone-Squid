@@ -364,7 +364,7 @@ class PostgresMinecraftAuthorizationRepository:
                 .values(revoked_at=revoked_at)
             ),
         )
-        return int(result.rowcount or 0)
+        return result.rowcount or 0
 
     @staticmethod
     async def _owned_installation(

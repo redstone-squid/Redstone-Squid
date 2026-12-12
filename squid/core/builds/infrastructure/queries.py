@@ -601,9 +601,7 @@ class PostgresBuildQueries:
                 await session.execute(
                     select(TagDefinition.id, TagDefinition.semantic_kind).where(TagDefinition.id.in_(filters.tag_ids))
                 )
-            )
-            .tuples()
-            .all()
+            ).all()
         )
         slug_kinds = dict(
             (
@@ -612,9 +610,7 @@ class PostgresBuildQueries:
                     .join(TagDefinition, TagDefinition.id == TagSlug.tag_id)
                     .where(TagSlug.slug.in_(filters.tag_slugs))
                 )
-            )
-            .tuples()
-            .all()
+            ).all()
         )
         scope = await self._listing(
             select(Build.id),

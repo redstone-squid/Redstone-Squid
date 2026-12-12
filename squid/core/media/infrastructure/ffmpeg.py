@@ -19,7 +19,7 @@ from anyio import CancelScope, fail_after
 from ffmpeg.dag.nodes import OutputStream
 from ffmpeg.options.codec import decoder_codec_context, encoder_codec_context
 from ffmpeg.options.format import encoder_format_context
-from pydantic import BaseModel, ConfigDict, ValidationError
+from pydantic import BaseModel, ConfigDict
 
 try:
     import resource
@@ -546,7 +546,6 @@ def parse_ffprobe_output(data: bytes) -> MediaProbe:
         TypeError,
         ValueError,
         InvalidOperation,
-        ValidationError,
     ) as exc:
         raise InvalidMediaError(MediaFailureReason.PROBE_INVALID) from exc
     return MediaProbe(

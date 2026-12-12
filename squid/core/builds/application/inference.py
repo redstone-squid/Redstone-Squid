@@ -29,7 +29,6 @@ from squid.core.builds.domain.timing import TimingConvention
 from squid.core.concurrency import run_all_awaitables
 from squid.core.errors import ValidationError
 from squid.core.messages.domain import MessageSnapshot
-from squid.core.versions.errors import InvalidVersionError
 
 logger = logging.getLogger(__name__)
 _PAIR_DURATION = (
@@ -735,7 +734,7 @@ class BuildInferenceService:
         if version_spec is not None:
             try:
                 versions = tuple(await self._versions.resolve_spec(version_spec))
-            except ValueError, InvalidVersionError:
+            except ValueError:
                 # Keep the original claim available for correction instead of losing
                 # this build and every other candidate in the same model response.
                 logger.warning("Could not resolve inferred version specification %r; retained for review", version_spec)

@@ -510,7 +510,7 @@ class PostgresNotificationRepository:
             .cte("removed_notifications")
         )
         removed = await session.scalar(select(func.count()).select_from(removed_rows))
-        return int(removed or 0)
+        return removed or 0
 
     # DM claims reserve work; completion and failure apply only to the current claim.
 

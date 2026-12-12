@@ -215,9 +215,7 @@ class PostgresImageMirrorRepository:
                 await self._active_session().execute(
                     text("SELECT host,retry_at FROM image_mirror_host_cooldowns WHERE retry_at>now()")
                 )
-            )
-            .tuples()
-            .all()
+            ).all()
         )
         can_read_embeds = read_embeds and DISCORD_IMAGE_PROXIES.isdisjoint(cooldowns)
         row = (

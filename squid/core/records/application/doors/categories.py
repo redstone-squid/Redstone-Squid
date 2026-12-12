@@ -2,8 +2,6 @@
 
 from dataclasses import replace
 
-from pydantic import ValidationError
-
 from squid.core.builds.domain.expansion_evaluation import (
     PointStatus,
 )
@@ -32,7 +30,7 @@ def door_category_lookup(
                 "version_id": version_id,
             }
         )
-    except ValueError, ValidationError:
+    except ValueError:
         return None
 
 
