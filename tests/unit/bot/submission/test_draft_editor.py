@@ -428,13 +428,13 @@ async def test_modal_sections_open_in_place_and_keep_the_overview() -> None:
         assert len(first.modal.children) == 2
         assert ui.query('TextInput[custom_id="capture_size"][required=false]', view=first.modal).exists()
         assert ui.query('TextInput[custom_id="version_compatibility"]', view=first.modal).exists()
-        assert any("Name and credits" in text for text in ui.texts())
+        assert ui.has_text("Name and credits")
 
         await first.submit({"capture_size": "3x4x5"})
-        assert any("Build dimensions: 3 x 4 x 5" in text for text in ui.texts())
+        assert ui.has_text("Build dimensions: 3 x 4 x 5")
 
         await stale.submit({"capture_size": "9x9x9"})
-        assert any("Build dimensions: 3 x 4 x 5" in text for text in ui.texts())
+        assert ui.has_text("Build dimensions: 3 x 4 x 5")
     answers = drafts.current.snapshot.answers
     assert (answers["capture_width"], answers["capture_height"], answers["capture_depth"]) == (3, 4, 5)
     assert len(drafts.changes) == 1
@@ -446,7 +446,7 @@ async def test_compatibility_editor_can_remove_java_without_picking_a_bedrock_re
     child = SectionEditorScreen(editor.workspace, "versions")
     async with stage(child) as ui:
         await ui.select("editions", ["Bedrock"])
-        assert any("Bedrock · Release unknown" in text for text in ui.texts())
+        assert ui.has_text("Bedrock · Release unknown")
     assert drafts.current.snapshot.answers["compatibility"] == {"editions": [{"edition": "Bedrock", "claims": []}]}
 
 
@@ -461,7 +461,7 @@ async def test_a_retired_server_can_be_cleared_from_the_draft() -> None:
     async with stage(child) as ui:
         await ui.press("remove_server")
         assert drafts.current.snapshot.answers.get("tested_server") is None
-        assert not any("Tested on server" in text for text in ui.texts())
+        assert not ui.has_text("Tested on server")
 
 
 async def test_compatibility_editor_adds_a_closed_release_range() -> None:
@@ -505,12 +505,12 @@ async def test_door_size_may_omit_depth_but_not_width() -> None:
         form = await ui.press("form_door_geometry_0", expect="form")
         await form.submit({"opening_size": "2 x 3", "door_orientation": "door"})
         assert "opening_depth" not in drafts.current.snapshot.answers
-        assert any("Opening size: 2 x 3 x ?" in text for text in ui.texts())
-        assert not any("Opening size: 2 x 3 x ? —" in text for text in ui.texts())
+        assert ui.has_text("Opening size: 2 x 3 x ?")
+        assert not ui.has_text("Opening size: 2 x 3 x ? —")
 
         form = await ui.press("form_door_geometry_0", expect="form")
         await form.submit({"opening_size": "? x 3", "door_orientation": "door"})
-        assert any("Opening size: ? x 3 x ? — ⚠️" in text for text in ui.texts())
+        assert ui.has_text("Opening size: ? x 3 x ? — ⚠️")
 
 
 def test_size_input_rejects_text_that_is_not_a_size() -> None:
@@ -572,8 +572,7 @@ async def test_picker_opens_on_the_page_containing_the_current_choice() -> None:
         await editor.workspace.save_values(tx, {"source_version": "Java 1.2"})
     child = SectionEditorScreen(editor.workspace, "versions")
     async with stage(child) as ui:
-        text = "\n".join(ui.texts())
-        assert "Choices on other pages are kept" not in text
+        assert not ui.has_text("Choices on other pages are kept")
         menu = ui.control("pick_source_version").payload
         assert [option["label"] for option in menu["options"] if option.get("default")] == ["Java 1.2"]
         await ui.select("pick_source_version", ["Java 1.1"])
@@ -616,7 +615,7 @@ async def test_draft_file_manager_pages_large_intakes_with_their_actions() -> No
         for _ in range(5):
             await ui.press(selector='Button[label="Next"]')
         await ui.select("file-25", [str(intake.files[-1].id)])
-        ui.control("remove_file")
+        assert ui.is_visible("remove_file")
         await ui.press(selector='Button[label="Previous"]')
         assert not any("remove_file" in key for key in ui.root.snapshot().handler_keys)
         ui.assert_within_limits()
@@ -642,17 +641,17 @@ async def test_door_editor_pages_after_adding_a_schematic() -> None:
         await editor.workspace.save_values(tx, {"display_name": "Door at spawn"})
 
     async with stage(editor) as ui:
-        ui.control("preview")
-        ui.control("submit")
-        ui.control("edit-undo")
-        assert any("Door type and size" in text for text in ui.texts())
+        assert ui.is_visible("preview")
+        assert ui.is_visible("submit")
+        assert ui.is_visible("edit-undo")
+        assert ui.has_text("Door type and size")
         await ui.press(selector='Button[label="Next"]')
-        assert any("door.litematic" in text for text in ui.texts())
-        ui.control("edit_files")
-        ui.control("infer_schematic")
-        ui.control("preview")
-        ui.control("submit")
-        ui.control("edit-undo")
+        assert ui.has_text("door.litematic")
+        assert ui.is_visible("edit_files")
+        assert ui.is_visible("infer_schematic")
+        assert ui.is_visible("preview")
+        assert ui.is_visible("submit")
+        assert ui.is_visible("edit-undo")
         ui.assert_within_limits()
 
 
@@ -695,8 +694,8 @@ async def test_failed_first_projection_can_reopen_by_draft_id(monkeypatch: pytes
     editor.workspace._seed = None
     monkeypatch.setattr(drafts, "get_accessible", AsyncMock(side_effect=RuntimeError("offline")))
     async with stage(editor) as ui:
-        assert "Could not load your draft." in " ".join(ui.texts())
-        assert ui.query('Button[label="Reopen draft"][disabled=false]').exists()
+        assert ui.has_text("Could not load your draft.")
+        assert ui.is_enabled(selector='Button[label="Reopen draft"]')
 
 
 async def test_preview_distinguishes_empty_failed_and_stale_cards() -> None:
@@ -718,7 +717,7 @@ async def test_preview_distinguishes_empty_failed_and_stale_cards() -> None:
         assert "First card" in ui.texts()
         await preview.card.reload()
         await ui.root.refresh()
-        assert "Showing the previous card." in " ".join(ui.texts())
+        assert ui.has_text("Showing the previous card.")
         assert "First card" in ui.texts()
         ui.assert_within_limits()
 
@@ -803,8 +802,8 @@ async def test_pressing_edit_on_a_catalogue_section_opens_a_second_message() -> 
         assert harness.response.send_message.await_args is not None
         assert harness.response.send_message.await_args.kwargs["ephemeral"] is True
         harness.response.edit_message.assert_not_awaited()
-        assert any("**Name and credits**" in text for text in ui.texts())
-        assert any("**Patterns**" in text for text in ui.texts())
+        assert ui.has_text("**Name and credits**")
+        assert ui.has_text("**Patterns**")
 
 
 async def test_changes_made_elsewhere_redraw_the_panel_message() -> None:
@@ -820,7 +819,7 @@ async def test_changes_made_elsewhere_redraw_the_panel_message() -> None:
             await ui.root.scheduler.wait_idle()
 
         ui.interaction.edit_original_response.assert_awaited_once()
-        assert any("Build name: Changed elsewhere" in text for text in ui.texts())
+        assert ui.has_text("Build name: Changed elsewhere")
 
 
 async def test_opening_another_editor_closes_the_first() -> None:
@@ -1032,13 +1031,13 @@ async def test_empty_catalogue_search_can_be_cleared_without_losing_selections()
         await ui.select("pick_restrictions", ["funnel"])
         form = await ui.press("search_restrictions", expect="form")
         await form.submit({"query": "no-such-tag"})
-        assert any("No matching choices" in text for text in ui.texts())
+        assert ui.has_text("No matching choices")
 
         await ui.press("clear_restrictions")
         options = ui.control("pick_restrictions").payload["options"]
         assert {option["value"] for option in options} == {"funnel", "full_lamp"}
         assert [option["value"] for option in options if option.get("default")] == ["funnel"]
-        assert not ui.query('Button[label="Clear search"]').exists()
+        assert not ui.is_visible(selector='Button[label="Clear search"]')
 
 
 async def test_catalogue_search_keeps_selections_outside_the_results() -> None:
@@ -1057,7 +1056,7 @@ async def test_catalogue_search_keeps_selections_outside_the_results() -> None:
         assert ws.stored_answers["restrictions"] == ["funnel"]
         form = await ui.press("search_restrictions", expect="form")
         await form.submit({"query": "absent-tag"})
-        assert any("No matching choices. Clear the search to see all choices." in text for text in ui.texts())
+        assert ui.has_text("No matching choices. Clear the search to see all choices.")
 
 
 async def test_credit_row_edit_keeps_provider_identity_and_evidence() -> None:
@@ -1130,7 +1129,7 @@ async def test_credit_editor_pages_and_edits_rows_beyond_the_first_window() -> N
         await ws.save_values(tx, {"credits": [credit.to_json() for credit in credits]})
     child = SectionEditorScreen(ws, "identity")
     async with stage(child) as ui:
-        ui.control("edit-0")
+        assert ui.is_visible("edit-0")
         await ui.press(selector='Button[label="Next"]')
         form = await ui.press("edit-5", expect="form")
         await form.submit({"name": "Updated builder", "role": ["designer"]})
@@ -1152,7 +1151,7 @@ async def test_catalogue_picker_keeps_selection_across_menus() -> None:
     child = SectionEditorScreen(ws, "tags")
     async with stage(child) as ui:
         await ui.select("pick_restrictions", ["restriction-0"])
-        assert "Choices on other pages are kept" in "\n".join(ui.texts())
+        assert ui.has_text("Choices on other pages are kept")
         await ui.press(selector='Button[label="Next"]')
         await ui.select("pick_restrictions", ["restriction-30"])
         assert ws.stored_answers["restrictions"] == ["restriction-0", "restriction-30"]
@@ -1202,8 +1201,8 @@ async def test_owner_invites_and_removes_editors() -> None:
     await editor.workspace.add_editor(333)
     await screen.load_names()
     async with stage(screen) as ui:
-        assert any("<@333>" in text for text in ui.texts())
-        assert any("<@111>" in text for text in ui.texts())
+        assert ui.has_text("<@333>")
+        assert ui.has_text("<@111>")
         await ui.press("remove-9")
         assert "Nobody else can edit this draft yet." in ui.texts()
 
@@ -1221,7 +1220,7 @@ async def test_an_editor_can_leave_the_draft() -> None:
     async with stage(screen) as ui:
         assert not ui.query('[custom_id*="remove-8"]').exists()
         await ui.press("leave")
-        assert any("You left this draft." in text for text in ui.texts())
+        assert ui.has_text("You left this draft.")
 
     assert drafts.current.editor_account_ids == frozenset()
 
@@ -1232,7 +1231,7 @@ async def test_recovery_confirms_deletion_and_can_show_help_without_the_form() -
     screen = DraftRecoveryScreen(draft.snapshot.id, draft, draft.snapshot.owner_account_id, "retry")
     async with stage(screen) as ui:
         await ui.press("delete")
-        assert any("Permanently delete" in text for text in ui.texts())
+        assert ui.has_text("Permanently delete")
         await ui.press("help")
-        assert any(str(draft.snapshot.id) in text for text in ui.texts())
-        assert not ui.query('Button[label="Delete draft"]').exists()
+        assert ui.has_text(str(draft.snapshot.id))
+        assert not ui.is_visible(selector='Button[label="Delete draft"]')

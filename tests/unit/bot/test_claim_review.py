@@ -141,22 +141,23 @@ async def test_queue_pages_keep_claim_entries_and_review_controls_together(monke
         for start in range(1, 27, 5):
             if start != 1:
                 await ui.press("claims-next")
-                assert ui.control("approve").payload["disabled"]
+                assert ui.is_visible("approve")
+                assert not ui.is_enabled("approve")
                 assert harness.component.reassign_armed is None
             options = [option["value"] for option in ui.control("claim").payload["options"]]
             expected = [str(i) for i in range(start, min(start + 5, 27))]
             assert options == expected
-            text = "\n".join(ui.texts())
             for claim in claims:
-                assert (f"Claim #{claim.id} —" in text) == (str(claim.id) in expected)
-        assert ui.control("claims-next").payload["disabled"]
+                assert ui.has_text(f"Claim #{claim.id} —") == (str(claim.id) in expected)
+        assert ui.is_visible("claims-next")
+        assert not ui.is_enabled("claims-next")
         await ui.select("claim", ["26"])
         monkeypatch.setattr(harness.accounts, "pending_alias_claims", AsyncMock(return_value=claims[:-1]))
         await ui.press("reject")
         assert harness.accounts.decisions[-1] == ("reject", 26, AUTHOR_ID, False)
-        assert "Page 5 of 5" in "\n".join(ui.texts())
+        assert ui.has_text("Page 5 of 5")
         await ui.press("claims-previous")
-        assert "Page 4 of 5" in "\n".join(ui.texts())
+        assert ui.has_text("Page 4 of 5")
 
 
 async def test_selecting_a_page_of_credits_keeps_other_pages_selected() -> None:
@@ -172,7 +173,7 @@ async def test_selecting_a_page_of_credits_keeps_other_pages_selected() -> None:
         assert ui.control("selected-credits").payload["options"][0]["default"]
         await ui.select("selected-credits", [])
         assert component.included == (str(UUID(int=1)),)
-        assert not ui.control("approve").payload["disabled"]
+        assert ui.is_enabled("approve")
 
 
 @pytest.mark.parametrize(

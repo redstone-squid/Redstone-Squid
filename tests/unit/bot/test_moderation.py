@@ -41,11 +41,11 @@ def _door(key: int) -> Door:
 async def test_moderator_can_reverse_the_merge_direction_or_cancel_without_writing() -> None:
     screen = MergePreview(DuplicatePair(_door(5), _door(9)))
     async with sd.testing.stage(screen, user_id=42) as ui:
-        assert "Keep #5" in "\n".join(ui.texts())
+        assert ui.has_text("Keep #5")
         await ui.press("swap")
-        assert "Withdraw #5" in "\n".join(ui.texts())
+        assert ui.has_text("Withdraw #5")
         await ui.press("cancel")
-        assert "Merge cancelled." in "\n".join(ui.texts())
+        assert ui.has_text("Merge cancelled.")
 
 
 async def test_review_inbox_fits_all_actions_and_flags_missing_evidence() -> None:
@@ -58,7 +58,6 @@ async def test_review_inbox_fits_all_actions_and_flags_missing_evidence() -> Non
     items = tuple(ReviewItem(_door(i), no_evidence=True, mirror_failed=True, matches=(10, 12)) for i in range(1, 5))
     inbox = ReviewInbox(Inbox(Queue.DUPLICATE, items, 7, 0), grants)
     async with sd.testing.stage(inbox, user_id=42) as ui:
-        text = "\n".join(ui.texts())
-        assert "No source, link or schematic" in text
-        assert "42 blocks reported, 64 from dimensions" in text
-        assert "Swift 4" in text
+        assert ui.has_text("No source, link or schematic")
+        assert ui.has_text("42 blocks reported, 64 from dimensions")
+        assert ui.has_text("Swift 4")

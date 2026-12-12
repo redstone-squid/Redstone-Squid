@@ -34,10 +34,10 @@ async def test_review_renders_preview_and_exclusion_controls() -> None:
     )
 
     async with stage(screen) as ui:
-        ui.control("preview")
-        ui.control("exclude")
-        ui.control("candidate")
-        ui.control("next")
+        assert ui.is_visible("preview")
+        assert ui.is_visible("exclude")
+        assert ui.is_visible("candidate")
+        assert ui.is_visible("next")
 
 
 def test_startup_warns_when_archive_mount_is_missing(

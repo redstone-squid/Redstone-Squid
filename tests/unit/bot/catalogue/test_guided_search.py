@@ -128,7 +128,7 @@ def _install(ui: StagedUI[GuidedSearch], monkeypatch: pytest.MonkeyPatch, servic
 
 async def _choose(ui: StagedUI[GuidedSearch], picker: str, *values: str) -> None:
     with anyio.fail_after(2):
-        while not any(key.endswith(f"{picker}.results") for key in ui.root.snapshot().handler_keys):
+        while not ui.is_visible(f"{picker}.results"):
             await anyio.sleep(0.01)
     await ui.select(f"{picker}.results", values)
 
@@ -150,7 +150,7 @@ async def test_filter_and_sort_panels_open_together_and_stay_in_the_message(monk
         assert "## Sort by" in ui.texts()
 
         await _choose(ui, "sort-lookup", "-width")
-        assert not any(key.endswith("sort-lookup.search") for key in ui.root.snapshot().handler_keys)
+        assert not ui.is_visible("sort-lookup.search")
         assert screen.sort == "-width"
         assert screen.sort_picker is not None
         assert screen.sort_picker.picked == ()
@@ -174,7 +174,7 @@ async def test_named_value_fields_open_their_value_picker_directly(monkeypatch: 
         _install(ui, monkeypatch, service)
         await ui.press("field")
         await _choose(ui, "filter-lookup", "creator")
-        assert not any(key.endswith("value") for key in ui.root.snapshot().handler_keys)
+        assert not ui.is_visible("value")
         await _choose(ui, "value-lookup", "Steve")
         assert screen.query.text == 'creator:"Steve"'
         assert screen.filter_open
@@ -228,7 +228,7 @@ async def test_selected_fields_apply_together_after_all_values_are_entered(monke
         assert screen.query.text == '(title:door OR title:extender) AND width<=5 AND creator:"Steve" AND kind:"door"'
         applied.assert_awaited_once_with(SearchSelection(screen.query, ""))
         assert "## Add filter" in ui.texts()
-        ui.control("edit-4")
+        assert ui.is_visible("edit-4")
 
 
 async def test_cancelling_a_filter_batch_discards_entered_values(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -325,14 +325,14 @@ async def test_filter_picker_has_specific_search_copy_and_shows_search_text(monk
         _install(ui, monkeypatch, service)
         await ui.press("field")
         with anyio.fail_after(2):
-            while not any(key.endswith("filter-lookup.next") for key in ui.root.snapshot().handler_keys):
+            while not ui.is_visible("filter-lookup.next"):
                 await anyio.sleep(0.01)
         assert "## Search" not in ui.texts()
         assert ui.control("filter-lookup.search").payload["label"] == "Search fields"
         form = await ui.press("filter-lookup.search", expect="form")
         await form.submit({"query": "wid"})
         assert "wid" in ui.texts()
-        ui.control("filter-lookup.search")
+        assert ui.is_visible("filter-lookup.search")
         await _choose(ui, "filter-lookup", "width")
         assert ui.control("field").payload["label"] == "Close filters"
         assert ui.control("value").payload["label"] == "Set Width filter"
@@ -378,9 +378,9 @@ async def test_panels_keep_filter_rows_and_survive_filter_edits(monkeypatch: pyt
         _install(ui, monkeypatch, service)
         await ui.press("field")
         await ui.press("sort")
-        ui.control("advanced")
+        assert ui.is_visible("advanced")
         for key in ("edit-0", "remove-0", "edit-1", "remove-1", "__cursor_next.$/clauses"):
-            ui.control(key)
+            assert ui.is_visible(key)
         assert ui.control("field").payload["style"] == 3
         assert ui.control("sort").payload["style"] == 3
         picker = screen.sort_picker
@@ -421,7 +421,7 @@ async def test_add_several_bounds_then_change_fields_without_closing_panel(monke
         form = await ui.press("value", expect="form")
         await form.submit({"value": "7", "operator": "0"})
         assert screen.query.text == "width>=3 AND width<=5 AND height:7"
-        ui.control("edit-2")
+        assert ui.is_visible("edit-2")
         cast(AsyncMock, screen.on_apply).assert_awaited_with(SearchSelection(screen.query, ""))
         ui.assert_within_limits()
         await ui.press("field")

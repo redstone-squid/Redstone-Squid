@@ -49,11 +49,11 @@ async def test_lineage_keeps_the_source_and_confirmation_above_variations() -> N
     related = tuple(PublicBuildSummary.from_build(door(key)) for key in (1, 3, 4, 5, 6, 7))
     screen = LineageScreen(build, related, confirmed=False, may_confirm=True)
     async with stage(screen) as ui:
-        ui.control("confirm")
-        assert any("Replaced the top row" in text for text in ui.texts())
+        assert ui.is_visible("confirm")
+        assert ui.has_text("Replaced the top row")
         ui.assert_within_limits()
     async with stage(VariationScreen(build)) as ui:
-        ui.control("describe")
+        assert ui.is_visible("describe")
         ui.assert_within_limits()
 
 
@@ -62,5 +62,5 @@ async def test_record_impact_compares_proposed_and_current_results() -> None:
     screen = ImpactScreen(AsyncMock(return_value=proposal))
     await screen.comparison.reload()
     async with stage(screen) as ui:
-        assert any("Fastest door" in text for text in ui.texts())
+        assert ui.has_text("Fastest door")
         ui.assert_within_limits()

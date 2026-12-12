@@ -204,7 +204,7 @@ async def pick_sort(ui: StagedUI[BuildBrowseScreen], sort: str, monkeypatch: pyt
         serve(ui._client, SimpleNamespace(suggestions=suggestions))
         await ui.press("sort")
     with anyio.fail_after(2):
-        while not any(key.endswith("sort-lookup.results") for key in ui.root.snapshot().handler_keys):
+        while not ui.is_visible("sort-lookup.results"):
             await anyio.sleep(0.01)
     await ui.select("sort-lookup.results", [sort])
 
@@ -250,7 +250,7 @@ async def test_public_schematic_button_opens_a_personal_screen() -> None:
     assert child.__response_spec__.audience == "personal"
     assert not detail._show_schematics
     async with stage(child) as ui:
-        ui.control("schematic-download")
+        assert ui.is_visible("schematic-download")
 
 
 async def test_back_to_builds_replaces_the_detail_with_the_catalogue() -> None:
@@ -313,7 +313,7 @@ async def test_search_opens_full_build_and_preserves_results(records: bool) -> N
         await ui.select("search.open", [f"{hit.resource_kind}:{hit.source_id}"])
 
         assert "Build #7" in ui.texts()
-        ui.control("schematic-tools")
+        assert ui.is_visible("schematic-tools")
         await ui.press("more-actions")
         report = ui.query('Button[label="Report"]').all()[0].node
         assert isinstance(report, discord.ui.Button)
@@ -325,13 +325,13 @@ async def test_search_opens_full_build_and_preserves_results(records: bool) -> N
         )
         async with stage(opened) as feedback:
             await feedback.press("incorrect-data", expect="form")
-        assert ui.query('Button[custom_id="ui:/builds/7/versions"]').exists()
-        assert not any(key.endswith("open-build") for key in ui.root.snapshot().handler_keys)
+        assert ui.is_visible(selector='Button[custom_id="ui:/builds/7/versions"]')
+        assert not ui.is_visible("open-build")
         ui.assert_within_limits()
 
         await ui.press("search.back")
         assert screen._results is results
-        ui.control("search.open")
+        assert ui.is_visible("search.open")
         assert service.search.await_count == 1
 
 
@@ -368,7 +368,7 @@ async def test_sort_keeps_the_focused_build_on_its_new_page(entry: str, monkeypa
         await pick_sort(ui, "-width", monkeypatch)
         assert service.search.await_count == calls
         await ui.press("search.back")
-        ui.control("search.open")
+        assert ui.is_visible("search.open")
         assert screen._results.request.offset == 15
         ui.assert_within_limits()
 
@@ -415,7 +415,7 @@ async def test_sort_keeps_the_focused_record_and_its_open_holder(monkeypatch: py
 async def test_only_the_submitter_or_an_editor_gets_edit(submitter_account_id: int, editable: bool) -> None:
     async with stage(_screen(submitter_account_id=submitter_account_id)) as ui:
         await ui.press("more-actions")
-        assert ui.query('Button[custom_id="ui:/builds/7/edit"]').exists() is editable
+        assert ui.is_visible(selector='Button[custom_id="ui:/builds/7/edit"]') is editable
 
 
 @pytest.mark.parametrize("action", ["approve", "reject"])
@@ -429,7 +429,7 @@ async def test_review_confirmation_can_open_and_cancel(action: str) -> None:
         await ui.press("build-review.cancel")
 
         assert heading not in ui.texts()
-        ui.control(action)
+        assert ui.is_visible(action)
 
 
 async def test_a_failed_review_request_does_not_leave_a_confirmation() -> None:
@@ -453,10 +453,10 @@ async def test_schematic_controls_survive_opening_and_cancelling_review() -> Non
     screen = _screen(status=BuildStatus.PENDING, schematics_available=True)
     async with stage(screen) as ui:
         await ui.press("schematic-tools")
-        ui.control("schematic-info")
+        assert ui.is_visible("schematic-info")
         await ui.press("approve")
         await ui.press("build-review.cancel")
-        ui.control("schematic-info")
+        assert ui.is_visible("schematic-info")
 
 
 async def test_each_credit_opens_its_creator_page_or_searches_its_name() -> None:
@@ -497,8 +497,8 @@ async def test_open_id_through_the_discord_modal() -> None:
         form = await ui.press("open-id", expect="form")
         await form.submit({"id": "7"})
         assert "Build #7" in ui.texts()
-        ui.control("linked-build.item-next")
-        ui.control("open-id")
+        assert ui.is_visible("linked-build.item-next")
+        assert ui.is_visible("open-id")
 
 
 @pytest.mark.parametrize("schematics_available", [False, True])
@@ -506,14 +506,14 @@ async def test_schematic_tools_are_hidden_without_an_attachment(schematics_avail
     screen = _screen(schematics_available=schematics_available, schematic_attached=False)
     async with stage(screen) as ui:
         assert "Build #7" in ui.texts()
-        assert not any(key.endswith("schematic-tools") for key in ui.root.snapshot().handler_keys)
+        assert not ui.is_visible("schematic-tools")
 
 
 async def test_schematic_tools_are_collapsed_on_arrival() -> None:
     async with stage(_screen(schematics_available=True)) as ui:
         assert "Schematic info" not in ui.texts()
         await ui.press("schematic-tools")
-        ui.control("schematic-info")
+        assert ui.is_visible("schematic-info")
 
 
 @pytest.mark.parametrize("newer", [False, True])
@@ -607,7 +607,7 @@ async def test_list_selection_and_return_keep_the_list_available() -> None:
         assert "Build #7" in ui.texts()
         await ui.press("builds.back")
         assert "## Build catalogue" in ui.texts()
-        ui.control("builds.open")
+        assert ui.is_visible("builds.open")
 
 
 @pytest.mark.parametrize("open_by_id", [False, True], ids=["list-selection", "open-by-id"])
@@ -627,7 +627,7 @@ async def test_back_shows_updated_build_on_the_same_catalogue_page(open_by_id: b
     queries.list_entries.side_effect = page
     async with stage(screen) as ui:
         await ui.press("builds.next")
-        assert any("3 x 4 x ?" in text for text in ui.texts())
+        assert ui.has_text("3 x 4 x ?")
         if open_by_id:
             form = await ui.press("open-id", expect="form")
             await form.submit({"id": 7})
@@ -637,7 +637,7 @@ async def test_back_shows_updated_build_on_the_same_catalogue_page(open_by_id: b
 
         build.width = 5
         await ui.press("linked-build.back" if open_by_id else "builds.back")
-        assert any("5 x 4 x ?" in text for text in ui.texts())
+        assert ui.has_text("5 x 4 x ?")
         assert ui.control("builds.seek.jump").label == "2 / 2"
 
 
@@ -658,10 +658,10 @@ async def test_records_open_holders_and_preserve_the_selected_record() -> None:
         assert "Build #7" in ui.texts()
         await ui.press("linked-build.back")
         assert "## Smallest 2x2 door" in ui.texts()
-        assert any("Lowest volume" in text for text in ui.texts())
-        assert any("Builds sharing this record" in text for text in ui.texts())
+        assert ui.has_text("Lowest volume")
+        assert ui.has_text("Builds sharing this record")
         assert not any("unresolved" in text or "no_candidate" in text for text in ui.texts())
-        ui.control("holder-9")
+        assert ui.is_visible("holder-9")
         await ui.press("all-builds")
         assert "## Build catalogue" in ui.texts()
         ui.assert_within_limits()
@@ -726,9 +726,9 @@ async def test_long_record_titles_fit_picker_controls_and_timeout(browser: str, 
             options = ui.control("records.open").payload["options"]
             assert len({option["label"] for option in options}) == count
             for option in options:
-                assert any(option["label"] in text for text in ui.texts())
+                assert ui.has_text(option["label"])
         else:
-            assert any(title in text for text in ui.texts())
+            assert ui.has_text(title)
         ui.assert_within_limits()
         await ui.root.handle_timeout()
         ui.assert_within_limits()
@@ -738,17 +738,17 @@ async def test_full_build_card_fits_with_catalogue_navigation() -> None:
     screen = _screen(status=BuildStatus.PENDING, schematics_available=True)
     screen._render_build = lambda build: BuildCard(build, MediaPreviewClient())
     async with stage(screen) as ui:
-        ui.control("linked-build.item-next")
-        ui.control("schematic-tools")
-        assert any("Submission ID: 7" in text for text in ui.texts())
+        assert ui.is_visible("linked-build.item-next")
+        assert ui.is_visible("schematic-tools")
+        assert ui.has_text("Submission ID: 7")
         ui.assert_within_limits()
         await toggle_help(ui)
         for tab in ("fields", "syntax", "examples"):
             await ui.press(f"search-reference.{tab}")
-            assert any("Submission ID: 7" in text for text in ui.texts())
+            assert ui.has_text("Submission ID: 7")
             ui.assert_within_limits()
         await ui.press("close-help")
-        assert any("Submission ID: 7" in text for text in ui.texts())
+        assert ui.has_text("Submission ID: 7")
 
 
 async def test_record_tools_show_populated_diagnostics_after_a_click() -> None:
@@ -769,13 +769,13 @@ async def test_record_tools_show_populated_diagnostics_after_a_click() -> None:
         await ui.press("record-tools")
         assert "## Records missing evidence" in ui.texts()
         await ui.select("evidence-gaps.open", ["1"])
-        assert any("Needs Volume" in text for text in ui.texts())
+        assert ui.has_text("Needs Volume")
         ui.assert_within_limits()
         # A gap's build opens in place of the tools, and Back returns to the same gap.
         await ui.press("gap-build-7")
         assert "Build #7" in ui.texts()
         await ui.press("linked-build.back")
-        assert any("Needs Volume" in text for text in ui.texts())
+        assert ui.has_text("Needs Volume")
 
 
 @pytest.mark.parametrize("records", [False, True])
@@ -797,13 +797,13 @@ async def test_query_expression_is_submitted_from_the_guided_search(records: boo
         assert request.query == typed
         assert screen._query.parsed.normalized == "door AND kind:door"
         await ui.press("guided-search")
-        assert any(typed in text for text in ui.texts())
+        assert ui.has_text(typed)
         await ui.press("guided-search")
         form = await ui.press("advanced", expect="form")
         query_input = next(item for item in form.modal.walk_children() if isinstance(item, discord.ui.TextInput))
         assert query_input.default == typed
         assert ("## Records" if records else "## Search results") in ui.texts()
-        assert not any("Search by meaning" in text for text in ui.texts())
+        assert not ui.has_text("Search by meaning")
         ui.assert_within_limits()
 
 
@@ -917,7 +917,8 @@ async def test_record_buttons_leave_complex_title_filters_to_the_editor(query: s
     async with stage(screen) as ui:
         await submit_search(ui, query)
         for key in ("smallest", "fastest", "first", "all-criteria"):
-            assert ui.control(key).payload["disabled"]
+            assert ui.is_visible(key)
+            assert not ui.is_enabled(key)
 
 
 async def test_all_types_preserves_literal_keywords() -> None:
@@ -936,11 +937,11 @@ async def test_approved_build_actions_work_without_a_website() -> None:
     queries.iterations.return_value = ((8,), ())
     async with stage(screen) as ui:
         for path in ("standings", "save", "similar"):
-            assert ui.query(f'Button[custom_id="ui:/builds/7/{path}"]').exists()
-        assert not ui.query('Button[label="Report"]').exists()
+            assert ui.is_visible(selector=f'Button[custom_id="ui:/builds/7/{path}"]')
+        assert not ui.is_visible(selector='Button[label="Report"]')
         await ui.press("more-actions")
         for path in ("variation", "lineage"):
-            assert ui.query(f'Button[custom_id="ui:/builds/7/{path}"]').exists()
+            assert ui.is_visible(selector=f'Button[custom_id="ui:/builds/7/{path}"]')
 
 
 async def test_records_web_link_preserves_active_filters() -> None:
@@ -951,7 +952,7 @@ async def test_records_web_link_preserves_active_filters() -> None:
     async with stage(screen) as ui:
         await ui.press("smallest")
         url = "https://catalogue.example/search?scope=records&q=criterion%3Asmallest+AND+version_scope%3Aall_time"
-        assert ui.query(f'Button[url="{url}"]').exists()
+        assert ui.is_visible(selector=f'Button[url="{url}"]')
 
 
 async def test_all_types_clears_title_filters_and_preserves_other_filters() -> None:
@@ -986,7 +987,7 @@ async def test_search_help_precedes_lists_and_results_without_refetching(records
         heading = "## Records" if records else "## Build catalogue"
         await toggle_help(ui)
         assert ui.texts().index("## Search help") < ui.texts().index(heading)
-        assert any((r"all\_time" if records else "creator:Steve") in text for text in ui.texts())
+        assert ui.has_text(r"all\_time" if records else "creator:Steve")
         service.search.assert_not_awaited()
         # Searching shows the results in place of help.
         await submit_search(ui, "door", "")
@@ -1010,7 +1011,7 @@ async def test_record_toggles_are_visible_on_build_details() -> None:
     async with stage(screen) as ui:
         assert "Build #7" in ui.texts()
         for category in ("smallest", "fastest", "first"):
-            ui.control(category)
+            assert ui.is_visible(category)
         await ui.press("first")
         assert "## Records · First" in ui.texts()
         assert screen._selected is None
@@ -1058,11 +1059,11 @@ async def test_search_reference_runs_examples_and_exposes_more_than_modal_hints(
     screen._mode = "records" if records else "builds"
     async with stage(screen) as ui:
         await toggle_help(ui)
-        assert any((r"fastest\_smallest" if records else "completion_at") in text for text in ui.texts())
+        assert ui.has_text(r"fastest\_smallest" if records else "completion_at")
         if records:
-            assert any("volume<=100 opening_time<=10gt" in text for text in ui.texts())
+            assert ui.has_text("volume<=100 opening_time<=10gt")
         await ui.press("search-reference.syntax")
-        assert any("leaves matches out" in text for text in ui.texts())
+        assert ui.has_text("leaves matches out")
         ui.assert_within_limits()
         await ui.press("search-reference.examples")
         ui.assert_within_limits()
@@ -1083,8 +1084,8 @@ async def test_video_editor_is_inside_schematic_tools() -> None:
         assert "Schematic info" not in ui.texts()
         assert "Render video" not in ui.texts()
         await ui.press("schematic-tools")
-        ui.control("schematic-info")
-        ui.control("guided-video")
+        assert ui.is_visible("schematic-info")
+        assert ui.is_visible("guided-video")
         assert "Advanced video recipe" not in ui.texts()
         await ui.press("schematic-tools")
         assert "Schematic info" not in ui.texts()
@@ -1181,10 +1182,10 @@ async def test_help_keeps_an_open_builds_schematic_tools() -> None:
         await ui.press("schematic-tools")
         ui.assert_within_limits()
         await toggle_help(ui)
-        ui.control("schematic-info")
+        assert ui.is_visible("schematic-info")
         await ui.press("close-help")
         await ui.press("schematic-info")
-        ui.control("all-builds")
+        assert ui.is_visible("all-builds")
 
 
 @pytest.mark.parametrize("records", [False, True])
@@ -1280,8 +1281,8 @@ async def test_schematic_conversion_separates_releases_from_maintenance() -> Non
             "format",
         }
         for key in ("schematic-download", "schematic-render", "schematic-info"):
-            ui.control(key)
-        ui.control("convert-version")
+            assert ui.is_visible(key)
+        assert ui.is_visible("convert-version")
         maintenance = await ui.press("conversion-maintenance", expect="form")
         assert {
             getattr(item, "custom_id", None) for item in maintenance.modal.walk_children() if hasattr(item, "custom_id")
@@ -1365,26 +1366,23 @@ async def test_search_panel_and_pickers_keep_browse_controls_and_results(monkeyp
         results = screen._results
         assert editor is not None
         assert editor in screen._find_nodes()
-        ui.control("open-id")
-        ui.control("guided-search")
-        ui.control("advanced")
+        assert ui.is_visible("open-id")
+        assert ui.is_visible("guided-search")
+        assert ui.is_visible("advanced")
 
         await ui.press("field")
         await ui.press("sort")
         with anyio.fail_after(2):
-            while not all(
-                any(key.endswith(f"{picker}.results") for key in ui.root.snapshot().handler_keys)
-                for picker in ("filter-lookup", "sort-lookup")
-            ):
+            while not all(ui.is_visible(f"{picker}.results") for picker in ("filter-lookup", "sort-lookup")):
                 await anyio.sleep(0.01)
         # Both panels, the filter rows, and a full page of results fit within the workspace.
         ui.assert_within_limits()
-        ui.control("open-id")
-        ui.control("guided-search")
+        assert ui.is_visible("open-id")
+        assert ui.is_visible("guided-search")
         assert "## Search results" in ui.texts()
         assert screen._results is results
         for key in ("edit-0", "remove-0", "edit-1", "remove-1"):
-            ui.control(key)
+            assert ui.is_visible(key)
         await ui.select("filter-lookup.results", ["width"])
         sort_picker = editor.sort_picker
         for value in ("7", "8", "9"):
@@ -1399,7 +1397,7 @@ async def test_search_panel_and_pickers_keep_browse_controls_and_results(monkeyp
             assert screen._query.text.endswith(f"width<={value}")
             assert "## Search results" in ui.texts()
             ui.assert_within_limits()
-        ui.control("edit-4")
+        assert ui.is_visible("edit-4")
         results = screen._results
         query = screen._query
         cast(AsyncMock, screen._client.current_application().search).search.side_effect = RuntimeError(
@@ -1412,7 +1410,7 @@ async def test_search_panel_and_pickers_keep_browse_controls_and_results(monkeyp
         assert editor.filter_open
         assert editor.selected is not None
         assert editor.selected.name == "width"
-        ui.control("edit-4")
+        assert ui.is_visible("edit-4")
         await ui.press("field")
         assert not editor.filter_open
         assert screen._guided is editor
@@ -1432,11 +1430,11 @@ async def test_records_default_to_browse_and_highlight_active_controls() -> None
         assert "## Find a record" not in ui.texts()
         assert ui.control("all-criteria").payload["style"] == 3
         assert ui.control("guided-search").payload["style"] == 2
-        ui.control("open-id")
+        assert ui.is_visible("open-id")
         await ui.press("guided-search")
         assert ui.control("guided-search").payload["style"] == 3
-        ui.control("open-id")
-        assert not any(key.endswith("cancel") for key in ui.root.snapshot().handler_keys)
+        assert ui.is_visible("open-id")
+        assert not ui.is_visible("cancel")
         await toggle_help(ui)
         assert ui.control("search-help").payload["style"] == 3
         assert ui.texts().index("## Search help") < ui.texts().index("## Records")
@@ -1462,9 +1460,9 @@ async def test_collapsed_query_and_sort_share_summary_with_reset() -> None:
         summaries = [text for text in ui.texts() if "width:3" in text]
         assert summaries == ["`width:3` · Height, largest first"]
         assert screen._guided is None
-        assert not any(key.endswith("reset") for key in ui.root.snapshot().handler_keys)
+        assert not ui.is_visible("reset")
         await ui.press("guided-search")
-        ui.control("reset")
+        assert ui.is_visible("reset")
         await ui.press("reset")
         assert screen._query == CatalogueQuery()
         assert screen._sort == ""
@@ -1503,8 +1501,8 @@ async def test_expanded_editor_and_help_fit_together(records: bool) -> None:
             assert ui.texts().index("## Search help") < ui.texts().index(
                 "## Records" if records else "## Search results"
             )
-            ui.control("advanced")
-            ui.control("reset")
+            assert ui.is_visible("advanced")
+            assert ui.is_visible("reset")
             ui.assert_within_limits()
         await ui.press("close-help")
         assert ("## Records" if records else "## Search results") in ui.texts()
@@ -1520,13 +1518,13 @@ async def test_editor_expansion_survives_switching_catalogue_tabs() -> None:
             await ui.press(tab)
             assert screen._guided is not None
             assert screen._guided.scope == scope
-            ui.control("advanced")
+            assert ui.is_visible("advanced")
             assert ui.control("guided-search").payload["label"] == "Done"
             assert ui.control("guided-search").payload["style"] == 3
         await ui.press("guided-search")
         await ui.press("all-records")
         assert screen._guided is None
-        assert not any(key.endswith("advanced") for key in ui.root.snapshot().handler_keys)
+        assert not ui.is_visible("advanced")
 
 
 async def test_catalogue_tabs_share_filters_and_restore_local_queries_and_sort() -> None:
@@ -1624,16 +1622,19 @@ async def test_expanded_reset_is_disabled_until_query_sort_or_categories_change(
     screen = _screen(initial_id=None)
     async with stage(screen) as ui:
         await ui.press("guided-search")
-        assert ui.control("reset").payload["disabled"]
+        assert ui.is_visible("reset")
+        assert not ui.is_enabled("reset")
         form = await ui.press("advanced", expect="form")
         await form.submit({"query": "width:3"})
-        assert not ui.control("reset").payload.get("disabled", False)
+        assert ui.is_enabled("reset")
         await ui.press("reset")
-        assert ui.control("reset").payload["disabled"]
+        assert ui.is_visible("reset")
+        assert not ui.is_enabled("reset")
         await submit_search(ui, "", "-width")
-        assert not ui.control("reset").payload.get("disabled", False)
+        assert ui.is_enabled("reset")
         await ui.press("reset")
-        assert ui.control("reset").payload["disabled"]
+        assert ui.is_visible("reset")
+        assert not ui.is_enabled("reset")
 
 
 async def test_open_id_is_available_beside_record_tools() -> None:
@@ -1649,7 +1650,7 @@ async def test_open_id_is_available_beside_record_tools() -> None:
         await form.submit({"id": "7"})
         assert screen._mode == "builds"
         assert "Build #7" in ui.texts()
-        ui.control("open-id")
+        assert ui.is_visible("open-id")
 
 
 async def test_examples_keep_help_and_editor_in_sync() -> None:
@@ -1668,8 +1669,8 @@ async def test_examples_keep_help_and_editor_in_sync() -> None:
             assert editor is not None
             assert editor.query == screen._query
             assert "## Search results" in ui.texts()
-            ui.control("advanced")
-            assert not ui.control("reset").payload.get("disabled", False)
+            assert ui.is_visible("advanced")
+            assert ui.is_enabled("reset")
 
 
 async def test_expanded_search_filters_and_help_survive_expanding_a_build() -> None:
@@ -1698,21 +1699,21 @@ async def test_expanded_search_filters_and_help_survive_expanding_a_build() -> N
         await form.submit({"query": "width:3 AND height:5 AND depth:2"})
         await ui.select("search.open", ["build:7"])
         await ui.press("schematic-tools")
-        ui.control("schematic-info")
-        ui.control("search.back")
+        assert ui.is_visible("schematic-info")
+        assert ui.is_visible("search.back")
         ui.assert_within_limits()
         await ui.press(selector='Button[label="Next"]')
-        ui.control("edit-2")
+        assert ui.is_visible("edit-2")
         await ui.press(selector='Button[label="Previous"]')
         await toggle_help(ui)
         for tab in ("fields", "syntax", "examples"):
             await ui.press(f"search-reference.{tab}")
-            ui.control("advanced")
+            assert ui.is_visible("advanced")
             ui.assert_within_limits()
         await ui.press("close-help")
-        ui.control("schematic-info")
+        assert ui.is_visible("schematic-info")
         await ui.press("search.back")
-        ui.control("search.open")
+        assert ui.is_visible("search.open")
         assert screen._guided is not None
         assert screen._query.text == "width:3 AND height:5 AND depth:2"
 
@@ -1774,5 +1775,5 @@ async def test_search_results_explain_the_preference_on_the_visible_screen() -> 
         async with stage(screen, config=sd.Config(defaults=HOST_DEFAULTS)) as ui:
             with display_baseline.set(None):
                 await submit_search(ui, "door")
-                assert 'NOT restriction:"No Glass"' in "\n".join(ui.texts())
+                assert ui.has_text('NOT restriction:"No Glass"')
                 ui.assert_within_limits()

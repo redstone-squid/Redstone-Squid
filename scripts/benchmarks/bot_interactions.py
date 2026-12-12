@@ -51,7 +51,7 @@ async def run() -> None:
                 await ui.press("review")
             with timed(samples, "back to editor"):
                 await ui.press("unconfirm")
-            ui.control("review")
+            assert ui.is_visible("review")
 
         for size in (1, 8, 15):
             browser = catalogue(initial_id=None)
@@ -67,7 +67,7 @@ async def run() -> None:
                     await ui.select("builds.open", ["7"])
                 with timed(samples, f"back to catalogue ({size})"):
                     await ui.press("builds.back")
-                ui.control("builds.open")
+                assert ui.is_visible("builds.open")
 
         reports, _service = inbox(
             *(_group(kind, _report(kind)) for kind in (ReportKind.INVALID, ReportKind.INCORRECT_DATA))
@@ -76,7 +76,7 @@ async def run() -> None:
         async with opened(reports, samples, "open report inbox") as ui:
             with timed(samples, "next report"):
                 await ui.press("next")
-            assert any("Incorrect data" in text for text in ui.texts())
+            assert ui.has_text("Incorrect data")
 
     print("interaction,median_ms")
     for label, times in samples.items():

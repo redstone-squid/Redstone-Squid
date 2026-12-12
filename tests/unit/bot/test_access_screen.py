@@ -254,9 +254,9 @@ async def test_rule_form_keeps_subject_and_scope_after_switching_targets() -> No
         await original.submit({"operation": "allow", "pattern": "squid.perm.node.view"})
         assert not edits.commands
         assert "## Review access change" in ui.texts()
-        assert any("Member" in text for text in ui.texts())
+        assert ui.has_text("Member")
         await ui.press("confirm-change")
-        assert any("Moderators in all servers" in text for text in ui.texts())
+        assert ui.has_text("Moderators in all servers")
     (command,) = edits.commands
     assert command.kind == GRANT_EDIT
     previous = GrantValues.model_validate_json(command.values.encoded)
@@ -356,7 +356,7 @@ async def test_revoked_grant_cannot_confirm_review() -> None:
         form = await ui.press("custom-pattern", expect="form")
         await form.submit({"operation": "allow", "pattern": "squid.perm.node.view"})
         assert "## Review access change" in ui.texts()
-        assert any("Alex" in text for text in ui.texts())
+        assert ui.has_text("Alex")
         screen.grants = grants(PERM_GRANT_GUILD, current=False)
         await ui.press("confirm-change")
     assert not edits.commands
@@ -446,7 +446,7 @@ async def test_audit_list_and_picker_identify_role_and_recipient() -> None:
     )
     async with stage(screen) as ui:
         await ui.press("nav-audit")
-        assert "Assigned Review Crew to Jamie · Alex" in "\n".join(ui.texts())
+        assert ui.has_text("Assigned Review Crew to Jamie · Alex")
         assert ui.query('SelectOption[label="Assigned Review Crew to Jamie"]').exists()
 
 

@@ -40,5 +40,5 @@ async def test_discovery_and_saved_searches_fit_alongside_builds() -> None:
     screen.page = Page(builds[:4], 4, None, None)
     screen.searches = tuple((i, f"width:{i}") for i in range(1, 7))
     async with stage(screen) as ui:
-        assert ui.query('Button[custom_id="ui:/saved-search/1"]').exists()
+        assert ui.is_visible(selector='Button[custom_id="ui:/saved-search/1"]')
         ui.assert_within_limits()

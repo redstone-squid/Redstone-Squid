@@ -57,21 +57,21 @@ async def test_compare_holder_and_another_build_without_losing_category() -> Non
     preview = RecordPreview(1, NOW, (), (first, ROW), catalogue_name("2x2 door"))
     async with stage(StandingsScreen(preview, 2)) as ui:
         serve(ui._client, bot_application(build_queries=queries))
-        assert "Missing \\#2" in "\n".join(ui.texts())
+        assert ui.has_text("Missing \\#2")
         await ui.select("category", ["1"])
-        assert "51 blocks / 49 blocks (+2 blocks)" in "\n".join(ui.texts())
-        assert ui.query('Button[custom_id="ui:/records/10/history"]').exists()
+        assert ui.has_text("51 blocks / 49 blocks (+2 blocks)")
+        assert ui.is_visible(selector='Button[custom_id="ui:/records/10/history"]')
         await ui.press("compare-7")
         queries.compare.assert_awaited_once_with(2, 7)
-        assert "Swift" in "\n".join(ui.texts())
-        assert "7 gt / 7 gt" in "\n".join(ui.texts())
+        assert ui.has_text("Swift")
+        assert ui.has_text("7 gt / 7 gt")
         for other in (42, 9):
             form = await ui.press("compare-id", expect="form")
             await form.submit({"id": other})
         queries.compare.assert_awaited_with(2, 9)
-        assert "Big" in "\n".join(ui.texts())
+        assert ui.has_text("Big")
         await ui.press("back")
-        assert "Smallest 2x2 door" in "\n".join(ui.texts())
+        assert ui.has_text("Smallest 2x2 door")
 
 
 async def test_edit_moves_between_categories_and_lists_coholders() -> None:
@@ -81,19 +81,18 @@ async def test_edit_moves_between_categories_and_lists_coholders() -> None:
     left = replace(ROW, catalogue_name=catalogue_name("First 2x2 door"), release=RecordRelease(4, 1, 21, 4))
     preview = RecordPreview(1, NOW, (), (current,) * 25, compared=True, left=(left,))
     async with stage(Standings(preview)) as ui:
-        text = "\n".join(ui.texts())
-        assert "Holds → Behind" in text
-        assert "Holder \\#1" in text
-        assert "Holder \\#6" in text
-        assert text.count("51 blocks / 49 blocks") == 1
+        assert ui.has_text("Holds → Behind")
+        assert ui.has_text("Holder \\#1")
+        assert ui.has_text("Holder \\#6")
+        assert sum(text.count("51 blocks / 49 blocks") for text in ui.texts()) == 1
         await ui.press(next(key for key in ui.root.snapshot().handler_keys if "__cursor_next.category." in key))
-        assert "Holds → Behind" in "\n".join(ui.texts())
+        assert ui.has_text("Holds → Behind")
         await ui.select("category", ["25"])
-        assert "Leaves category" in "\n".join(ui.texts())
-        assert ui.query('Button[custom_id="ui:/records/10/history?release_id=4"]').exists()
+        assert ui.has_text("Leaves category")
+        assert ui.is_visible(selector='Button[custom_id="ui:/records/10/history?release_id=4"]')
         await ui.press(selector='Button[label="Previous"]')
         await ui.select("category", ["0"])
-        assert "Smallest 2x2 door" in "\n".join(ui.texts())
+        assert ui.has_text("Smallest 2x2 door")
 
 
 async def test_history_navigates_all_holder_periods_newest_first() -> None:
@@ -113,16 +112,17 @@ async def test_history_navigates_all_holder_periods_newest_first() -> None:
         10, ROW.catalogue_name, BuildKind.DOOR, ROW.criterion, 22, "Java", None, builds, history=periods
     )
     async with stage(HistoryScreen(detail)) as ui:
-        text = "\n".join(ui.texts())
-        assert "\\#7 Swift\n\\#8 Compact" in text
-        assert "49 blocks" in text
-        assert "Java · All time" in text
-        assert ui.control("newer").payload["disabled"]
+        assert ui.has_text("\\#7 Swift\n\\#8 Compact")
+        assert ui.has_text("49 blocks")
+        assert ui.has_text("Java · All time")
+        assert ui.is_visible("newer")
+        assert not ui.is_enabled("newer")
         await ui.press("older")
-        assert "\\#1 Old" in "\n".join(ui.texts())
-        assert ui.control("older").payload["disabled"]
+        assert ui.has_text("\\#1 Old")
+        assert ui.is_visible("older")
+        assert not ui.is_enabled("older")
         await ui.press("newer")
-        ui.control("history-holder-8")
+        assert ui.is_visible("history-holder-8")
 
 
 async def test_coholder_picker_opens_a_comparison_and_returns_to_the_same_title() -> None:
@@ -134,4 +134,4 @@ async def test_coholder_picker_opens_a_comparison_and_returns_to_the_same_title(
         await ui.select("holder-actions-0", ["compare-8"])
         queries.compare.assert_awaited_once_with(2, 8)
         await ui.press("back")
-        assert "Smallest 2x2 door" in "\n".join(ui.texts())
+        assert ui.has_text("Smallest 2x2 door")

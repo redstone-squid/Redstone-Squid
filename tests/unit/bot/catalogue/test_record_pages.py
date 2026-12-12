@@ -59,25 +59,25 @@ async def test_long_record_names_and_holder_return_on_page_two(size: int, locale
         await form.submit({"page": 2, "fetch_size": size})
         assert records.list_page.await_count == 2
         assert ui.control("records.seek.jump").payload["label"] == "2 / 2"
-        text = "\n".join(ui.texts())
-        assert "Redstone contributor" not in text
-        ui.control("record-tools")
+        texts = ui.texts()
+        assert not ui.has_text("Redstone contributor")
+        assert ui.is_visible("record-tools")
         options = ui.control("records.open").payload["options"]
         assert [o["value"] for o in options] == [str(r.record_id) for r in items[size:]]
         for option, record in zip(options, items[size:], strict=True):
             label = option["label"]
             assert label.startswith(f"#{record.record_id} ")
             assert label.endswith(f"({record.catalogue_name.formal.second_line})")
-            assert label in text
+            assert ui.has_text(label)
 
         calls = records.list_page.await_count
         await ui.select("records.open", [options[1]["value"]])
         await ui.press("holder-7")
         await ui.press("linked-build.back")
-        assert items[size + 1].catalogue_name.formal.first_line in "\n".join(ui.texts())
+        assert ui.has_text(items[size + 1].catalogue_name.formal.first_line)
         await ui.press("records.back")
         assert ui.control("records.open").payload["options"] == options
-        assert "\n".join(ui.texts()) == text
+        assert ui.texts() == texts
         await ui.select("records.open", [options[0]["value"]])
         assert records.list_page.await_count == calls
 

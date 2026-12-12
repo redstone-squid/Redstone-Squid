@@ -16,11 +16,11 @@ async def test_open_applies_only_to_a_candidate_on_the_visible_page() -> None:
         first = ui.control("candidate").payload["options"]
         assert [option["value"] for option in first] == [str(item.id) for item in candidates[:25]]
         await ui.select("candidate", [str(candidates[0].id)])
-        ui.control("open")
+        assert ui.is_visible("open")
         await ui.press(selector='Button[label="Next"]')
         assert "open" not in ui.root.snapshot().handler_keys
         last = ui.control("candidate").payload["options"]
         assert [option["value"] for option in last] == [str(item.id) for item in candidates[25:]]
         await ui.select("candidate", [str(candidates[-1].id)])
-        ui.control("open")
+        assert ui.is_visible("open")
         ui.assert_within_limits()

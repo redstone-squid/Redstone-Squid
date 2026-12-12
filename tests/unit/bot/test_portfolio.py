@@ -30,26 +30,26 @@ async def test_portfolio_switches_sections_and_keeps_history_reachable() -> None
     best = PersonalBest("2x2 Door", "Java", RecordFact.FIXED_VOLUME, points)
     screen = PortfolioScreen("Alex", Portfolio(builds, (best,), titles[:8], titles[8:]), "creator:Alex")
     async with sd.testing.stage(screen, user_id=42) as ui:
-        assert "128 blocks → 2024 · 92 blocks" in "\n".join(ui.texts())
+        assert ui.has_text("128 blocks → 2024 · 92 blocks")
         await ui.press("current")
-        assert "Smallest 1x1 Door" in "\n".join(ui.texts())
+        assert ui.has_text("Smallest 1x1 Door")
         await ui.press("former")
-        assert "Smallest 9x9 Door" in "\n".join(ui.texts())
+        assert ui.has_text("Smallest 9x9 Door")
         await ui.press("people")
-        assert "Ada" in "\n".join(ui.texts())
+        assert ui.has_text("Ada")
         await ui.press("best")
-        assert "2x2 Door" in "\n".join(ui.texts())
+        assert ui.has_text("2x2 Door")
 
 
 async def test_credit_owners_and_specialists_remain_reachable_beyond_one_menu() -> None:
     people = tuple(CreditedNameOwner(UUID(int=i), f"Alex {i}", None, 1) for i in range(1, 27))
     async with sd.testing.stage(CreditedNamePage(4, "Alex", people), user_id=42) as ui:
-        assert "Credited as Alex" in "\n".join(ui.texts())
+        assert ui.has_text("Credited as Alex")
         await ui.press(selector='Button[label="Next"]')
         assert ui.control("owners").payload["options"][0]["label"] == "Alex 26"
     screen = Specialists()
     screen.people = tuple(Specialist(p.name, p.account_id, None, p.build_count) for p in people)
     async with sd.testing.stage(screen, user_id=42) as ui:
-        assert "Alex 1 · 1 build" in "\n".join(ui.texts())
+        assert ui.has_text("Alex 1 · 1 build")
         await ui.press(selector='Button[label="Next"]')
-        assert "Alex 6 · 1 build" in "\n".join(ui.texts())
+        assert ui.has_text("Alex 6 · 1 build")

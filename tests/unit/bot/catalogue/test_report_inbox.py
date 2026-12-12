@@ -64,24 +64,19 @@ def _screen(
     return ReportInboxScreen(client, CONTEXT, grants, "https://squid.example"), reports
 
 
-def _keys(ui: object) -> set[str]:
-    return set(ui.root.snapshot().handler_keys)  # type: ignore[attr-defined]
-
-
 async def test_a_moderator_takes_down_a_build_reported_as_not_real() -> None:
     screen, reports = _screen(_group(ReportKind.INVALID, _report(ReportKind.INVALID, note="Just a meme")))
     await screen._load()
     async with stage(screen) as ui:
         ui.assert_within_limits()
-        text = "\n".join(ui.texts())
-        assert "Not a real build, reported once" in text
-        assert "Just a meme — <@555>" in text
-        assert "fixed" not in _keys(ui)
+        assert ui.has_text("Not a real build, reported once")
+        assert ui.has_text("Just a meme — <@555>")
+        assert not ui.is_visible("fixed")
         reports.inbox_case.side_effect = lambda offset: (None, False)
         form = await ui.press("take-down", expect="form")
         await form.submit({"reason": "Memes go in #off-topic"})
-        assert any("Taken down" in text for text in ui.texts())
-        assert any("No reports are waiting" in text for text in ui.texts())
+        assert ui.has_text("Taken down")
+        assert ui.has_text("No reports are waiting")
     reports.take_down.assert_awaited_once_with(12, "Memes go in #off-topic")
 
 
@@ -92,11 +87,11 @@ async def test_a_wrong_category_offers_the_category_editor_and_pages_on() -> Non
     await screen._load()
     async with stage(screen) as ui:
         ui.assert_within_limits()
-        assert any("**Extender** — <@555>" in text for text in ui.texts())
-        assert ui.query('Button[custom_id="ui:/builds/12/category"]').exists()
-        assert {"fixed", "dismiss"} <= _keys(ui)
+        assert ui.has_text("**Extender** — <@555>")
+        assert ui.is_visible(selector='Button[custom_id="ui:/builds/12/category"]')
+        assert all(ui.is_visible(key) for key in ("fixed", "dismiss"))
         await ui.press("next")
-        assert any("Incorrect data, reported once" in text for text in ui.texts())
+        assert ui.has_text("Incorrect data, reported once")
         await ui.press("fixed")
     reports.resolve_build.assert_awaited_once_with(12, ReportKind.INCORRECT_DATA, ReportStatus.ACTIONED)
 
@@ -108,22 +103,22 @@ async def test_read_full_reports_and_return_to_the_same_case() -> None:
     screen, reports = _screen(_group(ReportKind.INVALID, _report(ReportKind.INVALID)), data)
     await screen._load()
     async with stage(screen) as ui:
-        assert "read-reports" not in _keys(ui)
+        assert not ui.is_visible("read-reports")
         await ui.press("next")
-        assert "Ninth report" not in "\n".join(ui.texts())
+        assert not ui.has_text("Ninth report")
         await ui.press("read-reports")
-        assert long_note in "\n".join(ui.texts())
-        assert not {"fixed", "dismiss", "next", "previous"} & _keys(ui)
+        assert ui.has_text(long_note)
+        assert not any(ui.is_visible(key) for key in ("fixed", "dismiss", "next", "previous"))
         for _ in range(8):
-            if "Ninth report" in "\n".join(ui.texts()):
+            if ui.has_text("Ninth report"):
                 break
             await ui.press(selector='Button[label="Next"]')
-        assert "Ninth report" in "\n".join(ui.texts())
+        assert ui.has_text("Ninth report")
         await ui.press("back")
-        assert "fixed" in _keys(ui)
-        assert any("Incorrect data, reported 9 times" in text for text in ui.texts())
+        assert ui.is_visible("fixed")
+        assert ui.has_text("Incorrect data, reported 9 times")
         await ui.press("previous")
-        assert "take-down" in _keys(ui)
+        assert ui.is_visible("take-down")
     assert reports.inbox_case.await_count == 3
 
 
@@ -131,8 +126,8 @@ async def test_without_resolve_permission_reports_are_read_only() -> None:
     screen, _ = _screen(_group(ReportKind.INVALID, _report(ReportKind.INVALID)), held=())
     await screen._load()
     async with stage(screen) as ui:
-        assert any("No details — <@555>" in text for text in ui.texts())
-        assert not {"take-down", "dismiss", "fixed"} & _keys(ui)
+        assert ui.has_text("No details — <@555>")
+        assert not any(ui.is_visible(key) for key in ("take-down", "dismiss", "fixed"))
 
 
 async def test_a_record_report_lists_every_holder_and_links_the_record() -> None:
@@ -152,11 +147,10 @@ async def test_a_record_report_lists_every_holder_and_links_the_record() -> None
     await screen._load()
     async with stage(screen) as ui:
         ui.assert_within_limits()
-        text = "\n".join(ui.texts())
-        assert "Another build should hold this, reported once" in text
-        assert "Held by Fast 2x2 Door\nHeld by Slim 2x2 Door" in text
-        assert f"{note} — <@555>" in text
-        assert ui.query('Button[url="https://squid.example/records/java/40"]').exists()
-        assert "take-down" not in _keys(ui)
+        assert ui.has_text("Another build should hold this, reported once")
+        assert ui.has_text("Held by Fast 2x2 Door\nHeld by Slim 2x2 Door")
+        assert ui.has_text(f"{note} — <@555>")
+        assert ui.is_visible(selector='Button[url="https://squid.example/records/java/40"]')
+        assert not ui.is_visible("take-down")
         await ui.press("fixed")
     reports.resolve_record.assert_awaited_once_with(40, ReportStatus.ACTIONED)

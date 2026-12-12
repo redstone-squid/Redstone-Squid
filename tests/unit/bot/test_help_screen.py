@@ -308,4 +308,4 @@ async def test_open_subcommand_help_and_return_to_the_group() -> None:
             await ui.press("back")
             assert "## /build" in ui.texts()
             await ui.press("commands.back")
-            ui.control("commands.open")
+            assert ui.is_visible("commands.open")

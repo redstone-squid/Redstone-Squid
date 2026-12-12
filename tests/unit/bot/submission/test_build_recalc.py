@@ -342,9 +342,9 @@ async def test_proposal_review_shows_all_targets_and_keeps_diff_with_notice() ->
     screen = RecalculationProposalScreen(reviewed, targets)
     screen.notice = "Review the refreshed diff before approving."
     async with stage(screen) as ui:
-        assert any("Review the refreshed diff" in text for text in ui.texts())
-        assert any("width: 2 → 3" in text for text in ui.texts())
-        ui.control("approve")
+        assert ui.has_text("Review the refreshed diff")
+        assert ui.has_text("width: 2 → 3")
+        assert ui.is_visible("approve")
 
 
 async def test_proposal_review_can_read_the_end_of_a_long_diff() -> None:
@@ -364,12 +364,12 @@ async def test_proposal_review_can_read_the_end_of_a_long_diff() -> None:
         now.add(hours=1),
     )
     async with stage(RecalculationProposalScreen(proposal, (31,))) as ui:
-        shown = "".join(ui.texts())
+        shown = ui.texts()
         for _ in range(10):
-            if "last change" in shown:
+            if ui.has_text("last change"):
                 break
             await ui.press(next(key for key in ui.root.snapshot().handler_keys if "__cursor_next." in key))
-            shown += "".join(ui.texts())
-        assert "last change" in shown
-        assert shown.count("x") >= 6500
+            shown.extend(ui.texts())
+        assert ui.has_text("last change")
+        assert sum(text.count("x") for text in shown) >= 6500
         ui.assert_within_limits()

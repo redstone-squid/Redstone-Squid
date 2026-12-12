@@ -45,9 +45,8 @@ async def test_empty_record_page_explains_index_lag() -> None:
     page = SearchPage((), 0, None, None, records_indexing=True)
     screen = SearchScreen(FakeClient.serving(bot_application(search=RecordingSearch())), SearchRequest("glass"), page)
     async with stage(screen) as ui:
-        message = "\n".join(ui.texts())
-        assert "Records are still being indexed." in message
-        assert "No results match" not in message
+        assert ui.has_text("Records are still being indexed.")
+        assert not ui.has_text("No results match")
 
 
 async def test_capped_record_page_omits_record_counts() -> None:
@@ -55,6 +54,5 @@ async def test_capped_record_page_omits_record_counts() -> None:
     page = SearchPage((record,), 1, None, None, total_is_bounded=True)
     screen = SearchScreen(FakeClient.serving(bot_application(search=RecordingSearch())), SearchRequest("door"), page)
     async with stage(screen) as ui:
-        message = "\n".join(ui.texts())
-        assert "results" not in message
-        assert "Door (Java Edition)" in message
+        assert not ui.has_text("results")
+        assert ui.has_text("Door (Java Edition)")

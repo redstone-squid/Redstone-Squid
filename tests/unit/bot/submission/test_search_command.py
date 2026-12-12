@@ -372,7 +372,7 @@ async def test_registered_fields_survive_opening_the_catalogue(scope: SearchTarg
         assert "custom_flag:true" in screen._query.text
         assert search.requests[0].query == screen._query.text
         await ui.press("guided-search")
-        ui.control("edit-0")
+        assert ui.is_visible("edit-0")
         ui.assert_within_limits()
 
 
@@ -400,7 +400,7 @@ async def test_search_jump_form_preserves_the_query_and_fetches_the_requested_pa
         assert service.requests[-1].offset == 180
         assert service.requests[-1].query == request.query
         assert screen.request.offset == 180
-        assert any("Door 180" in text for text in ui.texts())
+        assert ui.has_text("Door 180")
         ui.assert_within_limits()
 
 
@@ -416,7 +416,7 @@ async def test_long_search_titles_fit_picker_controls_and_timeout(count: int) ->
     )
     screen = SearchScreen(FakeClient.serving(bot_application(search=RecordingSearch())), SearchRequest("door"), page)
     async with stage(screen) as ui:
-        assert any(title in text for text in ui.texts())
+        assert ui.has_text(title)
         ui.assert_within_limits()
         await ui.root.handle_timeout()
         ui.assert_within_limits()
@@ -604,7 +604,7 @@ async def test_grouped_record_and_holder_navigation_preserves_the_search_page() 
         await ui.press("holder-57")
         assert "Build card #57" in ui.texts()
         await ui.press("search-back-records")
-        assert any("Smallest **2x2** Door" in text for text in ui.texts())
+        assert ui.has_text("Smallest **2x2** Door")
         await ui.press("search.back")
         assert screen.request.offset == 10
         assert screen.hits == (hit,)
@@ -662,13 +662,13 @@ async def test_many_grouped_records_and_ties_remain_browsable_within_discord_lim
             SearchPage((replace(hit, records=hit.records[:2], remaining_records=10),), total=1, next=None, prev=None),
         )
         async with stage(screen) as ui:
-            assert any("…" in text for text in ui.texts())
-            assert all("more records" not in text for text in ui.texts())
+            assert ui.has_text("…")
+            assert not ui.has_text("more records")
             await ui.select("search.open", ["build:42"])
             load.assert_not_awaited()
             await ui.press("search-show-records")
             load.assert_awaited_once()
             await ui.select("search-records.open", ["record:3"])
-            assert any("Lowest volume" in text for text in ui.texts())
-            assert any("Builds sharing this record" in text for text in ui.texts())
+            assert ui.has_text("Lowest volume")
+            assert ui.has_text("Builds sharing this record")
             ui.assert_within_limits()
