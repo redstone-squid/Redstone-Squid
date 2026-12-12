@@ -1,5 +1,6 @@
 """Discord message application ports."""
 
+from collections.abc import Sequence
 from typing import Protocol
 
 from whenever import Instant
@@ -18,7 +19,7 @@ class MessageRepository(Protocol):
 
     async def refresh_content(self, message_id: int, content: str | None, edited_at: Instant | None) -> bool: ...
 
-    async def mark_deleted(self, message_id: int, deleted_at: Instant) -> bool: ...
+    async def mark_deleted(self, message_ids: Sequence[int], deleted_at: Instant) -> bool: ...
 
     async def get(self, message_id: int) -> Message | None: ...
 

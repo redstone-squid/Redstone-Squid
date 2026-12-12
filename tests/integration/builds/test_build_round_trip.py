@@ -687,7 +687,7 @@ async def test_saving_a_build_keeps_newer_source_message_content(
     )
     async with migrated_session_factory() as session:
         before_delete = (await session.execute(generation)).scalar_one()
-    await transact(repository, lambda uow: uow.messages.mark_deleted(6100, Instant.now()), commit=True)
+    await transact(repository, lambda uow: uow.messages.mark_deleted((6100,), Instant.now()), commit=True)
     async with migrated_session_factory() as session:
         assert (await session.execute(generation)).scalar_one() > before_delete
     reloaded = await transact(repository, lambda uow: uow.builds.get(build.id))

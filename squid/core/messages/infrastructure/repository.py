@@ -1,6 +1,6 @@
 """SQLAlchemy repository for stored Discord messages."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import Any, cast
 
 from sqlalchemy import select, update
@@ -77,18 +77,26 @@ class PostgresMessageRepository:
         result = cast(CursorResult[Any], await session.execute(statement))
         return bool(result.rowcount)
 
-    async def mark_deleted(self, message_id: int, deleted_at: Instant) -> bool:
-        """Set the deletion time only if the message has not already been marked deleted.
-
-        Return True if a row changed. Unknown messages and repeated deletion
-        notices return False, preserving the original deletion time.
-        """
+    async def mark_deleted(self, message_ids: Sequence[int], deleted_at: Instant) -> bool:
+        """Preserve the first deletion time, ignoring unknown messages."""
+        if len(message_ids) == 1:
+            target = Message.id == message_ids[0]
+        else:
+            # Overlapping purges and starboard cleanup must lock rows in the same order.
+            pending = (
+                select(Message.id)
+                .where(Message.id.in_(message_ids), Message.deleted_at.is_(None))
+                .order_by(Message.id)
+                .with_for_update()
+            )
+            target = Message.id.in_(pending)
         statement = (
-            update(Message).where(Message.id == message_id, Message.deleted_at.is_(None)).values(deleted_at=deleted_at)
+            update(Message)
+            .where(target, Message.deleted_at.is_(None))
+            .values(deleted_at=deleted_at)
+            .returning(Message.id)
         )
-        session = self._active_session()
-        result = cast(CursorResult[Any], await session.execute(statement))
-        return bool(result.rowcount)
+        return await self._active_session().scalar(statement) is not None
 
     async def get(self, message_id: int) -> Message | None:
         session = self._active_session()

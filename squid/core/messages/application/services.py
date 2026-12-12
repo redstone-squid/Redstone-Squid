@@ -1,5 +1,8 @@
 """Discord message application services."""
 
+from collections.abc import Collection
+from itertools import batched
+
 from whenever import Instant
 
 from squid.core.messages.application.ports import MessageUnitOfWork
@@ -56,10 +59,17 @@ class MessageService:
         Return True on the first deletion of a known message. Return False for
         unknown messages and repeated deletion notices.
         """
-        async with self._uow_factory() as uow:
-            changed = await uow.messages.mark_deleted(message_id, Instant.now())
-            await uow.commit()
-            return changed
+        return await self.mark_many_deleted((message_id,))
+
+    async def mark_many_deleted(self, message_ids: Collection[int]) -> bool:
+        """Return whether a purge marked any known message deleted for the first time."""
+        deleted_at = Instant.now()
+        changed = False
+        for batch in batched(message_ids, 100, strict=False):
+            async with self._uow_factory() as uow:
+                changed |= await uow.messages.mark_deleted(batch, deleted_at)
+                await uow.commit()
+        return changed
 
     async def get(self, message_id: int) -> Message | None:
         """Return a stored message, including deleted ones, or None if unknown."""

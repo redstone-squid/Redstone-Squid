@@ -26,7 +26,7 @@ async def test_message_service_commits_updates_and_preserves_timestamps(
     await service.observe(MessageSnapshot(id=100, channel_id=20, author_id=30, content="seen again"))
     assert await service.record_edit(100, "edited")
     assert not await service.record_edit(999, "unknown")
-    assert await service.mark_deleted(100)
+    assert await service.mark_many_deleted([999, 100])
     deleted = await service.get(100)
     assert deleted is not None
     assert deleted.content == "edited"
@@ -73,7 +73,7 @@ async def test_message_repository_rolls_back_all_changes_and_rejects_reuse(
         await messages.upsert_snapshot(MessageSnapshot(id=100, channel_id=20, author_id=30, content="refreshed"))
         assert loaded.content == "refreshed"
         await messages.record_edit(100, "abandoned", Instant.now())
-        await messages.mark_deleted(100, Instant.now())
+        await messages.mark_deleted((100,), Instant.now())
         await messages.upsert_snapshot(MessageSnapshot(id=101, channel_id=20, author_id=30))
         changed = await messages.get(100)
         assert changed is not None

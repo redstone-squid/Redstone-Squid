@@ -1,5 +1,6 @@
 """Tracked message application service tests."""
 
+from collections.abc import Sequence
 from dataclasses import replace
 from functools import partial
 
@@ -53,11 +54,10 @@ class FakeMessageRepository:
             deleted_at=self.deleted_at.get(message_id),
         )
 
-    async def mark_deleted(self, message_id: int, deleted_at: Instant) -> bool:
-        if message_id not in self.snapshots or message_id in self.deleted_at:
-            return False
-        self.deleted_at[message_id] = deleted_at
-        return True
+    async def mark_deleted(self, message_ids: Sequence[int], deleted_at: Instant) -> bool:
+        pending = (self.snapshots.keys() & set(message_ids)) - self.deleted_at.keys()
+        self.deleted_at.update(dict.fromkeys(pending, deleted_at))
+        return bool(pending)
 
 
 class FakeMessageUnitOfWork(FakeUnitOfWork[FakeMessageRepository]):

@@ -32,8 +32,7 @@ class MessageTrackingCog[BotT: squid.bot.app.RedstoneSquid](commands.Cog):
 
     @commands.Cog.listener()
     async def on_raw_bulk_message_delete(self, payload: discord.RawBulkMessageDeleteEvent) -> None:
-        for message_id in payload.message_ids:
-            await self.bot.current_application().messages.mark_deleted(message_id)
+        await self.bot.current_application().messages.mark_many_deleted(payload.message_ids)
 
 
 async def setup(bot: squid.bot.app.RedstoneSquid) -> None:

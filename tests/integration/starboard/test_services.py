@@ -82,7 +82,7 @@ async def test_shared_deletion_survives_reactions_and_recounts(
         await session.execute(text("DELETE FROM discord_sync_queue"))
     async with factory() as uow:
         # This is the shared message handler's path, without a starboard-specific deletion call.
-        await uow.messages.mark_deleted(origin.id, deleted_at)
+        await uow.messages.mark_deleted((origin.id,), deleted_at)
         await uow.commit()
     async with migrated_session_factory() as session:
         assert (
