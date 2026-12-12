@@ -674,10 +674,13 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
 
         A typed query keeps its spelling in the summary; otherwise each filter is described.
         """
-        screen = await cls.create(request, initial_records=records, restore_preferences=False)
-        screen._search_fields = (
-            fields if fields is not None else await request.client.current_application().search.fields()
-        )
+        async with task_group() as tasks:
+            registry = tasks.start_soon(request.client.current_application().search.fields) if fields is None else None
+            screen = await cls.create(request, initial_records=records, restore_preferences=False)
+        if registry is not None:
+            fields = registry.return_value
+        assert fields is not None
+        screen._search_fields = fields
         screen._search_mode = mode
         await screen._run_search(
             CatalogueQuery.from_text(screen._search_parser, query, typed=typed), sort, registry=screen._search_fields
@@ -714,10 +717,10 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
         if self._initial_build is not None:
             await self._show_build(self._initial_build)
             self._initial_build = None
-        elif self._results is None and self._mode == "builds":
+        elif self._results is None:
             # The command has already acknowledged the interaction. Send the first page
             # (or its retry control) without a loading message followed by an edit.
-            operation = self._browser.session.operation
+            operation = (self._record_browser or self._browser).session.operation
             if operation is not None:
                 await operation.resolve()
 
@@ -1100,8 +1103,10 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
             parsed_query=query.effective_query(self._search_parser),
             anchor=focus.anchor if focus is not None else None,
         )
-        page = await self._client.current_application().search.search(request, registry=registry)
-        self._creator_names = await self._load_creator_names(expression)
+        async with task_group() as tasks:
+            names = tasks.start_soon(self._load_creator_names, expression)
+            page = await self._client.current_application().search.search(request, registry=registry)
+        self._creator_names = names.return_value
         results = SearchScreen(
             self._client,
             request,
