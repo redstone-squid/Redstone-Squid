@@ -6,12 +6,13 @@ from enum import StrEnum
 from functools import partial
 from typing import cast
 
+from squid_reactivity.operations import Failed, Pending
 from squid_ui import nav, pages
 from squid_ui.authoring.adaptations import Truncated
-from squid_ui.authoring.semantic import Actions, Choice, DocumentLike, List, ListItem, Paragraph
+from squid_ui.authoring.semantic import Actions, Choice, List, ListItem, Note, Paragraph
 from squid_ui.chrome import CHROME_CONTEXT, DEFAULT_CHROME, Chrome
 from squid_ui.content.text import TextLike
-from squid_ui.factories import action, actions, heading, note, stack
+from squid_ui.factories import action, actions, note
 from squid_ui.interactions import ActionEvent, SubmitEvent
 from squid_ui.layout import element_ref
 from squid_ui.planning.pagination.navigation import (
@@ -24,7 +25,7 @@ from squid_ui.planning.pagination.navigation import (
     fetch_size_button,
 )
 from squid_ui.runtime.definition import Component
-from squid_ui.sources import BatchSource, Chronology, CountPrecision, LoadedBatch, SourceCapabilities
+from squid_ui.sources import BatchSource, Chronology, CountPrecision, LoadedBatch, SourceCapabilities, batch_footer
 from squid_ui.target_types import RenderTarget
 from squid_ui_widgets.browsing import BrowseSession, Movement
 
@@ -139,24 +140,6 @@ class SourcePage[ItemT, RenderTargetT: RenderTarget, ContextT](Component[RenderT
         if self.session.operation is not None:
             await self.session.operation
 
-    async def _retry(self, revision: int, _event: ActionEvent) -> None:
-        self.session.retry(revision=revision)
-
-    def _retry_row(self) -> Actions:
-        return actions(
-            action(self.copy.retry, partial(self._retry, self.session.revision), key=f"{self.key}.retry"),
-            key=f"{self.key}.retry-row",
-            overflow="menu",
-        )
-
-    def _status(self, message: TextLike, *, retry: bool = False) -> DocumentLike[RenderTargetT, ContextT]:
-        """Render a source status without a stale batch."""
-        return stack(
-            heading(self.title) if self.title is not None else None,
-            note(message),
-            self._retry_row() if retry else None,
-        )
-
     def _continuation(self, loaded: LoadedBatch[ItemT]) -> pages.Continuation:
         return SourceBindings(self.session, self.key).bind(
             loaded,
@@ -172,6 +155,41 @@ class SourceBindings[ItemT]:
 
     session: BrowseSession[ItemT]
     key: str
+
+    def footer(self, chrome: Chrome) -> tuple[Note, ...]:
+        """Report counts only when the pagination policy and source support them."""
+        session = self.session
+        if not session.pagination.footer or session.snapshot is None:
+            return ()
+        text = batch_footer(chrome, session.capabilities, session.snapshot.loaded, session.page_size)
+        return (note(text),) if text is not None else ()
+
+    def feedback(self, copy: LoadingCopy, *, quiet_refresh: bool = False) -> tuple[Note | Actions, ...]:
+        """Give a new request priority over notices from the last accepted batch."""
+        operation = self.session.operation
+        status = None if operation is None else operation.status
+        current = self.session.snapshot
+        if isinstance(status, Failed):
+            return (
+                note(copy.failed),
+                actions(
+                    action(copy.retry, partial(self._retry, self.session.revision), key=f"{self.key}.retry"),
+                    key=f"{self.key}.retry-row",
+                    overflow="menu",
+                ),
+            )
+        if current is None:
+            return (note(copy.loading),)
+        if isinstance(status, Pending):
+            return () if quiet_refresh else (note(copy.loading),)
+        if current.notice == "removed":
+            return (note(copy.removed),)
+        if current.notice == "end":
+            return (note(copy.end),)
+        return ()
+
+    async def _retry(self, revision: int, _event: ActionEvent) -> None:
+        self.session.retry(revision=revision)
 
     async def _resize(self, revision: int, _event: ActionEvent, fetch_size: int) -> None:
         self.session.resize(fetch_size, revision=revision)

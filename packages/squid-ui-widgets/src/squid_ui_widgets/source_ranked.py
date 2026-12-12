@@ -3,19 +3,16 @@
 from collections.abc import Callable
 from typing import override
 
-from squid_reactivity.operations import Failed, Pending
 from squid_ui import nav, pages
 from squid_ui.authoring.semantic import DocumentLike, LayoutNode, List, ListItem
 from squid_ui.chrome import CHROME_CONTEXT, DEFAULT_CHROME
 from squid_ui.content.text import Text, TextLike
-from squid_ui.factories import heading, note, stack
+from squid_ui.factories import heading, stack
 from squid_ui.sources import (
     ORIGIN,
     BatchSource,
     CountPrecision,
-    LoadedBatch,
     Position,
-    batch_footer,
 )
 from squid_ui.target_types import RenderTarget
 from squid_ui_widgets._content import ContentLike, normalize_content, require_key
@@ -23,6 +20,7 @@ from squid_ui_widgets._source_page import (
     DEFAULT_LOADING_COPY,
     LoadingCopy,
     PageOverflow,
+    SourceBindings,
     SourcePage,
 )
 from squid_ui_widgets.browsing import BrowseSession
@@ -89,22 +87,12 @@ class SourceRankedList[EntryT, RenderTargetT: RenderTarget = RenderTarget, Conte
         """Render ready, pending, or failed ranking state."""
         self.provide(nav.current, self.session)
         current = self.session.snapshot
-        operation = self.session.operation
-        status = None if operation is None else operation.status
-        failed = isinstance(status, Failed)
-        message = self.copy.failed if failed else self.copy.loading if isinstance(status, Pending) else None
+        bindings = SourceBindings(self.session, self.key)
+        feedback = bindings.feedback(self.copy)
+        title = heading(self.title) if self.title is not None else None
         if current is None:
-            return self._status(message or self.copy.loading, retry=failed)
-        return self._render_loaded(current.loaded, status=message, retry=failed)
-
-    def _render_loaded(
-        self,
-        loaded: LoadedBatch[RankedEntry | EntryT],
-        *,
-        status: TextLike | None = None,
-        retry: bool = False,
-    ) -> DocumentLike[RenderTargetT, ContextT]:
-        """Render one ranked source batch with navigation facts."""
+            return stack(title, *feedback)
+        loaded = current.loaded
         chrome = self.inject(CHROME_CONTEXT, DEFAULT_CHROME)
         batch = loaded.batch
         capabilities = self.source.capabilities
@@ -128,15 +116,13 @@ class SourceRankedList[EntryT, RenderTargetT: RenderTarget = RenderTarget, Conte
             if batch.items
             else self._hook(self.empty, total, name="empty")
         )
-        numeric_footer = batch_footer(chrome, self.session.capabilities, loaded, self.page_size)
         return stack(
-            heading(self.title) if self.title is not None else None,
+            title,
             *(self._hook(self.header, total, name="header") if self.header is not None else ()),
             *body,
-            note(numeric_footer) if self.session.pagination.footer and numeric_footer is not None else None,
+            *bindings.footer(chrome),
             *(self._hook(self.footer, total, name="footer") if self.footer is not None else ()),
-            note(status) if status is not None else None,
-            self._retry_row() if retry else None,
+            *feedback,
         )
 
 

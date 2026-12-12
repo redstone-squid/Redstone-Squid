@@ -5,10 +5,9 @@ from functools import partial
 from typing import override
 
 from squid_reactivity import untracked
-from squid_reactivity.operations import Failed
 from squid_reactivity.resources import PendingMode, resource
 from squid_ui import nav, pages
-from squid_ui.authoring.semantic import Action, ControlOverflow, DocumentLike, Link, RoutedAction
+from squid_ui.authoring.semantic import Action, ControlOverflow, DocumentLike, LayoutNode, Link, RoutedAction
 from squid_ui.chrome import CHROME_CONTEXT, DEFAULT_CHROME
 from squid_ui.content.text import Text, TextLike
 from squid_ui.factories import (
@@ -18,7 +17,6 @@ from squid_ui.factories import (
     choice,
     choices,
     heading,
-    note,
     stack,
 )
 from squid_ui.factories import (
@@ -29,7 +27,6 @@ from squid_ui.sources import (
     BatchSource,
     Chronology,
     LoadedBatch,
-    batch_footer,
     list_source,
 )
 from squid_ui.target_types import RenderTarget
@@ -60,7 +57,7 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
     The list shows your overview, a bullet per item, an item picker, then navigation.
     An empty batch shows `empty` in place of the bullets and picker. Opening an item
     replaces the list with its detail. The row below starts with Previous and Next
-    when there are other items, followed by Back and `entry_actions`. Keep item
+    when there are other items, followed by `entry_actions` and Back. Keep item
     actions to two so all five buttons fit on one Discord row.
 
     Back returns to the list. Set `refresh_on_back` to reread the current page on return.
@@ -159,29 +156,24 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
     def render(self) -> DocumentLike[RenderTargetT, ContextT]:
         self.provide(nav.current, self.session)
         current = self.session.snapshot
-        operation = self.session.operation
-        status = None if operation is None else operation.status
-        failed = isinstance(status, Failed)
-        status_text = self.copy.failed if failed else None
+        bindings = SourceBindings(self.session, self.key)
         if current is None:
-            return self._status(status_text or self.copy.loading, retry=failed)
-        if current.notice == "removed":
-            status_text = self.copy.removed
-        elif current.notice == "end":
-            status_text = self.copy.end
-        if current.focus is not None:
+            content = ()
+        elif current.focus is not None:
             item = self.session.focused_item
             assert item is not None
-            return self._render_detail(current.loaded, item, status_text=status_text, retry=failed)
-        return self._render_overview(current.loaded, status_text=status_text, retry=failed)
+            content = self._render_detail(current.loaded, item, bindings)
+        else:
+            content = self._render_overview(current.loaded, bindings)
+        return stack(
+            heading(self.title) if self.title is not None else None,
+            *content,
+            *bindings.feedback(self.copy, quiet_refresh=True),
+        )
 
     def _render_overview(
-        self,
-        loaded: LoadedBatch[ItemT],
-        *,
-        status_text: TextLike | None,
-        retry: bool,
-    ) -> DocumentLike[RenderTargetT, ContextT]:
+        self, loaded: LoadedBatch[ItemT], bindings: SourceBindings[ItemT]
+    ) -> tuple[LayoutNode[RenderTargetT, ContextT], ...]:
         """Render overview content, item selection, and navigation."""
         chrome = self.inject(CHROME_CONTEXT, DEFAULT_CHROME)
         items = loaded.batch.items
@@ -215,26 +207,11 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
             content = (picker,)
         else:
             content = self.empty
-        return stack(
-            heading(self.title) if self.title is not None else None,
-            *extra,
-            *content,
-            note(status_text) if status_text is not None else None,
-            self._retry_row() if retry else None,
-            note(footer)
-            if self.session.pagination.footer
-            and (footer := batch_footer(chrome, self.session.capabilities, loaded, self.page_size))
-            else None,
-        )
+        return *extra, *content, *bindings.footer(chrome)
 
     def _render_detail(
-        self,
-        loaded: LoadedBatch[ItemT],
-        item: ItemT,
-        *,
-        status_text: TextLike | None,
-        retry: bool,
-    ) -> DocumentLike[RenderTargetT, ContextT]:
+        self, loaded: LoadedBatch[ItemT], item: ItemT, bindings: SourceBindings[ItemT]
+    ) -> tuple[LayoutNode[RenderTargetT, ContextT], ...]:
         """Render one opened item and its local actions."""
         chrome = self.inject(CHROME_CONTEXT, DEFAULT_CHROME)
         items = loaded.batch.items
@@ -242,37 +219,34 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
         assert detail_value is not None
         detail = normalize_content(detail_value, name="Browser.detail")
         previous_label, next_label = step_labels(chrome, self.chronology)
-        bindings = SourceBindings(self.session, self.key)
+        show_steps = len(items) > 1 or loaded.batch.has_previous or loaded.batch.has_next
         entry_actions = tuple(self.entry_actions(item)) if self.entry_actions is not None else ()
-        return stack(
-            heading(self.title) if self.title is not None else None,
+        return (
             *detail,
             build_actions(
-                (len(items) > 1 or loaded.batch.has_previous or loaded.batch.has_next)
+                show_steps
                 and action(
                     previous_label,
                     partial(bindings.move, "previous-item", self.session.revision),
                     key=f"{self.key}.item-previous",
                     available=self.session.can_step(-1),
                 ),
-                (len(items) > 1 or loaded.batch.has_previous or loaded.batch.has_next)
+                show_steps
                 and action(
                     next_label,
                     partial(bindings.move, "next-item", self.session.revision),
                     key=f"{self.key}.item-next",
                     available=self.session.can_step(1),
                 ),
+                *entry_actions,
                 action(
                     chrome.back,
                     self.on_back or partial(self._back_at, self.session.revision, refresh=self.refresh_on_back),
                     key=f"{self.key}.back",
                 ),
-                *entry_actions,
                 key=f"{self.key}.detail-navigation",
                 overflow=ControlOverflow.WRAP,
             ),
-            note(status_text) if status_text is not None else None,
-            self._retry_row() if retry else None,
         )
 
 

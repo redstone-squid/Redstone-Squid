@@ -5,7 +5,6 @@ from functools import partial
 from typing import override
 
 from squid_reactivity import state
-from squid_reactivity.operations import Failed, Pending
 from squid_ui import nav, pages
 from squid_ui.authoring.semantic import Choice, ControlOverflow, DocumentLike, LayoutNode, Tone
 from squid_ui.chrome import CHROME_CONTEXT, DEFAULT_CHROME
@@ -29,7 +28,7 @@ from squid_ui.interactions import ActionEvent, ChoiceEvent, SubmitEvent
 from squid_ui.interactions.forms import FormSpec, TextField
 from squid_ui.planning.pagination.navigation import NAV_FACTORY_CONTEXT
 from squid_ui.runtime.definition import Component
-from squid_ui.sources import BatchSource, batch_footer
+from squid_ui.sources import BatchSource
 from squid_ui_widgets._content import require_key
 from squid_ui_widgets._source_page import LoadingCopy, SourceBindings
 from squid_ui_widgets.browsing import BrowseSession, BrowseSnapshot
@@ -109,10 +108,6 @@ class SearchPicker[ItemT](Component):
             self.session = BrowseSession(source, identity=self.identity, pagination=self.pagination)
         else:
             self.session.reset(source)
-
-    async def _retry(self, revision: int, _event: ActionEvent) -> None:
-        if self.session is not None:
-            self.session.retry(revision=revision)
 
     async def _selected(self, revision: int, event: ChoiceEvent) -> None:
         """Add the selected visible results within configured bounds."""
@@ -199,38 +194,14 @@ class SearchPicker[ItemT](Component):
             return stack(header, query, *picked, search_control)
 
         self.provide(nav.current, session)
-        operation = session.operation
-        status = None if operation is None else operation.status
-        failed = isinstance(status, Failed)
-        message = self.copy.failed if failed else self.copy.loading if isinstance(status, Pending) else None
-        if current is None:
-            body = self._failure() if failed else (note(self.copy.loading),)
-        else:
-            body = self._loaded_nodes(current, status_text=message, retry=failed)
-        return stack(header, query, *picked, search_control, *body)
+        bindings = SourceBindings(session, self.key)
+        body = self._loaded_nodes(current, bindings) if current is not None else ()
+        return stack(header, query, *picked, search_control, *body, *bindings.feedback(self.copy))
 
-    def _failure(self) -> tuple[LayoutNode, ...]:
-        """Render a failed search with no stale results."""
-        assert self.session is not None
-        return (
-            note(self.copy.failed),
-            build_actions(
-                action(self.copy.retry, partial(self._retry, self.session.revision), key=f"{self.key}.retry"),
-                key=f"{self.key}.retry-row",
-                overflow="menu",
-            ),
-        )
-
-    def _loaded_nodes(
-        self,
-        current: BrowseSnapshot[ItemT],
-        *,
-        status_text: TextLike | None = None,
-        retry: bool = False,
-    ) -> tuple[ChildLike, ...]:
-        """Render one result batch with navigation and status."""
+    def _loaded_nodes(self, current: BrowseSnapshot[ItemT], bindings: SourceBindings[ItemT]) -> tuple[ChildLike, ...]:
+        """Render one result batch with navigation."""
         chrome = self.inject(CHROME_CONTEXT, DEFAULT_CHROME)
-        assert self.session is not None
+        session = bindings.session
         batch = current.loaded.batch
         entries = tuple(
             choice(
@@ -244,34 +215,18 @@ class SearchPicker[ItemT](Component):
             choices(
                 *entries,
                 key=f"{self.key}.results",
-                on_change=partial(self._selected, self.session.revision),
+                on_change=partial(self._selected, session.revision),
                 minimum=1,
                 maximum=min(len(entries), max(1, self.maximum - len(self.picked))),
             ).windowed(
-                continuation=SourceBindings(self.session, self.key).bind(
+                continuation=bindings.bind(
                     current.loaded, chrome, self.inject(NAV_FACTORY_CONTEXT, nav.auto), item_kind=Choice
                 )
             )
             if entries
             else note(chrome.no_results)
         )
-        footer = (
-            batch_footer(chrome, self.session.capabilities, current.loaded, self.session.page_size)
-            if self.session.pagination.footer
-            else None
-        )
-        return (
-            picker,
-            note(status_text) if status_text is not None else None,
-            build_actions(
-                action(self.copy.retry, partial(self._retry, self.session.revision), key=f"{self.key}.retry"),
-                key=f"{self.key}.retry-row",
-                overflow="menu",
-            )
-            if retry
-            else None,
-            note(footer) if footer is not None else None,
-        )
+        return picker, *bindings.footer(chrome)
 
 
 __all__ = ["SearchPickHandler", "SearchPicker", "SearchProvider"]
