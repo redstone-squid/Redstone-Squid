@@ -149,7 +149,7 @@ async def test_edit_surfaces_the_service_authorization_refusal() -> None:
 async def test_edit_rejects_invalid_revision_tags(tag: str) -> None:
     builds = BuildRecorder()
     with pytest.raises(InvalidRevisionError):
-        await edit_build.fn(42, BuildChanges(), builds.application(), ACCOUNT, uuid4(), tag)
+        await edit_build.fn(make_request({}), 42, BuildChanges(), builds.application(), ACCOUNT, uuid4(), tag)
     assert not builds.runner.commands
 
 
