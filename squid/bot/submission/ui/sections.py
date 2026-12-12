@@ -45,16 +45,11 @@ from squid_i18n import Text, md_tr
 from squid_reactivity.transactions import Transaction
 from squid_ui.content.text import TextLike, md
 from squid_ui.interactions import PressHandler
-from squid_ui.pages import InitialPage
 
 _parse_edit_ticks = partial(parse_build_ticks, allow_negative=True)
 
 MAX_MODAL_FIELDS = 5
 """Discord modals hold at most five inputs."""
-
-
-PICKER_PAGE_SIZE = 25
-"""Discord select menus hold at most 25 options."""
 
 
 _VALUE_PREVIEW_LENGTH = 100
@@ -335,52 +330,23 @@ class SectionEditorScreen(sd.Screen[None]):
                 if query
                 else tr(t"draft-options-unavailable = No choices are available.")
             )
-            return [*header, sl.paragraph(message, key=f"pick_{field.id}_0"), *([controls] if query else [])]
+            return [*header, sl.paragraph(message, key=f"pick_{field.id}"), *([controls] if query else [])]
         multiple = field.value_kind in {ValueKind.STRING_LIST, ValueKind.SHOWCASE_TAG_LIST}
-        windows: list[sd.ScreenNode] = []
-        for start in range(0, len(options), PICKER_PAGE_SIZE):
-            shown = options[start : start + PICKER_PAGE_SIZE]
-            visible = tuple(option.value for option in shown)
-            windows.append(
-                sl.choices(
-                    *(
-                        sl.choice(
-                            option.label[:100],
-                            key=option.value,
-                            description=option.edition,
-                        )
-                        for option in shown
-                    ),
-                    on_change=partial(self._select_value, field.id, visible=visible),
-                    selection=tuple(value for value in visible if value in selected),
-                    key=f"pick_{field.id}_{start}",
-                    placeholder=tr(t"draft-editor-choose = Choose…"),
-                    minimum=1 if field.required and not multiple else 0,
-                    maximum=len(shown) if multiple else 1,
-                )
-            )
-        first = next((index for index, option in enumerate(options) if option.value in selected), 0)
-        first_window = first // PICKER_PAGE_SIZE * PICKER_PAGE_SIZE
-
-        def selection_hint(ctx: sl.LayoutContext) -> sl.LayoutNode:
-            count = ctx.region().page_count
-            return (
-                sl.note(tr(t"draft-editor-picker-other-pages = Choices on other pages are kept."))
-                if multiple and (isinstance(count, sl.Unknown) or count.value > 1)
-                else sl.stack()
-            )
-
+        first = next((option.value for option in options if option.value in selected), None)
         return [
             *header,
             controls,
-            sl.paginated(
-                *windows,
-                key=f"picker_{field.id}",
-                title="",
-                page=InitialPage(
-                    anchor=sl.element_ref(sl.semantic.Choices, f"pick_{field.id}_{first_window}"),
-                ),
-                footer=(sl.context(selection_hint, key=f"hint_{field.id}"),) if multiple else (),
+            sl.choices(
+                *(sl.choice(option.label[:100], key=option.value, description=option.edition) for option in options),
+                on_change=partial(self._select_value, field.id),
+                selection=tuple(selected),
+                key=f"pick_{field.id}",
+                placeholder=tr(t"draft-editor-choose = Choose…"),
+                minimum=1 if field.required and not multiple else 0,
+                maximum=len(set(selected).union(option.value for option in options)) if multiple else 1,
+            ).windowed(
+                initial=first,
+                footer=tr(t"draft-editor-picker-other-pages = Choices on other pages are kept.") if multiple else None,
             ),
         ]
 
@@ -400,11 +366,11 @@ class SectionEditorScreen(sd.Screen[None]):
     async def _search_options(self, field_id: str, event: sd.SubmitEvent) -> None:
         self.picker_queries = {**self.picker_queries, field_id: str(event.values.get("query") or "").strip()}
         # The first result is either a menu or the empty-state paragraph.
-        event.reveal(sl.element_ref(object, f"pick_{field_id}_0"))
+        event.reveal(sl.element_ref(object, f"pick_{field_id}"))
 
     async def _clear_search(self, field_id: str, event: sl.ActionEventView) -> None:
         self.picker_queries = {**self.picker_queries, field_id: ""}
-        event.reveal(sl.element_ref(object, f"pick_{field_id}_0"))
+        event.reveal(sl.element_ref(object, f"pick_{field_id}"))
 
     async def _edit_form(self, chunk_id: str, event: sd.PressEvent) -> None:
         section = self.workspace.section(self.section_id)
@@ -412,20 +378,16 @@ class SectionEditorScreen(sd.Screen[None]):
         if chunk is not None:
             await present_chunk_form(self.workspace, chunk, event)
 
-    async def _select_value(self, field_id: str, event: sl.ChoiceEvent, *, visible: tuple[str, ...]) -> None:
+    async def _select_value(self, field_id: str, event: sl.ChoiceEvent) -> None:
         ws = self.workspace
         field = next(field for field in ws.fields if field.id == field_id)
         value: JSONValue
         if field.value_kind is ValueKind.SHOWCASE_TAG_LIST:
             # Picking only chooses keys; keep the values of tags that stay chosen.
             stored = {tag.key: tag for tag in read_answer(ws.stored_answers.get(field.id))}
-            retained = [tag for key, tag in stored.items() if key not in visible]
-            picked = [stored.get(key, ShowcaseTag(key)) for key in event.selected]
-            value = [tag.to_json() for tag in (*retained, *picked)]
+            value = [stored.get(key, ShowcaseTag(key)).to_json() for key in event.selected]
         elif field.value_kind is ValueKind.STRING_LIST:
-            # A select menu reports only its own options. Keep choices made in other menus.
-            retained = [item for item in _as_list(ws.stored_answers.get(field.id)) if item not in visible]
-            value = [*retained, *event.selected]
+            value = list(event.selected)
         else:
             value = event.selected[0] if event.selected else None
         await ws.save_values(event.transaction, {field.id: value})

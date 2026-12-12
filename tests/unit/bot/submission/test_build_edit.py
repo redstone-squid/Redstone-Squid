@@ -517,8 +517,8 @@ async def test_picking_showcase_tags_keeps_the_values_of_tags_that_stay() -> Non
     assert "speed: 1.5" in _payload(child)
 
     with transaction() as tx:
-        event = Mock(spec=sl.ChoiceEvent, transaction=tx, selected=("compact",))
-        await child._select_value("showcase_tags", event, visible=("compact",))
+        event = Mock(spec=sl.ChoiceEvent, transaction=tx, selected=("speed", "compact"))
+        await child._select_value("showcase_tags", event)
 
     assert screen.workspace.answers["showcase_tags"] == [{"key": "speed", "value": "1.5"}, {"key": "compact"}]
     assert screen.workspace.changes() == {"showcase_tags": [{"key": "speed", "value": "1.5"}, {"key": "compact"}]}
@@ -559,7 +559,7 @@ async def test_edition_change_keeps_conflicting_tags_available_for_removal() -> 
         await workspace.save_values(tx, {"compatibility": {"editions": [{"edition": "Bedrock", "claims": []}]}})
     assert child._matching_options(field, ["java"]) == (java, bedrock)
     with transaction() as tx:
-        await child._select_value("showcase_tags", Mock(transaction=tx, selected=()), visible=("java", "bedrock"))
+        await child._select_value("showcase_tags", Mock(transaction=tx, selected=()))
     assert workspace.answers["showcase_tags"] == []
     assert child._matching_options(field) == (bedrock,)
 
@@ -571,7 +571,7 @@ async def test_a_showcase_only_editor_sets_tag_values_checks_them_and_undoes_the
     child = _showcase_editor(screen, _VALUED_TAGS)
     with transaction() as tx:
         event = Mock(spec=sl.ChoiceEvent, transaction=tx, selected=("compact", "speed"))
-        await child._select_value("showcase_tags", event, visible=("compact", "speed", "lit"))
+        await child._select_value("showcase_tags", event)
     assert "Speed: ⚠️ *Needs a value*" in _payload(child)
     assert "Speed: ⚠️ *Needs a value*" in rendered(screen)
 
@@ -628,6 +628,10 @@ async def test_many_valued_showcase_tags_render_within_discord_limits() -> None:
 
     async with stage(_showcase_editor(screen, options)) as ui:
         await ui.press(
-            next(key for key in ui.root.snapshot().handler_keys if "__cursor_next." in key and "tag-values" in key)
+            next(
+                key
+                for key in ui.root.snapshot().handler_keys
+                if "__cursor_next." in key and "values_showcase_tags" in key
+            )
         )
-        assert ui.control("values_showcase_tags_25").payload["options"][0]["value"] == "tag_24"
+        assert ui.control("values_showcase_tags").payload["options"][0]["value"] == "tag_24"

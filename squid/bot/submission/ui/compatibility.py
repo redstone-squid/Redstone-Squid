@@ -72,19 +72,14 @@ class CompatibilityEditor:
                 )
             )
             if entry.claims:
-                menus = [
+                nodes.append(
                     sl.choices(
-                        *(
-                            sl.choice(_label(claim)[:100], key=str(index))
-                            for index, claim in enumerate(entry.claims[start : start + 25], start)
-                        ),
+                        *(sl.choice(_label(claim)[:100], key=str(index)) for index, claim in enumerate(entry.claims)),
                         placeholder=tr(t"build-edit-remove-range = Remove release or range…"),
-                        key=f"remove_{entry.edition}_{start}",
+                        key=f"remove_{entry.edition}",
                         on_change=partial(self._remove, entry),
-                    )
-                    for start in range(0, len(entry.claims), 25)
-                ]
-                nodes.append(sl.paginated(*menus, title="", key=f"ranges_{entry.edition}"))
+                    ).windowed()
+                )
         return nodes
 
     async def _select_editions(self, event: sl.ChoiceEvent) -> None:

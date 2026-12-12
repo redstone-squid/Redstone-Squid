@@ -473,7 +473,7 @@ async def test_compatibility_editor_adds_a_closed_release_range() -> None:
         modal = await ui.press_for_form("add_Java")
         await modal.submit({"kind": ["between"], "first": "1.20.0", "last": "1.21.0", "exclude": ["include"]})
         assert any("1.20.0" in text and "1.21.0" in text for text in ui.texts())
-        await ui.select("remove_Java_0", ["0"])
+        await ui.select("remove_Java", ["0"])
     assert drafts.current.snapshot.answers["compatibility"] == {"editions": [{"edition": "Java", "claims": []}]}
 
 
@@ -488,9 +488,7 @@ async def test_a_choice_in_an_editor_message_redraws_the_panel() -> None:
     assert not panel.runtime.dirty
 
     with transaction() as tx:
-        await child._select_value(
-            "patterns", Mock(spec=sl.ChoiceEvent, transaction=tx, selected=("full_lamp",)), visible=("full_lamp",)
-        )
+        await child._select_value("patterns", Mock(spec=sl.ChoiceEvent, transaction=tx, selected=("full_lamp",)))
 
     # The save went through the shared workspace, so the panel's message is scheduled to redraw.
     assert panel.runtime.dirty
@@ -564,23 +562,21 @@ async def test_public_visibility_reveals_required_license_and_permission() -> No
     ]
 
 
-async def test_picker_shows_the_current_choice_in_the_second_menu() -> None:
+async def test_picker_opens_on_the_page_containing_the_current_choice() -> None:
     application, drafts = setup()
     # Capture clients are still asked for the exported version, which is a catalogue field.
     drafts.current = replace(drafts.current, origin=SubmissionOrigin.FABRIC)
     editor = await open_editor(application, drafts)
-    # The stub catalogue lists Java 1.30 down to 1.1, so 1.2 is in the second menu.
+    # The stub catalogue lists Java 1.30 down to 1.1, so 1.2 is in the second page.
     with transaction() as tx:
         await editor.workspace.save_values(tx, {"source_version": "Java 1.2"})
     child = SectionEditorScreen(editor.workspace, "versions")
     async with stage(child) as ui:
         text = "\n".join(ui.texts())
-        ui.control("pick_source_version_0")
-        assert "Page 2 of 2" not in text
         assert "Choices on other pages are kept" not in text
-        menu = ui.control("pick_source_version_25").payload
+        menu = ui.control("pick_source_version").payload
         assert [option["label"] for option in menu["options"] if option.get("default")] == ["Java 1.2"]
-        await ui.select("pick_source_version_25", ["Java 1.1"])
+        await ui.select("pick_source_version", ["Java 1.1"])
         assert editor.workspace.draft.snapshot.answers["source_version"] == "Java 1.1"
         assert "Minecraft version: Java 1.1" in rendered_text(editor)
 
@@ -994,13 +990,13 @@ async def test_draft_modal_retains_saved_links_beyond_discords_prefill_limit() -
 async def test_empty_catalogue_search_can_be_cleared_without_losing_selections() -> None:
     ws = (await open_editor(*setup())).workspace
     async with stage(SectionEditorScreen(ws, "tags")) as ui:
-        await ui.select("pick_restrictions_0", ["funnel"])
+        await ui.select("pick_restrictions", ["funnel"])
         form = await ui.press_for_form("search_restrictions")
         await form.submit({"query": "no-such-tag"})
         assert any("No matching choices" in text for text in ui.texts())
 
         await ui.press("clear_restrictions")
-        options = ui.control("pick_restrictions_0").payload["options"]
+        options = ui.control("pick_restrictions").payload["options"]
         assert {option["value"] for option in options} == {"funnel", "full_lamp"}
         assert [option["value"] for option in options if option.get("default")] == ["funnel"]
         assert not ui.query('Button[label="Clear search"]').exists()
@@ -1013,17 +1009,13 @@ async def test_catalogue_search_keeps_selections_outside_the_results() -> None:
     with transaction() as tx:
         await ws.save_values(tx, {"restrictions": ["funnel"]})
     child = SectionEditorScreen(ws, "tags")
-    with transaction() as tx:
-        await child._search_options("restrictions", Mock(spec=sl.SubmitEvent, values={"query": "lamp"}))
-        await child._select_value(
-            "restrictions", Mock(spec=sl.ChoiceEvent, transaction=tx, selected=("full_lamp",)), visible=("full_lamp",)
-        )
-    assert ws.stored_answers["restrictions"] == ["funnel", "full_lamp"]
-    with transaction() as tx:
-        await child._select_value(
-            "restrictions", Mock(spec=sl.ChoiceEvent, transaction=tx, selected=()), visible=("full_lamp",)
-        )
-    assert ws.stored_answers["restrictions"] == ["funnel"]
+    async with stage(child) as ui:
+        form = await ui.press_for_form("search_restrictions")
+        await form.submit({"query": "lamp"})
+        await ui.select("pick_restrictions", ["full_lamp"])
+        assert ws.stored_answers["restrictions"] == ["funnel", "full_lamp"]
+        await ui.select("pick_restrictions", [])
+        assert ws.stored_answers["restrictions"] == ["funnel"]
     await child._search_options("restrictions", Mock(spec=sl.SubmitEvent, values={"query": "absent-tag"}))
     assert "No matching choices. Clear the search to see all choices." in rendered_text(child)
 
@@ -1119,17 +1111,19 @@ async def test_catalogue_picker_keeps_selection_across_menus() -> None:
     ws.option_sets = {**ws.option_sets, field.option_source: options}
     child = SectionEditorScreen(ws, "tags")
     async with stage(child) as ui:
-        await ui.select("pick_restrictions_0", ["restriction-0"])
-        await ui.select("pick_restrictions_25", ["restriction-30"])
+        await ui.select("pick_restrictions", ["restriction-0"])
+        assert "Choices on other pages are kept" in "\n".join(ui.texts())
+        await ui.press(selector='Button[label="Next"]')
+        await ui.select("pick_restrictions", ["restriction-30"])
         assert ws.stored_answers["restrictions"] == ["restriction-0", "restriction-30"]
-        await ui.select("pick_restrictions_25", [])
+        await ui.select("pick_restrictions", [])
         assert ws.stored_answers["restrictions"] == ["restriction-0"]
         for _ in range(2):
             form = await ui.press_for_form("search_restrictions")
             await form.submit({"query": ""})
-            ui.control("pick_restrictions_0")
+            assert ui.control("pick_restrictions").payload["options"][0]["value"] == "restriction-0"
             assert not ui.root.presentation.pending_reveals
-            ui.control("pick_restrictions_25")
+            await ui.press(selector='Button[label="Next"]')
         ui.assert_within_limits()
 
 

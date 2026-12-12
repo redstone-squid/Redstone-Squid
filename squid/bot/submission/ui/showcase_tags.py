@@ -25,7 +25,6 @@ if TYPE_CHECKING:
     from squid.bot.submission.ui.sections import AnswerWorkspace
 
 
-_MAX_SELECT_OPTIONS = 25
 _VALUE_PREVIEW_LENGTH = 100
 
 
@@ -77,7 +76,7 @@ class ShowcaseTagEditor(sl.Component[ComponentsV2Target, sd.Request]):
         nodes: list[sd.ScreenNode] = [sl.paragraph(Text.join("\n", lines)).truncate()]
         if valued:
             valued.sort(key=lambda tag: tag.value is not None)
-            menus = [
+            nodes.append(
                 sl.choices(
                     *(
                         sl.choice(
@@ -87,15 +86,13 @@ class ShowcaseTagEditor(sl.Component[ComponentsV2Target, sd.Request]):
                             if tag.value is None
                             else tag.value[:100],
                         )
-                        for tag in valued[start : start + _MAX_SELECT_OPTIONS]
+                        for tag in valued
                     ),
                     on_change=self._open_value_form,
-                    key=f"values_{self.field.id}_{start}",
+                    key=f"values_{self.field.id}",
                     placeholder=tr(t"showcase-tags-set-value = Set a tag's value…"),
-                ).unbreakable()
-                for start in range(0, len(valued), _MAX_SELECT_OPTIONS)
-            ]
-            nodes.append(sl.paginated(*menus, key=f"tag-values-{self.field.id}", page_size=1))
+                ).windowed()
+            )
         return tuple(nodes)
 
     async def _open_value_form(self, event: sl.ChoiceEvent) -> None:
