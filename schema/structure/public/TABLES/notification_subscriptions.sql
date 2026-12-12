@@ -8,11 +8,13 @@ CREATE TABLE public.notification_subscriptions (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     record_id bigint,
     record_scope text,
+    search_query text,
     CONSTRAINT notification_subscriptions_creator_complete CHECK (((kind = 'creator'::text) = (creator_id IS NOT NULL))),
     CONSTRAINT notification_subscriptions_filter_complete CHECK (((kind = 'record_filter'::text) = (filter IS NOT NULL))),
-    CONSTRAINT notification_subscriptions_kind_check CHECK ((kind = ANY (ARRAY['creator'::text, 'record'::text, 'record_filter'::text]))),
+    CONSTRAINT notification_subscriptions_kind_check CHECK ((kind = ANY (ARRAY['creator'::text, 'record'::text, 'record_filter'::text, 'build_search'::text]))),
     CONSTRAINT notification_subscriptions_record_complete CHECK (((kind = 'record'::text) = (record_id IS NOT NULL))),
-    CONSTRAINT notification_subscriptions_record_scope_complete CHECK (((record_id IS NULL) = (record_scope IS NULL)))
+    CONSTRAINT notification_subscriptions_record_scope_complete CHECK (((record_id IS NULL) = (record_scope IS NULL))),
+    CONSTRAINT notification_subscriptions_search_complete CHECK (((kind = 'build_search'::text) = (search_query IS NOT NULL)))
 );
 
 COMMENT ON TABLE public.notification_subscriptions IS 'A creator, exact record, or structured record-filter subscription.';
@@ -33,6 +35,8 @@ CREATE UNIQUE INDEX notification_subscriptions_filter_key ON public.notification
 CREATE INDEX notification_subscriptions_record_idx ON public.notification_subscriptions USING btree (record_id);
 
 CREATE UNIQUE INDEX notification_subscriptions_record_key ON public.notification_subscriptions USING btree (account_id, record_id, record_scope) WHERE (enabled AND (record_id IS NOT NULL));
+
+CREATE UNIQUE INDEX notification_subscriptions_search_key ON public.notification_subscriptions USING btree (account_id, search_query) WHERE (enabled AND (search_query IS NOT NULL));
 
 ALTER TABLE ONLY public.notification_subscriptions
     ADD CONSTRAINT notification_subscriptions_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;

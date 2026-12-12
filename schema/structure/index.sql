@@ -82,6 +82,7 @@ SELECT pg_catalog.set_config('search_path', '', false);
 \ir public/TABLES/build_history_states.sql
 \ir public/SEQUENCES/build_history_states_id_seq.sql
 \ir public/TABLES/build_image_mirrors.sql
+\ir public/TABLES/build_lineage_confirmations.sql
 \ir public/TABLES/build_links.sql
 \ir public/TABLES/builds.sql
 \ir public/TABLES/media_artifact_objects.sql
@@ -115,6 +116,7 @@ SELECT pg_catalog.set_config('search_path', '', false);
 \ir public/TABLES/creator_aliases.sql
 \ir public/SEQUENCES/creator_aliases_id_seq.sql
 \ir public/TABLES/delete_log_vote_sessions.sql
+\ir public/TABLES/discord_locale_preferences.sql
 \ir public/TABLES/discord_post_sends.sql
 \ir public/SEQUENCES/discord_post_sends_id_seq.sql
 \ir public/TABLES/discord_posts.sql

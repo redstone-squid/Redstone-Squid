@@ -774,7 +774,7 @@ BEGIN
             'build', target_build_id::text, CASE WHEN build_deleted THEN 'delete' ELSE 'upsert' END
         );
 
-        IF target_kind IN ('door', 'extender') OR previous_kind IN ('door', 'extender') THEN
+        IF target_kind IN ('door', 'extender', 'entrance', 'utility') OR previous_kind IN ('door', 'extender', 'entrance', 'utility') THEN
             -- One item per build and kind; a build moving between kinds affects both. Deleted builds
             -- keep their ID, so the worker can still find the records they leave. As in the
             -- upsert_*_request functions, clearing the claim token keeps an older worker from
@@ -785,7 +785,7 @@ BEGIN
                 '["source_change"]'::jsonb, now(), now()
             FROM (
                 SELECT DISTINCT kind FROM unnest(ARRAY[target_kind, previous_kind]) AS kinds(kind)
-                WHERE kind IN ('door', 'extender')
+                WHERE kind IN ('door', 'extender', 'entrance', 'utility')
             ) AS affected
             ORDER BY kind
             ON CONFLICT (scope_key) DO UPDATE
@@ -977,16 +977,16 @@ $$;
 CREATE FUNCTION public.enqueue_record_tag_change() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
-        BEGIN
-            INSERT INTO public.record_recompute_queue (scope_key, build_kind, reasons)
-            VALUES ('door', 'door', '["tag_change"]'::jsonb),
-                   ('extender', 'extender', '["tag_change"]'::jsonb)
-            ON CONFLICT (scope_key) DO UPDATE SET
-                enqueued_at = now(), available_at = now(),
-                claimed_at = NULL, claim_token = NULL;
-            RETURN NULL;
-        END;
-        $$;
+BEGIN
+    INSERT INTO public.record_recompute_queue (scope_key, build_kind, reasons)
+    SELECT build_kind, build_kind, '["tag_change"]'::jsonb
+    FROM public.record_input_generations ORDER BY build_kind
+    ON CONFLICT (scope_key) DO UPDATE SET
+        enqueued_at = now(), available_at = now(),
+        claimed_at = NULL, claim_token = NULL;
+    RETURN NULL;
+END;
+$$;
 
 
 --
@@ -2590,6 +2590,25 @@ COMMENT ON TABLE public.build_image_mirrors IS 'A bounded copy of an image retai
 
 
 --
+-- Name: build_lineage_confirmations; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.build_lineage_confirmations (
+    build_id bigint NOT NULL,
+    revision bigint NOT NULL,
+    account_id integer,
+    confirmed_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: TABLE build_lineage_confirmations; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.build_lineage_confirmations IS 'A credited creator confirmed the source and change note on this build revision.';
+
+
+--
 -- Name: build_links; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -3712,6 +3731,23 @@ CREATE TABLE public.delete_log_vote_sessions (
 --
 
 COMMENT ON TABLE public.delete_log_vote_sessions IS 'Store the Discord message targeted by a deletion vote.';
+
+
+--
+-- Name: discord_locale_preferences; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.discord_locale_preferences (
+    discord_id bigint NOT NULL,
+    locale text NOT NULL
+);
+
+
+--
+-- Name: TABLE discord_locale_preferences; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.discord_locale_preferences IS 'Language for private bot replies to a Discord user.';
 
 
 --
@@ -4989,11 +5025,13 @@ CREATE TABLE public.notification_subscriptions (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     record_id bigint,
     record_scope text,
+    search_query text,
     CONSTRAINT notification_subscriptions_creator_complete CHECK (((kind = 'creator'::text) = (creator_id IS NOT NULL))),
     CONSTRAINT notification_subscriptions_filter_complete CHECK (((kind = 'record_filter'::text) = (filter IS NOT NULL))),
-    CONSTRAINT notification_subscriptions_kind_check CHECK ((kind = ANY (ARRAY['creator'::text, 'record'::text, 'record_filter'::text]))),
+    CONSTRAINT notification_subscriptions_kind_check CHECK ((kind = ANY (ARRAY['creator'::text, 'record'::text, 'record_filter'::text, 'build_search'::text]))),
     CONSTRAINT notification_subscriptions_record_complete CHECK (((kind = 'record'::text) = (record_id IS NOT NULL))),
-    CONSTRAINT notification_subscriptions_record_scope_complete CHECK (((record_id IS NULL) = (record_scope IS NULL)))
+    CONSTRAINT notification_subscriptions_record_scope_complete CHECK (((record_id IS NULL) = (record_scope IS NULL))),
+    CONSTRAINT notification_subscriptions_search_complete CHECK (((kind = 'build_search'::text) = (search_query IS NOT NULL)))
 );
 
 
@@ -5040,7 +5078,7 @@ CREATE TABLE public.notifications (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     read_at timestamp with time zone,
     revision bigint DEFAULT 1 NOT NULL,
-    CONSTRAINT notifications_kind_check CHECK ((kind = ANY (ARRAY['build_confirmed'::text, 'build_denied'::text, 'creator_build_confirmed'::text, 'draft_shared'::text, 'record_gained'::text, 'record_retired'::text, 'staff_build_submitted'::text]))),
+    CONSTRAINT notifications_kind_check CHECK ((kind = ANY (ARRAY['build_confirmed'::text, 'build_denied'::text, 'creator_build_confirmed'::text, 'draft_shared'::text, 'record_gained'::text, 'record_retired'::text, 'staff_build_submitted'::text, 'search_match'::text]))),
     CONSTRAINT notifications_revision_positive CHECK ((revision > 0))
 );
 
@@ -5716,7 +5754,7 @@ CREATE TABLE public.record_input_generations (
     generation bigint DEFAULT 1 NOT NULL,
     frontier_baselined boolean DEFAULT false NOT NULL,
     CONSTRAINT record_input_generations_generation_check CHECK ((generation >= 0)),
-    CONSTRAINT record_input_generations_kind_check CHECK ((build_kind = ANY (ARRAY['door'::text, 'extender'::text])))
+    CONSTRAINT record_input_generations_kind_check CHECK ((build_kind = ANY (ARRAY['door'::text, 'extender'::text, 'entrance'::text, 'utility'::text])))
 );
 
 
@@ -8265,6 +8303,14 @@ ALTER TABLE ONLY public.build_image_mirrors
 
 
 --
+-- Name: build_lineage_confirmations build_lineage_confirmations_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.build_lineage_confirmations
+    ADD CONSTRAINT build_lineage_confirmations_pkey PRIMARY KEY (build_id);
+
+
+--
 -- Name: build_links build_links_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -8502,6 +8548,14 @@ ALTER TABLE ONLY public.creator_aliases
 
 ALTER TABLE ONLY public.delete_log_vote_sessions
     ADD CONSTRAINT delete_log_vote_sessions_pkey PRIMARY KEY (vote_session_id);
+
+
+--
+-- Name: discord_locale_preferences discord_locale_preferences_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.discord_locale_preferences
+    ADD CONSTRAINT discord_locale_preferences_pkey PRIMARY KEY (discord_id);
 
 
 --
@@ -9958,6 +10012,13 @@ CREATE INDEX build_edit_history_timeline_idx ON public.build_edit_history USING 
 
 
 --
+-- Name: build_lineage_confirmations_account_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX build_lineage_confirmations_account_idx ON public.build_lineage_confirmations USING btree (account_id);
+
+
+--
 -- Name: build_schematics_block_count_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -10606,6 +10667,13 @@ CREATE INDEX notification_subscriptions_record_idx ON public.notification_subscr
 --
 
 CREATE UNIQUE INDEX notification_subscriptions_record_key ON public.notification_subscriptions USING btree (account_id, record_id, record_scope) WHERE (enabled AND (record_id IS NOT NULL));
+
+
+--
+-- Name: notification_subscriptions_search_key; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX notification_subscriptions_search_key ON public.notification_subscriptions USING btree (account_id, search_query) WHERE (enabled AND (search_query IS NOT NULL));
 
 
 --
@@ -12398,6 +12466,22 @@ ALTER TABLE ONLY public.build_edit_history
 
 ALTER TABLE ONLY public.build_image_mirrors
     ADD CONSTRAINT build_image_mirrors_build_id_url_fkey FOREIGN KEY (build_id, url) REFERENCES public.build_links(build_id, url) ON DELETE CASCADE;
+
+
+--
+-- Name: build_lineage_confirmations build_lineage_confirmations_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.build_lineage_confirmations
+    ADD CONSTRAINT build_lineage_confirmations_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE SET NULL;
+
+
+--
+-- Name: build_lineage_confirmations build_lineage_confirmations_build_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.build_lineage_confirmations
+    ADD CONSTRAINT build_lineage_confirmations_build_id_fkey FOREIGN KEY (build_id) REFERENCES public.builds(id) ON DELETE CASCADE;
 
 
 --
