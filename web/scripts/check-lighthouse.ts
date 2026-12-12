@@ -82,7 +82,8 @@ async function runLighthouse(url: string, desktop: boolean, reportPath: string):
       ],
       { stdio: "inherit", env: process.env },
     );
-    const [code] = await once(lighthouse, "exit");
+    await once(lighthouse, "exit");
+    const code = lighthouse.exitCode;
     const report = JSON.parse(await readFile(reportPath, "utf8")) as Report;
     if (report.runtimeError?.code === "NO_NAVSTART" && attempt === 1) {
       console.warn(`${url}: NO_NAVSTART, retrying this Lighthouse sample once.`);
