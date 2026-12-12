@@ -2,11 +2,12 @@
 
 from collections import OrderedDict, defaultdict
 from collections.abc import Callable, Collection, Mapping, Sequence
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Any, ClassVar, cast, get_args
 
 from sqlalchemy import (
+    BigInteger,
     ColumnElement,
     Integer,
     Select,
@@ -25,7 +26,7 @@ from sqlalchemy import (
     tuple_,
 )
 from sqlalchemy import cast as sql_cast
-from sqlalchemy.dialects.postgresql import JSONPATH
+from sqlalchemy.dialects.postgresql import ARRAY, JSONPATH
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute, aliased
 from sqlalchemy.sql.selectable import ScalarSelect
@@ -314,7 +315,8 @@ class PostgresRecordQueries:
         """List one offset-addressed page of categories, each as its current standings in criterion order."""
         session = self._active_session()
         key = RecordCategory.id
-        current = await self._current(filters)
+        selection = await self._selection(filters)
+        current = selection.current(filters)
         match = await self._search_match(filters.query) if filters.query else None
         if match is not None:
             current = current.where(match)
@@ -339,7 +341,7 @@ class PostgresRecordQueries:
             return offset_page((), offset=offset, page_size=page_size, total=total or 0)
         ids = [category_id for category_id, _, _ in page]
         total = page[0][1]
-        by_id = await self._grouped(ids, filters)
+        by_id = await self._grouped(ids, filters, selection)
         if match is not None:
             for category_id, _, matches in page:
                 by_id[category_id] = [
@@ -365,7 +367,8 @@ class PostgresRecordQueries:
         """
         session = self._active_session()
         category = RecordCategory
-        current = await self._current(filters)
+        selection = await self._selection(filters)
+        current = selection.current(filters)
         if filters.query:
             current = current.where(await self._search_match(filters.query))
         categories = current.with_only_columns(
@@ -392,7 +395,7 @@ class PostgresRecordQueries:
         if not page:
             total = await session.scalar(select(func.count(members.c.series.distinct()))) if offset else 0
             return offset_page((), offset=offset, page_size=page_size, total=total or 0)
-        by_category = await self._grouped([id_ for _, ids, _ in page for id_ in ids], filters)
+        by_category = await self._grouped([id_ for _, ids, _ in page for id_ in ids], filters, selection)
         items = tuple(
             (series_id, standings)
             for series_id, ids, _ in page
@@ -410,11 +413,11 @@ class PostgresRecordQueries:
         return key.in_(keys)
 
     async def _grouped(
-        self, category_ids: Sequence[int], filters: RecordListFilters
+        self, category_ids: Sequence[int], filters: RecordListFilters, selection: _RecordSelection
     ) -> dict[int, list[GroupedStanding]]:
         """Load the current standings in `category_ids` that match `filters`, in criterion order."""
         session = self._active_session()
-        current = await self._current(replace(filters, door_opening=ANY_DOOR_OPENING))
+        current = selection.current(replace(filters, door_opening=ANY_DOOR_OPENING))
         listing = (
             current.join(TimelineOutcome, TimelineOutcome.id == TimelineCurrent.outcome_id)
             .where(TimelineCurrent.category_id.in_(category_ids))
@@ -459,7 +462,8 @@ class PostgresRecordQueries:
             if key in self._criteria:
                 self._criteria.move_to_end(key)
                 return self._criteria[key]
-        listing = (await self._filtered(current_rows(scope), filters)).with_only_columns(TimelineCurrent.criterion)
+        selection = await _RecordSelection.resolve(session, scope, filters)
+        listing = selection.current(filters).with_only_columns(TimelineCurrent.criterion)
         found = set(await session.scalars(listing.distinct()))
         criteria = tuple(criterion for criterion in RecordCriterion if criterion in found)
         if key is not None and await self.publication_marker() == key[0]:
@@ -476,6 +480,7 @@ class PostgresRecordQueries:
     async def record_category_choices(self, *, filters: RecordListFilters = ALL_RECORDS) -> RecordCategoryChoices:
         """Find structural choices without joining holders to count builds."""
         session = self._active_session()
+        selection = await self._selection(filters)
         broad = replace(
             filters, criteria=(), door_opening=ANY_DOOR_OPENING, door_orientations=(), extender_directions=()
         )
@@ -492,7 +497,7 @@ class PostgresRecordQueries:
         criteria: set[str] = set()
         orientations: set[str] = set()
         for criterion, door_type, w, h, d, frequency in await session.execute(
-            (await self._current(broad)).with_only_columns(*dimensions, func.count()).group_by(*dimensions)
+            selection.current(broad).with_only_columns(*dimensions, func.count()).group_by(*dimensions)
         ):
             opening = (w, h, d) if w is not None and h is not None and d is not None else None
             flippable = door_type in FLIPPABLE_ORIENTATIONS
@@ -524,13 +529,15 @@ class PostgresRecordQueries:
             openings=tuple(suggestions),
             door_orientations=tuple(door_type for door_type in DOOR_ORIENTATION_NAMES if door_type in orientations),
             extender_directions=tuple(direction for direction in EXTENDER_DIRECTIONS if direction in orientations),
-            **await self._tag_options(filters),
-            creators=await self._creator_options(replace(filters, creator_name_ids=())),
+            **await self._tag_options(filters, selection),
+            creators=await self._creator_options(replace(filters, creator_name_ids=()), selection),
         )
 
-    async def _creator_options(self, filters: RecordListFilters) -> tuple[RecordFilterOption, ...]:
+    async def _creator_options(
+        self, filters: RecordListFilters, selection: _RecordSelection
+    ) -> tuple[RecordFilterOption, ...]:
         """The creator names credited on the current holders matching `filters`."""
-        outcomes = (await self._current(filters)).with_only_columns(TimelineCurrent.outcome_id).distinct().subquery()
+        outcomes = selection.current(filters).with_only_columns(TimelineCurrent.outcome_id).distinct().subquery()
         creators = (
             select(CreatorAlias.id, CreatorAlias.name)
             .select_from(outcomes)
@@ -543,7 +550,9 @@ class PostgresRecordQueries:
         )
         return tuple(RecordFilterOption(str(id_), name) for id_, name in await self._active_session().execute(creators))
 
-    async def _tag_options(self, filters: RecordListFilters) -> dict[str, tuple[RecordFilterOption, ...]]:
+    async def _tag_options(
+        self, filters: RecordListFilters, selection: _RecordSelection
+    ) -> dict[str, tuple[RecordFilterOption, ...]]:
         """The published patterns, restrictions and showcase tags the listing could be narrowed to.
 
         Patterns and restrictions come from the categories in the listing's scope, available when
@@ -562,7 +571,6 @@ class PostgresRecordQueries:
             edition=filters.edition,
             version=filters.version,
         )
-        tags = (await session.scalars(select(TagDefinition).where(~TagDefinition.withdrawn))).all()
         parents: dict[int, set[int]] = defaultdict(set)
         for child, parent in await session.execute(
             select(TagRelation.source_tag_id, TagRelation.target_tag_id).where(TagRelation.relation_kind == "is_a")
@@ -580,20 +588,26 @@ class PostgresRecordQueries:
             return expanded
 
         patterns, pattern_match = filters.pattern_match.widened(filters.pattern_slugs)
-        pattern_filters = replace(tag_filters, pattern_slugs=patterns, pattern_match=pattern_match)
+        pattern_filters = (
+            replace(tag_filters, pattern_slugs=patterns, pattern_match=pattern_match)
+            if filters.pattern_slugs or filters.pattern_match is SetMatchMode.EXACT
+            else tag_filters
+        )
         restrictions, restriction_match = filters.restriction_match.widened(filters.restriction_slugs)
-        restriction_filters = replace(tag_filters, restriction_slugs=restrictions, restriction_match=restriction_match)
+        restriction_filters = (
+            replace(tag_filters, restriction_slugs=restrictions, restriction_match=restriction_match)
+            if filters.restriction_slugs or filters.restriction_match is SetMatchMode.EXACT
+            else tag_filters
+        )
         found: dict[RecordListFilters, tuple[set[int], set[int]]] = {}
         for each in (scope, pattern_filters, restriction_filters):
             if each not in found:
-                types, restrictions = await self._category_tags(each)
+                types, restrictions = await self._category_tags(each, selection)
                 found[each] = types, with_broader(restrictions)
         known_types, known_restrictions = found[scope]
         types = found[pattern_filters][0]
         restrictions = found[restriction_filters][1]
-        outcomes = (
-            (await self._current(tag_filters)).with_only_columns(TimelineCurrent.outcome_id).distinct().subquery()
-        )
+        outcomes = selection.current(tag_filters).with_only_columns(TimelineCurrent.outcome_id).distinct().subquery()
         showcase = set(
             await session.scalars(
                 select(TagAssignment.tag_id)
@@ -605,6 +619,28 @@ class PostgresRecordQueries:
             )
         )
 
+        wanted = known_types | types | known_restrictions | restrictions | showcase
+        tags = (
+            sorted(
+                await session.execute(
+                    select(
+                        TagDefinition.id,
+                        TagDefinition.slug,
+                        TagDefinition.display_name,
+                        TagDefinition.semantic_kind,
+                        TagDefinition.restriction_type,
+                    ).where(
+                        ~TagDefinition.withdrawn,
+                        TagDefinition.moderation_status == TagModerationStatus.APPROVED,
+                        TagDefinition.id == any_(literal(list(wanted), type_=ARRAY(BigInteger))),
+                    )
+                ),
+                key=lambda row: (row.display_name, row.id),
+            )
+            if wanted
+            else []
+        )
+
         def options(role: TagSemanticKind, known: set[int], available: set[int]) -> tuple[RecordFilterOption, ...]:
             return tuple(
                 RecordFilterOption(
@@ -613,10 +649,8 @@ class PostgresRecordQueries:
                     cast(RestrictionTypeLiteral | None, tag.restriction_type),
                     available=tag.id in available,
                 )
-                for tag in sorted(tags, key=lambda tag: (tag.display_name, tag.id))
-                if tag.id in known
-                and tag.semantic_kind == role
-                and tag.moderation_status == TagModerationStatus.APPROVED
+                for tag in tags
+                if tag.id in known and tag.semantic_kind == role
             )
 
         return {
@@ -625,11 +659,13 @@ class PostgresRecordQueries:
             "tags": options(TagSemanticKind.SHOWCASE, showcase, showcase),
         }
 
-    async def _category_tags(self, filters: RecordListFilters) -> tuple[set[int], set[int]]:
+    async def _category_tags(
+        self, filters: RecordListFilters, selection: _RecordSelection
+    ) -> tuple[set[int], set[int]]:
         """The type and restriction IDs of the categories matching `filters`."""
         types: set[int] = set()
         restrictions: set[int] = set()
-        rows = (await self._current(filters)).with_only_columns(RecordCategory.type_ids, RecordCategory.restriction_ids)
+        rows = selection.current(filters).with_only_columns(RecordCategory.type_ids, RecordCategory.restriction_ids)
         for type_ids, restriction_ids in await self._active_session().execute(rows.distinct()):
             types.update(type_ids)
             restrictions.update(restriction_ids)
@@ -644,15 +680,19 @@ class PostgresRecordQueries:
         did not have there, so a title's first publication in a scope is new. Lost holders and
         new measurements of the same holders are left out.
         """
-        scope = await self._scope(filters)
-        current = await self._filtered(current_rows(scope), filters)
+        selection = await self._selection(filters)
+        current = selection.current(filters)
         publication, earlier = TimelinePublication, aliased(TimelinePublication)
         published, previously_published = TimelinePublishedOutcome, aliased(TimelinePublishedOutcome)
         outcome, previous = aliased(TimelineOutcome), aliased(TimelineOutcome)
 
         def in_scope(model: type[TimelinePublishedOutcome]) -> ColumnElement[bool]:
             # The standings already joined the release each title is read at.
-            return model.releases.is_(None) if scope is None else model.releases.contains(sql_cast(Version.id, Integer))
+            return (
+                model.releases.is_(None)
+                if selection.scope is None
+                else model.releases.contains(sql_cast(Version.id, Integer))
+            )
 
         # Walking publications newest first and looking up each one's predecessor lets the
         # query stop after `limit` changes instead of comparing every publication ever made.
@@ -724,12 +764,47 @@ class PostgresRecordQueries:
         )
         return frozenset(cast(int, version) for version in await self._active_session().scalars(aliases))
 
-    async def _current(self, filters: RecordListFilters) -> Select[int, Version | None]:
-        """Select the current rows in the filters' scope that match them, without titles or outcomes."""
-        return await self._filtered(current_rows(await self._scope(filters)), filters)
+    async def _selection(self, filters: RecordListFilters) -> _RecordSelection:
+        return await _RecordSelection.resolve(self._active_session(), await self._scope(filters), filters)
 
-    async def _filtered[S: Select[*tuple[Any, ...]]](self, statement: S, filters: RecordListFilters) -> S:
-        """Apply list filters other than the scope to a statement over `current_rows`."""
+    async def _current(self, filters: RecordListFilters) -> Select[int, Version | None]:
+        return (await self._selection(filters)).current(filters)
+
+
+@dataclass(frozen=True, slots=True)
+class _RecordSelection:
+    """Resolve release aliases and tags once for a listing and its widened filter choices."""
+
+    scope: frozenset[int] | None
+    by_slug: dict[str, int]
+    kinds: dict[int, TagSemanticKind]
+
+    @classmethod
+    async def resolve(
+        cls, session: AsyncSession, scope: frozenset[int] | None, filters: RecordListFilters
+    ) -> _RecordSelection:
+        slugs = set(filters.tag_slugs + filters.pattern_slugs + filters.restriction_slugs)
+        by_slug: dict[str, int] = {}
+        kinds: dict[int, TagSemanticKind] = {}
+        if slugs:
+            rows = await session.execute(
+                select(TagSlug.slug, TagDefinition.id, TagDefinition.semantic_kind)
+                .join(TagDefinition, TagDefinition.id == TagSlug.tag_id)
+                .where(TagSlug.slug.in_(slugs))
+            )
+            for slug, tag_id, kind in rows:
+                by_slug[slug] = tag_id
+                kinds[tag_id] = kind
+        if ids := set(filters.tag_ids) - kinds.keys():
+            rows_by_id = await session.execute(
+                select(TagDefinition.id, TagDefinition.semantic_kind).where(TagDefinition.id.in_(ids))
+            )
+            kinds.update(rows_by_id.all())
+        return cls(scope, by_slug, kinds)
+
+    def current(self, filters: RecordListFilters) -> Select[int, Version | None]:
+        """Select current standings for the original filters or a subset of them."""
+        statement = current_rows(self.scope)
         current, category = TimelineCurrent, RecordCategory
         if filters.edition is not None:
             statement = statement.where(category.edition == filters.edition)
@@ -757,7 +832,7 @@ class PostgresRecordQueries:
                 .exists()
             )
             statement = statement.where(has_gaps if RecordStatus.UNRESOLVED in statuses else not_(has_gaps))
-        kinds = await self._tag_kinds(filters.tag_ids, filters.tag_slugs, partial=filters.tag_match is MatchMode.ANY)
+        kinds = self._tag_kinds(filters.tag_ids, filters.tag_slugs, partial=filters.tag_match is MatchMode.ANY)
         if kinds is None or ((filters.tag_ids or filters.tag_slugs) and not kinds):
             # A slug names at most one tag, so an unknown slug matches nothing.
             return statement.where(false())
@@ -785,7 +860,7 @@ class PostgresRecordQueries:
         ):
             if not slugs and mode is not SetMatchMode.EXACT:
                 continue
-            kinds = await self._tag_kinds((), slugs, partial=mode is SetMatchMode.ANY)
+            kinds = self._tag_kinds((), slugs, partial=mode is SetMatchMode.ANY)
             if kinds is None:
                 return statement.where(false())
             ids = [tag_id for tag_id, kind in kinds.items() if kind is role]
@@ -816,7 +891,7 @@ class PostgresRecordQueries:
             statement = statement.where(category.orientation.in_(filters.extender_directions))
         return statement
 
-    async def _tag_kinds(
+    def _tag_kinds(
         self, tag_ids: Sequence[int], slugs: Sequence[str], *, partial: bool = False
     ) -> dict[int, TagSemanticKind] | None:
         """Each tag named by ID or current or former slug, with its kind.
@@ -825,25 +900,10 @@ class PostgresRecordQueries:
         """
         if not tag_ids and not slugs:
             return {}
-        session = self._active_session()
-        by_slug = dict(
-            (
-                await session.execute(
-                    select(TagSlug.slug, TagSlug.tag_id).where(TagSlug.slug.in_(slugs), TagSlug.tag_id.is_not(None))
-                )
-            ).all()
-        )
-        wanted = list(dict.fromkeys([*tag_ids, *(tag_id for tag_id in by_slug.values() if tag_id is not None)]))
-        found = dict(
-            (
-                await session.execute(
-                    select(TagDefinition.id, TagDefinition.semantic_kind).where(TagDefinition.id.in_(wanted))
-                )
-            ).all()
-        )
-        if not partial and (len(by_slug) < len(set(slugs)) or len(found) < len(wanted)):
+        if not partial and (set(slugs) - self.by_slug.keys() or set(tag_ids) - self.kinds.keys()):
             return None
-        return {tag_id: found[tag_id] for tag_id in wanted if tag_id in found}
+        wanted = [*tag_ids, *(self.by_slug[slug] for slug in slugs if slug in self.by_slug)]
+        return {tag_id: self.kinds[tag_id] for tag_id in wanted if tag_id in self.kinds}
 
 
 def _holder_has_creators(names: Sequence[int], mode: SetMatchMode) -> ColumnElement[bool]:
