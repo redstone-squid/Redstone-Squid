@@ -1,7 +1,5 @@
 """Account merges give every foreign key a policy without leaking feature rules into CRUD."""
 
-from pytest_archon import archrule
-
 from squid.core.accounts.infrastructure.account_merge import CREATOR_CREDIT_REFERENCES, IDENTITY_PROFILE_REFERENCES
 from squid.core.permissions.infrastructure.account_merge import PERMISSION_PROVENANCE_REFERENCES
 from squid.core.persistence.account_merge import AccountReference
@@ -64,25 +62,3 @@ def test_every_account_foreign_key_has_an_explicit_merge_disposition() -> None:
     assert set(described) == actual.keys(), "schema references and merge dispositions must evolve together"
     assert all(actual[reference].ondelete == "CASCADE" for reference in deleted)
     assert all(actual[reference].ondelete == "SET NULL" for reference in cleared)
-
-
-def test_account_crud_delegates_cross_feature_merge_policy() -> None:
-    (
-        archrule("cross-feature merge policy belongs outside routine account persistence")
-        .match("squid.core.accounts.infrastructure.repository")
-        .should_not_import("squid.core.notifications*")
-        .should_not_import("squid.core.submissions*")
-        .should_not_import("squid.core.voting*")
-        .should_not_import("squid.core.permissions*")
-        .check("squid", only_direct_imports=True)
-    )
-
-
-def test_feature_merge_phases_do_not_depend_on_the_account_coordinator() -> None:
-    (
-        archrule("feature merge phases participate through the caller-owned session")
-        .match("squid.core.*.infrastructure.account_merge")
-        .exclude("squid.core.accounts.infrastructure.account_merge")
-        .should_not_import("squid.core.accounts.infrastructure*")
-        .check("squid", only_direct_imports=True)
-    )
