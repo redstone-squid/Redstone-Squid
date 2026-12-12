@@ -128,7 +128,7 @@ async def test_lookup_pages_with_the_query_source_and_renders_no_results() -> No
     assert lookup.session.snapshot.loaded.batch.items == (Entry("c", "Gamma"),)
 
     await _search(message_root, lookup, "missing")
-    assert "No results" in str(lookup.render())
+    assert "No results" in str(commit_render(message_root).to_components())
 
 
 async def test_lookup_drops_a_stale_query_completion() -> None:

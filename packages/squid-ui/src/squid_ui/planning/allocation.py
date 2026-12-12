@@ -15,7 +15,7 @@ from uuid import uuid4
 
 from squid_ui.authoring.adaptations import Paged
 from squid_ui.authoring.presentations import SemanticRef
-from squid_ui.authoring.semantic import Choices, List, Paginated
+from squid_ui.authoring.semantic import Choices, ChoiceWindow, List, Paginated
 from squid_ui.errors import LayoutInvariantError
 from squid_ui.interactions.ownership import Controlled
 from squid_ui.layout import ElementRef
@@ -233,6 +233,9 @@ class RegionPages:
             return None
         if isinstance(authored.value, Paginated | Paged | List):
             return replace(authored.value, page=FIRST_PAGE)
+        if isinstance(authored.value, ChoiceWindow):
+            # Picking a result changes the remaining selection limit, not the result order.
+            return tuple(choice.key for choice in authored.value.children[-1].choices)
         if isinstance(authored.value, Choices):
             # A press changes the selection, which must not move the reader to another page.
             return (authored.value.key, authored.value.choices, authored.value.rows)

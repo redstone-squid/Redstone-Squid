@@ -53,7 +53,7 @@ from squid_ui.interactions.forms import FormSpec, SubmitHandler
 from squid_ui.interactions.guards import Guard
 from squid_ui.interactions.ownership import Controlled, Ownership, Uncontrolled
 from squid_ui.native import NativeNode
-from squid_ui.pages import FIRST_PAGE, PageOwnership
+from squid_ui.pages import FIRST_PAGE, Continuation, PageOwnership
 from squid_ui.palette import INHERIT, Accent, Palette, Role, Tone
 from squid_ui.target_types import Renderable, RenderTarget, Structure
 
@@ -765,13 +765,15 @@ class Choices[ContextT = object](Adaptable[RenderTarget, ContextT]):
             message = "choice keys must be unique"
             raise ValueError(message)
 
-    def windowed(self, listing: List | Truncated | None = None) -> ChoiceWindow[ContextT]:
+    def windowed(
+        self, listing: List | Truncated | None = None, *, continuation: Continuation | None = None
+    ) -> ChoiceWindow[ContextT]:
         """Page a batch of commands to fit the target's menu. Each submission acts on its own.
 
         An accompanying bullet list must have one row per option, in the same order.
         The rows and their menu change pages together.
         """
-        return ChoiceWindow((listing, self) if listing is not None else (self,))
+        return ChoiceWindow((listing, self) if listing is not None else (self,), continuation=continuation)
 
 
 @dataclass(frozen=True, slots=True)
@@ -779,6 +781,7 @@ class ChoiceWindow[ContextT = object](Group[RenderTarget, ContextT]):
     """A command menu and its optional list of results, prepared together for a target."""
 
     children: tuple[Choices[ContextT]] | tuple[List | Truncated, Choices[ContextT]]
+    continuation: Continuation | None = field(default=None, kw_only=True)
 
     def __post_init__(self) -> None:
         if len(self.children) not in (1, 2) or not isinstance(self.children[-1], Choices):

@@ -275,7 +275,7 @@ async def test_large_batch_pages_its_rows_and_picker_without_fetching_again() ->
 
 
 async def test_search_picker_accumulates_selections_across_menu_windows() -> None:
-    source = sl.sources.list_source(tuple(str(index) for index in range(60)))
+    source = sl.sources.list_source(tuple(str(index) for index in range(90)), fixed_groups=True)
     picks: list[tuple[str, ...]] = []
 
     async def picked(_event: sl.ActionEvent, items: tuple[str, ...]) -> None:
@@ -292,6 +292,10 @@ async def test_search_picker_accumulates_selections_across_menu_windows() -> Non
         assert ui.control("lookup.results").payload["max_values"] == 10
         await ui.select("lookup.results", ["59"])
         assert picks == [("0", "24"), ("0", "24", "59")]
+        await ui.press("lookup.next")
+        assert ui.control("lookup.results").payload["options"][0]["value"] == "60"
+        await ui.press("lookup.previous")
+        assert ui.control("lookup.results").payload["options"][0]["value"] == "50"
 
 
 async def test_long_summaries_can_page_within_a_menu_window() -> None:

@@ -6,6 +6,7 @@ from typing import override
 
 from squid_reactivity import state
 from squid_reactivity.operations import Failed, Pending
+from squid_ui import nav, pages
 from squid_ui.authoring.semantic import ControlOverflow, DocumentLike, LayoutNode, Tone
 from squid_ui.chrome import CHROME_CONTEXT, DEFAULT_CHROME
 from squid_ui.content.text import TextLike
@@ -26,12 +27,12 @@ from squid_ui.factories import (
 )
 from squid_ui.interactions import ActionEvent, ChoiceEvent, SubmitEvent
 from squid_ui.interactions.forms import FormSpec, TextField
-from squid_ui.planning.pagination.navigation import NavigationContext, default_nav
+from squid_ui.planning.pagination.navigation import NAV_FACTORY_CONTEXT
 from squid_ui.runtime.definition import Component
 from squid_ui.sources import BatchSource, batch_footer
 from squid_ui_widgets._content import require_key
-from squid_ui_widgets._source_page import LoadingCopy, source_navigation_state
-from squid_ui_widgets.browsing import BrowseSession, BrowseSnapshot, Movement
+from squid_ui_widgets._source_page import LoadingCopy, SourceBindings
+from squid_ui_widgets.browsing import BrowseSession, BrowseSnapshot
 
 type SearchProvider[ItemT] = Callable[[str], BatchSource[ItemT]]
 type SearchPickHandler[ItemT] = Callable[[ActionEvent, tuple[ItemT, ...]], Awaitable[None]]
@@ -67,6 +68,7 @@ class SearchPicker[ItemT](Component):
         picked: Sequence[ItemT] = (),
         on_pick: SearchPickHandler[ItemT],
         fetch_size: int = 10,
+        pagination: pages.Pagination | None = None,
         copy: LoadingCopy = SEARCH_LOADING_COPY,
         show_heading: bool = True,
         search_label: TextLike | None = None,
@@ -96,7 +98,8 @@ class SearchPicker[ItemT](Component):
         self.maximum = maximum
         self.picked = initial
         self.on_pick = on_pick
-        self.fetch_size = fetch_size
+        self.pagination = pagination or pages.auto(size=fetch_size)
+        self.fetch_size = self.pagination.size
         self.copy = copy
         self.show_heading = show_heading
         self.search_label = search_label
@@ -108,13 +111,9 @@ class SearchPicker[ItemT](Component):
         source = self.search(query)
         self.query = query
         if self.session is None:
-            self.session = BrowseSession(source, identity=self.identity, fetch_size=self.fetch_size)
+            self.session = BrowseSession(source, identity=self.identity, pagination=self.pagination)
         else:
             self.session.reset(source)
-
-    async def _move(self, movement: Movement, revision: int, _event: ActionEvent) -> None:
-        if self.session is not None:
-            self.session.move(movement, revision=revision)
 
     async def _retry(self, revision: int, _event: ActionEvent) -> None:
         if self.session is not None:
@@ -204,6 +203,7 @@ class SearchPicker[ItemT](Component):
         if session is None:
             return stack(header, query, *picked, search_control)
 
+        self.provide(nav.current, session)
         operation = session.operation
         status = None if operation is None else operation.status
         failed = isinstance(status, Failed)
@@ -252,29 +252,21 @@ class SearchPicker[ItemT](Component):
                 on_change=partial(self._selected, self.session.revision),
                 minimum=1,
                 maximum=min(len(entries), max(1, self.maximum - len(self.picked))),
-            ).windowed()
+            ).windowed(
+                continuation=SourceBindings(self.session, self.key).bind(
+                    current.loaded, chrome, self.inject(NAV_FACTORY_CONTEXT, nav.auto)
+                )
+            )
             if entries
             else note(chrome.no_results)
         )
-        state = source_navigation_state(
-            current.loaded, self.session.source.capabilities, key=self.key, fetch_size=self.fetch_size, chrome=chrome
+        footer = (
+            batch_footer(chrome, self.session.source, current.loaded, self.session.fetch_size)
+            if self.session.pagination.footer
+            else None
         )
-        navigation = (
-            default_nav(
-                NavigationContext(
-                    state,
-                    partial(self._move, "previous", self.session.revision),
-                    partial(self._move, "next", self.session.revision),
-                    chrome=chrome,
-                )
-            )
-            if state is not None
-            else ()
-        )
-        footer = batch_footer(chrome, self.session.source, current.loaded, self.fetch_size)
         return (
             picker,
-            *navigation,
             note(status_text) if status_text is not None else None,
             build_actions(
                 action(self.copy.retry, partial(self._retry, self.session.revision), key=f"{self.key}.retry"),

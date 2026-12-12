@@ -75,9 +75,8 @@ def source_navigation_state[ItemT](
     fetch_size: int,
     chrome: Chrome,
     chronology: Chronology | None = None,
-    include_stationary: bool = False,
-) -> NavigationState | None:
-    """Build navigation facts for an addressable source batch, if it can move.
+) -> NavigationState:
+    """Build navigation facts for an addressable source batch before layout establishes its parts.
 
     An exact jumpable source stays navigable on its last page so the jump control can
     still take the reader elsewhere. The buttons say Previous and Next unless `chronology`
@@ -85,10 +84,6 @@ def source_navigation_state[ItemT](
     """
     batch = loaded.batch
     extent = capabilities.group_count(batch, fetch_size) if capabilities.jumpable else None
-    if not (
-        include_stationary or batch.has_next or (capabilities.backward and batch.has_previous) or (extent or 0) > 1
-    ):
-        return None
     total = batch.item_count if capabilities.count is not CountPrecision.NONE else None
     previous_label, next_label = step_labels(chrome, chronology)
     visible_range = (
@@ -139,19 +134,10 @@ class SourcePage[ItemT, RenderTargetT: RenderTarget, ContextT](Component[RenderT
     def fetch_size(self) -> int:
         return self.session.fetch_size
 
-    async def _resize(self, revision: int, _event: ActionEvent, fetch_size: int) -> None:
-        self.session.resize(fetch_size, revision=revision)
-
     async def refresh(self) -> None:
         self.session.move("refresh", revision=self.session.revision)
         if self.session.operation is not None:
             await self.session.operation
-
-    async def _move(self, movement: Movement, revision: int, _event: ActionEvent) -> None:
-        self.session.move(movement, revision=revision)
-
-    async def _seek(self, revision: int, _event: ActionEvent, page: int) -> None:
-        self.session.move("seek", revision=revision, position=Position(offset=page * self.fetch_size))
 
     async def _retry(self, revision: int, _event: ActionEvent) -> None:
         self.session.retry(revision=revision)
@@ -171,6 +157,31 @@ class SourcePage[ItemT, RenderTargetT: RenderTarget, ContextT](Component[RenderT
             self._retry_row() if retry else None,
         )
 
+    def _continuation(self, loaded: LoadedBatch[ItemT]) -> pages.Continuation:
+        return SourceBindings(self.session, self.key).bind(
+            loaded,
+            self.inject(CHROME_CONTEXT, DEFAULT_CHROME),
+            self.inject(NAV_FACTORY_CONTEXT, nav.auto),
+            self.chronology,
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class SourceBindings[ItemT]:
+    """Capture a displayed revision for every control on a source page."""
+
+    session: BrowseSession[ItemT]
+    key: str
+
+    async def _resize(self, revision: int, _event: ActionEvent, fetch_size: int) -> None:
+        self.session.resize(fetch_size, revision=revision)
+
+    async def move(self, movement: Movement, revision: int, _event: ActionEvent) -> None:
+        self.session.move(movement, revision=revision)
+
+    async def _seek(self, revision: int, _event: ActionEvent, page: int) -> None:
+        self.session.move("seek", revision=revision, position=Position(offset=page * self.session.fetch_size))
+
     async def _configure(self, revision: int, event: SubmitEvent) -> None:
         session = self.session
         if session.revision != revision:
@@ -182,26 +193,25 @@ class SourcePage[ItemT, RenderTargetT: RenderTarget, ContextT](Component[RenderT
         elif size != session.fetch_size:
             session.resize(size)
 
-    def _continuation(self, loaded: LoadedBatch[ItemT]) -> pages.Continuation:
-        """Bind source actions before planning decides how many parts fit."""
-        chrome = self.inject(CHROME_CONTEXT, DEFAULT_CHROME)
+    def bind(
+        self, loaded: LoadedBatch[ItemT], chrome: Chrome, inherited: NavFactory, chronology: Chronology | None = None
+    ) -> pages.Continuation:
         session = self.session
         snapshot = session.snapshot
         assert snapshot is not None
-        factory = session.pagination.controls or self.inject(NAV_FACTORY_CONTEXT, nav.auto)
+        factory = session.pagination.controls or inherited
         state = source_navigation_state(
             loaded,
             session.capabilities,
             key=self.key,
-            fetch_size=self.fetch_size,
+            fetch_size=session.fetch_size,
             chrome=chrome,
-            chronology=self.chronology,
-            include_stationary=True,
+            chronology=chronology,
         )
         size = (
             fetch_size_button(
                 self.key,
-                self.fetch_size,
+                session.fetch_size,
                 partial(self._resize, session.revision),
                 maximum=session.pagination.maximum,
                 chrome=chrome,
@@ -209,11 +219,10 @@ class SourcePage[ItemT, RenderTargetT: RenderTarget, ContextT](Component[RenderT
             if session.pagination.adjustable
             else None
         )
-        assert state is not None
         context = NavigationContext(
             state,
-            partial(self._move, "previous", session.revision),
-            partial(self._move, "next", session.revision),
+            partial(self.move, "previous", session.revision),
+            partial(self.move, "next", session.revision),
             partial(self._seek, session.revision) if session.numbered else None,
             chrome=chrome,
             fetch_size=size,

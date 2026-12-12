@@ -15,6 +15,7 @@ from squid_ui.content.text import resolve_text
 from squid_ui.interactions import ActionBinding, ActionMode
 from squid_ui.interactions.forms import FormBinding
 from squid_ui.interactions.ownership import Controlled
+from squid_ui.layout import ElementRef
 from squid_ui.pages import Continuation
 from squid_ui.palette import ActionStyle
 from squid_ui.planning import controls
@@ -364,7 +365,14 @@ class _MenuRows:
 
 def _choice_window_offers[R](scope: OfferScope[R], window: sem.ChoiceWindow[Any]) -> Offers[R]:
     capacity = scope.policy.select_options_per_page
-    if capacity is None or not window.needs_pages(capacity):
+    rows = window.children[0]
+    listing_node = rows.node if isinstance(rows, adaptations.Truncated) else rows
+    if window.continuation is not None:
+        capacity = capacity or len(window.children[-1].choices)
+    elif capacity is None or (
+        not window.needs_pages(capacity)
+        and not (isinstance(listing_node, sem.List) and isinstance(listing_node.page, Continuation))
+    ):
         return container_offers(scope, window)
 
     occurrence, context = scope.occurrence, scope.context
@@ -391,6 +399,20 @@ def _choice_window_offers[R](scope: OfferScope[R], window: sem.ChoiceWindow[Any]
         occurrence, "choices.window", payload, interaction=True, binding=binding, region=region
     )
     if len(refs) == 1:
+        if (owner := window.continuation) is not None:
+            if isinstance(owner.anchor, ElementRef):
+                index = next(
+                    (i for i, option in enumerate(payload.node.options) if option.value == owner.anchor.keys[-1]), 0
+                )
+                owner = replace(owner, initial=index // capacity, anchor="")
+            region = replace(
+                region,
+                owner=owner,
+                cursor_key=f"{pager}.{owner.revision}",
+                chrome=pagination_chrome(
+                    occurrence, context, scope.policy.disabled_controls, continuation=owner.controls
+                ),
+            )
         ends = (*range(capacity, count, capacity), count)
         return (
             replace(

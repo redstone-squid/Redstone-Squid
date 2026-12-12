@@ -38,6 +38,7 @@ from squid_ui_widgets._source_page import (
     DEFAULT_LOADING_COPY,
     LoadingCopy,
     PageOverflow,
+    SourceBindings,
     SourcePage,
     step_labels,
 )
@@ -242,6 +243,7 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
         assert detail_value is not None
         detail = normalize_content(detail_value, name="Browser.detail")
         previous_label, next_label = step_labels(chrome, self.chronology)
+        bindings = SourceBindings(self.session, self.key)
         entry_actions = tuple(self.entry_actions(item)) if self.entry_actions is not None else ()
         return stack(
             heading(self.title) if self.title is not None else None,
@@ -250,14 +252,14 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
                 (len(items) > 1 or loaded.batch.has_previous or loaded.batch.has_next)
                 and action(
                     previous_label,
-                    partial(self._move, "previous-item", self.session.revision),
+                    partial(bindings.move, "previous-item", self.session.revision),
                     key=f"{self.key}.item-previous",
                     available=self.session.can_step(-1),
                 ),
                 (len(items) > 1 or loaded.batch.has_previous or loaded.batch.has_next)
                 and action(
                     next_label,
-                    partial(self._move, "next-item", self.session.revision),
+                    partial(bindings.move, "next-item", self.session.revision),
                     key=f"{self.key}.item-next",
                     available=self.session.can_step(1),
                 ),
