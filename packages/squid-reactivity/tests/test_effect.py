@@ -73,6 +73,20 @@ def test_consumers_follow_a_computed_that_switches_between_equal_inputs() -> Non
         assert changes == [2]
 
 
+def test_an_effect_can_switch_its_own_computed_to_an_equal_input() -> None:
+    cart = Cart()
+    runs: list[int] = []
+
+    def select_pears() -> None:
+        runs.append(cart.selected)
+        cart.detailed = True
+
+    with effect(select_pears):
+        assert runs == [0]
+        cart.pears = 2
+        assert runs == [0, 2]
+
+
 def test_an_effect_may_assign_state() -> None:
     cart = Cart()
 

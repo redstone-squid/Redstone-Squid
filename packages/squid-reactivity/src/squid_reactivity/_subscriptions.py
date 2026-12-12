@@ -132,14 +132,13 @@ class Subscriptions:
 class _QueuedConsumer:
     """Subscribe to what a function read and queue a rerun when any of it changes.
 
-    Subclasses implement _deliver(), which the delivery queue calls once per pass
-    however many notifications arrived, and describe(), which names the user's
-    function in a log message. See `_delivery` for when the queue runs.
+    A notification validates the last observation. If its values still match,
+    refresh the subscriptions to its current inputs. Otherwise rerun the consumer.
     """
 
     def __init__(self) -> None:
         self._closed = False
-        self._dependencies = Dependencies()
+        self._dependencies: Dependencies | None = None
         self._subscriptions = Subscriptions(self._notified)
 
     def close(self) -> None:
@@ -155,24 +154,27 @@ class _QueuedConsumer:
     ) -> None:
         self.close()
 
-    def _subscribe(self) -> None:
-        addresses = self._dependencies.addresses()
+    def _subscribe(self, dependencies: Dependencies) -> None:
+        self._dependencies = dependencies
+        addresses = dependencies.addresses()
         if addresses == self._subscriptions.committed:
             return
         self._subscriptions.stage(addresses)
         self._subscriptions.commit()
 
-    def _current(self) -> bool:
-        if not self._dependencies.current():
-            return False
-        # Validation can switch a computed to new inputs without changing its value.
-        self._subscribe()
-        return True
-
     def _notified(self, address: DependencyAddress) -> None:
         schedule(self._deliver)
 
     def _deliver(self) -> None:
+        if self._closed:
+            return
+        if self._dependencies is not None and self._dependencies.current():
+            # Validation can switch a computed to new inputs without changing its value.
+            self._subscribe(self._dependencies)
+        else:
+            self._rerun()
+
+    def _rerun(self) -> None:
         raise NotImplementedError
 
     def describe(self) -> str:
@@ -194,19 +196,14 @@ class ChangeListener[ValueT](_QueuedConsumer):
         # Committed state, also when created inside a transaction that may yet roll back.
         with _CURRENT_TRANSACTION.set(None), observe_reads() as dependencies:
             self._value = read()
-        self._dependencies = dependencies
-        self._subscribe()
+        self._subscribe(dependencies)
 
     @override
     def describe(self) -> str:
         return f"on_change callback {_name(self._callback)}"
 
     @override
-    def _deliver(self) -> None:
-        # Several notifications queue this listener once. One that was a false alarm,
-        # such as a write under a computed whose value stayed the same, stops here.
-        if self._closed or self._current():
-            return
+    def _rerun(self) -> None:
         try:
             with observe_reads() as dependencies:
                 value = self._read()
@@ -214,8 +211,7 @@ class ChangeListener[ValueT](_QueuedConsumer):
             # The old dependencies stay subscribed and out of date, so the next change retries.
             _log.exception("an on_change read function failed")
             return
-        self._dependencies = dependencies
-        self._subscribe()
+        self._subscribe(dependencies)
         if _equal(self._value, value):
             return
         self._value = value
@@ -236,7 +232,6 @@ class Effect(_QueuedConsumer):
     def __init__(self, run: Callable[[], Callable[[], None] | None]) -> None:
         super().__init__()
         self._run = run
-        self._started = False
         self._cleanup: Callable[[], None] | None = None
         schedule(self._deliver)
 
@@ -251,10 +246,7 @@ class Effect(_QueuedConsumer):
         return f"effect {_name(self._run)}"
 
     @override
-    def _deliver(self) -> None:
-        if self._closed or (self._started and self._current()):
-            return
-        self._started = True
+    def _rerun(self) -> None:
         self._clean_up()
         with capture_reads() as dependencies:
             try:
@@ -268,11 +260,13 @@ class Effect(_QueuedConsumer):
             except Exception:
                 # What the run read before failing is still subscribed, so a change retries.
                 _log.exception("an effect failed")
-        self._dependencies = dependencies
-        self._subscribe()
         # A run that assigned something it had already read is out of date as it ends. Its
         # first run was not subscribed yet to hear that, so check instead of relying on it.
-        if not self._dependencies.current():
+        try:
+            current = dependencies.current()
+        finally:
+            self._subscribe(dependencies)
+        if not current:
             schedule(self._deliver)
 
     def _clean_up(self) -> None:
