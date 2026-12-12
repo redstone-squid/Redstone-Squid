@@ -37,6 +37,13 @@ def test_message_compiles_text_actions_dates_and_accessible_fallback() -> None:
             sl.heading("Build **review**"),
             sl.paragraph("See [docs](https://example.invalid/docs) & stay safe"),
             sl.timestamp(instant),
+            sl.choices(
+                sl.choice("Approved", key="yes", description="Notify <reviewers> & publish"),
+                sl.choice("Rejected", key="no"),
+                key="status",
+                placeholder="Set status",
+                on_change=_ignore,
+            ),
             sl.actions(
                 sl.action("Approve", _pressed, key="approve", tone=sl.Tone.SUCCESS),
                 sl.link("Source", "https://example.invalid/source", key="source"),
@@ -54,12 +61,14 @@ def test_message_compiles_text_actions_dates_and_accessible_fallback() -> None:
         isinstance(block, slack_scene.SlackSection) and block.text is not None and "<!date^" in block.text.content
         for block in result.scene.body.blocks
     )
-    actions = next(block for block in result.scene.body.blocks if isinstance(block, slack_scene.SlackActions))
+    assert "Set status\nApproved\nNotify &lt;reviewers&gt; &amp; publish\nRejected" in result.scene.body.text
+    actions = result.scene.body.blocks[-1]
+    assert isinstance(actions, slack_scene.SlackActions)
     assert [button.style for button in actions.elements if isinstance(button, slack_scene.SlackButton)] == [
         slack_scene.SlackButtonStyle.PRIMARY,
         slack_scene.SlackButtonStyle.DEFAULT,
     ]
-    assert set(result.bindings) == {"approve"}
+    assert set(result.bindings) == {"approve", "status"}
 
 
 def test_slack_picker_pages_at_the_native_option_limit() -> None:

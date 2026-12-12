@@ -7,9 +7,11 @@ renderers refuse to draw one. The audit reports problems and repairs nothing.
 
 from collections.abc import Iterable
 from dataclasses import dataclass
+from html import escape
 
 from squid_ui.ext.slack import scene
 from squid_ui.ext.slack.limits import SlackLimits
+from squid_ui.selectors.tree import scene_children
 
 INPUT_TEXT_LIMIT = 2000
 """Block Kit's cap on an input block's label and hint."""
@@ -197,52 +199,17 @@ class BlockAudit:
 def block_texts(blocks: Iterable[scene.SlackBlock]) -> tuple[str, ...]:
     """Text a screen reader gets from these blocks, in the order a message's fallback joins it."""
     texts: list[str] = []
+
+    def visit(node: object) -> None:
+        if isinstance(node, scene.SlackText):
+            # The fallback is mrkdwn even when a block renders plain text.
+            texts.append(escape(node.content, quote=False) if node.kind is scene.SlackTextKind.PLAIN else node.content)
+            return
+        for _, child in scene_children(node):
+            visit(child)
+        if isinstance(node, scene.SlackImage):
+            texts.append(escape(node.alt_text, quote=False))
+
     for block in blocks:
-        match block:
-            case scene.SlackInput():
-                texts.extend(text.content for text in input_texts(block))
-            case scene.SlackActions(elements=elements):
-                for element in elements:
-                    if isinstance(element, scene.SlackSelect):
-                        texts.extend(option.label.content for option in element.options)
-                    else:
-                        texts.append(element.label.content)
-            case scene.SlackSection(text=value) if value is not None:
-                texts.append(value.content)
-            case scene.SlackHeader(text=value):
-                texts.append(value.content)
-            case scene.SlackContext(elements=elements):
-                texts.extend(value.content for value in elements)
-            case scene.SlackImage(alt_text=description):
-                texts.append(description)
-            case scene.SlackTable(rows=rows):
-                texts.extend(cell.content for row in rows for cell in row)
-            case _:
-                pass
+        visit(block)
     return tuple(texts)
-
-
-def input_texts(block: scene.SlackInput) -> tuple[scene.SlackText, ...]:
-    """The label, hint, placeholder, and option texts of one form input."""
-    element = block.element
-    placeholder = (
-        (element.placeholder,)
-        if isinstance(element, scene.SlackTextInput | scene.SlackDatePicker | scene.SlackTimePicker | scene.SlackSelect)
-        and element.placeholder is not None
-        else ()
-    )
-    options = (
-        element.options
-        if isinstance(element, scene.SlackSelect | scene.SlackCheckboxes | scene.SlackRadioButtons)
-        else ()
-    )
-    return (
-        block.label,
-        *placeholder,
-        *(
-            text
-            for option in options
-            for text in (option.label, *((option.description,) if option.description is not None else ()))
-        ),
-        *((block.hint,) if block.hint is not None else ()),
-    )

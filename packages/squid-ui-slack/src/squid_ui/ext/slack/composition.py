@@ -156,11 +156,9 @@ class SlackCompositionRules[RenderTargetT, BodyT: scene.SlackBody]:
         effects: list[FidelityEffect] = []
         interactions: set[SemanticRef] = set()
         limits = self.surface.limits
-        blocks = 0
         prepared_blocks: list[scene.SlackBlock] = []
 
         def realize(part: CandidateComposition[RenderTargetT, Realization]) -> None:
-            nonlocal blocks
             context.work.consume()
             identity = part.offer.occurrence.identity
             effects.extend(part.offer.effects)
@@ -168,17 +166,14 @@ class SlackCompositionRules[RenderTargetT, BodyT: scene.SlackBody]:
                 interactions.update(part.offer.occurrence.sources)
 
             def emit(*new: scene.SlackBlock) -> None:
-                nonlocal blocks
                 prepared_blocks.extend(new)
-                blocks += len(new)
+                texts.extend(block_texts(new))
                 violations.extend(_attributed(identity, BlockAudit(limits).blocks(new)))
 
             def text(nodes: tuple[tree.Node, ...]) -> str | None:
                 value = _plain(nodes)
                 if value is None:
                     violations.append(UnsupportedCapability(identity, "rich Slack text"))
-                else:
-                    texts.append(value)
                 return value
 
             match part.offer.payload:
@@ -189,7 +184,6 @@ class SlackCompositionRules[RenderTargetT, BodyT: scene.SlackBody]:
                         is not None
                     ):
                         emit(*inputs)
-                        texts.extend(block_texts(inputs))
                         return
                     if control.disabled:
                         violations.append(UnsupportedCapability(identity, "disabled Slack button"))
@@ -211,7 +205,6 @@ class SlackCompositionRules[RenderTargetT, BodyT: scene.SlackBody]:
                             )
                         )
                     )
-                    texts.append(control.label)
                 case EntityRealization(node=control):
                     if Capability.ACTIONS_ENTITY not in context.capabilities:
                         violations.append(UnsupportedCapability(identity, "native entity discovery"))
@@ -254,7 +247,6 @@ class SlackCompositionRules[RenderTargetT, BodyT: scene.SlackBody]:
                         if overview is None:
                             violations.append(UnsupportedCapability(identity, "Slack item summary text"))
                             overview = ""
-                        texts.append(overview)
                         emit(scene.SlackSection(scene.SlackText(overview, scene.SlackTextKind.MARKDOWN)))
                     if control.disabled:
                         violations.append(UnsupportedCapability(identity, "disabled Slack select"))
@@ -280,7 +272,6 @@ class SlackCompositionRules[RenderTargetT, BodyT: scene.SlackBody]:
                         minimum=control.min_values,
                         maximum=control.max_values,
                     )
-                    texts.extend(option.label for option in control.options)
                     emit(scene.SlackActions((selector,)))
                     for child in part.children:
                         visit(child)
@@ -313,7 +304,6 @@ class SlackCompositionRules[RenderTargetT, BodyT: scene.SlackBody]:
                             UnsupportedCapability(identity, "Slack text has no lossless mrkdwn representation")
                         )
                     elif rendered:
-                        texts.append(rendered)
                         emit(
                             scene.SlackSection(
                                 scene.SlackText(
@@ -338,7 +328,6 @@ class SlackCompositionRules[RenderTargetT, BodyT: scene.SlackBody]:
                         else:
                             display = f"`{time.display}`"
                         rendered = prefix + display
-                        texts.append(rendered)
                         emit(scene.SlackSection(scene.SlackText(rendered, scene.SlackTextKind.MARKDOWN)))
                 case TextRealization() as payload:
                     nodes = payload.visible_nodes
@@ -367,7 +356,6 @@ class SlackCompositionRules[RenderTargetT, BodyT: scene.SlackBody]:
                             UnsupportedCapability(identity, "Slack text has no lossless mrkdwn representation")
                         )
                     elif rendered:
-                        texts.append(rendered)
                         value = scene.SlackText(
                             rendered, kind, emoji=False if kind == scene.SlackTextKind.PLAIN else None
                         )
@@ -393,9 +381,7 @@ class SlackCompositionRules[RenderTargetT, BodyT: scene.SlackBody]:
                     else:
                         for nodes in record_text(table):
                             rendered = text(nodes)
-                            if rendered == "":
-                                texts.pop()
-                            elif rendered is not None:
+                            if rendered:
                                 emit(
                                     scene.SlackSection(
                                         scene.SlackText(rendered, scene.SlackTextKind.PLAIN, emoji=False)
@@ -425,7 +411,6 @@ class SlackCompositionRules[RenderTargetT, BodyT: scene.SlackBody]:
                             flush()
                             packed.extend(prepared_blocks[before:])
                     flush()
-                    blocks += len(packed) - (len(prepared_blocks) - start)
                     prepared_blocks[start:] = packed
                 case RowRealization():
                     start = len(prepared_blocks)
@@ -454,7 +439,6 @@ class SlackCompositionRules[RenderTargetT, BodyT: scene.SlackBody]:
                         size = max(1, limits.components.actions_elements)
                         packed = [scene.SlackActions(elements[i : i + size]) for i in range(0, len(elements), size)]
                         prepared_blocks[start:] = packed
-                        blocks += len(packed) - len(group)
                 case DownloadRealization() as download:
                     label = text(download.label or resolve_text(context.chrome.download, context.localization).nodes)
                     if download.spoiler:
@@ -477,7 +461,6 @@ class SlackCompositionRules[RenderTargetT, BodyT: scene.SlackBody]:
                         if description is None:
                             violations.append(UnsupportedCapability(identity, "download description markup"))
                         else:
-                            texts.append(description)
                             emit(scene.SlackSection(scene.SlackText(description, scene.SlackTextKind.MARKDOWN)))
                 case ImageRealization() as media:
                     if isinstance(media.source, Asset) or media.spoiler:
@@ -485,7 +468,6 @@ class SlackCompositionRules[RenderTargetT, BodyT: scene.SlackBody]:
                             UnsupportedCapability(identity, "Slack images require public URLs and cannot hide spoilers")
                         )
                     else:
-                        texts.append(media.description)
                         emit(scene.SlackImage(media.source, media.description))
                 case PanelRealization() as panel:
                     if panel.framed:
@@ -494,7 +476,6 @@ class SlackCompositionRules[RenderTargetT, BodyT: scene.SlackBody]:
                         visit(child)
                         if index == 0 and panel.thumbnail is not None:
                             emit(scene.SlackImage(panel.thumbnail, panel.heading))
-                            texts.append(panel.heading)
                 case FieldsRealization(notice=notice):
                     for child in part.children:
                         visit(child)
@@ -503,7 +484,6 @@ class SlackCompositionRules[RenderTargetT, BodyT: scene.SlackBody]:
                         if rendered_notice is None:
                             violations.append(UnsupportedCapability(identity, "Slack spill notice markup"))
                         else:
-                            texts.append(rendered_notice)
                             emit(scene.SlackSection(scene.SlackText(rendered_notice, scene.SlackTextKind.MARKDOWN)))
                 case DividerRealization():
                     emit(scene.SlackDivider())
@@ -514,12 +494,12 @@ class SlackCompositionRules[RenderTargetT, BodyT: scene.SlackBody]:
                     violations.append(UnsupportedCapability(identity, type(part.offer.payload).__name__))
 
         def visit(part: CandidateComposition[RenderTargetT, Realization]) -> None:
-            before = blocks
+            before = len(prepared_blocks)
             realize(part)
-            scopes[part.offer.occurrence.identity] = ResourceCost({SlackAxis.BLOCKS: blocks - before})
+            scopes[part.offer.occurrence.identity] = ResourceCost({SlackAxis.BLOCKS: len(prepared_blocks) - before})
 
         visit(candidate)
-        cost = ResourceCost({SlackAxis.BLOCKS: blocks})
+        cost = ResourceCost({SlackAxis.BLOCKS: len(prepared_blocks)})
         violations.extend(
             CapacityExceeded(candidate.offer.occurrence.identity, axis, used, capacity)
             for axis, used, capacity in cost.over(limits.capacities)
