@@ -156,7 +156,7 @@ class PortfolioScreen(sd.Screen[None, Any, RedstoneSquid]):
         name = tr(t"portfolio-credit-title = Credited as {credit}").resolve()
         return cls(name, portfolio, f"creator:{render_value(alias.name, quoted=True)}", credited_name=True)
 
-    async def _show(self, tab: str, _event: sl.PressEvent) -> None:
+    async def _show(self, tab: str, _event: sd.PressEvent[RedstoneSquid]) -> None:
         self.tab = tab
 
     async def _builds(self, event: sd.PressEvent[RedstoneSquid]) -> None:

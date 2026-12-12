@@ -191,10 +191,10 @@ class MergePreview(sd.Screen[None, Any, RedstoneSquid]):
         actor = await request.client.actors.resolve(request, refresh=True)
         return cls(await request.client.application_for(actor).build_moderation.preview(keep, duplicate))
 
-    async def _swap(self, _event: sl.PressEvent) -> None:
+    async def _swap(self, _event: sd.PressEvent[RedstoneSquid]) -> None:
         self.pair = DuplicatePair(self.pair.duplicate, self.pair.keep)
 
-    async def _cancel(self, _event: sl.PressEvent) -> None:
+    async def _cancel(self, _event: sd.PressEvent[RedstoneSquid]) -> None:
         self.cancelled = True
 
     async def _merge(self, event: sd.PressEvent[RedstoneSquid]) -> None:

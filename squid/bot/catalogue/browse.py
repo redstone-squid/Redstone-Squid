@@ -272,7 +272,7 @@ class _BuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
             nodes.append(self.schematics)
         return nodes
 
-    async def _toggle_actions(self, _event: sl.PressEvent) -> None:
+    async def _toggle_actions(self, _event: sd.PressEvent[RedstoneSquid]) -> None:
         self._more_actions = not self._more_actions
 
     async def _toggle_schematics(self, event: sd.PressEvent[RedstoneSquid]) -> None:
@@ -805,7 +805,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
             overflow=sl.semantic.ControlOverflow.WRAP,
         )
 
-    async def _switch(self, mode: Literal["builds", "records", "tools"], event: sl.ActionEventView) -> None:
+    async def _switch(self, mode: Literal["builds", "records", "tools"], event: sd.ActionEvent) -> None:
         if mode == self._mode:
             return
         if self._mode != "tools":
@@ -1000,7 +1000,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
         await detail.projection.resolve()
         self._selected = browser
 
-    async def _open_id[ContextT](self, event: sl.SubmitEvent[ContextT]) -> None:
+    async def _open_id(self, event: sd.SubmitEvent) -> None:
         form = _OpenBuildForm.from_submission(event)
         build_id = form.id
         if not await self._select(build_id):
@@ -1280,7 +1280,7 @@ def _build_summary(build: ListedBuild) -> sl.TextLike:
     return Text.join("\n", (row, subtitle)) if subtitle else row
 
 
-class _OpenBuildForm(sl.forms.Form[sd.Request[Any, Any]]):
+class _OpenBuildForm(sl.forms.Form[sd.Request]):
     title = tr(t"bot-submission-build-browse-open-build = Open build")
 
     id = sl.forms.IntField(label=tr(t"bot-submission-build-browse-build-id = Build ID"), minimum=1)

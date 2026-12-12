@@ -3,7 +3,7 @@
 from collections.abc import Awaitable, Callable, Hashable
 from dataclasses import dataclass, field, replace
 from enum import StrEnum
-from functools import partial
+from functools import cached_property, partial
 from typing import TYPE_CHECKING, Any, ClassVar, Unpack, cast
 
 import discord
@@ -123,14 +123,9 @@ class Screen[ResultT = None, OwnerT = Any, ClientT: discord.Client = discord.Cli
             policy = replace(policy, session=replace(policy.session, name=f"{cls.__module__}.{cls.__qualname__}"))
         return policy
 
-    @property
+    @cached_property
     def _screen_flow(self) -> _Flow[ResultT, OwnerT, ClientT]:
-        # Subclasses need no super().__init__ call, as with Component's own state.
-        state = self.__dict__.get("_screen_flow")
-        if state is None:
-            state = _Flow[ResultT, OwnerT, ClientT]()
-            self.__dict__["_screen_flow"] = state
-        return state
+        return _Flow()
 
     @property
     def owner(self) -> OwnerT:

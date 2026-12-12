@@ -321,7 +321,7 @@ def pattern_candidate(
     patterns = _pattern_tags(build.tags)
     if not patterns or any(p.assigned_value is not None for p in patterns):
         return None
-    editions = frozenset(
+    editions: frozenset[Edition] = frozenset(
         edition
         for edition in _editions(build, versions, bedrock)
         if any(tag.edition in (None, edition) and tag.stable_key != "regular" for tag in patterns)

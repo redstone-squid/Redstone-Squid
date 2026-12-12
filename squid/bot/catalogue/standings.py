@@ -218,7 +218,7 @@ class Standings(sl.Component[ComponentsV2Target, AppRequest]):
     async def _select(self, event: sl.ChoiceEvent[AppRequest]) -> None:
         self.index = int(event.selected[0])
 
-    async def _move(self, step: int, _event: sl.PressEvent) -> None:
+    async def _move(self, step: int, _event: sl.PressEvent[AppRequest]) -> None:
         self.index += step
 
     async def _compare(self, other_id: int, event: sl.ActionEvent[AppRequest]) -> None:
@@ -244,7 +244,7 @@ class Standings(sl.Component[ComponentsV2Target, AppRequest]):
     async def _submit(self, event: sl.SubmitEvent[AppRequest]) -> None:
         await self._compare(_CompareForm.from_submission(event).id, event)
 
-    async def _back(self, _event: sl.PressEvent) -> None:
+    async def _back(self, _event: sl.PressEvent[AppRequest]) -> None:
         self.comparison = None
 
     @override
@@ -300,17 +300,14 @@ class Standings(sl.Component[ComponentsV2Target, AppRequest]):
         for page, holders in enumerate(batched(record.current_holders, HOLDER_LIMIT, strict=False)):
             rows: list[Node] = []
             options = []
-            shared = (
-                len(holders) > 1
-                and bool(holders[0].deltas)
-                and all(holder.deltas == holders[0].deltas for holder in holders)
-            )
+            deltas = holders[0].deltas if len(holders) > 1 else ()
+            shared = bool(deltas) and all(holder.deltas == deltas for holder in holders)
             candidate = f"#{self.build_id}" if self.build_id else tr(t"standing-proposed = Proposed")
             if shared:
                 same = any(holder.build_id == self.build_id for holder in holders)
                 if not same:
                     rows.append(sl.note(tr(t"standing-coholders = {candidate} / Current holders")))
-                rows.append(sl.paragraph(_measurements(record, holders[0].deltas, same=same)))
+                rows.append(sl.paragraph(_measurements(record, deltas, same=same)))
             for holder in holders:
                 build_id = holder.build_id
                 same = build_id == self.build_id

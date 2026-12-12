@@ -215,7 +215,7 @@ class LibraryScreen(sd.Screen[None, Any, RedstoneSquid]):
                     page_size=4,
                 )
             )
-        create = sl.forms.FormSpec(
+        create = sl.forms.FormSpec[AppRequest](
             tr(t"library-new = New collection"),
             (
                 sl.forms.TextField(key="title", label=tr(t"library-title = Name"), maximum=80),
