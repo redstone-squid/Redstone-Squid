@@ -4,6 +4,7 @@ from collections.abc import Callable, Sequence
 
 from sqlalchemy import ColumnElement, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import load_only
 
 from squid.core.persistence.queue import ClaimedRowQueue, QueueSpec
 from squid.core.search.application.embeddings import SearchEmbeddingJob
@@ -43,24 +44,22 @@ class PostgresSearchEmbeddingQueue:
         # Read text from the document after claiming its queue row. If the document
         # changes while embedding runs, complete() rejects the old text's hash.
         session = self._active_session()
-        documents = {
-            document.id: document
-            for document in (
-                await session.scalars(
-                    select(SearchDocument).where(SearchDocument.id.in_([row.document_id for row in rows]))
-                )
-            ).all()
-        }
+        documents = await session.execute(
+            select(SearchDocument.id, SearchDocument.embedding_text).where(
+                SearchDocument.id.in_([row.document_id for row in rows])
+            )
+        )
+        texts = dict(documents.all())
         return tuple(
             SearchEmbeddingJob(
                 document_id=row.document_id,
                 source_hash=row.source_hash,
-                text=document.embedding_text,
+                text=text,
                 attempts=row.attempts,
                 claim_token=self._queue.token_of(row),
             )
             for row in rows
-            if (document := documents.get(row.document_id)) is not None
+            if (text := texts.get(row.document_id)) is not None
         )
 
     async def complete(self, job: SearchEmbeddingJob, embedding: list[float], model: str) -> bool:
@@ -69,6 +68,7 @@ class PostgresSearchEmbeddingQueue:
         # Projection updates lock documents before queue rows. Keep that order.
         document = await session.scalar(
             select(SearchDocument)
+            .options(load_only(SearchDocument.id))
             .where(SearchDocument.id == job.document_id, SearchDocument.embedding_hash == job.source_hash)
             .with_for_update()
         )
