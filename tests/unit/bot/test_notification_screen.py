@@ -410,7 +410,7 @@ async def test_inbox_hides_action_for_notification_without_a_build() -> None:
     await choose(screen.inbox, "inbox", "3")
 
     assert "Open build" not in labels(render_tree(screen.inbox))
-    assert "A record you follow no longer has any eligible builds." in labels(render_tree(screen.inbox))
+    assert "No eligible builds remain for the following titles." in labels(render_tree(screen.inbox))
 
 
 async def test_following_does_not_render_empty_subtext_markers() -> None:

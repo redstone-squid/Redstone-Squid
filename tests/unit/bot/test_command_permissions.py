@@ -98,6 +98,7 @@ def test_build_slash_group_includes_the_app_only_workspaces() -> None:
         "build change-category",
         "build submit",
         "build drafts",
+        "build saved",
         "build issues",
         "build report-compatibility",
         "build reports",

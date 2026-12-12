@@ -30,10 +30,11 @@ router = AppRoutes()
 
 class LibraryScreen(sd.Screen[None, Any, RedstoneSquid]):
     policy = sd.ResponseSpec(audience="personal", timeout=900)
+    searches: tuple[tuple[int, str], ...] = sl.state(())
     bookmarked: bool = sl.state(False)
     collections: bool = sl.state(False)
     detail: CollectionDetail | None = sl.state(None, opaque=True)
-    page: Page[CollectionSummary] | Page[PublicBuildSummary] = sl.state(opaque=True)
+    page: Page[CollectionSummary] | Page[PublicBuildSummary] = sl.state(Page((), 0, None, None), opaque=True)
 
     def __init__(self, account_id: int, site: str | None, build_id: int | None):
         self.account_id = account_id
@@ -80,6 +81,9 @@ class LibraryScreen(sd.Screen[None, Any, RedstoneSquid]):
             self.page = await app.collections.list_owned(selector, 5, self.target)
         else:
             self.page = await app.favourites.page(selector, 4)
+            self.searches = tuple(
+                (row.id, row.search_query) for row in await app.notifications.subscriptions() if row.search_query
+            )
 
     async def _turn(self, anchor: PageAnchor | None, event: sd.PressEvent[RedstoneSquid]) -> None:
         if anchor:
@@ -130,6 +134,7 @@ class LibraryScreen(sd.Screen[None, Any, RedstoneSquid]):
     def render(self) -> tuple[sd.ScreenNode[RedstoneSquid], ...]:
         nodes: list[sd.ScreenNode[RedstoneSquid]] = []
         if self.detail:
+            collection_id = self.detail.id
             nodes.append(sl.heading(Text(self.detail.title)))
             if self.detail.visibility != CollectionVisibility.PRIVATE:
                 if self.site:
@@ -143,9 +148,10 @@ class LibraryScreen(sd.Screen[None, Any, RedstoneSquid]):
                         )
                     )
                 else:
-                    nodes.append(sl.paragraph(tr(t"library-code = Collection ID · {self.detail.id!s}")))
+                    nodes.append(sl.paragraph(tr(t"library-code = Collection ID · {collection_id!s}")))
         elif self.target:
-            nodes.append(sl.heading(tr(t"library-save = Save build #{self.target.id!s}")))
+            build_id = self.target.id
+            nodes.append(sl.heading(tr(t"library-save = Save build #{build_id!s}")))
             nodes.append(
                 sl.action_row(
                     sl.action(
@@ -188,6 +194,24 @@ class LibraryScreen(sd.Screen[None, Any, RedstoneSquid]):
                     sl.action(
                         CHROME.next, partial(self._turn, self.page.next), available=bool(self.page.next), key="next"
                     ),
+                )
+            )
+        if self.searches and not self.collections:
+            nodes.append(
+                sl.paginated(
+                    *(
+                        sl.action_row(
+                            sl.routed_action(
+                                truncate_display_text(query, 75),
+                                f"ui:/saved-search/{identifier}",
+                                key=f"search-{identifier}",
+                            )
+                        )
+                        for identifier, query in self.searches
+                    ),
+                    title=tr(t"library-searches = Saved searches"),
+                    key="searches",
+                    page_size=4,
                 )
             )
         create = sl.forms.FormSpec(

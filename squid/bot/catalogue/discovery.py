@@ -24,6 +24,7 @@ async def open_build(build_id: int, event: sd.PressEvent[RedstoneSquid]) -> None
 
 
 def build_entry(build: PublicBuildSummary) -> sd.ScreenNode[RedstoneSquid]:
+    build_id = build.id
     label = truncate_display_text(build_label(build).resolve(), 180)
     lines = [Text(label)]
     if subtitle := build_subtitle(build):
@@ -34,7 +35,7 @@ def build_entry(build: PublicBuildSummary) -> sd.ScreenNode[RedstoneSquid]:
         sl.paragraph(Text.join("\n", lines)),
         sl.action_row(
             sl.action(
-                tr(t"library-open-build = Open build #{build.id!s}"),
+                tr(t"record-browse-open-holder = Open build #{build_id!s}"),
                 partial(open_build, build.id),
                 key=f"build-{build.id}",
             )
@@ -51,10 +52,11 @@ class SimilarScreen(sd.Screen[None, Any, Any]):
 
     @override
     def render(self) -> tuple[sd.ScreenNode[RedstoneSquid], ...]:
+        build_id = self.build_id
         if not self.builds:
             return (sl.paragraph(tr(t"similar-empty = No similar builds yet.")),)
         return (
-            sl.heading(tr(t"similar-title = Similar to #{self.build_id!s}")),
+            sl.heading(tr(t"similar-title = Similar to #{build_id!s}")),
             *(build_entry(b) for b in self.builds),
         )
 

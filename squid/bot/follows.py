@@ -16,6 +16,8 @@ if TYPE_CHECKING:
 
 
 def follow_control(target: SubscriptionTarget) -> sl.semantic.Action[sd.Request]:
+    if target.kind is SubscriptionKind.BUILD_SEARCH:
+        return sl.action(tr(t"catalogue-save-search = Save search"), partial(_follow, target), key="save-search")
     return sl.action(
         tr(t"context-follow-creator = Follow creator")
         if target.kind is SubscriptionKind.CREATOR
@@ -38,6 +40,14 @@ async def _follow(target: SubscriptionTarget, event: sd.PressEvent) -> None:
                 EditValues.of({"create": SubscriptionTargetValues.of(target).model_dump(mode="json")}),
             )
         )
+        if target.kind is SubscriptionKind.BUILD_SEARCH:
+            preferences = await application.notifications.preferences()
+            await source.notice(
+                tr(t"catalogue-search-alert = Saved. You'll hear about new matches.")
+                if preferences.web_enabled or (preferences.dm_enabled and preferences.dm_suspended_at is None)
+                else tr(t"catalogue-search-muted = Saved. Turn on alerts in /notifications.")
+            )
+            return
         await source.notice(tr(t"context-follow-saved = Following. Manage your follows in /notifications."))
 
     await with_account(event, save)

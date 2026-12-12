@@ -13,12 +13,16 @@ import squid_ui.ext.discord as sd
 from squid.bot.actors import user_install_only
 from squid.bot.catalogue.browse import BuildBrowseScreen, BuildCreatorsScreen
 from squid.bot.catalogue.build_feedback import BuildReportScreen, BuildVersionsScreen
+from squid.bot.catalogue.discovery import similar_builds
+from squid.bot.catalogue.library import LibraryScreen
 from squid.bot.catalogue.report_inbox import ReportInboxScreen
 from squid.bot.catalogue.search.contextual import SEARCH_COMMAND_NAME, SEARCH_SCOPE_NAME, search_autocomplete
 from squid.bot.catalogue.search.entry import SearchTarget, open_search
 from squid.bot.catalogue.search.results import SearchScreen
+from squid.bot.catalogue.standings import HistoryScreen, StandingsScreen
 from squid.bot.i18n import to_locale_str
-from squid.bot.submission.form import open_submission_form
+from squid.bot.routes import AppRequest, AppRoutes, ScreenUnavailable
+from squid.bot.submission.form import open_submission_form, start_variation
 from squid.bot.submission.indexing import disable_indexing, enable_indexing, open_indexing_settings
 from squid.bot.submission.message_intake import BuildMessageIntake
 from squid.bot.submission.ui.attachment_review import (
@@ -29,7 +33,9 @@ from squid.bot.submission.ui.attachment_review import (
 from squid.bot.submission.ui.category_change import BuildCategoryEditor
 from squid.bot.submission.ui.controls import edit_build, recover_build_editor, reopen_revision
 from squid.bot.submission.ui.drafts import DraftEditorScreen, DraftRecoveryScreen
+from squid.bot.submission.ui.impact import review_impact
 from squid.bot.submission.ui.inference import reopen_inference
+from squid.bot.submission.ui.lineage import LineageScreen
 from squid.bot.submission.ui.saved_drafts import SavedDraftsScreen
 from squid.bot.submission.ui.source_preview import preview_build_source
 from squid.bot.utils.autocomplete import suggests
@@ -40,6 +46,19 @@ from squid_i18n import md_tr, tr
 
 if TYPE_CHECKING:
     import squid.bot.app
+
+
+router = AppRoutes()
+
+
+@router.route("/saved-search/{identifier}")
+async def open_saved_search(request: AppRequest, identifier: int) -> BuildBrowseScreen:
+    actor = await request.client.actors.resolve(request, refresh=True)
+    follows = await request.client.application_for(actor).notifications.subscriptions()
+    for follow in follows:
+        if follow.id == identifier and follow.search_query:
+            return await BuildBrowseScreen.create_search(request, query=follow.search_query)
+    raise ScreenUnavailable(tr(t"library-query-gone = That search is no longer saved."))
 
 
 class SearchModeChoice(StrEnum):
@@ -161,6 +180,49 @@ class BuildCommands[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
             mode=SearchMode.LEXICAL if mode is SearchModeChoice.keyword else SearchMode.SEMANTIC,
             query=query,
         )
+
+    @sd.command(
+        name=tr(t"command-random-name = random"),
+        description=tr(t"command-random-help = Pick a random approved build"),
+        options={
+            "query": sd.Option(
+                name=tr(t"command-search-query-name = query"),
+                description=tr(t"command-random-query = Limit the draw with search filters"),
+                autocomplete=search_autocomplete,
+            )
+        },
+        defer="private",
+    )
+    async def random_build(self, request: sd.Request[Self, BotT], query: str = "") -> sd.CommandResult:
+        build_id = await request.client.current_application().build_queries.pick(query=query)
+        if build_id is None:
+            return sl.status(tr(t"random-empty = No approved builds match that search."))
+        return await BuildBrowseScreen.open_detail(request, build_id=build_id)
+
+    @sd.command(
+        name=tr(t"command-daily-name = daily"),
+        description=tr(t"command-daily-help = See today's featured build"),
+        defer="public",
+    )
+    async def daily_build(self, request: sd.Request[Self, BotT]) -> sd.CommandResult:
+        build_id = await request.client.current_application().build_queries.pick(daily=True)
+        if build_id is None:
+            return sl.status(tr(t"daily-empty = No approved builds yet."))
+        return await BuildBrowseScreen.open_detail(request, build_id=build_id)
+
+    @build_group.command(
+        name=tr(t"command-build-saved-name = saved"),
+        description=tr(t"command-build-saved-help = Open bookmarks or a collection"),
+        options={
+            "collection": sd.Option(
+                name=tr(t"command-build-collection = collection"),
+                description=tr(t"command-build-collection-help = Collection link or ID"),
+            )
+        },
+        defer="private",
+    )
+    async def saved_builds(self, request: sd.Request[Self, BotT], collection: str | None = None) -> LibraryScreen:
+        return await LibraryScreen.open(request, collection=collection)
 
     @build_group.command(
         name=tr(t"command-build-issues-name = issues"),
@@ -497,6 +559,14 @@ async def setup(bot: squid.bot.app.RedstoneSquid) -> None:
     await bot.add_cog(BuildCommands(bot))
     bot.ui_router.mount(
         __name__,
+        LibraryScreen.for_build,
+        open_saved_search,
+        similar_builds,
+        HistoryScreen.open,
+        StandingsScreen.open,
+        review_impact,
+        start_variation,
+        LineageScreen.open_detail,
         BuildBrowseScreen.open_index,
         BuildBrowseScreen.open_detail,
         BuildBrowseScreen.open_creator_builds,

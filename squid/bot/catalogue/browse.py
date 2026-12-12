@@ -28,6 +28,7 @@ from squid.bot.catalogue.search.labels import filter_label
 from squid.bot.catalogue.search.results import SearchFocus, SearchScreen
 from squid.bot.catalogue.standings import StandingsScreen
 from squid.bot.edit_controller import BoundEdit, EditController
+from squid.bot.follows import follow_control
 from squid.bot.routes import AppRequest, AppRoutes, ScreenUnavailable
 from squid.bot.submission.build_card import BuildCard, CardRenderer
 from squid.bot.submission.form import start_variation
@@ -45,6 +46,7 @@ from squid.core.builds.domain import BuildStatus, Credit, CreditRole, EditAccess
 from squid.core.builds.models import Build
 from squid.core.catalogue.domain.baseline import display_baseline
 from squid.core.edits.domain import EditValues
+from squid.core.notifications.domain import SubscriptionKind, SubscriptionTarget
 from squid.core.pagination import PageCursor, PageSelector
 from squid.core.permissions.domain.catalogue import (
     BUILD_SUBMISSION_APPROVE,
@@ -774,6 +776,13 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
                 _OpenBuildForm().spec(),
                 key="open-id",
                 on_submit=self._open_id,
+            ),
+            self._mode == "builds"
+            and self._selected is None
+            and self._search_mode is SearchMode.LEXICAL
+            and 0 < len(self._query.text.strip()) <= 400
+            and follow_control(
+                SubscriptionTarget(SubscriptionKind.BUILD_SEARCH, search_query=self._query.text.strip())
             ),
             browse_url is not None
             and len(browse_url) <= 512
