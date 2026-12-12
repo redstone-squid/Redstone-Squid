@@ -60,10 +60,6 @@ class Decision[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
         """Return an undecided state."""
         return DecisionState()
 
-    def finish_actions(self) -> frozenset[str]:
-        """Return option actions eligible to finish the component shell."""
-        return frozenset(f"choose:{option.key}" for option in self.options)
-
     def build_component(
         self,
         *,
@@ -75,19 +71,21 @@ class Decision[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
         The shell stays open unless finish_on includes the option key or its choose:key
         action. A configured finish runs after the callback succeeds.
         """
-        handlers = {}
-        if on_decide is not None:
-            handlers = {f"choose:{option.key}": self._handler(on_decide, option.key) for option in self.options}
-        requested = frozenset(item if item.startswith("choose:") else f"choose:{item}" for item in finish_on)
-        finish_actions = self.finish_actions() & requested
-        return ComponentDriver(self, handlers=handlers, finish_actions=finish_actions)
+        finish = frozenset(finish_on)
 
-    @staticmethod
-    def _handler(handler: DecisionHandler, key: str):
-        async def decided(event: TransitionEvent[DecisionState]) -> None:
-            await handler(event, key)
+        async def changed(event: TransitionEvent[DecisionState]) -> None:
+            # Drivers also deliver no-op events. A late press cannot change the
+            # verdict, repeat its effects, or close the presentation.
+            chosen = event.state.decided
+            if event.previous.decided is not None or chosen is None:
+                await event.source.acknowledge()
+                return
+            if on_decide is not None:
+                await on_decide(event, chosen)
+            if chosen in finish or event.action in finish:
+                event.source.finish_on_success()
 
-        return decided
+        return ComponentDriver(self, on_change=changed)
 
     def transition(
         self,
@@ -107,9 +105,17 @@ class Decision[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
     def render(
         self, state: DecisionState, controls: MachineControls[RenderTargetT, ContextT]
     ) -> DocumentLike[RenderTargetT, ContextT]:
-        """Render the prompt, options, and optional decision result."""
+        """Replace the options with the verdict once the choice is final."""
         options = self._options(controls)
-        selected = next((option for option in options if option.key == state.decided), None)
+        if state.decided is not None:
+            selected = next((option for option in options if option.key == state.decided), None)
+            if selected is None:
+                message = f"Unknown decision option {state.decided!r}"
+                raise ValueError(message)
+            return stack(
+                *controls.content(self.prompt),
+                status(controls.chrome.decided(selected.label), tone=selected.tone),
+            )
         return stack(
             *controls.content(self.prompt),
             build_actions(
@@ -120,14 +126,12 @@ class Decision[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
                         key=f"{self.key}.{option.key}",
                         tone=option.tone,
                         emphasis=option.emphasis,
-                        available=state.decided is None,
                     )
                     for option in options
                 ),
                 key=f"{self.key}.options",
                 overflow=ControlOverflow.WRAP,
             ),
-            status(controls.chrome.decided(selected.label), tone=selected.tone) if selected is not None else None,
         )
 
     def _options(self, controls: MachineControls[RenderTargetT, ContextT]) -> tuple[DecisionOption, ...]:
@@ -187,7 +191,7 @@ def confirm[RenderTargetT: RenderTarget, ContextT = object](
 ) -> ComponentDriver[DecisionState, RenderTargetT, ContextT]:
     """Build a two-option decision shell with confirm and cancel callbacks.
 
-    Choosing disables both options. Callbacks may request finish_on_success to close
+    Choosing replaces both options with the verdict. Callbacks may request finish_on_success to close
     the presentation; the shell does not close automatically.
     """
     machine = _Confirmation(
@@ -197,7 +201,11 @@ def confirm[RenderTargetT: RenderTarget, ContextT = object](
         cancel_label=cancel_label,
         tone=tone,
     )
-    handlers = {"choose:confirm": on_confirm}
-    if on_cancel is not None:
-        handlers["choose:cancel"] = on_cancel
-    return ComponentDriver(machine, handlers=handlers)
+
+    async def decided(event: TransitionEvent[DecisionState], chosen: str) -> None:
+        if chosen == "confirm":
+            await on_confirm(event)
+        elif on_cancel is not None:
+            await on_cancel(event)
+
+    return machine.build_component(on_decide=decided)

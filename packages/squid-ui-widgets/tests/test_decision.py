@@ -28,16 +28,6 @@ def test_choosing_settles_the_decision_and_later_transitions_are_noops() -> None
     assert repeated is decided, "a settled decision returns the same state, not an equal one"
 
 
-def test_deciding_disables_every_option_and_shows_a_status() -> None:
-    harness = wt.mounted(_decision(), initial=sp.DecisionState("delete"))
-
-    controls = engine.find_all(harness.nodes, Action)
-
-    assert controls, "the options are still drawn after deciding"
-    assert all(not control.available for control in controls)
-    assert engine.find_all(harness.nodes, Status)
-
-
 async def test_the_handler_receives_the_chosen_option_and_the_finish_action_ends_the_shell() -> None:
     seen: list[tuple[str, sp.DecisionState]] = []
 
@@ -68,7 +58,7 @@ async def test_confirm_wires_two_options_and_carries_the_tone_it_was_given() -> 
     await harness.press("confirm.confirm")
 
     assert seen == ["choose:confirm"]
-    assert all(not control.available for control in engine.find_all(harness.nodes, Action))
+    assert not engine.find_all(harness.nodes, Action)
     assert engine.find_all(harness.nodes, Status)
 
 

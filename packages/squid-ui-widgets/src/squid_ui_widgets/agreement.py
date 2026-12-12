@@ -10,7 +10,7 @@ from squid_ui.chrome import CHROME_CONTEXT, DEFAULT_CHROME
 from squid_ui.content.text import TextLike
 from squid_ui.factories import action, bullet, bullets, stack, status
 from squid_ui.factories import actions as build_actions
-from squid_ui.interactions import ActionEvent, ActionMode, PressEvent
+from squid_ui.interactions import PressEvent
 from squid_ui.runtime.definition import Component
 from squid_ui.target_types import RenderTarget
 from squid_ui_widgets._content import ContentLike, normalize_content, require_key
@@ -90,26 +90,20 @@ class Agreement[RenderTargetT: RenderTarget = RenderTarget, ContextT = object](C
             )
             for participant in self.participants
         )
-        controls = [
-            action(
-                chrome.approve,
-                self._approve,
-                key=f"{self.key}.approve",
-                available=not self.resolved,
-                mode=ActionMode.EXCLUSIVE,
-                tone=Tone.SUCCESS,
-                emphasis=Emphasis.STRONG,
-            )
-        ]
-        if self.allow_withdraw:
-            controls.append(
+        controls = None
+        if not self.resolved:
+            controls = build_actions(
                 action(
-                    chrome.withdraw,
-                    self._withdraw,
-                    key=f"{self.key}.withdraw",
-                    available=not self.resolved,
-                    mode=ActionMode.EXCLUSIVE,
-                )
+                    chrome.approve,
+                    self._approve,
+                    key=f"{self.key}.approve",
+                    tone=Tone.SUCCESS,
+                    emphasis=Emphasis.STRONG,
+                ),
+                self.allow_withdraw
+                and action(chrome.withdraw, self._withdraw, key=f"{self.key}.withdraw", available=bool(approved)),
+                key=f"{self.key}.controls",
+                overflow=ControlOverflow.WRAP,
             )
         return stack(
             *self.prompt,
@@ -119,18 +113,15 @@ class Agreement[RenderTargetT: RenderTarget = RenderTarget, ContextT = object](C
                 tone=Tone.SUCCESS if self.resolved else Tone.INFO,
                 emphasis=Emphasis.STRONG if self.resolved else Emphasis.NORMAL,
             ),
-            build_actions(*controls, key=f"{self.key}.controls", overflow=ControlOverflow.WRAP),
+            controls,
         )
 
     def _participant(self, actor_id: str) -> bool:
         """Return whether the actor belongs to this agreement."""
         return any(participant.actor_id == actor_id for participant in self.participants)
 
-    async def _approve(self, event: ActionEvent) -> None:
+    async def _approve(self, event: PressEvent) -> None:
         """Record one eligible approval and resolve at the threshold."""
-        if not isinstance(event, PressEvent):
-            message = "Agreement actions require a press event"
-            raise TypeError(message)
         actor_id = event.actor.id
         if self.resolved or not self._participant(actor_id) or actor_id in self.approved:
             await event.acknowledge()
@@ -143,13 +134,10 @@ class Agreement[RenderTargetT: RenderTarget = RenderTarget, ContextT = object](C
             if self.on_resolve is not None:
                 await self.on_resolve(event, approved)
 
-    async def _withdraw(self, event: ActionEvent) -> None:
+    async def _withdraw(self, event: PressEvent) -> None:
         """Withdraw one eligible approval while the agreement is open."""
-        if not isinstance(event, PressEvent):
-            message = "Agreement actions require a press event"
-            raise TypeError(message)
         actor_id = event.actor.id
-        if self.resolved or not self._participant(actor_id) or actor_id not in self.approved:
+        if self.resolved or not self.allow_withdraw or actor_id not in self.approved:
             await event.acknowledge()
             return
         self.approved = tuple(approved for approved in self.approved if approved != actor_id)
