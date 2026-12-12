@@ -633,7 +633,7 @@ class PostgresAccountRepository:
         rows = await self._active_session().execute(
             select(
                 public_ids.c.public_id,
-                func.coalesce(AccountProfile.display_name, first_alias),
+                Nullable(func.coalesce(AccountProfile.display_name, first_alias)),
                 Nullable(AccountIdentity),
             )
             .select_from(public_ids)
