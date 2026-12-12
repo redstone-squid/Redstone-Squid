@@ -1,5 +1,6 @@
 import { spawn, type ChildProcess } from "node:child_process";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { once } from "node:events";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { recordDetailRoute } from "@/features/catalogue/records-route";
 import {
@@ -54,7 +55,7 @@ type Metrics = Record<Metric, number>;
 type Report = {
   categories: Record<string, { score: number | null }>;
   audits: Record<string, { numericValue?: number }>;
-  runtimeError?: { message: string };
+  runtimeError?: { code: string; message: string };
 };
 const servers: ChildProcess[] = [];
 
@@ -62,14 +63,35 @@ function stopServers(): void {
   for (const server of servers) server.kill("SIGTERM");
 }
 
-function waitForExit(child: ChildProcess): Promise<void> {
-  return new Promise((resolve, reject) => {
-    child.once("error", reject);
-    child.once("exit", (code) => {
-      if (code === 0) resolve();
-      else reject(new Error(`Lighthouse exited with code ${code ?? "unknown"}.`));
-    });
-  });
+async function runLighthouse(url: string, desktop: boolean, reportPath: string): Promise<Report> {
+  for (let attempt = 1; ; attempt += 1) {
+    // Lighthouse writes a report even on runtime errors. Never retry based on a previous run.
+    await rm(reportPath, { force: true });
+    const lighthouse = spawn(
+      "bunx",
+      [
+        "lighthouse",
+        url,
+        "--quiet",
+        ...(desktop
+          ? ["--preset=desktop", "--only-categories=performance,best-practices,seo"]
+          : ["--only-categories=performance"]),
+        "--output=json",
+        `--output-path=${reportPath}`,
+        "--chrome-flags=--headless --no-sandbox --disable-dev-shm-usage",
+      ],
+      { stdio: "inherit", env: process.env },
+    );
+    const [code] = await once(lighthouse, "exit");
+    const report = JSON.parse(await readFile(reportPath, "utf8")) as Report;
+    if (report.runtimeError?.code === "NO_NAVSTART" && attempt === 1) {
+      console.warn(`${url}: NO_NAVSTART, retrying this Lighthouse sample once.`);
+      continue;
+    }
+    if (report.runtimeError) throw new Error(`${url}: ${report.runtimeError.message}`);
+    if (code !== 0) throw new Error(`${url}: Lighthouse exited with code ${code ?? "unknown"}.`);
+    return report;
+  }
 }
 
 function readMetrics(report: Report, name: string): Metrics {
@@ -137,26 +159,7 @@ try {
         reportDirectory,
         desktop ? `${name}.json` : `${name}-${run}.json`,
       );
-      const lighthouse = spawn(
-        "bunx",
-        [
-          "lighthouse",
-          `${APP_URL}${route}`,
-          "--quiet",
-          ...(desktop
-            ? ["--preset=desktop", "--only-categories=performance,best-practices,seo"]
-            : ["--only-categories=performance"]),
-          "--output=json",
-          `--output-path=${reportPath}`,
-          "--chrome-flags=--headless --no-sandbox --disable-dev-shm-usage",
-        ],
-        { stdio: "inherit", env: process.env },
-      );
-      await waitForExit(lighthouse);
-      const report = JSON.parse(await readFile(reportPath, "utf8")) as Report;
-      if (report.runtimeError !== undefined) {
-        throw new Error(`${name}: ${report.runtimeError.message}`);
-      }
+      const report = await runLighthouse(`${APP_URL}${route}`, desktop, reportPath);
       samples.push(readMetrics(report, name));
       if (desktop) {
         for (const [category, threshold] of Object.entries(thresholds)) {
