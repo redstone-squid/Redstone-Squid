@@ -148,7 +148,8 @@ class AccountVisibilityEdit(FieldCommand[AccountEditUnitOfWork, Account, Visibil
 
 
 class AccountUnlinkEdit(AccountEdits):
-    async def prepare(self, uow: AccountEditUnitOfWork, actor: Actor, command: EditCommand) -> PreparedEdit:
+    async def prepare(self, uow: AccountEditUnitOfWork, command: EditCommand) -> PreparedEdit:
+        actor = uow.context.effective
         account = await self.aggregate.lock(uow, command)
         await self.authorize(uow, actor, account)
         identity_id = command.values.unpack().get("identity_id")
@@ -165,7 +166,7 @@ class AccountUnlinkEdit(AccountEdits):
         )
 
     async def apply(
-        self, uow: AccountEditUnitOfWork, actor: Actor, command: EditCommand, prepared: PreparedEdit
+        self, uow: AccountEditUnitOfWork, command: EditCommand, prepared: PreparedEdit
     ) -> tuple[Revision, ...]:
         account = await self.aggregate.lock(uow, command)
         identity_id = prepared.before.unpack()["identity_id"]
@@ -175,7 +176,8 @@ class AccountUnlinkEdit(AccountEdits):
 
 
 class AccountProfileClear(AccountEdits):
-    async def prepare(self, uow: AccountEditUnitOfWork, actor: Actor, command: EditCommand) -> PreparedEdit:
+    async def prepare(self, uow: AccountEditUnitOfWork, command: EditCommand) -> PreparedEdit:
+        actor = uow.context.effective
         if command.values.unpack() or command.purpose != "edit":
             raise ValidationError
         if actor.linked_account_id is None:
@@ -191,12 +193,12 @@ class AccountProfileClear(AccountEdits):
         )
 
     async def apply(
-        self, uow: AccountEditUnitOfWork, actor: Actor, command: EditCommand, prepared: PreparedEdit
+        self, uow: AccountEditUnitOfWork, command: EditCommand, prepared: PreparedEdit
     ) -> tuple[Revision, ...]:
         account = await self.aggregate.lock(uow, command)
         await uow.accounts.clear_profile(account.id)
         revision = await uow.accounts.flush_edit_revision(account, prepared.revisions[0])
         await uow.accounts.record_profile_clear(
-            account.id, actor.require_account_id(), command.operation_id, revision.value
+            account.id, uow.context.effective.require_account_id(), command.operation_id, revision.value
         )
         return (revision,)

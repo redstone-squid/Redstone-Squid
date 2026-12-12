@@ -7,7 +7,6 @@ from typing import Protocol, Self, override
 from pydantic import BaseModel, ConfigDict, model_validator
 from pydantic_core import PydanticCustomError
 
-from squid.core.actors import Actor
 from squid.core.builds.application.edit_answers import BuildAnswers
 from squid.core.builds.application.edit_schema import DoorChanges, ExtenderChanges
 from squid.core.builds.application.edit_values import BuildState
@@ -92,7 +91,8 @@ class BuildCategoryEdit:
     def __init__(self, permissions: PermissionService) -> None:
         self._permissions = permissions
 
-    async def prepare(self, uow: BuildCategoryUnitOfWork, actor: Actor, command: EditCommand) -> PreparedCategoryChange:
+    async def prepare(self, uow: BuildCategoryUnitOfWork, command: EditCommand) -> PreparedCategoryChange:
+        actor = uow.context.effective
         if command.purpose != "edit" or len(command.expected) != 1 or command.expected[0].target.kind != "build":
             raise ValidationError
         actor.require_account_id()
@@ -120,8 +120,9 @@ class BuildCategoryEdit:
         )
 
     async def apply(
-        self, uow: BuildCategoryUnitOfWork, actor: Actor, command: EditCommand, prepared: PreparedEdit
+        self, uow: BuildCategoryUnitOfWork, command: EditCommand, prepared: PreparedEdit
     ) -> tuple[Revision, ...]:
+        actor = uow.context.effective
         assert isinstance(prepared, PreparedCategoryChange)
         async with uow.builds.editing(
             actor=actor.require_account_id(),

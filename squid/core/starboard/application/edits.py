@@ -213,7 +213,8 @@ class StarboardEdit(FieldCommand[StarboardEditUnitOfWork, StarboardConfig, Board
 
 
 class StarboardCreation(StarboardOperations):
-    async def prepare(self, uow: StarboardEditUnitOfWork, actor: Actor, command: EditCommand) -> PreparedEdit:
+    async def prepare(self, uow: StarboardEditUnitOfWork, command: EditCommand) -> PreparedEdit:
+        actor = uow.context.effective
         row, revision = await self.row(uow, command, missing=True)
         after = BoardPresence.model_validate(command.values.unpack())
         normalized = after.config(self.identity(command))
@@ -241,7 +242,7 @@ class StarboardCreation(StarboardOperations):
         return PreparedEdit(before.values(), after.values(), revisions=(revision,))
 
     async def apply(
-        self, uow: StarboardEditUnitOfWork, actor: Actor, command: EditCommand, prepared: PreparedEdit
+        self, uow: StarboardEditUnitOfWork, command: EditCommand, prepared: PreparedEdit
     ) -> tuple[Revision, ...]:
         row, _ = await self.row(uow, command, missing=True)
         after = BoardPresence.model_validate(prepared.after.unpack())
@@ -256,7 +257,8 @@ class StarboardCreation(StarboardOperations):
 
 
 class StarboardDeletion(StarboardOperations):
-    async def prepare(self, uow: StarboardEditUnitOfWork, actor: Actor, command: EditCommand) -> PreparedEdit:
+    async def prepare(self, uow: StarboardEditUnitOfWork, command: EditCommand) -> PreparedEdit:
+        actor = uow.context.effective
         row, revision = await self.row(uow, command)
         assert row is not None
         await self.authorize_board(uow, actor, row.guild_id, {STARBOARD_BOARD_DELETE})
@@ -266,7 +268,7 @@ class StarboardDeletion(StarboardOperations):
         )
 
     async def apply(
-        self, uow: StarboardEditUnitOfWork, actor: Actor, command: EditCommand, prepared: PreparedEdit
+        self, uow: StarboardEditUnitOfWork, command: EditCommand, prepared: PreparedEdit
     ) -> tuple[Revision, ...]:
         row, _ = await self.row(uow, command)
         assert row is not None

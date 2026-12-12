@@ -77,7 +77,8 @@ class FieldCommand[UowT: EditUnitOfWork, RootT, ValuesT: BaseModel]:
         for name in self.values.model_fields:
             setattr(root, name, getattr(after, name))
 
-    async def prepare(self, uow: UowT, actor: Actor, command: EditCommand) -> PreparedFields[RootT, ValuesT]:
+    async def prepare(self, uow: UowT, command: EditCommand) -> PreparedFields[RootT, ValuesT]:
+        actor = uow.context.effective
         changes = command.values.unpack()
         if unknown := changes.keys() - self.values.model_fields.keys():
             raise ValidationError(
@@ -97,11 +98,9 @@ class FieldCommand[UowT: EditUnitOfWork, RootT, ValuesT: BaseModel]:
             desired=desired,
         )
 
-    async def apply(
-        self, uow: UowT, actor: Actor, command: EditCommand, prepared: PreparedEdit
-    ) -> tuple[Revision, ...]:
+    async def apply(self, uow: UowT, command: EditCommand, prepared: PreparedEdit) -> tuple[Revision, ...]:
         assert isinstance(prepared, PreparedFields)
         await self.write(uow, prepared.root, prepared.previous, prepared.desired)
         if self.audit is not None:
-            await self.audit(uow, actor, prepared.previous, prepared.desired)
+            await self.audit(uow, uow.context.effective, prepared.previous, prepared.desired)
         return (await self.aggregate.flush(uow, prepared.root, prepared.revisions[0]),)

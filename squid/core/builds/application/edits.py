@@ -11,7 +11,6 @@ from dataclasses import dataclass
 from typing import Protocol
 from uuid import UUID, uuid4
 
-from squid.core.actors import Actor
 from squid.core.builds.application.edit_values import DRAFT_FILE_EDIT, BuildState
 from squid.core.builds.application.ports import BuildUnitOfWork
 from squid.core.builds.application.services import BuildService
@@ -91,12 +90,12 @@ class BuildFieldsEdit:
     async def prepare(
         self,
         uow: BuildFieldsUnitOfWork,
-        actor: Actor,
         command: EditCommand,
         *,
         draft_owner_id: int | None = None,
         files: DraftFileEdit | None = None,
     ) -> PreparedBuildEdit:
+        actor = uow.context.effective
         if actor.linked_account_id is None:
             raise AccountRequiredError
         if len(command.expected) != 1 or command.expected[0].target.kind != "build":
@@ -182,8 +181,9 @@ class BuildFieldsEdit:
         )
 
     async def apply(
-        self, uow: BuildEditUnitOfWork, actor: Actor, command: EditCommand, prepared: PreparedEdit
+        self, uow: BuildEditUnitOfWork, command: EditCommand, prepared: PreparedEdit
     ) -> tuple[Revision, ...]:
+        actor = uow.context.effective
         assert isinstance(prepared, PreparedBuildEdit)
         assert actor.linked_account_id is not None
         async with uow.builds.editing(
@@ -220,7 +220,8 @@ class BuildStatusEdit:
     def __init__(self, permissions: PermissionService) -> None:
         self._permissions = permissions
 
-    async def prepare(self, uow: BuildReviewUnitOfWork, actor: Actor, command: EditCommand) -> PreparedBuildEdit:
+    async def prepare(self, uow: BuildReviewUnitOfWork, command: EditCommand) -> PreparedBuildEdit:
+        actor = uow.context.effective
         if actor.linked_account_id is None:
             raise AccountRequiredError
         if len(command.expected) != 1 or command.expected[0].target.kind != "build":
@@ -266,8 +267,9 @@ class BuildStatusEdit:
         )
 
     async def apply(
-        self, uow: BuildReviewUnitOfWork, actor: Actor, command: EditCommand, prepared: PreparedEdit
+        self, uow: BuildReviewUnitOfWork, command: EditCommand, prepared: PreparedEdit
     ) -> tuple[Revision, ...]:
+        actor = uow.context.effective
         assert isinstance(prepared, PreparedBuildEdit)
         assert actor.linked_account_id is not None
         async with uow.builds.editing(

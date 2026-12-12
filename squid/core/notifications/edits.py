@@ -224,7 +224,8 @@ class NotificationSubscriptionsEdit(NotificationSettingsEdit):
         if not await repository.subscription_target_exists(target):
             raise NotificationSubscriptionNotFoundError
 
-    async def prepare(self, uow: NotificationEditUnitOfWork, actor: Actor, command: EditCommand) -> PreparedEdit:
+    async def prepare(self, uow: NotificationEditUnitOfWork, command: EditCommand) -> PreparedEdit:
+        actor = uow.context.effective
         revision = await self.lock(uow, command)
         account_id = self.account_id(command)
         await authorize(uow, self._permissions, actor, account_id)
@@ -285,7 +286,7 @@ class NotificationSubscriptionsEdit(NotificationSettingsEdit):
         )
 
     async def apply(
-        self, uow: NotificationEditUnitOfWork, actor: Actor, command: EditCommand, prepared: PreparedEdit
+        self, uow: NotificationEditUnitOfWork, command: EditCommand, prepared: PreparedEdit
     ) -> tuple[Revision, ...]:
         account_id = self.account_id(command)
         for desired in sorted(
@@ -337,7 +338,8 @@ class InboxReadEdit:
             require_revision(versions[inbox_target(row.id)], row.revision)
         return rows
 
-    async def prepare(self, uow: NotificationEditUnitOfWork, actor: Actor, command: EditCommand) -> PreparedEdit:
+    async def prepare(self, uow: NotificationEditUnitOfWork, command: EditCommand) -> PreparedEdit:
+        actor = uow.context.effective
         rows = await self.rows(uow, actor, command)
         before = StatesValues(states={row.id: row.read_at is not None for row in rows})
         after = StatesValues.model_validate(command.values.unpack())
@@ -348,9 +350,9 @@ class InboxReadEdit:
         )
 
     async def apply(
-        self, uow: NotificationEditUnitOfWork, actor: Actor, command: EditCommand, prepared: PreparedEdit
+        self, uow: NotificationEditUnitOfWork, command: EditCommand, prepared: PreparedEdit
     ) -> tuple[Revision, ...]:
-        rows = await self.rows(uow, actor, command)
+        rows = await self.rows(uow, uow.context.effective, command)
         states = StatesValues.model_validate(prepared.after.unpack()).states
         for row in rows:
             row.read_at = row.read_at or Instant.now() if states[row.id] else None

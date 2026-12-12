@@ -293,9 +293,9 @@ class TagModerationEdit(FieldCommand[TagEditUnitOfWork, TagDefinition, Moderatio
 
     @override
     async def prepare(
-        self, uow: TagEditUnitOfWork, actor: Actor, command: EditCommand
+        self, uow: TagEditUnitOfWork, command: EditCommand
     ) -> PreparedFields[TagDefinition, ModerationValues]:
-        return replace(await super().prepare(uow, actor, command), final=True)
+        return replace(await super().prepare(uow, command), final=True)
 
     @override
     async def write(

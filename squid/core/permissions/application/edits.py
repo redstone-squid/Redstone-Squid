@@ -581,9 +581,9 @@ class PermissionRoleDeletion(PermissionFieldCommand[RoleDeletionValues]):
 
     @override
     async def prepare(
-        self, uow: PermissionEditUnitOfWork, actor: Actor, command: EditCommand
+        self, uow: PermissionEditUnitOfWork, command: EditCommand
     ) -> PreparedFields[PermissionGraph, RoleDeletionValues]:
-        return replace(await super().prepare(uow, actor, command), final=True)
+        return replace(await super().prepare(uow, command), final=True)
 
     @override
     async def write(

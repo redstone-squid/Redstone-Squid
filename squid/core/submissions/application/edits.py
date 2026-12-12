@@ -7,7 +7,6 @@ from uuid import UUID, uuid4, uuid5
 
 from pydantic import BaseModel, ConfigDict, Field, JsonValue
 
-from squid.core.actors import Actor
 from squid.core.edits.application import EditUnitOfWork
 from squid.core.edits.domain import EditCommand, EditTarget, EditValues, PreparedEdit, Revision, require_revision
 from squid.core.errors import JSONValue, ValidationError
@@ -109,7 +108,8 @@ class DraftAnswersEdit:
     def __init__(self, drafts: SubmissionDraftService) -> None:
         self._drafts = drafts
 
-    async def prepare(self, uow: DraftEditUnitOfWork, actor: Actor, command: EditCommand) -> PreparedAnswers:
+    async def prepare(self, uow: DraftEditUnitOfWork, command: EditCommand) -> PreparedAnswers:
+        actor = uow.context.effective
         if len(command.expected) != 1 or command.expected[0].target.kind != "draft":
             raise ValidationError
         current = await self._drafts.get_accessible_in(uow, UUID(command.expected[0].target.key), actor)
@@ -126,8 +126,8 @@ class DraftAnswersEdit:
         )
 
     async def apply(
-        self, uow: DraftEditUnitOfWork, actor: Actor, command: EditCommand, prepared: PreparedEdit
+        self, uow: DraftEditUnitOfWork, command: EditCommand, prepared: PreparedEdit
     ) -> tuple[Revision, ...]:
         assert isinstance(prepared, PreparedAnswers)
-        result = await self._drafts.persist_change_in(uow, prepared.draft, actor, prepared.change)
+        result = await self._drafts.persist_change_in(uow, prepared.draft, uow.context.effective, prepared.change)
         return (Revision(command.expected[0].target, result.draft.snapshot.revision),)

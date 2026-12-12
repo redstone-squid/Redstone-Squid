@@ -45,10 +45,10 @@ async def test_edits_require_ownership_before_target_lookup(kind: str) -> None:
     values: dict[str, JsonValue] = (
         {"web_enabled": True} if kind == PREFERENCES_EDIT else {"create": {"kind": "creator"}}
     )
+    uow.context = ActingContext.direct(UserActor(account_id=8))
     with pytest.raises(OwnershipRequiredError):
         await handler.prepare(
             uow,
-            UserActor(account_id=8),
             EditCommand(kind, (Revision(notification_target(7), 1),), EditValues.of(values)),
         )
     uow.notifications.subscription_target_exists.assert_not_called()
@@ -62,10 +62,10 @@ async def test_subscription_target_is_checked_before_persistence() -> None:
     uow.notifications.subscription_target_exists.return_value = False
     permissions = AsyncMock(spec=PermissionService)
     permissions.require.return_value = None
+    uow.context = ActingContext.direct(UserActor(account_id=7))
     with pytest.raises(NotificationSubscriptionNotFoundError):
         await NotificationSubscriptionsEdit(permissions).prepare(
             uow,
-            UserActor(account_id=7),
             EditCommand(
                 SUBSCRIPTIONS_EDIT,
                 (Revision(notification_target(7), 1),),

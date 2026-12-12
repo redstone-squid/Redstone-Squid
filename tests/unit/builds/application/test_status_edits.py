@@ -4,7 +4,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from squid.core.actors import UserActor
+from squid.core.actors import ActingContext, UserActor
 from squid.core.builds.application.edits import BUILD_STATUS_EDIT, BuildReviewUnitOfWork, BuildStatusEdit, build_target
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import Door
@@ -22,18 +22,19 @@ async def test_review_captures_status_and_checks_current_permission(status: Buil
     permissions = AsyncMock(spec=PermissionService)
     permissions.require.return_value = None
     actor = UserActor(account_id=1)
+    uow.context = ActingContext.direct(actor)
     command = EditCommand(
         BUILD_STATUS_EDIT, (Revision(build_target(7), 3),), EditValues.of({"submission_status": status})
     )
     handler = BuildStatusEdit(permissions)
-    prepared = await handler.prepare(uow, actor, command)
+    prepared = await handler.prepare(uow, command)
     assert prepared.before.unpack() == {"submission_status": BuildStatus.PENDING}
     assert prepared.after.unpack() == {"submission_status": status}
     permission = BUILD_SUBMISSION_APPROVE if status is BuildStatus.APPROVED else BUILD_SUBMISSION_REJECT
     permissions.require.assert_awaited_once_with(actor, permission, uow=uow)
     permissions.require.side_effect = AuthorizationError
     with pytest.raises(AuthorizationError):
-        await handler.prepare(uow, actor, command)
+        await handler.prepare(uow, command)
 
 
 async def test_review_rejects_stale_revision_and_already_decided_build() -> None:
@@ -41,15 +42,12 @@ async def test_review_rejects_stale_revision_and_already_decided_build() -> None
     uow.builds = AsyncMock()
     uow.builds.get_for_update.return_value = Door(id=7, revision=4, submission_status=BuildStatus.REJECTED)
     handler = BuildStatusEdit(AsyncMock(spec=PermissionService))
+    uow.context = ActingContext.direct(UserActor(account_id=1))
     values = EditValues.of({"submission_status": BuildStatus.APPROVED})
     with pytest.raises(RevisionConflictError):
-        await handler.prepare(
-            uow, UserActor(account_id=1), EditCommand(BUILD_STATUS_EDIT, (Revision(build_target(7), 3),), values)
-        )
+        await handler.prepare(uow, EditCommand(BUILD_STATUS_EDIT, (Revision(build_target(7), 3),), values))
     with pytest.raises(InvalidStateError):
-        await handler.prepare(
-            uow, UserActor(account_id=1), EditCommand(BUILD_STATUS_EDIT, (Revision(build_target(7), 4),), values)
-        )
+        await handler.prepare(uow, EditCommand(BUILD_STATUS_EDIT, (Revision(build_target(7), 4),), values))
 
 
 async def test_undo_requires_the_original_decision_permission() -> None:
@@ -59,6 +57,7 @@ async def test_undo_requires_the_original_decision_permission() -> None:
     permissions = AsyncMock(spec=PermissionService)
     permissions.require.side_effect = AuthorizationError
     actor = UserActor(account_id=1)
+    uow.context = ActingContext.direct(actor)
     command = EditCommand(
         BUILD_STATUS_EDIT,
         (Revision(build_target(7), 4),),
@@ -66,5 +65,5 @@ async def test_undo_requires_the_original_decision_permission() -> None:
         purpose="undo",
     )
     with pytest.raises(AuthorizationError):
-        await BuildStatusEdit(permissions).prepare(uow, actor, command)
+        await BuildStatusEdit(permissions).prepare(uow, command)
     permissions.require.assert_awaited_once_with(actor, BUILD_SUBMISSION_REJECT, uow=uow)

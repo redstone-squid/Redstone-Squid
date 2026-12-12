@@ -257,11 +257,9 @@ class BuildDraftEditor:
                 changeset["comment"] = comment
             command = EditCommand(BUILD_EDIT, (expected,), EditValues.of(changeset), draft_id)
             prepared = await self.handler.prepare(
-                uow, actor, command, draft_owner_id=current.snapshot.owner_account_id, files=file_edit
+                uow, command, draft_owner_id=current.snapshot.owner_account_id, files=file_edit
             )
-            revisions = (
-                await self.handler.apply(uow, actor, command, prepared) if prepared.changed else prepared.revisions
-            )
+            revisions = await self.handler.apply(uow, command, prepared) if prepared.changed else prepared.revisions
             result = DraftEditResult(
                 build_id=build.id,
                 revision=revisions[0].value,

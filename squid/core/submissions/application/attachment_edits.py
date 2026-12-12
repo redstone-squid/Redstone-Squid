@@ -6,7 +6,6 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from squid.core.actors import Actor
 from squid.core.edits.application import EditUnitOfWork
 from squid.core.edits.domain import EditCommand, EditValues, PreparedEdit, Revision, require_revision
 from squid.core.errors import ValidationError
@@ -62,7 +61,8 @@ class DraftAttachmentsEdit:
         self._drafts = drafts
         self._limits = limits or MediaLimits()
 
-    async def prepare(self, uow: AttachmentEditUnitOfWork, actor: Actor, command: EditCommand) -> PreparedAttachments:
+    async def prepare(self, uow: AttachmentEditUnitOfWork, command: EditCommand) -> PreparedAttachments:
+        actor = uow.context.effective
         if len(command.expected) != 1 or command.expected[0].target.kind != "draft":
             raise ValidationError
         expected = command.expected[0]
@@ -96,7 +96,7 @@ class DraftAttachmentsEdit:
         )
 
     async def apply(
-        self, uow: AttachmentEditUnitOfWork, actor: Actor, command: EditCommand, prepared: PreparedEdit
+        self, uow: AttachmentEditUnitOfWork, command: EditCommand, prepared: PreparedEdit
     ) -> tuple[Revision, ...]:
         assert isinstance(prepared, PreparedAttachments)
         revision = await uow.attachment_edits.write(prepared.draft, prepared.values)

@@ -13,7 +13,6 @@ from anyio import CancelScope
 from pydantic import ValidationError as SchemaValidationError
 from whenever import Instant
 
-from squid.core.actors import Actor
 from squid.core.edits.domain import (
     EditCommand,
     EditCommitUncertainError,
@@ -66,12 +65,11 @@ class EditHandler[UowT: EditUnitOfWork](Protocol):
     target's revision after the write; it never commits.
     """
 
-    async def prepare(self, uow: UowT, actor: Actor, command: EditCommand) -> PreparedEdit: ...
+    async def prepare(self, uow: UowT, command: EditCommand) -> PreparedEdit: ...
 
     async def apply(
         self,
         uow: UowT,
-        actor: Actor,
         command: EditCommand,
         prepared: PreparedEdit,
     ) -> tuple[Revision, ...]: ...
@@ -98,8 +96,7 @@ class EditExecutor[UowT: EditUnitOfWork]:
         return confirmed
 
     async def _execute_in(self, uow: UowT, command: EditCommand) -> EditResult:
-        actor = uow.context.effective
-        actor_key = actor.key
+        actor_key = uow.context.effective.key
         fingerprint = replay_fingerprint(command.fingerprint, uow.context)
         handler = self._handlers[command.kind]
         await uow.edits.lock_operation(command.operation_id)
@@ -110,11 +107,11 @@ class EditExecutor[UowT: EditUnitOfWork]:
             return EditResult(existing, None, replayed=True)
         self._check_deadline(command)
         try:
-            prepared = await handler.prepare(uow, actor, command)
+            prepared = await handler.prepare(uow, command)
         except SchemaValidationError as error:
             raise ValidationError.from_schema(error) from error
         base = self._current_revisions(command, prepared.revisions)
-        versions = (await handler.apply(uow, actor, command, prepared)) if prepared.changed else base
+        versions = (await handler.apply(uow, command, prepared)) if prepared.changed else base
         if len(versions) != len(command.expected) or {v.target for v in versions} != {
             v.target for v in command.expected
         }:

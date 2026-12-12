@@ -234,12 +234,10 @@ class ReportingHandler:
         self.revisions = revisions
         self.applied = False
 
-    async def prepare(self, uow: Work, actor: Actor, command: EditCommand) -> PreparedEdit:
+    async def prepare(self, uow: Work, command: EditCommand) -> PreparedEdit:
         return PreparedEdit(EditValues.of({}), command.values, revisions=self.revisions)
 
-    async def apply(
-        self, uow: Work, actor: Actor, command: EditCommand, prepared: PreparedEdit
-    ) -> tuple[Revision, ...]:
+    async def apply(self, uow: Work, command: EditCommand, prepared: PreparedEdit) -> tuple[Revision, ...]:
         self.applied = True
         return tuple(Revision(version.target, version.value + 1) for version in prepared.revisions)
 
