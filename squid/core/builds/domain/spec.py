@@ -207,6 +207,9 @@ class BuildSpec:
     credits: tuple[CreditJSON, ...] = ()
     links: tuple[MediaLink, ...] = ()
     completion_time: str | None = None
+    """A `CompletionDate`, or an older free-text note on when the build was finished."""
+    completion_evidence: str | None = None
+    """How anyone knows when the build was finished, such as the video it was first shown in."""
     server_address: str | None = None
     server_coordinates: str | None = None
     server_command: str | None = None

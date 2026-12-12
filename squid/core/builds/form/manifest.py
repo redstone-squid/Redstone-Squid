@@ -60,7 +60,9 @@ RELEASE_CLAIMS_REVISION = 19
 DOOR_EXPANSION_REVISION = 20
 UNOFFICIAL_TAG_EDIT_REVISION = 21
 """Edits list a build's unofficial tag names in the "Other …" fields, from this revision."""
-CURRENT_SUBMISSION_SCHEMA_REVISION = UNOFFICIAL_TAG_EDIT_REVISION
+COMPLETION_DATE_REVISION = 22
+"""The completion date is a year, month or day with a note on how it is known, from this revision."""
+CURRENT_SUBMISSION_SCHEMA_REVISION = COMPLETION_DATE_REVISION
 _CHECKED_IN_REVISIONS = frozenset(range(2, CURRENT_SUBMISSION_SCHEMA_REVISION + 1))
 
 
@@ -414,14 +416,49 @@ def _build_form_manifest(revision: int, *, purpose: FormPurpose) -> FormManifest
             purposes=_SUBMIT_ONLY,
         ),
     )
-    completion = FormField(
-        id="completion",
-        label=localize(tr(t"submissions-completion-date-context = When it was finished")),
-        control=ControlKind.TEXT,
-        value_kind=ValueKind.STRING,
-        constraints=FieldConstraints(max_length=200),
-        edit_rules=EditRules(constraints=FieldConstraints(max_length=100)),
+    completion: tuple[FormField, ...] = (
+        FormField(
+            id="completion",
+            label=localize(tr(t"submissions-completion-date-context = When it was finished")),
+            control=ControlKind.TEXT,
+            value_kind=ValueKind.STRING,
+            constraints=FieldConstraints(max_length=200),
+            edit_rules=EditRules(constraints=FieldConstraints(max_length=100)),
+        ),
     )
+    if revision >= COMPLETION_DATE_REVISION:
+        completion = (
+            FormField(
+                id="completion_date",
+                label=localize(tr(t"submissions-completion-date-context = When it was finished")),
+                help_text=localize(
+                    tr(t"submissions-completion-date-help = A year, month or day, such as 2019, 2019-03 or 2019-03-14.")
+                ),
+                control=ControlKind.TEXT,
+                value_kind=ValueKind.PARTIAL_DATE,
+            ),
+            FormField(
+                id="completion_evidence",
+                label=localize(tr(t"submissions-completion-evidence = How you know")),
+                help_text=localize(
+                    tr(t"submissions-completion-evidence-help = Such as the video or message it was first shown in.")
+                ),
+                control=ControlKind.TEXT,
+                value_kind=ValueKind.STRING,
+                constraints=FieldConstraints(max_length=200),
+            ),
+            # Builds saved before this revision may have free text instead of a date. Edits show
+            # it until someone gives the date, which replaces it.
+            FormField(
+                id="completion",
+                label=localize(tr(t"submissions-completion-note = Earlier note on when it was finished")),
+                help_text=localize(tr(t"submissions-completion-note-help = Giving the date above replaces this note.")),
+                control=ControlKind.TEXT,
+                value_kind=ValueKind.STRING,
+                constraints=FieldConstraints(max_length=100),
+                purposes=_EDIT_ONLY,
+            ),
+        )
     legacy_disclosure = (
         FormField(
             id="ai_generated",
@@ -467,7 +504,7 @@ def _build_form_manifest(revision: int, *, purpose: FormPurpose) -> FormManifest
             FormSection(
                 id="identity",
                 title=localize(tr(t"submissions-name-and-credits = Name and credits")),
-                fields=(display_name, description, credits, completion, *verification),
+                fields=(display_name, description, credits, *completion, *verification),
             ),
             FormSection(
                 id="build_size",
@@ -517,7 +554,7 @@ def _build_form_manifest(revision: int, *, purpose: FormPurpose) -> FormManifest
                     else tr(t"submissions-about-submission = About this submission")
                 ),
                 edit_title=localize(tr(t"build-edit-form-about = About this build")),
-                fields=(completion, *disclosures),
+                fields=(*completion, *disclosures),
             ),
             links,
         )

@@ -340,6 +340,10 @@ class BuildDetail(PublicBuildSummary):
     unofficial_tags: tuple[str, ...] = ()
     """Restriction, pattern and tag names on the build that match no official tag yet."""
     description: str | None
+    completed: str | None = None
+    """When the creators finished the build: a year, month or day such as `2019-03`, or older free text."""
+    completion_evidence: str | None = None
+    """How anyone knows when the build was finished."""
     links: BuildLinks
     media: list[BuildMedia]
     original_message_url: str | None = None
@@ -384,6 +388,8 @@ class BuildDetail(PublicBuildSummary):
             restrictions=build.display_restrictions,
             unofficial_tags=UnresolvedTags.read(build.extra_info).names(),
             description=build.description,
+            completed=build.completion_time,
+            completion_evidence=build.completion_evidence,
             media=[BuildMedia.from_item(item) for item in PublishedMediaItem.linked(build)],
             original_message_url=build.original_link,
             links=BuildLinks(

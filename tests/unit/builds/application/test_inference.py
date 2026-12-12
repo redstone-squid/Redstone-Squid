@@ -238,7 +238,7 @@ async def test_qualified_timings_and_volume_survive_submission_prefill() -> None
                         closing_time={"value": "1.35s", "qualifier": "+ 3-gt input delay"},
                         author_notes=[{"source_message_id": 10, "text": text} for text in (closing, opening)],
                         volume="about 936 blocks",
-                        completion_time="Feb 2, 2020",
+                        completion_time="2020-02-02",
                         display_name="Smallest 1.05s Seamless 5x5 Piston Door",
                     )
                 ]
@@ -255,7 +255,7 @@ async def test_qualified_timings_and_volume_survive_submission_prefill() -> None
 
     assert prefill.answers["opening_time"] == 21
     assert prefill.answers["closing_time"] == 27
-    assert prefill.answers["completion"] == "Feb 2, 2020"
+    assert prefill.answers["completion_date"] == "2020-02-02"
     assert prefill.answers["display_name"] == "Smallest 1.05s Seamless 5x5 Piston Door"
     assert prefill.answers["description"] == f"{closing}\n{opening}"
     assert prefill.answers["reported_volume"] == 936

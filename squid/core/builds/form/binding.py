@@ -23,12 +23,14 @@ from squid.core.builds.domain import (
     MediaLink,
     creator_names,
 )
+from squid.core.builds.domain.completion import CompletionDate
 from squid.core.builds.domain.credits import name_credits, read_credits
 from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.domain.release_claims import BuildCompatibility
 from squid.core.builds.domain.spec import ENTRANCE_TIMINGS, LINK_KINDS
 from squid.core.builds.domain.timing import TimingConvention
 from squid.core.builds.form.manifest import (
+    COMPLETION_DATE_REVISION,
     CURRENT_SUBMISSION_SCHEMA_REVISION,
     DOOR_EXPANSION_REVISION,
     EXTENDER_RESET_TIMES_REVISION,
@@ -59,7 +61,8 @@ SPEC_FIELDS: Mapping[str, tuple[str, ...]] = {
     "versions": ("versions", "source_version"),
     "version_spec": ("version_compatibility",),
     "timing_convention": ("timing_convention",),
-    "completion_time": ("completion",),
+    "completion_time": ("completion_date", "completion"),
+    "completion_evidence": ("completion_evidence",),
     "links": ("links", *LINK_FIELDS),
     "server_address": ("server_ip",),
     "server_coordinates": ("coordinates",),
@@ -119,6 +122,13 @@ def answers_from_spec(
         "coordinates": spec.server_coordinates,
         "command_to_get_to_build": spec.server_command,
     }
+    if revision >= COMPLETION_DATE_REVISION:
+        # An older free-text note stays in `completion` until someone gives the date.
+        known = CompletionDate.parse(spec.completion_time)
+        answers["completion_date"] = str(known) if known is not None else None
+        answers["completion_evidence"] = spec.completion_evidence
+        if known is not None or spec.completion_time is None:
+            del answers["completion"]
     if revision >= RELEASE_CLAIMS_REVISION:
         declaration = spec.compatibility or BuildCompatibility.from_legacy(
             spec.version_spec,
@@ -241,7 +251,8 @@ def spec_from_answers(category: BuildCategory | None, answers: Mapping[str, JSON
                 )
             }.values()
         ),
-        completion_time=text("completion"),
+        completion_time=text("completion_date") or text("completion"),
+        completion_evidence=text("completion_evidence"),
         server_address=text("server_ip"),
         server_coordinates=text("coordinates"),
         server_command=text("command_to_get_to_build"),

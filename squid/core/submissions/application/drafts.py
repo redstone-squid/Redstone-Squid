@@ -10,11 +10,12 @@ from whenever import Instant
 
 from squid.core.actors import Actor
 from squid.core.builds.domain.compatibility import CompatibilityChoice
+from squid.core.builds.domain.completion import CompletionDate
 from squid.core.builds.domain.credits import name_credits
 from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.domain.release_claims import BuildCompatibility, EditionClaims, ReleaseClaim
 from squid.core.builds.form import IMPORT_PROVENANCE_REVISION, FormManifest, FormProgress, SubmissionOrigin
-from squid.core.builds.form.manifest import DOOR_EXPANSION_REVISION, RELEASE_CLAIMS_REVISION
+from squid.core.builds.form.manifest import COMPLETION_DATE_REVISION, DOOR_EXPANSION_REVISION, RELEASE_CLAIMS_REVISION
 from squid.core.errors import InvalidStateError, JSONValue, ValidationError
 from squid.core.i18n import tr
 from squid.core.messages.domain import MessageSnapshot
@@ -326,6 +327,14 @@ class CheckedInFormRevisionMigration:
                 answers["compatibility"] = BuildCompatibility((EditionClaims(release.edition, claims),)).to_json()
                 if choice.server_key:
                     answers["tested_server"] = choice.option_value
+        if target.revision == COMPLETION_DATE_REVISION and draft.edit_source is None:
+            # Submissions ask for a date; free text the date can't hold is kept as the evidence.
+            note = answers.pop("completion", None)
+            if isinstance(note, str) and note.strip():
+                known = CompletionDate.parse(note)
+                answers["completion_date" if known is not None else "completion_evidence"] = (
+                    str(known) if known is not None else note.strip()[:200]
+                )
         removed_answers = answers.keys() & (source_fields - target_fields)
         if removed_answers:
             errors = tuple(

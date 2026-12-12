@@ -14,6 +14,7 @@ from typing import Self
 
 from pydantic import ValidationError as PydanticValidationError
 
+from squid.core.builds.domain.completion import CompletionDate
 from squid.core.builds.domain.credits import read_credits
 from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.domain.release_claims import BuildCompatibility
@@ -110,6 +111,8 @@ class ValueKind(StrEnum):
     """Links as `{"url": ..., "kind": ...}` objects; see `MediaLink.read_list`."""
     DOOR_EXPANSION = "door_expansion"
     """A `DoorParameterization` document, or null for a door built at one size."""
+    PARTIAL_DATE = "partial_date"
+    """A year, month or day as an ISO date cut short; see `CompletionDate`."""
 
 
 class FieldUnit(StrEnum):
@@ -827,6 +830,8 @@ def _matches_kind(value: JSONValue, kind: ValueKind) -> bool:
             return True
         case ValueKind.STRING:
             return isinstance(value, str)
+        case ValueKind.PARTIAL_DATE:
+            return isinstance(value, str) and CompletionDate.parse(value) is not None
         case ValueKind.INTEGER | ValueKind.GAME_TICKS:
             return isinstance(value, int) and not isinstance(value, bool)
         case ValueKind.NUMBER:

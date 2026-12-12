@@ -46,6 +46,7 @@ from squid.core.builds.domain import (
     UnresolvedTags,
 )
 from squid.core.builds.domain.compatibility import CompatibilityChoice, VersionCompatibility, VersionResultStatus
+from squid.core.builds.domain.completion import CompletionDate
 from squid.core.builds.domain.credits import (
     Credit,
     CreditAttribution,
@@ -559,6 +560,10 @@ class Build(Base, kw_only=True):
             msg = "The spec is for another category than the build."
             raise InvalidBuildError(msg, context={"category": spec.category, "build_category": self.category})
         current = self.spec()
+        if spec.completion_time != current.completion_time:
+            # Saving falls back to the submission time when nothing gives a date.
+            known = CompletionDate.parse(spec.completion_time)
+            self.completion_at = known.start() if known is not None else None
         for name in _DIRECT_SPEC_FIELDS:
             if getattr(spec, name) != getattr(current, name):
                 setattr(self, name, getattr(spec, name))

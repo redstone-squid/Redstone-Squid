@@ -276,7 +276,7 @@ async def test_create_pins_schema_and_enforces_renderer_capabilities() -> None:
     )
 
     assert draft.snapshot.schema_id == "build_submission.v1"
-    assert draft.snapshot.schema_revision == 21
+    assert draft.snapshot.schema_revision == 22
     assert draft.expires_at == NOW.add(days=7, days_assumed_24h_ok=True)
 
 
@@ -684,6 +684,30 @@ async def test_manifest_upgrade_preserves_server_only_evidence_without_declaring
         "compatibility": {"editions": [{"edition": "Java", "claims": []}]},
         "tested_server": choice,
     }
+
+
+@pytest.mark.parametrize(
+    ("note", "answers"),
+    [
+        ("2019-03", {"completion_date": "2019-03"}),
+        ("Spring 2019", {"completion_evidence": "Spring 2019"}),
+    ],
+)
+async def test_manifest_upgrade_turns_a_completion_note_into_a_date_or_keeps_its_words(
+    note: str, answers: dict[str, str]
+) -> None:
+    repository = FakeDraftRepository()
+    service = await _service_with_draft(repository)
+    draft = repository.drafts[DRAFT_ID]
+    repository.drafts[DRAFT_ID] = replace(
+        draft, snapshot=replace(draft.snapshot, schema_revision=21, answers={"completion": note})
+    )
+
+    upgraded = await service(actor=UserActor(account_id=7)).upgrade_manifest(
+        DRAFT_ID, expected_revision=0, target_revision=22, locale="en"
+    )
+
+    assert upgraded.draft.snapshot.answers == answers
 
 
 async def test_shared_editor_resumes_on_current_form_without_touching_expiry() -> None:

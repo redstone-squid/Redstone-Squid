@@ -48554,6 +48554,26 @@
               }
             ]
           },
+          "completed": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "completion_evidence": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "links": {
             "$ref": "#/components/schemas/BuildLinks"
           },
@@ -49246,6 +49266,16 @@
             "default": []
           },
           "completion_time": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "completion_evidence": {
             "oneOf": [
               {
                 "type": "string"
@@ -68268,7 +68298,8 @@
           "showcase_tag_list",
           "compatibility",
           "link_list",
-          "door_expansion"
+          "door_expansion",
+          "partial_date"
         ],
         "title": "ValueKind",
         "description": "Canonical JSON value expected from a field."

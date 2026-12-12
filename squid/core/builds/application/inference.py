@@ -255,7 +255,13 @@ class InferredBuild(BaseModel):
             "in author_notes unless captured in door_expansion."
         ),
     )
-    completion_time: str | None = Field(default=None, description="Explicit completion/design date, not a record date.")
+    completion_time: str | None = Field(
+        default=None,
+        description=(
+            "Completion date the author states, as YYYY, YYYY-MM or YYYY-MM-DD, never more precise than stated. "
+            "Not a record date."
+        ),
+    )
     links: list[InferredLink] = Field(default_factory=list)
     review_notes: list[str] = Field(
         default_factory=list,
