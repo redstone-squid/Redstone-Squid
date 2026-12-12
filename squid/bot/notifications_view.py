@@ -19,6 +19,7 @@ from squid.core.actors import Actor
 from squid.core.edits.domain import EditValues, Revision
 from squid.core.notifications.application import FollowedSubject, InboxEntry
 from squid.core.notifications.domain import (
+    NotificationMessage,
     NotificationPreferences,
     RecordSubscriptionFilter,
     SubscriptionKind,
@@ -589,19 +590,22 @@ class NotificationInbox(sl.Component[ComponentsV2Target, sd.Request[Any, Redston
         if notification is None:
             return ()
         details = sl.paragraph(notification_details(notification.message)).truncate()
-        build, draft = notification.message.build, notification.message.draft
-        if draft is not None:
-            button = sl.routed_action(
-                tr(t"notifications-open-draft-button = Open draft"),
-                DraftEditorScreen.open_draft.custom_id(draft_id=draft.id),
-                key="open-draft",
-            )
-        elif build is not None:
-            button = sl.routed_action(
-                tr(t"notifications-open-build = Open build"),
-                BuildBrowseScreen.open_detail.custom_id(build_id=build.id),
-                key="open-build",
-            )
-        else:
-            return (details,)
-        return (sl.cluster(details, sl.action_row(button)).unbreakable(),)
+        button = notification_action(notification.message)
+        return (sl.cluster(details, sl.action_row(button)).unbreakable(),) if button else (details,)
+
+
+def notification_action(message: NotificationMessage) -> sl.semantic.RoutedAction | None:
+    """Open the notification's subject from either the inbox or its Discord DM."""
+    if message.draft is not None:
+        return sl.routed_action(
+            tr(t"notifications-open-draft-button = Open draft"),
+            DraftEditorScreen.open_draft.custom_id(draft_id=message.draft.id),
+            key="open-draft",
+        )
+    if message.build is not None:
+        return sl.routed_action(
+            tr(t"notifications-open-build = Open build"),
+            BuildBrowseScreen.open_detail.custom_id(build_id=message.build.id),
+            key="open-build",
+        )
+    return None

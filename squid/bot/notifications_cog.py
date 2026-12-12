@@ -8,9 +8,9 @@ import discord
 
 import squid_ui.ext.discord as sd
 from squid.bot.accounts.workspace import AccountWorkspace
-from squid.bot.catalogue.browse import BuildBrowseScreen
 from squid.bot.i18n import to_locale_str
 from squid.bot.notification_text import notification_details
+from squid.bot.notifications_view import notification_action
 from squid.core.actors import ActingContext
 from squid.core.i18n import DEFAULT_LOCALE, localization_for, tr
 from squid.core.notifications import PendingNotificationDelivery
@@ -75,10 +75,10 @@ class NotificationCog(sd.Cog["squid.bot.app.RedstoneSquid"]):
                 try:
                     with anyio.fail_after(DELIVERY_TIMEOUT_SECONDS):
                         user = self.bot.get_user(delivery.discord_id) or await self.bot.fetch_user(delivery.discord_id)
-                        build = delivery.message.build
+                        action = notification_action(delivery.message)
                         content = render_delivery(delivery, self.bot.notification_site_url)
                         nonce = str(delivery.nonce.int & ((1 << 63) - 1))
-                        if build is None:
+                        if action is None:
                             await user.send(content, allowed_mentions=discord.AllowedMentions.none(), nonce=nonce)
                         else:
                             view = discord.ui.LayoutView(timeout=None)
@@ -86,8 +86,8 @@ class NotificationCog(sd.Cog["squid.bot.app.RedstoneSquid"]):
                             view.add_item(
                                 discord.ui.ActionRow(
                                     discord.ui.Button(
-                                        label=tr(t"notifications-open-build = Open build").resolve(),
-                                        custom_id=BuildBrowseScreen.open_detail.custom_id(build_id=build.id),
+                                        label=resolve_text(action.label, localization_for(DEFAULT_LOCALE)).plain(),
+                                        custom_id=action.route_id,
                                     )
                                 )
                             )
@@ -139,8 +139,6 @@ def render_delivery(
                     t"notifications-open-in-discord = Open it in Discord with `/build browse id:{build_id!s}`."
                 ).resolve()
             )
-        elif message.draft is not None:
-            lines.append(md_tr(t"notifications-open-draft = Open it with `/build drafts`.").resolve())
         lines.extend(
             (
                 "",

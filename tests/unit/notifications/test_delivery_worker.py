@@ -236,8 +236,22 @@ async def test_shutdown_does_not_count_as_delivery_failure(worker: DeliveryWorke
     assert worker.repository.error is None
 
 
-async def test_staff_delivery_carries_build_into_routed_button(worker: DeliveryWorker) -> None:
-    worker.repository.delivery = replace(worker.repository.delivery, kind=NotificationKind.STAFF_BUILD_SUBMITTED)
+@pytest.mark.parametrize(
+    ("kind", "payload", "label", "route"),
+    [
+        (NotificationKind.STAFF_BUILD_SUBMITTED, {"build_id": 42}, "Open build", "ui:/builds/42"),
+        (
+            NotificationKind.DRAFT_SHARED,
+            {"draft_id": "44444444-4444-4444-8444-444444444444"},
+            "Open draft",
+            "ui:/drafts/44444444-4444-4444-8444-444444444444",
+        ),
+    ],
+)
+async def test_delivery_opens_its_subject_directly(
+    worker: DeliveryWorker, kind: NotificationKind, payload: dict[str, object], label: str, route: str
+) -> None:
+    worker.repository.delivery = replace(worker.repository.delivery, kind=kind, payload=payload)
     await worker.cog.process_deliveries(ActingContext.worker("notifications"))
     assert worker.send.await_args is not None
     view = worker.send.await_args.kwargs["view"]
@@ -251,5 +265,5 @@ async def test_staff_delivery_carries_build_into_routed_button(worker: DeliveryW
     assert isinstance(row, discord.ui.ActionRow)
     button = row.children[0]
     assert isinstance(button, discord.ui.Button)
-    assert button.label == "Open build"
-    assert button.custom_id == notification_module.BuildBrowseScreen.open_detail.custom_id(build_id=42)
+    assert button.label == label
+    assert button.custom_id == route

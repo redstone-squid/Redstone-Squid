@@ -321,7 +321,7 @@ def test_draft_invitations_name_and_link_to_the_draft() -> None:
         f"https://example.test/drafts/{draft_id}\n\n"
         "View your inbox and manage updates with `/notifications`."
     )
-    assert render_delivery(delivery, None).splitlines()[1] == "Open it with `/build drafts`."
+    assert "/build drafts" not in render_delivery(delivery, None)
     assert untitled.draft == NotifiedDraft(draft_id)
     with pytest.raises(DataIntegrityError):
         NotificationMessage.from_payload(NotificationKind.DRAFT_SHARED, {"build_id": 42})
