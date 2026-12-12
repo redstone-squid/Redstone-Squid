@@ -17,8 +17,8 @@ the containers around its part. No cut follows a child wrapped in `keep_with_nex
 The first cut that works is remembered by the caller as anchors, one per later message:
 the key path that identifies the part starting that message. Passing those anchors
 back keeps the same parts at the head of the same messages on later renders, so
-controls do not move between messages while the reader is using them. Messages merge
-again only when an anchor's part disappears.
+controls do not move between messages while the reader is using them. Cuts are reconsidered
+when anchors disappear or the previous spread exceeds the current limits.
 """
 
 from collections.abc import Iterator, Sequence
@@ -314,8 +314,6 @@ class _MessageSpreadSearch[BodyT: scene.Body, RenderTargetT, AdapterT]:
 
     def retained(self, anchors: Sequence[str | None]) -> tuple[int, ...] | None:
         """The cuts these anchors name in this document, if they all still apply and fit."""
-        if not anchors or any(anchor is None for anchor in anchors):
-            return None
         positions = {self.anchor(index): index for index in reversed(tuple(self.depths))}
         cuts = tuple(positions.get(anchor) for anchor in anchors)
         if any(cut is None for cut in cuts):
@@ -396,19 +394,24 @@ def plan_spread[RenderTargetT: RenderTarget, AdapterT, BodyT: scene.Body](
         raise ValueError(message)
     if max_messages == 1:
         return MessageSpread((plan_request(rendered, request, cache=cache, snapshot=snapshot),))
-    document = Document.of(rendered)
     passes = (
         (request,) if request.strict or request.preserve_content else (replace(request, preserve_content=True), request)
     )
     error: Exception | None = None
     for planned in passes:
-        search = _MessageSpreadSearch(document, planned, cache)
-        if (cuts := search.retained(retained)) is not None:
-            return search.spread(cuts)
+        # Most renders fit a single message. Only index cuts before trying it
+        # when there is a complete, deliverable spread to preserve.
+        search = None
+        if 0 < len(retained) < max_messages and None not in retained:
+            search = _MessageSpreadSearch(Document.of(rendered), planned, cache)
+            if (cuts := search.retained(retained)) is not None:
+                return search.spread(cuts)
         try:
             return MessageSpread((plan_request(rendered, planned, cache=cache, snapshot=snapshot),))
         except _DOES_NOT_FIT as failure:
             error = failure
+        if search is None:
+            search = _MessageSpreadSearch(Document.of(rendered), planned, cache)
         for depth in sorted(set(search.depths.values())):
             search.allow(depth)
             if found := search.fewest(max_messages):
