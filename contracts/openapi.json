@@ -65305,12 +65305,23 @@
           },
           "can_license": {
             "type": "boolean"
+          },
+          "download_url": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
         "required": [
           "attached_at",
           "can_license",
+          "download_url",
           "format",
           "id",
           "license",

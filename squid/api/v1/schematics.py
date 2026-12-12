@@ -88,7 +88,11 @@ async def list_build_schematics(
 )
 @private_response
 async def list_schematic_sharing(
-    build_id: FromPath[int], build_queries: BuildQueries, schematics: Schematics, caller: CurrentCaller
+    build_id: FromPath[int],
+    request: Request,
+    build_queries: BuildQueries,
+    schematics: Schematics,
+    caller: CurrentCaller,
 ) -> list[SchematicSharingSummary]:
     """List who can download each of a build's schematics, for its editor.
 
@@ -98,7 +102,14 @@ async def list_schematic_sharing(
     account_id = caller.require_account_id()
     if await build_queries.get_access(build_id) is None:
         raise BuildNotFoundError(build_id)
-    return [SchematicSharingSummary.of(row, account_id) for row in await schematics.list_for_build(build_id)]
+    return [
+        SchematicSharingSummary.of(
+            row,
+            account_id,
+            relative_url_for(request, "build_schematic_content", build_id=build_id, schematic_id=row.id),
+        )
+        for row in await schematics.list_for_build(build_id)
+    ]
 
 
 @get(

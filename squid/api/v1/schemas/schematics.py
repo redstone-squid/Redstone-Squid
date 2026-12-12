@@ -63,9 +63,11 @@ class SchematicSharingSummary(BaseModel):
     """The license it is or was public under, or null if it never was."""
     can_license: bool
     """Whether the caller may publish it under a license: they supplied it or granted its current one."""
+    download_url: str | None
+    """Set while the file is public."""
 
     @classmethod
-    def of(cls, schematic: StoredSchematic, account_id: int | None) -> Self:
+    def of(cls, schematic: StoredSchematic, account_id: int | None, download_url: str) -> Self:
         assert schematic.attached_at is not None, "a listed schematic has been stored"
         return cls(
             id=schematic.id,
@@ -75,6 +77,7 @@ class SchematicSharingSummary(BaseModel):
             sharing=schematic.publication.sharing,
             license=schematic.publication.license,
             can_license=schematic.may_license(account_id),
+            download_url=download_url if schematic.publication.is_public_downloadable else None,
         )
 
 

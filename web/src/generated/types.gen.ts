@@ -1832,6 +1832,7 @@ export type EditFileSelection = {
     remove_media?: Array<string>;
     remove_schematics?: Array<number>;
     schematic_policy?: SchematicRightsPolicy;
+    sharing?: Array<SchematicSharingChange>;
 };
 
 /**
@@ -4695,6 +4696,13 @@ export type SchematicFieldSuggestion = {
 export type SchematicFormat = 'litematic' | 'schem' | 'schematic' | 'nbt' | 'mcstructure';
 
 /**
+ * SchematicLicense
+ *
+ * Licenses a submitter may grant for a public schematic download.
+ */
+export type SchematicLicense = 'cc0_1_0' | 'cc_by_4_0' | 'cc_by_sa_4_0' | 'cc_by_nd_4_0' | 'cc_by_nc_4_0' | 'cc_by_nc_sa_4_0' | 'cc_by_nc_nd_4_0';
+
+/**
  * SchematicMetrics
  */
 export type SchematicMetrics = {
@@ -4724,6 +4732,35 @@ export type SchematicRightsPolicy = {
     visibility: SubmissionSchematicVisibility;
     license: SubmissionSchematicLicense | null;
     rights_attested: boolean;
+};
+
+/**
+ * SchematicSharing
+ *
+ * Who can download an attachment's original file.
+ */
+export type SchematicSharing = 'public' | 'withdrawn' | 'reviewers';
+
+/**
+ * SchematicSharingChange
+ */
+export type SchematicSharingChange = {
+    schematic_id: number;
+    policy: SchematicRightsPolicy;
+};
+
+/**
+ * SchematicSharingSummary
+ */
+export type SchematicSharingSummary = {
+    id: number;
+    primary: boolean;
+    attached_at: string;
+    format: string;
+    sharing: SchematicSharing;
+    license: SchematicLicense | null;
+    can_license: boolean;
+    download_url: string | null;
 };
 
 /**
@@ -14772,6 +14809,45 @@ export type BuildSchematicsListResponses = {
 };
 
 export type BuildSchematicsListResponse = BuildSchematicsListResponses[keyof BuildSchematicsListResponses];
+
+export type BuildSchematicSharingListData = {
+    body?: never;
+    path: {
+        build_id: number;
+    };
+    query?: never;
+    url: '/v1/builds/{build_id}/schematics/sharing';
+};
+
+export type BuildSchematicSharingListErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetail;
+    /**
+     * Not Found
+     */
+    404: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+};
+
+export type BuildSchematicSharingListError = BuildSchematicSharingListErrors[keyof BuildSchematicSharingListErrors];
+
+export type BuildSchematicSharingListResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: Array<SchematicSharingSummary>;
+};
+
+export type BuildSchematicSharingListResponse = BuildSchematicSharingListResponses[keyof BuildSchematicSharingListResponses];
 
 export type BuildSchematicContentGetData = {
     body?: never;
