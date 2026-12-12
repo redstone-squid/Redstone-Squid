@@ -14,6 +14,7 @@ from squid.bot.catalogue.record_display import record_result_line, record_standi
 from squid.bot.catalogue.rows import DETAIL_INDENT, build_row, catalogue_row
 from squid.bot.catalogue.search.clauses import CatalogueQuery
 from squid.bot.catalogue.search.help import baseline_search_hint
+from squid.bot.catalogue.standings import history_action
 from squid.bot.submission.build_card import CardRenderer
 from squid.bot.ui import tr, truncate_display_text
 from squid.core.builds.domain import BuildStatus
@@ -386,7 +387,10 @@ class _GroupedBuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, Redst
             release=record.release.name(record.edition) if record.release else None,
             render_line=lambda line: _highlighted(record.evidence.highlight(line, "title", "subtitle")),
             current_holder=int(self.hit.source_id),
-            details=(sl.paragraph(metrics),) if metrics else (),
+            details=(
+                *((sl.paragraph(metrics),) if metrics else ()),
+                sl.action_row(history_action(record.record_id, record.release)),
+            ),
         )
 
     async def _open_holder(self, build_id: int, _event: sl.ActionEvent[Any]) -> None:
@@ -537,6 +541,7 @@ class SearchScreen(sd.Screen[None, Any, RedstoneSquid]):
             details: list[sl.LayoutNode[ComponentsV2Target, sd.Request]] = [
                 sl.paragraph(line) for line in _holder_lines(hit)
             ]
+            details.append(sl.action_row(history_action(hit.record_id, hit.release)))
             if hit.matched_holder_id is not None and hit.metrics:
                 details.insert(0, sl.paragraph(_detail_text(hit)).truncate())
             return record_standings(
@@ -575,7 +580,7 @@ class SearchScreen(sd.Screen[None, Any, RedstoneSquid]):
     ) -> sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]] | tuple[()]:
         page = self._source.page_for(loaded)
         notes: list[sl.TextLike] = []
-        if self.request.group_by_build or page.total_is_bounded:
+        if self.request.scope is not SearchScope.RECORDS and (self.request.group_by_build or page.total_is_bounded):
             total = f"{page.total}+" if page.total_is_bounded else str(page.total)
             notes.append(
                 tr(t"search-grouped-build-count = {total} builds")
@@ -608,6 +613,7 @@ def _record_heading(hit: RecordSearchHit) -> sl.LayoutNode[ComponentsV2Target, s
     """Name the record a result matched above the holder build that it opens."""
     return sl.section(
         sl.note(hit.catalogue_name.formal.second_line) if hit.catalogue_name.formal.second_line else None,
+        sl.action_row(history_action(hit.record_id, hit.release)),
         title=sl.heading(hit.catalogue_name.formal.first_line),
         accent=sl.Tone.SUCCESS,
     )

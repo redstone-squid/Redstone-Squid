@@ -299,7 +299,7 @@ async def test_find_build_actions_can_select_inside_a_transaction(search: bool) 
 async def test_search_opens_full_build_and_preserves_results(records: bool) -> None:
     screen = _screen(initial_id=None, schematics_available=True)
     hit = (
-        RecordSearchHit("10", catalogue_name("Fastest door", "Java"), 7, "Door", RecordCriterion.FASTEST)
+        RecordSearchHit("record:10", catalogue_name("Fastest door", "Java"), 7, "Door", RecordCriterion.FASTEST)
         if records
         else BuildSearchHit("7", catalogue_name("Door"), "approved", "A door")
     )
@@ -482,7 +482,7 @@ async def test_each_credit_opens_its_creator_page_or_searches_its_name() -> None
     state = detail.projection.status
     assert isinstance(state, sl.resources.Ready)
     assert state.value is not None
-    build, _, _, owners = state.value
+    build, _, _, owners, _ = state.value
     await _open_credit(build.credits, owners, event)
 
     router.resolve.assert_called_once_with(f"/creators/{owner}")
@@ -927,11 +927,13 @@ async def test_all_types_preserves_literal_keywords() -> None:
         assert ui.control("all-criteria").payload["style"] == 3
 
 
-async def test_iteration_link_opens_the_prefilled_form() -> None:
+async def test_approved_build_actions_work_without_a_website() -> None:
     screen = _screen()
-    screen._client.notification_site_url = "https://catalogue.example"
+    queries = cast(AsyncMock, screen._client.current_application().build_queries)
+    queries.iterations.return_value = ((8,), ())
     async with stage(screen) as ui:
-        assert ui.query('Button[url="https://catalogue.example/builds/7/iterate"]').exists()
+        for path in ("standings", "save", "similar", "variation", "lineage"):
+            assert ui.query(f'Button[custom_id="ui:/builds/7/{path}"]').exists()
 
 
 async def test_records_web_link_preserves_active_filters() -> None:
@@ -1199,7 +1201,7 @@ async def test_help_with_full_catalogue_and_search_pages(records: bool) -> None:
     service.search.return_value = SearchPage(
         hits=tuple(
             RecordSearchHit(
-                str(index),
+                f"record:{index}",
                 catalogue_name(f"Fastest door {index}", "Java"),
                 index,
                 f"Door {index}",
@@ -1470,7 +1472,7 @@ async def test_expanded_editor_and_help_fit_together(records: bool) -> None:
     cast(AsyncMock, screen._client.current_application().search).search.return_value = SearchPage(
         hits=tuple(
             RecordSearchHit(
-                str(index),
+                f"record:{index}",
                 catalogue_name(f"Fastest door {index}", "Java"),
                 index,
                 f"Door {index}",

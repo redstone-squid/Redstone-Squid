@@ -12,6 +12,7 @@ import squid_ui_widgets as sp
 from squid.bot.catalogue import CATALOGUE_PAGE_SIZE, MAX_CATALOGUE_PAGE_SIZE
 from squid.bot.catalogue.record_display import record_result_line, record_standings
 from squid.bot.catalogue.rows import catalogue_row
+from squid.bot.catalogue.standings import history_action
 from squid.bot.follows import follow_control
 from squid.bot.ui import tr
 from squid.core.notifications.domain import SubscriptionKind, SubscriptionTarget
@@ -86,6 +87,8 @@ def record_browser(
 
     def detail(record: PublicRecordSummary) -> sl.LayoutNode[ComponentsV2Target, sd.Request]:
         details: list[sl.LayoutNode[ComponentsV2Target, sd.Request]] = []
+        if record.metrics or record.holders:
+            details.append(sl.paragraph(record_result_line(record)).truncate())
         if record.changed_at is not None:
             changed_at = format_dt(record.changed_at, style="R")
             details.append(sl.note(md_tr(t"record-browse-changed = Changed {changed_at}")))
@@ -101,6 +104,7 @@ def record_browser(
             details=(
                 *details,
                 sl.actions(
+                    history_action(record.record_id, record.release),
                     follow_control(
                         SubscriptionTarget(
                             SubscriptionKind.RECORD, record_id=record.record_id, record_scope=version_scope

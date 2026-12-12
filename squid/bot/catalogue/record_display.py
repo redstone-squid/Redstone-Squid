@@ -5,6 +5,8 @@ from functools import partial
 
 import squid_ui as sl
 import squid_ui.ext.discord as sd
+from squid.bot.catalogue.build_label import build_label
+from squid.bot.catalogue.standings import HOLDER_LIMIT
 from squid.bot.ui import tr
 from squid.core.catalogue.domain import FormalHeading
 from squid.core.records.application.metrics import RecordMetric
@@ -32,13 +34,15 @@ def record_result_line(record: PublicRecordSummary | RecordSearchHit) -> Text:
     holders = record.holders
     ids = record.holder_build_ids
     if len(ids) > 1:
-        count = len(ids)
-        parts.append(
-            tr(t"record-browse-frontier-count = {count} builds on the frontier")
-            if record.criterion == RecordCriterion.FRONTIER
-            else tr(t"record-browse-tie-count = {count} builds share this record")
-        )
-    elif holders and holders[0].creators:
+        names = {holder.build_id: build_label(holder).resolve() for holder in holders}
+        rows = [f"#{build_id} {names.get(build_id, '')}".rstrip() for build_id in ids[:HOLDER_LIMIT]]
+        if len(ids) > HOLDER_LIMIT:
+            remaining = len(ids) - HOLDER_LIMIT
+            rows.append(tr(t"record-more-holders = {remaining} more holders").resolve())
+        if parts:
+            rows.insert(0, Text.join(" · ", parts).resolve())
+        return Text.join("\n", rows)
+    if holders and holders[0].creators:
         parts.append(", ".join(creator.name for creator in holders[0].creators))
     elif ids:
         parts.append(f"#{ids[0]}")

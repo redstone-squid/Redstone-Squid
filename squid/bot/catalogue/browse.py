@@ -15,6 +15,8 @@ from squid.bot.app import RedstoneSquid
 from squid.bot.catalogue import CATALOGUE_PAGE_SIZE, MAX_CATALOGUE_PAGE_SIZE
 from squid.bot.catalogue.build_feedback import BuildReportScreen, BuildVersionsScreen
 from squid.bot.catalogue.build_label import build_label, build_subtitle
+from squid.bot.catalogue.discovery import similar_builds
+from squid.bot.catalogue.library import LibraryScreen
 from squid.bot.catalogue.record_browser import record_browser
 from squid.bot.catalogue.records import RecordsScreen
 from squid.bot.catalogue.rows import build_row
@@ -24,10 +26,14 @@ from squid.bot.catalogue.search.filters import GuidedSearch, SearchSelection
 from squid.bot.catalogue.search.help import search_help
 from squid.bot.catalogue.search.labels import filter_label
 from squid.bot.catalogue.search.results import SearchFocus, SearchScreen
+from squid.bot.catalogue.standings import StandingsScreen
 from squid.bot.edit_controller import BoundEdit, EditController
 from squid.bot.routes import AppRequest, AppRoutes, ScreenUnavailable
 from squid.bot.submission.build_card import BuildCard, CardRenderer
+from squid.bot.submission.form import start_variation
 from squid.bot.submission.ui import controls as build_controls
+from squid.bot.submission.ui.impact import review_impact
+from squid.bot.submission.ui.lineage import LineageScreen
 from squid.bot.ui import tr, truncate_display_text
 from squid.bot.utils.permissions import Grants
 from squid.core.accounts.application import AccountService
@@ -219,7 +225,8 @@ class _BuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
     async def projection(
         self,
     ) -> (
-        tuple[Build, sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]], bool, Mapping[int, UUID]] | None
+        tuple[Build, sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]], bool, Mapping[int, UUID], bool]
+        | None
     ):
         self._changes.watch()
         build, self._seed = self._seed, None
@@ -234,18 +241,11 @@ class _BuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
         )
         owners = await application.accounts.credit_owners(self._build_id) if build.credits else {}
         card = self._render_build(build)
-        if site := self._client.notification_site_url:
-            successors, changes = await application.build_queries.iterations(build)
-            relatives = tuple(i for i in (build.predecessor_id, *successors) if i is not None)
-            if relatives:
-                links = " · ".join(f"[#{i}]({site}/builds/{i})" for i in relatives)
-                rows = [f"Iterations · {links}"]
-                for change in changes:
-                    before = change.before if change.before is not None else "Newly documented"
-                    after = change.after if change.after is not None else "Unknown"
-                    rows.append(f"{change.label} · {before} → {after} {change.unit}")
-                card = sl.stack(card, sl.paragraph("\n".join(rows)))
-        return build, card, has_schematic, owners
+        has_lineage = False
+        if build.submission_status is BuildStatus.APPROVED:
+            successors, _ = await application.build_queries.iterations(build)
+            has_lineage = bool(build.predecessor_id or successors)
+        return build, card, has_schematic, owners, has_lineage
 
     @override
     def render(self) -> sl.DocumentLike[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]:
@@ -256,13 +256,13 @@ class _BuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
         assert projection is not None
         if projection.value is None:
             return (sl.note(tr(t"build-search-build-unavailable = That build is no longer available.")),)
-        build, node, has_schematic, owners = projection.value
+        build, node, has_schematic, owners, has_lineage = projection.value
         if self._decision is not None:
             return (node, self._decision)
         nodes: list[sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]] = [node]
         if build.credits:
             nodes.append(credit_choices(build.credits, owners))
-        if actions := self._detail_actions(build, has_schematic=has_schematic):
+        if actions := self._detail_actions(build, has_schematic=has_schematic, has_lineage=has_lineage):
             nodes.append(actions)
         nodes.extend(self.controller.controls())
         if has_schematic and self._personal:
@@ -277,12 +277,48 @@ class _BuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
         self._show_schematics = not self._show_schematics
 
     def _detail_actions(
-        self, build: Build, *, has_schematic: bool
+        self, build: Build, *, has_schematic: bool, has_lineage: bool
     ) -> sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]] | None:
         actions: list[
             sl.semantic.Action[sd.Request[Any, RedstoneSquid]] | sl.semantic.RoutedAction | sl.semantic.Link
         ] = []
         assert build.id is not None
+        if build.submission_status is BuildStatus.APPROVED:
+            actions.extend(
+                (
+                    sl.routed_action(
+                        tr(t"build-standing-action = Standings"),
+                        StandingsScreen.open.custom_id(build_id=build.id),
+                        key="standings",
+                    ),
+                    sl.routed_action(
+                        tr(t"build-save-action = Save"),
+                        LibraryScreen.for_build.custom_id(build_id=build.id),
+                        key="save",
+                    ),
+                    sl.routed_action(
+                        tr(t"build-similar-action = Similar"),
+                        similar_builds.custom_id(build_id=build.id),
+                        key="similar",
+                    ),
+                )
+            )
+            if has_lineage:
+                actions.append(
+                    sl.routed_action(
+                        tr(t"build-lineage-action = Lineage"),
+                        LineageScreen.open_detail.custom_id(build_id=build.id),
+                        key="lineage",
+                    )
+                )
+            if BUILD_SUBMISSION_CREATE in self.grants:
+                actions.append(
+                    sl.routed_action(
+                        tr(t"build-variation-action = Start a variation"),
+                        start_variation.custom_id(build_id=build.id),
+                        key="variation",
+                    )
+                )
         if (
             build.edit_access(self._actor_account_id, may_edit_any=BUILD_SUBMISSION_EDIT in self.grants)
             is not EditAccess.NONE
@@ -317,14 +353,6 @@ class _BuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
                     key="view-web",
                 )
             )
-            if BUILD_SUBMISSION_CREATE in self.grants:
-                actions.append(
-                    sl.link(
-                        tr(t"build-browse-iterate = Submit an iteration"),
-                        f"{self._client.notification_site_url}/builds/{build.id}/iterate",
-                        key="iterate",
-                    )
-                )
         if has_schematic:
             actions.append(
                 sl.action(
@@ -336,6 +364,13 @@ class _BuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
                 )
             )
         if build.submission_status is BuildStatus.PENDING and BUILD_SUBMISSION_APPROVE in self.grants:
+            actions.append(
+                sl.routed_action(
+                    tr(t"record-impact-action = Record impact"),
+                    review_impact.custom_id(build_id=build.id),
+                    key="impact",
+                )
+            )
             actions.append(
                 sl.action(
                     tr(t"bot-submission-build-browse-approve = Approve"),
@@ -1150,7 +1185,7 @@ def credit_choices(
                 credit.name if credit.role is CreditRole.CREATOR else f"{credit.name} ({credit.role.value})",
                 key=str(position),
                 description=tr(t"build-credit-open-page = Open creator page")
-                if position in owners
+                if position in owners or credit.name_id is not None
                 else tr(t"build-credit-search-name = Builds credited to this name"),
             )
             for position, credit in enumerate(credits[:MAX_CREDITS_LISTED])
@@ -1169,6 +1204,10 @@ async def _open_credit(
         # Dispatched by address: the creator page module imports this one.
         router = request.client.ui_router
         await router.dispatch(request, router.resolve(f"/creators/{public_id}"))
+        return
+    if (alias_id := credits[position].name_id) is not None:
+        router = request.client.ui_router
+        await router.dispatch(request, router.resolve(f"/credits/{alias_id}"))
         return
     query = f"creator:{render_value(credits[position].name, quoted=True)}"
     await request.respond(await BuildBrowseScreen.create_search(request, query=query, typed=False))

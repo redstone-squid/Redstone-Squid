@@ -430,7 +430,7 @@ def grouped_build() -> BuildSearchHit:
         evidence=SearchEvidence((FieldMatch("title", "2x2 Seamless Door", ((0, 3),)),)),
         records=(
             RecordSearchHit(
-                "result:1",
+                "record:1",
                 catalogue_name("Smallest 2x2 Door", "Java Edition"),
                 42,
                 "2x2 Seamless Door",
@@ -445,7 +445,7 @@ def grouped_build() -> BuildSearchHit:
                 ),
             ),
             RecordSearchHit(
-                "result:2",
+                "record:2",
                 catalogue_name("Fastest 2x2 Door", "Java Edition"),
                 42,
                 "2x2 Seamless Door",
@@ -457,7 +457,7 @@ def grouped_build() -> BuildSearchHit:
     )
 
 
-def test_record_result_summarizes_tied_holders() -> None:
+def test_record_result_names_tied_holders() -> None:
     record = replace(
         grouped_build().records[0],
         holders=(
@@ -473,14 +473,16 @@ def test_record_result_summarizes_tied_holders() -> None:
     description = source_text(_result_description(record, SearchRequest("smallest")), format="plain")
     assert description.splitlines() == [
         "Smallest 2x2 Door (Java Edition)",
-        "\u200b\u300048 blocks · 2 builds share this record",
+        "\u200b\u300048 blocks",
+        "#42 Seamless Door",
+        "#57 Flush Door",
     ]
 
 
-def test_frontier_summary_counts_distinct_builds() -> None:
+def test_frontier_summary_lists_distinct_builds() -> None:
     record = replace(grouped_build().records[0], criterion=RecordCriterion.FRONTIER)
     description = source_text(_result_description(record, SearchRequest("frontier")), format="plain")
-    assert description.splitlines()[-1].strip().endswith("2 builds on the frontier")
+    assert description.splitlines()[-1].strip() == "#57"
 
 
 def test_record_shows_credit_and_highlights_the_criterion_once() -> None:
@@ -598,7 +600,7 @@ async def test_grouped_record_and_holder_navigation_preserves_the_search_page() 
         await ui.select("search.open", ["build:42"])
         assert "Build card #42" in ui.texts()
         await ui.press("search-show-records")
-        await ui.select("search-records.open", ["result:1"])
+        await ui.select("search-records.open", ["record:1"])
         await ui.press("holder-57")
         assert "Build card #57" in ui.texts()
         await ui.press("search-back-records")
@@ -643,7 +645,7 @@ async def test_many_grouped_records_and_ties_remain_browsable_within_discord_lim
         records=tuple(
             replace(
                 hit.records[0],
-                source_id=f"result:{index}",
+                source_id=f"record:{index}",
                 catalogue_name=catalogue_name(f"Record {index}: " + "2x2 seamless piston door " * 5),
                 evidence=SearchEvidence(),
                 holder_build_ids=(42, *range(100, 130)),
@@ -666,7 +668,7 @@ async def test_many_grouped_records_and_ties_remain_browsable_within_discord_lim
             load.assert_not_awaited()
             await ui.press("search-show-records")
             load.assert_awaited_once()
-            await ui.select("search-records.open", ["result:3"])
+            await ui.select("search-records.open", ["record:3"])
             assert any("Lowest volume" in text for text in ui.texts())
             assert any("Builds sharing this record" in text for text in ui.texts())
             ui.assert_within_limits()
