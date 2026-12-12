@@ -12,7 +12,7 @@ import weakref
 
 import pytest
 
-from squid_reactivity import Reactive, ReactiveConflictError, addresses, state, transaction
+from squid_reactivity import Reactive, ReactiveConflictError, addresses, capture_reads, state, transaction
 from squid_reactivity._access import _CURRENT_TRANSACTION
 from squid_reactivity.diagnostics import EventLedger, observe_events
 from squid_reactivity.subscriptions import Subscriptions
@@ -65,6 +65,16 @@ def test_staging_reads_its_branch_without_mutating_canonical_state() -> None:
         assert seen == [0]
 
     assert votes.value == 2
+
+
+def test_version_tracking_does_not_materialize_snapshots(monkeypatch: pytest.MonkeyPatch) -> None:
+    def unexpected_snapshot(self: ReferenceEngine) -> None:
+        pytest.fail("version tracking requested a snapshot")
+
+    monkeypatch.setattr(ReferenceEngine, "snapshot", unexpected_snapshot)
+    document = Replica("a").open("project")
+    with transaction():
+        document.counter("votes").increment(1)
 
 
 def test_document_reads_produce_subscribable_dependencies() -> None:
@@ -552,13 +562,14 @@ def test_duplicate_operations_remain_a_reactive_noop_after_envelope_deduplicatio
     target._seen_update_ids.clear()
     snapshots = []
     target.subscribe(snapshots.append)
-    version = target._version_cell.version
+    with capture_reads() as dependencies:
+        target.snapshot()
     ledger = EventLedger()
     with observe_events(ledger):
         target.import_update(encoded)
 
         assert target.counter("votes").value == 1
-        assert target._version_cell.version == version
+        assert dependencies.current()
         assert snapshots == []
         assert ledger.results[-1].changes == ChangeReport()
 

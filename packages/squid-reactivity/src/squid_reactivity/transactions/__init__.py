@@ -1,6 +1,7 @@
 """Transactions, their identities, outcomes, and reversible changes."""
 
 from squid_reactivity._access import block_writes, relaxed_read, strong_read
+from squid_reactivity._cells import VersionSource
 from squid_reactivity._errors import (
     FrameworkIntegrityError,
     FreshTransactionError,
@@ -87,6 +88,7 @@ __all__ = [
     "TransactionValidationError",
     "TransactionView",
     "UndeclaredStateError",
+    "VersionSource",
     "apply_conditional_patches",
     "block_writes",
     "current_causality",

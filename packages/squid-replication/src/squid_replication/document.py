@@ -12,9 +12,6 @@ from typing import Any, override
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from squid_reactivity import ReactiveConflictError
-from squid_reactivity.internals import Cell as _Cell
-from squid_reactivity.internals import SubscriberRegistry
-from squid_reactivity.topics import CellAddress
 from squid_reactivity.transactions import (
     ActorRef,
     CausalRef,
@@ -25,6 +22,7 @@ from squid_reactivity.transactions import (
     TransactionContribution,
     TransactionPurpose,
     TransactionView,
+    VersionSource,
     enlist,
     transaction,
     transaction_participant,
@@ -256,7 +254,7 @@ class _ReplicationParticipant:
     def apply(self, prepared: object) -> None:
         if self.document.engine.change_token(prepared) is not None:
             self.document.engine.apply(prepared)
-            self.document._version_cell.write(self.document.engine.snapshot())
+            self.document._advance_version()
         # A nested import can still roll back until the outer transaction commits.
         if self.remote_update_id is not None:
             self.document._remember_update(self.remote_update_id)
@@ -276,7 +274,7 @@ class _ReplicationParticipant:
                 self.document._publish_update(prepared, self._transaction_context)
 
 
-class ReplicatedDocument:
+class ReplicatedDocument(VersionSource):
     """Expose transaction-aware snapshots and mutations for one replicated document.
 
     Container mutations require a Squid transaction and are staged on an isolated
@@ -289,11 +287,10 @@ class ReplicatedDocument:
     """
 
     def __init__(self, document_id: str, engine: ReplicationEngine[Any, Any, Any, Any]) -> None:
+        super().__init__()
         self.document_id = document_id
         self.engine = engine
         self.closed = False
-        self._reactive_subscribers: SubscriberRegistry = {}
-        self._version_cell = _Cell(engine.snapshot(), address=CellAddress(self, "version"))
         self._listeners: set[Any] = set()
         self._update_listeners: set[Callable[[ReplicationUpdate], None]] = set()
         self._pending_updates: deque[ReplicationUpdate] = deque(maxlen=_PENDING_UPDATE_LIMIT)
@@ -340,7 +337,7 @@ class ReplicatedDocument:
     def snapshot(self) -> Any:
         """Return the staged snapshot inside an editing transaction, otherwise committed state."""
         self._ensure_open()
-        self._version_cell.read()
+        self._track_version()
         participant = transaction_participant(self)
         return (
             participant.branch.snapshot()
@@ -536,7 +533,7 @@ class ReplicatedDocument:
         """Reject future document operations and clear subscriptions and transport buffers."""
         self.closed = True
         self._listeners.clear()
-        self._reactive_subscribers.clear()
+        self._clear_version_subscribers()
         self._update_listeners.clear()
         self._pending_updates.clear()
         self._seen_updates.clear()
@@ -555,7 +552,7 @@ class ReplicatedDocument:
         return participant
 
     def _notify(self) -> None:
-        CellAddress(self, "version").publish()
+        self._publish_version()
         for callback in tuple(self._listeners):
             callback(self.snapshot())
 

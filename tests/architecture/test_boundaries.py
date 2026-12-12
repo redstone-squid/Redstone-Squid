@@ -322,8 +322,7 @@ def test_slack_package_stays_a_leaf() -> None:
 def test_private_names_do_not_cross_distribution_boundaries() -> None:
     """Reject leading-underscore names imported from sibling distributions.
 
-    Modules within one distribution may share private names. Sibling packages use public
-    exports, including the supported exports in `squid_reactivity.internals`.
+    Modules within one distribution may share private names. Sibling packages use public exports.
     """
     violations: list[tuple[str, int, str]] = []
     for root in SCAN_ROOTS:
@@ -342,22 +341,6 @@ def test_private_names_do_not_cross_distribution_boundaries() -> None:
                     for alias in node.names
                     if alias.name.startswith("_")
                 )
-
-    assert violations == []
-
-
-def test_application_does_not_import_reactivity_internals() -> None:
-    """Keep `squid_reactivity.internals` for the framework packages that integrate with storage.
-
-    The application builds on the public API. A need for an internal name there means the
-    public API is missing something.
-    """
-    violations = [
-        (str(path), node.lineno)
-        for path in Path("squid").rglob("*.py")
-        for node in source_nodes(source_tree(path))
-        if isinstance(node, ast.ImportFrom) and node.module == "squid_reactivity.internals"
-    ]
 
     assert violations == []
 

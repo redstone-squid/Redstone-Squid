@@ -114,7 +114,7 @@ class _Cell[ValueT](_ReactiveSource):
     use committed storage. An unassigned cell contains _MISSING, distinct from None.
     Addressed reads can become transaction preconditions and reactive dependencies.
 
-    Topic handles also use cells, solely to track a version without a value.
+    VersionSource uses an unassigned cell to participate in transaction read checks.
     """
 
     __slots__ = ("__weakref__", "_address", "identity", "reversible", "value", "version")
@@ -188,6 +188,33 @@ class _Cell[ValueT](_ReactiveSource):
             if entry is not None:
                 return entry.version
         return self.version
+
+
+class VersionSource(SubscriptionSource):
+    """Base for transaction participants that store their own state.
+
+    Call _track_version() on reads, _advance_version() when applying a change,
+    and _publish_version() during finalization. Readers subscribe to the owner's
+    "version" address. Strong reads require that version to hold through commit.
+    """
+
+    __slots__ = ("_reactive_subscribers", "_version_cell")
+
+    def __init__(self) -> None:
+        self._reactive_subscribers: SubscriberRegistry = {}
+        self._version_cell = _Cell[None](address=CellAddress(self, "version"))
+
+    def _track_version(self) -> None:
+        self._version_cell.read()
+
+    def _advance_version(self) -> None:
+        self._version_cell.touch()
+
+    def _publish_version(self) -> None:
+        CellAddress(self, "version").publish()
+
+    def _clear_version_subscribers(self) -> None:
+        self._reactive_subscribers.clear()
 
 
 class _Version(_ReactiveSource):

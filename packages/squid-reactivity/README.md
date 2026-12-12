@@ -305,6 +305,7 @@ and can change in any release.
 - `squid_reactivity` has what models and their readers need: fields, computed values,
   transactions, read tracking, effects, and common errors.
 - `squid_reactivity.transactions` adds read policies, participants, results, patches, and errors.
+  Participants can inherit `VersionSource` to track reads of externally stored state.
 - `squid_reactivity.subscriptions` manages subscriptions and listener lifetimes.
 - `squid_reactivity.diagnostics` has event snapshots, sinks, and redaction.
 - `squid_reactivity.resources` and `squid_reactivity.operations` have asynchronous values and
@@ -314,8 +315,6 @@ and can change in any release.
   computed values, for debugging tools.
 - `squid_reactivity.completion` has `Completion`, an asynchronous result several tasks can await.
 - `squid_reactivity.testing` runs callbacks at named points of a commit, to test interleavings.
-- `squid_reactivity.internals` exposes storage and execution types to packages that integrate
-  closely, such as a UI runtime. It is public to import but carries no stability promise.
 
 Inside the package, `_model` declares fields, `_cells` stores values, and `_derived` caches
 computations. `_evaluation` scopes each run and `_tracking` records and validates its inputs.
