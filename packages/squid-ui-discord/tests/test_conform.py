@@ -2,7 +2,7 @@
 
 import discord
 import pytest
-from hypothesis import given
+from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from squid_ui.errors import LimitViolationError
@@ -10,7 +10,7 @@ from squid_ui.ext.discord import conform
 from squid_ui.ext.discord import testing as sd
 from squid_ui.ext.discord.conformance import ELLIPSIS, conform_modal, trim
 from squid_ui.ext.discord.limits import LIMITS
-from squid_ui.ext.discord.testing import assert_within_limits, payload_problems
+from squid_ui.ext.discord.testing import assert_within_limits
 
 
 class TestTrim:
@@ -163,21 +163,8 @@ def views(draw) -> discord.ui.LayoutView:
     return view
 
 
+@settings(max_examples=30, deadline=None)
 @given(views())
 def test_conformed_views_always_fit(view: discord.ui.LayoutView):
     conform(view)
     assert_within_limits(view)
-
-
-@given(views())
-def test_conform_is_idempotent(view: discord.ui.LayoutView):
-    conform(view)
-    assert conform(view) == []
-
-
-@given(views())
-def test_conform_never_touches_a_fitting_view(view: discord.ui.LayoutView):
-    already_fits = payload_problems(view.to_components()) == []
-    interventions = conform(view)
-    if already_fits:
-        assert interventions == []

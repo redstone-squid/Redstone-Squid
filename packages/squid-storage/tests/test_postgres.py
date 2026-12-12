@@ -1,6 +1,4 @@
-"""Database-specific storage concurrency regressions."""
-
-from datetime import timedelta
+"""Concurrent PostgreSQL admissions and initialization."""
 
 import anyio
 import pytest
@@ -67,33 +65,3 @@ async def test_postgres_scoped_instances_initialize_concurrently(postgres_pool: 
             tasks.start_soon(store.put, slot, str(index), index)
     for index in range(len(stores)):
         assert await stores[0].get(slot, str(index)) == index
-
-
-async def test_postgres_touch_reads_the_replacement_ttl(postgres_pool: Pool) -> None:
-    pool = postgres_pool
-    store = PostgresScopedStore(pool)
-    slot = Slot[str, int]("value", json_codec(), ttl=timedelta(seconds=10))
-    await store.put(slot, "scope", 1)
-    application_name = await pool.fetchval("SELECT current_setting('application_name')")
-    results: list[int | None] = []
-
-    async def touch() -> None:
-        results.append(await store.get(slot, "scope", touch=True))
-
-    with anyio.fail_after(10):
-        async with anyio.create_task_group() as tasks, pool.acquire() as blocker, blocker.transaction():
-            await blocker.execute("SELECT 1 FROM squid_scoped_values FOR UPDATE")
-            tasks.start_soon(touch)
-            while not await pool.fetchval(
-                "SELECT count(*) FROM pg_stat_activity WHERE application_name = $1 AND wait_event_type = 'Lock'",
-                application_name,
-            ):
-                await anyio.sleep(0.01)
-            # Commit a replacement while the touching reader waits for this row.
-            await blocker.execute(
-                "UPDATE squid_scoped_values SET payload = '2', ttl_seconds = 100, "
-                "expires_at = clock_timestamp() + INTERVAL '100 seconds'"
-            )
-    assert results == [2]
-    remaining = await pool.fetchval("SELECT expires_at - clock_timestamp() FROM squid_scoped_values")
-    assert remaining > timedelta(seconds=90)

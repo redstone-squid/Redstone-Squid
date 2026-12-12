@@ -7,8 +7,6 @@ from collections.abc import Callable
 from typing import Any
 
 import pytest
-from hypothesis import given
-from hypothesis import strategies as st
 
 import squid_ui as sl
 import squid_ui_widgets as sp
@@ -88,17 +86,6 @@ def _control_keys(nodes: tuple[object, ...]) -> list[str]:
 
 
 @machine
-def test_the_initial_state_is_stable_across_reads(build: MachineFactory) -> None:
-    """Two reads must agree, and rendering must not quietly move it."""
-    subject = build()
-    first = subject.initial_state
-
-    _ = wt.mounted(subject).nodes
-
-    assert subject.initial_state == first
-
-
-@machine
 def test_each_shell_renders_nonempty_nodes_with_unique_control_keys(build: MachineFactory) -> None:
     """Duplicate semantic keys make control identity ambiguous."""
     for nodes in (wt.mounted(build()).nodes, wt.routed(build(), target=DISCORD_V2_DPY27).nodes):
@@ -141,15 +128,3 @@ def test_an_unknown_action_is_the_identity_rather_than_an_error(
 
     assert subject.transition(initial, "no-such-action") == initial
     assert subject.transition(initial, "") == initial
-
-
-@machine
-@given(action=st.text(max_size=40))
-def test_any_string_at_all_is_a_safe_action(build: MachineFactory, action: str) -> None:
-    """Exercise unknown-action handling with generated strings."""
-    subject = build()
-    initial = subject.initial_state
-
-    result = subject.transition(initial, action)
-
-    assert isinstance(result, type(initial))

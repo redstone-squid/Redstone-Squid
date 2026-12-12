@@ -1,8 +1,5 @@
 # The Squid vocabulary
 
-**Status: applied 2026-08-26. `tests/architecture/test_naming.py` enforces the
-retired vocabulary across public and private identifiers.**
-
 One dictionary for `squid-ui`, `squid-reactivity`, `squid-replication`, `squid-storage`,
 `squid-ui-discord`, `squid-ui-slack`, and `squid-ui-widgets`, covering head nouns, suffixes, callable verbs, and
 private identifiers.
@@ -289,19 +286,6 @@ The seven the dictionary could not make on its own, and what they were decided t
 7. **`MessageRootOptions` stays, exempt.** A `TypedDict` of keyword arguments is typing machinery,
    not a `Spec`.
 
-## What the test enforces
-
-`tests/architecture/test_naming.py` enforces:
-
-- retired suffixes and callable names across public, private, module, and nested definitions
-- retired identifier words across attributes, parameters, and local variables
-- annotation-guided vocabulary for words that remain valid in unrelated contexts
-- the agent-noun, single-letter-prefix, one-name-one-class, and lifetime-verb rules
-
-Suffix and verb checks are denylists. The exported surface is too varied for a useful
-allowlist: it would reject domain nodes such as `Heading`, `Paragraph`, and `Gallery`, or
-require more exceptions than rules. New synonyms fail without constraining new concepts.
-
 ## Exceptions and boundaries
 
 - `DurableAddress` and `MessageAddress` stay separate because one is what a stored record
@@ -309,7 +293,7 @@ require more exceptions than rules. New synonyms fail without constraining new c
 - `BusySpec` is an interim-paint recipe, not a settled result.
 - `semantic.Summary` keeps the HTML `<summary>` term of art.
 - `PatternControls.content/action/choices/form` mirror the module-level factories.
-- The naming checks cover the seven packages. Application repositories keep their own domain
+- The vocabulary covers the seven packages. Application repositories keep their own domain
   verbs where changing them would alter API operation names.
 
 Scene, durability, profiler, and durable-store formats use the vocabulary-correct shape as
