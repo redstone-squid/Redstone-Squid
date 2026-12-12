@@ -24,8 +24,10 @@ from squid.core.voting.domain import (
     PollScope,
     Voter,
     VoteSessionSnapshot,
+    VoteStatus,
 )
 from squid_i18n import Localization, localization_scope
+from squid_ui.ext.discord.messages.payload import MessagePayload
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 if TYPE_CHECKING:
@@ -105,6 +107,12 @@ class VoteSessionRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
         )
 
         cards: dict[Localization, sl.LayoutNode[ComponentsV2Target, sd.Request]] = {}
+        payloads: dict[tuple[Localization, tuple[tuple[str, str], ...]], MessagePayload] = {}
+        submission_url = (
+            f"{self.bot.notification_site_url}/submissions/{target.submission_id}?review_session_id={snapshot.id}"
+            if target.submission_id and self.bot.notification_site_url
+            else None
+        )
         posts: list[DesiredPost] = []
         for channel_id, (guild_id, locale) in destinations.items():
             localization = publication_localization(self.bot, guild_id, locale)
@@ -132,22 +140,18 @@ class VoteSessionRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
                             published_media=application.published_build_media,
                         )
                     cards[localization] = card
-                # Rendered per post: the guild decides which emoji the instructions name.
-                posts.append(
-                    DesiredPost(
-                        channel_id=channel_id,
-                        guild_id=guild_id,
-                        surface="build_review",
-                        payload=render_build_review(
-                            cards[localization],
-                            snapshot,
-                            guild_id,
-                            f"{self.bot.notification_site_url}/submissions/{target.submission_id}?review_session_id={snapshot.id}"
-                            if target.submission_id and self.bot.notification_site_url
-                            else None,
-                        ),
-                    )
+                # Only open cards name the destination guild's vote emoji.
+                aliases = (
+                    ()
+                    if snapshot.status is VoteStatus.CLOSED
+                    else tuple((alias.option_id, alias.emoji) for alias in snapshot.menu.aliases_for_guild(guild_id))
                 )
+                key = (localization, aliases)
+                if key not in payloads:
+                    payloads[key] = render_build_review(cards[localization], snapshot, guild_id, submission_url)
+            posts.append(
+                DesiredPost(channel_id=channel_id, guild_id=guild_id, surface="build_review", payload=payloads[key])
+            )
         return posts
 
     async def _delete_log(self, snapshot: VoteSessionSnapshot, channels: dict[int, int]) -> Sequence[DesiredPost]:
@@ -190,28 +194,35 @@ class VoteSessionRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
         if not destinations:
             return ()
         voter_ids = await self._voter_discord_ids(snapshot)
+        payloads: dict[Localization, MessagePayload] = {}
         posts: list[DesiredPost] = []
         for channel_id, (guild_id, locale) in destinations.items():
             localization = publication_localization(self.bot, guild_id, locale)
-            with localization_scope(localization):
-                payload = render_generic_poll(snapshot, voter_ids)
-            posts.append(DesiredPost(channel_id=channel_id, guild_id=guild_id, surface="vote_card", payload=payload))
+            if localization not in payloads:
+                with localization_scope(localization):
+                    payloads[localization] = render_generic_poll(snapshot, voter_ids)
+            posts.append(
+                DesiredPost(
+                    channel_id=channel_id, guild_id=guild_id, surface="vote_card", payload=payloads[localization]
+                )
+            )
         return posts
 
     async def _voter_discord_ids(self, snapshot: VoteSessionSnapshot) -> dict[Voter, int]:
         """Snowflakes to mention this poll's voters by, only when the card shows them."""
-        poll = snapshot.poll
-        if poll is None or poll.visibility != "visible_live":
+        if snapshot.is_anonymous or snapshot.status not in {VoteStatus.OPEN, VoteStatus.CLOSED}:
             return {}
-        resolved = {
-            selection.voter: selection.voter.discord_user_id
-            for selection in snapshot.selections
-            if selection.voter.discord_user_id is not None
-        }
-        account_ids = [selection.voter.account_id for selection in snapshot.selections]
-        accounts = await self.bot.current_application().accounts.get_accounts(
-            [item for item in account_ids if item is not None]
-        )
+        resolved: dict[Voter, int] = {}
+        account_ids: list[int] = []
+        for selection in snapshot.selections:
+            voter = selection.voter
+            if voter.discord_user_id is not None:
+                resolved[voter] = voter.discord_user_id
+            elif voter.account_id is not None:
+                account_ids.append(voter.account_id)
+        if not account_ids:
+            return resolved
+        accounts = await self.bot.current_application().accounts.get_accounts(account_ids)
         for account_id, account in accounts.items():
             identity = account.most_recent_identity_for(IdentityProvider.DISCORD)
             if identity is not None and identity.discord_id is not None:

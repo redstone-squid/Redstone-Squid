@@ -2,6 +2,7 @@
 
 import dataclasses
 import json
+from collections import defaultdict
 from collections.abc import Mapping
 
 import squid_ui as sl
@@ -297,6 +298,11 @@ def _poll_body(
     total = sum(weighted.values())
     # Role weights only need explaining when they changed some option's total.
     show_weight = any(weighted.get(key, 0) != count for key, count in raw.items())
+    mentions: defaultdict[str, list[Text]] = defaultdict(list)
+    if voter_discord_ids and not snapshot.is_anonymous:
+        for vote in snapshot.selections:
+            if (discord_id := voter_discord_ids.get(vote.voter)) is not None:
+                mentions[vote.option_id].append(sl.mention(discord_id))
     details: dict[str, sl.TextLike] = {}
     for option, _ in rows:
         count = raw.get(option.id, 0)
@@ -315,12 +321,7 @@ def _poll_body(
             if show_weight
             else sl.md(t"**{votes}** · {percent}")
         )
-        voters = [
-            sl.mention(discord_id)
-            for vote in snapshot.selections
-            if vote.option_id == option.id and (discord_id := voter_discord_ids.get(vote.voter)) is not None
-        ]
-        if not snapshot.is_anonymous and voters:
+        if voters := mentions.get(option.id):
             detail = sl.md(t"{detail} · {Text.join(', ', voters)}")
         details[option.id] = detail
     nodes: list[sl.LayoutNode[ComponentsV2Target, sd.Request]] = [poll_choices(choices, details)]
