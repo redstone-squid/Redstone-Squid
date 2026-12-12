@@ -221,27 +221,27 @@ async def test_sqlite_checks_lease_after_waiting_for_the_writer(
     assert record is not None and record.snapshot_payload == "initial"
 
 
-async def test_sqlite_store_serializes_claim_contention(tmp_path: Path) -> None:
-    path = tmp_path / "sessions.sqlite3"
-    writer = SQLiteSessionStore(path)
-    reservation = await writer.reserve("scope", "writer", 30)
-    assert reservation is not None
-    token = await writer.commit(
-        reservation, key="session", snapshot_payload="snapshot", record_payload="record", victims=(), lease_seconds=30
-    )
-    assert token is not None
-    assert await writer.release(token)
-    contenders = [SQLiteSessionStore(path), SQLiteSessionStore(path)]
-    results: list[bool] = []
+async def test_claim_contention_allows_one_writer_and_the_loser_can_retry(backend: StorageBackend) -> None:
+    store = backend.sessions
+    token = await backend.publish("session")
+    assert await store.release(token)
+    results: dict[str, ClaimToken | None] = {}
 
-    async def claim(store: SQLiteSessionStore, owner: str) -> None:
-        results.append(await store.claim("session", owner, 30.0) is not None)
+    async def claim(owner: str) -> None:
+        results[owner] = await backend.session_client().claim("session", owner, 30)
 
     async with anyio.create_task_group() as tasks:
-        tasks.start_soon(claim, contenders[0], "first")
-        tasks.start_soon(claim, contenders[1], "second")
+        tasks.start_soon(claim, "first")
+        tasks.start_soon(claim, "second")
 
-    assert sorted(results) == [False, True]
+    (winner,) = (token for token in results.values() if token is not None)
+    (loser,) = (owner for owner, token in results.items() if token is None)
+    assert await store.save(winner, "first", "")
+    assert await store.release(winner)
+    successor = await store.claim("session", loser, 30)
+    assert successor is not None
+    assert not await store.save(winner, "stale", "")
+    assert await store.save(successor, "second", "")
 
 
 def test_session_store_rejects_unsafe_table_names(tmp_path: Path) -> None:

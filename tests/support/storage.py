@@ -57,6 +57,14 @@ class StorageBackend:
             self.sessions = PostgresSessionStore(pool)
             self.scoped = PostgresScopedStore(pool)
 
+    def session_client(self) -> DurableSessionStore:
+        """Open a competing client on the same data, sharing the in-memory store."""
+        if isinstance(self.sessions, SQLiteSessionStore):
+            return SQLiteSessionStore(self.sessions.path, clock=self.clock)
+        if self.pool is not None:
+            return PostgresSessionStore(self.pool)
+        return self.sessions
+
     def clock(self) -> float:
         return self.now
 

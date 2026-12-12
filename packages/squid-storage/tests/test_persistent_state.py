@@ -10,6 +10,7 @@ import pytest
 
 from squid_reactivity import Reactive, state, transaction
 from squid_storage import MemoryScopedStore, PersistentStatePool, Slot, json_codec
+from tests.support.storage import StorageBackend
 
 
 class Preferences(Reactive):
@@ -45,9 +46,10 @@ async def test_load_hydrates_and_reuses_the_canonical_handle(
 
 
 async def test_committed_state_persists_but_rolled_back_state_does_not(
+    backend: StorageBackend,
     slot: Slot[str, Mapping[str, object]],
 ) -> None:
-    store = MemoryScopedStore()
+    store = backend.scoped
     pool = PersistentStatePool(make_preferences, store=store, slot=slot)
 
     async with anyio.create_task_group() as tasks:
@@ -184,9 +186,10 @@ async def test_a_commit_after_close_is_reported_rather_than_dropped(
 
 
 async def test_a_dropped_generation_stops_persisting_to_the_slot_it_no_longer_owns(
+    backend: StorageBackend,
     slot: Slot[str, Mapping[str, object]],
 ) -> None:
-    store = MemoryScopedStore()
+    store = backend.scoped
     pool = PersistentStatePool(make_preferences, store=store, slot=slot)
 
     async with anyio.create_task_group() as tasks:
@@ -493,22 +496,28 @@ async def test_shutdown_during_hydration_does_not_publish_a_handle(slot: Slot[st
 
 
 @pytest.mark.parametrize("supersede", [False, True])
+@pytest.mark.parametrize("stored", [False, True], ids=["before-write", "before-ack"])
 async def test_cancelled_write_resumes_with_the_latest_snapshot(
-    slot: Slot[str, Mapping[str, object]], supersede: bool
+    backend: StorageBackend,
+    slot: Slot[str, Mapping[str, object]],
+    monkeypatch: pytest.MonkeyPatch,
+    supersede: bool,
+    stored: bool,
 ) -> None:
     entered = asyncio.Event()
+    store = backend.scoped
+    put = store.put
+    attempts: list[Mapping[str, object]] = []
 
-    class PausedOnce(MemoryScopedStore):
-        @override
-        async def put[S: Hashable, V](
-            self, slot: Slot[S, V], scope: S, value: V, *, ttl: timedelta | None = None
-        ) -> None:
-            if not entered.is_set():
-                entered.set()
-                await anyio.sleep_forever()
-            await super().put(slot, scope, value, ttl=ttl)
+    async def pause_once(slot: Slot[str, Mapping[str, object]], scope: str, value: Mapping[str, object]) -> None:
+        attempts.append(value)
+        if stored or entered.is_set():
+            await put(slot, scope, value)
+        if not entered.is_set():
+            entered.set()
+            await anyio.sleep_forever()
 
-    store = PausedOnce()
+    monkeypatch.setattr(store, "put", pause_once)
     errors: list[BaseException] = []
     pool = PersistentStatePool(make_preferences, store=store, slot=slot, on_error=errors.append)
     with anyio.fail_after(2):
@@ -521,9 +530,12 @@ async def test_cancelled_write_resumes_with_the_latest_snapshot(
                 model.theme = "blue"
             first.cancel_scope.cancel()
 
+        assert await store.get(slot, "guild") == ({"theme": "light"} if stored else None)
+        expected = {"theme": "blue" if supersede else "light"}
         async with anyio.create_task_group() as second:
             await second.start(pool.run)
             await pool.flush()
-            assert await store.get(slot, "guild") == {"theme": "blue" if supersede else "light"}
+            assert attempts == [{"theme": "light"}, expected]
+            assert await store.get(slot, "guild") == expected
             await pool.close()
     assert errors == []
