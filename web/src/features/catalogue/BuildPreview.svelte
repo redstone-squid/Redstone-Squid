@@ -44,6 +44,7 @@
     width={square ? 80 : PREVIEW_FRAME.width}
     height={square ? 80 : PREVIEW_FRAME.height}
     aspect={square ? "square" : "natural"}
+    fit={square ? "cover" : "contain"}
     fallback={thumbnail === undefined ? "label" : "icon"}
     {priority}
     fallbackLabel={src === null ? m.buildNoPreview() : m.buildImageUnavailable()}

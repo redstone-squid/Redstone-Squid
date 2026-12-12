@@ -1,6 +1,7 @@
 import { render, screen, within } from "@testing-library/svelte";
 import { describe, expect, it } from "vitest";
 import BuildDetailPage from "@/features/catalogue/BuildDetail.svelte";
+import BuildPreview from "@/features/catalogue/BuildPreview.svelte";
 import BuildRow from "@/features/catalogue/BuildRow.svelte";
 import BuildTable from "@/features/catalogue/BuildTable.svelte";
 import RecordDetail from "@/features/catalogue/RecordDetail.svelte";
@@ -31,6 +32,13 @@ const only = (minor: number, patch: number) => ({
 const run = (first: number, last: number) => ({ first: java(21, first), last: java(21, last) });
 
 describe("catalogue", () => {
+  it("keeps the entire original visible when a build has no medium preview", () => {
+    const [build] = buildFixtures();
+    if (!build) throw new Error("The workbench needs a build fixture.");
+    render(BuildPreview, { build });
+    expect(screen.getByRole("img")).toHaveClass("object-contain");
+  });
+
   it.each([
     [
       "Fastest Smallest 5×5 Piston Door (Directional)",
