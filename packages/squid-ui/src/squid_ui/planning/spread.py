@@ -24,6 +24,7 @@ when anchors disappear or the previous spread exceeds the current limits.
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, replace
 from itertools import pairwise, product
+from math import prod
 from typing import Any
 
 from squid_ui import scene
@@ -49,8 +50,7 @@ from squid_ui.target_types import RenderTarget, Structure
 # one oversized child; cutting cannot help then, and the original error is raised.
 _DOES_NOT_FIT = (UnsolvableLayoutError, LayoutSearchExhaustedError)
 
-# Above this many candidate cut combinations, balancing aims for an even share of the
-# children per message instead of planning every combination.
+# Bound the number of spreads compared after we find the fewest messages that fit.
 _BALANCE_COMBINATIONS = 6
 
 
@@ -134,6 +134,7 @@ class _MessageSpreadSearch[BodyT: scene.Body, RenderTargetT, AdapterT]:
         self.request = request
         self.cache = cache
         target = request.target.reserve(request.reservation)
+        self.capacities = target.capacities
         self.select_capacity = target.dialect.input_policy(target.limits).select_options_per_page
         self.pieces = tuple(_pieces(document.children, self.select_capacity))
         self.count = len(self.pieces)
@@ -208,7 +209,10 @@ class _MessageSpreadSearch[BodyT: scene.Body, RenderTargetT, AdapterT]:
 
         Assumes that a segment fits whenever a longer segment with the same start fits.
         """
-        ends = [index for index in (*self.legal, self.count) if index > start]
+        # The whole document has already failed with this request.
+        ends = [index for index in self.legal if index > start]
+        if start:
+            ends.append(self.count)
         low, high, best = 0, len(ends) - 1, None
         while low <= high:
             middle = (low + high) // 2
@@ -220,7 +224,7 @@ class _MessageSpreadSearch[BodyT: scene.Body, RenderTargetT, AdapterT]:
         return best
 
     def _earliest_start(self, end: int) -> int | None:
-        starts = [index for index in (0, *self.legal) if index < end]
+        starts = [index for index in self.legal if index < end]
         low, high, best = 0, len(starts) - 1, None
         while low <= high:
             middle = (low + high) // 2
@@ -235,29 +239,29 @@ class _MessageSpreadSearch[BodyT: scene.Body, RenderTargetT, AdapterT]:
         """Cuts for the fewest messages, each message filled as far as it goes."""
         cuts: list[int] = []
         start = 0
-        while True:
+        while len(cuts) + 1 < max_messages:
             end = self._furthest_end(start)
             if end is None:
                 return None
             if end == self.count:
                 return tuple(cuts)
-            if len(cuts) + 2 > max_messages:
-                return None
             cuts.append(end)
             start = end
+        # The final message has only one possible end.
+        return tuple(cuts) if self.segment(start, self.count) is not None else None
 
     def balanced(self, latest: tuple[int, ...]) -> tuple[int, ...]:
         """Move cuts earlier where that leaves the fullest message with more room.
 
         `latest` fills each message as far as it goes, which leaves the earlier messages
         with no room to grow. Filling from the end instead gives the earliest position of
-        each cut; any position between the two keeps the same number of messages.
+        each cut. Check combinations inside these bounds against the actual budgets.
         """
         earliest: list[int] = []
         end = self.count
         for _ in latest:
             start = self._earliest_start(end)
-            if start is None or start == 0:
+            if start is None:
                 return latest
             earliest.append(start)
             end = start
@@ -268,19 +272,8 @@ class _MessageSpreadSearch[BodyT: scene.Body, RenderTargetT, AdapterT]:
         ]
         if any(not candidates for candidates in ranges):
             return latest
-        combinations = 1
-        for candidates in ranges:
-            combinations *= len(candidates)
-        if combinations > _BALANCE_COMBINATIONS:
-            # Too many to plan each one: aim every cut at an even share of the children.
-            share = self.count / (len(ranges) + 1)
-            even = tuple(
-                min(candidates, key=lambda index, target=share * (number + 1): abs(index - target))
-                for number, candidates in enumerate(ranges)
-            )
-            return even if self._ordered(even) and self.fits(even) else latest
         best, best_fill = latest, self._fill(latest)
-        for cuts in product(*ranges):
+        for cuts in self._candidates(ranges):
             if cuts == latest or not self._ordered(cuts) or not self.fits(cuts):
                 continue
             # Ties keep the later cut, which leaves more of the screen in the first message.
@@ -288,19 +281,33 @@ class _MessageSpreadSearch[BodyT: scene.Body, RenderTargetT, AdapterT]:
                 best, best_fill = cuts, fill
         return best
 
+    def _candidates(self, ranges: Sequence[tuple[int, ...]]) -> Iterator[tuple[int, ...]]:
+        if prod(map(len, ranges)) <= _BALANCE_COMBINATIONS:
+            yield from product(*ranges)
+            return
+        # Equal numbers of children can have very different costs. Also sample
+        # between the earliest and latest legal cuts, keeping all cuts in step.
+        share = self.count / (len(ranges) + 1)
+        yield tuple(
+            min(options, key=lambda index, target=share * number: abs(index - target))
+            for number, options in enumerate(ranges, start=1)
+        )
+        intervals = _BALANCE_COMBINATIONS - 2  # Already considered the latest and equal shares.
+        for step in range(intervals):
+            yield tuple(options[round(step * (len(options) - 1) / intervals)] for options in ranges)
+
     @staticmethod
     def _ordered(cuts: Sequence[int]) -> bool:
         return all(first < second for first, second in pairwise(cuts))
 
     def _fill(self, cuts: Sequence[int]) -> float:
         """How full the fullest message is, as a fraction of its tightest budget."""
-        capacities = self.request.target.reserve(self.request.reservation).capacities
         bounds = (0, *cuts, self.count)
         fullest = 0.0
         for start, end in pairwise(bounds):
             result = self.segment(start, end)
             assert result is not None
-            for axis, capacity in capacities.items():
+            for axis, capacity in self.capacities.items():
                 if capacity > 0:
                     fullest = max(fullest, result.cost.get(axis) / capacity)
         return fullest
