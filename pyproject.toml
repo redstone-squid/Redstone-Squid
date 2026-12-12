@@ -104,6 +104,7 @@ dev = [
     "simcord==4.0.1",
     "wrapture==1.0.0b4",
     "pytest-xdist>=3.6",
+    "types-jsonschema>=4.26.0.20261006",
 ]
 # Documentation tooling is installed only when building or publishing the site.
 docs = [

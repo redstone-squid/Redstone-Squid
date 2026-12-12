@@ -2438,6 +2438,7 @@ dev = [
     { name = "squid-ui-discord", extra = ["preview"] },
     { name = "squid-ui-slack" },
     { name = "testcontainers" },
+    { name = "types-jsonschema" },
     { name = "types-psycopg2" },
     { name = "wrapture" },
 ]
@@ -2518,6 +2519,7 @@ dev = [
     { name = "squid-ui-discord", extras = ["preview"], editable = "packages/squid-ui-discord" },
     { name = "squid-ui-slack", editable = "packages/squid-ui-slack" },
     { name = "testcontainers", specifier = ">=4.10.0" },
+    { name = "types-jsonschema", specifier = ">=4.26.0.20261006" },
     { name = "types-psycopg2", specifier = ">=2.9" },
     { name = "wrapture", specifier = "==1.0.0b4" },
 ]
@@ -3081,6 +3083,18 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/d8/b7/a2ed1b41741f0ba6324fa0212241d76c9d6d0147fa6271e577cb6a3675c1/typed_ffmpeg_v9-4.6.2.tar.gz", hash = "sha256:167e7aa44daad2eb3ee3ad47ccc04a9933aad59fd0ea3b698bb3b82422924cdd", size = 361253, upload-time = "2026-10-21T03:20:03.09Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/96/5b/590ecf81a0e0df4593af951b129488a5b7af38ee7f649c37f93f4ee7880d/typed_ffmpeg_v9-4.6.2-py3-none-any.whl", hash = "sha256:d32a1e539b2cd436cde74481f3a57652af54b282714154043169efa5a9353b5e", size = 382514, upload-time = "2026-10-21T03:20:01.863Z" },
+]
+
+[[package]]
+name = "types-jsonschema"
+version = "4.26.0.20261006"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "referencing" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/29/d2/1f742605f5a6d39f993134885b8de41c98af606871d3ebddaf3e776bd1eb/types_jsonschema-4.26.0.20261006.tar.gz", hash = "sha256:3eb7db61b6819d40addfdaac7173e749071a7d4a9a4394f0c844598ec84b2500", size = 16843, upload-time = "2026-10-06T08:16:07.318Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/8b/a0/4f2e3c0dc3d5cad958006f2e0307065cc8fe4fbf0393ff0b69d55ee9bbe5/types_jsonschema-4.26.0.20261006-py3-none-any.whl", hash = "sha256:29301f4e65e3928540cdf5e23ad716e38bb0c0b416a48dada213edd3d70206ec", size = 16113, upload-time = "2026-10-06T08:16:06.355Z" },
 ]
 
 [[package]]

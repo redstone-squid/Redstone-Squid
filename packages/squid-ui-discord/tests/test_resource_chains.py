@@ -64,7 +64,7 @@ async def test_awaiting_a_resource_inside_a_loader_tracks_it() -> None:
     panel = Chain()
     await panel.node.reload()
 
-    assert panel.build in panel.node.sources
+    assert panel.build in panel.node.dependencies()
     assert panel.build_loads == 1, "awaiting a pending dependency settles it"
 
 
