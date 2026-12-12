@@ -75,10 +75,12 @@ class HtmlFormRenderer:
     ) -> scene.HtmlElement:
         control_id = f"squid-{form_key}-{field.key}"
         description_id = f"{control_id}-description"
+        # An unchecked checkbox submits False, which satisfies a required BoolField.
+        required = field.required and not isinstance(field, form_types.BoolField)
         common = _attributes(
             (scene.HtmlAttributeName.ID, control_id),
             (scene.HtmlAttributeName.NAME, field.key),
-            (scene.HtmlAttributeName.REQUIRED, field.required if field.required else None),
+            (scene.HtmlAttributeName.REQUIRED, True if required else None),
             (scene.HtmlAttributeName.ARIA_DESCRIBEDBY, description_id if field.description is not None else None),
         )
         prefill = spec.prefill_for(field)

@@ -14,7 +14,7 @@ from squid_ui.ext.discord import scene as discord_scene
 from squid_ui.ext.html import DEFAULT_CSS, Renderer
 from squid_ui.ext.html import scene as html_scene
 from squid_ui.interactions import ActionEvent, SubmitEvent
-from squid_ui.interactions.forms import FormSpec, TextField
+from squid_ui.interactions.forms import BoolField, FormSpec, TextField
 
 
 async def _ignore(_event: object) -> None: ...
@@ -65,6 +65,16 @@ def test_renderer_draws_native_controls_and_host_dispatch_metadata() -> None:
     assert 'name="name" required type="text" value="A&amp;B &quot;door&quot;"' in rendered
     assert 'data-squid-form="edit" data-squid-field="name"' in rendered
     assert "<script" not in rendered
+
+
+def test_required_checkbox_allows_an_unchecked_answer() -> None:
+    form = FormSpec("Edit", (BoolField("Public", "public", required=True),), prefill={"public": "false"})
+    trigger = sl.form_trigger("Save", form, key="edit", on_submit=_submitted)
+    result = sl.planning.plan(trigger, target=squid_ui.ext.html.target())
+
+    rendered = Renderer().draw(result.scene, plan=result)
+
+    assert 'name="public" type="checkbox" data-squid-form="edit"' in rendered
 
 
 def test_renderer_parses_only_safe_allowlisted_markdown() -> None:
