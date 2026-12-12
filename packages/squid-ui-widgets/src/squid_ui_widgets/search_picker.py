@@ -58,7 +58,7 @@ class SearchPicker[ItemT](Component):
         key: str = "lookup",
         identity: Callable[[ItemT], str],
         label: Callable[[ItemT], TextLike],
-        description: Callable[[ItemT], TextLike] | None = None,
+        description: Callable[[ItemT], TextLike | None] | None = None,
         minimum: int = 0,
         maximum: int = 1,
         picked: Sequence[ItemT] = (),
@@ -174,10 +174,11 @@ class SearchPicker[ItemT](Component):
                     available=len(self.picked) > self.minimum,
                 )
             row = action_row(control, key=f"{self.key}.picked-row.{identity}")
+            description = self.description(item) if self.description is not None else None
             nodes.append(
                 stack(
                     paragraph(self.label(item)),
-                    note(self.description(item)) if self.description is not None else None,
+                    note(description) if description else None,
                     row.optional() if control is not None and not control.available else row,
                     key=f"{self.key}.picked.{identity}",
                 ).unbreakable()

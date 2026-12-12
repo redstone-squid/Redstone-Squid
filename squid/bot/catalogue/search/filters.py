@@ -466,7 +466,7 @@ class GuidedSearch(sl.Component[ComponentsV2Target, AppRequest]):
             key=key,
             identity=lambda item: item.value,
             label=label,
-            description=lambda item: item.description or "",
+            description=lambda item: item.description,
             on_pick=on_pick,
             maximum=maximum,
             pagination=sl.pages.auto(size=_PICKER_PAGE_SIZE),

@@ -86,7 +86,7 @@ class LookupScreen(sd.Screen[Suggestion]):
             key="lookup",
             identity=lambda item: item.value,
             label=lambda item: item.label,
-            description=lambda item: item.description or f"{item.kind} · {item.value[:8]}",
+            description=lambda item: item.description,
             on_pick=self._picked,
             pagination=sl.pages.auto(size=25),
             initial_source=initial,
@@ -94,6 +94,12 @@ class LookupScreen(sd.Screen[Suggestion]):
             show_query=True,
             hide_search_when_complete=not self.bounded,
         )
+
+    @override
+    async def on_load(self) -> None:
+        session = self.picker.session
+        if session is not None and session.operation is not None:
+            await session.operation.resolve()
 
     async def _picked(self, event: sl.ActionEvent[Any], items: tuple[Suggestion, ...]) -> None:
         if self.confirm is None and items:
