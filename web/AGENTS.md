@@ -65,7 +65,7 @@ lists such as creators leave them out.
   attachment. Astro's `ClientRouter` is unsupported under it. `bun run dev` skips the CSP;
   browser tests fail on any violation.
 - Pages use device fonts. After changes that affect page weight, run `bun run check:bundle`
-  and `bun run test:lighthouse` on a production build.
+  on a production build. Leave Lighthouse to CI.
 
 ## Libraries
 
