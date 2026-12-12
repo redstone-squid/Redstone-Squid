@@ -206,6 +206,9 @@ class FakeRuns:
         }
         return {tag: sorted(ids, reverse=True) for tag, ids in holders.items()}
 
+    async def catalogue_offset(self, title_id: int, *, filters: RecordListFilters) -> int | None:
+        return next((i for i, row in enumerate(self._in_scope(filters)) if row.title_id == title_id), None)
+
     async def list_published_records(
         self,
         *,

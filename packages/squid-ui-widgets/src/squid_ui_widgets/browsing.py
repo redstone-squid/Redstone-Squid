@@ -351,9 +351,9 @@ class BrowseSession[ItemT](Reactive):
             return replace(base, loaded=replace(current, batch=batch), notice="end")
         position = request.position
         target = request.target
-        if target is not None and isinstance(request.source, Locatable):
+        if movement == "reveal" and target is not None and isinstance(request.source, Locatable):
             position = await request.source.locate(target, self.identity, size)
-            if position is None and movement == "reveal":
+            if position is None:
                 if base is None:
                     raise LookupError(target)
                 return replace(base, notice="removed")

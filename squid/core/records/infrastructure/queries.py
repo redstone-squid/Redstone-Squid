@@ -236,19 +236,10 @@ class PostgresRecordQueries:
             holders[tag_id].append(build_id)
         return holders
 
-    async def list_published_records(
-        self,
-        *,
-        selector: PageSelector = FIRST_PAGE,
-        sort: RecordListSort = RecordListSort.ID,
-        filters: RecordListFilters = ALL_RECORDS,
-        page_size: int,
-    ) -> Page[TitleStanding]:
-        """List one page of current standings in display order; ties fall back to the title ID."""
-        session = self._active_session()
-        scope = await self._scope(filters)
-        current = await self._filtered(current_rows(scope), filters)
-        total = await session.scalar(select(func.count()).select_from(current.subquery())) or 0
+    @staticmethod
+    def _ordered_listing(
+        current: Select[int, Version | None], sort: RecordListSort
+    ) -> tuple[Select[int, int, Version], KeysetOrder]:
         listing = current.with_only_columns(TimelineCurrent.title_id, TimelineCurrent.outcome_id, Version)
         title_id = TimelineCurrent.title_id
         match sort:
@@ -273,6 +264,28 @@ class PostgresRecordQueries:
         order = KeysetOrder(
             sort, key, title_id, descending=sort in {RecordListSort.ID, RecordListSort.RECENTLY_CHANGED}
         )
+        return listing, order
+
+    async def catalogue_offset(self, title_id: int, *, filters: RecordListFilters) -> int | None:
+        """Locate a record in catalogue order without hydrating preceding standings."""
+        listing, order = self._ordered_listing(await self._current(filters), RecordListSort.CATEGORY)
+        rank = func.row_number().over(order_by=(order.key.asc().nulls_last(), order.id.asc()))
+        positions = listing.with_only_columns(TimelineCurrent.title_id, (rank - 1).label("offset")).subquery()
+        return await self._active_session().scalar(select(positions.c.offset).where(positions.c.title_id == title_id))
+
+    async def list_published_records(
+        self,
+        *,
+        selector: PageSelector = FIRST_PAGE,
+        sort: RecordListSort = RecordListSort.ID,
+        filters: RecordListFilters = ALL_RECORDS,
+        page_size: int,
+    ) -> Page[TitleStanding]:
+        """List one page of current standings in display order; ties fall back to the title ID."""
+        session = self._active_session()
+        current = await self._current(filters)
+        total = await session.scalar(select(func.count()).select_from(current.subquery())) or 0
+        listing, order = self._ordered_listing(current, sort)
         page = await order.page(session, listing, selector, page_size=page_size, total=total)
         if not page.items:
             return page

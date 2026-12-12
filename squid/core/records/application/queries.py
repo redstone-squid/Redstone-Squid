@@ -91,6 +91,11 @@ class PublicRecordQueryService:
         async with self._uow_factory() as uow:
             return await uow.record_queries.list_releases()
 
+    async def catalogue_offset(self, record_id: int, *, filters: RecordListFilters) -> int | None:
+        """Find the record's zero-based position in a filtered catalogue."""
+        async with self._uow_factory() as uow:
+            return await uow.record_queries.catalogue_offset(record_id, filters=filters)
+
     async def list_page(
         self,
         *,

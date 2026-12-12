@@ -29,14 +29,22 @@ if TYPE_CHECKING:
 class RecordSource(sl.sources.OffsetSource[PublicRecordSummary]):
     def __init__(self, client: RedstoneSquid, version_scope: RecordVersionShortcut) -> None:
         self._client = client
-        self._version_scope = version_scope
+        self._filters = RecordListFilters(version_scope=version_scope)
+
+    async def locate(
+        self, key: str, identity: Callable[[PublicRecordSummary], str], size: int
+    ) -> sl.sources.Position | None:
+        offset = await self._client.current_application().public_records.catalogue_offset(
+            int(key), filters=self._filters
+        )
+        return None if offset is None else sl.sources.Position(offset=offset // size * size)
 
     async def read(self, offset: int, limit: int) -> sl.sources.Slice[PublicRecordSummary]:
         page = await self._client.current_application().public_records.list_page(
             selector=PageSelector(offset=offset),
             page_size=limit,
             sort=RecordListSort.CATEGORY,
-            filters=RecordListFilters(version_scope=self._version_scope),
+            filters=self._filters,
         )
         return sl.sources.Slice(page.items, page.total)
 

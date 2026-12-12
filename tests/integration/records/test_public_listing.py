@@ -125,6 +125,10 @@ async def test_listing_filters_sorts_and_reports_holder_facts(
         assert sorted(int(title_id) for title_id, _ in suggested) == sorted(r.title_id for r in listed)
         smallest = RecordListFilters(criteria=(RecordCriterion.SMALLEST,), version_scope=RecordVersionShortcut.ALL_TIME)
         assert await records.count_published_records(filters=smallest) == 2
+        catalogue = await records.list_published_records(sort=RecordListSort.CATEGORY, filters=smallest, page_size=2)
+        for offset, row in enumerate(catalogue.items):
+            assert await records.catalogue_offset(row.title_id, filters=smallest) == offset
+        assert await records.catalogue_offset(-1, filters=smallest) is None
         bounded = replace(smallest, measurements=(("volume", 32, 32), ("opening_time", 10, 10)))
         assert await records.count_published_records(filters=bounded) == 1
         assert (
