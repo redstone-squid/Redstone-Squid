@@ -66,6 +66,7 @@ from squid_reactivity.transactions._snapshots import Validation
 if TYPE_CHECKING:
     from squid_reactivity._access import _ReadConsistency
     from squid_reactivity._computed import _ComputedCache, _ComputedNode
+    from squid_reactivity.resources import Resource, _ResourceView
     from squid_reactivity.transactions._scope import Transaction
 
 _log = logging.getLogger(__name__)
@@ -105,6 +106,8 @@ class _TransactionEngine:
     """The task that opened this transaction, or `None` outside a running loop."""
     computed_caches: dict[tuple[_ComputedNode, _ReadConsistency], _ComputedCache] = field(default_factory=dict)
     """Computed results for this overlay, released when it closes."""
+    resource_views: dict[Resource[Any], _ResourceView[Any]] = field(default_factory=dict)
+    """Private loads and dependency checks, including in read-only transactions."""
     writes: dict[_Cell[Any], _Staged[Any]] = field(default_factory=dict)
     observed: dict[_Cell[Any], int] = field(default_factory=dict)
     """Committed versions this transaction read out of addressed cells, first read per cell.
@@ -288,6 +291,7 @@ class _TransactionEngine:
         self.closed = True
         try:
             self.computed_caches.clear()
+            self.resource_views.clear()
             if commit.patches:
                 _runtime.bump_epoch()
             self.participants.apply()
@@ -354,6 +358,7 @@ class _TransactionEngine:
         assert not self.closed
         self.closed = True
         self.computed_caches.clear()
+        self.resource_views.clear()
         errors = self.participants.abort(error)
         for owner, _ in reversed(self.changed.values()):
             try:

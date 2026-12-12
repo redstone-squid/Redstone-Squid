@@ -20,10 +20,10 @@ from enum import StrEnum
 from types import TracebackType
 from typing import Any, Literal, Protocol, cast, overload, override
 
-from squid_reactivity._access import ReactiveStateOwner, SubscriptionSource
+from squid_reactivity._access import ReactiveStateOwner, SubscriptionSource, _active, _check_write, _current_transaction
 from squid_reactivity._cells import _MISSING, CellAddress, SubscriberRegistry, _Missing
 from squid_reactivity._errors import AtomicResourcePending as AtomicResourcePending
-from squid_reactivity._errors import ReactiveCycleError
+from squid_reactivity._errors import ReactiveCycleError, ReactiveWriteError
 from squid_reactivity._errors import ResourceNotReadyError as ResourceNotReadyError
 from squid_reactivity._model import declared_cells
 from squid_reactivity._runtime import _runtime
@@ -41,10 +41,11 @@ from squid_reactivity._tracking import (
     observe_async_bindings as observe_async_bindings,
 )
 from squid_reactivity.completion import Completion
-from squid_reactivity.transactions import TransactionParticipant, TransactionView, enlist, transaction_participant
+from squid_reactivity.transactions import TransactionParticipant, TransactionView
 from squid_reactivity.transactions._context import (
     Origin,
     current_origin,
+    in_continuation,
 )
 from squid_reactivity.transactions._events import emit_async_event
 from squid_reactivity.transactions._snapshots import ResourceEventSnapshot
@@ -185,20 +186,39 @@ class Resource[ValueT](AsyncBinding[ResourceStatus[ValueT]], _ReactiveSource, Su
         self._label = name
         self._reactive_subscribers: SubscriberRegistry = {}
         self._address = address if address is not None else CellAddress(self, "status")
-        self._status: ResourceStatus[ValueT] = Pending()
-        self._loading: _Load[ValueT] | None = None
-        self._request_token = 0
-        self._generation = (uuid.uuid7(), current_origin())
-        self._rechecking = False
-        self.version = 0
-        """Version checked by dependent resources and computed values.
+        self._owner = owner
+        self._revision = 0
+        self._committed = _ResourceView(self, Pending(), declared_cells(owner), 0)
 
-        Loading a value, recording a failure, replacing a value, and marking it pending
-        all advance the version. Dependents can therefore notice invalidation before
-        the next load finishes.
-        """
-        # Before the first load, a replacement must follow all declared fields.
-        self._inputs = declared_cells(owner)
+    @property
+    def version(self) -> int:
+        """Revision visible in the caller's transaction."""
+        return self._view().version
+
+    def _view(self) -> _ResourceView[ValueT]:
+        current = _active()
+        committed = self._committed
+        if current is None:
+            return committed
+        local = current.resource_views.get(self)
+        if local is None or (not local.dirty and local.base_version != committed.version):
+            # A private recheck may discover staged inputs. It must never invalidate
+            # the committed cache or cancel a loader running in another task.
+            local = _ResourceView(self, committed.status, committed.watched, committed.version)
+            current.resource_views[self] = local
+        return local
+
+    def _write_view(self) -> _ResourceView[ValueT]:
+        _check_write(self._owner, self.address.name)
+        current = _current_transaction()
+        if current is None:
+            if in_continuation():
+                message = "a result callback or change listener must open a transaction to change a resource"
+                raise ReactiveWriteError(message)
+            return self._committed
+        view = current.enlist(self, self._view)
+        view.explicit = True
+        return view
 
     @override
     def __str__(self) -> str:
@@ -212,14 +232,10 @@ class Resource[ValueT](AsyncBinding[ResourceStatus[ValueT]], _ReactiveSource, Su
     @property
     def status(self) -> ResourceStatus[ValueT]:
         """Return the status, marking it pending if a dependency changed."""
-        staged = self._staged()
-        if not isinstance(staged, _Missing):
-            # This transaction already declared the value authoritative, so nothing it reads next
-            # should re-pend it -- and `_recheck` would empty the sources `apply` re-baselines.
-            return Ready(staged)
-        self._recheck()
+        view = self._view()
+        view.recheck()
         self.track()
-        return self._status
+        return view.status
 
     @property
     def latest_ready(self) -> Ready[ValueT] | None:
@@ -271,20 +287,23 @@ class Resource[ValueT](AsyncBinding[ResourceStatus[ValueT]], _ReactiveSource, Su
         A change during loading can leave the result pending. The caller can
         retry without publishing or consuming a value from obsolete inputs.
         """
-        self._recheck()
-        if isinstance(self._status, Pending):
-            # Check for a cycle before joining a load, or the loader could wait on itself.
+        view = self._view()
+        view.recheck()
+        if isinstance(view.status, Pending):
             with FRAME.get().settling(self):
-                await self._loaded()
-            # A joiner may resume after a further change to the installed value.
-            self._recheck()
-        # Track the status returned, never the transient pending version.
+                await view.load()
+            view.recheck()
+        # A cache fill is optional. Only the owner can publish it, and only
+        # after it settles. A cancelled load leaves no participant behind.
+        current = _active()
+        if current is not None and current.writable() and not current.readonly and view.loaded:
+            current.enlist(self, self._view)
         self.track()
-        return self._status
+        return view.status
 
     async def reload(self) -> ResourceStatus[ValueT]:
         """Request and settle a fresh value under the caller's task."""
-        self._invalidate(notify=True)
+        self.invalidate()
         return await self.resolve()
 
     def replace(self, value: ValueT) -> None:
@@ -294,16 +313,12 @@ class Resource[ValueT](AsyncBinding[ResourceStatus[ValueT]], _ReactiveSource, Su
         keep seeing the committed value. Rollback discards the replacement. Outside a
         transaction, the value is installed immediately.
         """
-        staged = enlist(self, lambda: _Replacement(self))
-        if staged is None:
-            self._replace_now(value, baseline=self._watched.rebased())
-            self._notify()
-            return
-        staged.value = value
+        view = self._write_view()
+        view.replace(value)
 
     def invalidate(self) -> None:
         """Request a fresh value while retaining the last successful one."""
-        self._invalidate(notify=True)
+        self._write_view().invalidate(notify=True)
 
     def track(self) -> None:
         """Record this resource and its version as a dependency of the current reader."""
@@ -311,64 +326,17 @@ class Resource[ValueT](AsyncBinding[ResourceStatus[ValueT]], _ReactiveSource, Su
 
     @override
     def dependencies(self) -> Iterable[_ReactiveSource]:
-        return self._watched.sources
-
-    @property
-    def _watched(self) -> Dependencies:
-        return self._loading.inputs if self._loading is not None else self._inputs
+        return self._view().watched.sources
 
     @override
     def validated_version(self) -> int:
-        """Recheck dependencies and return the resulting version without starting a load."""
-        self._recheck()
-        return self.version
-
-    def _staged(self) -> ValueT | _Missing:
-        """Return the active transaction's replacement for this resource, if present."""
-        staged = transaction_participant(self)
-        return staged.value if isinstance(staged, _Replacement) else _MISSING
-
-    def _recheck(self) -> None:
-        """Mark the resource pending when any dependency version changes.
-
-        Dependencies are checked on read rather than at commit. Recursive checks
-        stop at this resource while it is already checking; resolve detects and
-        reports dependency cycles when a loader runs.
-        """
-        if self._rechecking or (self._loading is None and isinstance(self._status, Pending)):
-            return
-        self._rechecking = True
-        try:
-            moved = not self._watched._current(self, self._label)
-        finally:
-            self._rechecking = False
-        if moved:
-            self._invalidate(notify=False)
-
-    def _invalidate(self, *, notify: bool) -> None:
-        self._new_generation()
-        self._status = Pending(_previous(self._status))
-        self._moved()
-        if notify:
-            self._notify()
-
-    def _replace_now(self, value: ValueT, *, baseline: Dependencies) -> None:
-        """Install the replacement. The caller notifies once all writes are visible."""
-        self._new_generation()
-        self._status = Ready(value)
-        self._moved()
-        # Re-baselined rather than dropped: an authoritative value is current for the inputs
-        # as they stand now, and a later change to one of them should still reload.
-        self._inputs = baseline
-
-    def _moved(self) -> None:
-        """Advance the resource version and the epoch used by computed caches."""
-        self.version += 1
-        _runtime.bump_epoch()
+        """Recheck dependencies without starting a load."""
+        view = self._view()
+        view.recheck()
+        return view.version
 
     def _notify(self) -> None:
-        """Notify readers of a status change, including an explicit reload becoming pending."""
-        with untracked():
+        with _runtime.hold(), untracked():
             self.address.publish()
 
     async def _awaited(self) -> ValueT:
@@ -378,20 +346,132 @@ class Resource[ValueT](AsyncBinding[ResourceStatus[ValueT]], _ReactiveSource, Su
         if isinstance(status, Ready):
             return status.value
         message = f"resource {self._label!r} did not settle"
-        raise ResourceNotReadyError(message)
+        raise _SupersededLoad(message)
 
-    async def _loaded(self) -> ResourceStatus[ValueT]:
+
+class _SupersededLoad(ResourceNotReadyError):
+    """A parent awaiting a superseded load must stay pending too."""
+
+
+class _ResourceView[ValueT](TransactionParticipant[bool]):
+    """One cache and its in-flight load, either committed or local to a transaction."""
+
+    def __init__(
+        self, resource: Resource[ValueT], status: ResourceStatus[ValueT], inputs: Dependencies, version: int
+    ) -> None:
+        self.resource = resource
+        self.status = status
+        self._inputs = inputs
+        self.base_version = self.version = version
+        self._loading: _Load[ValueT] | None = None
+        self._request_token = 0
+        self._generation = (uuid.uuid7(), current_origin())
+        self._rechecking = False
+        self.explicit = False
+        self._replacement = False
+        self.loaded = False
+
+    @property
+    def dirty(self) -> bool:
+        return self.explicit or self.loaded or self._loading is not None
+
+    @property
+    def watched(self) -> Dependencies:
+        return self._loading.inputs if self._loading is not None else self._inputs
+
+    @override
+    def prepare(self, view: TransactionView) -> bool:
+        # A cache fill must not overwrite a newer committed generation. Explicit
+        # writes follow normal last-writer semantics.
+        if not self.explicit and (not self.loaded or self.resource._committed.version != self.base_version):
+            return False
+        if self._replacement:
+            self._inputs = self.watched.rebased()
+        else:
+            self.recheck()
+        return self.explicit or not isinstance(self.status, Pending)
+
+    @override
+    def describe_change(self, prepared: bool) -> None:
+        return None
+
+    @override
+    def apply(self, prepared: bool) -> None:
+        if prepared:
+            committed = self.resource._committed
+            committed._new_generation()
+            committed.status = self.status
+            committed._inputs = self._inputs
+            committed.version = self.version
+            _runtime.bump_epoch()
+
+    @override
+    def finalize(self, prepared: bool) -> None:
+        if prepared:
+            self.resource._notify()
+
+    @override
+    def abort(self, prepared: bool | None, cause: BaseException) -> None:
+        """Discard the private cache with the transaction."""
+
+    def recheck(self) -> None:
+        """Mark the resource pending when any dependency version changes.
+
+        Dependencies are checked on read rather than at commit. Recursive checks
+        stop at this resource while it is already checking; resolve detects and
+        reports dependency cycles when a loader runs.
+        """
+        if self._replacement or self._rechecking or (self._loading is None and isinstance(self.status, Pending)):
+            return
+        self._rechecking = True
+        try:
+            moved = not self.watched._current(self.resource, self.resource._label)
+        finally:
+            self._rechecking = False
+        if moved:
+            self.invalidate(notify=False)
+
+    def invalidate(self, *, notify: bool) -> None:
+        self._replacement = False
+        self._new_generation()
+        self.status = Pending(_previous(self.status))
+        self._moved()
+        if notify:
+            self._notify()
+
+    def replace(self, value: ValueT) -> None:
+        baseline = None if self.explicit else self.watched.rebased()
+        self._new_generation()
+        self._replacement = self.explicit
+        if baseline is not None:
+            self._inputs = baseline
+        self.status = Ready(value)
+        self._moved()
+        self._notify()
+
+    def _moved(self) -> None:
+        # Distinct revisions even for concurrent overlays derived from the same
+        # committed state. Nested resources retain these revisions after commit.
+        self.resource._revision += 1
+        self.version = self.resource._revision
+        _runtime.bump_epoch()
+
+    def _notify(self) -> None:
+        if self is self.resource._committed:
+            self.resource._notify()
+
+    async def load(self) -> ResourceStatus[ValueT]:
         token = self._request_token
         while self._loading is not None:
             await self._loading.completion.wait()
-            if self._request_token != token or not isinstance(self._status, Pending):
-                return self._status
+            if self._request_token != token or not isinstance(self.status, Pending):
+                return self.status
             # The owner was cancelled. A remaining waiter may take over.
 
         completion: Completion[ResourceStatus[ValueT]] = Completion()
         load = _Load(token, completion, _load_scope())
         self._loading = load
-        return await completion.run(lambda: self._execute_load(load), lambda: self._status)
+        return await completion.run(lambda: self._execute_load(load), lambda: self.status)
 
     async def _execute_load(self, load: _Load[ValueT]) -> ResourceStatus[ValueT]:
         token = load.token
@@ -399,29 +479,30 @@ class Resource[ValueT](AsyncBinding[ResourceStatus[ValueT]], _ReactiveSource, Su
         self._emit_generation("started", generation)
         try:
             try:
-                with FRAME.get().collecting(load.inputs, loading=self):
-                    value = await load.run(self._loader)
+                with FRAME.get().collecting(load.inputs, loading=self.resource):
+                    value = await load.run(self.resource._loader)
             except asyncio.CancelledError as error:
                 self._emit_generation("cancelled", generation, error)
                 raise
             except Exception as error:
-                result: Ready[ValueT] | Failed[ValueT] = Failed(error, _previous(self._status))
+                result: Ready[ValueT] | Failed[ValueT] = Failed(error, _previous(self.status))
             else:
                 if isinstance(value, _Missing):
                     self._emit_generation("abandoned", generation)
-                    return self._status
+                    return self.status
                 result = Ready(value)
 
             # A dependency may have changed without anyone reading the pending resource.
             if token == self._request_token:
-                self._recheck()
+                self.recheck()
             if token != self._request_token:
                 self._emit_generation("superseded", generation)
-                return self._status
+                return self.status
 
             self._loading = None
             self._inputs = load.inputs
-            self._status = result
+            self.loaded = True
+            self.status = result
             self._moved()
             self._notify()
             if isinstance(result, Failed):
@@ -431,7 +512,7 @@ class Resource[ValueT](AsyncBinding[ResourceStatus[ValueT]], _ReactiveSource, Su
         finally:
             if self._loading is load:
                 self._loading = None
-        return self._status
+        return self.status
 
     def _new_generation(self) -> None:
         self._request_token += 1
@@ -441,7 +522,7 @@ class Resource[ValueT](AsyncBinding[ResourceStatus[ValueT]], _ReactiveSource, Su
             load, self._loading = self._loading, None
             self._inputs = Dependencies(load.inputs.sources.copy())
             load.scope.cancel()
-            load.completion.resolve(self._status)
+            load.completion.resolve(self.status)
         self._generation = (uuid.uuid7(), current_origin())
 
     def _emit_generation(
@@ -456,7 +537,7 @@ class Resource[ValueT](AsyncBinding[ResourceStatus[ValueT]], _ReactiveSource, Su
                 ResourceEventSnapshot,
                 identity,
                 origin,
-                self._label,
+                self.resource._label,
                 status,
                 error,
             )
@@ -486,15 +567,11 @@ class AtomicResource[ValueT](Resource[ValueT]):
     @override
     def pending(self) -> bool:
         """Whether this resource still needs settlement without exposing pending state."""
-        staged = self._staged()
-        if not isinstance(staged, _Missing):
-            return False
-        self._recheck()
-        return isinstance(self._status, Pending)
+        return isinstance(super().status, Pending)
 
     @override
     async def reload(self) -> AtomicResourceStatus[ValueT]:
-        self._invalidate(notify=True)
+        self.invalidate()
         status = await self.resolve()
         if isinstance(status, Pending):
             message = f"atomic resource {self._label!r} did not settle"
@@ -620,49 +697,6 @@ def resource(
     return decorate if loader is None else decorate(loader)
 
 
-class _Replacement(TransactionParticipant[Dependencies | None]):
-    """Stage one resource replacement as a transaction participant.
-
-    Repeated replace() calls in one transaction keep only the final value. Preparation
-    captures dependency versions; publication installs the replacement.
-    """
-
-    __slots__ = ("_resource", "value")
-
-    def __init__(self, resource: Resource[Any]) -> None:
-        self._resource = resource
-        self.value: Any = _MISSING
-
-    @override
-    def prepare(self, view: TransactionView) -> Dependencies | None:
-        """Capture dependency versions before publishing a replacement.
-
-        Return None when no replacement was staged; otherwise apply() uses these versions
-        as the replacement's dependency baseline.
-        """
-        if isinstance(self.value, _Missing):
-            return None
-        return self._resource._watched.rebased()
-
-    @override
-    def describe_change(self, prepared: Dependencies | None) -> None:
-        return None
-
-    @override
-    def apply(self, prepared: Dependencies | None) -> None:
-        if prepared is not None:
-            self._resource._replace_now(self.value, baseline=prepared)
-
-    @override
-    def finalize(self, prepared: Dependencies | None) -> None:
-        if prepared is not None:
-            self._resource._notify()
-
-    @override
-    def abort(self, prepared: Dependencies | None, cause: BaseException) -> None:
-        self.value = _MISSING
-
-
 class _Load[ValueT]:
     """Keep one load's dependencies, cancellation scope, and completion signal.
 
@@ -690,6 +724,8 @@ class _Load[ValueT]:
             while True:
                 try:
                     return await loader()
+                except _SupersededLoad:
+                    return _MISSING
                 except AtomicResourcePending as pending:
                     # Retry even on failure so the loader can handle the error.
                     # Only the final run defines its inputs.

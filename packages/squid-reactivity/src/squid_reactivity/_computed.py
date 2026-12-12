@@ -142,7 +142,7 @@ class _ComputedInput(_ReactiveSource):
 
     node: _ComputedNode
     value: Any = field(compare=False)
-    version: int = field(compare=False)
+    version: int
 
     @property
     @override
