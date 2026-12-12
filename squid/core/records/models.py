@@ -243,7 +243,9 @@ class RecordInputGeneration(Base, kw_only=True):
 
     __tablename__ = "record_input_generations"
     __table_args__ = (
-        CheckConstraint("build_kind IN ('door', 'extender')", name="record_input_generations_kind_check"),
+        CheckConstraint(
+            "build_kind IN ('door', 'extender', 'entrance', 'utility')", name="record_input_generations_kind_check"
+        ),
         CheckConstraint("generation >= 0", name="record_input_generations_generation_check"),
     )
 

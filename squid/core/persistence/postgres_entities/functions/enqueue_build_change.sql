@@ -43,7 +43,7 @@ BEGIN
             'build', target_build_id::text, CASE WHEN build_deleted THEN 'delete' ELSE 'upsert' END
         );
 
-        IF target_kind IN ('door', 'extender') OR previous_kind IN ('door', 'extender') THEN
+        IF target_kind IN ('door', 'extender', 'entrance', 'utility') OR previous_kind IN ('door', 'extender', 'entrance', 'utility') THEN
             -- One item per build and kind; a build moving between kinds affects both. Deleted builds
             -- keep their ID, so the worker can still find the records they leave. As in the
             -- upsert_*_request functions, clearing the claim token keeps an older worker from
@@ -54,7 +54,7 @@ BEGIN
                 '["source_change"]'::jsonb, now(), now()
             FROM (
                 SELECT DISTINCT kind FROM unnest(ARRAY[target_kind, previous_kind]) AS kinds(kind)
-                WHERE kind IN ('door', 'extender')
+                WHERE kind IN ('door', 'extender', 'entrance', 'utility')
             ) AS affected
             ORDER BY kind
             ON CONFLICT (scope_key) DO UPDATE
