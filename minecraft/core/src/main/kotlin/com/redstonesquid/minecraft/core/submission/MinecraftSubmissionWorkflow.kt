@@ -275,11 +275,11 @@ public class MinecraftSubmissionWorkflow(
         rawValue: String,
         notify: (String) -> Unit,
     ) {
-        mutateField(playerId, locale, fieldId, rawValue, unset = false, notify)
+        mutateField(playerId, locale, fieldId, rawValue, notify)
     }
 
     public fun unsetField(playerId: UUID, locale: String, fieldId: String, notify: (String) -> Unit) {
-        mutateField(playerId, locale, fieldId, null, unset = true, notify)
+        mutateField(playerId, locale, fieldId, null, notify)
     }
 
     /** Runs [prepare] on the game thread after checking the active draft and upload capacity. */
@@ -843,7 +843,6 @@ public class MinecraftSubmissionWorkflow(
         locale: String,
         fieldId: String,
         rawValue: String?,
-        unset: Boolean,
         notify: (String) -> Unit,
     ) {
         val session = synchronized(sessions) { sessions[playerId] }
@@ -874,13 +873,13 @@ public class MinecraftSubmissionWorkflow(
             return
         }
         val client = draftClient(playerId, locale)
-        if (unset) {
+        if (rawValue == null) {
             applyMutation(session, client, draft, DraftFieldMutation.Unset(field.id), notify)
             return
         }
         val optionSource = field.optionSource
         if (optionSource == null) {
-            parseAndApply(session, client, draft, field, checkNotNull(rawValue), null, notify)
+            parseAndApply(session, client, draft, field, rawValue, null, notify)
             return
         }
         val declaration = draft.answers["compatibility"] as? JsonObject
@@ -897,7 +896,7 @@ public class MinecraftSubmissionWorkflow(
                     synchronized(session) { session.busy = false }
                     notify(safeFailure(failure))
                 } else {
-                    parseAndApply(session, client, draft, field, checkNotNull(rawValue), optionSet?.options, notify)
+                    parseAndApply(session, client, draft, field, rawValue, optionSet?.options, notify)
                 }
             }
         }
