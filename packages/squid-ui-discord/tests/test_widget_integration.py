@@ -98,7 +98,7 @@ def _authored_keys(tree: tuple[sl.semantic.AnyLayoutNode, ...]) -> set[str]:
         for pager in _pagers(tree)
         for prefix in (MATERIALIZED_PREVIOUS_KEY, MATERIALIZED_NEXT_KEY, MATERIALIZED_SEEK_KEY)
     }
-    return controls | pagers
+    return controls | pagers | {f"{MATERIALIZED_SEEK_KEY}.{pager.key}.jump" for pager in _pagers(tree)}
 
 
 widget = pytest.mark.parametrize("build", [build for _name, build in WIDGETS], ids=[name for name, _ in WIDGETS])

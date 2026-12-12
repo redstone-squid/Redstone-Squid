@@ -64,18 +64,23 @@ class _PaginationContent:
             return ()
         selection = region.selection.require()
         total = region.page_count
+        controls = self.factory(navigation) if self.factory is not None else ()
+        # A step-only or static view still needs a readable position.
+        has_indicator = any(
+            isinstance(row, sem.Actions) and any(item.key == f"{navigation.state.seek_key}.jump" for item in row.items)
+            for row in controls
+        )
         label = None
         if self.footer is not None:
             label = self.footer(ctx)
         elif (
-            self.page_footer is not None
+            not has_indicator
             and selection is not None
             and isinstance(selection.number, Known)
             and isinstance(total, Known)
         ):
-            label = self.page_footer(selection.number.value, total.value)
+            label = (self.page_footer or navigation.chrome.page_footer)(selection.number.value, total.value)
         footer = (sem.Paragraph(label, key="footer"),) if label is not None else ()
-        controls = self.factory(navigation) if self.factory is not None else ()
         return (*footer, *cast(tuple[sem.LayoutNode[Any, Any], ...], tuple(controls)))
 
 

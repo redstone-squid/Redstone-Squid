@@ -37,7 +37,7 @@ async def test_routed_jump_button_opens_form_after_router_recreation(target: Tar
         nav=page_jump_nav,
     )
     restored = scene.Codec.loads(scene.Codec.dumps(result.scene))
-    button = testing.find_all(restored, discord_scene.RoutedButton)[-1]
+    button = testing.find_all(restored, discord_scene.RoutedButton)[1]
     assert button.route_id == jump.id(page=2, pages=100)
     assert not result.bindings and not result.form_bindings
 
@@ -96,7 +96,7 @@ async def test_routed_widget_encodes_resolved_form_range_and_uses_existing_trans
         jump_route=jump,
     )
     result = plan(driver.render(machine, machine.initial_state), target=DISCORD_V2_DPY27, nav=page_jump_nav)
-    button = testing.find_all(result.scene, discord_scene.RoutedButton)[-1]
+    button = testing.find_all(result.scene, discord_scene.RoutedButton)[1]
     route, page, pages = encoded[button.route_id]
     assert result.scene.pagers[0].pages is not None
     assert pages == result.scene.pagers[0].pages and pages > 2

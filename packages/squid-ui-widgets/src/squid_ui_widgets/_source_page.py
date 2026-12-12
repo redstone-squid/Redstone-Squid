@@ -8,7 +8,7 @@ from typing import cast
 
 from squid_ui import nav, pages
 from squid_ui.authoring.adaptations import Truncated
-from squid_ui.authoring.semantic import Actions, DocumentLike, FormTrigger, List, ListItem
+from squid_ui.authoring.semantic import Actions, DocumentLike, List, ListItem, Paragraph
 from squid_ui.chrome import CHROME_CONTEXT, DEFAULT_CHROME, Chrome
 from squid_ui.content.text import TextLike
 from squid_ui.factories import action, actions, heading, note, stack
@@ -75,6 +75,7 @@ def source_navigation_state[ItemT](
     fetch_size: int,
     chrome: Chrome,
     chronology: Chronology | None = None,
+    include_stationary: bool = False,
 ) -> NavigationState | None:
     """Build navigation facts for an addressable source batch, if it can move.
 
@@ -84,7 +85,9 @@ def source_navigation_state[ItemT](
     """
     batch = loaded.batch
     extent = capabilities.group_count(batch, fetch_size) if capabilities.jumpable else None
-    if not (batch.has_next or (capabilities.backward and batch.has_previous) or (extent or 0) > 1):
+    if not (
+        include_stationary or batch.has_next or (capabilities.backward and batch.has_previous) or (extent or 0) > 1
+    ):
         return None
     total = batch.item_count if capabilities.count is not CountPrecision.NONE else None
     previous_label, next_label = step_labels(chrome, chronology)
@@ -198,6 +201,7 @@ class SourcePage[ItemT, RenderTargetT: RenderTarget, ContextT](Component[RenderT
             fetch_size=self.fetch_size,
             chrome=chrome,
             chronology=self.chronology,
+            include_stationary=True,
         )
         size = (
             fetch_size_button(
@@ -210,41 +214,37 @@ class SourcePage[ItemT, RenderTargetT: RenderTarget, ContextT](Component[RenderT
             if self.show_fetch_size
             else None
         )
-        context = (
-            NavigationContext(
-                state,
-                partial(self._move, "previous", session.revision),
-                partial(self._move, "next", session.revision),
-                partial(self._seek, session.revision) if session.numbered else None,
-                chrome=chrome,
-                fetch_size=size,
-                on_configure=partial(self._configure, session.revision),
-            )
-            if state is not None
-            else None
+        assert state is not None
+        context = NavigationContext(
+            state,
+            partial(self._move, "previous", session.revision),
+            partial(self._move, "next", session.revision),
+            partial(self._seek, session.revision) if session.numbered else None,
+            chrome=chrome,
+            fetch_size=size,
+            on_configure=partial(self._configure, session.revision),
         )
         return pages.Continuation(
             initial=snapshot.part,
             anchor=element_ref(ListItem, snapshot.anchor) if snapshot.anchor else "",
             revision=session.revision,
             displayed=session.displayed,
-            controls=SourceControls(factory, context, size, self.key),
+            controls=SourceControls(factory, context),
         )
 
 
 @dataclass(frozen=True, slots=True)
 class SourceControls:
     factory: NavFactory
-    source: NavigationContext | None
-    size: FormTrigger | None
-    key: str
+    source: NavigationContext
 
     def __call__(self, part: NavigationContext) -> Sequence[NavNode]:
         source = self.source
-        if source is None:
-            if part.has_next or part.has_previous:
-                return self.factory(replace(part, fetch_size=self.size))
-            return (Actions((self.size,), key=f"{self.key}.size-controls"),) if self.size else ()
+        if not (
+            part.has_next or part.has_previous or source.has_previous or source.has_next or (source.extent or 0) > 1
+        ):
+            size = source.fetch_size
+            return (Actions((size,), key=f"{source.key}.size-controls"),) if size else ()
         state = replace(
             source.state,
             has_previous=part.has_previous or source.has_previous,
@@ -256,4 +256,11 @@ class SourceControls:
             if part.index is not None and part.extent is not None and part.extent > 1
             else None
         )
-        return self.factory(replace(source, state=state, part=indicator))
+        controls = self.factory(replace(source, state=state, part=indicator))
+        if indicator and (
+            source.index is None
+            or source.extent in (None, 1)
+            or (self.factory is not nav.auto and self.factory is not nav.jump)
+        ):
+            return (Paragraph(source.chrome.split_page_footer(*indicator), key="part"), *controls)
+        return controls

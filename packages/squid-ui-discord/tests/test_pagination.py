@@ -130,18 +130,18 @@ class ControlledLog(Component[ComponentsV2Target]):
 
 
 class TestControlledPagination:
-    def _footers(self, view) -> list[str]:
-        return [child.content for child in view.walk_children() if isinstance(child, discord.ui.TextDisplay)]
+    def _labels(self, view) -> list[str]:
+        return [child.label for child in view.walk_children() if isinstance(child, discord.ui.Button)]
 
     def test_the_application_page_is_shown_and_no_cursor_is_stored(self):
         message_root = MessageRoot(ControlledLog(page=2), access=Everyone(), timeout=None)
         view = commit_render(message_root)
-        assert any("Page 3 of 3" in text for text in self._footers(view))
+        assert any("3 / 3" in text for text in self._labels(view))
         assert "log" not in message_root.presentation.cursors
 
     def test_an_out_of_range_page_is_clamped(self):
         view = commit_render(MessageRoot(ControlledLog(page=99), access=Everyone(), timeout=None))
-        assert any("Page 3 of 3" in text for text in self._footers(view))
+        assert any("3 / 3" in text for text in self._labels(view))
 
     async def test_a_turn_reaches_the_application(self):
         log = ControlledLog(page=2)
@@ -153,7 +153,7 @@ class TestControlledPagination:
 
         assert log.turns == [1]
         edited = interaction.response.edit_message.await_args.kwargs["view"]
-        assert any("Page 2 of 3" in text for text in self._footers(edited))
+        assert any("2 / 3" in text for text in self._labels(edited))
 
     async def test_a_turn_the_application_ignores_leaves_the_page(self):
         log = ControlledLog(page=2, accept=False)
@@ -163,7 +163,7 @@ class TestControlledPagination:
         await message_root.dispatch("__cursor_previous.log", interaction_harness())
 
         assert log.turns == [1]
-        assert any("Page 3 of 3" in text for text in self._footers(commit_render(message_root)))
+        assert any("3 / 3" in text for text in self._labels(commit_render(message_root)))
 
     def test_last_page_opens_an_uncontrolled_pager_at_the_end(self):
         entries = tuple(f"entry {index}" for index in range(3))
@@ -178,7 +178,7 @@ class TestMountPagination:
     def test_nav_row_is_synthesized(self):
         message_root = MessageRoot(Browser(), access=Everyone(), timeout=None)
         view = commit_render(message_root)
-        prev_button, next_button = self._nav_buttons(view)
+        prev_button, indicator, next_button = self._nav_buttons(view)
         assert prev_button.disabled  # first page
         assert not next_button.disabled
         assert_within_limits(view)
@@ -192,10 +192,9 @@ class TestMountPagination:
         await message_root.dispatch("__cursor_next.entries", interaction)
 
         edited = interaction.response.edit_message.await_args.kwargs["view"]
-        prev_button, _ = self._nav_buttons(edited)
+        prev_button, indicator, _ = self._nav_buttons(edited)
         assert not prev_button.disabled
-        footers = [c.content for c in edited.walk_children() if isinstance(c, discord.ui.TextDisplay)]
-        assert any("Page 2 of" in text for text in footers)
+        assert indicator.label == "2 / 4"
 
     def test_the_message_root_draws_once_per_render(self, monkeypatch):
         """One committed render must make one planner call, including cursor fingerprinting."""
@@ -332,7 +331,7 @@ class TestMountPagination:
 
         interaction.response.defer.assert_awaited_once()
 
-    def test_the_stock_factory_still_draws_no_jump_control(self):
+    def test_the_stock_factory_uses_a_button_instead_of_a_menu(self):
         """`page_select_nav` is opt-in: a select costs a whole component row."""
         view = commit_render(MessageRoot(Browser(), access=Everyone(), timeout=None))
 

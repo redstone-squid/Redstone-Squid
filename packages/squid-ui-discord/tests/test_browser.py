@@ -38,10 +38,10 @@ async def test_back_reveals_the_focused_item_without_overriding_later_layout_pag
         assert "Detail 7" in ui.texts()
         await ui.press("browser.back")
         assert any("Entry 7:" in text for text in ui.texts())
-        before = ui.root.presentation.cursor("browser.items").position.page
+        before = browser.session.displayed.part
         assert before > 0
         await ui.press(selector='Button[label="Previous"]')
-        assert ui.root.presentation.cursor("browser.items").position.page == before - 1
+        assert browser.session.displayed.part == before - 1
 
 
 async def test_back_during_a_boundary_fetch_does_not_reopen_the_fetched_detail() -> None:
@@ -87,7 +87,7 @@ async def test_failed_back_delivery_keeps_the_reveal_pending_for_retry(monkeypat
     )
     async with stage(browser) as ui:
         await ui.select("browser.open", ["7"])
-        previous = ui.root.presentation.cursor("browser.items").position
+        previous = dict(ui.root.presentation.cursors)
         with monkeypatch.context() as patch:
 
             async def failed_delivery(*args: object, **kwargs: object) -> None:
@@ -96,8 +96,8 @@ async def test_failed_back_delivery_keeps_the_reveal_pending_for_retry(monkeypat
             patch.setattr(_MessageReconciliation, "update", failed_delivery)
             with pytest.raises(RuntimeError, match="delivery failed"):
                 await ui.press("browser.back")
-        assert ui.root.presentation.cursor("browser.items").position == previous
-        assert ui.root.presentation.pending_reveals
+        assert ui.root.presentation.cursors == previous
+        assert browser.session.snapshot is not None and browser.session.snapshot.anchor == "7"
         assert "Detail 7" in ui.texts()
         await ui.root.refresh()
         assert any("Entry 7:" in text for text in ui.texts())

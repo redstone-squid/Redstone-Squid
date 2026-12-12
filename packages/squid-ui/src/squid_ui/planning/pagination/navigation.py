@@ -135,7 +135,12 @@ class NavigationContext:
     def jump(self) -> sem.FormTrigger | sem.RoutedAction | None:
         """Show the current position and open the page and size fields together."""
         page = self.page
-        if page is None or self.extent in (0, 1) or not (self.jump_route or callable(self.on_seek)):
+        if (
+            page is None
+            or self.extent in (0, 1)
+            or not (self.jump_route or callable(self.on_seek))
+            or (self.extent is None and self.state.unit != NavigationUnit.GROUPS)
+        ):
             return self.fetch_size
         label = f"{page} / {self.extent}" if self.extent is not None else self.chrome.page_option(page)
         if self.part is not None and self.extent is not None:

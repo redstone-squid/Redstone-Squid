@@ -919,7 +919,7 @@ class TestRenderAndWire:
         texts = [item.content for item in view.walk_children() if isinstance(item, discord.ui.TextDisplay)]
         labels = [item.label for item in view.walk_children() if isinstance(item, discord.ui.Button)]
         assert "Bonjour" in texts
-        assert labels == ["Précédent", "Suivant"]
+        assert labels == ["Précédent", "1 / 2", "Suivant"]
         assert message_root.runtime.context[LOCALIZATION_CONTEXT] is localization
 
     async def test_notice_resolves_deferred_text_with_message_root_localization(self):
@@ -2157,7 +2157,7 @@ class TestDeliveryAtomicity:
 
         assert message_root.presentation.cursor("entries").position.page == 1
         written = str(interaction.followup.edit_message.await_args.kwargs["view"].to_components())
-        assert "Page 2 of 3" in written
+        assert "2 / 3" in written
         assert not message_root.pending
 
     async def test_a_page_turn_that_errors_after_committing_moves_one_page_on_the_next_press(self):
@@ -2191,7 +2191,7 @@ class TestDeliveryAtomicity:
         # The handler committed before the middleware failed, and nothing repainted the message.
         # Pager buttons step from the page they were drawn on, so the next press cannot add a page.
         written = str(interaction.response.edit_message.await_args.kwargs["view"].to_components())
-        assert "Page 2 of 3" in written
+        assert "2 / 3" in written
 
     async def test_a_press_after_a_refused_disclosure_toggle_shows_it_open(self, monkeypatch):
         class Report(Component[ComponentsV2Target]):
