@@ -12234,7 +12234,7 @@ export type NotificationInboxDismissData = {
     body?: never;
     headers?: {
         /**
-         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
