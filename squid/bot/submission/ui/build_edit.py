@@ -28,6 +28,7 @@ from squid.bot.edit_controller import EditController
 from squid.bot.edit_history import history_controls
 from squid.bot.submission.build_card import CardRenderer
 from squid.bot.submission.ui.editor import BuildEditorScreen, EditorSection
+from squid.bot.submission.ui.impact import ImpactScreen
 from squid.bot.submission.ui.sections import SectionAnswers, form_sections, problem_text
 from squid.bot.ui import tr
 from squid.core.actors import Actor
@@ -42,6 +43,7 @@ from squid.core.builds.form import ChoiceOption, FormField, FormManifest, FormSe
 from squid.core.builds.models import Build
 from squid.core.edits.domain import EditValues, RevisionConflictError
 from squid.core.errors import JSONValue
+from squid.core.records.application.preview import BuildProposal, RecordPreview
 from squid.core.suggestions.domain import Suggestion
 from squid_i18n import Text
 from squid_reactivity import Topic, Transaction
@@ -441,6 +443,7 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
                         available=has_changes and decision is not BuildEditDecision.DENY,
                         tone=sl.Tone.SUCCESS,
                     ),
+                    sl.action(tr(t"record-impact-action = Record impact"), sd.on_press(self._impact), key="impact"),
                     sl.action(tr(t"bot-submission-ui-views-back = Back"), self._unconfirm, key="unconfirm"),
                 )
             )
@@ -513,6 +516,16 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
                 "approved_patterns": (*options, ChoiceOption(match.value, match.label, edition=match.edition)),
             }
         await ws.save_values(event.transaction, {"patterns": [*patterns, match.value]})
+
+    async def _impact(self, event: sd.PressEvent) -> None:
+        if not await self._may_event(event):
+            return
+
+        async def load() -> RecordPreview:
+            proposal = BuildProposal(self._build_id, self._base_revision, self.workspace.changes())
+            return await (await self.controller.application()).record_previews.proposal(proposal)
+
+        await self.open_child(event, ImpactScreen(load), on_result=self._child_closed)
 
     async def _preview(self, event: sd.PressEvent) -> None:
         preview = deepcopy(self.build)

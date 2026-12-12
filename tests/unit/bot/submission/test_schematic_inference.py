@@ -13,12 +13,13 @@ from squid.core.submissions.application.schematic_inference import (
     SchematicFieldSuggestion,
     SchematicSubmissionSuggestions,
 )
-from squid.core.submissions.application.schematics import DraftSchematicService
+from squid.core.submissions.application.schematics import DraftEvidence, DraftSchematicService
 from squid.core.submissions.domain.intake import IntakeStatus
 from squid.core.submissions.domain.schematics import DraftSchematic, DraftSchematicState
 from squid_reactivity import transaction
 from squid_ui.testing import labels
-from tests.unit.bot.submission.test_draft_editor import Intake, open_editor, setup
+from tests.unit.bot.submission.test_draft_editor import Intake, open_editor, rendered_text, setup
+from tests.unit.schematics.fakes import make_analysis
 
 
 async def test_submit_panel_infers_missing_values_without_overwriting_command_options() -> None:
@@ -47,6 +48,12 @@ async def test_submit_panel_infers_missing_values_without_overwriting_command_op
     )
     services = replace(services, submission_schematics=schematics)
     editor = await open_editor(services, drafts)
+    schematics.evidence = AsyncMock(return_value=DraftEvidence(make_analysis().metrics, (17,), ()))
+    await editor.evidence.reload()
+    assert "Possible duplicate" in rendered_text(editor)
+    assert "#17" in rendered_text(editor)
+    assert "non-air blocks" in rendered_text(editor)
+    assert "Record impact" in labels(editor.render())
     assert "Infer from schematic" in labels(editor.render())
     with transaction() as tx:
         await editor.workspace.infer_schematic(tx)

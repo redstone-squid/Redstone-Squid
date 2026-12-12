@@ -45,6 +45,7 @@ from squid.bot.submission import draft_intake
 from squid.bot.submission.build_card import BuildCard, CardRenderer
 from squid.bot.submission.ui import controls as build_controls
 from squid.bot.submission.ui.editor import BuildEditorScreen, EditorSection
+from squid.bot.submission.ui.impact import ImpactScreen
 from squid.bot.submission.ui.sections import (
     DETAIL_SESSION,
     DIMENSION_GROUPS,
@@ -63,12 +64,14 @@ from squid.core.builds.form import ChoiceOption, FormField, FormManifest, FormSe
 from squid.core.builds.form.fields import is_empty
 from squid.core.errors import AuthorizationError, JSONValue, SquidError
 from squid.core.i18n import tr
+from squid.core.records.application.preview import RecordPreview
 from squid.core.submissions.application import FinalizationJobSnapshot, StoredDraft
 from squid.core.submissions.application.attachment_edits import DRAFT_ATTACHMENTS, AttachmentValues, FileMembership
 from squid.core.submissions.application.build_target import preview_build
 from squid.core.submissions.application.drafts import MAX_DRAFT_EDITORS, DraftRole, draft_actor_id
 from squid.core.submissions.application.edits import DRAFT_ANSWERS, answer_values, draft_target
 from squid.core.submissions.application.intake import SuppliedAttachment
+from squid.core.submissions.application.schematics import DraftEvidence
 from squid.core.submissions.domain import DraftStatus
 from squid.core.submissions.domain.finalization import (
     FinalizationJobStatus,
@@ -751,6 +754,56 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
         }[phase]
         return (sl.section(*children, accent=accent), *ws.edits.controls())
 
+    @sl.resource
+    async def evidence(self) -> DraftEvidence:
+        ws = self.workspace
+        draft = ws.draft
+        if not any(file.kind == "schematic" and file.status == IntakeStatus.READY for file in ws.attachments):
+            return DraftEvidence.assess(draft, None, ())
+        return await (await ws.application()).submission_schematics.evidence(draft.snapshot.id)
+
+    def _checks(self) -> Text:
+        ws = self.workspace
+        lines: list[TextLike] = []
+        if not ws.attachments and not ws.answers.get("links") and not ws.draft.source_messages:
+            lines.append(
+                tr(t"draft-check-proof = Add a video, screenshot or schematic so reviewers can verify the build.")
+            )
+        if ws.answers.get("completion_date") and not ws.answers.get("completion_evidence"):
+            lines.append(tr(t"draft-check-date = Add a source for the completion date."))
+        match self.evidence.status:
+            case sl.resources.Ready(value=evidence):
+                if evidence.matching_builds:
+                    matches = ", ".join(f"#{identifier}" for identifier in evidence.matching_builds)
+                    lines.append(
+                        tr(t"draft-check-duplicates = Possible duplicate · compare the schematic with {matches}.")
+                    )
+                lines.extend(
+                    tr(t"draft-check-conflict = Check restrictions · {claim} conflicts with {other}.")
+                    for claim, other in evidence.conflicts
+                )
+                if metrics := evidence.measurements:
+                    size = metrics.dimensions
+                    dimensions = f"{size.width} x {size.height} x {size.length}"
+                    count = metrics.block_count
+                    lines.append(
+                        tr(t"draft-check-bounds = Schematic X x Y x Z · {dimensions} · {count} non-air blocks")
+                    )
+                    if any(
+                        ws.answers.get(key) not in (None, value)
+                        for key, value in (
+                            ("capture_width", size.width),
+                            ("capture_height", size.height),
+                            ("capture_depth", size.length),
+                        )
+                    ):
+                        lines.append(
+                            tr(t"draft-check-size = Build dimensions differ. Check the selection and axis order.")
+                        )
+            case sl.resources.Failed():
+                lines.append(tr(t"draft-check-failed = Schematic checks unavailable."))
+        return Text.join("\n", lines)
+
     def _overview(self, phase: Phase) -> list[Any]:
         """Page through draft sections while keeping submission actions visible."""
         ws = self.workspace
@@ -818,6 +871,8 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
                 )
             )
             return children
+        if checks := self._checks():
+            children.append(sl.paragraph(checks))
         missing = ws.missing_required()
         owner_submits = ws.role is DraftRole.EDITOR
         if missing:
@@ -854,6 +909,8 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
                         available=not missing,
                     ),
                     preview,
+                    ws.category in {"door", "extender"}
+                    and sl.action(tr(t"record-impact-action = Record impact"), self._impact, key="impact"),
                     ws.draft.edit_source is None
                     and sl.action(tr(t"draft-editor-editors = Editors"), self._open_editors, key="editors"),
                     web_link,
@@ -905,6 +962,14 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
 
     async def _add_files(self, event: sd.PressEvent) -> None:
         await present_add_files(self.workspace, event)
+
+    async def _impact(self, event: sd.PressEvent) -> None:
+        async def load() -> RecordPreview:
+            ws = self.workspace
+            draft = ws.draft
+            return await (await ws.application()).record_previews.draft(draft.snapshot.id)
+
+        await self.open_child(event, ImpactScreen(load), on_result=self._child_closed)
 
     async def _preview(self, event: sd.PressEvent) -> None:
         await self.open_child(event, BuildPreviewScreen(self.workspace), on_result=self._child_closed)

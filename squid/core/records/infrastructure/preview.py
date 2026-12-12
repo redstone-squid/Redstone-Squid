@@ -24,7 +24,7 @@ from squid.core.builds.history_models import BuildHistorySnapshot
 from squid.core.builds.models import Build, Door, Extender
 from squid.core.errors import JSONValue
 from squid.core.records.application.computation.snapshots import RecordSnapshot
-from squid.core.records.application.preview import CandidateCache, PreviewInputs, RecordPreview, TitleKey
+from squid.core.records.application.preview import BuildProposal, CandidateCache, PreviewInputs, RecordPreview, TitleKey
 from squid.core.records.domain import BuildKind, RecordCriterion
 from squid.core.records.domain.categories import DoorShape, ExtenderShape
 from squid.core.records.domain.models import RecordRelease
@@ -61,17 +61,21 @@ class PostgresPreviewReader:
 
     async def capture(
         self,
-        subject: StoredDraft | SubmissionDetail,
+        subject: StoredDraft | SubmissionDetail | BuildProposal,
         resolve_versions: Callable[[str], Awaitable[list[str]]],
         cache: CandidateCache,
     ) -> RecordPreview | PreviewInputs:
         at = datetime.now(UTC)
-        revision = subject.snapshot.revision if isinstance(subject, StoredDraft) else subject.review_revision
-        if isinstance(subject, StoredDraft):
+        if isinstance(subject, BuildProposal):
+            build_id, base = subject.build_id, subject.revision
+            revision = base
+        elif isinstance(subject, StoredDraft):
+            revision = subject.snapshot.revision
             source = subject.edit_source
             build_id, base = (source.build_id, source.revision) if source else (0, None)
         else:
             build_id, base = subject.submission.build_id, subject.review_revision
+            revision = base
         session = self._active_session()
         candidates = PostgresRecordCandidateRepository(self._active_session)
         await candidates.begin_computation()
@@ -126,6 +130,8 @@ class PostgresPreviewReader:
                     labels = tuple(ChoiceOption(d.stable_key, d.display_name) for d in approved.values())
                     options = {"approved_restrictions": labels, "approved_patterns": labels}
                     changes = state.diff(original.edited(state, subject.snapshot.answers, options))
+                elif isinstance(subject, BuildProposal):
+                    changes = {k: v for k, v in subject.changes.items() if k not in {"credits", "showcase_tags"}}
                 elif subject.submission.kind == "edit":
                     changes = {k: v for k, v in subject.facts.items() if k not in {"credits", "showcase_tags"}}
                 if changes:

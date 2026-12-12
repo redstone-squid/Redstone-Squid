@@ -11,6 +11,7 @@ from uuid import UUID
 from squid.core.builds.application.queries import BuildQueries
 from squid.core.builds.domain.models import PublicBuildStatus
 from squid.core.catalogue.domain.titles import CatalogueName
+from squid.core.errors import JSONValue
 from squid.core.records.application.candidates import CandidateBuild
 from squid.core.records.application.computation.results import ComputedRecordResult
 from squid.core.records.application.computation.snapshots import RecordSnapshot
@@ -280,10 +281,19 @@ class CandidateCache:
             return sources
 
 
+@dataclass(frozen=True)
+class BuildProposal:
+    """A staged edit or approval against a revision the caller has authorized."""
+
+    build_id: int
+    revision: int
+    changes: dict[str, JSONValue]
+
+
 class PreviewReader(Protocol):
     async def capture(
         self,
-        subject: StoredDraft | SubmissionDetail,
+        subject: StoredDraft | SubmissionDetail | BuildProposal,
         resolve_versions: Callable[[str], Awaitable[list[str]]],
         cache: CandidateCache,
     ) -> RecordPreview | PreviewInputs: ...
@@ -329,6 +339,13 @@ class RecordPreviews:
         original = replace(draft.snapshot, answers=draft.edit_source.answers)
         return proposed.compared_with(await self._evaluate(replace(draft, snapshot=original)))
 
+    async def proposal(self, proposal: BuildProposal) -> RecordPreview:
+        """Evaluate a private editor's staged changes against its saved revision."""
+        proposed = await self._evaluate(proposal)
+        if not proposal.changes:
+            return proposed
+        return proposed.compared_with(await self._evaluate(replace(proposal, changes={})))
+
     async def submission(self, identifier: UUID, review_session_id: int | None) -> RecordPreview:
         """Preview a submission's records. An edit is also compared with the build before it."""
         submission = await self.views.submission(identifier, review_session_id=review_session_id)
@@ -347,7 +364,7 @@ class RecordPreviews:
         rows = await self.engine.standings(inputs.snapshot, inputs.candidate, inputs.releases)
         return await self._describe(inputs, rows)
 
-    async def _evaluate(self, subject: StoredDraft | SubmissionDetail) -> RecordPreview:
+    async def _evaluate(self, subject: StoredDraft | SubmissionDetail | BuildProposal) -> RecordPreview:
         async with self._uow_factory() as uow:
             inputs = await uow.record_previews.capture(subject, partial(self.versions.resolve_spec), self._candidates)
         if isinstance(inputs, RecordPreview):
