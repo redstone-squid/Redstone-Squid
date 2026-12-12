@@ -79,10 +79,18 @@ if ! grep -qi '^ratelimit:' <<< "$rate_limit_headers"; then
 fi
 
 printf 'Checking catalogue readiness.\n'
+# Production requires public URLs. Resolve the API name inside the host-networked container.
 docker run --detach --name "$WEB_CONTAINER" --network host \
-    --env SITE_URL=http://127.0.0.1:4321 --env API_BASE_URL="http://127.0.0.1:$API_PORT" \
-    --env API_INTERNAL_URL="http://127.0.0.1:$API_PORT" "$WEB_IMAGE" >/dev/null
-wait_for_command "catalogue readiness" curl --fail --silent --show-error http://127.0.0.1:4321/about
+    --add-host api.squid.test:127.0.0.1 \
+    --env SITE_URL=https://squid.test \
+    --env API_BASE_URL="http://api.squid.test:$API_PORT" \
+    --env DISCORD_COMMUNITY_URL=https://discord.gg/redstone \
+    --env 'BOT_INVITE_URL=https://discord.com/oauth2/authorize?client_id=fixture' \
+    "$WEB_IMAGE" >/dev/null
+if ! wait_for_command "catalogue readiness" curl --fail --silent --show-error http://127.0.0.1:4321/about; then
+    docker logs --tail 20 "$WEB_CONTAINER" >&2
+    exit 1
+fi
 
 printf 'Checking worker readiness.\n'
 docker run --detach --name "$WORKER_CONTAINER" --network host "${COMMON_ENV[@]}" \
