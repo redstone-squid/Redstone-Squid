@@ -1,6 +1,7 @@
 """Resolve immutable catalog snapshots with output-time escaping."""
 
 import logging
+import re
 from collections.abc import Sequence
 from datetime import date, datetime
 from decimal import Decimal
@@ -91,8 +92,11 @@ class _Escaper:
 
 @lru_cache(maxsize=64)
 def compile_catalog(locale: str, resources: tuple[str, ...]) -> CompiledFtl:
-    # Validate duplicate IDs across files as well as parser junk before compilation.
-    parse_resource("\n".join(resources))
+    # Fluent reports junk and duplicate IDs across files, but silently
+    # overwrites duplicate attributes. Only reparse files that can have them.
+    for source in resources:
+        if re.search(r"(?m)^[ \t]*\.", source):
+            parse_resource(source)
     try:
         compiled = compile_messages(
             locale,
