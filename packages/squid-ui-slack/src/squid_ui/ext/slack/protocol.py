@@ -69,7 +69,7 @@ class SlackMessageDialect:
         return default_nav
 
     def input_policy(self, limits: SlackMessageLimits) -> InputPolicy:
-        return InputPolicy(limits.components.section_text)
+        return InputPolicy(limits.components.section_text, select_options_per_page=limits.components.select_options)
 
     def rules[R](
         self, document: DocumentLike[R], limits: SlackMessageLimits
@@ -119,7 +119,7 @@ class SlackHomeDialect:
         return default_nav
 
     def input_policy(self, limits: SlackHomeLimits) -> InputPolicy:
-        return InputPolicy(limits.components.section_text)
+        return InputPolicy(limits.components.section_text, select_options_per_page=limits.components.select_options)
 
     def rules[R](
         self, document: DocumentLike[R], limits: SlackHomeLimits
