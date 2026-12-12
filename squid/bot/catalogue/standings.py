@@ -218,9 +218,6 @@ class Standings(sl.Component[ComponentsV2Target, AppRequest]):
     async def _select(self, event: sl.ChoiceEvent[AppRequest]) -> None:
         self.index = int(event.selected[0])
 
-    async def _move(self, step: int, _event: sl.PressEvent[AppRequest]) -> None:
-        self.index += step
-
     async def _compare(self, other_id: int, event: sl.ActionEvent[AppRequest]) -> None:
         assert self.build_id is not None
         if self.build_id == other_id:
@@ -362,7 +359,6 @@ class Standings(sl.Component[ComponentsV2Target, AppRequest]):
                 if len(pages) == 1
                 else sl.paginated(*pages, key=f"holders-{self.index}", title="", page_size=1)
             )
-        start = self.index // 25 * 25
         if len(self.records) > 1:
             nodes.append(
                 sl.choices(
@@ -374,37 +370,16 @@ class Standings(sl.Component[ComponentsV2Target, AppRequest]):
                                 " · ", (row.release.name(row.edition) if row.release else row.edition, self._outcome(i))
                             ),
                         )
-                        for i, row in enumerate(self.records[start : start + 25], start)
+                        for i, row in enumerate(self.records)
                     ),
                     key="category",
                     selection=(str(self.index),),
                     on_change=self._select,
-                )
+                ).windowed(initial=str(self.index))
             )
         history = history_action(record.record_id, record.release) if record.record_id else None
-        if history or compare or len(self.records) > 25:
-            nodes.append(
-                sl.action_row(
-                    sl.action(
-                        tr(t"standing-previous = Previous"),
-                        partial(self._move, start - 25 - self.index),
-                        key="previous",
-                        available=self.index >= 25,
-                    )
-                    if len(self.records) > 25
-                    else None,
-                    sl.action(
-                        tr(t"standing-next = Next"),
-                        partial(self._move, start + 25 - self.index),
-                        key="next",
-                        available=start + 25 < len(self.records),
-                    )
-                    if len(self.records) > 25
-                    else None,
-                    history,
-                    compare,
-                )
-            )
+        if history or compare:
+            nodes.append(sl.action_row(history, compare))
         return tuple(nodes)
 
 

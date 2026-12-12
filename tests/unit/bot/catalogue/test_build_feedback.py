@@ -56,7 +56,7 @@ async def test_versions_show_confirmed_and_waiting_results() -> None:
         assert "Does not work in: Java 1.21.3" in text
         assert "Waiting for confirmation" in text
         assert "Java 1.21.4: works (1), does not work (2)" in text
-        assert not any("decide-" in key for key in ui.root.snapshot().handler_keys)
+        assert not any("decide" in key for key in ui.root.snapshot().handler_keys)
 
 
 async def test_maintainers_settle_a_release_and_members_add_results() -> None:
@@ -73,7 +73,7 @@ async def test_maintainers_settle_a_release_and_members_add_results() -> None:
         acting=AsyncMock(return_value=bot_application(build_compatibility=compatibility, build_queries=queries)),
     )
     async with stage(screen) as ui:
-        await ui.select("decide-0", ["Java 1.21.4"])
+        await ui.select("decide", ["Java 1.21.4"])
         ui.assert_within_limits()
         assert any("What is true for Java 1.21.4?" in text for text in ui.texts())
         await ui.press("fails")
@@ -90,7 +90,12 @@ async def test_maintainer_can_review_a_release_on_a_later_page() -> None:
     screen = BuildVersionsScreen(_door(), pending, may_decide=True, acting=AsyncMock())
     async with stage(screen) as ui:
         await ui.press(next(key for key in ui.root.snapshot().handler_keys if "__cursor_next." in key))
-        await ui.select("decide-25", ["Java 1.21.29"])
+        options = ui.control("decide").payload["options"]
+        visible = "\n".join(ui.texts())
+        assert [option["value"] for option in options] == [
+            item.version for item in pending if f"{item.version}:" in visible
+        ]
+        await ui.select("decide", ["Java 1.21.29"])
         assert any("What is true for Java 1.21.29?" in text for text in ui.texts())
         assert any("1 member says it does not work" in text for text in ui.texts())
         ui.assert_within_limits()

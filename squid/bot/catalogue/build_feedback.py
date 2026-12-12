@@ -222,23 +222,20 @@ class BuildVersionsScreen(sd.Screen[None, Any, RedstoneSquid]):
             nodes.append(self._decision(self.deciding))
             return tuple(nodes)
         if self.pending:
-            pages: list[_Node] = []
-            for start in range(0, len(self.pending), 25):
-                shown = self.pending[start : start + 25]
-                content: list[_Node] = [sl.paragraph(Text.join("\n", [_tally(result) for result in shown]))]
-                if self.may_decide:
-                    content.append(
-                        sl.choices(
-                            *(sl.choice(result.version, key=result.version) for result in shown),
-                            on_change=self._choose,
-                            key=f"decide-{start}",
-                            placeholder=tr(t"build-versions-choose = Confirm or reject results for a release"),
-                        )
-                    )
-                pages.append(sl.stack(*content).unbreakable())
+            tallies = sl.bullets(
+                *(sl.bullet(_tally(result), key=result.version) for result in self.pending),
+                key="pending",
+            )
             nodes.append(
                 sl.section(
-                    sl.paginated(*pages, key="pending", title="", page_size=1),
+                    sl.choices(
+                        *(sl.choice(result.version, key=result.version) for result in self.pending),
+                        on_change=self._choose,
+                        key="decide",
+                        placeholder=tr(t"build-versions-choose = Confirm or reject results for a release"),
+                    ).windowed(tallies)
+                    if self.may_decide
+                    else tallies,
                     title=sl.heading(tr(t"build-versions-waiting = Waiting for confirmation")),
                 )
             )

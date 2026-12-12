@@ -86,10 +86,13 @@ async def test_edit_moves_between_categories_and_lists_coholders() -> None:
         assert "Holder \\#1" in text
         assert "Holder \\#6" in text
         assert text.count("51 blocks / 49 blocks") == 1
-        await ui.press("next")
+        await ui.press(selector='Button[label="Next"]')
+        assert "Holds → Behind" in "\n".join(ui.texts())
+        await ui.select("category", ["25"])
         assert "Leaves category" in "\n".join(ui.texts())
         assert ui.query('Button[custom_id="ui:/records/10/history?release_id=4"]').exists()
-        await ui.press("previous")
+        await ui.press(selector='Button[label="Previous"]')
+        await ui.select("category", ["0"])
         assert "Smallest 2x2 door" in "\n".join(ui.texts())
 
 

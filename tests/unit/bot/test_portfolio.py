@@ -41,10 +41,12 @@ async def test_portfolio_switches_sections_and_keeps_history_reachable() -> None
         assert "2x2 Door" in "\n".join(ui.texts())
 
 
-async def test_credit_owners_and_specialists_fit_a_full_discord_menu() -> None:
-    people = tuple(CreditedNameOwner(UUID(int=i), f"Alex {i}", None, 1) for i in range(1, 26))
+async def test_credit_owners_and_specialists_remain_reachable_beyond_one_menu() -> None:
+    people = tuple(CreditedNameOwner(UUID(int=i), f"Alex {i}", None, 1) for i in range(1, 27))
     async with sd.testing.stage(CreditedNamePage(4, "Alex", people), user_id=42) as ui:
         assert "Credited as Alex" in "\n".join(ui.texts())
+        await ui.press(selector='Button[label="Next"]')
+        assert ui.control("owners").payload["options"][0]["label"] == "Alex 26"
     screen = Specialists()
     screen.people = tuple(Specialist(p.name, p.account_id, None, p.build_count) for p in people)
     async with sd.testing.stage(screen, user_id=42) as ui:
