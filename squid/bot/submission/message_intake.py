@@ -164,17 +164,23 @@ class BuildMessageIntake[BotT: squid.bot.app.RedstoneSquid]:
             for index, candidate in enumerate(candidates)
         ]
         if not proposals:
-            return text_node("No build candidates were inferred. Existing builds were preserved.")
+            return text_node(
+                tr(t"build-recalculation-empty = No build candidates were inferred. Existing builds were preserved.")
+            )
         return tuple(
             sl.cluster(
-                sl.paragraph(f"Recalculation candidate {index + 1}: review and choose its target build."),
+                sl.paragraph(
+                    tr(
+                        t"build-recalculation-candidate = Recalculation candidate {number}: review and choose its target build."
+                    )
+                ),
                 sl.action_row(
                     sl.routed_action(
-                        "Review changes",
+                        tr(t"build-recalculation-review = Review changes"),
                         build_controls.reopen_revision.custom_id(proposal_id=proposal.id),
                         key=f"review-{proposal.id}",
                     )
                 ),
             ).unbreakable()
-            for index, proposal in enumerate(proposals)
+            for number, proposal in enumerate(proposals, start=1)
         )

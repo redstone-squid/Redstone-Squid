@@ -9,7 +9,7 @@ from discord import app_commands
 import squid_ui.ext.discord as sd
 from squid.bot._types import GuildMessageable
 from squid.bot.ui import render_payload, text_node
-from squid_i18n import Text, mention, tr
+from squid_i18n import mention, tr
 
 if TYPE_CHECKING:
     import squid.bot.app
@@ -48,7 +48,7 @@ class FeedbackCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
         },
     )
     async def bug(self, request: sd.Request[Self, BotT], message: app_commands.Range[str, 1, 3000]) -> None:
-        await self._report(request, "Bug report", message)
+        await self._report(request, "bug", message)
 
     @sd.command(
         name=tr(t"command-suggestion-name = suggestion"),
@@ -62,20 +62,31 @@ class FeedbackCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
         },
     )
     async def suggestion(self, request: sd.Request[Self, BotT], message: app_commands.Range[str, 1, 3000]) -> None:
-        await self._report(request, "Suggestion", message)
+        await self._report(request, "suggestion", message)
 
     async def _report(self, request: sd.Request[Self, BotT], kind: str, message: str) -> None:
         owner_id = self.bot.owner_id
         if owner_id is None:
-            await request.respond("Feedback is unavailable: no bot owner is configured.", audience="personal")
+            await request.respond(
+                text_node(tr(t"feedback-owner-missing = Feedback is unavailable: no bot owner is configured.")),
+                audience="personal",
+            )
             return
 
         channel = request.channel
         if channel is None or isinstance(channel, discord.CategoryChannel | discord.ForumChannel):
-            await request.respond("Feedback is unavailable: this channel is inaccessible.", audience="personal")
+            await request.respond(
+                text_node(tr(t"feedback-channel-unavailable = Feedback is unavailable: this channel is inaccessible.")),
+                audience="personal",
+            )
             return
 
-        report = Text(f"{kind}: {message}")
+        report = tr(t"""
+            feedback-report = {{ {kind} ->
+                [bug] Bug report: {message}
+               *[suggestion] Suggestion: {message}
+            }}
+            """)
         owner_visible = await owner_can_view(channel, owner_id)
         content = mention(owner_id) + "\n" + report if owner_visible else report
         # Ordinary channel messages do not expose the invoking user through interaction metadata.
@@ -87,27 +98,34 @@ class FeedbackCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
                 everyone=False,
                 replied_user=False,
             ),
-        )(render_payload([text_node(content)]))
+        )(render_payload([text_node(content)], localization=request.localization))
         if owner_visible:
             if request.interaction is not None:
                 await request.interaction.delete_original_response()
             return
 
         if request.guild is not None and isinstance(request.channel, GuildMessageable):
-            context = (
-                f"Server: {request.guild.name}\nhttps://discord.com/channels/{request.guild.id}/{request.channel.id}"
-            )
+            server = request.guild.name
+            url = f"https://discord.com/channels/{request.guild.id}/{request.channel.id}"
+            context = tr(t"""
+                feedback-context-server = Server: {server}
+                    {url}
+                """)
         else:
-            context = "Submitted in a direct message."
+            context = tr(t"feedback-context-dm = Submitted in a direct message.")
         try:
             owner = self.bot.get_user(owner_id) or await self.bot.fetch_user(owner_id)
             await sd.send_to(owner, allowed_mentions=discord.AllowedMentions.none())(
-                render_payload([text_node(report + f"\n\n{context}")])
+                render_payload([text_node(report + "\n\n" + context)], localization=request.localization)
             )
         except discord.HTTPException:
             logger.warning("Could not DM feedback to bot owner %s", owner_id, exc_info=True)
             await request.respond(
-                "Your feedback was posted, but I couldn't DM the bot owner. Please contact them directly.",
+                text_node(
+                    tr(
+                        t"feedback-owner-dm-failed = Your feedback was posted, but I couldn't DM the bot owner. Please contact them directly."
+                    )
+                ),
                 audience="personal",
             )
             return

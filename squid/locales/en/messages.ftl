@@ -1,41 +1,133 @@
-# squid/bot/access_view.py:433
+# squid/bot/access_view.py:1184, squid/bot/access_view.py:1344, squid/bot/access_view.py:1421, squid/bot/access_view.py:438, squid/bot/access_view.py:606
 access-all-servers = All servers
+
+# squid/bot/access_view.py:610
+access-another-server = Another server
 
 # squid/bot/access_view.py:236
 access-apply-role = Apply role assignment
 
-# squid/bot/access_view.py:1155
+# squid/bot/access_view.py:617
+access-assigned-role = Assigned bot role
+
+# squid/bot/access_view.py:1143
+access-audit-action =
+    { $operation ->
+        [role_assign] Assigned { $role } to { $target }
+        [role_unassign] Removed { $role } from { $target }
+        [grant] { $effect } { $pattern } for { $target }
+        [revoke] Removed { $pattern } rule for { $target }
+        [role_rank] Set { $role } to rank { $rank }
+        [role_compose] Added { $included } to { $role }
+        [role_decompose] Removed { $included } from { $role }
+        [role_create] Created { $role }
+        [role_withdraw] Removed { $role }
+        [role_delete] Removed { $role }
+        [role_include] Included { $pattern } on { $role }
+        [role_exclude] Excluded { $pattern } on { $role }
+        [role_pattern_remove] Cleared { $pattern } on { $role }
+       *[other] { $operation } { $role } { $pattern }
+    }
+
+# squid/bot/access_view.py:1174
+access-audit-change = Change
+
+# squid/bot/access_view.py:1175
+access-audit-changed-by = Changed by
+
+# squid/bot/access_view.py:1133
+access-audit-deleted-bot-role = Deleted bot role
+
+# squid/bot/access_view.py:1125
+access-audit-deleted-discord-role = Deleted Discord role
+
+# squid/bot/access_view.py:1189
 access-audit-empty = No permission changes are recorded for this server.
 
-# squid/bot/access_view.py:683
+# squid/bot/access_view.py:1136
+access-audit-grant = Grant
+
+# squid/bot/access_view.py:1140
+access-audit-included-role = A bot role
+
+# squid/bot/access_view.py:1178
+access-audit-no-reason = None recorded
+
+# squid/bot/access_view.py:1181
+access-audit-scope = Scope
+
+# squid/bot/access_view.py:1363
+access-audit-system = System
+
+# squid/bot/access_view.py:1364
+access-audit-unknown-account = Unknown account
+
+# squid/bot/access_view.py:1126
+access-audit-unknown-member = Unknown member
+
+# squid/bot/access_view.py:1138
+access-audit-unknown-rank = Unknown
+
+# squid/bot/access_view.py:1176
+access-audit-when = When
+
+# squid/bot/access_view.py:697
 access-bulk-assign = Choose multiple recipients
 
-# squid/bot/access_view.py:1019
+# squid/bot/access_view.py:1045
 access-cancel = Cancel
 
 # squid/bot/access_view.py:72
 access-change-forbidden = You are no longer allowed to change access controls.
 
-# squid/bot/access_view.py:425
+# squid/bot/access_view.py:430
 access-change-subject = Change member or Discord role
 
-# squid/bot/access_view.py:637
+# squid/bot/access_view.py:651
 access-choose-permission = Change one action
 
-# squid/bot/access_view.py:643, squid/bot/access_view.py:738
+# squid/bot/access_view.py:657, squid/bot/access_view.py:752
 access-choose-role = Assign or remove a bot role
 
-# squid/bot/access_view.py:1441, squid/bot/access_view.py:647, squid/bot/access_view.py:839
+# squid/bot/access_view.py:1512, squid/bot/access_view.py:661, squid/bot/access_view.py:855
 access-custom-pattern = Advanced permission pattern
 
-# squid/bot/access_view.py:1445
+# squid/bot/access_view.py:1516
 access-custom-pattern-help = For example, build.*.view matches view permissions across build resources.
 
-# squid/bot/access_view.py:406
+# squid/bot/access_view.py:389
+access-direct-empty = No directly assigned permissions or bot roles.
+
+# squid/bot/access_view.py:375
+access-effective-empty = No allowed actions in your inspection scope.
+
+# squid/bot/access_view.py:411
 access-effective-source = { $action } — { $source }
 
-# squid/bot/access_view.py:211, squid/bot/access_view.py:276, squid/bot/access_view.py:713
+# squid/bot/access_view.py:374
+access-effective-title = Effective privileges in { $server } ({ $count })
+
+# squid/bot/access_view.py:1322
+access-explain-default =
+    { $allowed ->
+        [yes] Allowed by default.
+       *[no] Denied by default.
+    }
+
+# squid/bot/access_view.py:1316
+access-explain-no-role-rule = This Discord role contributes no rule for this action. Choose a member above to check their access.
+
+# squid/bot/access_view.py:1320
+access-explain-owner = Bot owners have access.
+
+# squid/bot/access_view.py:1346
+access-explain-rule = { $effect } · Deciding rule: { $pattern } from { $source } ({ $scope }).
+
+# squid/bot/access_view.py:211, squid/bot/access_view.py:277, squid/bot/access_view.py:727
 access-find = Find a bot action
+
+# squid/bot/access_view.py:797
+access-granted-count = { $count } actions granted
 
 # squid/bot/access_view.py:172
 access-history = Audit log
@@ -43,257 +135,306 @@ access-history = Audit log
 # squid/bot/access_view.py:182
 access-home = What do you want to do?
 
-# squid/bot/access_view.py:1058
+# squid/bot/access_view.py:1084
 access-permission-catalogue-empty = This role grants no actions.
 
 # squid/bot/access_view.py:175
 access-permission-list = Find a bot action
 
-# squid/bot/access_view.py:1030
+# squid/bot/access_view.py:832
+access-rank-description = Your management rank is { $rank }.
+
+# squid/bot/access_view.py:1056
 access-rank-limit = Your management rank is { $rank }. Use a lower rank.
+
+# squid/bot/access_view.py:245
+access-rank-status = Your management rank: { $rank }
+
+# squid/bot/access_view.py:895
+access-recipient-count = { $name } · { $count } recipients
+
+# squid/bot/access_view.py:927
+access-recipient-left = A selected member left the server. Update the recipients and try again.
+
+# squid/bot/access_view.py:916
+access-recipient-role-deleted = A selected role was deleted. Update the recipients and try again.
 
 # squid/bot/access_view.py:227
 access-recipients = Select members and Discord roles
 
-# squid/bot/access_view.py:1016
+# squid/bot/access_view.py:1042
 access-role-delete-warning = Deleting an internal role removes every assignment of it.
 
-# squid/bot/access_view.py:757
+# squid/bot/access_view.py:771
 access-role-list-empty = No internal roles are visible in this server.
 
-# squid/bot/access_view.py:452, squid/bot/access_view.py:731, squid/bot/access_view.py:982
+# squid/bot/access_view.py:1426
+access-role-summary =
+    { $kind ->
+        [built-in] { $name } · rank { $rank } · { $scope } · built-in
+       *[custom] { $name } · rank { $rank } · { $scope }
+    }
+
+# squid/bot/access_view.py:1008, squid/bot/access_view.py:457, squid/bot/access_view.py:745
 access-role-unavailable = That role is no longer available.
+
+# squid/bot/access_view.py:1351
+access-rule-effect =
+    { $value ->
+        [allow] Allow
+        [deny] Deny
+        [forbid] Always deny
+       *[other] Unknown effect
+    }
+
+# squid/bot/access_view.py:1330
+access-source-bot-role = Bot role { $identity }
+
+# squid/bot/access_view.py:1336
+access-source-manage-server = Discord Manage Server
+
+# squid/bot/access_view.py:1335
+access-source-member = Direct member rule
+
+# squid/bot/access_view.py:1340
+access-source-via = { $source } through Discord role { $via }
 
 # squid/bot/access_view.py:168
 access-subject = Member or role access
 
-# squid/bot/access_view.py:417
+# squid/bot/access_view.py:621
+access-subject-rule-summary = { $name } · { $effect } · { $where } · by { $author }
+
+# squid/bot/access_view.py:422
 access-target = { $subject } in { $server }
 
-# squid/bot/access_view.py:427
+# squid/bot/access_view.py:432
 access-target-picker = Choose a member or Discord role
 
-# squid/bot/access_view.py:511
+# squid/bot/access_view.py:516
 access-ui-action-or-bot-role = Action or bot role
 
-# squid/bot/access_view.py:497
+# squid/bot/access_view.py:502
 access-ui-allow-action = Allow action
 
-# squid/bot/access_view.py:499
+# squid/bot/access_view.py:504
 access-ui-always-deny-action = Always deny action
 
-# squid/bot/access_view.py:790
+# squid/bot/access_view.py:805
 access-ui-assign-or-remove-this-role = Assign to members or Discord roles
 
-# squid/bot/access_view.py:501
+# squid/bot/access_view.py:506
 access-ui-assign-role = Assign role
 
-# squid/bot/access_view.py:291, squid/bot/access_view.py:537
+# squid/bot/access_view.py:292, squid/bot/access_view.py:542
 access-ui-back = Back
 
-# squid/bot/access_view.py:267
+# squid/bot/access_view.py:268
 access-ui-back-to-bot-roles = Back to bot roles
 
-# squid/bot/access_view.py:527
+# squid/bot/access_view.py:532
 access-ui-bot-wide-rules-can-have-different-outcomes-in-each-server = Bot-wide rules can have different outcomes in each server.
 
-# squid/bot/access_view.py:508
+# squid/bot/access_view.py:513
 access-ui-change = Change
 
-# squid/bot/access_view.py:498
+# squid/bot/access_view.py:503
 access-ui-deny-action = Deny action
 
-# squid/bot/access_view.py:795
+# squid/bot/access_view.py:810
 access-ui-edit-role-settings = Edit role settings
 
-# squid/bot/access_view.py:509
+# squid/bot/access_view.py:514
 access-ui-for = For
 
-# squid/bot/access_view.py:519
+# squid/bot/access_view.py:524
 access-ui-none-given = None given
 
-# squid/bot/access_view.py:518
+# squid/bot/access_view.py:523
 access-ui-reason = Reason
 
-# squid/bot/access_view.py:502
+# squid/bot/access_view.py:507
 access-ui-remove-role = Remove role
 
-# squid/bot/access_view.py:500
+# squid/bot/access_view.py:505
 access-ui-remove-rule = Remove rule
 
-# squid/bot/access_view.py:523
+# squid/bot/access_view.py:528
 access-ui-removing-a-rule-leaves-any-access-from-other-rules-in-place = Removing a rule leaves any access from other rules in place.
 
-# squid/bot/access_view.py:506
+# squid/bot/access_view.py:511
 access-ui-review-access-change = Review access change
 
 # squid/bot/access_view.py:199
 access-ui-select-the-member-or-discord-role-whose-access-you-want-to-manage = Select the member or Discord role whose access you want to manage.
 
-# squid/bot/access_view.py:331
+# squid/bot/access_view.py:332
 access-ui-that-discord-role-has-been-deleted = That Discord role has been deleted.
 
-# squid/bot/access_view.py:576
+# squid/bot/access_view.py:581
 access-ui-the-server-or-discord-role-is-no-longer-available = The server or Discord role is no longer available.
 
-# squid/bot/access_view.py:531
+# squid/bot/access_view.py:536
 access-ui-this-change-applies-in-the-selected-server = This change applies in the selected server.
 
-# squid/bot/access_view.py:339, squid/bot/access_view.py:586
+# squid/bot/access_view.py:340, squid/bot/access_view.py:591
 access-ui-this-member-has-left-the-server = This member has left the server.
 
-# squid/bot/access_view.py:257
+# squid/bot/access_view.py:258
 access-ui-this-role-has-been-deleted = This role has been deleted.
 
-# squid/bot/access_view.py:327
+# squid/bot/access_view.py:328
 access-ui-this-server-is-unavailable = This server is unavailable.
 
-# squid/bot/access_view.py:785
+# squid/bot/access_view.py:800
 access-ui-view-granted-actions = View granted actions
 
-# squid/bot/access_view.py:516
+# squid/bot/access_view.py:521
 access-ui-where = Where
 
-# squid/bot/access_view.py:1392
+# squid/bot/access_view.py:1463
 access-view-allow = Allow
 
-# squid/bot/access_view.py:1410
+# squid/bot/access_view.py:1481
 access-view-assign = Assign
 
-# squid/bot/access_view.py:1387
+# squid/bot/access_view.py:1458
 access-view-change-direct-permission-rule = Change direct permission rule
 
-# squid/bot/access_view.py:665
+# squid/bot/access_view.py:679
 access-view-change-direct-rule = Set or remove this permission
 
-# squid/bot/access_view.py:1405
+# squid/bot/access_view.py:1476
 access-view-change-internal-role-assignment = Change internal role assignment
 
-# squid/bot/access_view.py:691
+# squid/bot/access_view.py:705
 access-view-change-role-assignment = Assign or remove this role
 
-# squid/bot/access_view.py:1369
+# squid/bot/access_view.py:1440
 access-view-composed-roles = Also grants these bot roles
 
-# squid/bot/access_view.py:1419, squid/bot/access_view.py:764
+# squid/bot/access_view.py:1490, squid/bot/access_view.py:778
 access-view-create-internal-role = Create a bot role
 
-# squid/bot/access_view.py:1247
+# squid/bot/access_view.py:1281
 access-view-created-internal-role = Created internal role **{ $slug }**.
 
-# squid/bot/access_view.py:1053
+# squid/bot/access_view.py:1079
 access-view-default = Default
 
-# squid/bot/access_view.py:547
+# squid/bot/access_view.py:552
 access-view-delete-and-its-assignments = Delete **{ $slug }** and its assignments?
 
-# squid/bot/access_view.py:551
+# squid/bot/access_view.py:556
 access-view-delete-internal-role = Delete internal role
 
-# squid/bot/access_view.py:1018, squid/bot/access_view.py:1382, squid/bot/access_view.py:830
+# squid/bot/access_view.py:1044, squid/bot/access_view.py:1453, squid/bot/access_view.py:846
 access-view-delete-role = Delete role
 
-# squid/bot/access_view.py:1273
+# squid/bot/access_view.py:1307
 access-view-deleted-internal-role = Deleted internal role **{ $slug }**.
 
-# squid/bot/access_view.py:1393
+# squid/bot/access_view.py:1464
 access-view-deny = Deny
 
-# squid/bot/access_view.py:1054
+# squid/bot/access_view.py:1080
 access-view-description = Description
 
-# squid/bot/access_view.py:1427
+# squid/bot/access_view.py:1498
 access-view-display-name = Display name
 
-# squid/bot/access_view.py:1339
+# squid/bot/access_view.py:1398
 access-view-effect = Effect
 
-# squid/bot/access_view.py:1318
+# squid/bot/access_view.py:1382
 access-view-everywhere = Everywhere
 
-# squid/bot/access_view.py:1377
+# squid/bot/access_view.py:1448
 access-view-exclude-pattern = Exclude pattern
 
-# squid/bot/access_view.py:1367
+# squid/bot/access_view.py:1438
 access-view-excludes = Excludes
 
-# squid/bot/access_view.py:1395
+# squid/bot/access_view.py:1466
 access-view-forbid = Always deny, even if another rule allows
 
-# squid/bot/access_view.py:1376
+# squid/bot/access_view.py:1447
 access-view-include-pattern = Include pattern
 
-# squid/bot/access_view.py:1379
+# squid/bot/access_view.py:1450
 access-view-include-role = Include role
 
-# squid/bot/access_view.py:1366
+# squid/bot/access_view.py:1437
 access-view-includes = Includes
 
-# squid/bot/access_view.py:1348
+# squid/bot/access_view.py:1407
 access-view-internal-role = Internal role
 
-# squid/bot/access_view.py:1414
+# squid/bot/access_view.py:1485
 access-view-internal-role-slug = Internal role slug
 
-# squid/bot/access_view.py:946, squid/bot/access_view.py:955, squid/bot/access_view.py:969
+# squid/bot/access_view.py:972, squid/bot/access_view.py:981, squid/bot/access_view.py:995
 access-view-internal-role-updated = Internal role updated.
 
-# squid/bot/access_view.py:171, squid/bot/access_view.py:756
+# squid/bot/access_view.py:171, squid/bot/access_view.py:770
 access-view-internal-roles = Manage bot roles
 
-# squid/bot/access_view.py:1429, squid/bot/access_view.py:813
+# squid/bot/access_view.py:1500, squid/bot/access_view.py:829
 access-view-management-rank = Management rank
 
-# squid/bot/access_view.py:1390, squid/bot/access_view.py:1408, squid/bot/access_view.py:1451
+# squid/bot/access_view.py:1461, squid/bot/access_view.py:1479, squid/bot/access_view.py:1522
 access-view-operation = What should change?
 
-# squid/bot/access_view.py:1340
+# squid/bot/access_view.py:1399
 access-view-pattern = Pattern
 
-# squid/bot/access_view.py:1154
+# squid/bot/access_view.py:1188
 access-view-permission-audit = Audit log
 
-# squid/bot/access_view.py:1400, squid/bot/access_view.py:1444
+# squid/bot/access_view.py:1471, squid/bot/access_view.py:1515
 access-view-permission-pattern = Permission pattern
 
-# squid/bot/access_view.py:1430
+# squid/bot/access_view.py:1501
 access-view-rank-help = Higher ranks can manage lower ranks. Rank controls who can manage this role.
 
-# squid/bot/access_view.py:1345, squid/bot/access_view.py:1401, squid/bot/access_view.py:1415
+# squid/bot/access_view.py:1178, squid/bot/access_view.py:1404, squid/bot/access_view.py:1472, squid/bot/access_view.py:1486
 access-view-reason = Reason
 
-# squid/bot/access_view.py:1380
+# squid/bot/access_view.py:1451
 access-view-remove-included-role = Remove included role
 
-# squid/bot/access_view.py:1378
+# squid/bot/access_view.py:1449
 access-view-remove-pattern = Remove pattern
 
-# squid/bot/access_view.py:1397
+# squid/bot/access_view.py:1468
 access-view-revoke = Remove this rule
 
-# squid/bot/access_view.py:617
+# squid/bot/access_view.py:631
 access-view-rules-and-assignments = Direct rules and assigned bot roles
 
-# squid/bot/access_view.py:1052, squid/bot/access_view.py:1314, squid/bot/access_view.py:1342, squid/bot/access_view.py:1350
+# squid/bot/access_view.py:1078, squid/bot/access_view.py:1378, squid/bot/access_view.py:1401, squid/bot/access_view.py:1409
 access-view-scope = Where this applies
 
-# squid/bot/access_view.py:1381, squid/bot/access_view.py:807
+# squid/bot/access_view.py:1452, squid/bot/access_view.py:823
 access-view-set-rank = Set rank
 
-# squid/bot/access_view.py:1423
+# squid/bot/access_view.py:1494
 access-view-slug-help = Leave empty to generate a unique identifier from the display name.
 
-# squid/bot/access_view.py:1422
+# squid/bot/access_view.py:1493
 access-view-slug-override = Advanced: slug override
 
-# squid/bot/access_view.py:1317, squid/bot/access_view.py:432
+# squid/bot/access_view.py:1344, squid/bot/access_view.py:1381, squid/bot/access_view.py:1423, squid/bot/access_view.py:437
 access-view-this-server = This server
 
-# squid/bot/access_view.py:1411
+# squid/bot/access_view.py:1482
 access-view-unassign = Unassign
 
-# squid/bot/access_view.py:419
+# squid/bot/access_view.py:424
 access-who = Whose access?
+
+# squid/bot/access_view.py:386
+access-you = you
 
 # squid/bot/accounts/workspace.py:216, squid/bot/accounts/workspace.py:339
 account-claim-heading = Claim credit for your builds
@@ -622,19 +763,19 @@ accounts-discord-user-id-stored =
 # squid/core/accounts/domain/privacy.py:11
 accounts-domain-consent-privacy-notice = Privacy notice
 
-# squid/core/accounts/domain/profiles.py:184
+# squid/core/accounts/domain/profiles.py:192
 accounts-domain-profiles-bio = Bio
 
-# squid/core/accounts/domain/profiles.py:177
+# squid/core/accounts/domain/profiles.py:185
 accounts-domain-profiles-display-name = Display name
 
-# squid/core/accounts/domain/profiles.py:97
+# squid/core/accounts/domain/profiles.py:101
 accounts-domain-profiles-link-label = Link label
 
-# squid/core/accounts/domain/profiles.py:118
+# squid/core/accounts/domain/profiles.py:126
 accounts-domain-profiles-link-url = Link URL
 
-# squid/core/accounts/domain/profiles.py:192
+# squid/core/accounts/domain/profiles.py:200
 accounts-domain-profiles-pronouns = Pronouns
 
 # squid/core/accounts/errors.py:232
@@ -700,16 +841,16 @@ accounts-java-identity-subjects = Java identity subjects must be UUIDs, got { $s
 # squid/core/accounts/errors.py:96
 accounts-last-identity-required = You cannot unlink the last identity you can sign in with.
 
-# squid/core/accounts/domain/profiles.py:138
+# squid/core/accounts/domain/profiles.py:146
 accounts-link-credentials-forbidden = Links may not carry credentials.
 
 # squid/core/accounts/errors.py:100
 accounts-link-identity-before-unlink = Link another identity first, then unlink this one.
 
-# squid/core/accounts/domain/profiles.py:124
+# squid/core/accounts/domain/profiles.py:132
 accounts-link-invalid-scheme = Links must be https URLs, got { $scheme }.
 
-# squid/core/accounts/domain/profiles.py:102
+# squid/core/accounts/domain/profiles.py:106
 accounts-link-label-required = Every link needs a label.
 
 # squid/core/accounts/errors.py:390
@@ -721,16 +862,16 @@ accounts-link-prompt-expired = The linking prompt expired before you answered it
 # squid/core/accounts/errors.py:206
 accounts-link-restart = Run /account link again with a fresh code from the game.
 
-# squid/core/accounts/domain/profiles.py:108
+# squid/core/accounts/domain/profiles.py:116
 accounts-link-url-required = Every link needs a URL.
 
-# squid/core/accounts/domain/profiles.py:114
+# squid/core/accounts/domain/profiles.py:122
 accounts-link-url-too-long = Link URLs may be at most { $limit } characters.
 
 # squid/core/accounts/errors.py:76
 accounts-linked-identity-not-owned = That linked identity does not belong to your account.
 
-# squid/core/accounts/domain/profiles.py:131
+# squid/core/accounts/domain/profiles.py:139
 accounts-links-include-hostname = Links must include a hostname.
 
 # squid/core/accounts/errors.py:80
@@ -790,7 +931,7 @@ accounts-profile-data-invalid = The profile data is invalid.
 # squid/core/accounts/domain/profiles.py:73
 accounts-profile-field-too-long = { $field } may be at most { $limit } characters, got { $length }.
 
-# squid/core/accounts/domain/profiles.py:201
+# squid/core/accounts/domain/profiles.py:209
 accounts-profile-link-limit = A profile may have at most { $limit } links, got { $count }.
 
 # squid/core/accounts/errors.py:146
@@ -817,19 +958,19 @@ accounts-verification-attempts-exceeded = Too many incorrect verification codes.
 # squid/core/accounts/errors.py:190
 accounts-verification-code-invalid = The verification code is invalid or expired.
 
-# squid/bot/admin_cog.py:338
+# squid/bot/admin_cog.py:355
 admin-build-spreadsheet = Build spreadsheet
 
-# squid/bot/admin_cog.py:348
+# squid/bot/admin_cog.py:365
 admin-database = Database
 
 # squid/bot/admin_cog.py:99
 admin-message-queued = Message selected. Run /paste in the destination channel to move it.
 
-# squid/bot/admin_cog.py:350
+# squid/bot/admin_cog.py:367
 admin-open-database = Open database
 
-# squid/bot/admin_cog.py:340
+# squid/bot/admin_cog.py:357
 admin-open-spreadsheet = Open spreadsheet
 
 # squid/bot/admin_cog.py:121
@@ -847,14 +988,14 @@ admin-paste-source-hidden = You no longer have access to the source message.
 # squid/bot/admin_cog.py:124
 admin-paste-source-unavailable = The source channel is unavailable.
 
-# squid/bot/admin_cog.py:312
+# squid/bot/admin_cog.py:329
 admin-synced-commands =
     { $scope ->
         [guild] Synced { $count } commands to the current guild.
        *[global] Synced { $count } commands globally.
     }
 
-# squid/bot/admin_cog.py:331
+# squid/bot/admin_cog.py:348
 admin-synced-the-tree-to = Synced the tree to { $synced }/{ $total }.
 
 # squid/bot/admin_cog.py:96
@@ -892,6 +1033,63 @@ artifacts-artifact-transfer-budgets = Artifact transfer budgets must be positive
 
 # squid/core/artifacts/infrastructure.py:141
 artifacts-artifactstore-requires-object = S3ArtifactStore requires an S3 object-storage configuration.
+
+# squid/bot/submission/ui/attachment_review.py:237
+attachment-review-changed = This build changed. Reopen attachment review.
+
+# squid/bot/submission/ui/attachment_review.py:155
+attachment-review-complete = All attachments on this build have been reviewed.
+
+# squid/bot/submission/ui/attachment_review.py:106
+attachment-review-end = End of the attachment queue. Open /build issues to start again.
+
+# squid/bot/submission/ui/attachment_review.py:139
+attachment-review-exclude = Exclude from this build
+
+# squid/bot/submission/ui/attachment_review.py:297
+attachment-review-form = Exclude attachment
+
+# squid/bot/submission/ui/attachment_review.py:112
+attachment-review-heading = Attachment review · #{ $build_id } { $label }
+
+# squid/bot/submission/ui/attachment_review.py:162
+attachment-review-last-decision = Last decision · { $decision }
+
+# squid/bot/submission/ui/attachment_review.py:176
+attachment-review-next-build = Next build
+
+# squid/bot/submission/ui/attachment_review.py:149
+attachment-review-next-item = Next attachment
+
+# squid/bot/submission/ui/attachment_review.py:203
+attachment-review-no-other = No other approved build from these messages has this attachment awaiting review.
+
+# squid/bot/submission/build_card.py:349
+attachment-review-open = Review attachments
+
+# squid/bot/submission/ui/attachment_review.py:252
+attachment-review-original-missing = The verified original is unavailable. Check the source messages or review archive.
+
+# squid/bot/submission/ui/attachment_review.py:144
+attachment-review-other = Other candidate
+
+# squid/bot/submission/ui/attachment_review.py:185, squid/bot/submission/ui/attachment_review.py:214, squid/bot/submission/ui/attachment_review.py:231, squid/bot/submission/ui/attachment_review.py:88
+attachment-review-permission = Build edit permission is required.
+
+# squid/bot/submission/ui/attachment_review.py:134
+attachment-review-preview = Preview original
+
+# squid/bot/submission/ui/attachment_review.py:299
+attachment-review-reason = Why does this file belong elsewhere?
+
+# squid/bot/submission/ui/attachment_review.py:165
+attachment-review-reopen = Reopen last decision
+
+# squid/bot/submission/ui/attachment_review.py:124
+attachment-review-source = Source { $message_id }
+
+# squid/bot/submission/ui/attachment_review.py:97
+attachment-review-unavailable = This build is unavailable for attachment review.
 
 # squid/core/auth/application/services.py:68
 auth-key-pepper-required = API key pepper must not be empty.
@@ -1569,7 +1767,7 @@ bot-ui-and-more = …and { $count } more.
 # squid/bot/chrome.py:253
 bot-ui-apply = Apply
 
-# squid/bot/chrome.py:245, squid/bot/help_cog.py:199
+# squid/bot/chrome.py:245, squid/bot/help_cog.py:195
 bot-ui-back = Back
 
 # squid/bot/chrome.py:252
@@ -1818,10 +2016,10 @@ bot-voting-poll-wizard-visibility = Visibility
 # squid/bot/voting/poll_wizard.py:335
 bot-voting-poll-wizard-visibility-and-duration = Visibility and duration
 
-# squid/bot/voting/cog.py:338
+# squid/bot/voting/cog.py:353
 bot-voting-vote-cannot-vote-on-this-message = Cannot vote on this message
 
-# squid/bot/voting/cog.py:350
+# squid/bot/voting/cog.py:365
 bot-voting-vote-deletion-vote-opened = Deletion vote opened.
 
 # squid/bot/voting/cog.py:174
@@ -2208,6 +2406,15 @@ build-post-report = Report
 # squid/bot/catalogue/browse.py:275, squid/bot/posts/renderers.py:63
 build-post-versions = Versions
 
+# squid/bot/submission/message_intake.py:173
+build-recalculation-candidate = Recalculation candidate { $number }: review and choose its target build.
+
+# squid/bot/submission/message_intake.py:168
+build-recalculation-empty = No build candidates were inferred. Existing builds were preserved.
+
+# squid/bot/submission/message_intake.py:179
+build-recalculation-review = Review changes
+
 # squid/bot/catalogue/build_feedback.py:94
 build-report-category = Which build kind does it belong to?
 
@@ -2301,6 +2508,18 @@ build-search-sort-help = Order results by a field, ascending or descending.
 # squid/bot/submission/cog.py:91
 build-search-target-types-help = What to look through: records, builds, patterns, restrictions, or all.
 
+# squid/bot/submission/build_card.py:379
+build-source-link = Original Discord message
+
+# squid/bot/submission/build_card.py:375
+build-source-open = Preview original
+
+# squid/bot/submission/ui/source_preview.py:37
+build-source-preview = Original message preview
+
+# squid/bot/submission/ui/source_preview.py:16
+build-source-unavailable = The original Discord message is unavailable or you do not have access to it.
+
 # squid/bot/catalogue/build_feedback.py:267
 build-versions-add = Add a result
 
@@ -2375,7 +2594,7 @@ build-versions-waiting = Waiting for confirmation
 # squid/bot/catalogue/build_feedback.py:206
 build-versions-works = Works in: { $works }
 
-# squid/bot/submission/build_card.py:475
+# squid/bot/submission/build_card.py:479
 build-volume-discrepancy = Dimensions imply { $calculated } blocks. Submitted volume is { $submitted } blocks.
 
 # squid/core/builds/errors.py:98
@@ -2939,13 +3158,13 @@ command-fastest-name = fastest
 # squid/bot/submission/cog.py:211
 command-fastest-query-help = Search text or filters, e.g. observerless 3x3.
 
-# squid/bot/help_cog.py:225
+# squid/bot/help_cog.py:228
 command-help-command-name = command
 
-# squid/bot/help_cog.py:221
+# squid/bot/help_cog.py:224
 command-help-help = Show a grouped command directory or focused command details.
 
-# squid/bot/help_cog.py:222
+# squid/bot/help_cog.py:225
 command-help-name = help
 
 # squid/bot/showcase/cog.py:36
@@ -3170,7 +3389,7 @@ command-versions-help = Browse recognized Minecraft versions
 # squid/bot/version_tracking_cog.py:102
 command-versions-name = versions
 
-# squid/bot/voting/cog.py:331
+# squid/bot/voting/cog.py:346
 command-vote-to-delete-name = Vote to Delete
 
 # squid/bot/diagnostics/cog.py:48
@@ -4326,16 +4545,40 @@ expansion-volume = Volume formula
 # squid/bot/submission/ui/expandable_size.py:352
 expansion-volume-help = Only if it isn't width x height x depth.
 
-# squid/bot/give_redstoner_cog.py:238
+# squid/bot/feedback_cog.py:79
+feedback-channel-unavailable = Feedback is unavailable: this channel is inaccessible.
+
+# squid/bot/feedback_cog.py:115
+feedback-context-dm = Submitted in a direct message.
+
+# squid/bot/feedback_cog.py:110
+feedback-context-server =
+    Server: { $server }
+    { $url }
+
+# squid/bot/feedback_cog.py:125
+feedback-owner-dm-failed = Your feedback was posted, but I couldn't DM the bot owner. Please contact them directly.
+
+# squid/bot/feedback_cog.py:71
+feedback-owner-missing = Feedback is unavailable: no bot owner is configured.
+
+# squid/bot/feedback_cog.py:84
+feedback-report =
+    { $kind ->
+        [bug] Bug report: { $message }
+       *[suggestion] Suggestion: { $message }
+    }
+
+# squid/bot/give_redstoner_cog.py:237
 give-redstoner-could-not-find-the-redstoner = Could not find the redstoner role.
 
 # squid/bot/give_redstoner_cog.py:114
 give-redstoner-deploy-role-controls = Deploy role controls
 
-# squid/bot/give_redstoner_cog.py:272
+# squid/bot/give_redstoner_cog.py:271
 give-redstoner-gave-the-redstoner-role = Gave { $member } the redstoner role.
 
-# squid/bot/give_redstoner_cog.py:226
+# squid/bot/give_redstoner_cog.py:225
 give-redstoner-in = { $reason } in { $url }
 
 # squid/bot/give_redstoner_cog.py:129
@@ -4476,13 +4719,13 @@ help-administration-setup = Administration & setup
 # squid/bot/help_cog.py:25
 help-build = Build
 
-# squid/bot/help_cog.py:146
+# squid/bot/help_cog.py:142
 help-choose-subcommand = Choose a subcommand
 
-# squid/bot/help_cog.py:171
+# squid/bot/help_cog.py:167
 help-command-not-found = Command not found
 
-# squid/bot/help_cog.py:170
+# squid/bot/help_cog.py:166
 help-command-unavailable = No command named `{ $needle }` is available.
 
 # squid/bot/help_cog.py:28
@@ -4491,34 +4734,34 @@ help-community = Community
 # squid/bot/help_cog.py:26
 help-discover = Discover
 
-# squid/bot/help_cog.py:182
+# squid/bot/help_cog.py:178
 help-documentation = Documentation
 
 # squid/bot/help_cog.py:45
 help-information = Information
 
-# squid/bot/help_cog.py:192
+# squid/bot/help_cog.py:188
 help-invite = Invite
 
 # squid/bot/help_cog.py:112
 help-no-commands-are-available = No commands are available.
 
-# squid/bot/help_cog.py:128, squid/bot/help_cog.py:207
+# squid/bot/help_cog.py:210
 help-no-details-provided = No details provided
 
 # squid/bot/help_cog.py:111
 help-redstone-squid-help = Redstone Squid help
 
-# squid/bot/help_cog.py:186
+# squid/bot/help_cog.py:182
 help-regulations = Regulations
 
-# squid/bot/help_cog.py:179
+# squid/bot/help_cog.py:175
 help-source = Source
 
-# squid/bot/help_cog.py:180
+# squid/bot/help_cog.py:176
 help-submission-form = Submission form
 
-# squid/bot/help_cog.py:226
+# squid/bot/help_cog.py:229
 help-the-command-to-get-help-for = The command to get help for.
 
 # squid/core/idempotency/infrastructure/crypto.py:61
@@ -5798,11 +6041,32 @@ poll-review-action-retry = Retry
 # squid/bot/voting/cog.py:236
 poll-review-action-void = Void
 
+# squid/bot/voting/cog.py:331
+poll-review-changed = The poll changed. Inspect it again before confirming.
+
 # squid/bot/voting/cog.py:249
 poll-review-duration-help = Voting time to add when reopening the poll.
 
 # squid/bot/voting/cog.py:248
 poll-review-duration-name = duration
+
+# squid/bot/voting/cog.py:302
+poll-review-no-ballots = no ballots
+
+# squid/bot/voting/cog.py:280, squid/bot/voting/cog.py:296, squid/bot/voting/cog.py:301
+poll-review-none = none
+
+# squid/bot/voting/cog.py:294
+poll-review-not-pending = This poll is not awaiting review.
+
+# squid/bot/voting/cog.py:290
+poll-review-owning-server-required = Poll management permission in the owning server is required.
+
+# squid/bot/voting/cog.py:281
+poll-review-pending = Polls awaiting review: { $ids }
+
+# squid/bot/voting/cog.py:277
+poll-review-permission-required = Poll review permission in this server is required.
 
 # squid/bot/voting/cog.py:226
 poll-review-poll-id-help = Poll to review. Omit to list paused polls.
@@ -5821,6 +6085,27 @@ poll-review-revision-help = Count revision shown by the inspection.
 
 # squid/bot/voting/cog.py:240
 poll-review-revision-name = revision
+
+# squid/bot/voting/cog.py:264
+poll-review-server-required = Use this command in the poll's server.
+
+# squid/bot/voting/cog.py:335
+poll-review-status =
+    { $status ->
+        [open] Poll { $poll_id } is open.
+        [counting] Counting votes for poll { $poll_id }.
+        [review] Poll { $poll_id } is awaiting review.
+        [void] Poll { $poll_id } was voided.
+       *[closed] Poll { $poll_id } is closed.
+    }
+
+# squid/bot/voting/cog.py:308
+poll-review-summary =
+    Poll { $poll_id } · { $question }
+    Collected weighted totals: { $tallies }
+    Readable cards: { $readable }
+    Unreadable card IDs: { $missing }. Changes visible only on those cards may be absent.
+    Confirm with revision { $count_revision }. Retry reads current reactions. Finalize seals these ballots. Reopen announces a new deadline (supply duration). Void discards the result. Supply a reason for finalize, reopen or void.
 
 # squid/bot/voting/poll_wizard.py:52
 poll-setup-ballot-attribution-notice = Reactions stay on the message, so every ballot is attributable.
@@ -6122,13 +6407,19 @@ redstoner-control-bot-only = This is only available in the bot's home server.
 # squid/bot/give_redstoner_cog.py:136
 redstoner-deploy-forbidden = You are no longer allowed to deploy Redstoner controls.
 
-# squid/bot/give_redstoner_cog.py:279
+# squid/bot/give_redstoner_cog.py:176
+redstoner-panel-remove = I'm not a redstoner
+
+# squid/bot/give_redstoner_cog.py:173
+redstoner-panel-title = Redstoner role controls
+
+# squid/bot/give_redstoner_cog.py:278
 redstoner-role-earned = Hi { $member }, you received the { $role } role after reaching 15 upvotes in { $url }.
 
-# squid/bot/give_redstoner_cog.py:267
+# squid/bot/give_redstoner_cog.py:266
 redstoner-role-restored = { $member } — just kidding, here is your role back.
 
-# squid/bot/give_redstoner_cog.py:262
+# squid/bot/give_redstoner_cog.py:261
 redstoner-role-self-removed = { $owner }, { $member } has removed their own redstoner role.
 
 # squid/bot/catalogue/report_inbox.py:233
@@ -6257,6 +6548,36 @@ reports-note-length = Keep the note under 2000 characters.
 
 # squid/core/reports/application.py:129
 reports-note-required = Say what is wrong so it can be fixed.
+
+# squid/bot/admin_cog.py:286
+runtime-settings-account-required = Create your account with /account before changing runtime settings.
+
+# squid/bot/admin_cog.py:247
+runtime-settings-choose = Choose a setting to change.
+
+# squid/bot/admin_cog.py:263
+runtime-settings-current = Current value: { $baseline } (revision { $current_revision })
+
+# squid/bot/admin_cog.py:302
+runtime-settings-invalid = Invalid setting: { $exc }
+
+# squid/bot/admin_cog.py:264
+runtime-settings-no-baseline = [] · No baseline
+
+# squid/bot/admin_cog.py:291
+runtime-settings-revision-positive = Revision must be positive.
+
+# squid/bot/admin_cog.py:306
+runtime-settings-saved = Saved { $setting }: { $saved } (revision { $new_revision })
+
+# squid/bot/admin_cog.py:272
+runtime-settings-schema =
+    { $setting }: { $current } (revision { $current_revision })
+    JSON value schema (default is an example):
+    { $schema_json }
+
+# squid/bot/admin_cog.py:255
+runtime-settings-unknown = Unknown runtime setting. Run runtime-settings to list available names.
 
 # squid/bot/catalogue/schematics/presentation.py:77
 schematic-block-count-disclaimer = -# Read by { $analyzer }. Block count is not the Door Rules cumulative volume.
@@ -7816,19 +8137,25 @@ versions-record-alias-edition-conflict = Move this release's record aliases befo
 # squid/core/versions/errors.py:13
 versions-use-supported-minecraft = Use a supported Minecraft version format and try again.
 
-# squid/bot/catalogue/schematics/video.py:198
+# squid/bot/catalogue/schematics/video.py:203
 video-activation-outside-clip = Every activation must be before the end of the clip. Increase the duration or remove late activations.
 
-# squid/bot/catalogue/schematics/video.py:105, squid/bot/catalogue/schematics/video.py:107
+# squid/bot/catalogue/schematics/video.py:96
+video-activation-position = Tick { $tick }: { $position }
+
+# squid/bot/catalogue/schematics/video.py:110, squid/bot/catalogue/schematics/video.py:112
 video-add-activation = Add activation
 
-# squid/bot/catalogue/schematics/video.py:141
+# squid/bot/catalogue/schematics/video.py:90
+video-automatic-input = Automatic input
+
+# squid/bot/catalogue/schematics/video.py:146
 video-cancel = Cancel
 
-# squid/bot/catalogue/schematics/video.py:121
+# squid/bot/catalogue/schematics/video.py:126
 video-coordinate-help = Leave all coordinates blank for automatic input detection.
 
-# squid/bot/catalogue/schematics/video.py:170
+# squid/bot/catalogue/schematics/video.py:175
 video-coordinates-required = Enter all three coordinates, or leave all three blank.
 
 # squid/bot/catalogue/schematics/video.py:47
@@ -7843,16 +8170,16 @@ video-no-candidates = No detected input positions are available.
 # squid/bot/catalogue/schematics/video.py:76
 video-orbit = Camera orbit in degrees
 
-# squid/bot/catalogue/schematics/video.py:94
+# squid/bot/catalogue/schematics/video.py:99
 video-remove-activation = Remove activation
 
-# squid/bot/catalogue/schematics/video.py:140
+# squid/bot/catalogue/schematics/video.py:145
 video-render = Render video
 
 # squid/bot/catalogue/schematics/video.py:69
 video-seconds = Duration in seconds
 
-# squid/bot/catalogue/schematics/video.py:135
+# squid/bot/catalogue/schematics/video.py:140
 video-select-detected = Choose a detected input below to replace automatic activations.
 
 # squid/bot/catalogue/schematics/video.py:60, squid/bot/catalogue/schematics/video.py:62
@@ -7861,13 +8188,13 @@ video-settings = Clip settings
 # squid/bot/catalogue/schematics/video.py:65
 video-simulate = Simulate the circuit
 
-# squid/bot/catalogue/schematics/video.py:111
+# squid/bot/catalogue/schematics/video.py:116
 video-tick = Tick (20 ticks per second)
 
-# squid/bot/catalogue/schematics/video.py:174
+# squid/bot/catalogue/schematics/video.py:179
 video-too-many-activations = A video can contain at most 16 activations.
 
-# squid/bot/catalogue/schematics/video.py:150
+# squid/bot/catalogue/schematics/video.py:155
 video-use-input = Use this input
 
 # squid/core/vocabulary.py:34
@@ -8248,7 +8575,7 @@ vocabulary-version-scope-up-to-date = Current version
 # squid/bot/voting/controls.py:50
 vote-controls-mine = My vote
 
-# squid/bot/voting/cog.py:339
+# squid/bot/voting/cog.py:354
 vote-message-guild-mismatch = The message is not from this guild.
 
 # squid/bot/voting/actors.py:25

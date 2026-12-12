@@ -64,7 +64,7 @@ from squid.core.permissions.models import (
     PermissionRoleAssignment,
 )
 from squid.core.suggestions.domain import Suggestion
-from squid_i18n import md_tr
+from squid_i18n import Text, discord_markup, md_tr, mention
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 type ActorProvider = Callable[[], Awaitable[Actor]]
@@ -241,7 +241,8 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
                 )
         elif page == "roles":
             self._rank = (await admin.resolve_actor()).require_permission_rank()
-            nodes.append(sl.note(f"Your management rank: {self._rank}"))
+            rank = self._rank
+            nodes.append(sl.note(tr(t"access-rank-status = Your management rank: {rank}")))
             nodes.extend(self._role_forms())
             nodes.append(
                 self._role_browser(
@@ -359,6 +360,8 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
                 and (any(n.scope is NodeScope.GUILD for n in CATALOGUE.expand(r.pattern)))
             )
         )
+        server = self._guild_name
+        count = len(allowed)
         results: list[sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]] = [
             sp.Browser(
                 sl.sources.list_source(allowed),
@@ -368,20 +371,22 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
                 summary=lambda d: self._privilege_summary(d, guild),
                 detail=lambda d: sl.paragraph(_explanation(d, role_only)),
                 fetch_size=5,
-                title=f"Effective privileges in {self._guild_name} ({len(allowed)})",
-                empty="No allowed actions in your inspection scope.",
+                title=tr(t"access-effective-title = Effective privileges in {server} ({count})"),
+                empty=tr(t"access-effective-empty = No allowed actions in your inspection scope."),
             ),
         ]
         if rows or assignments:
-            authors = await self._account_names(
-                {r.granted_by_account_id for r in (*rows, *assignments) if r.granted_by_account_id is not None}
+            authors: dict[int, sl.TextLike] = dict(
+                await self._account_names(
+                    {r.granted_by_account_id for r in (*rows, *assignments) if r.granted_by_account_id is not None}
+                )
             )
             admin_account = (await self._actor()).linked_account_id
             if admin_account is not None:
-                authors[admin_account] = "you"
+                authors[admin_account] = tr(t"access-you = you")
             results.append(self._subject_browser(rows, assignments, authors))
         else:
-            results.append(sl.note("No directly assigned permissions or bot roles."))
+            results.append(sl.note(tr(t"access-direct-empty = No directly assigned permissions or bot roles.")))
         selected = next((d for d in decisions if d.node == self._action), None)
         if selected:
             results.append(sl.paragraph(_explanation(selected, role_only)))
@@ -594,24 +599,33 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
         self,
         rules: tuple[PermissionGrant, ...],
         assignments: tuple[PermissionRoleAssignment, ...],
-        authors: dict[int, str],
+        authors: dict[int, sl.TextLike],
     ) -> sp.Browser[PermissionGrant | PermissionRoleAssignment, ComponentsV2Target, sd.Request[Any, RedstoneSquid]]:
-        def scope(row: PermissionGrant | PermissionRoleAssignment) -> str:
+        def scope(row: PermissionGrant | PermissionRoleAssignment) -> sl.TextLike:
             if row.scope_guild_id is None:
-                return "All servers"
+                return tr(t"access-all-servers = All servers")
             if row.scope_guild_id == self._guild_id:
                 return self._guild_name
             guild = self._bot.get_guild(row.scope_guild_id)
-            return guild.name if guild else "Another server"
+            return guild.name if guild else tr(t"access-another-server = Another server")
+
+        def summary(row: PermissionGrant | PermissionRoleAssignment) -> Text:
+            name = _subject_item_label(row)
+            effect = (
+                _effect(row.effect)
+                if isinstance(row, PermissionGrant)
+                else tr(t"access-assigned-role = Assigned bot role")
+            )
+            where = scope(row)
+            author = authors.get(row.granted_by_account_id or 0, _audit_actor_fallback(row.granted_by_account_id))
+            return tr(t"access-subject-rule-summary = {name} · {effect} · {where} · by {author}")
 
         return sp.Browser(
             sl.sources.list_source((*rules, *assignments)),
             key="subject-access",
             identity=lambda row: f"{type(row).__name__}:{row.id}",
             label=_subject_item_label,
-            summary=lambda row: (
-                f"{_subject_item_summary(row, scope(row))} · by {authors.get(row.granted_by_account_id or 0, 'System' if row.granted_by_account_id is None else 'Unknown account')}"
-            ),
+            summary=summary,
             detail=lambda row: _subject_item_detail(row, scope(row)),
             fetch_size=4,
             title=tr(t"access-view-rules-and-assignments = Direct rules and assigned bot roles"),
@@ -777,9 +791,10 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
         revision = self._revision
         if self._role_tools != role.id:
             leaves = self._bot.current_application().permission_admin.resolved_leaves(role, roles)
+            count = len(leaves)
             return (
                 sl.note(_role_summary(role)),
-                sl.note(f"{len(leaves)} actions granted"),
+                sl.note(tr(t"access-granted-count = {count} actions granted")),
                 sl.actions(
                     sl.action(
                         tr(t"access-ui-view-granted-actions = View granted actions"),
@@ -800,6 +815,7 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
                     overflow="menu",
                 ),
             )
+        rank = self._rank
         return (
             _role_detail(role, roles),
             sl.actions(
@@ -813,7 +829,7 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
                                 label=tr(t"access-view-management-rank = Management rank"),
                                 minimum=0,
                                 maximum=999,
-                                description=f"Your management rank is {self._rank}.",
+                                description=tr(t"access-rank-description = Your management rank is {rank}."),
                                 default=role.rank,
                             ),
                         ),
@@ -874,7 +890,9 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
         )
         if PERM_GRANT_GLOBAL in self.grants:
             items += (_scope_field(),)
-        return replace(fields, title=f"{role.name[:24]} · {len(names)} recipients", items=items)
+        name = role.name[:24]
+        count = len(names)
+        return replace(fields, title=tr(t"access-recipient-count = {name} · {count} recipients"), items=items)
 
     @requires_grant(ROLE_DEFINITION_MANAGE_GUILD, ROLE_DEFINITION_MANAGE, denied=_DENIED)
     async def _apply_role(
@@ -894,14 +912,22 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
             account_id = None
             if ref.kind is sl.entity.EntityKind.ROLE:
                 if guild.get_role(member_id) is None:
-                    await event.notice("A selected role was deleted. Update the recipients and try again.")
+                    await event.notice(
+                        tr(
+                            t"access-recipient-role-deleted = A selected role was deleted. Update the recipients and try again."
+                        )
+                    )
                     return
                 role_id = member_id
             else:
                 try:
                     member = await guild.fetch_member(member_id)
                 except discord.NotFound:
-                    await event.notice("A selected member left the server. Update the recipients and try again.")
+                    await event.notice(
+                        tr(
+                            t"access-recipient-left = A selected member left the server. Update the recipients and try again."
+                        )
+                    )
                     return
                 account_id = await get_or_create_discord_account_id(
                     event.context.client.current_application().accounts, member
@@ -1093,61 +1119,69 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
         roles = {role.id: role.name for role in await admin.roles(filters=GuildListFilters.for_guild(self._guild_id))}
         guild = self._bot.get_guild(self._guild_id)
 
-        def subject(row: PermissionAuditEntry) -> str:
+        def subject(row: PermissionAuditEntry) -> sl.TextLike:
             if row.subject_kind == "discord_role" and row.subject_id is not None:
                 role = guild.get_role(row.subject_id) if guild else None
-                return role.name if role else "deleted Discord role"
-            return accounts.get(row.subject_id or 0, "unknown member")
+                return role.name if role else tr(t"access-audit-deleted-discord-role = Deleted Discord role")
+            return accounts.get(row.subject_id or 0) or tr(t"access-audit-unknown-member = Unknown member")
 
-        def action(row: PermissionAuditEntry) -> str:
+        def action(row: PermissionAuditEntry) -> Text:
             details = row.details or {}
-            role = roles.get(row.role_id or 0) or str(details.get("slug") or "deleted bot role")
-            match row.action:
-                case "role_assign":
-                    return f"Assigned {role} to {subject(row)}"
-                case "role_unassign":
-                    return f"Removed {role} from {subject(row)}"
-                case "grant":
-                    return f"{effect_label(row.effect) if row.effect is not None else 'Grant'} {row.pattern} for {subject(row)}"
-                case "revoke":
-                    return f"Removed {row.pattern} rule for {subject(row)}"
-                case "role_rank":
-                    return f"Set {role} to rank {details.get('rank', 'unknown')}"
-                case "role_compose":
-                    return f"Added {details.get('included', 'a bot role')} to {role}"
-                case "role_decompose":
-                    return f"Removed {details.get('included', 'a bot role')} from {role}"
-                case "role_create":
-                    return f"Created {role}"
-                case "role_withdraw" | "role_delete":
-                    return f"Removed {role}"
-                case "role_include" | "role_exclude" | "role_pattern_remove":
-                    verb = {"role_include": "Included", "role_exclude": "Excluded", "role_pattern_remove": "Cleared"}[
-                        row.action
-                    ]
-                    return f"{verb} {row.pattern} on {role}"
-                case _:
-                    return f"{row.action.removeprefix('role_').replace('_', ' ').capitalize()} {role} {row.pattern or ''}".rstrip()
+            role = (
+                roles.get(row.role_id or 0)
+                or details.get("slug")
+                or tr(t"access-audit-deleted-bot-role = Deleted bot role")
+            )
+            target = subject(row)
+            effect = _effect(row.effect) if row.effect is not None else tr(t"access-audit-grant = Grant")
+            rank = (
+                details.get("rank") if details.get("rank") is not None else tr(t"access-audit-unknown-rank = Unknown")
+            )
+            included = details.get("included") or tr(t"access-audit-included-role = A bot role")
+            pattern = row.pattern or ""
+            operation = row.action
+            return tr(t"""
+                access-audit-action = {{ {operation} ->
+                    [role_assign] Assigned {role} to {target}
+                    [role_unassign] Removed {role} from {target}
+                    [grant] {effect} {pattern} for {target}
+                    [revoke] Removed {pattern} rule for {target}
+                    [role_rank] Set {role} to rank {rank}
+                    [role_compose] Added {included} to {role}
+                    [role_decompose] Removed {included} from {role}
+                    [role_create] Created {role}
+                    [role_withdraw] Removed {role}
+                    [role_delete] Removed {role}
+                    [role_include] Included {pattern} on {role}
+                    [role_exclude] Excluded {pattern} on {role}
+                    [role_pattern_remove] Cleared {pattern} on {role}
+                   *[other] {operation} {role} {pattern}
+                }}
+                """)
 
-        def audit_actor(row: PermissionAuditEntry) -> str:
-            return accounts.get(row.actor_account_id or 0, "Unknown account" if row.actor_account_id else "System")
+        def audit_actor(row: PermissionAuditEntry) -> sl.TextLike:
+            return accounts.get(row.actor_account_id or 0) or _audit_actor_fallback(row.actor_account_id)
 
         return sp.Browser(
             sl.sources.list_source(rows),
             key="permission-audit",
             identity=lambda row: str(row.id),
-            label=lambda row: action(row)[:100],
-            summary=lambda row: f"{action(row)} · {audit_actor(row)} · <t:{row.at.timestamp()}:d>",
+            label=action,
+            summary=lambda row: Text.join(
+                " · ", (action(row), audit_actor(row), discord_markup(f"<t:{row.at.timestamp()}:d>"))
+            ),
             detail=lambda row: sl.fields(
-                sl.field("Change", action(row)),
-                sl.field("Changed by", audit_actor(row)),
-                sl.field("When", f"<t:{row.at.timestamp()}:f>"),
-                sl.field("Reason", row.reason or "None recorded"),
+                sl.field(tr(t"access-audit-change = Change"), action(row)),
+                sl.field(tr(t"access-audit-changed-by = Changed by"), audit_actor(row)),
+                sl.field(tr(t"access-audit-when = When"), discord_markup(f"<t:{row.at.timestamp()}:f>")),
                 sl.field(
-                    "Scope",
+                    tr(t"access-view-reason = Reason"), row.reason or tr(t"access-audit-no-reason = None recorded")
+                ),
+                sl.field(
+                    tr(t"access-audit-scope = Scope"),
                     self._guild_name
                     if row.scope_guild_id or (not row.subject_kind and row.subject_guild_id)
-                    else "All servers",
+                    else tr(t"access-all-servers = All servers"),
                 ),
             ),
             fetch_size=8,
@@ -1275,29 +1309,59 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
         await event.source.notice(label)
 
 
-def _explanation(decision: Decision, role_only: bool) -> str:
+def _explanation(decision: Decision, role_only: bool) -> Text:
     rule = decision.decisive_rule
-    if role_only and rule is None:
-        return "This Discord role contributes no rule for this action. Choose a member above to check their access."
-    verdict = (
-        {"allow": "Allows", "deny": "Denies", "forbid": "Always denies"}.get(rule.effect.name.lower(), "Denies")
-        if role_only and rule
-        else ("Yes" if decision.allowed else "No")
-    )
     if rule is None:
-        why = "Bot owners have access." if decision.reason is Reason.OWNER else "The default for this action applies."
+        if role_only:
+            return tr(
+                t"access-explain-no-role-rule = This Discord role contributes no rule for this action. Choose a member above to check their access."
+            )
+        if decision.reason is Reason.OWNER:
+            return tr(t"access-explain-owner = Bot owners have access.")
+        allowed = "yes" if decision.allowed else "no"
+        return tr(t"""
+            access-explain-default = {{ {allowed} ->
+                [yes] Allowed by default.
+               *[no] Denied by default.
+            }}
+            """)
+    origin, _, identity = rule.source.partition(":")
+    if origin == "role":
+        source = tr(t"access-source-bot-role = Bot role {identity}")
+    elif origin == "discord-role":
+        source = mention(int(identity), kind="role")
     else:
-        origin, _, identity = rule.source.partition(":")
         source = {
-            "role": f"bot role {identity}",
-            "account": "a direct member rule",
-            "discord-role": f"Discord role <@&{identity}>",
-            "discord": "Discord Manage Server",
-        }.get(origin, rule.source)
-        via = f" through Discord role <@&{rule.via.split(':')[-1]}>" if rule.via else ""
-        where = "this server" if rule.scope_guild_id else "all servers"
-        why = f"The deciding rule is {rule.pattern.raw} from {source}{via} ({where})."
-    return f"{verdict}. {why}"
+            "account": tr(t"access-source-member = Direct member rule"),
+            "discord": tr(t"access-source-manage-server = Discord Manage Server"),
+        }.get(origin, sl.plain(rule.source))
+    if rule.via:
+        via = mention(int(rule.via.split(":")[-1]), kind="role")
+        source = tr(t"access-source-via = {source} through Discord role {via}")
+    effect = _effect(rule.effect)
+    pattern = rule.pattern.raw
+    scope = (
+        tr(t"access-view-this-server = This server") if rule.scope_guild_id else tr(t"access-all-servers = All servers")
+    )
+    return tr(t"access-explain-rule = {effect} · Deciding rule: {pattern} from {source} ({scope}).")
+
+
+def _effect(effect: int) -> Text:
+    value = effect_label(effect)
+    return tr(t"""
+        access-rule-effect = {{ {value} ->
+            [allow] Allow
+            [deny] Deny
+            [forbid] Always deny
+           *[other] Unknown effect
+        }}
+        """)
+
+
+def _audit_actor_fallback(account_id: int | None) -> Text:
+    if account_id is None:
+        return tr(t"access-audit-system = System")
+    return tr(t"access-audit-unknown-account = Unknown account")
 
 
 def _without(form: sl.forms.FormSpec[sd.Request[Any, Any]], *keys: str) -> sl.forms.FormSpec[sd.Request[Any, Any]]:
@@ -1328,15 +1392,10 @@ def _subject_item_label(row: PermissionGrant | PermissionRoleAssignment) -> str:
     return row.pattern if isinstance(row, PermissionGrant) else row.role_slug
 
 
-def _subject_item_summary(row: PermissionGrant | PermissionRoleAssignment, scope: str) -> str:
-    effect = effect_label(row.effect) if isinstance(row, PermissionGrant) else "Assigned bot role"
-    return f"{_subject_item_label(row)} · {effect} · {scope}"
-
-
-def _subject_item_detail(row: PermissionGrant | PermissionRoleAssignment, scope: str) -> sl.semantic.Fields:
+def _subject_item_detail(row: PermissionGrant | PermissionRoleAssignment, scope: sl.TextLike) -> sl.semantic.Fields:
     if isinstance(row, PermissionGrant):
         return sl.fields(
-            sl.field(tr(t"access-view-effect = Effect"), effect_label(row.effect)),
+            sl.field(tr(t"access-view-effect = Effect"), _effect(row.effect)),
             sl.field(tr(t"access-view-pattern = Pattern"), row.pattern),
             sl.field(
                 tr(t"access-view-scope = Where this applies"),
@@ -1353,11 +1412,23 @@ def _subject_item_detail(row: PermissionGrant | PermissionRoleAssignment, scope:
     )
 
 
-def _role_summary(role: PermissionRole) -> str:
-    scope = "global" if role.guild_id is None else "this server"
-    protected = " · built-in" if role.protected else ""
-    description = f" — {role.description}" if role.description else ""
-    return f"{role.name}{description} · rank {role.rank} · {scope}{protected}"
+def _role_summary(role: PermissionRole) -> Text:
+    name = sl.plain(role.name)
+    if role.description:
+        name += sl.plain(f" — {role.description}")
+    rank = role.rank
+    scope = (
+        tr(t"access-all-servers = All servers")
+        if role.guild_id is None
+        else tr(t"access-view-this-server = This server")
+    )
+    kind = "built-in" if role.protected else "custom"
+    return tr(t"""
+        access-role-summary = {{ {kind} ->
+            [built-in] {name} · rank {rank} · {scope} · built-in
+           *[custom] {name} · rank {rank} · {scope}
+        }}
+        """)
 
 
 def _role_detail(role: PermissionRole, roles: tuple[PermissionRole, ...]) -> sl.semantic.Fields:

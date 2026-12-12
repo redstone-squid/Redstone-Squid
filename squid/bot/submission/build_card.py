@@ -345,7 +345,11 @@ def _attachment_review_action(build: Build) -> sl.LayoutNode[ComponentsV2Target,
         and (build.extra_info.get("attachment_failures") or build.extra_info.get("attachment_resolutions"))
     ):
         return sl.actions(
-            sl.routed_action("Review attachments", review_attachments.custom_id(build_id=build.id), key="review"),
+            sl.routed_action(
+                tr(t"attachment-review-open = Review attachments"),
+                review_attachments.custom_id(build_id=build.id),
+                key="review",
+            ),
             key="attachment-review",
             overflow="menu",
         )
@@ -368,11 +372,11 @@ def _build_source(build: Build) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Re
                 note,
                 sl.actions(
                     sl.routed_action(
-                        "Preview original",
+                        tr(t"build-source-open = Preview original"),
                         preview_build_source.custom_id(channel_id=source.channel_id, message_id=source.id),
                         key="preview",
                     ),
-                    sl.link("Original Discord message", jump_url, key="jump"),
+                    sl.link(tr(t"build-source-link = Original Discord message"), jump_url, key="jump"),
                     key="source-actions",
                     overflow="menu",
                 ),

@@ -170,12 +170,10 @@ class GiveRedstoner[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
             await send_to(channel)(
                 render_payload(
                     [
-                        # One persistent panel is shared by the whole channel, so a
-                        # requester's locale would be misleading for everyone else.
-                        sl.paragraph("Redstoner role controls"),
+                        sl.paragraph(tr(t"redstoner-panel-title = Redstoner role controls")),
                         sl.actions(
                             sl.routed_action(
-                                "I'm not a redstoner",
+                                tr(t"redstoner-panel-remove = I'm not a redstoner"),
                                 remove_own_redstoner_role.custom_id(),
                                 key="remove-redstoner",
                                 tone=sl.Tone.DANGER,
@@ -183,7 +181,8 @@ class GiveRedstoner[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
                             key="redstoner-actions",
                             overflow="menu",
                         ),
-                    ]
+                    ],
+                    localization=request.localization,
                 )
             )
 

@@ -14,7 +14,7 @@ import squid_ui_widgets as sp
 from squid.bot.ui import tr
 from squid.bot.utils.autocomplete import AUTOCOMPLETE_CHOICE_LIMIT
 from squid.core.suggestions.application import Candidate, rank
-from squid_i18n import md, md_tr
+from squid_i18n import Text, md, md_tr
 from squid_ui.content.text import TextLike
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
@@ -105,7 +105,7 @@ class HelpScreen(sd.Screen):
             key="commands",
             identity=lambda item: item.qualified_name,
             label=lambda item: f"/{item.qualified_name}",
-            summary=lambda item: md(t"`/{item.qualified_name}` — {_summary(item)}"),
+            summary=lambda item: md(t"`/{item.qualified_name}` — {_description(item)}"),
             detail=self._detail,
             fetch_size=10,
             title=tr(t"help-redstone-squid-help = Redstone Squid help"),
@@ -122,11 +122,7 @@ class HelpScreen(sd.Screen):
         signature = getattr(command, "signature", "")
         qualified_name = command.qualified_name
         heading = f"/{qualified_name}{f' {signature}' if signature else ''}"
-        description = (
-            getattr(command, "help", None)
-            or getattr(command, "description", None)
-            or tr(t"help-no-details-provided = No details provided")
-        )
+        description = _description(command, detailed=True)
         children = tuple(
             item
             for item in self._commands
@@ -201,10 +197,17 @@ class HelpScreen(sd.Screen):
         )
 
 
-def _summary(command: AnyCommand) -> TextLike:
-    """Return a prefix command's short documentation or an app command's description."""
-    text = getattr(command, "short_doc", None) or getattr(command, "description", "")
-    return text or tr(t"help-no-details-provided = No details provided")
+def _description(command: AnyCommand, *, detailed: bool = False) -> TextLike:
+    """Use the declared app description when available, or prefix command help."""
+    app_command = getattr(command, "app_command", command)
+    if isinstance(app_command, app_commands.Command | app_commands.Group) and (
+        label := app_command._locale_description
+    ):
+        message = label.extras.get("fluent_message")
+        if isinstance(message, Text):
+            return message
+    prefix_help = getattr(command, "help" if detailed else "short_doc", None)
+    return prefix_help or getattr(command, "description", "") or tr(t"help-no-details-provided = No details provided")
 
 
 class HelpCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):

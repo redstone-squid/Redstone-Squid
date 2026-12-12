@@ -261,7 +261,7 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
         duration: str = "",
     ) -> sd.CommandResult:
         if not isinstance(request.user, discord.Member):
-            return text_node("Use this command in the poll's server.")
+            return text_node(tr(t"poll-review-server-required = Use this command in the poll's server."))
         account = await self.bot.account_ids.resolve(lambda: self.bot.current_application().accounts, request.user.id)
         actor = await resolve_actor(self.bot, request.user, account_id=account or 0)
         if poll_id is None:
@@ -273,10 +273,12 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
                     for node in (VOTE_POLL_CLOSE_ANY, VOTE_POLL_RECOUNT, VOTE_NETWORK_CLOSE_ANY, VOTE_NETWORK_RECOUNT)
                 )
             ):
-                return text_node("Poll review permission in this server is required.")
+                return text_node(
+                    tr(t"poll-review-permission-required = Poll review permission in this server is required.")
+                )
             pending = await self.bot.current_application().votes.pending_reviews(actor.guild_id)
-            ids = ", ".join(map(str, pending)) or "none"
-            return text_node(f"Polls awaiting review: {ids}")
+            ids = ", ".join(map(str, pending)) or tr(t"poll-review-none = none")
+            return text_node(tr(t"poll-review-pending = Polls awaiting review: {ids}"))
         snapshot = await self.bot.current_application().votes.get_session(poll_id)
         if (
             not account
@@ -284,30 +286,32 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
             or snapshot.poll is None
             or not snapshot.can_review_poll(actor, recount_only=action in ("inspect", "retry"))
         ):
-            return text_node("Poll management permission in the owning server is required.")
+            return text_node(
+                tr(t"poll-review-owning-server-required = Poll management permission in the owning server is required.")
+            )
         poll = snapshot.poll
         if snapshot.status is not VoteStatus.REVIEW:
-            return text_node("This poll is not awaiting review.")
+            return text_node(tr(t"poll-review-not-pending = This poll is not awaiting review."))
         if action == "inspect" or revision != poll.count_revision:
-            missing = ", ".join(str(card) for card in poll.unreadable_cards) or "none"
-            readable = (
-                ", ".join(
-                    f"https://discord.com/channels/{card.guild_id}/{card.channel_id}/{card.id}"
-                    for card in snapshot.messages
-                    if card.id not in poll.unreadable_cards
-                )
-                or "none"
+            missing = ", ".join(str(card) for card in poll.unreadable_cards) or tr(t"poll-review-none = none")
+            readable = ", ".join(
+                f"https://discord.com/channels/{card.guild_id}/{card.channel_id}/{card.id}"
+                for card in snapshot.messages
+                if card.id not in poll.unreadable_cards
+            ) or tr(t"poll-review-none = none")
+            tallies = ", ".join(f"{option}: {score:g}" for option, score in snapshot.weighted_tallies().items()) or tr(
+                t"poll-review-no-ballots = no ballots"
             )
-            tallies = (
-                ", ".join(f"{option}: {score:g}" for option, score in snapshot.weighted_tallies().items())
-                or "no ballots"
-            )
+            question = poll.question
+            count_revision = poll.count_revision
             return text_node(
-                f"Poll {poll_id} · {poll.question}\nCollected weighted totals: {tallies}\n"
-                f"Readable cards: {readable}\nUnreadable card IDs: {missing}. Changes visible only on those cards may be absent.\n"
-                f"Confirm with revision {poll.count_revision}. Retry reads current reactions. Finalize seals "
-                "these ballots. Reopen announces a new deadline (supply duration). Void discards the result. "
-                "Supply a reason for finalize, reopen or void."
+                tr(t"""
+                poll-review-summary = Poll {poll_id!s} · {question}
+                    Collected weighted totals: {tallies}
+                    Readable cards: {readable}
+                    Unreadable card IDs: {missing}. Changes visible only on those cards may be absent.
+                    Confirm with revision {count_revision!s}. Retry reads current reactions. Finalize seals these ballots. Reopen announces a new deadline (supply duration). Void discards the result. Supply a reason for finalize, reopen or void.
+                """)
             )
         try:
             votes = self.bot.application_for(actor).votes
@@ -324,9 +328,20 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
         except InvalidVoteConfigurationError as error:
             return text_node(error.message)
         if result.rejection or result.session is None:
-            return text_node("The poll changed. Inspect it again before confirming.")
+            return text_node(tr(t"poll-review-changed = The poll changed. Inspect it again before confirming."))
         await self.bot.refresh_posts("vote_session", str(poll_id))
-        return text_node(f"Poll {poll_id}: {result.session.status.value}.")
+        status = result.session.status.value
+        return text_node(
+            tr(t"""
+            poll-review-status = {{ {status} ->
+                [open] Poll {poll_id!s} is open.
+                [counting] Counting votes for poll {poll_id!s}.
+                [review] Poll {poll_id!s} is awaiting review.
+                [void] Poll {poll_id!s} was voided.
+               *[closed] Poll {poll_id!s} is closed.
+            }}
+            """)
+        )
 
     @sd.context_menu(name=to_locale_str(tr(t"command-vote-to-delete-name = Vote to Delete")), defer="private")
     async def delete_vote_context_menu(

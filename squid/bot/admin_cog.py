@@ -32,7 +32,7 @@ from squid.core.permissions.domain.catalogue import (
     TAG_PROPOSAL_REJECT,
 )
 from squid.core.settings.application.edits import RUNTIME_EDIT, RUNTIME_TARGET
-from squid_i18n import md_tr
+from squid_i18n import Text, TextLike, md_tr
 from squid_ui.ext.discord.commands import to_locale_str
 
 if TYPE_CHECKING:
@@ -244,23 +244,36 @@ class Admin[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
         await enforce(request, SETTINGS_RUNTIME_EDIT if value is not None else SETTINGS_RUNTIME_VIEW)
         service = self.bot.current_application().settings
         if value is not None and setting is None:
-            return text_node("Choose a setting to change.")
+            return text_node(tr(t"runtime-settings-choose = Choose a setting to change."))
         if setting is None:
             settings, current_revision = await service.runtime_snapshot()
             return text_node(json.dumps(settings.model_dump(mode="json") | {"revision": current_revision}, indent=2))
         if value is None:
             settings, current_revision = await service.runtime_snapshot()
             if setting not in type(settings).model_fields:
-                return text_node("Unknown runtime setting. Run runtime-settings to list available names.")
+                return text_node(
+                    tr(
+                        t"runtime-settings-unknown = Unknown runtime setting. Run runtime-settings to list available names."
+                    )
+                )
             if setting == "title_baseline":
                 prefs = await service.baseline_preferences(shared=True)
-                rows = [f"Current value: {settings.title_baseline} (revision {current_revision})", "[] · No baseline"]
+                baseline = settings.title_baseline
+                rows: list[TextLike] = [
+                    tr(t"runtime-settings-current = Current value: {baseline!s} (revision {current_revision!s})"),
+                    tr(t"runtime-settings-no-baseline = [] · No baseline"),
+                ]
                 rows.extend(f"{tag.id} · {tag.name}" for tag in prefs.options)
-                return text_node("\n".join(rows))
+                return text_node(Text.join("\n", rows))
             schema = type(settings).model_json_schema()["properties"][setting]
+            schema_json = json.dumps(schema, indent=2)
+            current = json.dumps(settings.model_dump(mode="json")[setting])
             return text_node(
-                f"{setting}: {json.dumps(settings.model_dump(mode='json')[setting])} (revision {current_revision})\n"
-                f"JSON value schema (default is an example):\n{json.dumps(schema, indent=2)}"
+                tr(t"""
+                    runtime-settings-schema = {setting}: {current} (revision {current_revision!s})
+                        JSON value schema (default is an example):
+                        {schema_json}
+                    """)
             )
         account = await self.bot.current_application().accounts.get_account_by_identity(
             IdentityProvider.DISCORD,
@@ -269,9 +282,13 @@ class Admin[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
         if (
             account is None or account.id is None  # pyright: ignore[reportUnnecessaryComparison]
         ):
-            return text_node("Create your account with /account before changing runtime settings.")
+            return text_node(
+                tr(
+                    t"runtime-settings-account-required = Create your account with /account before changing runtime settings."
+                )
+            )
         if revision is not None and revision < 1:
-            return text_node("Revision must be positive.")
+            return text_node(tr(t"runtime-settings-revision-positive = Revision must be positive."))
         try:
             actor = await request.client.actors.resolve(request)
             result = await self.bot.application_for(actor).edits.execute(
@@ -282,11 +299,11 @@ class Admin[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
                 )
             )
         except (json.JSONDecodeError, ValidationError) as exc:
-            return text_node(f"Invalid setting: {exc}")
+            return text_node(tr(t"runtime-settings-invalid = Invalid setting: {exc!s}"))
         assert result.receipt is not None
-        return text_node(
-            f"Saved {setting}: {json.dumps(result.receipt.after.unpack()[setting])} (revision {result.outcome.revisions[0].value})"
-        )
+        saved = json.dumps(result.receipt.after.unpack()[setting])
+        new_revision = result.outcome.revisions[0].value
+        return text_node(tr(t"runtime-settings-saved = Saved {setting}: {saved} (revision {new_revision!s})"))
 
     @sd.prefix_command(name="s", hidden=True)
     @commands.is_owner()

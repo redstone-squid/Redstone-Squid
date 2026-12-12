@@ -85,10 +85,15 @@ class VideoEditor(sd.Screen[VideoRenderRequest]):
             ),
         ]
         for index, item in enumerate(self.interactions):
-            position = "Automatic input" if item.position is None else " ".join(map(str, item.position))
+            tick = item.tick
+            position = (
+                tr(t"video-automatic-input = Automatic input")
+                if item.position is None
+                else " ".join(map(str, item.position))
+            )
             nodes.append(
                 sl.stack(
-                    sl.paragraph(f"Tick {item.tick}: {position}"),
+                    sl.paragraph(tr(t"video-activation-position = Tick {tick}: {position}")),
                     sl.actions(
                         sl.action(
                             tr(t"video-remove-activation = Remove activation"),

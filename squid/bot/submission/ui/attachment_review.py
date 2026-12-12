@@ -18,6 +18,7 @@ import squid_ui.ext.discord as sd
 from squid.bot.catalogue.build_label import build_label
 from squid.bot.routes import AppRequest, AppRoutes, ScreenUnavailable
 from squid.bot.submission.attachment_display import attachment_issue_line
+from squid.bot.ui import tr
 from squid.bot.utils.permissions import allows
 from squid.config import attachment_review_archive_root
 from squid.core.builds.domain import BuildStatus
@@ -84,7 +85,7 @@ class AttachmentReview(sd.Screen[None]):
     @classmethod
     async def open(cls, request: AppRequest, build_id: int | None = None) -> Self:
         if not await allows(request, BUILD_SUBMISSION_EDIT):
-            msg = "Build edit permission is required."
+            msg = tr(t"attachment-review-permission = Build edit permission is required.")
             raise ScreenUnavailable(msg)
         screen = cls(request)
         builds = request.client.current_application().builds
@@ -93,7 +94,7 @@ class AttachmentReview(sd.Screen[None]):
         if build_id is not None:
             screen.build = await builds.get(build_id)
             if screen.build is None or screen.build.submission_status is not BuildStatus.APPROVED:
-                msg = "This build is unavailable for attachment review."
+                msg = tr(t"attachment-review-unavailable = This build is unavailable for attachment review.")
                 raise ScreenUnavailable(msg)
         return screen
 
@@ -101,56 +102,87 @@ class AttachmentReview(sd.Screen[None]):
     def render(self) -> sl.DocumentLike[ComponentsV2Target, sd.Request]:
         build = self.build
         if build is None:
-            return (sl.note("End of the attachment queue. Open /build issues to start again."),)
+            return (
+                sl.note(tr(t"attachment-review-end = End of the attachment queue. Open /build issues to start again.")),
+            )
         failures = build.extra_info.get("attachment_failures", [])
-        nodes: list[sd.ScreenNode] = [sl.heading(f"Attachment review · #{build.id} {build_label(build).resolve()}")]
+        build_id = build.id
+        label = build_label(build)
+        nodes: list[sd.ScreenNode] = [
+            sl.heading(tr(t"attachment-review-heading = Attachment review · #{build_id!s} {label}"))
+        ]
         if failures:
             item = failures[self.index]
             issue = attachment_issue_line(item)
             nodes.append(sl.paragraph(f"{self.index + 1}/{len(failures)} · {issue}").truncate())
-            links = [
-                sl.link(f"Source {message.id}", message.link, key=f"source-{message.id}")
-                for message in build.source_messages
-                if message.guild_id and message.link
-            ]
+            links = []
+            for message in build.source_messages:
+                if message.guild_id and message.link:
+                    message_id = message.id
+                    links.append(
+                        sl.link(
+                            tr(t"attachment-review-source = Source {message_id!s}"),
+                            message.link,
+                            key=f"source-{message_id}",
+                        )
+                    )
             if links:
                 nodes.append(sl.actions(*links, key="sources", overflow="menu"))
             nodes.append(
                 sl.actions(
                     sl.action(
-                        "Preview original", partial(self._review, build, self.index, "preview", ""), key="preview"
+                        tr(t"attachment-review-preview = Preview original"),
+                        partial(self._review, build, self.index, "preview", ""),
+                        key="preview",
                     ),
                     sl.form_trigger(
-                        "Exclude from this build", ExcludeAttachment(self, build, self.index), key="exclude"
+                        tr(t"attachment-review-exclude = Exclude from this build"),
+                        ExcludeAttachment(self, build, self.index),
+                        key="exclude",
                     ),
-                    sl.action("Other candidate", partial(self._candidate, item["attachment_id"]), key="candidate"),
-                    len(failures) > 1 and sl.action("Next attachment", self._advance, key="advance"),
+                    sl.action(
+                        tr(t"attachment-review-other = Other candidate"),
+                        partial(self._candidate, item["attachment_id"]),
+                        key="candidate",
+                    ),
+                    len(failures) > 1
+                    and sl.action(tr(t"attachment-review-next-item = Next attachment"), self._advance, key="advance"),
                     key="review-actions",
                     overflow="menu",
                 )
             )
         else:
-            nodes.append(sl.note("All attachments on this build have been reviewed."))
+            nodes.append(sl.note(tr(t"attachment-review-complete = All attachments on this build have been reviewed.")))
         decisions = build.extra_info.get("attachment_resolutions", [])
         if decisions:
             last = decisions[-1]
             decision = attachment_issue_line(last["issue"], resolution=last["reason"])
             nodes.extend(
                 (
-                    sl.note(f"Last decision · {decision}"),
+                    sl.note(tr(t"attachment-review-last-decision = Last decision · {decision}")),
                     sl.actions(
-                        sl.action("Reopen last decision", partial(self._review, build, -1, "reopen", ""), key="reopen"),
+                        sl.action(
+                            tr(t"attachment-review-reopen = Reopen last decision"),
+                            partial(self._review, build, -1, "reopen", ""),
+                            key="reopen",
+                        ),
                         key="history",
                         overflow="menu",
                     ),
                 )
             )
-        nodes.append(sl.actions(sl.action("Next build", self._next, key="next"), key="queue", overflow="menu"))
+        nodes.append(
+            sl.actions(
+                sl.action(tr(t"attachment-review-next-build = Next build"), self._next, key="next"),
+                key="queue",
+                overflow="menu",
+            )
+        )
         return nodes
 
     async def _candidate(self, attachment_id: str, event: sd.PressEvent) -> None:
         if not await allows(self.request, BUILD_SUBMISSION_EDIT):
-            await event.notice("Build edit permission is required.")
+            await event.notice(tr(t"attachment-review-permission = Build edit permission is required."))
             return
         assert self.build and self.build.id
         builds = self.request.client.current_application().builds
@@ -167,7 +199,11 @@ class AttachmentReview(sd.Screen[None]):
                         self.build = candidate
                         self.index = index
                         return
-        await event.notice("No other approved build from these messages has this attachment awaiting review.")
+        await event.notice(
+            tr(
+                t"attachment-review-no-other = No other approved build from these messages has this attachment awaiting review."
+            )
+        )
 
     async def _advance(self, event: sl.ActionEventView) -> None:
         assert self.build is not None
@@ -175,7 +211,7 @@ class AttachmentReview(sd.Screen[None]):
 
     async def _next(self, event: sl.PressEvent) -> None:
         if not await allows(self.request, BUILD_SUBMISSION_EDIT):
-            await event.notice("Build edit permission is required.")
+            await event.notice(tr(t"attachment-review-permission = Build edit permission is required."))
             return
         builds = self.request.client.current_application().builds
         identity = await builds.next_attachment_review(self.build.id or 0 if self.build else 0)
@@ -192,13 +228,13 @@ class AttachmentReview(sd.Screen[None]):
     ) -> None:
         request = self.request
         if not await allows(request, BUILD_SUBMISSION_EDIT):
-            await event.notice("Build edit permission is required.")
+            await event.notice(tr(t"attachment-review-permission = Build edit permission is required."))
             return
         builds = request.client.current_application().builds
         assert shown.id is not None
         build = await builds.get(shown.id)
         if build is None or build.submission_status is not BuildStatus.APPROVED or shown.revision != build.revision:
-            await event.notice("This build changed. Reopen attachment review.")
+            await event.notice(tr(t"attachment-review-changed = This build changed. Reopen attachment review."))
             return
         failures = build.extra_info.get("attachment_failures", [])
         if action == "preview":
@@ -212,7 +248,11 @@ class AttachmentReview(sd.Screen[None]):
                     item["attachment_id"],
                     error,
                 )
-                await event.notice("The verified original is unavailable. Check the source messages or review archive.")
+                await event.notice(
+                    tr(
+                        t"attachment-review-original-missing = The verified original is unavailable. Check the source messages or review archive."
+                    )
+                )
                 return
             interaction = event.context.interaction
             if interaction is not None:
@@ -254,8 +294,10 @@ class AttachmentReview(sd.Screen[None]):
 
 
 class ExcludeAttachment(sl.forms.Form[sd.Request]):
-    title = "Exclude attachment"
-    reason = sl.forms.TextAreaField(label="Why does this file belong elsewhere?", required=True, maximum=400)
+    title = tr(t"attachment-review-form = Exclude attachment")
+    reason = sl.forms.TextAreaField(
+        label=tr(t"attachment-review-reason = Why does this file belong elsewhere?"), required=True, maximum=400
+    )
 
     def __init__(self, panel: AttachmentReview, build: Build, index: int) -> None:
         super().__init__()
