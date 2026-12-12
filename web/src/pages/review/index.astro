@@ -4,7 +4,7 @@ import ClaimList from "@/features/catalogue/review/ClaimList.svelte";
 import CorrectionList from "@/features/catalogue/review/CorrectionList.svelte";
 import ReportList from "@/features/catalogue/review/ReportList.svelte";
 import type { ReviewTab } from "@/navigation/review";
-import TagProposalList from "@/features/catalogue/review/TagProposalList.svelte";
+import TagNameList from "@/features/catalogue/review/TagNameList.svelte";
 import VersionResultList from "@/features/catalogue/review/VersionResultList.svelte";
 import DraftList from "@/features/submissions/DraftList.svelte";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
@@ -48,6 +48,7 @@ const title = m.submissionReviewQueue();
         {page.notice}
       </Notice>
     )}
+    {page.unchanged && <Notice tone="warning">{page.unchanged}</Notice>}
     {page.failure && (
       <Notice tone="danger" role="alert">
         {page.failure.message}
@@ -87,8 +88,9 @@ const title = m.submissionReviewQueue();
       ) : listing.tab === "versions" ? (
         <VersionResultList items={listing.items} {label} />
       ) : listing.tab === "tags" ? (
-        <TagProposalList
-          tags={listing.items}
+        <TagNameList
+          names={listing.items}
+          choices={page.tagChoices ?? { restriction: [], pattern: [], showcase: [] }}
           {label}
           canApprove={page.can.approveTags}
           canReject={page.can.rejectTags}

@@ -18,9 +18,10 @@ import type {
   RecalculationProposalResponse,
   RecordPreview,
   ReviewItem,
+  ReviewedNameView,
+  MappingResponse,
   ReviewVoteSummary,
   SubmissionView,
-  TagProposalDetail,
   ReportGroupView,
   ReportInput,
   VersionResults,
@@ -1590,8 +1591,10 @@ function reviewQueueItem(request: Request, url: URL): Response | undefined {
   const page = (items: unknown[]) => reviewPage(url, items);
   const actor = { display_name: "squidder", account_id: "00000000-0000-4000-8000-000000000011" };
   const week = new Date(Date.now() - 7 * 86_400_000).toISOString();
-  if (request.method === "POST" && url.pathname === "/v1/tags/proposals/5/approve")
-    return csrfMatches(request) ? json({}) : problem(request, 403, "FORBIDDEN");
+  if (request.method === "POST" && url.pathname.startsWith("/v1/tags/review/"))
+    return csrfMatches(request)
+      ? json({ changed: [1], failed: [] } satisfies MappingResponse)
+      : problem(request, 403, "FORBIDDEN");
   switch (url.pathname) {
     case "/v1/vote-sessions": {
       // The fixture moderator hasn't voted, so "not voted by me" keeps the session.
@@ -1700,20 +1703,26 @@ function reviewQueueItem(request: Request, url: URL): Response | undefined {
         },
       ] satisfies ReviewItem[]);
     }
-    case "/v1/tags/proposals": {
+    case "/v1/tags/review": {
       return page([
         {
-          id: 5,
-          revision: 1,
-          edition: "Java",
+          kind: "showcase",
           name: "Seamless",
-          query_name: null,
-          value_type: "none",
-          status: "pending",
-          created_at: week,
-          proposer: actor,
+          builds: 1,
+          examples: [detail],
+          proposal: {
+            id: 5,
+            revision: 1,
+            edition: "Java",
+            name: "Seamless",
+            query_name: null,
+            value_type: "none",
+            status: "pending",
+            created_at: week,
+            proposer: actor,
+          },
         },
-      ] satisfies TagProposalDetail[]);
+      ] satisfies ReviewedNameView[]);
     }
     case "/v1/claims": {
       return page([

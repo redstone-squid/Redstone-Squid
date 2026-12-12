@@ -104,6 +104,14 @@ export type ApiVersionCapabilities = {
 };
 
 /**
+ * ApproveNameRequest
+ */
+export type ApproveNameRequest = {
+    name: string;
+    proposal?: TagEditResponse | null;
+};
+
+/**
  * AssignmentDetail
  */
 export type AssignmentDetail = {
@@ -1900,6 +1908,14 @@ export type DraftViewer = {
 };
 
 /**
+ * DropNameRequest
+ */
+export type DropNameRequest = {
+    kind: 'restriction' | 'pattern' | 'showcase';
+    name: string;
+};
+
+/**
  * EditFileSelection
  */
 export type EditFileSelection = {
@@ -2652,6 +2668,23 @@ export type LiveDoorRecord = {
 export type LiveRecordLookup = DoorPointQuery | DoorRangeQuery;
 
 /**
+ * MapNameRequest
+ */
+export type MapNameRequest = {
+    kind: 'restriction' | 'pattern' | 'showcase';
+    name: string;
+    tag_key: string;
+};
+
+/**
+ * MappingResponse
+ */
+export type MappingResponse = {
+    changed: Array<number>;
+    failed: Array<number>;
+};
+
+/**
  * MatchMode
  */
 export type MatchMode = 'any' | 'all';
@@ -3188,6 +3221,16 @@ export type PageSquidApiV1SchemasVotesReviewVoteSummary = {
  */
 export type PageSquidApiV1SubmissionRecalculationsRecalculationProposalResponse = {
     items: Array<RecalculationProposalResponse>;
+    total: number;
+    next: PageAnchor | null;
+    prev: PageAnchor | null;
+};
+
+/**
+ * Page[ReviewedNameView]
+ */
+export type PageSquidApiV1TagProposalsReviewedNameView = {
+    items: Array<ReviewedNameView>;
     total: number;
     next: PageAnchor | null;
     prev: PageAnchor | null;
@@ -4583,6 +4626,17 @@ export type ReviewedCredit = {
     catalogue_name: CatalogueName | null;
     given_name: string | null;
     owner: HistoryActor | null;
+};
+
+/**
+ * ReviewedNameView
+ */
+export type ReviewedNameView = {
+    kind: 'restriction' | 'pattern' | 'showcase';
+    name: string;
+    builds: number;
+    examples: Array<PublicBuildSummary>;
+    proposal: TagProposalDetail | null;
 };
 
 /**
@@ -19195,6 +19249,221 @@ export type TagsLookupResponses = {
 };
 
 export type TagsLookupResponse = TagsLookupResponses[keyof TagsLookupResponses];
+
+export type TagReviewListData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Maximum number of items to return.
+         */
+        page_size?: number;
+        /**
+         * Number of items to skip. Excludes cursor.
+         */
+        offset?: number | null;
+    };
+    url: '/v1/tags/review';
+};
+
+export type TagReviewListErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetail;
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetail;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+};
+
+export type TagReviewListError = TagReviewListErrors[keyof TagReviewListErrors];
+
+export type TagReviewListResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: PageSquidApiV1TagProposalsReviewedNameView;
+};
+
+export type TagReviewListResponse = TagReviewListResponses[keyof TagReviewListResponses];
+
+export type TagReviewApproveData = {
+    body: ApproveNameRequest;
+    headers?: {
+        /**
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/v1/tags/review/approve';
+};
+
+export type TagReviewApproveErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetail;
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetail;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetail;
+    /**
+     * Conflict
+     */
+    409: ProblemDetail;
+    /**
+     * Precondition Failed
+     */
+    412: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+};
+
+export type TagReviewApproveError = TagReviewApproveErrors[keyof TagReviewApproveErrors];
+
+export type TagReviewApproveResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: MappingResponse;
+};
+
+export type TagReviewApproveResponse = TagReviewApproveResponses[keyof TagReviewApproveResponses];
+
+export type TagReviewMapData = {
+    body: MapNameRequest;
+    headers?: {
+        /**
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/v1/tags/review/map';
+};
+
+export type TagReviewMapErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetail;
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetail;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetail;
+    /**
+     * Conflict
+     */
+    409: ProblemDetail;
+    /**
+     * Precondition Failed
+     */
+    412: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+};
+
+export type TagReviewMapError = TagReviewMapErrors[keyof TagReviewMapErrors];
+
+export type TagReviewMapResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: MappingResponse;
+};
+
+export type TagReviewMapResponse = TagReviewMapResponses[keyof TagReviewMapResponses];
+
+export type TagReviewDropData = {
+    body: DropNameRequest;
+    headers?: {
+        /**
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/v1/tags/review/drop';
+};
+
+export type TagReviewDropErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetail;
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetail;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetail;
+    /**
+     * Conflict
+     */
+    409: ProblemDetail;
+    /**
+     * Precondition Failed
+     */
+    412: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+};
+
+export type TagReviewDropError = TagReviewDropErrors[keyof TagReviewDropErrors];
+
+export type TagReviewDropResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: MappingResponse;
+};
+
+export type TagReviewDropResponse = TagReviewDropResponses[keyof TagReviewDropResponses];
 
 export type TagProposalsListData = {
     body?: never;

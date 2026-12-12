@@ -18,6 +18,8 @@ export const reviewRoute = defineRoute("/review", {
   unvoted: oneOf(["1"]),
   page: integer,
   done: text,
+  /** Builds a tag decision couldn't change. */
+  failed: integer,
 });
 
 export type ReviewState = {

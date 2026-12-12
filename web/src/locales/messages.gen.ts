@@ -10106,15 +10106,19 @@ export function reviewVersionsDescription(locale: Locale = getLocale()): string 
   }
 }
 
-/** Approving a tag lets everyone use it. */
+/** Tag names on builds that match no tag, and tags members proposed. Each decision edits every build using the name. */
 export function reviewTagsDescription(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Approving a tag lets everyone use it.";
+      return "Tag names on builds that match no tag, and tags members proposed. Each decision edits every build using the name.";
     case "zh-CN":
-      return "批准后所有人都可以使用该标签。";
+      return "作品上无法匹配任何标签的名称，以及成员提议的标签。每项决定都会编辑使用该名称的所有作品。";
     case "en-XA":
-      return "[" + "Åþþŕöṽîñĝ å ţåĝ ļéţš éṽéŕýöñé ûšé îţ." + "···············]";
+      return (
+        "[" +
+        "Ţåĝ ñåɱéš öñ ƀûîļđš ţĥåţ ɱåţçĥ ñö ţåĝ, åñđ ţåĝš ɱéɱƀéŕš þŕöþöšéđ. Éåçĥ đéçîšîöñ éđîţš éṽéŕý ƀûîļđ ûšîñĝ ţĥé ñåɱé." +
+        "··············································]"
+      );
   }
 }
 
@@ -10401,75 +10405,226 @@ export function reviewProposedBy(
   }
 }
 
-/** No value */
-export function reviewTagValueNone(locale: Locale = getLocale()): string {
+/** { $kind -> [restriction] Restriction [pattern] Pattern *[showcase] Tag } · { $count -> [0] No builds yet [one] 1 build *[other] { NUMBER($count) } builds } */
+export function reviewTagSummary(
+  args: { count: number; kind: string | number },
+  locale: Locale = getLocale(),
+): string {
   switch (locale) {
     case "en":
-      return "No value";
+      return (
+        select(
+          locale,
+          args.kind,
+          { restriction: "Restriction", pattern: "Pattern", showcase: "Tag" },
+          "showcase",
+        ) +
+        " · " +
+        select(
+          locale,
+          args.count,
+          {
+            "0": "No builds yet",
+            one: "1 build",
+            other: formatNumber(locale, args.count) + " builds",
+          },
+          "other",
+        )
+      );
     case "zh-CN":
-      return "无值";
+      return (
+        select(
+          locale,
+          args.kind,
+          { restriction: "限制", pattern: "样式", showcase: "标签" },
+          "showcase",
+        ) +
+        " · " +
+        select(
+          locale,
+          args.count,
+          { "0": "尚无作品", other: formatNumber(locale, args.count) + " 个作品" },
+          "other",
+        )
+      );
     case "en-XA":
-      return "[" + "Ñö ṽåļûé" + "····]";
+      return (
+        "[" +
+        select(
+          locale,
+          args.kind,
+          { restriction: "Ŕéšţŕîçţîöñ", pattern: "Þåţţéŕñ", showcase: "Ţåĝ" },
+          "showcase",
+        ) +
+        " · " +
+        select(
+          locale,
+          args.count,
+          {
+            "0": "Ñö ƀûîļđš ýéţ",
+            one: "1 ƀûîļđ",
+            other: formatNumber(locale, args.count) + " ƀûîļđš",
+          },
+          "other",
+        ) +
+        "······]"
+      );
   }
 }
 
-/** Number */
-export function reviewTagValueNumeric(locale: Locale = getLocale()): string {
+/** Used on */
+export function reviewTagUsedOn(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Number";
+      return "Used on";
     case "zh-CN":
-      return "数字";
+      return "用于";
     case "en-XA":
-      return "[" + "Ñûɱƀéŕ" + "···]";
+      return "[" + "Ûšéđ öñ" + "···]";
   }
 }
 
-/** Text */
-export function reviewTagValueText(locale: Locale = getLocale()): string {
+/** Map to */
+export function reviewTagMapTo(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Text";
+      return "Map to";
     case "zh-CN":
-      return "文本";
+      return "映射到";
     case "en-XA":
-      return "[" + "Ţéẋţ" + "··]";
+      return "[" + "Ṁåþ ţö" + "···]";
   }
 }
 
-/** Yes or no */
-export function reviewTagValueBoolean(locale: Locale = getLocale()): string {
+/** Choose a tag */
+export function reviewTagChoose(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Yes or no";
+      return "Choose a tag";
     case "zh-CN":
-      return "是或否";
+      return "选择标签";
     case "en-XA":
-      return "[" + "Ýéš öŕ ñö" + "····]";
+      return "[" + "Çĥööšé å ţåĝ" + "·····]";
   }
 }
 
-/** Tag approved. */
+/** Approve tag */
+export function reviewTagApprove(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Approve tag";
+    case "zh-CN":
+      return "批准标签";
+    case "en-XA":
+      return "[" + "Åþþŕöṽé ţåĝ" + "·····]";
+  }
+}
+
+/** Map */
+export function reviewTagMap(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Map";
+    case "zh-CN":
+      return "映射";
+    case "en-XA":
+      return "[" + "Ṁåþ" + "··]";
+  }
+}
+
+/** Remove from builds */
+export function reviewTagDrop(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Remove from builds";
+    case "zh-CN":
+      return "从作品中移除";
+    case "en-XA":
+      return "[" + "Ŕéɱöṽé ƒŕöɱ ƀûîļđš" + "········]";
+  }
+}
+
+/** Reject */
+export function reviewTagReject(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Reject";
+    case "zh-CN":
+      return "拒绝";
+    case "en-XA":
+      return "[" + "Ŕéĵéçţ" + "···]";
+  }
+}
+
+/** Tag approved and added to its builds. */
 export function reviewTagApproved(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Tag approved.";
+      return "Tag approved and added to its builds.";
     case "zh-CN":
-      return "已批准标签。";
+      return "已批准标签，并添加到其作品。";
     case "en-XA":
-      return "[" + "Ţåĝ åþþŕöṽéđ." + "······]";
+      return "[" + "Ţåĝ åþþŕöṽéđ åñđ åđđéđ ţö îţš ƀûîļđš." + "···············]";
   }
 }
 
-/** Tag rejected. */
-export function reviewTagRejected(locale: Locale = getLocale()): string {
+/** Builds mapped to the tag. */
+export function reviewTagMapped(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Tag rejected.";
+      return "Builds mapped to the tag.";
     case "zh-CN":
-      return "已拒绝标签。";
+      return "已将作品映射到该标签。";
     case "en-XA":
-      return "[" + "Ţåĝ ŕéĵéçţéđ." + "······]";
+      return "[" + "Ɓûîļđš ɱåþþéđ ţö ţĥé ţåĝ." + "··········]";
+  }
+}
+
+/** Name removed. */
+export function reviewTagDropped(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Name removed.";
+    case "zh-CN":
+      return "已移除该名称。";
+    case "en-XA":
+      return "[" + "Ñåɱé ŕéɱöṽéđ." + "······]";
+  }
+}
+
+/** { $count -> [one] 1 build couldn't change, such as for an edition conflict. Edit it by hand. *[other] { NUMBER($count) } builds couldn't change, such as for an edition conflict. Edit them by hand. } */
+export function reviewTagFailed(args: { count: number }, locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return select(
+        locale,
+        args.count,
+        {
+          one: "1 build couldn't change, such as for an edition conflict. Edit it by hand.",
+          other:
+            formatNumber(locale, args.count) +
+            " builds couldn't change, such as for an edition conflict. Edit them by hand.",
+        },
+        "other",
+      );
+    case "zh-CN":
+      return formatNumber(locale, args.count) + " 个作品无法更改，例如版本冲突。请手动编辑。";
+    case "en-XA":
+      return (
+        "[" +
+        select(
+          locale,
+          args.count,
+          {
+            one: "1 ƀûîļđ çöûļđñ'ţ çĥåñĝé, šûçĥ åš ƒöŕ åñ éđîţîöñ çöñƒļîçţ. Éđîţ îţ ƀý ĥåñđ.",
+            other:
+              formatNumber(locale, args.count) +
+              " ƀûîļđš çöûļđñ'ţ çĥåñĝé, šûçĥ åš ƒöŕ åñ éđîţîöñ çöñƒļîçţ. Éđîţ ţĥéɱ ƀý ĥåñđ.",
+          },
+          "other",
+        ) +
+        "·······························]"
+      );
   }
 }
 

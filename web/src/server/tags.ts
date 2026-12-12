@@ -22,7 +22,8 @@ import { signInHref, writeHeaders } from "./session";
 type Context = Pick<APIContext, "cookies" | "locals" | "request" | "url" | "redirect">;
 type Official = Extract<TagSemanticKind, "pattern" | "restriction">;
 
-async function allTags(context: Context, query: NonNullable<TagsListData["query"]>) {
+/** Every published tag matching `query`, across pages. */
+export async function allTags(context: Context, query: NonNullable<TagsListData["query"]>) {
   const items: TagSummary[] = [];
   let cursor: string | undefined;
   do {

@@ -1468,7 +1468,7 @@ review-attention-description = Drafts stuck on something only staff can fix.
 review-corrections-description = Changes the bot read from edited build-log posts. Each lapses after 7 days.
 review-corrections-discord = Corrections can't be reviewed on the website yet. Apply them from the build-log post on Discord.
 review-versions-description = Builds whose members disagree on whether they work in a Minecraft version.
-review-tags-description = Approving a tag lets everyone use it.
+review-tags-description = Tag names on builds that match no tag, and tags members proposed. Each decision edits every build using the name.
 review-claims-description = Check that the identities match before approving.
 review-filter = Filter builds
 review-filter-all = All
@@ -1493,12 +1493,29 @@ review-expires = Lapses { DATETIME($date, dateStyle: "medium") }
 review-open = Review
 review-version-pending = Disputed in { $version }
 review-proposed-by = Proposed by { $name }
-review-tag-value-none = No value
-review-tag-value-numeric = Number
-review-tag-value-text = Text
-review-tag-value-boolean = Yes or no
-review-tag-approved = Tag approved.
-review-tag-rejected = Tag rejected.
+review-tag-summary = { $kind ->
+    [restriction] Restriction
+    [pattern] Pattern
+   *[showcase] Tag
+} · { $count ->
+    [0] No builds yet
+    [one] 1 build
+   *[other] { NUMBER($count) } builds
+}
+review-tag-used-on = Used on
+review-tag-map-to = Map to
+review-tag-choose = Choose a tag
+review-tag-approve = Approve tag
+review-tag-map = Map
+review-tag-drop = Remove from builds
+review-tag-reject = Reject
+review-tag-approved = Tag approved and added to its builds.
+review-tag-mapped = Builds mapped to the tag.
+review-tag-dropped = Name removed.
+review-tag-failed = { $count ->
+    [one] 1 build couldn't change, such as for an edition conflict. Edit it by hand.
+   *[other] { NUMBER($count) } builds couldn't change, such as for an edition conflict. Edit them by hand.
+}
 review-claim-title = { $claimant } claims { $name }
 review-claim-credits = { $count ->
     [one] 1 credit

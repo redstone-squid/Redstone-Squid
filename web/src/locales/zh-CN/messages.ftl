@@ -1427,7 +1427,7 @@ review-attention-description = 卡在只有工作人员才能修复的问题上�
 review-corrections-description = 机器人从被编辑的作品记录帖中读取的更改。每项在 7 天后失效。
 review-corrections-discord = 目前还不能在网站上审核更正。请在 Discord 的作品记录帖中应用。
 review-versions-description = 成员对其在某个 Minecraft 版本中能否运行意见不一的作品。
-review-tags-description = 批准后所有人都可以使用该标签。
+review-tags-description = 作品上无法匹配任何标签的名称，以及成员提议的标签。每项决定都会编辑使用该名称的所有作品。
 review-claims-description = 批准前请确认身份是否相符。
 review-filter = 筛选作品
 review-filter-all = 全部
@@ -1448,12 +1448,25 @@ review-expires = { DATETIME($date, dateStyle: "medium") }失效
 review-open = 审核
 review-version-pending = 在 { $version } 中存在争议
 review-proposed-by = 由 { $name } 提议
-review-tag-value-none = 无值
-review-tag-value-numeric = 数字
-review-tag-value-text = 文本
-review-tag-value-boolean = 是或否
-review-tag-approved = 已批准标签。
-review-tag-rejected = 已拒绝标签。
+review-tag-summary = { $kind ->
+    [restriction] 限制
+    [pattern] 样式
+   *[showcase] 标签
+} · { $count ->
+    [0] 尚无作品
+   *[other] { NUMBER($count) } 个作品
+}
+review-tag-used-on = 用于
+review-tag-map-to = 映射到
+review-tag-choose = 选择标签
+review-tag-approve = 批准标签
+review-tag-map = 映射
+review-tag-drop = 从作品中移除
+review-tag-reject = 拒绝
+review-tag-approved = 已批准标签，并添加到其作品。
+review-tag-mapped = 已将作品映射到该标签。
+review-tag-dropped = 已移除该名称。
+review-tag-failed = { NUMBER($count) } 个作品无法更改，例如版本冲突。请手动编辑。
 review-claim-title = { $claimant } 认领“{ $name }”
 review-claim-credits = { NUMBER($count) } 项署名
 review-claim-identities = 已关联的身份

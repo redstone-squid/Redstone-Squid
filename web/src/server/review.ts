@@ -15,9 +15,10 @@ import {
   submissionCorrectionInbox,
   submissionFormCurrent,
   submissionRevisionList,
-  tagProposalApprove,
-  tagProposalReject,
-  tagProposalsList,
+  tagReviewApprove,
+  tagReviewDrop,
+  tagReviewList,
+  tagReviewMap,
   voteSessionList,
 } from "@/generated/sdk.gen";
 import type {
@@ -28,13 +29,14 @@ import type {
   ReportGroupView,
   ReportKind,
   ReviewItem,
+  ReviewedNameView,
   ReviewVoteSummary,
-  TagProposalDetail,
 } from "@/generated/types.gen";
 import * as m from "@/locales/messages.gen";
 import { load } from "./api";
 import { pageHref, pageLinks, readPageAddress } from "./pagination";
 import { requireSession, writeHeaders } from "./session";
+import { allTags } from "./tags";
 
 /**
  * Loading for `/review`, every queue waiting on staff, one tab each. The loader answers the
@@ -51,7 +53,7 @@ type Items = {
   corrections: RecalculationProposalResponse;
   reports: ReportGroupView;
   versions: ReviewItem;
-  tags: TagProposalDetail;
+  tags: ReviewedNameView;
   claims: CreditClaimReview;
 };
 type Page<T> = {
@@ -71,12 +73,18 @@ const DONE = {
   "report-dismissed": { tab: "reports", notice: m.reportsDismissedDone },
   "report-take-down": { tab: "reports", notice: m.reportsTakenDown },
   "tag-approve": { tab: "tags", notice: m.reviewTagApproved },
-  "tag-reject": { tab: "tags", notice: m.reviewTagRejected },
+  "tag-map": { tab: "tags", notice: m.reviewTagMapped },
+  "tag-drop": { tab: "tags", notice: m.reviewTagDropped },
   "claim-approve": { tab: "claims", notice: m.reviewClaimApproved },
   "claim-reject": { tab: "claims", notice: m.reviewClaimRejected },
 } satisfies Record<string, { tab: ReviewTab; notice: () => string }>;
 type Decision = keyof typeof DONE;
 const isDecision = (value: string): value is Decision => Object.hasOwn(DONE, value);
+const TAG_KINDS = [
+  "restriction",
+  "pattern",
+  "showcase",
+] as const satisfies ReviewedNameView["kind"][];
 
 export async function loadReviewQueue(context: Context) {
   const client = context.locals.api;
@@ -95,9 +103,16 @@ export async function loadReviewQueue(context: Context) {
     if (typeof action !== "string" || !isDecision(action))
       return new Response(null, { status: 400 });
     try {
-      await decide(action, form, writes);
+      const failed = await decide(action, form, writes);
       // Name the queue, so one the page chose stays open once it empties.
-      return context.redirect(navigation.update({ done: action, tab: DONE[action].tab }), 303);
+      return context.redirect(
+        navigation.update({
+          done: action,
+          tab: DONE[action].tab,
+          failed: failed > 0 ? failed : null,
+        }),
+        303,
+      );
     } catch (caught) {
       const error = ApiError.from(caught);
       if (error.status === 401) throw error;
@@ -128,9 +143,10 @@ export async function loadReviewQueue(context: Context) {
     probes.find((probe) => probe.items.length > 0)?.key ??
     first;
 
-  const [listing, manifest] = await Promise.all([
+  const [listing, manifest, choices] = await Promise.all([
     list(tab, address, state.unvoted),
     tab === "attention" ? load(submissionFormCurrent({ client })) : null,
+    tab === "tags" ? tagChoices() : null,
   ]);
   if (listing.items.length === 0 && address.offset > 0) throw new ApiError(404);
 
@@ -142,7 +158,7 @@ export async function loadReviewQueue(context: Context) {
     range: links.range,
   };
 
-  const done = reviewRoute.read(context.url).done ?? "";
+  const { done = "", failed = 0 } = reviewRoute.read(context.url);
   return {
     tab,
     tabs: probes.map(({ key, total }) => ({
@@ -165,8 +181,28 @@ export async function loadReviewQueue(context: Context) {
       rejectClaims: permissions.has("account.claim.reject"),
     },
     notice: isDecision(done) ? DONE[done].notice() : null,
+    unchanged: failed > 0 ? m.reviewTagFailed({ count: failed }) : null,
     failure,
+    tagChoices: choices,
   };
+
+  /** Approved tags each kind of name can map to; restrictions and patterns take official ones. */
+  async function tagChoices() {
+    const entries = await Promise.all(
+      TAG_KINDS.map(async (kind) => {
+        const tags = await allTags(context, {
+          kind,
+          sort: "display",
+          ...(kind === "showcase" ? {} : { authority: "official" as const }),
+        });
+        return [kind, tags.map((tag) => ({ key: tag.key, name: tag.name }))] as const;
+      }),
+    );
+    return Object.fromEntries(entries) as Record<
+      ReviewedNameView["kind"],
+      { key: string; name: string }[]
+    >;
+  }
 
   async function list(tab: ReviewTab, address: Address, unvoted = false): Promise<ReviewListing> {
     const query = { ...address, sort: "oldest" as const };
@@ -200,12 +236,7 @@ export async function loadReviewQueue(context: Context) {
         };
       }
       case "tags": {
-        return {
-          tab,
-          ...(await load(
-            tagProposalsList({ client, headers, query: { ...query, status: "pending" } }),
-          )),
-        };
+        return { tab, ...(await load(tagReviewList({ client, headers, query: address }))) };
       }
       case "claims": {
         return { tab, ...(await load(creditClaimQueue({ client, headers, query }))) };
@@ -238,7 +269,12 @@ export async function loadReviewQueue(context: Context) {
     }
   }
 
-  async function decide(action: Decision, form: FormData, writes: Record<string, string>) {
+  /** Make the decision; returns how many builds it couldn't change. */
+  async function decide(
+    action: Decision,
+    form: FormData,
+    writes: Record<string, string>,
+  ): Promise<number> {
     const text = (name: string) => {
       const value = form.get(name);
       return typeof value === "string" ? value.trim() : "";
@@ -258,7 +294,7 @@ export async function loadReviewQueue(context: Context) {
             body: { feedback: text("reason") === "" ? null : text("reason") },
           }),
         );
-        return;
+        return 0;
       }
       case "report-fixed":
       case "report-dismissed": {
@@ -272,7 +308,7 @@ export async function loadReviewQueue(context: Context) {
               body,
             }),
           );
-          return;
+          return 0;
         }
         const kind = BUILD_REPORT_KINDS.find((value) => value === text("kind"));
         if (kind === undefined) throw new ApiError(400);
@@ -284,20 +320,33 @@ export async function loadReviewQueue(context: Context) {
             body,
           }),
         );
-        return;
+        return 0;
       }
-      case "tag-approve":
-      case "tag-reject": {
-        const call = action === "tag-approve" ? tagProposalApprove : tagProposalReject;
-        await load(
-          call({
-            client,
-            headers: writes,
-            path: { tag_id: id("tag_id") },
-            body: { revision: id("revision") },
-          }),
+      case "tag-approve": {
+        const proposal =
+          text("tag_id") !== "" ? { id: id("tag_id"), revision: id("revision") } : null;
+        const result = await load(
+          tagReviewApprove({ client, headers: writes, body: { name: text("name"), proposal } }),
         );
-        return;
+        return result.failed.length;
+      }
+      case "tag-map":
+      case "tag-drop": {
+        const kind = TAG_KINDS.find((value) => value === text("kind"));
+        if (kind === undefined) throw new ApiError(400);
+        const result =
+          action === "tag-map"
+            ? await load(
+                tagReviewMap({
+                  client,
+                  headers: writes,
+                  body: { kind, name: text("name"), tag_key: text("tag_key") },
+                }),
+              )
+            : await load(
+                tagReviewDrop({ client, headers: writes, body: { kind, name: text("name") } }),
+              );
+        return result.failed.length;
       }
       case "claim-approve": {
         await load(
@@ -311,13 +360,13 @@ export async function loadReviewQueue(context: Context) {
             },
           }),
         );
-        return;
+        return 0;
       }
       case "claim-reject": {
         await load(
           creditClaimReject({ client, headers: writes, path: { claim_id: id("claim_id") } }),
         );
-        return;
+        return 0;
       }
     }
   }
