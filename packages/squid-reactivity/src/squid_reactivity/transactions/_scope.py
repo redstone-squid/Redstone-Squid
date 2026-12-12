@@ -20,12 +20,10 @@ from squid_reactivity._errors import (
 from squid_reactivity._runtime import _runtime
 from squid_reactivity.transactions._context import (
     ActorRef,
-    Causality,
     TransactionContext,
     TransactionPurpose,
     TransactionRelation,
-    causal_scope,
-    current_causality,
+    current_origin,
 )
 from squid_reactivity.transactions._engine import (
     _TransactionEngine,
@@ -141,16 +139,12 @@ def transaction(
     if transaction_context is not None and explicit_identity:
         message = "supply either transaction_context or transaction identity arguments"
         raise ValueError(message)
-    causality = (
-        current_causality() if caused_by is None else Causality(caused_by.causal_ref(), caused_by.root_transaction_id)
-    )
     context = transaction_context or TransactionContext.create(
         "transaction" if name is None else name,
         actor=actor,
         relation=relation,
         kind=kind,
-        cause=None if causality is None else causality.cause,
-        root_transaction_id=None if causality is None else causality.root_transaction_id,
+        origin=current_origin() if caused_by is None else caused_by.as_origin(),
     )
     with _run_transaction(context) as handle:
         yield handle
@@ -162,11 +156,9 @@ def readonly_transaction(*, transaction_context: TransactionContext | None = Non
     if _current_transaction() is not None:
         message = "a read-only transaction cannot nest inside a writable transaction"
         raise RuntimeError(message)
-    causality = current_causality()
     context = transaction_context or TransactionContext.create(
         "read-only transaction",
-        cause=None if causality is None else causality.cause,
-        root_transaction_id=None if causality is None else causality.root_transaction_id,
+        origin=current_origin(),
     )
     with _run_transaction(context, readonly=True) as handle:
         yield handle
@@ -230,7 +222,7 @@ def apply_conditional_patches(patches: Sequence[ConditionalCellPatch]) -> None:
 def _run_transaction(context: TransactionContext, *, readonly: bool = False) -> Generator[Transaction]:
     """Install the transaction scope and hand its success or failure to the engine."""
     current = _TransactionEngine(Transaction(context, readonly=readonly))
-    with causal_scope(context.causal_ref(), context.root_transaction_id):
+    with context.as_origin().activate():
         try:
             with _CURRENT_TRANSACTION.set(current):
                 yield current.handle

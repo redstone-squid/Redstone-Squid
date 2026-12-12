@@ -18,7 +18,6 @@ from squid_reactivity.resources import (
 from squid_reactivity.subscriptions import Subscriptions
 from squid_reactivity.topics import LocalTopicBus, watch
 from squid_reactivity.transactions import TransactionContext
-from squid_reactivity.transactions._context import causal_scope
 
 
 class Source(Reactive):
@@ -172,7 +171,7 @@ async def test_resource_generations_are_causal_without_profiler_retention() -> N
     ledger = EventLedger()
     with observe_events(ledger):
         action = TransactionContext.create("refresh")
-        with causal_scope(action.causal_ref(), action.root_transaction_id):
+        with action.as_origin().activate():
             await source.value.reload()
 
         events = [event for event in ledger.events if isinstance(event, ResourceEventSnapshot)]

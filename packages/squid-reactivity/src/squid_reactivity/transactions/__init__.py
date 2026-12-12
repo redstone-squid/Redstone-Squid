@@ -12,14 +12,14 @@ from squid_reactivity._errors import (
 from squid_reactivity._tracking import read_only
 from squid_reactivity.transactions._context import (
     ActorRef,
-    Causality,
     CausalRef,
     ExceptionReport,
+    Origin,
     TransactionContext,
     TransactionId,
     TransactionPurpose,
     TransactionRelation,
-    current_causality,
+    current_origin,
 )
 from squid_reactivity.transactions._engine import report_undeclared_write
 from squid_reactivity.transactions._participants import TransactionParticipant, TransactionView
@@ -56,7 +56,6 @@ from squid_reactivity.transactions._scope import (
 __all__ = [
     "ActorRef",
     "CausalRef",
-    "Causality",
     "CellPatch",
     "CellPatchSet",
     "CellTarget",
@@ -69,6 +68,7 @@ __all__ = [
     "FrameworkIntegrityError",
     "FreshTransactionError",
     "HistoryLease",
+    "Origin",
     "RetainsHistory",
     "ReversalPlan",
     "ReversalResult",
@@ -91,7 +91,7 @@ __all__ = [
     "VersionSource",
     "apply_conditional_patches",
     "block_writes",
-    "current_causality",
+    "current_origin",
     "current_transaction",
     "enlist",
     "fresh_transaction",

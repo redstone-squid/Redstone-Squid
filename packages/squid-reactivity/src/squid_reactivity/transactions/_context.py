@@ -41,6 +41,32 @@ class CausalRef:
 
 
 @dataclass(frozen=True, slots=True)
+class Origin:
+    """What started this work, and which transaction started the chain.
+
+    A standalone operation has no root transaction until it opens one.
+    """
+
+    cause: CausalRef | None = None
+    root_transaction_id: TransactionId | None = None
+
+    @contextmanager
+    def activate(self) -> Generator[None]:
+        """Let transactions and resource loads inherit these IDs without granting write access."""
+        with _CURRENT_ORIGIN.set(self):
+            yield
+
+
+NO_ORIGIN = Origin()
+_CURRENT_ORIGIN = ContextVar[Origin]("squid_reactivity_origin", default=NO_ORIGIN)
+
+
+def current_origin() -> Origin:
+    """Return the active transaction or operation's origin for new work."""
+    return _CURRENT_ORIGIN.get()
+
+
+@dataclass(frozen=True, slots=True)
 class ActorRef:
     """An application-defined actor identifier included in diagnostics."""
 
@@ -76,8 +102,7 @@ class TransactionContext:
         name: str = "transaction",
         *,
         kind: TransactionPurpose = TransactionPurpose.NORMAL,
-        cause: CausalRef | None = None,
-        root_transaction_id: TransactionId | None = None,
+        origin: Origin = NO_ORIGIN,
         actor: ActorRef | None = None,
         metadata: Mapping[str, str] | None = None,
         relation: TransactionRelation | None = None,
@@ -85,8 +110,8 @@ class TransactionContext:
         transaction_id = uuid.uuid7()
         return cls(
             transaction_id,
-            cause,
-            root_transaction_id or transaction_id,
+            origin.cause,
+            origin.root_transaction_id or transaction_id,
             kind,
             name,
             actor,
@@ -98,6 +123,10 @@ class TransactionContext:
     def causal_ref(self) -> CausalRef:
         """Return the immutable token detached work may retain."""
         return CausalRef("transaction", str(self.transaction_id))
+
+    def as_origin(self) -> Origin:
+        """Link new work to this transaction while keeping the original root."""
+        return Origin(self.causal_ref(), self.root_transaction_id)
 
 
 @dataclass(frozen=True, slots=True)
@@ -114,35 +143,6 @@ class ExceptionReport:
     @classmethod
     def capture(cls, error: BaseException) -> ExceptionReport:
         return cls(type(error).__name__, str(error))
-
-
-@dataclass(frozen=True, slots=True)
-class Causality:
-    """Origin captured by detached work, independent of any writable transaction."""
-
-    cause: CausalRef
-    root_transaction_id: TransactionId | None
-
-
-_CURRENT_CAUSALITY: ContextVar[Causality | None] = ContextVar("squid_reactivity_causality", default=None)
-"""Origin for implicitly created resource generations and transactions.
-
-Transactions install their identity through publication and outcome delivery. Operations
-install their captured execution identity while their loader runs. Child tasks inherit this
-immutable origin; it grants no permission to write through the originating transaction.
-"""
-
-
-def current_causality() -> Causality | None:
-    """Return the origin to capture when starting implicit reactive work."""
-    return _CURRENT_CAUSALITY.get()
-
-
-@contextmanager
-def causal_scope(cause: CausalRef, root_transaction_id: TransactionId | None) -> Generator[None]:
-    """Set cause and root identifiers without opening a transaction."""
-    with _CURRENT_CAUSALITY.set(Causality(cause, root_transaction_id)):
-        yield
 
 
 _CONTINUATION: ContextVar[bool] = ContextVar("squid_reactivity_continuation", default=False)

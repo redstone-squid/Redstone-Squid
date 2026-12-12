@@ -18,11 +18,12 @@ from squid_reactivity._tracking import FRAME, AsyncBinding, untracked
 from squid_reactivity.completion import Completion
 from squid_reactivity.transactions import fresh_transaction
 from squid_reactivity.transactions._context import (
+    NO_ORIGIN,
     CausalRef,
+    Origin,
     TransactionContext,
     TransactionId,
     TransactionPurpose,
-    causal_scope,
 )
 from squid_reactivity.transactions._events import emit_async_event
 from squid_reactivity.transactions._snapshots import OperationEventSnapshot
@@ -40,10 +41,18 @@ class OperationContext:
     def causal_ref(self) -> CausalRef:
         return CausalRef("operation", str(self.execution_id))
 
+    def as_origin(self) -> Origin:
+        return Origin(self.causal_ref(), self.root_transaction_id)
+
     def report(self, status: str, error: BaseException | None = None) -> None:
         """Publish an operation transition to active diagnostic observers."""
         emit_async_event(
-            OperationEventSnapshot, self.execution_id, self.cause, self.root_transaction_id, self.name, status, error
+            OperationEventSnapshot,
+            self.execution_id,
+            Origin(self.cause, self.root_transaction_id),
+            self.name,
+            status,
+            error,
         )
 
 
@@ -204,8 +213,7 @@ class OperationExecution[ValueT, ProgressT](AsyncBinding[OperationStatus[ValueT,
         context = TransactionContext.create(
             name,
             kind=kind,
-            cause=self.context.causal_ref(),
-            root_transaction_id=self.context.root_transaction_id,
+            origin=self.context.as_origin(),
         )
         with fresh_transaction(transaction_context=context):
             yield context
@@ -252,7 +260,7 @@ class OperationExecution[ValueT, ProgressT](AsyncBinding[OperationStatus[ValueT,
         # of a resource that happens to be the first caller awaiting it.
         with untracked():
             try:
-                with causal_scope(self.context.causal_ref(), self.context.root_transaction_id):
+                with self.context.as_origin().activate():
                     value = await self._loader(progress)
             except asyncio.CancelledError:
                 current = self._status
@@ -292,25 +300,22 @@ class OperationDefinition[ValueT, ProgressT]:
     def start(
         self,
         *,
-        caused_by: TransactionContext | OperationContext | None = None,
-        cause: CausalRef | None = None,
-        root_transaction_id: TransactionId | None = None,
+        caused_by: TransactionContext | OperationContext | Origin | None = None,
         preparation: PreparedRead[Any] | None = None,
     ) -> OperationExecution[ValueT, ProgressT]:
         """Create an execution without starting its loader.
 
-        Pass caused_by to link it to a transaction or another operation. Otherwise cause and
-        root_transaction_id can identify an external origin. Await the execution or call
-        resolve() to run it; multiple callers share that execution's outcome. If the
-        loader uses a PreparedRead, pass it as preparation to allow speculative reads.
+        Operations are independent by default. Pass caused_by to link one to a
+        transaction, another operation or an external origin. Await the execution
+        or call resolve() to run it. Pass a PreparedRead to allow speculative reads.
         """
-        if caused_by is not None:
-            if cause is not None or root_transaction_id is not None:
-                message = "supply either caused_by or explicit cause and root identifiers"
-                raise ValueError(message)
-            cause = caused_by.causal_ref()
-            root_transaction_id = caused_by.root_transaction_id
-        context = OperationContext(uuid.uuid7(), cause, root_transaction_id, self.name)
+        if caused_by is None:
+            origin = NO_ORIGIN
+        elif isinstance(caused_by, Origin):
+            origin = caused_by
+        else:
+            origin = caused_by.as_origin()
+        context = OperationContext(uuid.uuid7(), origin.cause, origin.root_transaction_id, self.name)
         execution = OperationExecution(self._loader, context=context, initial=self.initial, preparation=preparation)
         context.report("started")
         return execution

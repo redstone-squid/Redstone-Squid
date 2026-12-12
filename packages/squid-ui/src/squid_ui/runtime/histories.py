@@ -20,6 +20,7 @@ from squid_reactivity.transactions import (
     FrameworkIntegrityError,
     FreshTransactionError,
     HistoryLease,
+    Origin,
     RetainsHistory,
     ReversalPlan,
     ReversalResult,
@@ -304,8 +305,7 @@ class History:
         context = TransactionContext.create(
             f"{'Redo' if redo else 'Undo'} {source_text(entry.label)}",
             kind=TransactionPurpose.REDO if redo else TransactionPurpose.UNDO,
-            cause=None if active is None else active.context.causal_ref(),
-            root_transaction_id=None if active is None else active.context.root_transaction_id,
+            origin=Origin() if active is None else active.context.as_origin(),
             relation=TransactionRelation("reapplies" if redo else "reverses", entry.original_transaction_id),
         )
 

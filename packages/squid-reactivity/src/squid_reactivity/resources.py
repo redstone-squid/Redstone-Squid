@@ -41,8 +41,8 @@ from squid_reactivity._tracking import (
 from squid_reactivity.completion import Completion
 from squid_reactivity.transactions import TransactionParticipant, TransactionView, enlist, transaction_participant
 from squid_reactivity.transactions._context import (
-    Causality,
-    current_causality,
+    Origin,
+    current_origin,
 )
 from squid_reactivity.transactions._events import emit_async_event
 from squid_reactivity.transactions._snapshots import ResourceEventSnapshot
@@ -186,7 +186,7 @@ class Resource[ValueT](AsyncBinding[ResourceStatus[ValueT]], _ReactiveSource, Su
         self._status: ResourceStatus[ValueT] = Pending()
         self._loading: _Load[ValueT] | None = None
         self._request_token = 0
-        self._generation = (uuid.uuid7(), current_causality())
+        self._generation = (uuid.uuid7(), current_origin())
         self._rechecking = False
         self.version = 0
         """Version checked by dependent resources and computed values.
@@ -438,20 +438,19 @@ class Resource[ValueT](AsyncBinding[ResourceStatus[ValueT]], _ReactiveSource, Su
             # Invalidation and replacement both come through here. Stop the obsolete load
             # if a cancellation scope is installed; otherwise its result is discarded later.
             self._loading.scope.cancel()
-        self._generation = (uuid.uuid7(), current_causality())
+        self._generation = (uuid.uuid7(), current_origin())
 
     def _emit_generation(
         self,
         status: str,
-        generation: tuple[uuid.UUID, Causality | None],
+        generation: tuple[uuid.UUID, Origin],
         error: BaseException | None = None,
     ) -> None:
         identity, origin = generation
         emit_async_event(
             ResourceEventSnapshot,
             identity,
-            None if origin is None else origin.cause,
-            None if origin is None else origin.root_transaction_id,
+            origin,
             self._label,
             status,
             error,

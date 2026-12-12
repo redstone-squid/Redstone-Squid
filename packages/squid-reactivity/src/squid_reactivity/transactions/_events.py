@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Protocol
 
-from squid_reactivity.transactions._context import CausalRef, ExceptionReport
+from squid_reactivity.transactions._context import ExceptionReport, Origin
 from squid_reactivity.transactions._results import TransactionCommit, TransactionResult, TransactionRollback
 from squid_reactivity.transactions._snapshots import (
     DEFAULT_REDACTION,
@@ -172,8 +172,7 @@ def emit_causal_event(event: TransactionResult | CausalEventSnapshot, *, validat
 def emit_async_event(
     event_type: type[OperationEventSnapshot] | type[ResourceEventSnapshot],
     identity: uuid.UUID,
-    cause: CausalRef | None,
-    root_transaction_id: uuid.UUID | None,
+    origin: Origin,
     name: str,
     status: str,
     error: BaseException | None,
@@ -182,8 +181,8 @@ def emit_async_event(
         emit_causal_event(
             event_type(
                 str(identity),
-                None if root_transaction_id is None else str(root_transaction_id),
-                cause,
+                None if origin.root_transaction_id is None else str(origin.root_transaction_id),
+                origin.cause,
                 name,
                 status,
                 datetime.now(UTC),

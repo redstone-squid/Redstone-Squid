@@ -17,6 +17,7 @@ from squid_reactivity.transactions import (
     CausalRef,
     ConflictDetail,
     HistoryLease,
+    Origin,
     RetainsHistory,
     TransactionContext,
     TransactionContribution,
@@ -422,8 +423,7 @@ class ReplicatedDocument(VersionSource):
         context = TransactionContext.create(
             f"Import {self.document_id}",
             kind=TransactionPurpose.REMOTE,
-            cause=cause,
-            root_transaction_id=envelope.origin_transaction_id,
+            origin=Origin(cause, envelope.origin_transaction_id),
             actor=ActorRef("replica", envelope.source_replica_id),
             metadata={"document_id": self.document_id, "update_id": update_id},
         )

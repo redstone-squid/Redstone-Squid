@@ -217,9 +217,13 @@ Snapshots retain no field values or models.
 ### Reading a recording
 
 `log.events` keeps the last 100 events by default, including operation and resource
-transitions. `log.results` selects the transaction outcomes still in that window. Follow
-`cause` or group related work by `root_transaction_id`. Nested recordings share these
-events. Only the innermost records individual computations and listener decisions.
+transitions. `log.results` selects the transaction outcomes still in that window. Nested recordings
+share these events. Only the innermost records computations and listener decisions.
+
+For a click that starts a fetch which then publishes a result, the result's `cause` is
+the fetch and its `root_transaction_id` identifies the click. `current_origin()` gives
+the pair that new transactions and resource generations inherit. Operations start
+independently unless you pass `start(caused_by=tx.context)` or another origin.
 
 For a conflict, compare the expected and actual versions in `result.validation.preconditions`.
 `snapshot.checks(result)` selects this model's checks by field name. Explicit checks take
@@ -235,7 +239,7 @@ default. Use `RedactionPolicy` to change those defaults.
 
 If you opened the transaction, `tx.result` holds the live commit or rollback once the
 outermost block exits. Use `after_commit`, `after_rollback`, or `after_result` to run a
-callback then. To write from a callback, open a transaction with `caused_by=result.context`.
+callback then. To write from a callback, open a new transaction. It inherits the callback’s origin.
 A `TransactionRelation` can link an undo, redo or compensation to the original transaction.
 
 ## Asynchronous values

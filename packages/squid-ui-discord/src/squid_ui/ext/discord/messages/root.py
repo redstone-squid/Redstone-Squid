@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING, Any, Unpack, cast, overload
 import discord
 from squid_reactivity.subscriptions import Subscriptions
 from squid_reactivity.topics import CellAddress, DependencyAddress
-from squid_reactivity.transactions import current_causality, current_transaction
+from squid_reactivity.transactions import current_origin, current_transaction
 from squid_ui.chrome import CHROME_CONTEXT, LOCALIZATION_CONTEXT, localize_chrome
 from squid_ui.content.text import Localization, TextLike
 from squid_ui.errors import LayoutSearchExhaustedError, UnsolvableLayoutError
@@ -378,8 +378,8 @@ class MessageRoot[
         """
         if self._unscheduled_change is not None or self.handle is None or self.finished:
             return
-        origin = current_causality()
-        if origin is not None and origin.cause in self._actions.origins:
+        origin = current_origin()
+        if origin.cause is not None and origin.cause in self._actions.origins:
             return
         if self.runtime.settling:
             return

@@ -106,9 +106,7 @@ class PostCommitOperation[ValueT]:
 
     def _commit(self, commit: TransactionCommit, host: UIExecutionHost) -> None:
         definition = OperationDefinition(self._invoke, name=self._name, initial=None)
-        self._execution = definition.start(
-            cause=commit.context.causal_ref(), root_transaction_id=commit.context.root_transaction_id
-        )
+        self._execution = definition.start(caused_by=commit.context)
         self._signal.notify()
         try:
             host.start_operation(self._run)

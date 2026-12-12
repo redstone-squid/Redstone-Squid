@@ -7,7 +7,7 @@ from squid_reactivity import Reactive, state, transaction
 from squid_reactivity.diagnostics import EventLedger, OperationEventSnapshot, ResourceEventSnapshot, observe_events
 from squid_reactivity.operations import Cancelled, Failed, Pending, PreparedRead, ProgressReporter, Succeeded, operation
 from squid_reactivity.resources import resource
-from squid_reactivity.transactions import TransactionContext
+from squid_reactivity.transactions import Origin, TransactionContext, current_origin
 
 
 class Owner:
@@ -233,3 +233,21 @@ async def test_operation_origin_is_explicit_even_inside_an_unrelated_transaction
     assert linked.context.cause == origin.causal_ref()
     assert linked.context.root_transaction_id == origin.root_transaction_id
     assert await linked == 42
+
+
+async def test_loader_origin_is_scoped_to_the_execution() -> None:
+    root = TransactionContext.create("click")
+
+    class Loader:
+        @operation(initial=None)
+        async def fetch(self, progress: ProgressReporter[None]) -> TransactionContext:
+            with transaction("publish") as tx:
+                return tx.context
+
+    execution = Loader().fetch.start(caused_by=root.as_origin())
+    with root.as_origin().activate():
+        published = await execution
+        assert published.cause == execution.context.causal_ref()
+        assert published.root_transaction_id == root.transaction_id
+        assert current_origin() == root.as_origin()
+    assert current_origin() == Origin()
