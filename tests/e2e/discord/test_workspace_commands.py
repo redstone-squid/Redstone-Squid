@@ -134,16 +134,11 @@ async def test_notifications_show_a_consented_members_personal_inbox() -> None:
         assert "1 unread" in summary
         assert "0 follows" in summary
 
-        changed = await member.click(result.response.message, label="Accounts")
-
+        changed = await member.click(result.response.message, label="Display")
         assert changed.acknowledged
-        accounts_tab = displayed_text(result.response.message)
-        assert any("Connect Minecraft" in text for text in accounts_tab)
-        assert any("Merge Squid accounts" in text for text in accounts_tab)
-
-        await member.click(result.response.message, label="Credits")
-
-        assert any("Claim credit for your builds" in text for text in displayed_text(result.response.message))
+        assert any("Catalogue titles" in text for text in displayed_text(result.response.message))
+        await member.click(result.response.message, label="Notifications")
+        assert any("1 unread" in text for text in displayed_text(result.response.message))
 
         opened = await member.slash(channel, "account")
 
@@ -171,6 +166,60 @@ async def test_access_opens_with_the_selected_discord_role_in_the_invoking_guild
         assert any(f"Redstone Builders in {env.guild.name}" in text for text in displayed_text(result.response.message))
 
 
+@pytest.mark.parametrize("guild_install", [True, False])
+async def test_personal_settings_work_without_an_account_or_server_access(guild_install: bool) -> None:
+    accounts, settings = FakeAccountRepository(), GuildConfiguration()
+    application = bot_application(
+        accounts=InMemoryAccountService(accounts),
+        permissions=staff_permissions() if guild_install else staff_permissions(SETTINGS_SERVER_VIEW),
+        settings=settings,
+    )
+    async with command_environment(
+        "squid.bot.settings.cog", "squid.bot.navigation.cog", application=application, guild_install=guild_install
+    ) as (_, env):
+        channel = env.guild.create_text_channel("public")
+        reader = env.guild.add_member(env.create_user("reader"))
+        opened = await reader.slash(channel, "settings")
+        assert opened.response is not None
+        assert opened.response.ephemeral
+        message = opened.response.message
+
+        async def choose(value: str) -> None:
+            nonlocal message
+            items = list(discord.ui.LayoutView.from_message(message).walk_children())
+            assert not any(isinstance(item, discord.ui.Button) and item.label == "Server settings" for item in items)
+            picker = next(
+                item.custom_id
+                for item in items
+                if isinstance(item, discord.ui.Select) and any(option.value == value for option in item.options)
+            )
+
+            changed = await reader.select(message, [value], custom_id=picker)
+            assert changed.response is not None
+            message = changed.response.message
+
+        await choose("full")
+        assert settings.titles == ()
+        await choose("default")
+        assert settings.titles is None
+        await choose("zh-CN")
+        assert settings.language == "zh-CN"
+        assert any("目录标题" in line for line in displayed_text(message))
+        await choose("-")
+        assert settings.language is None
+        assert any("Catalogue titles" in line for line in displayed_text(message))
+        assert not accounts.accounts
+
+        denied = await reader.slash(channel, "open", address="/server-settings")
+        assert denied.response is not None
+        assert denied.response.ephemeral
+        explanation = "settings.server.view" if guild_install else "where Squid is installed"
+        assert explanation in " ".join(displayed_text(denied.response.message))
+        if guild_install:
+            (captured,) = env.errors
+            assert isinstance(captured, discord.app_commands.CommandInvokeError)
+
+
 async def test_settings_renders_the_channel_configured_for_this_guild() -> None:
     accounts, settings = FakeAccountRepository(), GuildConfiguration()
     application = bot_application(
@@ -186,13 +235,26 @@ async def test_settings_renders_the_channel_configured_for_this_guild() -> None:
             builds_channel_id=builds.id, voting={kind: VoteConfiguration(None, ()) for kind in VoteKind}
         )
 
-        result = await staff.slash(channel, "settings")
+        personal = await staff.slash(channel, "settings")
+        assert personal.response is not None
+        assert personal.response.ephemeral
+        assert any("Catalogue titles" in text for text in displayed_text(personal.response.message))
+        result = await staff.click(personal.response.message, label="Server settings")
 
         assert result.response is not None
         assert result.response.ephemeral
         summary = "\n".join(displayed_text(result.response.message))
         assert "Server settings" in summary
         assert f"<#{builds.id}>" in summary
+        back = await staff.click(result.response.message, label="Personal settings")
+        assert back.response is not None
+        assert back.response.ephemeral
+        assert any("Catalogue titles" in text for text in displayed_text(back.response.message))
+
+        direct = await staff.slash(channel, "server-settings")
+        assert direct.response is not None
+        assert direct.response.ephemeral
+        assert any(f"<#{builds.id}>" in text for text in displayed_text(direct.response.message))
 
 
 @pytest.mark.parametrize("allowed", [True, False])

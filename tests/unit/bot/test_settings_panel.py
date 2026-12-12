@@ -10,6 +10,7 @@ import pytest
 import squid.bot.settings.screen as settings_view
 import squid_ui as sl
 import squid_ui.ext.discord as sd
+from squid.bot.settings.personal import PersonalSettings
 from squid.bot.settings.screen import SettingsPanel
 from squid.bot.utils.permissions import Grants
 from squid.core.actors import Actor, UserActor
@@ -203,6 +204,7 @@ def make_component_panel(
         )
 
     panel = SettingsPanel(
+        personal_settings_id=PersonalSettings.open.custom_id(),
         client=FakeClient.serving(bot_application(settings=settings, edits=Edits())),
         actor=actor,
         guild=make_guild(channels=channels if channels is not None else {12: "general"}),

@@ -46,7 +46,7 @@ docker compose logs migrate bot
 
 On a fresh Discord application, publish the slash commands from the bot
 owner's Discord account. Send a message that mentions the bot followed by `s`.
-Use `/settings` in Discord to configure the server and `/help` to verify
+Use `/server-settings` in Discord to configure the server and `/help` to verify
 that commands are available.
 
 For production image rollouts, shared gateway configuration, and optional media

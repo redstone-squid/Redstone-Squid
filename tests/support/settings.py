@@ -90,6 +90,10 @@ class RuntimeSettingsStub(SettingsService):
         self.value = value or RuntimeSettings()
 
     @override
+    async def personal_locale(self) -> str | None:
+        return None
+
+    @override
     async def baseline_preferences(self, *, shared: bool = False) -> BaselinePreferences:
         return BaselinePreferences((), None, self.value.title_baseline)
 

@@ -36,45 +36,8 @@ class VerifyCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT], name="verify"):
     @discord.app_commands.allowed_installs(guilds=True, users=True)
     @discord.app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
     @sd.command(
-        name=tr(t"command-title-baseline = title-baseline"),
-        description=tr(t"command-title-baseline-help = Choose the restriction implied by catalogue titles"),
-        options={
-            "choice": sd.Option(
-                name=tr(t"command-title-baseline-choice-name = choice"),
-                description=tr(
-                    t"command-title-baseline-choice-help = default or none. Leave empty to show your preference."
-                ),
-            )
-        },
-    )
-    async def title_baseline(self, request: sd.Request[Self, BotT], choice: str = "") -> sd.CommandResult:
-        """Set a display preference without requiring a Squid account."""
-        settings = self.bot.application_for(await request.client.actors.resolve(request)).settings
-        prefs = await settings.baseline_preferences()
-        choices: dict[str, tuple[int, ...] | None] = {"default": None, "none": ()}
-        choice = choice.strip().casefold()
-        if choice in choices:
-            await settings.save_title_preference(choices[choice])
-            return sd.Response(
-                text_node(
-                    tr(
-                        t"title-baseline-saved = Saved. Your preference applies in DMs and when you choose private in /search or /build browse."
-                    )
-                ),
-                audience="personal",
-            )
-        selected = ", ".join(item.name for item in prefs.effective.restrictions) if prefs.effective else "None"
-        labels = "default, none"
-        return sd.Response(
-            text_node(tr(t"title-baseline-choices = Current baseline: {selected}. Choose one of: {labels}.")),
-            audience="personal",
-        )
-
-    @discord.app_commands.allowed_installs(guilds=True, users=True)
-    @discord.app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
-    @sd.command(
         name=tr(t"command-account-name = account"),
-        description=tr(t"command-account-help = Manage your account, credits, and notifications"),
+        description=tr(t"command-account-help = Manage your profile, linked accounts, and build credits"),
     )
     async def account(self, request: sd.Request[Self, BotT]) -> sd.CommandResult:
         """Open your account workspace."""

@@ -152,7 +152,6 @@ async def test_draft_access_failure_does_not_open_editor(error: Exception) -> No
     [
         ("review", "That account tab is unavailable."),
         ("accounts", "Connect Minecraft"),
-        ("notifications", "Create an account to access your inbox"),
     ],
 )
 async def test_account_address_respects_available_tabs(tab: str, expected: str) -> None:

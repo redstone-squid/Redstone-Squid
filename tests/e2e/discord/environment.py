@@ -22,6 +22,7 @@ from squid.core.settings.application import SettingsService
 from squid.runtime import BotApplication, _wait_for_wake
 from squid_i18n import localization_scope
 from tests.support.accounts import InMemoryAccountService
+from tests.support.acting import FollowsOpener
 from tests.support.database import TEST_WORKER
 from tests.support.runtime import ServingRuntime
 from tests.support.services import bot_application, is_configured
@@ -54,6 +55,10 @@ _settlement._sleep_waiter_beyond_deadline = _sleep_beyond_horizon
 _settlement._callback_is_parked = _callback_beyond_horizon
 
 
+class WorkspaceSettings(FollowsOpener, SettingsService):
+    """Use the current Discord reader for each simulated service call."""
+
+
 class CommandTestBot(RedstoneSquid):
     """Load only the extensions under test during the simulated Discord login."""
 
@@ -68,13 +73,16 @@ class CommandTestBot(RedstoneSquid):
 
 @asynccontextmanager
 async def command_environment(
-    *extensions: Extension, application: BotApplication | None = None, development_mode: bool = False
+    *extensions: Extension,
+    application: BotApplication | None = None,
+    development_mode: bool = False,
+    guild_install: bool = True,
 ) -> AsyncIterator[tuple[RedstoneSquid, simcord.Env]]:
     application = application or bot_application()
     if not is_configured(application.accounts):
         application = replace(application, accounts=InMemoryAccountService())
     if not is_configured(application.settings):
-        settings = SettingsService(
+        settings = WorkspaceSettings(
             permissions=create_autospec(PermissionService, instance=True),
             uow_factory=partial(FakeSettingsUnitOfWork, settings_state()),
             actor=TEST_WORKER.effective,
@@ -89,19 +97,16 @@ async def command_environment(
         # Mark that external input before simulated login starts extension workers.
         await simulated._env.external_wait(_wait_for_wake(wake, interval), reason="next background job run")
 
+    # SimCord 4.0.1 leaves authorizing_integration_owners empty, even in the bot's own guild.
     base_payload = interactions.base_payload
 
-    def installed_payload(*args: Any, **kwargs: Any) -> tuple[Any, dict[str, Any]]:
-        # SimCord leaves installation owners empty even in guilds that installed the bot.
+    def guild_payload(*args: Any, **kwargs: Any) -> tuple[Any, dict[str, Any]]:
         record, payload = base_payload(*args, **kwargs)
-        if "guild_id" in payload:
+        if guild_install and "guild_id" in payload:
             payload["authorizing_integration_owners"] = {"0": payload["guild_id"]}
         return record, payload
 
-    with (
-        patch("squid.runtime._wait_for_wake", wait_for_job),
-        patch.object(interactions, "base_payload", installed_payload),
-    ):
+    with patch("squid.runtime._wait_for_wake", wait_for_job), patch.object(interactions, "base_payload", guild_payload):
         async with bot.background_tasks.running(), bot.ui.running(), simulated as env:
             try:
                 await bot.tree.sync()

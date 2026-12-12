@@ -101,8 +101,10 @@ class SettingsPanel(sd.Screen):
         actor: Callable[[], Awaitable[Actor]],
         guild: discord.Guild,
         grants: Grants,
+        personal_settings_id: str,
         owner_guild_id: int | None = None,
     ) -> None:
+        self._personal_settings_id = personal_settings_id
         self._guild = guild
         self._owner_guild_id = owner_guild_id
         self.settings = SettingsEditor(client, guild.id, grants, actor)
@@ -160,7 +162,18 @@ class SettingsPanel(sd.Screen):
             content = self.voting
         else:
             content = self.server
-        return (navigation, content, *self.edits.refresh_controls())
+        return (
+            navigation,
+            content,
+            *self.edits.refresh_controls(),
+            sl.actions(
+                sl.routed_action(
+                    tr(t"personal-settings = Personal settings"), self._personal_settings_id, key="personal-settings"
+                ),
+                key="switch-settings",
+                overflow="menu",
+            ),
+        )
 
     async def _navigate(self, event: sl.NavigateEvent) -> None:
         if event.destination == self.page:

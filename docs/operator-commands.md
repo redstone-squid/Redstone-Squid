@@ -12,7 +12,8 @@ also require an account with current privacy consent.
 Set `title_baseline` to a JSON array of eligible restriction IDs, or `[]` for
 ordinary titles. Inspect the setting to list IDs. Changing it refreshes
 published Discord build and vote cards. Readers can follow the default or
-disable it in **Title preference** or with `/title-baseline`.
+disable it under **Display** in `/settings`. Use `/notifications` to open the other tab directly.
+Server channels, language, and voting are configured with `/server-settings`.
 
 The hidden owner-only prefix command `s` synchronizes application commands. Use
 the configured bot prefix before these forms:

@@ -58,7 +58,7 @@ PICKER_VISIBILITY: dict[str, frozenset[str]] = {
     "access": frozenset({"manage_guild"}),
     "paste": frozenset({"manage_messages"}),
     "redstoner": frozenset({"manage_roles"}),
-    "settings": frozenset({"manage_guild"}),
+    "server-settings": frozenset({"manage_guild"}),
     "starboard": frozenset({"manage_guild"}),
 }
 """Top-level commands hidden from pickers, and what a viewer needs to see them."""
@@ -180,10 +180,16 @@ def test_poll_creation_and_review_are_app_only_commands() -> None:
     assert not [command.qualified_name for command in cog.__cog_commands__]
 
 
-def test_settings_are_one_app_only_workspace() -> None:
+def test_personal_and_server_settings_have_separate_permissions() -> None:
     settings = cast(Any, SettingsCog)
     assert settings.__cog_commands__ == []
-    assert [command.qualified_name for command in settings.__cog_app_commands__] == ["settings"]
+    personal, server = settings.__cog_app_commands__
+    assert personal.qualified_name == "settings"
+    assert not personal.guild_only
+    assert personal.default_permissions is None
+    assert server.qualified_name == "server-settings"
+    assert server.guild_only
+    assert server.default_permissions.manage_guild
 
 
 def test_access_is_one_app_only_workspace() -> None:

@@ -1,55 +1,45 @@
-"""The guild settings workspace."""
+"""Personal and server settings commands."""
 
 from typing import TYPE_CHECKING, Self
 
 from discord import app_commands
 
 import squid_ui.ext.discord as sd
+from squid.bot.settings.personal import PersonalSettings, open_server_settings
 from squid.bot.settings.screen import SettingsPanel
-from squid.bot.utils.permissions import Grants, enforce, hide_unless
-from squid.core.actors import Actor
-from squid.core.permissions.domain.catalogue import SETTINGS_SERVER_EDIT, SETTINGS_SERVER_VIEW, SETTINGS_VOTING_EDIT
+from squid.bot.utils.permissions import hide_unless
 from squid_i18n import tr
-from squid_ui.ext.discord.commands import to_locale_str
 
 if TYPE_CHECKING:
     import squid.bot.app
 
 
 class SettingsCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT], name="Settings"):
-    """Open one capability-aware settings workspace per administrator and guild."""
+    @app_commands.allowed_installs(guilds=True, users=True)
+    @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
+    @sd.command(
+        name=tr(t"command-settings-name = settings"),
+        description=tr(t"command-settings-help = Choose your language, catalogue titles, and notifications"),
+        defer="private",
+    )
+    async def settings(self, request: sd.Request[Self, BotT]) -> PersonalSettings:
+        return await PersonalSettings.open(request)
 
     @sd.command(
-        name=to_locale_str(tr(t"command-settings-name = settings")),
-        description=to_locale_str(tr(t"command-settings-help = Configure this server")),
+        name=tr(t"command-server-settings-name = server-settings"),
+        description=tr(t"command-server-settings-help = Configure this server"),
+        defer="private",
     )
     @app_commands.guild_only()
     @hide_unless(manage_guild=True)
-    async def settings(self, request: sd.Request[Self, BotT]) -> SettingsPanel:
-        """Open this server's channel, locale, emoji, and vote-weight editor."""
-        await enforce(
-            request,
-            SETTINGS_SERVER_VIEW,
-            SETTINGS_SERVER_EDIT,
-            SETTINGS_VOTING_EDIT,
-            mode="any",
-        )
-        guild = request.guild
-        assert guild is not None
-        grants = await Grants.load(request, SETTINGS_SERVER_VIEW, SETTINGS_SERVER_EDIT, SETTINGS_VOTING_EDIT)
-
-        async def actor() -> Actor:
-            return await request.client.actors.resolve(request, refresh=True)
-
-        return SettingsPanel(
-            client=self.bot,
-            actor=actor,
-            guild=guild,
-            grants=grants,
-            owner_guild_id=self.bot.owner_server_id,
-        )
+    async def server_settings(self, request: sd.Request[Self, BotT]) -> SettingsPanel:
+        return await open_server_settings(request)
 
 
 async def setup(bot: squid.bot.app.RedstoneSquid) -> None:
-    """Load the settings cog."""
     await bot.add_cog(SettingsCog(bot))
+    bot.ui_router.mount(__name__, PersonalSettings.open, open_server_settings)
+
+
+async def teardown(bot: squid.bot.app.RedstoneSquid) -> None:
+    bot.ui_router.unmount(__name__)

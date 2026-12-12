@@ -48,3 +48,6 @@ async def test_notifications_invite_new_users_to_create_an_account() -> None:
         assert any("Create an account to access your inbox" in text for text in displayed_text(workspace))
         assert not result.followups
         assert not accounts.accounts
+        created = await visitor.click(workspace, label="Create account")
+        assert created.response is not None
+        assert any("1 unread" in text for text in displayed_text(created.response.message))

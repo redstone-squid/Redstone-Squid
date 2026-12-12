@@ -436,16 +436,16 @@ access-who = Whose access?
 # squid/bot/access_view.py:386
 access-you = you
 
-# squid/bot/accounts/workspace.py:216, squid/bot/accounts/workspace.py:339
+# squid/bot/accounts/workspace.py:205, squid/bot/accounts/workspace.py:321
 account-claim-heading = Claim credit for your builds
 
-# squid/bot/accounts/workspace.py:334
+# squid/bot/accounts/workspace.py:316
 account-claim-help = If your builds are credited to another name you used, submit a claim. Staff review it before adding the credit to your account.
 
-# squid/bot/accounts/workspace.py:531
+# squid/bot/accounts/workspace.py:513
 account-claim-pending-review = Claim #{ $claim_id } for **{ $alias_name }** is awaiting staff approval.
 
-# squid/bot/accounts/workspace.py:343
+# squid/bot/accounts/workspace.py:325
 account-credits-builds = Your builds
 
 # squid/bot/accounts/presentation.py:10
@@ -472,31 +472,31 @@ account-history-visibility = Change identity visibility
 # squid/bot/accounts/overview.py:256
 account-identity-unlinked = Unlinked { $removed_label }. Any build credit you hold is unaffected.
 
-# squid/bot/accounts/workspace.py:285
+# squid/bot/accounts/workspace.py:267
 account-link-heading = Connect Minecraft
 
-# squid/bot/accounts/workspace.py:279
+# squid/bot/accounts/workspace.py:261
 account-link-help = Run `/link` in Minecraft on the community server, then enter the code here.
 
 # squid/bot/accounts/overview.py:326
 account-linked-identity-remove-warning = Remove { $identity_label }? Any build credit you hold is unaffected.
 
-# squid/bot/accounts/workspace.py:540
+# squid/bot/accounts/workspace.py:522
 account-merge-code-warning = Merge code `{ $code }` expires { $expiry }. Keep it private. Anyone with the code can merge this account into theirs.
 
-# squid/bot/accounts/workspace.py:578
+# squid/bot/accounts/workspace.py:560
 account-merge-complete = The other account's creator page now redirects to yours.
 
-# squid/bot/accounts/workspace.py:372
+# squid/bot/accounts/workspace.py:354
 account-merge-heading = Merge Squid accounts
 
-# squid/bot/accounts/workspace.py:367
+# squid/bot/accounts/workspace.py:349
 account-merge-help = Create a code on the account you're moving. Enter it on the account you want to keep to preview the transfer.
 
-# squid/bot/accounts/workspace.py:381
+# squid/bot/accounts/workspace.py:363
 account-merge-preview-action = Enter merge code
 
-# squid/bot/accounts/workspace.py:556
+# squid/bot/accounts/workspace.py:538
 account-merge-transfer-preview = Move { $aliases } creator names, { $identities } identities, and { $builds } build credits here? This cannot be undone.
 
 # squid/bot/accounts/presentation.py:20
@@ -505,19 +505,19 @@ account-name-changed = Your Minecraft name changed from **{ $old }** to **{ $new
 # squid/bot/accounts/presentation.py:17
 account-name-unchanged = Your Minecraft name is still **{ $name }**. Nothing changed.
 
-# squid/bot/accounts/workspace.py:479
+# squid/bot/accounts/workspace.py:461
 account-refresh-forbidden = You are no longer allowed to refresh your Minecraft identity.
 
-# squid/bot/accounts/workspace.py:284
+# squid/bot/accounts/workspace.py:266
 account-refresh-help = Refresh Minecraft after you change your in-game name or skin.
 
-# squid/bot/accounts/workspace.py:307
+# squid/bot/accounts/workspace.py:289
 account-refresh-member-action = Refresh member
 
-# squid/bot/accounts/workspace.py:348, squid/bot/accounts/workspace.py:518
+# squid/bot/accounts/workspace.py:330, squid/bot/accounts/workspace.py:500
 account-search-credit-names = Search credited names
 
-# squid/bot/accounts/workspace.py:520
+# squid/bot/accounts/workspace.py:502
 account-submit-claim = Submit claim
 
 # squid/bot/accounts/overview.py:301
@@ -628,82 +628,82 @@ account-view-verified = { $visibility } · verified { $age }
 # squid/bot/accounts/profile_editor.py:196
 account-view-your-account = Your account
 
-# squid/bot/accounts/workspace.py:245
+# squid/bot/accounts/workspace.py:227
 account-workspace-account = Account
 
-# squid/bot/accounts/workspace.py:228
+# squid/bot/accounts/workspace.py:211
 account-workspace-accounts = Accounts
 
-# squid/bot/accounts/workspace.py:562
+# squid/bot/accounts/workspace.py:544
 account-workspace-cancel = Cancel
 
-# squid/bot/accounts/workspace.py:602
+# squid/bot/accounts/workspace.py:584
 account-workspace-claim-an-older-creator-name = Claim an older creator name
 
-# squid/bot/accounts/workspace.py:353
+# squid/bot/accounts/workspace.py:335
 account-workspace-claim-creator-credit = Enter a name manually
 
-# squid/bot/accounts/workspace.py:376
+# squid/bot/accounts/workspace.py:358
 account-workspace-create-merge-code = Create merge code
 
-# squid/bot/accounts/workspace.py:604
+# squid/bot/accounts/workspace.py:586
 account-workspace-creator-name = Creator name
 
-# squid/bot/accounts/workspace.py:217
+# squid/bot/accounts/workspace.py:206
 account-workspace-credit-setup-help = Create an account to claim build credit.
 
-# squid/bot/accounts/workspace.py:229
+# squid/bot/accounts/workspace.py:212
 account-workspace-credits = Credits
 
-# squid/bot/accounts/workspace.py:598
+# squid/bot/accounts/workspace.py:580
 account-workspace-discord-member = Discord member
 
-# squid/bot/accounts/workspace.py:592
+# squid/bot/accounts/workspace.py:574
 account-workspace-in-game-link-code = In-game link code
 
-# squid/bot/accounts/workspace.py:290, squid/bot/accounts/workspace.py:590
+# squid/bot/accounts/workspace.py:272, squid/bot/accounts/workspace.py:572
 account-workspace-link-minecraft-account = Link Minecraft account
 
-# squid/bot/accounts/workspace.py:253
+# squid/bot/accounts/workspace.py:235
 account-workspace-loading-account = Loading account.
 
-# squid/bot/accounts/workspace.py:561
+# squid/bot/accounts/workspace.py:543
 account-workspace-merge-accounts = Merge accounts
 
-# squid/bot/accounts/workspace.py:610
+# squid/bot/accounts/workspace.py:592
 account-workspace-merge-code = Merge code
 
-# squid/bot/accounts/workspace.py:221, squid/bot/accounts/workspace.py:230
+# squid/bot/settings/personal.py:45
 account-workspace-notifications = Notifications
 
-# squid/bot/accounts/workspace.py:222
+# squid/bot/settings/personal.py:162
 account-workspace-notifications-setup-help = Create an account to access your inbox, follows, and delivery settings.
 
-# squid/bot/accounts/workspace.py:227
+# squid/bot/accounts/workspace.py:210
 account-workspace-overview = Overview
 
-# squid/bot/accounts/workspace.py:608
+# squid/bot/accounts/workspace.py:590
 account-workspace-preview-account-merge = Preview account merge
 
-# squid/bot/accounts/workspace.py:210
+# squid/bot/accounts/workspace.py:199
 account-workspace-profile-setup-help = Create an account linked to your Discord ID.
 
-# squid/bot/accounts/workspace.py:491
+# squid/bot/accounts/workspace.py:473
 account-workspace-refresh-denied-again = You are no longer allowed to refresh another member's identity.
 
-# squid/bot/accounts/workspace.py:596
+# squid/bot/accounts/workspace.py:578
 account-workspace-refresh-member-identity = Refresh member identity
 
-# squid/bot/accounts/workspace.py:299
+# squid/bot/accounts/workspace.py:281
 account-workspace-refresh-minecraft = Refresh Minecraft
 
-# squid/bot/accounts/workspace.py:238
+# squid/bot/accounts/workspace.py:220
 account-workspace-review-claims = Review claims
 
-# squid/bot/accounts/workspace.py:258
+# squid/bot/accounts/workspace.py:240, squid/bot/settings/personal.py:168
 account-workspace-review-privacy-notice = Create account
 
-# squid/bot/accounts/workspace.py:209
+# squid/bot/accounts/workspace.py:198
 account-workspace-set-up-profile = Set up your account
 
 # squid/core/accounts/errors.py:229
@@ -1226,10 +1226,10 @@ bot-recount-that-vote-is-already-closed = That vote is already closed.
 # squid/bot/recount_cog.py:123
 bot-recount-votes-recounted = Votes recounted.
 
-# squid/bot/settings/screen.py:615
+# squid/bot/settings/screen.py:627
 bot-settings-role-multiplier = { $role } — { NUMBER($multiplier, useGrouping: 0, maximumSignificantDigits: 6) }x
 
-# squid/bot/settings/screen.py:342
+# squid/bot/settings/screen.py:354
 bot-settings-view-bot-language = Bot language
 
 # squid/bot/settings/screen.py:77
@@ -1241,34 +1241,34 @@ bot-settings-view-build-reviews = Build reviews
 # squid/bot/settings/screen.py:71
 bot-settings-view-builds-awaiting-review = Builds awaiting review
 
-# squid/bot/settings/screen.py:248
+# squid/bot/settings/screen.py:260
 bot-settings-view-change-as-many-as-you-like-an = Change as many as you like; an emptied picker clears that setting.
 
-# squid/bot/settings/screen.py:320
+# squid/bot/settings/screen.py:332
 bot-settings-view-changed = Changed { $setting_label }
 
-# squid/bot/settings/screen.py:329
+# squid/bot/settings/screen.py:341
 bot-settings-view-changed-the-bot-language = Changed the bot language
 
-# squid/bot/settings/screen.py:408
+# squid/bot/settings/screen.py:420
 bot-settings-view-choose-a-role = Choose a role
 
-# squid/bot/settings/screen.py:422
+# squid/bot/settings/screen.py:434
 bot-settings-view-confirm-reset = Confirm reset
 
 # squid/bot/settings/screen.py:70
 bot-settings-view-confirmed-builds = Approved builds
 
-# squid/bot/settings/screen.py:629
+# squid/bot/settings/screen.py:641
 bot-settings-view-deleted-role = _Deleted role_ ({ $role_id })
 
 # squid/bot/settings/screen.py:78
 bot-settings-view-deletion-votes = Deletion votes
 
-# squid/bot/settings/screen.py:416
+# squid/bot/settings/screen.py:428
 bot-settings-view-edit-emojis = Edit emojis
 
-# squid/bot/settings/screen.py:622
+# squid/bot/settings/screen.py:634
 bot-settings-view-emojis = Emojis
 
 # squid/bot/settings/screen.py:68
@@ -1277,52 +1277,52 @@ bot-settings-view-fastest-record-builds = Fastest-record builds
 # squid/bot/settings/screen.py:69
 bot-settings-view-first-of-a-kind-builds = First-of-a-kind builds
 
-# squid/bot/settings/screen.py:287
+# squid/bot/settings/personal.py:109, squid/bot/settings/screen.py:299
 bot-settings-view-follow-discord = Follow Discord
 
-# squid/bot/settings/screen.py:530
+# squid/bot/settings/screen.py:542
 bot-settings-view-is-not-a-vote-choice = `{ $choice_text }` is not a vote choice.
 
-# squid/bot/settings/screen.py:608, squid/bot/settings/screen.py:620
+# squid/bot/settings/screen.py:620, squid/bot/settings/screen.py:632
 bot-settings-view-none = _None_
 
-# squid/bot/settings/screen.py:349
+# squid/bot/settings/screen.py:361
 bot-settings-view-not-found = _Not found_ ({ $channel_id })
 
-# squid/bot/settings/screen.py:347
+# squid/bot/settings/screen.py:359
 bot-settings-view-not-set = _Not set_
 
-# squid/bot/settings/screen.py:659
+# squid/bot/settings/screen.py:671
 bot-settings-view-one-choice-emoji-per-line = One `choice | emoji` per line
 
 # squid/bot/settings/screen.py:79
 bot-settings-view-polls = Polls
 
-# squid/bot/settings/screen.py:424
+# squid/bot/settings/screen.py:436
 bot-settings-view-reset = Reset
 
-# squid/bot/settings/screen.py:623
+# squid/bot/settings/screen.py:635
 bot-settings-view-role-multipliers = Role multipliers
 
-# squid/bot/settings/screen.py:259
+# squid/bot/settings/personal.py:69, squid/bot/settings/screen.py:271
 bot-settings-view-server-settings = Server settings
 
 # squid/bot/settings/screen.py:67
 bot-settings-view-smallest-record-builds = Smallest-record builds
 
-# squid/bot/settings/screen.py:456
+# squid/bot/settings/screen.py:468
 bot-settings-view-that-role-has-been-deleted = That role has been deleted.
 
-# squid/bot/settings/screen.py:451
+# squid/bot/settings/screen.py:463
 bot-settings-view-that-role-selection-is-invalid = That role selection is invalid.
 
-# squid/bot/settings/screen.py:464
+# squid/bot/settings/screen.py:476
 bot-settings-view-vote-weight-for = Vote weight for { $role_name }
 
-# squid/bot/settings/screen.py:150
+# squid/bot/settings/screen.py:152
 bot-settings-view-voting = Voting
 
-# squid/bot/settings/screen.py:391
+# squid/bot/settings/screen.py:403
 bot-settings-view-voting-2 = Voting — { $kind_label }
 
 # squid/bot/starboard/render.py:27
@@ -1869,7 +1869,7 @@ bot-ui-you-can-t-do-that-right-now = You can't do that right now.
 # squid/bot/chrome.py:258
 bot-ui-you-chose = You chose { $label }.
 
-# squid/bot/accounts/cog.py:165
+# squid/bot/accounts/cog.py:128
 bot-verify-doesn-t-have-a-creator-page = { $user } doesn't have a creator page.
 
 # squid/bot/accounts/creator_page.py:70
@@ -3089,10 +3089,10 @@ command-access-user-help = Start with this member selected.
 # squid/bot/permissions_cog.py:51
 command-access-user-name = user
 
-# squid/bot/accounts/cog.py:77
-command-account-help = Manage your account, credits, and notifications
+# squid/bot/accounts/cog.py:40
+command-account-help = Manage your profile, linked accounts, and build credits
 
-# squid/bot/accounts/cog.py:76
+# squid/bot/accounts/cog.py:39
 command-account-name = account
 
 # squid/bot/admin_cog.py:86
@@ -3257,19 +3257,19 @@ command-connection-help = Inspect the bot's gateway connection and recent reconn
 # squid/bot/diagnostics/cog.py:26
 command-connection-name = connection
 
-# squid/bot/accounts/cog.py:87
+# squid/bot/accounts/cog.py:50
 command-creator-help = Show a creator's public page
 
-# squid/bot/accounts/cog.py:86
+# squid/bot/accounts/cog.py:49
 command-creator-name = creator
 
-# squid/bot/accounts/cog.py:91
+# squid/bot/accounts/cog.py:54
 command-creator-name-help = A credited name, or a Discord mention or user ID
 
-# squid/bot/accounts/cog.py:90
+# squid/bot/accounts/cog.py:53
 command-creator-name-name = name
 
-# squid/bot/accounts/cog.py:125
+# squid/bot/accounts/cog.py:88
 command-creator-page-context = Creator Page
 
 # squid/bot/chrome.py:174
@@ -3479,10 +3479,16 @@ command-search-scope-name = scope
 # squid/bot/submission/cog.py:106
 command-search-sort-name = sort
 
-# squid/bot/settings/cog.py:24
-command-settings-help = Configure this server
+# squid/bot/settings/cog.py:30
+command-server-settings-help = Configure this server
 
-# squid/bot/settings/cog.py:23
+# squid/bot/settings/cog.py:29
+command-server-settings-name = server-settings
+
+# squid/bot/settings/cog.py:22
+command-settings-help = Choose your language, catalogue titles, and notifications
+
+# squid/bot/settings/cog.py:21
 command-settings-name = settings
 
 # squid/bot/submission/cog.py:242
@@ -3517,18 +3523,6 @@ command-tags-help = Browse, propose, and moderate build tags
 
 # squid/bot/admin_cog.py:52
 command-tags-name = tags
-
-# squid/bot/accounts/cog.py:39
-command-title-baseline = title-baseline
-
-# squid/bot/accounts/cog.py:44
-command-title-baseline-choice-help = default or none. Leave empty to show your preference.
-
-# squid/bot/accounts/cog.py:43
-command-title-baseline-choice-name = choice
-
-# squid/bot/accounts/cog.py:40
-command-title-baseline-help = Choose the restriction implied by catalogue titles
 
 # squid/bot/version_tracking_cog.py:103
 command-versions-help = Browse recognized Minecraft versions
@@ -3738,7 +3732,7 @@ creator-page-builds = Builds
 # squid/bot/accounts/creator_page.py:85
 creator-page-credited-as = Select a name to see the builds credited to it.
 
-# squid/bot/accounts/cog.py:108, squid/bot/accounts/creator_page.py:57
+# squid/bot/accounts/cog.py:71, squid/bot/accounts/creator_page.py:57
 creator-page-fallback-name = Creator
 
 # squid/bot/submission/ui/credits.py:111, squid/bot/submission/ui/credits.py:151
@@ -3927,7 +3921,7 @@ discord-indexing-enable = Turn on automatic indexing
 # squid/bot/submission/indexing.py:72
 discord-indexing-heading = Automatically index my Discord builds
 
-# squid/bot/accounts/workspace.py:318, squid/bot/submission/indexing.py:76
+# squid/bot/accounts/workspace.py:300, squid/bot/submission/indexing.py:76
 discord-indexing-manage = Manage automatic indexing
 
 # squid/bot/submission/indexing.py:37
@@ -5505,7 +5499,7 @@ navigation-draft-unavailable = That draft is unavailable.
 # squid/bot/navigation/cog.py:36
 navigation-invalid-address = That screen address is invalid. Try /builds, /drafts, or /account.
 
-# squid/bot/accounts/workspace.py:148
+# squid/bot/accounts/workspace.py:146
 navigation-tab-unavailable = That account tab is unavailable.
 
 # squid/bot/notifications_view.py:317
@@ -5550,7 +5544,7 @@ notifications-build = A build
 # squid/bot/notification_text.py:15
 notifications-build-number = Build #{ $build_id }
 
-# squid/bot/notifications_cog.py:58
+# squid/bot/notifications_cog.py:59
 notifications-channel-preferences = Open your inbox, follows, and delivery preferences
 
 # squid/bot/notification_text.py:21
@@ -5679,7 +5673,7 @@ notifications-invalid-exact-tag-value = invalid exact tag value
 # squid/core/notifications/domain.py:605, squid/core/notifications/domain.py:610
 notifications-list-nonempty-strings = { $name } must be a list of non-empty strings
 
-# squid/bot/notifications_cog.py:147
+# squid/bot/notifications_cog.py:148
 notifications-manage-hint = View your inbox and manage updates with `/notifications`.
 
 # squid/bot/notification_text.py:87
@@ -5694,7 +5688,7 @@ notifications-open-build = Open build
 # squid/bot/notifications_view.py:601
 notifications-open-draft-button = Open draft
 
-# squid/bot/notifications_cog.py:140
+# squid/bot/notifications_cog.py:141
 notifications-open-in-discord = Open it in Discord with `/build browse id:{ $build_id }`.
 
 # squid/core/notifications/application.py:266
@@ -6079,6 +6073,33 @@ permissions-vote-polls = Vote in polls.
 
 # squid/core/permissions/domain/catalogue.py:539
 permissions-votes-counted-staff = Have your votes counted at the staff weight.
+
+# squid/bot/settings/personal.py:42
+personal-display = Display
+
+# squid/bot/settings/personal.py:107
+personal-language = Language for private replies
+
+# squid/bot/settings/personal.py:51, squid/bot/settings/screen.py:171
+personal-settings = Personal settings
+
+# squid/bot/settings/personal.py:105
+personal-title-custom = Custom selection
+
+# squid/bot/settings/personal.py:99
+personal-title-default = Use catalogue default
+
+# squid/bot/settings/personal.py:100
+personal-title-full = Show all restrictions
+
+# squid/bot/settings/personal.py:118
+personal-title-omitted = By default, titles omit { $names }. This choice applies to private searches.
+
+# squid/bot/settings/personal.py:122
+personal-title-ordinary = The catalogue currently shows all restrictions. This choice applies to private searches.
+
+# squid/bot/settings/personal.py:116
+personal-titles = Catalogue titles
 
 # squid/bot/voting/cog.py:169
 poll-account-changed = Your account changed. Open the poll again.
@@ -7195,34 +7216,37 @@ search-sort-oldest = { $field }, oldest first
 # squid/core/search/application/ranking.py:82
 search-weight-negative = weight for { $branch_name } cannot be negative
 
-# squid/bot/settings/screen.py:303
+# squid/bot/settings/personal.py:184
+server-settings-unavailable = Open server settings in a server where Squid is installed.
+
+# squid/bot/settings/screen.py:315
 settings-channel-invalid = That channel selection is invalid.
 
-# squid/bot/settings/screen.py:540
+# squid/bot/settings/screen.py:552
 settings-custom-emoji-unavailable = The custom emoji { $emoji } is inaccessible.
 
 # squid/core/settings/application/discord.py:54
 settings-discord-unavailable = Discord is unavailable, so names cannot be looked up.
 
-# squid/bot/settings/screen.py:523
+# squid/bot/settings/screen.py:535
 settings-emoji-format-error = Each line must read `choice | emoji`.
 
-# squid/bot/settings/screen.py:340
+# squid/bot/settings/screen.py:352
 settings-follow-server-language = Following this server's Discord language
 
-# squid/bot/settings/screen.py:637
+# squid/bot/settings/screen.py:649
 settings-review-weighting-explained = Build reviews are weighted by the network's own server, so these multipliers do not apply here.
 
-# squid/bot/settings/screen.py:650
+# squid/bot/settings/screen.py:662
 settings-role-multiplier-help = Multiplier; leave empty to remove this role's weight
 
-# squid/bot/settings/screen.py:151
+# squid/bot/settings/screen.py:153
 settings-tab-diagnostics = Diagnostics
 
-# squid/bot/settings/screen.py:149
+# squid/bot/settings/screen.py:151
 settings-tab-server = Server
 
-# squid/bot/settings/screen.py:512
+# squid/bot/settings/screen.py:524
 settings-vote-multiplier-invalid = A vote multiplier must be a positive number, such as 1.5.
 
 # squid/bot/submission/ui/showcase_tags.py:52
@@ -8064,12 +8088,6 @@ tags-workspace-heading = Tags
 
 # squid/bot/tags_view.py:219
 tags-workspace-help = Browse the tag library and propose new tags. To tag one of your builds, open the build and choose **Edit**.
-
-# squid/bot/accounts/cog.py:69
-title-baseline-choices = Current baseline: { $selected }. Choose one of: { $labels }.
-
-# squid/bot/accounts/cog.py:60
-title-baseline-saved = Saved. Your preference applies in DMs and when you choose private in /search or /build browse.
 
 # squid/bot/chrome.py:286
 ui-chrome-approve = Approve

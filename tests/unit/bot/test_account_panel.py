@@ -36,9 +36,6 @@ from squid.core.accounts.domain import (
 from squid.core.accounts.errors import AccountNotFoundError
 from squid.core.accounts.models import Account, AccountIdentity, AccountProfile
 from squid.core.actors import ActingContext, Actor, UserActor, current_acting_context
-from squid.core.notifications import NotificationPreferences, NotificationService
-from squid.core.notifications.application import Inbox, NotificationEditorSnapshot
-from squid.core.pagination import Page
 from squid.core.permissions.domain import PermissionNode
 from squid.core.permissions.domain.catalogue import ACCOUNT_IDENTITY_REFRESH, ACCOUNT_IDENTITY_REFRESH_ANY
 from squid_reactivity import transaction
@@ -78,12 +75,9 @@ def stored(panel: AccountOverview) -> FakeAccountRepository:
     return cast(InMemoryAccountService, panel.edits._client.current_application().accounts).repository
 
 
-def _workspace(
-    *, accounts: InMemoryAccountService, notifications: NotificationService | None = None, **kwargs: Any
-) -> AccountWorkspace:
+def _workspace(*, accounts: InMemoryAccountService, **kwargs: Any) -> AccountWorkspace:
     application = bot_application(
         accounts=accounts,
-        notifications=notifications or bot_application().notifications,
         edits=AccountEditRecorder(accounts.repository),
     )
     return AccountWorkspace(
@@ -294,9 +288,7 @@ async def test_someone_with_no_account_gets_consent_and_linking_workspace() -> N
     await workspace.on_load()
 
     assert workspace._tabs is not None
-    assert {"Overview", "Accounts", "Credits", "Notifications", "Create account"} <= set(
-        labels(workspace._tabs.render())
-    )
+    assert {"Overview", "Accounts", "Credits", "Create account"} <= set(labels(workspace._tabs.render()))
 
 
 async def test_somebody_elses_creator_page_uses_the_public_profile_projection() -> None:
@@ -881,26 +873,22 @@ async def test_link_reservation_is_released_once_when_prompt_delivery_fails() ->
     assert accounts.linked == []
 
 
-async def test_embedded_overview_opens_profile_editor_directly(mocker: MockerFixture) -> None:
+async def test_embedded_overview_opens_profile_editor_directly() -> None:
     accounts = _seeded(DISCORD, consent=None)
     account = accounts.repository.accounts[ACCOUNT_ID]
 
     async def authorize(_node: PermissionNode) -> bool:
         return False
 
-    notifications = mocker.Mock(spec=NotificationService)
-    notifications.editor_snapshot.return_value = NotificationEditorSnapshot(NotificationPreferences(ACCOUNT_ID), ())
-    notifications.inbox.return_value = Inbox(Page(items=(), total=0, next=None, prev=None), unread_count=0)
     workspace = _workspace(
         accounts=accounts,
-        notifications=notifications,
         actor_id=AUTHOR_ID,
         account=account,
         request_link_confirmation=no_consent_request,
         grants=Grants(frozenset(), authorize),
     )
     async with sd.testing.stage(workspace, user_id=AUTHOR_ID) as ui:
-        for tab in ("accounts", "credits", "notifications", "overview"):
+        for tab in ("accounts", "credits", "overview"):
             await ui.press(f"account-tabs.{tab}")
         overview = workspace._overview
         assert isinstance(overview, AccountOverview)
@@ -918,9 +906,6 @@ async def test_embedded_overview_opens_profile_editor_directly(mocker: MockerFix
         assert overview._profile_editor is not None
         assert overview._profile_editor is not draft
         assert not overview._profile_editor.history.entries
-        await ui.press("account-tabs.notifications")
-        notifications.editor_snapshot.assert_awaited_with()
-        assert any("Your inbox is empty" in content for content in ui.texts())
 
 
 async def test_identity_visibility_needs_a_selected_identity() -> None:
@@ -956,17 +941,13 @@ def test_linked_account_picker_uses_plain_names_and_visibility() -> None:
     ]
 
 
-async def test_account_focus_before_and_after_load_preserves_user_selection(mocker: MockerFixture) -> None:
+async def test_account_focus_before_and_after_load_preserves_user_selection() -> None:
     async def authorize(_node: PermissionNode) -> bool:
         return False
 
     accounts = _seeded(DISCORD, consent=None)
     account = accounts.repository.accounts[ACCOUNT_ID]
-    notifications = mocker.Mock(spec=NotificationService)
-    notifications.editor_snapshot.return_value = NotificationEditorSnapshot(NotificationPreferences(ACCOUNT_ID), ())
-    notifications.inbox.return_value = Inbox(Page(items=(), total=0, next=None, prev=None), unread_count=0)
     workspace = _workspace(
-        notifications=notifications,
         accounts=accounts,
         actor_id=AUTHOR_ID,
         account=account,
@@ -975,7 +956,7 @@ async def test_account_focus_before_and_after_load_preserves_user_selection(mock
     )
     focusable: sl.Focusable[AccountTab] = workspace
     assert isinstance(workspace, sl.Focusable)
-    assert focusable.focus_targets() == frozenset({"overview", "accounts", "credits", "notifications"})
+    assert focusable.focus_targets() == frozenset({"overview", "accounts", "credits"})
     with pytest.raises(ValueError, match="Unavailable account tab"):
         focusable.focus("review")
     focusable.focus("accounts")
@@ -983,12 +964,12 @@ async def test_account_focus_before_and_after_load_preserves_user_selection(mock
     async with sd.testing.stage(workspace, user_id=AUTHOR_ID) as ui:
         assert workspace._tabs is not None
         assert workspace._tabs.machine_state.selected == "credits"
-        await ui.press("account-tabs.notifications")
+        await ui.press("account-tabs.overview")
         await workspace._rebuild()
-        assert workspace._tabs.machine_state.selected == "notifications"
+        assert workspace._tabs.machine_state.selected == "overview"
         del accounts.repository.accounts[ACCOUNT_ID]
         await workspace._rebuild()
-        assert workspace._tabs.machine_state.selected == "notifications"
+        assert workspace._tabs.machine_state.selected == "overview"
         assert "Create account" in labels(workspace._tabs.render())
         await ui.root.refresh()
 

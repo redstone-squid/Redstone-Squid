@@ -9,6 +9,7 @@ from whenever import Instant
 
 from squid.core.accounts.domain import PrivacyNoticeReceipt
 from squid.core.actors import UserActor
+from squid.core.catalogue.domain.baseline import BaselinePreferences
 from squid.core.diagnostics.application import ErrorReportService
 from squid.core.diagnostics.domain import EVERY_REPORT, ErrorReportFilters
 from squid.core.diagnostics.models import ErrorReport
@@ -31,11 +32,11 @@ from squid.core.permissions.application.administration import PermissionAdminist
 from squid.core.permissions.application.ports import PermissionSubject, SubjectRecords
 from squid.core.permissions.domain import Effect, PermissionNode
 from squid.core.permissions.models import PermissionGrant
-from squid.core.settings.application import SettingsService
 from squid.core.settings.domain.guild import GuildSettings
 from tests.support.accounts import FakeAccountRepository
 from tests.support.acting import ActorBound
 from tests.support.permissions import permission_uow_factory
+from tests.support.settings import RuntimeSettingsStub
 
 
 def staff_member(env: simcord.Env, accounts: FakeAccountRepository) -> simcord.MemberActor:
@@ -74,9 +75,28 @@ class AccessRevision(PermissionAdministrationService):
         return 1
 
 
-class GuildConfiguration(SettingsService):
+class GuildConfiguration(RuntimeSettingsStub):
     def __init__(self) -> None:
+        super().__init__()
         self.snapshots: dict[int, GuildSettings] = {}
+        self.language: str | None = None
+        self.titles: tuple[int, ...] | None = None
+
+    @override
+    async def personal_locale(self) -> str | None:
+        return self.language
+
+    @override
+    async def save_personal_locale(self, locale: str | None) -> None:
+        self.language = locale
+
+    @override
+    async def baseline_preferences(self, *, shared: bool = False) -> BaselinePreferences:
+        return BaselinePreferences((), None if shared else self.titles, ())
+
+    @override
+    async def save_title_preference(self, selection: tuple[int, ...] | None) -> None:
+        self.titles = selection
 
     @override
     async def get_locale(self, server_id: int) -> str | None:

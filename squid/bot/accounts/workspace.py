@@ -18,7 +18,6 @@ from squid.bot.accounts.presentation import link_message, refresh_message
 from squid.bot.app import RedstoneSquid
 from squid.bot.catalogue.browse import BuildBrowseScreen
 from squid.bot.lookup import pick
-from squid.bot.notifications_view import NotificationPanel
 from squid.bot.routes import AppRequest, AppRoutes, ScreenUnavailable
 from squid.bot.submission.indexing import open_indexing_settings
 from squid.bot.ui import tr
@@ -43,18 +42,17 @@ from squid_ui.ext.discord.target_types import ComponentsV2Target
 router = AppRoutes()
 
 
-type AccountTab = Literal["overview", "accounts", "credits", "notifications", "review"]
+type AccountTab = Literal["overview", "accounts", "credits", "review"]
 
 
 class AccountWorkspace(sd.Screen[None, Any, RedstoneSquid]):
-    """Manage the user's profile, linked accounts, build credits, and notifications."""
+    """Manage the user's profile, linked accounts, and build credits."""
 
     policy = sd.ResponseSpec(timeout=300, session=sd.SessionSpec("account"))
 
     _account: Account | None = sl.state(None, opaque=True)
     _pending_focus: AccountTab | None = sl.state(None)
     _overview: AccountOverview | None = sl.state(None, opaque=True)
-    _notifications: NotificationPanel | None = sl.state(None, opaque=True)
     _tabs: sp.Tabs[ComponentsV2Target, AppRequest] | None = sl.state(None, opaque=True)
     _merge_code: str | None = sl.state(None)
     _merge_decision: sp.ComponentDriver[sp.DecisionState, ComponentsV2Target, AppRequest] | None = sl.state(
@@ -149,7 +147,7 @@ class AccountWorkspace(sd.Screen[None, Any, RedstoneSquid]):
         return screen
 
     def focus_targets(self) -> frozenset[AccountTab]:
-        tabs: set[AccountTab] = {"overview", "accounts", "credits", "notifications"}
+        tabs: set[AccountTab] = {"overview", "accounts", "credits"}
         if ACCOUNT_CLAIM_LIST in self.grants:
             tabs.add("review")
         return frozenset(tabs)
@@ -196,15 +194,6 @@ class AccountWorkspace(sd.Screen[None, Any, RedstoneSquid]):
         if self._overview is not None:
             await self._overview.on_load()
         account_missing = self._account is None or account_id is None
-        if account_missing:
-            self._notifications = None
-        elif self._notifications is None or self._notifications.account_id != account_id:
-            assert account_id is not None
-            self._notifications = NotificationPanel(
-                client=self._client,
-                actor=self._edit_actor,
-                account_id=account_id,
-            )
         setup = self._setup_nodes(
             tr(t"account-workspace-set-up-profile = Set up your account"),
             tr(t"account-workspace-profile-setup-help = Create an account linked to your Discord ID."),
@@ -217,17 +206,10 @@ class AccountWorkspace(sd.Screen[None, Any, RedstoneSquid]):
                 tr(t"account-workspace-credit-setup-help = Create an account to claim build credit."),
             )
         )
-        notifications = self._notifications or self._setup_nodes(
-            tr(t"account-workspace-notifications = Notifications"),
-            tr(
-                t"account-workspace-notifications-setup-help = Create an account to access your inbox, follows, and delivery settings."
-            ),
-        )
         tabs: list[sp.Tab[ComponentsV2Target, AppRequest]] = [
             sp.Tab("overview", tr(t"account-workspace-overview = Overview"), self._overview or setup),
             sp.Tab("accounts", tr(t"account-workspace-accounts = Accounts"), self._identity_nodes()),
             sp.Tab("credits", tr(t"account-workspace-credits = Credits"), credit),
-            sp.Tab("notifications", tr(t"account-workspace-notifications = Notifications"), notifications),
         ]
         if ACCOUNT_CLAIM_LIST in self.grants:
             accounts = self._client.application_for(await self._edit_actor()).accounts

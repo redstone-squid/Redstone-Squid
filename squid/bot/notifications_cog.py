@@ -7,10 +7,10 @@ import anyio
 import discord
 
 import squid_ui.ext.discord as sd
-from squid.bot.accounts.workspace import AccountWorkspace
 from squid.bot.i18n import to_locale_str
 from squid.bot.notification_text import notification_details
 from squid.bot.notifications_view import notification_action
+from squid.bot.settings.personal import PersonalSettings
 from squid.core.actors import ActingContext
 from squid.core.i18n import DEFAULT_LOCALE, localization_for, tr
 from squid.core.notifications import PendingNotificationDelivery
@@ -54,13 +54,14 @@ class NotificationCog(sd.Cog["squid.bot.app.RedstoneSquid"]):
     @discord.app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
     @sd.command(
         name=to_locale_str(tr(t"command-notifications-name = notifications")),
+        defer="private",
         description=to_locale_str(
             tr(t"notifications-channel-preferences = Open your inbox, follows, and delivery preferences")
         ),
     )
-    async def notifications(self, request: sd.Request[Self, squid.bot.app.RedstoneSquid]) -> AccountWorkspace:
-        """Open the Notifications tab of the account workspace."""
-        return await AccountWorkspace.open_account(request, tab="notifications")
+    async def notifications(self, request: sd.Request[Self, squid.bot.app.RedstoneSquid]) -> PersonalSettings:
+        """Open the Notifications tab of personal settings."""
+        return await PersonalSettings.open(request, tab="notifications")
 
     async def process_deliveries(self, context: ActingContext) -> None:
         """Drain a bounded DM batch; retry ambiguous failures and suspend explicit forbiddens."""

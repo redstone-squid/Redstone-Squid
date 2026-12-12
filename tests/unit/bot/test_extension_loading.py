@@ -80,7 +80,7 @@ async def test_only_personal_and_catalogue_commands_support_user_installation(lo
         "Creator Page",
         "account",
         "notifications",
-        "title-baseline",
+        "settings",
         "help",
     }
     payloads = {command.name: command.to_dict(loaded_bot.tree) for command in loaded_bot.tree.get_commands()}
