@@ -13,7 +13,7 @@ class BuildTitle:
     """A title a build holds, ties or held, listed once across its scopes.
 
     `all_time`, `aliases` and `releases` are the scopes where the build has this
-    standing now; a former title has none. `aliases` names the version aliases whose
+    result now; a former title has none. `aliases` names the version aliases whose
     release it holds, such as `up_to_date`. `since` is when its current holding began
     and `until` when a former holding ended, both all-time when the build held it there.
     `retired` means no build competes for the title any more. `release` is the scope a

@@ -13,13 +13,13 @@ import squid_ui.ext.discord as sd
 from squid.bot.actors import user_install_only
 from squid.bot.catalogue.browse import BuildBrowseScreen, BuildCreatorsScreen
 from squid.bot.catalogue.build_feedback import BuildReportScreen, BuildVersionsScreen
+from squid.bot.catalogue.build_records import BuildRecordsScreen, HistoryScreen
 from squid.bot.catalogue.discovery import similar_builds
 from squid.bot.catalogue.library import LibraryScreen
 from squid.bot.catalogue.report_inbox import ReportInboxScreen
 from squid.bot.catalogue.search.contextual import SEARCH_COMMAND_NAME, SEARCH_SCOPE_NAME, search_autocomplete
 from squid.bot.catalogue.search.entry import SearchTarget, open_search
 from squid.bot.catalogue.search.results import SearchScreen
-from squid.bot.catalogue.standings import HistoryScreen, StandingsScreen
 from squid.bot.i18n import to_locale_str
 from squid.bot.routes import AppRequest, AppRoutes, ScreenUnavailable
 from squid.bot.submission.form import open_submission_form, start_variation
@@ -563,7 +563,7 @@ async def setup(bot: squid.bot.app.RedstoneSquid) -> None:
         open_saved_search,
         similar_builds,
         HistoryScreen.open,
-        StandingsScreen.open,
+        BuildRecordsScreen.open,
         review_impact,
         start_variation,
         LineageScreen.open_detail,

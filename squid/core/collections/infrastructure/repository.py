@@ -32,7 +32,7 @@ from squid.core.errors import ConflictError, ErrorCode, NotFoundError
 from squid.core.i18n import tr
 from squid.core.pagination import ChronologicalSort, Page, PageSelector
 from squid.core.records.application.metrics import MetricUnit, holder_metrics
-from squid.core.records.application.standings import StandingOutcome
+from squid.core.records.application.results import RecordOutcome
 from squid.core.records.domain import RecordCriterion
 from squid.core.records.infrastructure.reads import (
     RecordDefinition,
@@ -271,7 +271,7 @@ class PostgresCollectionRepository:
         record_cards = {}
         if records:
             outcomes = {
-                key: StandingOutcome.from_payload(payload)
+                key: RecordOutcome.from_payload(payload)
                 for key, payload in await session.execute(
                     select(TimelineCurrent.title_id, TimelineOutcome.payload)
                     .join(TimelineOutcome, TimelineOutcome.id == TimelineCurrent.outcome_id)
@@ -290,7 +290,7 @@ class PostgresCollectionRepository:
                     ).lower(),
                 ).strip("-")
                 criterion = RecordCriterion(title.base_title)
-                holders = [h for h in outcomes.get(key, StandingOutcome()).holders if h.build_id in mentions]
+                holders = [h for h in outcomes.get(key, RecordOutcome()).holders if h.build_id in mentions]
                 metrics = holder_metrics(title.build_kind, holders[0].measurement) if holders else {}
                 match criterion:
                     case RecordCriterion.FRONTIER:

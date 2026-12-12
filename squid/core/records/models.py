@@ -1,6 +1,6 @@
 """Persist record wording, computation bookkeeping and door queries.
 
-Titles and their standings live in `timeline_models`. RecordDefinition stores a
+Titles and their results live in `timeline_models`. RecordDefinition stores a
 title's wording under one RulesRevision, identified by the rules document hash
 and calculator/formatter versions. RecordDefinitionTag stores the tags a
 definition requires. RecordCategoryMembership indexes the builds in each

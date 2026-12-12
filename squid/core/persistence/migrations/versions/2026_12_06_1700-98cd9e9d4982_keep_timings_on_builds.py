@@ -53,7 +53,7 @@ def _fill_entrances() -> None:
             f"WHERE v.label = 'default' AND ({differs})"
         )
     )
-    # Records used the default variant over the build, so these doors' standing may change.
+    # Records used the default variant over the build, so these doors' result may change.
     op.execute(
         sa.text(f"DO $$ BEGIN RAISE NOTICE '{changed} door(s) disagree with their default timing variant'; END $$")
     )

@@ -6,7 +6,7 @@ import squid_ui as sl
 import squid_ui.ext.discord as sd
 import squid_ui_widgets as sp
 from squid.bot.app import RedstoneSquid
-from squid.bot.catalogue.record_display import record_standings
+from squid.bot.catalogue.record_display import record_results
 from squid.bot.routes import AppNode, AppRequest
 from squid.bot.submission.build_card import build_card
 from squid.bot.ui import tr
@@ -23,14 +23,14 @@ class CataloguePreview(sd.Screen[None, Any, RedstoneSquid]):
     def __init__(self) -> None:
         heading = FormalHeading("Smallest 2x2 Seamless Door", "Observerless")
         holders = tuple(range(42, 72))
-        published = record_standings(
+        published = record_results(
             heading,
             RecordCriterion.SMALLEST,
             holders,
             self._open_holder,
             build_kind=BuildKind.DOOR,
         )
-        search = record_standings(
+        search = record_results(
             heading,
             RecordCriterion.SMALLEST,
             holders,

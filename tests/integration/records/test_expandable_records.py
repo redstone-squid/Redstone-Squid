@@ -73,9 +73,9 @@ async def test_ordinary_publication_uses_saved_configuration_and_survives_source
         first = next(r for r in listing if r.criterion is RecordCriterion.FIRST)
         assert smallest.holder_build_ids == (family_id,)
         assert first.holder_build_ids == (fixed_id,)
-        standing = await uow.record_queries.get_title_standing(smallest.title_id, "all_time")
-        assert standing is not None
-        (holder,) = standing.outcome.holders
+        result = await uow.record_queries.get_title_result(smallest.title_id, "all_time")
+        assert result is not None
+        (holder,) = result.outcome.holders
         configuration_ids = holder.measurement["configuration_ids"]
         assert isinstance(configuration_ids, list)
         assert len(configuration_ids) == 1
@@ -86,7 +86,7 @@ async def test_ordinary_publication_uses_saved_configuration_and_survives_source
             "timing": [3, None, None, None, None, None],
         }
         # The family has no completion date, so its holder periods are incomplete.
-        assert not standing.outcome.history_complete
+        assert not result.outcome.history_complete
     async with sessions() as session:
         loader = SearchProjectionLoader(session)
         build_projection = await loader.load("build", str(family_id))
@@ -105,7 +105,7 @@ async def test_ordinary_publication_uses_saved_configuration_and_survives_source
             }
         )
     async with factory() as uow:
-        assert await uow.record_queries.get_title_standing(smallest.title_id, "all_time") == standing
+        assert await uow.record_queries.get_title_result(smallest.title_id, "all_time") == result
     await computation(actor=AnonymousActor()).rebuild(kinds=(BuildKind.DOOR,))
     async with factory() as uow:
         listing = (await uow.record_queries.list_published_records(page_size=20)).items
@@ -130,6 +130,6 @@ async def test_ordinary_publication_uses_saved_configuration_and_survives_source
             r for r in listing if r.criterion is RecordCriterion.SMALLEST and "9999x3" in r.name.formal.first_line
         )
         assert large.holder_build_ids == (family_id,)
-        detail = await uow.record_queries.get_title_standing(large.title_id, "all_time")
+        detail = await uow.record_queries.get_title_result(large.title_id, "all_time")
         assert detail is not None
         assert detail.outcome.holders[0].measurement["volume"] == 999900

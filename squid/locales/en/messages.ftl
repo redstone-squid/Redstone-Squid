@@ -1418,7 +1418,7 @@ bot-submission-build-browse-approve = Approve
 # squid/bot/catalogue/browse.py:553
 bot-submission-build-browse-build-catalogue = Build catalogue
 
-# squid/bot/catalogue/browse.py:1269, squid/bot/catalogue/standings.py:156
+# squid/bot/catalogue/browse.py:1269, squid/bot/catalogue/build_records.py:156
 bot-submission-build-browse-build-id = Build ID
 
 # squid/bot/catalogue/browse.py:429
@@ -2568,6 +2568,9 @@ build-recalculation-empty = No build candidates were inferred. Existing builds w
 # squid/bot/submission/message_intake.py:179
 build-recalculation-review = Review changes
 
+# squid/bot/catalogue/browse.py:282
+build-records-action = Records
+
 # squid/bot/catalogue/build_feedback.py:94
 build-report-category = Which build kind does it belong to?
 
@@ -2678,9 +2681,6 @@ build-source-preview = Original message preview
 
 # squid/bot/submission/ui/source_preview.py:16
 build-source-unavailable = The original Discord message is unavailable or you do not have access to it.
-
-# squid/bot/catalogue/browse.py:282
-build-standing-action = Standings
 
 # squid/bot/catalogue/browse.py:329
 build-variation-action = Start a variation
@@ -5802,7 +5802,7 @@ moderation-volume = { $reported } blocks reported, { $calculated } from dimensio
 # squid/bot/moderation.py:244
 moderation-warning = Copies credits to #{ $keep }, including creator edit access. Files and history stay on each build.
 
-# squid/bot/catalogue/browse.py:1171, squid/bot/catalogue/browse.py:692, squid/bot/catalogue/build_feedback.py:44, squid/bot/catalogue/standings.py:231, squid/bot/catalogue/standings.py:398
+# squid/bot/catalogue/browse.py:1171, squid/bot/catalogue/browse.py:692, squid/bot/catalogue/build_feedback.py:44, squid/bot/catalogue/build_records.py:233, squid/bot/catalogue/build_records.py:400
 navigation-build-unavailable = That build is unavailable.
 
 # squid/bot/submission/ui/drafts.py:544, squid/bot/submission/ui/drafts.py:718
@@ -6705,10 +6705,10 @@ record-browse-empty = No published records are available.
 # squid/bot/catalogue/record_display.py:53, squid/bot/catalogue/record_display.py:94
 record-browse-no-holders = No build holds this record yet.
 
-# squid/bot/catalogue/discovery.py:38, squid/bot/catalogue/record_display.py:83, squid/bot/catalogue/standings.py:121, squid/bot/catalogue/standings.py:261, squid/bot/catalogue/standings.py:321
+# squid/bot/catalogue/build_records.py:121, squid/bot/catalogue/build_records.py:263, squid/bot/catalogue/build_records.py:323, squid/bot/catalogue/discovery.py:38, squid/bot/catalogue/record_display.py:83
 record-browse-open-holder = Open build #{ $build_id }
 
-# squid/bot/catalogue/record_browser.py:96, squid/bot/catalogue/standings.py:78
+# squid/bot/catalogue/build_records.py:78, squid/bot/catalogue/record_browser.py:96
 record-browse-pending = Newer inputs are waiting to be checked.
 
 # squid/bot/catalogue/record_browser.py:131, squid/bot/catalogue/search/results.py:433
@@ -6717,28 +6717,28 @@ record-browse-title = Records
 # squid/bot/catalogue/browse.py:879
 record-browser-all = All criteria
 
-# squid/bot/catalogue/standings.py:33
+# squid/bot/catalogue/build_records.py:33
 record-history-action = Record history
 
-# squid/bot/catalogue/standings.py:84
+# squid/bot/catalogue/build_records.py:84
 record-history-current = Current holders
 
-# squid/bot/catalogue/standings.py:80
+# squid/bot/catalogue/build_records.py:80
 record-history-empty = No holder history is available.
 
-# squid/bot/catalogue/standings.py:105
+# squid/bot/catalogue/build_records.py:105
 record-history-hidden = No public build is available for this period.
 
-# squid/bot/catalogue/standings.py:138
+# squid/bot/catalogue/build_records.py:138
 record-history-newer = Newer
 
-# squid/bot/catalogue/standings.py:144
+# squid/bot/catalogue/build_records.py:144
 record-history-older = Older
 
-# squid/bot/accounts/portfolio.py:258, squid/bot/catalogue/standings.py:92
+# squid/bot/accounts/portfolio.py:258, squid/bot/catalogue/build_records.py:92
 record-history-since = Since { $start }
 
-# squid/bot/catalogue/standings.py:62
+# squid/bot/catalogue/build_records.py:62
 record-history-unavailable = This record is unavailable.
 
 # squid/bot/catalogue/browse.py:371, squid/bot/submission/ui/build_edit.py:440, squid/bot/submission/ui/drafts.py:915, squid/bot/voting/controls.py:73
@@ -6758,6 +6758,63 @@ record-impact-unavailable = This build is no longer pending.
 
 # squid/bot/catalogue/record_display.py:42
 record-more-holders = { $remaining } more holders
+
+# squid/bot/catalogue/build_records.py:268
+record-result-back = Back
+
+# squid/bot/catalogue/build_records.py:163
+record-result-behind = Behind
+
+# squid/bot/catalogue/build_records.py:226
+record-result-choose-another = Choose a different build.
+
+# squid/bot/catalogue/build_records.py:308
+record-result-coholders = { $candidate } / Current holders
+
+# squid/bot/catalogue/build_records.py:328
+record-result-compare = Compare builds
+
+# squid/bot/catalogue/build_records.py:342
+record-result-compare-holder = Compare with #{ $build_id }
+
+# squid/bot/catalogue/build_records.py:155
+record-result-compare-other = Compare by ID
+
+# squid/bot/catalogue/build_records.py:215
+record-result-enters = Enters
+
+# squid/bot/catalogue/build_records.py:315
+record-result-holder = Holder { $name }
+
+# squid/bot/catalogue/build_records.py:354
+record-result-holder-choice = Choose a holder
+
+# squid/bot/catalogue/build_records.py:160
+record-result-holds = Holds
+
+# squid/bot/catalogue/build_records.py:162
+record-result-later = Tied, completed later
+
+# squid/bot/catalogue/build_records.py:212
+record-result-left = Leaves category
+
+# squid/bot/catalogue/build_records.py:276, squid/bot/catalogue/build_records.py:297
+record-result-missing = Missing { $fields }
+
+# squid/bot/catalogue/build_records.py:279
+record-result-none = No matching record category.
+
+# squid/bot/catalogue/build_records.py:304
+record-result-proposed = Proposed
+
+# squid/bot/catalogue/build_records.py:161
+record-result-shares = Shares
+
+# squid/bot/catalogue/build_records.py:435
+record-result-size = Size
+
+# squid/bot/catalogue/build_records.py:164
+record-result-undecided = Undecided
 
 # squid/bot/catalogue/record_display.py:110
 record-rule-fastest = Fastest worst-case timing; earliest completion breaks a tie.
@@ -6793,7 +6850,7 @@ records-category-not-found-title = Record category not found
 records-category-purpose = Choose restrictions, then apply them to an existing category or enter a new door size.
 
 # squid/bot/catalogue/records.py:370, squid/bot/catalogue/records.py:412
-records-category-saved = Category saved. Standings will update shortly.
+records-category-saved = Category saved. Records will update shortly.
 
 # squid/bot/catalogue/records.py:260, squid/bot/catalogue/records.py:351
 records-choose-definition = Recompute a category
@@ -6928,7 +6985,7 @@ records-recompute-queued = Queued the record for recomputation.
 records-record-not-found-title = Record not found
 
 # squid/bot/catalogue/records.py:421
-records-refresh-done = Recomputed standings.
+records-refresh-done = Recomputed records.
 
 # squid/bot/catalogue/records.py:445
 records-remove-restriction = Remove { $label }
@@ -7663,63 +7720,6 @@ specialists-heading = { $category } creators and designers
 
 # squid/bot/accounts/portfolio.py:93
 specialists-open = Open a creator or credited name
-
-# squid/bot/catalogue/standings.py:266
-standing-back = Back
-
-# squid/bot/catalogue/standings.py:163
-standing-behind = Behind
-
-# squid/bot/catalogue/standings.py:224
-standing-choose-another = Choose a different build.
-
-# squid/bot/catalogue/standings.py:306
-standing-coholders = { $candidate } / Current holders
-
-# squid/bot/catalogue/standings.py:326
-standing-compare = Compare builds
-
-# squid/bot/catalogue/standings.py:340
-standing-compare-holder = Compare with #{ $build_id }
-
-# squid/bot/catalogue/standings.py:155
-standing-compare-other = Compare by ID
-
-# squid/bot/catalogue/standings.py:214
-standing-enters = Enters
-
-# squid/bot/catalogue/standings.py:313
-standing-holder = Holder { $name }
-
-# squid/bot/catalogue/standings.py:352
-standing-holder-choice = Choose a holder
-
-# squid/bot/catalogue/standings.py:160
-standing-holds = Holds
-
-# squid/bot/catalogue/standings.py:162
-standing-later = Tied, completed later
-
-# squid/bot/catalogue/standings.py:212
-standing-left = Leaves category
-
-# squid/bot/catalogue/standings.py:274, squid/bot/catalogue/standings.py:295
-standing-missing = Missing { $fields }
-
-# squid/bot/catalogue/standings.py:277
-standing-none = No matching record category.
-
-# squid/bot/catalogue/standings.py:302
-standing-proposed = Proposed
-
-# squid/bot/catalogue/standings.py:161
-standing-shares = Shares
-
-# squid/bot/catalogue/standings.py:433
-standing-size = Size
-
-# squid/bot/catalogue/standings.py:164
-standing-undecided = Undecided
 
 # squid/bot/starboard/screen.py:182
 starboard-add-emoji = Add or replace emoji

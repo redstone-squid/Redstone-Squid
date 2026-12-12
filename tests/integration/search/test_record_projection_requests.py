@@ -111,7 +111,7 @@ async def _document_states(sessions: async_sessionmaker[AsyncSession]) -> dict[s
 async def test_titles_are_indexed_at_all_time_and_each_alias_target(
     migrated_session_factory: async_sessionmaker[AsyncSession], held: HeldTitles
 ) -> None:
-    # The older release has standings too, but no alias names it.
+    # The older release has results too, but no alias names it.
     assert await _document_states(migrated_session_factory) == dict.fromkeys(
         (key for key, _ in held.requests()), "current"
     )
@@ -122,7 +122,7 @@ async def test_titles_are_indexed_at_all_time_and_each_alias_target(
     assert {hit.source_id for hit in page.hits} == {f"record:{title}@{held.newer_id}" for title in held.titles}
 
 
-async def test_a_standing_change_queues_its_title_in_every_scope(
+async def test_a_result_change_queues_its_title_in_every_scope(
     migrated_session_factory: async_sessionmaker[AsyncSession], held: HeldTitles
 ) -> None:
     first = held.titles[0]

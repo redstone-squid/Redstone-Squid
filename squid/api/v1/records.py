@@ -69,7 +69,7 @@ from squid.core.records.application.read_models import (
     RecordReleaseAlias,
     RecordSeries,
 )
-from squid.core.records.application.standings import RecordStatus
+from squid.core.records.application.results import RecordStatus
 from squid.core.records.domain import BuildKind, RecordCriterion, RecordVersionShortcut
 from squid.core.records.errors import RecordNotFoundError
 from squid.core.versions.domain import Edition
@@ -77,7 +77,7 @@ from squid.core.versions.domain import Edition
 RecordVersionParam = Annotated[
     str,
     QueryParameter(
-        description="Standings for all_time, a numeric release ID, or an alias such as up_to_date. See /v1/records/versions."
+        description="Results for all_time, a numeric release ID, or an alias such as up_to_date. See /v1/records/versions."
     ),
 ]
 RecordFilters = NamedDependency[SkipValidation[RecordListFilters]]
@@ -109,7 +109,7 @@ def record_filters(
     door_opening: DoorOpening,
     version_scope: Annotated[
         RecordVersionShortcut,
-        QueryParameter(description="Default standings scope when version is omitted."),
+        QueryParameter(description="Default results scope when version is omitted."),
     ] = RecordVersionShortcut.ALL_TIME,
     build_kind: Annotated[
         list[BuildKind] | None,
@@ -131,7 +131,7 @@ def record_filters(
     version: Annotated[
         str | None,
         QueryParameter(
-            description="Standings for all_time, a numeric release ID, or an alias such as up_to_date. Overrides version_scope. See /v1/records/versions."
+            description="Results for all_time, a numeric release ID, or an alias such as up_to_date. Overrides version_scope. See /v1/records/versions."
         ),
     ] = None,
     tag_match: FromQuery[MatchMode] = MatchMode.ALL,
@@ -414,7 +414,7 @@ async def list_holder_changes(
     opt=contract(cli=transport_only()),
 )
 async def list_record_versions(records: PublicRecords, caller: CurrentCaller) -> tuple[RecordEditionReleases, ...]:
-    """List release aliases and which releases have published records or stored standings."""
+    """List release aliases and which releases have published records or stored results."""
     return await records.releases()
 
 
@@ -447,13 +447,13 @@ async def set_record_version_alias(
 
 def _check_moments(at: datetime | None, as_published_at: datetime | None) -> None:
     if at is not None and as_published_at is not None:
-        raise ValidationError(context={"reason": "standing_lookup_accepts_one_timestamp"})
+        raise ValidationError(context={"reason": "result_lookup_accepts_one_timestamp"})
     if any(moment is not None and moment.utcoffset() is None for moment in (at, as_published_at)):
-        raise ValidationError(context={"reason": "standing_lookup_requires_timezone"})
+        raise ValidationError(context={"reason": "result_lookup_requires_timezone"})
 
 
 class LiveRecordLookup(RootModel[DoorPointQuery | DoorRangeQuery]):
-    """An opening selects point standings. A height selects a width range."""
+    """An opening selects point results. A height selects a width range."""
 
 
 class PublishedRecordLookup(RootModel[DoorPointQuery | DoorRecordQuery]):

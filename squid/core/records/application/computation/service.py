@@ -189,7 +189,7 @@ class RecordComputationService(RecordCalculator):
 
         return await anyio.to_thread.run_sync(compare, limiter=self._compute_limiter)
 
-    async def standings(
+    async def results(
         self, snapshot: RecordSnapshot, candidate: CandidateBuild, releases: Mapping[int, RecordRelease]
     ) -> tuple[tuple[TitleKey, PreviewRecord], ...]:
         """Resolve the approved build against the current population, including itself."""
@@ -205,14 +205,14 @@ class RecordComputationService(RecordCalculator):
                         for record in self.resolve_category(
                             scoped, version, category, include_empty=True, history=False
                         ):
-                            standing = preview_record(
+                            result = preview_record(
                                 record,
                                 record,
                                 build_id,
                                 None,
                                 release=releases.get(version) if version is not None else None,
                             )
-                            rows.append(((key, record.criterion), standing))
+                            rows.append(((key, record.criterion), result))
             return tuple(sorted(rows, key=lambda row: (row[1].edition, row[1].catalogue_name.inline, row[1].criterion)))
 
         return await anyio.to_thread.run_sync(compute, limiter=self._compute_limiter)

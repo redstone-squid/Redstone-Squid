@@ -28,7 +28,7 @@ from squid.core.permissions.domain.catalogue import (
 )
 from squid.core.records.application import PublicRecordQueryService
 from squid.core.records.application.read_models import PublicRecordSummary
-from squid.core.records.application.standings import RecordStatus
+from squid.core.records.application.results import RecordStatus
 from squid.core.records.domain import BuildKind, RecordCriterion
 from squid.core.records.domain.models import RecordRelease
 from squid.core.schematics.application import SchematicService

@@ -97,7 +97,7 @@ appropriate edition. It only fills builds with a reliable submission time, a kno
 Discord, Paper, or Fabric submission counts as Java for this inference.
 
 A title (`TimelineTitle`) identifies a criterion in a category; the category includes the edition. Its integer ID
-survives recomputation and rules changes. A title has a standing at all-time, which compares every qualifying build
+survives recomputation and rules changes. A title has a result at all-time, which compares every qualifying build
 of the edition, and at each release, which compares builds that work on it. Release aliases resolve to a release
 when read. See [Record computation](record-computation.md).
 

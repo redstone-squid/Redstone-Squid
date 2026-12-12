@@ -1,6 +1,6 @@
 # Scope creator and filter follows
 
-Not started. A follow-up to the standings merge.
+Not started. A follow-up to the results merge.
 
 A record follow names one title and one scope: `all_time`, an alias such as
 `up_to_date`, or a release ID. Creator follows and record-filter follows name no

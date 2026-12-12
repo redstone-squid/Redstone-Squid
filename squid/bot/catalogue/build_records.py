@@ -152,16 +152,16 @@ class HistoryScreen(sd.Screen[None, Any, Any]):
 
 
 class _CompareForm(sl.forms.Form[AppRequest]):
-    title = tr(t"standing-compare-other = Compare by ID")
+    title = tr(t"record-result-compare-other = Compare by ID")
     id = sl.forms.IntField(label=tr(t"bot-submission-build-browse-build-id = Build ID"), minimum=1, maximum=2147483647)
 
 
 _OUTCOMES = {
-    "holds": tr(t"standing-holds = Holds"),
-    "shares": tr(t"standing-shares = Shares"),
-    "ties_later": tr(t"standing-later = Tied, completed later"),
-    "loses": tr(t"standing-behind = Behind"),
-    "undecided": tr(t"standing-undecided = Undecided"),
+    "holds": tr(t"record-result-holds = Holds"),
+    "shares": tr(t"record-result-shares = Shares"),
+    "ties_later": tr(t"record-result-later = Tied, completed later"),
+    "loses": tr(t"record-result-behind = Behind"),
+    "undecided": tr(t"record-result-undecided = Undecided"),
 }
 
 
@@ -194,7 +194,7 @@ def _measurements(record: PreviewRecord, deltas: tuple[MetricDelta, ...], *, sam
     return Text.join("\n", lines)
 
 
-class Standings(sl.Component[ComponentsV2Target, AppRequest]):
+class BuildRecords(sl.Component[ComponentsV2Target, AppRequest]):
     """Show one category at a time for an approved build or a submission preview."""
 
     index: int = sl.state(0)
@@ -209,9 +209,11 @@ class Standings(sl.Component[ComponentsV2Target, AppRequest]):
         record = self.records[index]
         outcome = _OUTCOMES[record.outcome]
         if index >= len(self.preview.records):
-            return Text.join(" → ", (outcome, tr(t"standing-left = Leaves category")))
+            return Text.join(" → ", (outcome, tr(t"record-result-left = Leaves category")))
         if self.preview.compared and record.previous_outcome != record.outcome:
-            before = _OUTCOMES[record.previous_outcome] if record.previous_outcome else tr(t"standing-enters = Enters")
+            before = (
+                _OUTCOMES[record.previous_outcome] if record.previous_outcome else tr(t"record-result-enters = Enters")
+            )
             return Text.join(" → ", (before, outcome))
         return outcome
 
@@ -221,7 +223,7 @@ class Standings(sl.Component[ComponentsV2Target, AppRequest]):
     async def _compare(self, other_id: int, event: sl.ActionEvent[AppRequest]) -> None:
         assert self.build_id is not None
         if self.build_id == other_id:
-            await event.notice(tr(t"standing-choose-another = Choose a different build."))
+            await event.notice(tr(t"record-result-choose-another = Choose a different build."))
             return
         try:
             self.comparison = await event.context.client.current_application().build_queries.compare(
@@ -263,7 +265,7 @@ class Standings(sl.Component[ComponentsV2Target, AppRequest]):
                         key="other",
                     ),
                     compare,
-                    sl.action(tr(t"standing-back = Back"), self._back, key="back"),
+                    sl.action(tr(t"record-result-back = Back"), self._back, key="back"),
                 ),
             )
         nodes: list[Node] = []
@@ -271,10 +273,10 @@ class Standings(sl.Component[ComponentsV2Target, AppRequest]):
             fields = ", ".join(
                 SEARCH_FIELDS.get(key, Text(key.replace("_", " "))).resolve() for key in self.preview.missing_fields
             )
-            nodes.append(sl.note(tr(t"standing-missing = Missing {fields}")))
+            nodes.append(sl.note(tr(t"record-result-missing = Missing {fields}")))
         if not self.records:
             if not nodes:
-                nodes.append(sl.note(tr(t"standing-none = No matching record category.")))
+                nodes.append(sl.note(tr(t"record-result-none = No matching record category.")))
             if compare:
                 nodes.append(sl.action_row(compare))
             return tuple(nodes)
@@ -292,25 +294,25 @@ class Standings(sl.Component[ComponentsV2Target, AppRequest]):
                 field = RECORD_FACTS[gap.fact].resolve()
                 missing.append(f"#{gap.build_id} {field}" if gap.build_id else field)
             fields = ", ".join(missing)
-            nodes.append(sl.note(tr(t"standing-missing = Missing {fields}")).truncate())
+            nodes.append(sl.note(tr(t"record-result-missing = Missing {fields}")).truncate())
         pages: list[Node] = []
         for page, holders in enumerate(batched(record.current_holders, HOLDER_LIMIT, strict=False)):
             rows: list[Node] = []
             options = []
             deltas = holders[0].deltas if len(holders) > 1 else ()
             shared = bool(deltas) and all(holder.deltas == deltas for holder in holders)
-            candidate = f"#{self.build_id}" if self.build_id else tr(t"standing-proposed = Proposed")
+            candidate = f"#{self.build_id}" if self.build_id else tr(t"record-result-proposed = Proposed")
             if shared:
                 same = any(holder.build_id == self.build_id for holder in holders)
                 if not same:
-                    rows.append(sl.note(tr(t"standing-coholders = {candidate} / Current holders")))
+                    rows.append(sl.note(tr(t"record-result-coholders = {candidate} / Current holders")))
                 rows.append(sl.paragraph(_measurements(record, deltas, same=same)))
             for holder in holders:
                 build_id = holder.build_id
                 same = build_id == self.build_id
                 label = holder.given_name or (holder.catalogue_name.inline if holder.catalogue_name else "")
                 name = truncate_display_text(f"#{build_id} {label}", 200)
-                lines: list[sl.TextLike] = [tr(t"standing-holder = Holder {name}")]
+                lines: list[sl.TextLike] = [tr(t"record-result-holder = Holder {name}")]
                 if holder.deltas and not shared:
                     if not same:
                         lines.append(Text(t"{candidate} / #{build_id!s}"))
@@ -323,7 +325,7 @@ class Standings(sl.Component[ComponentsV2Target, AppRequest]):
                     rows.append(
                         sl.action_row(
                             sl.action(
-                                tr(t"standing-compare = Compare builds"),
+                                tr(t"record-result-compare = Compare builds"),
                                 partial(self._compare, build_id),
                                 key=f"compare-{build_id}",
                             )
@@ -337,7 +339,7 @@ class Standings(sl.Component[ComponentsV2Target, AppRequest]):
                     if self.build_id:
                         options.append(
                             sl.choice(
-                                tr(t"standing-compare-holder = Compare with #{build_id!s}"),
+                                tr(t"record-result-compare-holder = Compare with #{build_id!s}"),
                                 key=f"compare-{build_id}",
                                 description=description,
                             )
@@ -349,7 +351,7 @@ class Standings(sl.Component[ComponentsV2Target, AppRequest]):
                         *options,
                         key=f"holder-actions-{page}",
                         on_change=self._choose_holder,
-                        placeholder=tr(t"standing-holder-choice = Choose a holder"),
+                        placeholder=tr(t"record-result-holder-choice = Choose a holder"),
                     )
                 )
             pages.append(sl.stack(*rows).unbreakable())
@@ -383,13 +385,13 @@ class Standings(sl.Component[ComponentsV2Target, AppRequest]):
         return tuple(nodes)
 
 
-class StandingsScreen(sd.Screen[None, Any, Any]):
+class BuildRecordsScreen(sd.Screen[None, Any, Any]):
     policy = sd.ResponseSpec(audience="personal", timeout=600)
 
     def __init__(self, preview: RecordPreview, build_id: int) -> None:
-        self.content = Standings(preview, build_id)
+        self.content = BuildRecords(preview, build_id)
 
-    @router.route("/builds/{build_id}/standings")
+    @router.route("/builds/{build_id}/records")
     @classmethod
     async def open(cls, request: AppRequest, build_id: int) -> Self:
         try:
@@ -430,7 +432,7 @@ def _comparison(left: PublicBuildSummary, right: PublicBuildSummary) -> tuple[No
         dimensions = " x ".join(
             str(value) if value is not None else "?" for value in (size.width, size.height, size.depth)
         )
-        rows.setdefault(tr(t"standing-size = Size").resolve(), []).append(
+        rows.setdefault(tr(t"record-result-size = Size").resolve(), []).append(
             "—" if dimensions == "? x ? x ?" else ("≈" if build.dimensions_approximate else "") + dimensions
         )
         for key, value, approximate in (

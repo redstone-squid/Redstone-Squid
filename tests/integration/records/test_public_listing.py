@@ -27,7 +27,7 @@ from squid.core.records.application.read_models import (
     RecordListFilters,
     RecordListSort,
 )
-from squid.core.records.application.standings import RecordStatus
+from squid.core.records.application.results import RecordStatus
 from squid.core.records.domain import BuildKind, RecordCriterion, RecordVersionShortcut
 from squid.core.records.domain.categories import DoorShape
 from squid.core.records.timeline_models import TimelineOutcomeBuild
@@ -186,8 +186,8 @@ async def test_listing_filters_sorts_and_reports_holder_facts(
         assert categories.total == 2
         assert categories.next is not None
         (first_category,) = categories.items
-        assert {record.standing.category_id for record in first_category} == {two.category_id}
-        criteria = [record.standing.criterion for record in first_category]
+        assert {record.result.category_id for record in first_category} == {two.category_id}
+        criteria = [record.result.criterion for record in first_category]
         assert criteria == sorted(criteria, key=list(RecordCriterion).index)
         while True:
             indexed, failed = await uow.search_projection.process_batch(limit=100)
@@ -198,16 +198,16 @@ async def test_listing_filters_sorts_and_reports_holder_facts(
         grid = await records.list_record_categories(filters=search, page_size=1)
         assert grid.total == 1
         (row,) = grid.items
-        assert [record.standing.title_id for record in row if record.search_match] == [two.title_id]
+        assert [record.result.title_id for record in row if record.search_match] == [two.title_id]
         assert any(not record.search_match for record in row)
         series = await records.list_record_series(filters=replace(search, criteria=smallest.criteria), page_size=1)
         assert series.total == 1
-        assert [record.standing.title_id for record in series.items[0][1]] == [two.title_id]
+        assert [record.result.title_id for record in series.items[0][1]] == [two.title_id]
         conflict = replace(search, criteria=(RecordCriterion.FASTEST,))
         assert (await records.list_record_categories(filters=conflict, page_size=1)).total == 0
         three = replace(all_time, door_opening=DoorOpeningFilter.parse("3x1-3"))
         (sized,) = (await records.list_record_categories(filters=three, page_size=5)).items
-        sized_shape = sized[0].standing.category.shape
+        sized_shape = sized[0].result.category.shape
         assert isinstance(sized_shape, DoorShape)
         assert sized_shape.size == "3x3"
         assert sized[0].door_opening == DoorOpeningSize(3, 3, 1)
@@ -216,7 +216,7 @@ async def test_listing_filters_sorts_and_reports_holder_facts(
         assert RecordCriterion.SMALLEST in choices.criteria
         combined = replace(three, criteria=(RecordCriterion.SMALLEST, RecordCriterion.FIRST))
         ((first, smallest_record),) = (await records.list_record_categories(filters=combined, page_size=5)).items
-        assert {first.standing.criterion, smallest_record.standing.criterion} == {
+        assert {first.result.criterion, smallest_record.result.criterion} == {
             RecordCriterion.FIRST,
             RecordCriterion.SMALLEST,
         }
@@ -231,18 +231,18 @@ async def test_listing_filters_sorts_and_reports_holder_facts(
 
         tagged = replace(smallest, tag_slugs=(pattern.slug,))
         (tagged_category,) = (await records.list_record_categories(filters=tagged, page_size=1)).items
-        assert [record.standing.title_id for record in tagged_category] == [two.title_id]
+        assert [record.result.title_id for record in tagged_category] == [two.title_id]
         tagged_choices = await records.record_category_choices(filters=tagged)
         assert tagged_choices.openings == ("2x2", "nxn")
         assert tagged_choices.patterns == (RecordFilterOption(pattern.slug, "Woven"),)
 
         # A title shares its all-time record's ID.
-        standing = await records.get_title_standing(two.title_id, RecordVersionShortcut.ALL_TIME)
-        assert standing is not None
-        assert standing.holder_build_ids == (small_id,)
+        result = await records.get_title_result(two.title_id, RecordVersionShortcut.ALL_TIME)
+        assert result is not None
+        assert result.holder_build_ids == (small_id,)
         # Follows key releases without leading zeros, so lookups do too.
-        assert await records.get_title_standing(two.title_id, "01") is None
-        (period,) = standing.history
+        assert await records.get_title_result(two.title_id, "01") is None
+        (period,) = result.history
         assert period.build_ids == (small_id,)
         assert period.held_until is None
         assert period.metrics == two.metrics
@@ -350,7 +350,7 @@ async def test_exact_tag_sets_and_orientation_select_one_category_per_size(
                 ),
                 page_size=20,
             )
-        return {(record.standing.name.inline, record.standing.holder_build_ids) for (record,) in page.items}
+        return {(record.result.name.inline, record.result.holder_build_ids) for (record,) in page.items}
 
     # The 3x3 door also holds the plain No Slime category, since it meets each subset of its restrictions.
     exact_regular = RecordListFilters(
@@ -443,7 +443,7 @@ async def test_restriction_match_modes_follow_tiers(
                 ),
                 page_size=20,
             )
-        holders = {build_id for (record,) in page.items for build_id in record.standing.holder_build_ids}
+        holders = {build_id for (record,) in page.items for build_id in record.result.holder_build_ids}
         return {build.id for build in listed.items}, holders
 
     assert await found((semi.slug,), SetMatchMode.ALL) == ({ids["full"], ids["semi"]},) * 2
@@ -518,7 +518,7 @@ async def test_pattern_restriction_showcase_and_creator_filters(
         """The holders of each matching category's smallest record, sorted."""
         async with factory() as uow:
             page = await uow.record_queries.list_record_categories(filters=filters, page_size=20)
-        return sorted(build_id for (record,) in page.items for build_id in record.standing.holder_build_ids)
+        return sorted(build_id for (record,) in page.items for build_id in record.result.holder_build_ids)
 
     # The funnel door also holds its plain category, since it meets each subset of its restrictions.
     assert await holders() == sorted([ids["full"], ids["funnel"], ids["funnel"], ids["trapdoor"]])
@@ -750,7 +750,7 @@ async def test_series_group_sizes_under_one_heading(migrated_session_factory: as
         assert {record.series_name for record in plain} == {plain[0].series_name}
         assert "2x2" in plain[0].category_name.inline
         assert "2x2" not in plain[0].series_name.inline
-        assert key == min(record.standing.category_id for record in plain)
+        assert key == min(record.result.category_id for record in plain)
         ((_, (only,)),) = (
             await uow.record_queries.list_record_series(selector=first.next.selector(), filters=smallest, page_size=1)
         ).items
@@ -759,7 +759,7 @@ async def test_series_group_sizes_under_one_heading(migrated_session_factory: as
             filters=smallest, sort=RecordCategorySort.RECENTLY_CHANGED, page_size=2
         )
         assert recent.total == 2
-        assert {series: len(records) for series, records in recent.items} == {key: 2, only.standing.category_id: 1}
+        assert {series: len(records) for series, records in recent.items} == {key: 2, only.result.category_id: 1}
         empty = await uow.record_queries.list_record_series(
             selector=PageSelector(offset=2), filters=smallest, page_size=1
         )
@@ -769,7 +769,7 @@ async def test_series_group_sizes_under_one_heading(migrated_session_factory: as
         frontier = replace(smallest, criteria=(RecordCriterion.FRONTIER,))
         ((_, (two, three)),) = (await uow.record_queries.list_record_series(filters=frontier, page_size=1)).items
         # Listings skip the rest of the evidence, but series show each size's frontier.
-        frontiers = (two.standing.outcome.frontier, three.standing.outcome.frontier)
+        frontiers = (two.result.outcome.frontier, three.result.outcome.frontier)
         assert [[p.volume for p in f.points] if f else None for f in frontiers] == [[32], [48]]
 
 

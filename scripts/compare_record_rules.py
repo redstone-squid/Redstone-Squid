@@ -1,4 +1,4 @@
-"""Capture a baseline checkout's smallest-door standings and replay them in a proposed checkout."""
+"""Capture a baseline checkout's smallest-door results and replay them in a proposed checkout."""
 
 import argparse
 import asyncio
@@ -12,7 +12,7 @@ from squid.config import load_worker_process_config
 from squid.core.actors import ActingContext
 from squid.core.persistence.engine import DatabaseEngine
 from squid.core.records.application.computation.calculator import RecordCalculator
-from squid.core.records.application.computation.rules_review import RulesReview, StandingChange
+from squid.core.records.application.computation.rules_review import ResultChange, RulesReview
 from squid.core.records.domain import BuildKind
 
 
@@ -30,16 +30,16 @@ async def capture() -> RulesReview:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=("capture", "compare"))
-    parser.add_argument("baseline", type=Path, help="JSON file containing the frozen catalogue and baseline standings")
+    parser.add_argument("baseline", type=Path, help="JSON file containing the frozen catalogue and baseline results")
     args = parser.parse_args()
     if args.command == "capture":
         review = asyncio.run(capture())
         args.baseline.write_text(review.model_dump_json(), encoding="utf-8")
-        print(f"Captured {len(review.snapshot.sources)} doors and {len(review.baseline)} standings.")
+        print(f"Captured {len(review.snapshot.sources)} doors and {len(review.baseline)} results.")
     else:
         review = RulesReview.model_validate_json(args.baseline.read_bytes())
         changes = review.changes(RecordCalculator())
-        print(TypeAdapter(tuple[StandingChange, ...]).dump_json(changes, indent=2).decode())
+        print(TypeAdapter(tuple[ResultChange, ...]).dump_json(changes, indent=2).decode())
 
 
 if __name__ == "__main__":

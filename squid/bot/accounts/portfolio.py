@@ -9,7 +9,7 @@ import squid_ui as sl
 import squid_ui.ext.discord as sd
 from squid.bot.app import RedstoneSquid
 from squid.bot.catalogue.browse import BuildBrowseScreen
-from squid.bot.catalogue.standings import HistoryScreen
+from squid.bot.catalogue.build_records import HistoryScreen
 from squid.bot.routes import AppRequest, AppRoutes, ScreenUnavailable
 from squid.bot.ui import tr, truncate_display_text
 from squid.core.builds.application.queries import Specialist

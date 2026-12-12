@@ -75,9 +75,9 @@ long-lived client gave 892 → 402 ms for records and 523 → 240 ms for search.
 Use the long-lived comparison for steady state. Python GC took 452 ms in the
 original paired warm search sample and 35 ms in the original long-lived one.
 
-The records listing now pages title and outcome IDs before hydrating standings.
+The records listing now pages title and outcome IDs before hydrating results.
 Name-based sorts resolve the latest wording for eligible titles in bulk. The
-original plan made 60,928 latest-definition probes across 30,463 standings.
+original plan made 60,928 latest-definition probes across 30,463 results.
 The resulting pages and links matched for all four sorts across first, next,
 backward and offset pages in both all-time and Java up-to-date scopes.
 

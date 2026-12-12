@@ -66,7 +66,7 @@ class PreviewRecord:
     """A record the build would enter, at all-time (`release` None) or at one release.
 
     `record_id` is the title's, or None when the title has never been published. In a
-    preview of an edit, `previous_outcome` is the build's standing before the edit, or None
+    preview of an edit, `previous_outcome` is the build's result before the edit, or None
     when the build is not in this record yet.
     """
 
@@ -101,10 +101,10 @@ class RecordPreview:
     compared: bool = False
     """Whether this previews an edit against the build as it stands, filling `previous_outcome`."""
     left: tuple[PreviewRecord, ...] = ()
-    """When compared, the records the build is in now and would leave, at their current standing."""
+    """When compared, the records the build is in now and would leave, at their current result."""
 
     def compared_with(self, current: RecordPreview) -> RecordPreview:
-        """This preview of an edit, with each record's standing in `current`, the build before it."""
+        """This preview of an edit, with each record's result in `current`, the build before it."""
         before = {record.identity: record for record in current.records}
         after = {record.identity for record in self.records}
         return replace(
@@ -361,7 +361,7 @@ class RecordPreviews:
             inputs = await uow.record_previews.capture_build(build_id, release_id, uow.build_queries, self._candidates)
         if isinstance(inputs, RecordPreview):
             return inputs
-        rows = await self.engine.standings(inputs.snapshot, inputs.candidate, inputs.releases)
+        rows = await self.engine.results(inputs.snapshot, inputs.candidate, inputs.releases)
         return await self._describe(inputs, rows)
 
     async def _evaluate(self, subject: StoredDraft | SubmissionDetail | BuildProposal) -> RecordPreview:

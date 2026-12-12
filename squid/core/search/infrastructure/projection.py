@@ -54,7 +54,7 @@ from squid.core.records.infrastructure.reads import (
     TimelineCurrent,
     in_scope,
     title_definitions,
-    title_standing,
+    title_result,
 )
 from squid.core.search.application.results import RecordDocumentKey
 from squid.core.search.domain import ACCOUNT_ID_STORAGE, FieldValue, SearchScope
@@ -106,7 +106,7 @@ SEARCH_PROJECTION_QUEUE_SPEC = QueueSpec(
 class RecordProjectionSource:
     """A record title's fields in one scope, for its search document.
 
-    `release` is None for all-time. A retired standing has no holders in its scope.
+    `release` is None for all-time. A retired result has no holders in its scope.
     """
 
     record_id: int
@@ -537,7 +537,7 @@ class SearchProjectionLoader:
     async def _record(self, key: RecordDocumentKey) -> SearchProjection | None:
         """Load a title at all-time or at a release an alias targets.
 
-        A scope without a current standing is retired, and is searchable only if it once had one.
+        A scope without a current result is retired, and is searchable only if it once had one.
         """
         if key.version_id is not None and not await self._session.scalar(
             select(RecordVersionAlias.version_id)
@@ -547,8 +547,8 @@ class SearchProjectionLoader:
         ):
             return None
         scope = RecordVersionShortcut.ALL_TIME if key.version_id is None else str(key.version_id)
-        standing = await title_standing(self._session, title_id=key.record_id, version=scope)
-        if standing is None:
+        result = await title_result(self._session, title_id=key.record_id, version=scope)
+        if result is None:
             return None
         current = await self._session.scalar(
             select(TimelineCurrent.id)
@@ -556,11 +556,11 @@ class SearchProjectionLoader:
             .exists()
             .select()
         )
-        if not (current or standing.history or standing.retired_at):
+        if not (current or result.history or result.retired_at):
             return None
         definitions = await title_definitions(self._session, (key.record_id,))
         title_parts = definitions[key.record_id][1].title_parts if key.record_id in definitions else None
-        outcome = standing.outcome
+        outcome = result.outcome
         # Holder snapshots carry the record category title. The build document
         # supplies the actual build title and its public credits in one join.
         rows = (
@@ -593,22 +593,22 @@ class SearchProjectionLoader:
             for title, creators, account_ids in (documents[holder.build_id],)
         )
         former = sorted(
-            {build_id for period in standing.history for build_id in period.build_ids} - set(outcome.holder_build_ids)
+            {build_id for period in result.history for build_id in period.build_ids} - set(outcome.holder_build_ids)
         )
         return build_record_projection(
             RecordProjectionSource(
                 record_id=key.record_id,
-                criterion=standing.criterion,
-                build_kind=standing.build_kind,
-                category_id=standing.category_id,
-                category=standing.category,
-                catalogue_name=standing.name,
+                criterion=result.criterion,
+                build_kind=result.build_kind,
+                category_id=result.category_id,
+                category=result.category,
+                catalogue_name=result.name,
                 retired=not current,
                 title_parts=title_parts,
-                category_values=await self._record_category_values(standing.category),
+                category_values=await self._record_category_values(result.category),
                 former_holder_ids=tuple(former),
                 tied_build_ids=outcome.ties,
-                release=standing.release,
+                release=result.release,
             ),
             holders,
         )

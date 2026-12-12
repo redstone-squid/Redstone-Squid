@@ -17,7 +17,7 @@ from squid.core.records.domain.frontier import FrontierPoint
 from tests.support.catalogue import catalogue_name
 
 
-def test_new_performance_displaces_two_points_and_keeps_endpoint_standings() -> None:
+def test_new_performance_displaces_two_points_and_keeps_endpoint_results() -> None:
     small = FrontierPoint(40, (16,), (1,), ())
     fast = FrontierPoint(120, (4,), (2,), ())
     previous = (small, FrontierPoint(80, (10,), (3,), ()), FrontierPoint(100, (8,), (4,), ()), fast)

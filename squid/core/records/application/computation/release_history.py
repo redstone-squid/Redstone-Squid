@@ -10,7 +10,7 @@ from itertools import pairwise
 from squid.core.records.application.computation.results import ComputedRecordResult
 from squid.core.records.application.history import DoorHolderPeriod
 from squid.core.records.application.measurements import metric_snapshot
-from squid.core.records.application.standings import StandingHolder, StandingOutcome
+from squid.core.records.application.results import RecordHolder, RecordOutcome
 from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.frontier import FrontierPoint, FrontierResolution
 from squid.core.records.domain.models import RecordCriterion
@@ -25,7 +25,7 @@ class ReleasePeriod:
     held_until: datetime | None
     releases: tuple[tuple[int, int], ...] | None
     """Half-open runs of actual version IDs in this edition, or None for all-time."""
-    outcome: StandingOutcome
+    outcome: RecordOutcome
     current: bool
 
     @property
@@ -35,7 +35,7 @@ class ReleasePeriod:
 
 @dataclass(slots=True)
 class _Coverage:
-    outcome: StandingOutcome
+    outcome: RecordOutcome
     current_releases: set[int] = field(default_factory=set)
     # Entering and leaving an outcome both toggle these releases at the boundary,
     # so a population that keeps the outcome across a boundary leaves it unchanged.
@@ -85,7 +85,7 @@ class ReleaseHistory:
             return
         outcomes = self._titles[category, record.criterion]
 
-        def coverage(outcome: StandingOutcome) -> _Coverage:
+        def coverage(outcome: RecordOutcome) -> _Coverage:
             key = json.dumps(outcome.payload(), sort_keys=True, separators=(",", ":"))
             return outcomes.setdefault(key, _Coverage(outcome))
 
@@ -108,11 +108,11 @@ class ReleaseHistory:
         )
 
     @staticmethod
-    def _current(record: ComputedRecordResult) -> StandingOutcome:
+    def _current(record: ComputedRecordResult) -> RecordOutcome:
         candidates = {candidate.build_id: candidate for candidate in record.category.candidates}
         resolution = record.resolution
-        return StandingOutcome(
-            tuple(StandingHolder(id_, metric_snapshot(record, candidates[id_])) for id_ in resolution.holder_ids),
+        return RecordOutcome(
+            tuple(RecordHolder(id_, metric_snapshot(record, candidates[id_])) for id_ in resolution.holder_ids),
             resolution.tied_ids,
             resolution.gaps,
             record.history_complete,
@@ -120,7 +120,7 @@ class ReleaseHistory:
         )
 
     @staticmethod
-    def _past(record: ComputedRecordResult) -> Iterator[tuple[datetime, datetime | None, StandingOutcome]]:
+    def _past(record: ComputedRecordResult) -> Iterator[tuple[datetime, datetime | None, RecordOutcome]]:
         """Yield each dated holder period with the outcome it implies."""
         if record.frontier is not None:
             # Frontier history dates each point. Slice it where any point starts or ends.
@@ -137,8 +137,8 @@ class ReleaseHistory:
                     yield (
                         start,
                         end,
-                        StandingOutcome(
-                            tuple(StandingHolder(id_, {}) for id_ in holders),
+                        RecordOutcome(
+                            tuple(RecordHolder(id_, {}) for id_ in holders),
                             frontier=FrontierResolution(
                                 tuple(FrontierPoint(p.volume, p.timings, p.holder_ids, ()) for p in active)
                             ),
@@ -149,10 +149,10 @@ class ReleaseHistory:
         for period in record.history:
             configurations = period.configuration_ids if isinstance(period, DoorHolderPeriod) else None
             holders = tuple(
-                StandingHolder(id_, metric_snapshot(record, candidates[id_], configuration_ids=configurations))
+                RecordHolder(id_, metric_snapshot(record, candidates[id_], configuration_ids=configurations))
                 for id_ in period.build_ids
             )
-            yield period.held_from, period.held_until, StandingOutcome(holders)
+            yield period.held_from, period.held_until, RecordOutcome(holders)
 
 
 def _runs(ids: set[int]) -> tuple[tuple[int, int], ...]:

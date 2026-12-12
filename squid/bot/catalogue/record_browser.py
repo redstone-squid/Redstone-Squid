@@ -9,9 +9,9 @@ from discord.utils import format_dt
 import squid_ui as sl
 import squid_ui_widgets as sp
 from squid.bot.catalogue import CATALOGUE_PAGE_SIZE, MAX_CATALOGUE_PAGE_SIZE
-from squid.bot.catalogue.record_display import BuildOpener, record_result_line, record_standings
+from squid.bot.catalogue.build_records import history_action
+from squid.bot.catalogue.record_display import BuildOpener, record_result_line, record_results
 from squid.bot.catalogue.rows import catalogue_row
-from squid.bot.catalogue.standings import history_action
 from squid.bot.follows import follow_control
 from squid.bot.routes import AppNode, AppRequest
 from squid.bot.ui import tr
@@ -94,7 +94,7 @@ def record_browser(
             details.append(sl.note(md_tr(t"record-browse-changed = Changed {changed_at}")))
         if record.refresh_pending:
             details.append(sl.note(tr(t"record-browse-pending = Newer inputs are waiting to be checked.")))
-        return record_standings(
+        return record_results(
             record.catalogue_name.formal,
             record.criterion,
             record.holder_build_ids,

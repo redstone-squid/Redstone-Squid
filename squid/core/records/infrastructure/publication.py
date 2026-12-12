@@ -17,7 +17,7 @@ from squid.core.events.infrastructure.repository import publish_domain_event
 from squid.core.records.application.computation.batch import ComputationBatch, RebuildSummary
 from squid.core.records.application.computation.progress import record_rebuild_checkpoint
 from squid.core.records.application.computation.snapshots import PriorPublication
-from squid.core.records.application.standings import StandingOutcome
+from squid.core.records.application.results import RecordOutcome
 from squid.core.records.domain import BuildKind, CandidateGap, FormattedTitle, RecordCriterion
 from squid.core.records.domain.categories import CategoryIdentity, ScopedCategory
 from squid.core.records.domain.events import RecordChangeKind, RecordRunPublished
@@ -81,7 +81,7 @@ class _DefinitionWrite:
 
 
 class PostgresRecordPublication:
-    """Stage a computed batch's titles, standings and memberships in the caller's transaction."""
+    """Stage a computed batch's titles, results and memberships in the caller's transaction."""
 
     def __init__(
         self,
@@ -116,7 +116,7 @@ class PostgresRecordPublication:
     async def prior_publication(self, kind: BuildKind, build_ids: frozenset[int]) -> PriorPublication:
         """Read the kind's live categories and the live categories `build_ids` belong to.
 
-        A category is live in a catalogue scope while one of its titles has a current standing there.
+        A category is live in a catalogue scope while one of its titles has a current result there.
         """
         session = self._active_session()
         releases = await self.catalogue_releases(kind)
@@ -170,7 +170,7 @@ class PostgresRecordPublication:
         published is left alone, so a slow batch cannot undo a faster, newer one.
         Each scope's category members are kept for later affected sets. A backstop
         batch records drift for scopes outside `batch.expected_changes`. Changed
-        standings become one `RecordRunPublished` event.
+        results become one `RecordRunPublished` event.
         """
         session = self._active_session()
         await session.execute(
@@ -241,7 +241,7 @@ class PostgresRecordPublication:
         drift: list[RecordDriftRow] = []
         if batch.expected_changes is not None:
             unexpected = categories - batch.expected_changes
-            published = await _published_standings(session, unexpected, ids)
+            published = await _published_results(session, unexpected, ids)
             computed = {
                 (record.version_id, record.category.identity, record.criterion): record
                 for record in records
@@ -249,13 +249,13 @@ class PostgresRecordPublication:
             }
             for scope in published.keys() | computed.keys():
                 version_id, key, criterion = scope
-                standing = published.get(scope)
+                result = published.get(scope)
                 record = computed.get(scope)
-                title_id = standing[0] if standing is not None else definitions[criterion, ids[key]].record_id
+                title_id = result[0] if result is not None else definitions[criterion, ids[key]].record_id
                 old: dict[str, object] = {}
                 new: dict[str, object] = {}
-                if standing is not None:
-                    outcome = standing[1]
+                if result is not None:
+                    outcome = result[1]
                     previous = memberships.get((version_id, key))
                     old = _drift_facts(
                         outcome.holder_build_ids,
@@ -475,15 +475,15 @@ async def category_memberships(
     return populations
 
 
-async def _published_standings(
+async def _published_results(
     session: AsyncSession, categories: frozenset[ScopedCategory], ids: Mapping[CategoryIdentity, int]
-) -> dict[tuple[int | None, CategoryIdentity, RecordCriterion], tuple[int, StandingOutcome]]:
+) -> dict[tuple[int | None, CategoryIdentity, RecordCriterion], tuple[int, RecordOutcome]]:
     """Read the title and current outcome of each criterion in `categories`' scopes."""
     by_id = {id_: category for category, id_ in ids.items()}
     scopes: dict[int, set[int | None]] = defaultdict(set)
     for version_id, category in categories:
         scopes[ids[category]].add(version_id)
-    standings: dict[tuple[int | None, CategoryIdentity, RecordCriterion], tuple[int, StandingOutcome]] = {}
+    results: dict[tuple[int | None, CategoryIdentity, RecordCriterion], tuple[int, RecordOutcome]] = {}
     for chunk in batched(sorted(scopes), _CATEGORY_FILTER_LIMIT, strict=False):
         rows = await session.execute(
             select(
@@ -500,11 +500,11 @@ async def _published_standings(
         for title_id, category_id, criterion, releases, payload in rows:
             covered: set[int | None] = {None} if releases is None else set(release_ids(releases))
             for version_id in scopes[category_id] & covered:
-                standings[version_id, by_id[category_id], RecordCriterion(criterion)] = (
+                results[version_id, by_id[category_id], RecordCriterion(criterion)] = (
                     title_id,
-                    StandingOutcome.from_payload(payload),
+                    RecordOutcome.from_payload(payload),
                 )
-    return standings
+    return results
 
 
 def _drift_facts(

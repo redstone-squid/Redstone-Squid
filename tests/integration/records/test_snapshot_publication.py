@@ -25,7 +25,7 @@ from squid.core.records.application import RecordComputationService
 from squid.core.records.application.computation.batch import ComputationBatch, RebuildSummary
 from squid.core.records.application.computation.snapshots import RecordSnapshot
 from squid.core.records.application.preview import CandidateCache, RecordPreviews
-from squid.core.records.application.standings import StandingHolder, StandingOutcome
+from squid.core.records.application.results import RecordHolder, RecordOutcome
 from squid.core.records.domain import BuildKind, RecordCriterion
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.records.infrastructure.reads import release_outcome_at
@@ -164,7 +164,7 @@ async def test_older_snapshot_cannot_replace_a_newer_publication(
         )
         historical = await outcome(version_id=release_id, at=completed)
         assert historical is not None
-        assert historical.holders == (StandingHolder(build_id, {"volume": 50, "timing": None}),)
+        assert historical.holders == (RecordHolder(build_id, {"volume": 50, "timing": None}),)
         assert await outcome(version_id=release_id) == historical
         assert await outcome(version_id=latest_id) is None
     assert newer.changed > 0
@@ -380,7 +380,7 @@ async def test_preview_saved_draft_and_historical_edit_without_publishing(
     edited = next(row for row in archived.records if row.criterion == "smallest")
     assert edited.outcome == "holds"
     assert edited.current_holders == smallest.current_holders
-    # The incumbent already holds its record, so the edit is compared with that standing.
+    # The incumbent already holds its record, so the edit is compared with that result.
     assert archived.compared
     assert edited.previous_outcome == "holds"
     async with sessions() as session:
@@ -390,11 +390,11 @@ async def test_preview_saved_draft_and_historical_edit_without_publishing(
 
 
 async def _current_volumes(session: AsyncSession) -> set[object]:
-    """Return the volumes the current standings' holders are measured at."""
+    """Return the volumes the current results' holders are measured at."""
     payloads = await session.scalars(
         select(TimelineOutcome.payload).join(TimelineCurrent, TimelineCurrent.outcome_id == TimelineOutcome.id)
     )
-    outcomes = [StandingOutcome.from_payload(payload) for payload in payloads]
+    outcomes = [RecordOutcome.from_payload(payload) for payload in payloads]
     return {holder.measurement.get("volume") for outcome in outcomes for holder in outcome.holders}
 
 

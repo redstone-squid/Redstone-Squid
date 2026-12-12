@@ -5,7 +5,7 @@ from functools import partial
 
 import squid_ui as sl
 from squid.bot.catalogue.build_label import build_label
-from squid.bot.catalogue.standings import HOLDER_LIMIT
+from squid.bot.catalogue.build_records import HOLDER_LIMIT
 from squid.bot.routes import AppNode, AppRequest
 from squid.bot.ui import tr
 from squid.core.catalogue.domain import FormalHeading
@@ -54,7 +54,7 @@ def record_result_line(record: PublicRecordSummary | RecordSearchHit) -> Text:
     return Text.join(" · ", parts)
 
 
-def record_standings(
+def record_results(
     heading: FormalHeading,
     criterion: RecordCriterion,
     holders: Sequence[int],

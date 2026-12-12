@@ -17,7 +17,7 @@ from squid.core.builds.domain import (
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.filters import MatchMode, MeasurementBounds, SetMatchMode
 from squid.core.records.application.metrics import RecordHolderSummary, RecordMetric
-from squid.core.records.application.standings import RecordHolderPeriod, RecordStatus, TitleStanding
+from squid.core.records.application.results import RecordHolderPeriod, RecordStatus, TitleResult
 from squid.core.records.domain import BuildKind, CandidateGap, RecordCriterion, RecordVersionShortcut
 from squid.core.records.domain.categories import CategorySearch
 from squid.core.records.domain.frontier import FrontierResolution
@@ -49,7 +49,7 @@ class RecordReleaseAlias:
 
 @dataclass(frozen=True, slots=True)
 class RecordEditionReleases:
-    """An edition's aliases and the releases with current standings, newest first."""
+    """An edition's aliases and the releases with current results, newest first."""
 
     edition: Edition
     aliases: tuple[RecordReleaseAlias, ...]
@@ -60,7 +60,7 @@ class RecordEditionReleases:
 class ReleaseRun:
     """Neighbouring releases, newest first, at which a title has the same holders and measurements.
 
-    A release without a standing ends a run, so a run never spans a gap.
+    A release without a result ends a run, so a run never spans a gap.
     """
 
     releases: tuple[RecordRelease, ...]
@@ -193,13 +193,13 @@ class DoorOpeningSize:
 
 
 @dataclass(frozen=True, slots=True)
-class GroupedStanding:
-    """A standing listed under its category, named without its criterion.
+class GroupedResult:
+    """A result listed under its category, named without its criterion.
 
     `series_name` also leaves out the door opening or extender length.
     """
 
-    standing: TitleStanding
+    result: TitleResult
     category_name: CatalogueName
     series_name: CatalogueName
     door_opening: DoorOpeningSize | None = None
@@ -208,7 +208,7 @@ class GroupedStanding:
 
 @dataclass(frozen=True, slots=True)
 class PublicRecordSummary:
-    """A record's current standing in a public list, with summaries of its visible holders.
+    """A record's current result in a public list, with summaries of its visible holders.
 
     `release` is None for all-time. `holder_build_ids` keeps hidden holders' IDs.
     """
@@ -231,27 +231,25 @@ class PublicRecordSummary:
     refresh_pending: bool = False
 
     @classmethod
-    def from_standing(cls, standing: TitleStanding, builds: Mapping[int, PublicBuildSummary]) -> Self:
+    def from_result(cls, result: TitleResult, builds: Mapping[int, PublicBuildSummary]) -> Self:
         """Attach summaries of the holders present in `builds`; hidden holders are left out."""
         return cls(
-            record_id=standing.title_id,
-            catalogue_name=standing.name,
-            criterion=standing.criterion,
-            build_kind=standing.build_kind,
-            category_id=standing.category_id,
-            edition=standing.edition,
-            release=standing.release,
-            status=standing.status,
-            holder_build_ids=standing.holder_build_ids,
-            holders=tuple(
-                RecordHolderSummary.from_build(builds[id]) for id in standing.holder_build_ids if id in builds
-            ),
-            tied_build_ids=standing.outcome.ties,
-            metrics={} if standing.criterion is RecordCriterion.FRONTIER else standing.metrics,
-            frontier=standing.outcome.frontier,
-            holder_since=standing.holder_since,
-            changed_at=standing.changed_at,
-            refresh_pending=standing.refresh_pending,
+            record_id=result.title_id,
+            catalogue_name=result.name,
+            criterion=result.criterion,
+            build_kind=result.build_kind,
+            category_id=result.category_id,
+            edition=result.edition,
+            release=result.release,
+            status=result.status,
+            holder_build_ids=result.holder_build_ids,
+            holders=tuple(RecordHolderSummary.from_build(builds[id]) for id in result.holder_build_ids if id in builds),
+            tied_build_ids=result.outcome.ties,
+            metrics={} if result.criterion is RecordCriterion.FRONTIER else result.metrics,
+            frontier=result.outcome.frontier,
+            holder_since=result.holder_since,
+            changed_at=result.changed_at,
+            refresh_pending=result.refresh_pending,
         )
 
 
@@ -265,14 +263,14 @@ class CategoryRecord:
     search_match: bool = False
 
     @classmethod
-    def of(cls, record: GroupedStanding, mentions: Mapping[int, PublicBuildMention]) -> Self:
-        standing = record.standing
+    def of(cls, record: GroupedResult, mentions: Mapping[int, PublicBuildMention]) -> Self:
+        result = record.result
         return cls(
-            standing.title_id,
-            standing.name,
-            standing.criterion,
-            {} if standing.criterion is RecordCriterion.FRONTIER else standing.metrics,
-            tuple(mentions[id] for id in standing.holder_build_ids if id in mentions),
+            result.title_id,
+            result.name,
+            result.criterion,
+            {} if result.criterion is RecordCriterion.FRONTIER else result.metrics,
+            tuple(mentions[id] for id in result.holder_build_ids if id in mentions),
             record.search_match,
         )
 
@@ -297,14 +295,14 @@ class RecordCategorySummary:
     release: RecordRelease | None = None
 
     @classmethod
-    def of(cls, records: tuple[GroupedStanding, ...], mentions: Mapping[int, PublicBuildMention]) -> Self:
-        first = records[0].standing
+    def of(cls, records: tuple[GroupedResult, ...], mentions: Mapping[int, PublicBuildMention]) -> Self:
+        first = records[0].result
         return cls(
             build_kind=first.build_kind,
             edition=first.edition,
             category_id=first.category_id,
             catalogue_name=records[0].category_name,
-            changed_at=_latest(record.standing.changed_at for record in records),
+            changed_at=_latest(record.result.changed_at for record in records),
             release=first.release,
             door_opening=records[0].door_opening,
             records=tuple(CategoryRecord.of(record, mentions) for record in records),
@@ -360,37 +358,35 @@ class RecordSeries:
     release: RecordRelease | None = None
 
     @classmethod
-    def of(
-        cls, series_id: int, records: tuple[GroupedStanding, ...], mentions: Mapping[int, PublicBuildMention]
-    ) -> Self:
-        first = records[0].standing
+    def of(cls, series_id: int, records: tuple[GroupedResult, ...], mentions: Mapping[int, PublicBuildMention]) -> Self:
+        first = records[0].result
         return cls(
             build_kind=first.build_kind,
             edition=first.edition,
             series_id=series_id,
             catalogue_name=records[0].series_name,
-            changed_at=_latest(record.standing.changed_at for record in records),
+            changed_at=_latest(record.result.changed_at for record in records),
             release=first.release,
             records=tuple(
                 SeriesRecord(
-                    standing.title_id,
-                    standing.name,
-                    standing.criterion,
-                    {} if standing.criterion is RecordCriterion.FRONTIER else standing.metrics,
-                    tuple(mentions[id] for id in standing.holder_build_ids if id in mentions),
+                    result.title_id,
+                    result.name,
+                    result.criterion,
+                    {} if result.criterion is RecordCriterion.FRONTIER else result.metrics,
+                    tuple(mentions[id] for id in result.holder_build_ids if id in mentions),
                     record.door_opening,
-                    standing.category.length,
+                    result.category.length,
                     tuple(
                         SeriesFrontierPoint(
                             point.volume,
                             point.timings,
                             tuple(mentions[id] for id in point.holder_ids if id in mentions),
                         )
-                        for point in (standing.outcome.frontier.points if standing.outcome.frontier else ())
+                        for point in (result.outcome.frontier.points if result.outcome.frontier else ())
                     ),
                 )
                 for record in records
-                for standing in (record.standing,)
+                for result in (record.result,)
             ),
         )
 
@@ -473,7 +469,7 @@ class RecordViewer:
 
 @dataclass(frozen=True, slots=True)
 class PublicRecordDetail:
-    """A record's standing in one scope, with the public builds it names.
+    """A record's result in one scope, with the public builds it names.
 
     `release` is None for all-time. A scope without holders has `retired_at`, and
     `history` still shows who held it last. `contender_builds` are the non-holders
@@ -520,25 +516,25 @@ class PublicRecordDetail:
         return tuple(build.id for build in self.holder_builds)
 
     @classmethod
-    def from_standing(
+    def from_result(
         cls,
-        standing: TitleStanding,
+        result: TitleResult,
         builds: Mapping[int, PublicBuildSummary],
         releases: tuple[ReleaseRun, ...] = (),
     ) -> Self:
         """Attach public summaries, leaving out builds missing from `builds`."""
-        outcome = standing.outcome
+        outcome = result.outcome
         holders = set(outcome.holder_build_ids)
-        priority = standing.criterion.comparison_fields(standing.build_kind)
-        open_period = standing.history[-1] if standing.history else None
+        priority = result.criterion.comparison_fields(result.build_kind)
+        open_period = result.history[-1] if result.history else None
         return cls(
-            record_id=standing.title_id,
-            catalogue_name=standing.name,
-            build_kind=standing.build_kind,
-            criterion=standing.criterion,
-            category_id=standing.category_id,
-            edition=standing.edition,
-            release=standing.release,
+            record_id=result.title_id,
+            catalogue_name=result.name,
+            build_kind=result.build_kind,
+            criterion=result.criterion,
+            category_id=result.category_id,
+            edition=result.edition,
+            release=result.release,
             holder_builds=tuple(builds[id] for id in outcome.holder_build_ids if id in builds),
             tied_builds=tuple(builds[id] for id in outcome.ties if id in builds),
             contender_builds=tuple(
@@ -547,7 +543,7 @@ class PublicRecordDetail:
                 if id in builds
             ),
             gaps=tuple(sorted(outcome.gaps, key=lambda gap: priority.index(gap.field))),
-            metrics={} if standing.criterion is RecordCriterion.FRONTIER else standing.metrics,
+            metrics={} if result.criterion is RecordCriterion.FRONTIER else result.metrics,
             frontier=outcome.frontier,
             holder_since=open_period.held_from
             if open_period is not None and open_period.held_until is None and set(open_period.build_ids) == holders
@@ -559,10 +555,10 @@ class PublicRecordDetail:
                         RecordHolderSummary.from_build(builds[id]) for id in period.build_ids if id in builds
                     ),
                 )
-                for period in standing.history
+                for period in result.history
             ),
             releases=releases,
-            retired_at=standing.retired_at,
-            published_at=standing.published_at,
-            previous_publication_at=standing.previous_publication_at,
+            retired_at=result.retired_at,
+            published_at=result.published_at,
+            previous_publication_at=result.previous_publication_at,
         )

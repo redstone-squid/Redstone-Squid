@@ -75,10 +75,10 @@ async def test_frontier_gain_displaces_two_points_and_replay_is_silent(
     replay = await rebuild()
     assert replay.changed == 0
     async with factory() as uow:
-        standing = await uow.record_queries.get_title_standing(record_id, "all_time")
-    assert standing is not None
-    assert standing.outcome.frontier is not None
-    assert [point.volume for point in standing.outcome.frontier.points] == [80, 85, 160]
+        result = await uow.record_queries.get_title_result(record_id, "all_time")
+    assert result is not None
+    assert result.outcome.frontier is not None
+    assert [point.volume for point in result.outcome.frontier.points] == [80, 85, 160]
     async with sessions() as session:
         events = (
             await session.scalars(select(DomainEvent).where(DomainEvent.event_type == "record_run.published"))
@@ -175,7 +175,7 @@ async def test_frontier_inspection_and_revival_keep_achievement_identity(
                 .order_by(TimelinePublication.id)
             )
         ).all()
-    # Squid published the standing, its narrower frontier, the retirement and the revival.
+    # Squid published the result, its narrower frontier, the retirement and the revival.
     assert held == [True, True, False, True]
     async with sessions() as session:
         ordered = (

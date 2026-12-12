@@ -10,7 +10,7 @@ from squid.core.records.application.candidates import CandidateBuild
 from squid.core.records.application.computation.release_history import ReleasePeriod
 from squid.core.records.application.computation.snapshots import RecordSnapshot
 from squid.core.records.application.measurements import metric_snapshot
-from squid.core.records.application.standings import StandingHolder
+from squid.core.records.application.results import RecordHolder
 from squid.core.records.domain import BuildKind, Candidate, DoorCategory, RecordCriterion
 from tests.support.database import TEST_WORKER
 from tests.unit.records.application.test_live import branch, family, fixed
@@ -61,12 +61,12 @@ def test_releases_diverge_then_share_the_same_period_again() -> None:
     assert len([r for r in rows if r.current]) == 1
 
 
-def test_undated_winners_only_appear_in_current_standings_and_ties_keep_the_period() -> None:
+def test_undated_winners_only_appear_in_current_results_and_ties_keep_the_period() -> None:
     rows = smallest(source(1, 1, 30, 1), source(2, 2, 30, 1), source(3, None, 15, 1))
     past, current = sorted(rows, key=lambda row: row.current)
     assert (past.held_from.day if past.held_from else None, past.held_until) == (1, None)
-    assert past.outcome.holders == (StandingHolder(1, {"volume": 30, "timing": None}),)
-    assert current.outcome.holders == (StandingHolder(3, {"volume": 15, "timing": None}),)
+    assert past.outcome.holders == (RecordHolder(1, {"volume": 30, "timing": None}),)
+    assert current.outcome.holders == (RecordHolder(3, {"volume": 15, "timing": None}),)
     assert current.outcome.ties == ()
     assert current.outcome.history_complete is False
     assert current.current
@@ -88,7 +88,7 @@ def test_dual_edition_build_only_competes_in_matching_release_ids() -> None:
     assert {(r.edition, r.releases) for r in rows} == {("Java", ((1, 2),)), ("Bedrock", ((8, 9),))}
 
 
-def test_family_frontier_current_matches_live_configuration_standings() -> None:
+def test_family_frontier_current_matches_live_configuration_results() -> None:
     base = replace(fixed(), door=DoorCategory((), (), "6x3", (), "Door"), version_ids=frozenset({1}))
     expandable = replace(
         family(branch("10", "1"), branch("10", "1")),
@@ -120,7 +120,7 @@ def test_family_frontier_current_matches_live_configuration_standings() -> None:
         record = records[period.criterion]
         candidates = {c.build_id: c for c in record.category.candidates}
         assert period.outcome.holders == tuple(
-            StandingHolder(build, metric_snapshot(record, candidates[build])) for build in record.resolution.holder_ids
+            RecordHolder(build, metric_snapshot(record, candidates[build])) for build in record.resolution.holder_ids
         )
         assert set(period.outcome.gaps) == set(record.resolution.gaps)
         assert period.outcome.ties == record.resolution.tied_ids

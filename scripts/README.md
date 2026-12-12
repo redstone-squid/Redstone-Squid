@@ -118,7 +118,7 @@ their directories. Only those two archive entries are mounted, both read-only.
 
 Run `just ui-preview` and open <http://127.0.0.1:8000>. Use the navigation
 to switch between the counter, catalogue, and review screens. In **Catalogue**,
-switch from published standings to the build card. In **Review**, approve the
+switch from published results to the build card. In **Review**, approve the
 sample as Alice, undo the decision, or inspect the panel's state.
 
 Each page load starts a fresh screen with disposable data. The preview supports

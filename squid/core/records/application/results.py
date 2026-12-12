@@ -24,7 +24,7 @@ class RecordStatus(StrEnum):
 
 
 @dataclass(frozen=True, slots=True)
-class StandingHolder:
+class RecordHolder:
     """A build holding a title, with the measurements that won it."""
 
     build_id: int
@@ -35,7 +35,7 @@ class StandingHolder:
 
 
 @dataclass(frozen=True, slots=True)
-class StandingOutcome:
+class RecordOutcome:
     """Who holds a title at a set of releases during a period.
 
     `history_complete` is false when an entrant has no completion date, so the
@@ -43,7 +43,7 @@ class StandingOutcome:
     frontier title. Its gaps are in `gaps`.
     """
 
-    holders: tuple[StandingHolder, ...] = ()
+    holders: tuple[RecordHolder, ...] = ()
     ties: tuple[int, ...] = ()
     gaps: tuple[CandidateGap, ...] = ()
     history_complete: bool = True
@@ -75,14 +75,14 @@ class StandingOutcome:
 
     @classmethod
     def from_payload(cls, payload: Mapping[str, Any]) -> Self:
-        """Read a stored outcome. An empty payload is a retired standing."""
-        holders: list[StandingHolder] = []
+        """Read a stored outcome. An empty payload is a retired result."""
+        holders: list[RecordHolder] = []
         for holder in payload.get("holders", ()):
             # Outcomes stored before f9725a71b keep one snapshot per winning
             # configuration. Keep only the measurements they agree on.
             first, *rest = holder["measurements"]
             agreed = {name: value for name, value in first.items() if all(s.get(name) == value for s in rest)}
-            holders.append(StandingHolder(holder["build_id"], agreed))
+            holders.append(RecordHolder(holder["build_id"], agreed))
         points = payload.get("points")
         return cls(
             tuple(holders),
@@ -101,10 +101,10 @@ class StandingOutcome:
 
 
 @dataclass(frozen=True, slots=True)
-class TitleStanding:
+class TitleResult:
     """A title's result in one scope: all-time when `version_id` is None, otherwise one release.
 
-    A retired standing has an empty outcome. `published_at` is set when the standing was
+    A retired result has an empty outcome. `published_at` is set when the result was
     read as Squid published it, and `previous_publication_at` names the last publication
     that still had holders in this scope.
     """
@@ -114,7 +114,7 @@ class TitleStanding:
     category_id: int
     category: CategoryIdentity
     criterion: RecordCriterion
-    outcome: StandingOutcome
+    outcome: RecordOutcome
     catalogue_name: CatalogueName | None = None
     metrics: Mapping[str, RecordMetric] = field(default_factory=dict)
     history: tuple[RecordHolderPeriod, ...] = ()
@@ -128,7 +128,7 @@ class TitleStanding:
     holder_since: datetime | None = None
     """When the current holders' period began, from completion dates."""
     refresh_pending: bool = False
-    """Whether the kind has queued work that could still change the standing."""
+    """Whether the kind has queued work that could still change the result."""
 
     @property
     def edition(self) -> Edition:
@@ -148,7 +148,7 @@ class TitleStanding:
 
     @property
     def name(self) -> CatalogueName:
-        """The catalogue name, which every standing read from storage has."""
+        """The catalogue name, which every result read from storage has."""
         if self.catalogue_name is None:
             msg = "A record title has no name."
             raise DataIntegrityError(msg, context={"record_id": self.title_id})

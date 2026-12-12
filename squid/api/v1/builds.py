@@ -407,13 +407,13 @@ async def get_build(
 
 
 @get(
-    "/{build_id:int}/standings",
-    operation_id="builds_standings",
+    "/{build_id:int}/records",
+    operation_id="builds_records",
     responses=responses(404, 422),
     security=[ANONYMOUS, WEB, DEVICE],
     opt=contract(cli=transport_only()),
 )
-async def build_standings(
+async def build_records(
     build_id: FromPath[int],
     application: Application,
     release_id: FromQuery[Annotated[int, Meta(ge=1, le=32767)] | None] = None,
@@ -800,7 +800,7 @@ router = Router(
     path="/builds",
     tags=["builds"],
     route_handlers=[
-        build_standings,
+        build_records,
         compare_builds,
         export_builds,
         edit_build,

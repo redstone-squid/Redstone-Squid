@@ -15,7 +15,7 @@ from squid.core.records.application.computation.snapshots import PriorPublicatio
 from squid.core.records.application.doors.region_publications import DoorRegionReader
 from squid.core.records.application.inspection import RecomputeItem, RecordDrift, RecordGap, RecordNameDiagnostic
 from squid.core.records.application.read_models import (
-    GroupedStanding,
+    GroupedResult,
     RecordCategoryChoices,
     RecordCategorySort,
     RecordCriterionTab,
@@ -26,7 +26,7 @@ from squid.core.records.application.read_models import (
     RecordReleaseAlias,
     ReleaseRun,
 )
-from squid.core.records.application.standings import TitleStanding
+from squid.core.records.application.results import TitleResult
 from squid.core.records.domain import BuildKind, CandidateGap, FormattedTitle, RecordCriterion
 from squid.core.records.domain.build_records import BuildRecords
 from squid.core.records.domain.categories import CategoryIdentity, ScopedCategory
@@ -178,14 +178,14 @@ class RecordPublicationRepository(Protocol):
 
 
 class RecordQueryRepository(Protocol):
-    """Public reads of published standings."""
+    """Public reads of published results."""
 
     async def list_releases(self) -> tuple[RecordEditionReleases, ...]: ...
 
-    async def get_title_standing(
+    async def get_title_result(
         self, title_id: int, version: str, *, at: datetime | None = None, as_published_at: datetime | None = None
-    ) -> TitleStanding | None:
-        """Return a title's standing in a scope key: `all_time`, a version ID or an alias name."""
+    ) -> TitleResult | None:
+        """Return a title's result in a scope key: `all_time`, a version ID or an alias name."""
         ...
 
     async def list_release_runs(self, title_id: int) -> tuple[ReleaseRun, ...]: ...
@@ -216,17 +216,17 @@ class RecordQueryRepository(Protocol):
 
     async def list_published_records(
         self, *, selector: PageSelector, sort: RecordListSort, filters: RecordListFilters, page_size: int
-    ) -> Page[TitleStanding]: ...
+    ) -> Page[TitleResult]: ...
 
     async def count_published_records(self, *, filters: RecordListFilters) -> int: ...
 
     async def list_record_categories(
         self, *, selector: PageSelector, sort: RecordCategorySort, filters: RecordListFilters, page_size: int
-    ) -> Page[tuple[GroupedStanding, ...]]: ...
+    ) -> Page[tuple[GroupedResult, ...]]: ...
 
     async def list_record_series(
         self, *, selector: PageSelector, sort: RecordCategorySort, filters: RecordListFilters, page_size: int
-    ) -> Page[tuple[int, tuple[GroupedStanding, ...]]]: ...
+    ) -> Page[tuple[int, tuple[GroupedResult, ...]]]: ...
 
     async def record_category_choices(self, *, filters: RecordListFilters) -> RecordCategoryChoices: ...
 

@@ -4764,7 +4764,7 @@
     "arguments": [],
     "locations": [
       "squid/bot/catalogue/browse.py:1269",
-      "squid/bot/catalogue/standings.py:156"
+      "squid/bot/catalogue/build_records.py:156"
     ]
   },
   "bot-submission-build-browse-cancel": {
@@ -8509,6 +8509,15 @@
       "squid/bot/submission/message_intake.py:179"
     ]
   },
+  "build-records-action": {
+    "fingerprint": "893fc70f692e0687262b255da3f6311403fe06fcd571f384f8a9966189bdac2e",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/catalogue/browse.py:282"
+    ]
+  },
   "build-report-category": {
     "fingerprint": "24801348cc28d9eff8a0d5fd901c7133a6942f692b814d84b9e625cfccd88a9b",
     "attributes": [],
@@ -8862,15 +8871,6 @@
     "arguments": [],
     "locations": [
       "squid/bot/submission/ui/source_preview.py:16"
-    ]
-  },
-  "build-standing-action": {
-    "fingerprint": "8c883427acf7bf4e9addcd7b48e865929a7970cdaf937bf4166018f0c699dc66",
-    "attributes": [],
-    "has_value": true,
-    "arguments": [],
-    "locations": [
-      "squid/bot/catalogue/browse.py:282"
     ]
   },
   "build-variation-action": {
@@ -19204,8 +19204,8 @@
       "squid/bot/catalogue/browse.py:1171",
       "squid/bot/catalogue/browse.py:692",
       "squid/bot/catalogue/build_feedback.py:44",
-      "squid/bot/catalogue/standings.py:231",
-      "squid/bot/catalogue/standings.py:398"
+      "squid/bot/catalogue/build_records.py:233",
+      "squid/bot/catalogue/build_records.py:400"
     ]
   },
   "navigation-draft-unavailable": {
@@ -22195,11 +22195,11 @@
       }
     ],
     "locations": [
+      "squid/bot/catalogue/build_records.py:121",
+      "squid/bot/catalogue/build_records.py:263",
+      "squid/bot/catalogue/build_records.py:323",
       "squid/bot/catalogue/discovery.py:38",
-      "squid/bot/catalogue/record_display.py:83",
-      "squid/bot/catalogue/standings.py:121",
-      "squid/bot/catalogue/standings.py:261",
-      "squid/bot/catalogue/standings.py:321"
+      "squid/bot/catalogue/record_display.py:83"
     ]
   },
   "record-browse-pending": {
@@ -22208,8 +22208,8 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/record_browser.py:96",
-      "squid/bot/catalogue/standings.py:78"
+      "squid/bot/catalogue/build_records.py:78",
+      "squid/bot/catalogue/record_browser.py:96"
     ]
   },
   "record-browse-title": {
@@ -22237,7 +22237,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/standings.py:33"
+      "squid/bot/catalogue/build_records.py:33"
     ]
   },
   "record-history-current": {
@@ -22246,7 +22246,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/standings.py:84"
+      "squid/bot/catalogue/build_records.py:84"
     ]
   },
   "record-history-empty": {
@@ -22255,7 +22255,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/standings.py:80"
+      "squid/bot/catalogue/build_records.py:80"
     ]
   },
   "record-history-hidden": {
@@ -22264,7 +22264,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/standings.py:105"
+      "squid/bot/catalogue/build_records.py:105"
     ]
   },
   "record-history-newer": {
@@ -22273,7 +22273,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/standings.py:138"
+      "squid/bot/catalogue/build_records.py:138"
     ]
   },
   "record-history-older": {
@@ -22282,7 +22282,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/standings.py:144"
+      "squid/bot/catalogue/build_records.py:144"
     ]
   },
   "record-history-since": {
@@ -22298,7 +22298,7 @@
     ],
     "locations": [
       "squid/bot/accounts/portfolio.py:258",
-      "squid/bot/catalogue/standings.py:92"
+      "squid/bot/catalogue/build_records.py:92"
     ]
   },
   "record-history-unavailable": {
@@ -22307,7 +22307,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/standings.py:62"
+      "squid/bot/catalogue/build_records.py:62"
     ]
   },
   "record-impact-action": {
@@ -22371,6 +22371,202 @@
     ],
     "locations": [
       "squid/bot/catalogue/record_display.py:42"
+    ]
+  },
+  "record-result-back": {
+    "fingerprint": "06ef258d04fbe2dac43ec712c7694efc93f9713013d8a3a966c258100517143f",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/catalogue/build_records.py:268"
+    ]
+  },
+  "record-result-behind": {
+    "fingerprint": "49f534e6183a704bdcc647eabe3beb7bb4859d2f1b0b5ecf9c87b8a3442979c6",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/catalogue/build_records.py:163"
+    ]
+  },
+  "record-result-choose-another": {
+    "fingerprint": "f8d089cc4c61f959104bce0737e60258850076535b7b04b30bdd04bd70af6c98",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/catalogue/build_records.py:226"
+    ]
+  },
+  "record-result-coholders": {
+    "fingerprint": "25ffe6548ef2c0f654e083f735aaa574c2726084c1c6566212d09acc749f18ad",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [
+      {
+        "name": "candidate",
+        "function": null,
+        "options": []
+      }
+    ],
+    "locations": [
+      "squid/bot/catalogue/build_records.py:308"
+    ]
+  },
+  "record-result-compare": {
+    "fingerprint": "1183ee974e47ce9fc686dfe02d077784c414bd840f2ec0beb171cbc8d8223f21",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/catalogue/build_records.py:328"
+    ]
+  },
+  "record-result-compare-holder": {
+    "fingerprint": "526e20413b441a0b14a196537691574f32d760216884d43a63a7286046671cda",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [
+      {
+        "name": "build_id",
+        "function": null,
+        "options": []
+      }
+    ],
+    "locations": [
+      "squid/bot/catalogue/build_records.py:342"
+    ]
+  },
+  "record-result-compare-other": {
+    "fingerprint": "3b959b9a58683aa7ef0207819e8dc8b2c4d9581504135df2fa438f5ced0735df",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/catalogue/build_records.py:155"
+    ]
+  },
+  "record-result-enters": {
+    "fingerprint": "7dd5fc7bb770aa05afb02433910b066bc720ec6c00f077363cf27e1faac53894",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/catalogue/build_records.py:215"
+    ]
+  },
+  "record-result-holder": {
+    "fingerprint": "38b37ad6ae5104fe269719a161be51696ca24a209c98e4504fe33793762b234f",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [
+      {
+        "name": "name",
+        "function": null,
+        "options": []
+      }
+    ],
+    "locations": [
+      "squid/bot/catalogue/build_records.py:315"
+    ]
+  },
+  "record-result-holder-choice": {
+    "fingerprint": "07e5ddd2fedd8bc53811d3a30e086d0c2a6f5e44854f2bf05fa05a346cedcc09",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/catalogue/build_records.py:354"
+    ]
+  },
+  "record-result-holds": {
+    "fingerprint": "30b2e3d3e6edb1d911fab630f76bf28b726c1b0d0ad1abc405b76e8de8bd4ea1",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/catalogue/build_records.py:160"
+    ]
+  },
+  "record-result-later": {
+    "fingerprint": "cd2ab410bbe730c7fc629945133d8fd6d1cfeb6df575103a36cae2231e3098bb",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/catalogue/build_records.py:162"
+    ]
+  },
+  "record-result-left": {
+    "fingerprint": "22685f8918f838eb276d8a9642e3f7e6ff534ef6c31b8c4741bd4f3184c365db",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/catalogue/build_records.py:212"
+    ]
+  },
+  "record-result-missing": {
+    "fingerprint": "122806540cf3ccb996a629d3b9e7ffc8d75348e822b607ccf0c33105da395700",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [
+      {
+        "name": "fields",
+        "function": null,
+        "options": []
+      }
+    ],
+    "locations": [
+      "squid/bot/catalogue/build_records.py:276",
+      "squid/bot/catalogue/build_records.py:297"
+    ]
+  },
+  "record-result-none": {
+    "fingerprint": "686b72faf23a260630dbe7a5e2549efa97ba28dd3dd22c8ba52101785ee2c61c",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/catalogue/build_records.py:279"
+    ]
+  },
+  "record-result-proposed": {
+    "fingerprint": "f045d97dfac8ae791bfe5a5776aacf16c5ca545db76a48ecd862eb55bf8e13a2",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/catalogue/build_records.py:304"
+    ]
+  },
+  "record-result-shares": {
+    "fingerprint": "b22385b36c10bbcb48ed88262ee2837ce7492f2a19e321dd4191cf74b91a634f",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/catalogue/build_records.py:161"
+    ]
+  },
+  "record-result-size": {
+    "fingerprint": "2a6ec1aca83553b8937e4c678cf5685fbae4241b8ccb521a9488acec08be74a7",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/catalogue/build_records.py:435"
+    ]
+  },
+  "record-result-undecided": {
+    "fingerprint": "f1c37d174af362bbd2e364019d38cf9046c7b2d30edfaecc0f51425f83526560",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/catalogue/build_records.py:164"
     ]
   },
   "record-rule-fastest": {
@@ -22480,7 +22676,7 @@
     ]
   },
   "records-category-saved": {
-    "fingerprint": "32b3de8495140bd13b837633ba1e2e381eec488a5011c61ab46ca5029efae917",
+    "fingerprint": "875b429a99f21db25e1cc6f2392dab4e86481a3ad44a8af9b8e9e079a0c0fe31",
     "attributes": [],
     "has_value": true,
     "arguments": [],
@@ -22941,7 +23137,7 @@
     ]
   },
   "records-refresh-done": {
-    "fingerprint": "6e0fc60845f5f96805c6e4df9a087760aa5dfe6361f9e2c7b65eafc5bf908209",
+    "fingerprint": "82afec54377eec70ab5e30d04236d658632f78767ad4b0496742252d7afba8f0",
     "attributes": [],
     "has_value": true,
     "arguments": [],
@@ -25688,202 +25884,6 @@
     "arguments": [],
     "locations": [
       "squid/bot/accounts/portfolio.py:93"
-    ]
-  },
-  "standing-back": {
-    "fingerprint": "67f3fd9757fb067e8fbf363cfa7e5f52345fb42bcdcb0115e7de5951e6f896be",
-    "attributes": [],
-    "has_value": true,
-    "arguments": [],
-    "locations": [
-      "squid/bot/catalogue/standings.py:266"
-    ]
-  },
-  "standing-behind": {
-    "fingerprint": "548e9022bd8df4f115def47cfb006ff8e64a596a5f73803effd6cc8804c92a62",
-    "attributes": [],
-    "has_value": true,
-    "arguments": [],
-    "locations": [
-      "squid/bot/catalogue/standings.py:163"
-    ]
-  },
-  "standing-choose-another": {
-    "fingerprint": "d3e9048f3c45909c9de473d95f34558af2ce019a7d81afcabae6b406908832cc",
-    "attributes": [],
-    "has_value": true,
-    "arguments": [],
-    "locations": [
-      "squid/bot/catalogue/standings.py:224"
-    ]
-  },
-  "standing-coholders": {
-    "fingerprint": "192623f190bfbf5462dc570b72cc0f5d22c453ea7c0f1eba20b95754628c1a5a",
-    "attributes": [],
-    "has_value": true,
-    "arguments": [
-      {
-        "name": "candidate",
-        "function": null,
-        "options": []
-      }
-    ],
-    "locations": [
-      "squid/bot/catalogue/standings.py:306"
-    ]
-  },
-  "standing-compare": {
-    "fingerprint": "819ea466882d2fcecb5e52a89a577689d2fa5faf0f1a4344119211e8d0f94ea4",
-    "attributes": [],
-    "has_value": true,
-    "arguments": [],
-    "locations": [
-      "squid/bot/catalogue/standings.py:326"
-    ]
-  },
-  "standing-compare-holder": {
-    "fingerprint": "d9cb5ca50b931f2b408756efe85e1a8983df7df637770ad32c06699419c41452",
-    "attributes": [],
-    "has_value": true,
-    "arguments": [
-      {
-        "name": "build_id",
-        "function": null,
-        "options": []
-      }
-    ],
-    "locations": [
-      "squid/bot/catalogue/standings.py:340"
-    ]
-  },
-  "standing-compare-other": {
-    "fingerprint": "7862967627948ebca3e4dc024c498b717e721350d5fe62d75764319927e145bc",
-    "attributes": [],
-    "has_value": true,
-    "arguments": [],
-    "locations": [
-      "squid/bot/catalogue/standings.py:155"
-    ]
-  },
-  "standing-enters": {
-    "fingerprint": "de2dac7e5a11745f3bdd886a66d337cf7efa80fe8351c5967034dd4055c8d990",
-    "attributes": [],
-    "has_value": true,
-    "arguments": [],
-    "locations": [
-      "squid/bot/catalogue/standings.py:214"
-    ]
-  },
-  "standing-holder": {
-    "fingerprint": "e54723a0570c5f1131375b80957a0515c53919db1023c8dcb263034fc5ba6e20",
-    "attributes": [],
-    "has_value": true,
-    "arguments": [
-      {
-        "name": "name",
-        "function": null,
-        "options": []
-      }
-    ],
-    "locations": [
-      "squid/bot/catalogue/standings.py:313"
-    ]
-  },
-  "standing-holder-choice": {
-    "fingerprint": "cc0d6cf6d3a1e54ed7f1fd919dd07427d4d40f18f1cd76b36eb6e3de067355f7",
-    "attributes": [],
-    "has_value": true,
-    "arguments": [],
-    "locations": [
-      "squid/bot/catalogue/standings.py:352"
-    ]
-  },
-  "standing-holds": {
-    "fingerprint": "e9dfd832be64e0524f673923b075197373f3340befd4b1065f00e7a1404c8eb9",
-    "attributes": [],
-    "has_value": true,
-    "arguments": [],
-    "locations": [
-      "squid/bot/catalogue/standings.py:160"
-    ]
-  },
-  "standing-later": {
-    "fingerprint": "8c6cb00525bacc470c08feadc4a60d732ac09973b0d1d35a9fdd28e2fccd75ad",
-    "attributes": [],
-    "has_value": true,
-    "arguments": [],
-    "locations": [
-      "squid/bot/catalogue/standings.py:162"
-    ]
-  },
-  "standing-left": {
-    "fingerprint": "ca98ef1b06b1b53a104b925f585c4839ca706b92d04f91be73daf15b0ffe50c2",
-    "attributes": [],
-    "has_value": true,
-    "arguments": [],
-    "locations": [
-      "squid/bot/catalogue/standings.py:212"
-    ]
-  },
-  "standing-missing": {
-    "fingerprint": "ff1e139d2cc9879835db8f332867e6c274ffabe909df47f513fa363b11b5dfb0",
-    "attributes": [],
-    "has_value": true,
-    "arguments": [
-      {
-        "name": "fields",
-        "function": null,
-        "options": []
-      }
-    ],
-    "locations": [
-      "squid/bot/catalogue/standings.py:274",
-      "squid/bot/catalogue/standings.py:295"
-    ]
-  },
-  "standing-none": {
-    "fingerprint": "177ba5bf855fd0138591d33ec800f79e9f7631bf8b4f63a8176cf29d7218d678",
-    "attributes": [],
-    "has_value": true,
-    "arguments": [],
-    "locations": [
-      "squid/bot/catalogue/standings.py:277"
-    ]
-  },
-  "standing-proposed": {
-    "fingerprint": "9f5c2b759c50ef8d61e2251d9de9760a406e119ac133ca7fc529fde49377a914",
-    "attributes": [],
-    "has_value": true,
-    "arguments": [],
-    "locations": [
-      "squid/bot/catalogue/standings.py:302"
-    ]
-  },
-  "standing-shares": {
-    "fingerprint": "dccd7333d7a055ea99d4d11b39287899b6673c95a61a823f942d65fd386a548f",
-    "attributes": [],
-    "has_value": true,
-    "arguments": [],
-    "locations": [
-      "squid/bot/catalogue/standings.py:161"
-    ]
-  },
-  "standing-size": {
-    "fingerprint": "a6898795303390abdd939f9f527ad16e0e78db5901a3d67a4485265f8a5bf829",
-    "attributes": [],
-    "has_value": true,
-    "arguments": [],
-    "locations": [
-      "squid/bot/catalogue/standings.py:433"
-    ]
-  },
-  "standing-undecided": {
-    "fingerprint": "59c5fd277554a23cdc52634c21f10804bc7937f0bd6020e865b3ca4a37b0fd93",
-    "attributes": [],
-    "has_value": true,
-    "arguments": [],
-    "locations": [
-      "squid/bot/catalogue/standings.py:164"
     ]
   },
   "starboard-add-emoji": {

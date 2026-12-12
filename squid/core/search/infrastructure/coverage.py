@@ -1,4 +1,4 @@
-"""Coverage of current record standings in the search index."""
+"""Coverage of current record results in the search index."""
 
 from sqlalchemy import Integer, Text, cast, literal, select, union_all
 

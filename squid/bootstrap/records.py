@@ -36,7 +36,7 @@ class RecordServices:
         )
 
     @cached_property
-    def standings(self) -> RecordService:
+    def results(self) -> RecordService:
         return RecordService(
             self.computation,
             permissions=self.scope.permissions,

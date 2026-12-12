@@ -4,7 +4,7 @@ CREATE TABLE public.record_timeline_outcome_builds (
     tied boolean NOT NULL
 );
 
-COMMENT ON TABLE public.record_timeline_outcome_builds IS 'A build that holds or ties an outcome, so a build''s standings can be found.';
+COMMENT ON TABLE public.record_timeline_outcome_builds IS 'A build that holds or ties an outcome, so a build''s results can be found.';
 
 COMMENT ON COLUMN public.record_timeline_outcome_builds.tied IS 'Whether the build ties the holders rather than holding.';
 

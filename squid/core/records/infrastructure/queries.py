@@ -1,4 +1,4 @@
-"""Public queries over published record standings."""
+"""Public queries over published record results."""
 
 from collections import OrderedDict, defaultdict
 from collections.abc import Callable, Collection, Mapping, Sequence
@@ -53,7 +53,7 @@ from squid.core.records.application.metrics import holder_metrics
 from squid.core.records.application.read_models import (
     ALL_RECORDS,
     DoorOpeningSize,
-    GroupedStanding,
+    GroupedResult,
     RecordCategoryChoices,
     RecordCategorySort,
     RecordCriterionTab,
@@ -65,7 +65,7 @@ from squid.core.records.application.read_models import (
     RecordReleaseAlias,
     ReleaseRun,
 )
-from squid.core.records.application.standings import RecordStatus, StandingOutcome, TitleStanding
+from squid.core.records.application.results import RecordOutcome, RecordStatus, TitleResult
 from squid.core.records.domain import BuildKind, RecordCriterion, RecordVersionShortcut
 from squid.core.records.domain.build_records import BuildRecords
 from squid.core.records.domain.categories import DoorShape
@@ -73,11 +73,11 @@ from squid.core.records.domain.models import RELEASE_KEY, RecordRelease
 from squid.core.records.infrastructure import reads
 from squid.core.records.infrastructure.reads import (
     current_rows,
-    describe_standings,
+    describe_results,
     release_runs,
     title_criteria,
     title_definitions,
-    title_standing,
+    title_result,
 )
 from squid.core.records.models import RecordDefinition, RecordRecomputeQueueItem, RecordVersionAlias
 from squid.core.records.timeline_models import (
@@ -103,9 +103,9 @@ _LISTING_REVISION = text("""
 
 
 class PostgresRecordQueries:
-    """Public reads of published standings: listings, series, filter choices and holder changes."""
+    """Public reads of published results: listings, series, filter choices and holder changes."""
 
-    # Every records listing asks which releases have standings, and answering means scanning
+    # Every records listing asks which releases have results, and answering means scanning
     # every current row, so each process keeps the last answer until the rows change.
     _covered_releases: ClassVar[tuple[tuple[Any, ...], frozenset[int]] | None] = None
 
@@ -115,7 +115,7 @@ class PostgresRecordQueries:
         self._active_session = active_session
 
     async def list_releases(self) -> tuple[RecordEditionReleases, ...]:
-        """List each edition's aliases and the releases with current standings."""
+        """List each edition's aliases and the releases with current results."""
         session = self._active_session()
         aliases = (
             await session.execute(
@@ -145,7 +145,7 @@ class PostgresRecordQueries:
         )
 
     async def _covered_release_ids(self) -> frozenset[int]:
-        """The IDs of releases with current standings in their edition."""
+        """The IDs of releases with current results in their edition."""
         session = self._active_session()
         fingerprint = await self.publication_marker()
         cached = PostgresRecordQueries._covered_releases
@@ -176,10 +176,10 @@ class PostgresRecordQueries:
             PostgresRecordQueries._covered_releases = fingerprint, covered
         return covered
 
-    async def get_title_standing(
+    async def get_title_result(
         self, title_id: int, version: str, *, at: datetime | None = None, as_published_at: datetime | None = None
-    ) -> TitleStanding | None:
-        return await title_standing(
+    ) -> TitleResult | None:
+        return await title_result(
             self._active_session(), title_id=title_id, version=version, at=at, as_published_at=as_published_at
         )
 
@@ -266,7 +266,7 @@ class PostgresRecordQueries:
         return listing, order
 
     async def catalogue_offset(self, title_id: int, *, filters: RecordListFilters) -> int | None:
-        """Locate a record in catalogue order without hydrating preceding standings."""
+        """Locate a record in catalogue order without hydrating preceding results."""
         listing, order = self._ordered_listing(await self._current(filters), RecordListSort.CATEGORY)
         rank = func.row_number().over(order_by=(order.key.asc().nulls_last(), order.id.asc()))
         positions = listing.with_only_columns(TimelineCurrent.title_id, (rank - 1).label("offset")).subquery()
@@ -279,8 +279,8 @@ class PostgresRecordQueries:
         sort: RecordListSort = RecordListSort.ID,
         filters: RecordListFilters = ALL_RECORDS,
         page_size: int,
-    ) -> Page[TitleStanding]:
-        """List one page of current standings in display order; ties fall back to the title ID."""
+    ) -> Page[TitleResult]:
+        """List one page of current results in display order; ties fall back to the title ID."""
         session = self._active_session()
         current = await self._current(filters)
         total = await session.scalar(select(func.count()).select_from(current.subquery())) or 0
@@ -296,11 +296,11 @@ class PostgresRecordQueries:
             )
         )
         outcomes = dict(rows.all())
-        standings = [(title, outcomes[outcome], version) for title, outcome, version in page.items]
-        return replace(page, items=await describe_standings(session, standings))
+        results = [(title, outcomes[outcome], version) for title, outcome, version in page.items]
+        return replace(page, items=await describe_results(session, results))
 
     async def count_published_records(self, *, filters: RecordListFilters = ALL_RECORDS) -> int:
-        """Count current standings."""
+        """Count current results."""
         listing = (await self._current(filters)).subquery()
         return await self._active_session().scalar(select(func.count()).select_from(listing)) or 0
 
@@ -311,8 +311,8 @@ class PostgresRecordQueries:
         sort: RecordCategorySort = RecordCategorySort.CATALOGUE,
         filters: RecordListFilters = ALL_RECORDS,
         page_size: int,
-    ) -> Page[tuple[GroupedStanding, ...]]:
-        """List one offset-addressed page of categories, each as its current standings in criterion order."""
+    ) -> Page[tuple[GroupedResult, ...]]:
+        """List one offset-addressed page of categories, each as its current results in criterion order."""
         session = self._active_session()
         key = RecordCategory.id
         selection = await self._selection(filters)
@@ -345,7 +345,7 @@ class PostgresRecordQueries:
         if match is not None:
             for category_id, _, matches in page:
                 by_id[category_id] = [
-                    replace(record, search_match=record.standing.title_id in matches) for record in by_id[category_id]
+                    replace(record, search_match=record.result.title_id in matches) for record in by_id[category_id]
                 ]
         items = tuple(tuple(by_id[id_]) for id_ in ids if by_id[id_])
         return offset_page(items, offset=offset, page_size=page_size, total=total)
@@ -357,8 +357,8 @@ class PostgresRecordQueries:
         sort: RecordCategorySort = RecordCategorySort.CATALOGUE,
         filters: RecordListFilters = ALL_RECORDS,
         page_size: int,
-    ) -> Page[tuple[int, tuple[GroupedStanding, ...]]]:
-        """List one offset-addressed page of series, each as its ID and its categories' standings by size.
+    ) -> Page[tuple[int, tuple[GroupedResult, ...]]]:
+        """List one offset-addressed page of series, each as its ID and its categories' results by size.
 
         A series is the categories that differ only in door opening or extender length, and its
         ID is its lowest category ID among the listed ones. Catalogue order puts fewer
@@ -397,9 +397,9 @@ class PostgresRecordQueries:
             return offset_page((), offset=offset, page_size=page_size, total=total or 0)
         by_category = await self._grouped([id_ for _, ids, _ in page for id_ in ids], filters, selection)
         items = tuple(
-            (series_id, standings)
+            (series_id, results)
             for series_id, ids, _ in page
-            if (standings := tuple(record for id_ in ids for record in by_category[id_]))
+            if (results := tuple(record for id_ in ids for record in by_category[id_]))
         )
         return offset_page(items, offset=offset, page_size=page_size, total=page[0][2])
 
@@ -414,8 +414,8 @@ class PostgresRecordQueries:
 
     async def _grouped(
         self, category_ids: Sequence[int], filters: RecordListFilters, selection: _RecordSelection
-    ) -> dict[int, list[GroupedStanding]]:
-        """Load the current standings in `category_ids` that match `filters`, in criterion order."""
+    ) -> dict[int, list[GroupedResult]]:
+        """Load the current results in `category_ids` that match `filters`, in criterion order."""
         session = self._active_session()
         current = selection.current(replace(filters, door_opening=ANY_DOOR_OPENING))
         listing = (
@@ -425,16 +425,16 @@ class PostgresRecordQueries:
         )
         rows = (await session.execute(listing)).all()
         definitions = await title_definitions(session, {title_id for title_id, _, _ in rows}, require_all=True)
-        standings = await describe_standings(session, rows, definitions=definitions)
+        results = await describe_results(session, rows, definitions=definitions)
         criteria = list(RecordCriterion)
-        by_id: dict[int, list[GroupedStanding]] = defaultdict(list)
-        for standing in sorted(standings, key=lambda standing: criteria.index(standing.criterion)):
-            _, definition = definitions[standing.title_id]
-            category, criterion = standing.category, standing.criterion
+        by_id: dict[int, list[GroupedResult]] = defaultdict(list)
+        for result in sorted(results, key=lambda result: criteria.index(result.criterion)):
+            _, definition = definitions[result.title_id]
+            category, criterion = result.category, result.criterion
             opening = category.shape.opening if isinstance(category.shape, DoorShape) else None
-            by_id[standing.category_id].append(
-                GroupedStanding(
-                    standing,
+            by_id[result.category_id].append(
+                GroupedResult(
+                    result,
                     definition.name_for_category(category, criterion, omit_criterion=True),
                     definition.name_for_category(category, criterion, omit_criterion=True, omit_size=True),
                     DoorOpeningSize(*opening) if opening else None,
@@ -473,7 +473,7 @@ class PostgresRecordQueries:
         return criteria
 
     async def publication_marker(self) -> tuple[int, str]:
-        """Identify the visible standings, categories, releases and alias targets in this database."""
+        """Identify the visible results, categories, releases and alias targets in this database."""
         database, revision = (await self._active_session().execute(_LISTING_REVISION)).one()
         return database, revision
 
@@ -674,7 +674,7 @@ class PostgresRecordQueries:
     async def list_holder_changes(
         self, *, filters: RecordListFilters = ALL_RECORDS, limit: int
     ) -> tuple[RecordHolderChange, ...]:
-        """Return the latest holder changes of live standings, newest first.
+        """Return the latest holder changes of live results, newest first.
 
         A publication counts when the scope gains a holder that the title's previous publication
         did not have there, so a title's first publication in a scope is new. Lost holders and
@@ -687,7 +687,7 @@ class PostgresRecordQueries:
         outcome, previous = aliased(TimelineOutcome), aliased(TimelineOutcome)
 
         def in_scope(model: type[TimelinePublishedOutcome]) -> ColumnElement[bool]:
-            # The standings already joined the release each title is read at.
+            # The results already joined the release each title is read at.
             return (
                 model.releases.is_(None)
                 if selection.scope is None
@@ -732,8 +732,8 @@ class PostgresRecordQueries:
         for title_id, published_at, payload, previous_payload in rows:
             title, definition = definitions[title_id]
             category = title.category.identity
-            now = StandingOutcome.from_payload(payload)
-            before = StandingOutcome.from_payload(previous_payload or {})
+            now = RecordOutcome.from_payload(payload)
+            before = RecordOutcome.from_payload(previous_payload or {})
             result.append(
                 RecordHolderChange(
                     record_id=title_id,
@@ -803,7 +803,7 @@ class _RecordSelection:
         return cls(scope, by_slug, kinds)
 
     def current(self, filters: RecordListFilters) -> Select[int, Version | None]:
-        """Select current standings for the original filters or a subset of them."""
+        """Select current results for the original filters or a subset of them."""
         statement = current_rows(self.scope)
         current, category = TimelineCurrent, RecordCategory
         if filters.edition is not None:
@@ -952,7 +952,7 @@ def _category_tag_set(
 
 
 def _holder_has_tag(tag_id: int) -> ColumnElement[bool]:
-    """Whether a holder's build of the correlated current standing carries `tag_id` or a subtype of it."""
+    """Whether a holder's build of the correlated current result carries `tag_id` or a subtype of it."""
     return (
         select(TimelineOutcomeBuild.build_id)
         .join(Build, Build.id == TimelineOutcomeBuild.build_id)

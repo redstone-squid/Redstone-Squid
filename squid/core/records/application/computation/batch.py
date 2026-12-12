@@ -28,7 +28,7 @@ class ComputationBatch:
     door_regions: tuple[ComputedDoorRegions, ...] | None = None
     """Every active regional record query at this generation, or None when omitted from this batch."""
     release_periods: tuple[ReleasePeriod, ...] = ()
-    """Release standings of every title whose category key is in `affected_categories`."""
+    """Release results of every title whose category key is in `affected_categories`."""
 
 
 @dataclass(frozen=True, slots=True)

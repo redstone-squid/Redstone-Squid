@@ -8904,14 +8904,14 @@
         }
       }
     },
-    "/v1/builds/{build_id}/standings": {
+    "/v1/builds/{build_id}/records": {
       "get": {
         "tags": [
           "builds"
         ],
-        "summary": "BuildStandings",
+        "summary": "BuildRecords",
         "description": "Return qualifying categories, current holders and metric differences. Defaults to all-time.",
-        "operationId": "builds_standings",
+        "operationId": "builds_records",
         "parameters": [
           {
             "name": "build_id",
@@ -30708,9 +30708,9 @@
                   "$ref": "#/components/schemas/RecordVersionShortcut"
                 }
               ],
-              "description": "Default standings scope when version is omitted."
+              "description": "Default results scope when version is omitted."
             },
-            "description": "Default standings scope when version is omitted.",
+            "description": "Default results scope when version is omitted.",
             "required": false,
             "deprecated": false,
             "allowEmptyValue": false,
@@ -30963,9 +30963,9 @@
                   "type": "null"
                 }
               ],
-              "description": "Standings for all_time, a numeric release ID, or an alias such as up_to_date. Overrides version_scope. See /v1/records/versions."
+              "description": "Results for all_time, a numeric release ID, or an alias such as up_to_date. Overrides version_scope. See /v1/records/versions."
             },
-            "description": "Standings for all_time, a numeric release ID, or an alias such as up_to_date. Overrides version_scope. See /v1/records/versions.",
+            "description": "Results for all_time, a numeric release ID, or an alias such as up_to_date. Overrides version_scope. See /v1/records/versions.",
             "required": false,
             "deprecated": false,
             "allowEmptyValue": false,
@@ -31615,10 +31615,10 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "description": "Standings for all_time, a numeric release ID, or an alias such as up_to_date. See /v1/records/versions.",
+              "description": "Results for all_time, a numeric release ID, or an alias such as up_to_date. See /v1/records/versions.",
               "default": "all_time"
             },
-            "description": "Standings for all_time, a numeric release ID, or an alias such as up_to_date. See /v1/records/versions.",
+            "description": "Results for all_time, a numeric release ID, or an alias such as up_to_date. See /v1/records/versions.",
             "required": false,
             "deprecated": false,
             "allowEmptyValue": false,
@@ -31863,9 +31863,9 @@
                   "$ref": "#/components/schemas/RecordVersionShortcut"
                 }
               ],
-              "description": "Default standings scope when version is omitted."
+              "description": "Default results scope when version is omitted."
             },
-            "description": "Default standings scope when version is omitted.",
+            "description": "Default results scope when version is omitted.",
             "required": false,
             "deprecated": false,
             "allowEmptyValue": false,
@@ -32118,9 +32118,9 @@
                   "type": "null"
                 }
               ],
-              "description": "Standings for all_time, a numeric release ID, or an alias such as up_to_date. Overrides version_scope. See /v1/records/versions."
+              "description": "Results for all_time, a numeric release ID, or an alias such as up_to_date. Overrides version_scope. See /v1/records/versions."
             },
-            "description": "Standings for all_time, a numeric release ID, or an alias such as up_to_date. Overrides version_scope. See /v1/records/versions.",
+            "description": "Results for all_time, a numeric release ID, or an alias such as up_to_date. Overrides version_scope. See /v1/records/versions.",
             "required": false,
             "deprecated": false,
             "allowEmptyValue": false,
@@ -32806,9 +32806,9 @@
                   "$ref": "#/components/schemas/RecordVersionShortcut"
                 }
               ],
-              "description": "Default standings scope when version is omitted."
+              "description": "Default results scope when version is omitted."
             },
-            "description": "Default standings scope when version is omitted.",
+            "description": "Default results scope when version is omitted.",
             "required": false,
             "deprecated": false,
             "allowEmptyValue": false,
@@ -33061,9 +33061,9 @@
                   "type": "null"
                 }
               ],
-              "description": "Standings for all_time, a numeric release ID, or an alias such as up_to_date. Overrides version_scope. See /v1/records/versions."
+              "description": "Results for all_time, a numeric release ID, or an alias such as up_to_date. Overrides version_scope. See /v1/records/versions."
             },
-            "description": "Standings for all_time, a numeric release ID, or an alias such as up_to_date. Overrides version_scope. See /v1/records/versions.",
+            "description": "Results for all_time, a numeric release ID, or an alias such as up_to_date. Overrides version_scope. See /v1/records/versions.",
             "required": false,
             "deprecated": false,
             "allowEmptyValue": false,
@@ -33721,9 +33721,9 @@
                   "$ref": "#/components/schemas/RecordVersionShortcut"
                 }
               ],
-              "description": "Default standings scope when version is omitted."
+              "description": "Default results scope when version is omitted."
             },
-            "description": "Default standings scope when version is omitted.",
+            "description": "Default results scope when version is omitted.",
             "required": false,
             "deprecated": false,
             "allowEmptyValue": false,
@@ -33976,9 +33976,9 @@
                   "type": "null"
                 }
               ],
-              "description": "Standings for all_time, a numeric release ID, or an alias such as up_to_date. Overrides version_scope. See /v1/records/versions."
+              "description": "Results for all_time, a numeric release ID, or an alias such as up_to_date. Overrides version_scope. See /v1/records/versions."
             },
-            "description": "Standings for all_time, a numeric release ID, or an alias such as up_to_date. Overrides version_scope. See /v1/records/versions.",
+            "description": "Results for all_time, a numeric release ID, or an alias such as up_to_date. Overrides version_scope. See /v1/records/versions.",
             "required": false,
             "deprecated": false,
             "allowEmptyValue": false,
@@ -34546,9 +34546,9 @@
                   "$ref": "#/components/schemas/RecordVersionShortcut"
                 }
               ],
-              "description": "Default standings scope when version is omitted."
+              "description": "Default results scope when version is omitted."
             },
-            "description": "Default standings scope when version is omitted.",
+            "description": "Default results scope when version is omitted.",
             "required": false,
             "deprecated": false,
             "allowEmptyValue": false,
@@ -34801,9 +34801,9 @@
                   "type": "null"
                 }
               ],
-              "description": "Standings for all_time, a numeric release ID, or an alias such as up_to_date. Overrides version_scope. See /v1/records/versions."
+              "description": "Results for all_time, a numeric release ID, or an alias such as up_to_date. Overrides version_scope. See /v1/records/versions."
             },
-            "description": "Standings for all_time, a numeric release ID, or an alias such as up_to_date. Overrides version_scope. See /v1/records/versions.",
+            "description": "Results for all_time, a numeric release ID, or an alias such as up_to_date. Overrides version_scope. See /v1/records/versions.",
             "required": false,
             "deprecated": false,
             "allowEmptyValue": false,
@@ -35452,9 +35452,9 @@
                   "$ref": "#/components/schemas/RecordVersionShortcut"
                 }
               ],
-              "description": "Default standings scope when version is omitted."
+              "description": "Default results scope when version is omitted."
             },
-            "description": "Default standings scope when version is omitted.",
+            "description": "Default results scope when version is omitted.",
             "required": false,
             "deprecated": false,
             "allowEmptyValue": false,
@@ -35707,9 +35707,9 @@
                   "type": "null"
                 }
               ],
-              "description": "Standings for all_time, a numeric release ID, or an alias such as up_to_date. Overrides version_scope. See /v1/records/versions."
+              "description": "Results for all_time, a numeric release ID, or an alias such as up_to_date. Overrides version_scope. See /v1/records/versions."
             },
-            "description": "Standings for all_time, a numeric release ID, or an alias such as up_to_date. Overrides version_scope. See /v1/records/versions.",
+            "description": "Results for all_time, a numeric release ID, or an alias such as up_to_date. Overrides version_scope. See /v1/records/versions.",
             "required": false,
             "deprecated": false,
             "allowEmptyValue": false,
@@ -36252,7 +36252,7 @@
           "records"
         ],
         "summary": "ListRecordVersions",
-        "description": "List release aliases and which releases have published records or stored standings.",
+        "description": "List release aliases and which releases have published records or stored results.",
         "operationId": "records_versions",
         "responses": {
           "200": {
@@ -38224,10 +38224,10 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "description": "Standings for all_time, a numeric release ID, or an alias such as up_to_date. See /v1/records/versions.",
+              "description": "Results for all_time, a numeric release ID, or an alias such as up_to_date. See /v1/records/versions.",
               "default": "all_time"
             },
-            "description": "Standings for all_time, a numeric release ID, or an alias such as up_to_date. See /v1/records/versions.",
+            "description": "Results for all_time, a numeric release ID, or an alias such as up_to_date. See /v1/records/versions.",
             "required": false,
             "deprecated": false,
             "allowEmptyValue": false,
@@ -75701,7 +75701,7 @@
           "up_to_date"
         ],
         "title": "RecordVersionShortcut",
-        "description": "Default standings scope when version is omitted.",
+        "description": "Default results scope when version is omitted.",
         "default": "all_time"
       },
       "RecordView": {

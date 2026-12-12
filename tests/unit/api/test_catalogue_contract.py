@@ -13,7 +13,7 @@ from squid.core.builds.domain import BuildStatus, MediaTypeLiteral
 from squid.core.builds.models import Build, Door
 from squid.core.records.application import PublicRecordQueryService
 from squid.core.records.application.read_models import PublicRecordDetail
-from squid.core.records.application.standings import StandingHolder, StandingOutcome, TitleStanding
+from squid.core.records.application.results import RecordHolder, RecordOutcome, TitleResult
 from squid.core.records.domain import RecordCriterion
 from squid.core.records.domain.build_records import BuildRecords
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
@@ -52,20 +52,20 @@ def catalogue_build(build_id: int, **changes: Any) -> Build:
     return build
 
 
-def published_record(*holder_build_ids: int) -> TitleStanding:
-    return TitleStanding(
+def published_record(*holder_build_ids: int) -> TitleResult:
+    return TitleResult(
         2222,
         None,
         1,
         CategoryIdentity(DoorShape("2x3", "Door")),
         RecordCriterion.FASTEST,
-        StandingOutcome(tuple(StandingHolder(id_, {}) for id_ in holder_build_ids)),
+        RecordOutcome(tuple(RecordHolder(id_, {}) for id_ in holder_build_ids)),
         catalogue_name=catalogue_name("Fastest 2x3 door", "All versions"),
     )
 
 
 class PublicRecordFake(PublicRecordQueryService):
-    def __init__(self, record: TitleStanding, builds: list[Build]) -> None:
+    def __init__(self, record: TitleResult, builds: list[Build]) -> None:
         self.record = record
         self.builds = tuple(PublicBuildSummary.from_build(build) for build in builds)
         self.requests: list[int] = []
@@ -82,7 +82,7 @@ class PublicRecordFake(PublicRecordQueryService):
         self.requests.append(record_id)
         if record_id != self.record.title_id:
             return None
-        return PublicRecordDetail.from_standing(self.record, {build.id: build for build in self.builds})
+        return PublicRecordDetail.from_result(self.record, {build.id: build for build in self.builds})
 
 
 def test_public_build_shows_only_its_most_specific_restriction() -> None:

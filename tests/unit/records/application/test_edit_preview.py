@@ -1,4 +1,4 @@
-"""An edit's record preview says how each record's standing would change."""
+"""An edit's record preview says how each record's result would change."""
 
 from datetime import UTC, datetime
 
@@ -25,7 +25,7 @@ def preview(*records: PreviewRecord) -> RecordPreview:
     return RecordPreview(3, datetime.now(UTC), (), records)
 
 
-def test_an_edit_preview_pairs_each_record_with_its_standing_before_the_edit() -> None:
+def test_an_edit_preview_pairs_each_record_with_its_result_before_the_edit() -> None:
     current = preview(
         record("Fastest door", "loses"), record("Fastest door", "holds", 7), record("Smallest door", "holds")
     )

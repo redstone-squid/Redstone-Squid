@@ -45,7 +45,7 @@ from squid.core.records.application.inspection import RecomputeItem, RecordDrift
 from squid.core.records.application.ports import RecomputeLease, StoredRecord
 from squid.core.records.application.read_models import (
     ALL_RECORDS,
-    GroupedStanding,
+    GroupedResult,
     RecordCategoryChoices,
     RecordCategorySort,
     RecordCriterionTab,
@@ -56,7 +56,7 @@ from squid.core.records.application.read_models import (
     RecordReleaseAlias,
     ReleaseRun,
 )
-from squid.core.records.application.standings import StandingHolder, StandingOutcome, TitleStanding
+from squid.core.records.application.results import RecordHolder, RecordOutcome, TitleResult
 from squid.core.records.domain import (
     BuildKind,
     Candidate,
@@ -97,17 +97,17 @@ class FakeRuns:
         self.completed: tuple[BuildKind, ...] = ()
         self.failed: tuple[BuildKind | None, str] | None = None
         self.current_version_id: int | None = None
-        self.listed: list[TitleStanding] = []
-        self.standings: dict[tuple[int, str], TitleStanding] = {}
+        self.listed: list[TitleResult] = []
+        self.results: dict[tuple[int, str], TitleResult] = {}
         self.publication = 1
 
     async def active_rules_revision_id(self) -> int:
         return 7
 
-    async def get_title_standing(
+    async def get_title_result(
         self, title_id: int, version: str, *, at: datetime | None = None, as_published_at: datetime | None = None
-    ) -> TitleStanding | None:
-        return self.standings.get((title_id, version))
+    ) -> TitleResult | None:
+        return self.results.get((title_id, version))
 
     async def list_release_runs(self, title_id: int) -> tuple[ReleaseRun, ...]:
         return ()
@@ -164,11 +164,11 @@ class FakeRuns:
     async def stored_record(self, title_id: int, version: str = "all_time") -> StoredRecord | None:
         return None
 
-    def _in_scope(self, filters: RecordListFilters) -> list[TitleStanding]:
+    def _in_scope(self, filters: RecordListFilters) -> list[TitleResult]:
         return [
-            standing
-            for standing in self.listed
-            if (standing.version_id is None) == (filters.version_scope is RecordVersionShortcut.ALL_TIME)
+            result
+            for result in self.listed
+            if (result.version_id is None) == (filters.version_scope is RecordVersionShortcut.ALL_TIME)
         ]
 
     async def build_titles(self, build_ids: Collection[int]) -> dict[int, BuildRecords]:
@@ -181,9 +181,9 @@ class FakeRuns:
         holders = {
             tag: {
                 build_id
-                for standing in self.listed
-                if standing.version_id is None and tag in standing.category.shape.type_ids
-                for build_id in standing.holder_build_ids
+                for result in self.listed
+                if result.version_id is None and tag in result.category.shape.type_ids
+                for build_id in result.holder_build_ids
             }
             for tag in tag_ids
         }
@@ -199,7 +199,7 @@ class FakeRuns:
         sort: RecordListSort = RecordListSort.ID,
         filters: RecordListFilters = ALL_RECORDS,
         page_size: int,
-    ) -> Page[TitleStanding]:
+    ) -> Page[TitleResult]:
         return offset_page(self._in_scope(filters), offset=selector.offset, page_size=page_size)
 
     async def count_published_records(self, *, filters: RecordListFilters = ALL_RECORDS) -> int:
@@ -212,11 +212,11 @@ class FakeRuns:
         sort: RecordCategorySort = RecordCategorySort.CATALOGUE,
         filters: RecordListFilters = ALL_RECORDS,
         page_size: int,
-    ) -> Page[tuple[GroupedStanding, ...]]:
-        categories: dict[CategoryIdentity, list[GroupedStanding]] = {}
-        for standing in self._in_scope(filters):
-            name = standing.name.without_criterion(standing.criterion)
-            categories.setdefault(standing.category, []).append(GroupedStanding(standing, name, name))
+    ) -> Page[tuple[GroupedResult, ...]]:
+        categories: dict[CategoryIdentity, list[GroupedResult]] = {}
+        for result in self._in_scope(filters):
+            name = result.name.without_criterion(result.criterion)
+            categories.setdefault(result.category, []).append(GroupedResult(result, name, name))
         return offset_page(
             [tuple(categories[key]) for key in sorted(categories)], offset=selector.offset, page_size=page_size
         )
@@ -228,14 +228,14 @@ class FakeRuns:
         sort: RecordCategorySort = RecordCategorySort.CATALOGUE,
         filters: RecordListFilters = ALL_RECORDS,
         page_size: int,
-    ) -> Page[tuple[int, tuple[GroupedStanding, ...]]]:
+    ) -> Page[tuple[int, tuple[GroupedResult, ...]]]:
         return offset_page((), offset=selector.offset, page_size=page_size)
 
     async def record_category_choices(self, *, filters: RecordListFilters = ALL_RECORDS) -> RecordCategoryChoices:
         return RecordCategoryChoices((), (), (), (), (), (), (), ())
 
     async def record_criteria(self, *, filters: RecordListFilters = ALL_RECORDS) -> tuple[RecordCriterion, ...]:
-        return tuple(dict.fromkeys(standing.criterion for standing in self.listed))
+        return tuple(dict.fromkeys(result.criterion for result in self.listed))
 
     async def publication_marker(self) -> int:
         return self.publication
@@ -330,14 +330,14 @@ def _public_build(build_id: int) -> PublicBuildSummary:
     )
 
 
-def _standing(*holder_build_ids: int, version_id: int | None = None) -> TitleStanding:
-    return TitleStanding(
+def _result(*holder_build_ids: int, version_id: int | None = None) -> TitleResult:
+    return TitleResult(
         2222,
         version_id,
         1,
         CategoryIdentity(DoorShape("2x3", "Door")),
         RecordCriterion.FASTEST,
-        StandingOutcome(tuple(StandingHolder(id_, {}) for id_ in holder_build_ids)),
+        RecordOutcome(tuple(RecordHolder(id_, {}) for id_ in holder_build_ids)),
         catalogue_name=catalogue_name("Fastest 2x3 door"),
     )
 
@@ -372,7 +372,7 @@ def _door(
     )
 
 
-async def test_build_standings_follow_the_holder_for_each_release() -> None:
+async def test_build_records_follow_the_holder_for_each_release() -> None:
     holder = _door(1, volume=10, opening=4, restrictions=())
     challenger = _door(2, volume=12, opening=6, restrictions=(), version_ids=frozenset({3, 4}))
     sources = (holder, challenger)
@@ -392,7 +392,7 @@ async def test_build_standings_follow_the_holder_for_each_release() -> None:
     release = RecordRelease(4, 1, 21, 4)
     rows = [
         r
-        for _, r in await service.standings(snapshot, challenger, {4: release})
+        for _, r in await service.results(snapshot, challenger, {4: release})
         if r.criterion == RecordCriterion.SMALLEST
     ]
     for scope, outcome, holder_id, difference in ((None, "loses", 1, 2), (release, "holds", 2, 0)):
@@ -501,7 +501,7 @@ async def test_lookup_saves_a_large_exact_category_that_rebuilds_keep() -> None:
 @pytest.mark.asyncio
 async def test_public_record_query_preserves_holder_order() -> None:
     runs = FakeRuns()
-    runs.standings[2222, "all_time"] = _standing(41, 42)
+    runs.results[2222, "all_time"] = _result(41, 42)
     builds = FakePublicBuilds((_public_build(42), _public_build(41)))
     service = PublicRecordQueryService(builds, uow_factory=lambda: RecordQueryScope(runs))
 

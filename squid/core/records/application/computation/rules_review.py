@@ -1,4 +1,4 @@
-"""Replay smallest-door standings on the catalogue inputs captured by a baseline checkout."""
+"""Replay smallest-door results on the catalogue inputs captured by a baseline checkout."""
 
 from dataclasses import dataclass, replace
 from decimal import Decimal
@@ -31,22 +31,22 @@ class SmallestOutcome:
 
 
 @dataclass(frozen=True)
-class SmallestStanding:
+class SmallestResult:
     category: CategoryIdentity
     version_id: int | None
     outcome: SmallestOutcome
 
 
 @dataclass(frozen=True)
-class StandingChange:
+class ResultChange:
     category: CategoryIdentity
     version_id: int | None
     before: SmallestOutcome | None
     after: SmallestOutcome | None
 
 
-def smallest_standings(snapshot: RecordSnapshot, calculator: RecordCalculator) -> tuple[SmallestStanding, ...]:
-    rows: list[SmallestStanding] = []
+def smallest_results(snapshot: RecordSnapshot, calculator: RecordCalculator) -> tuple[SmallestResult, ...]:
+    rows: list[SmallestResult] = []
     editions: tuple[Edition, ...] = ("Java", "Bedrock")
     for edition in editions:
         plan = calculator.planner.plan(snapshot, edition)
@@ -68,7 +68,7 @@ def smallest_standings(snapshot: RecordSnapshot, calculator: RecordCalculator) -
                         tuple(sorted(result.resolution.gaps, key=lambda gap: (gap.build_id, gap.field))),
                     )
                     versions = (None,) if population.releases is None else sorted(population.releases)
-                    rows.extend(SmallestStanding(category, version, outcome) for version in versions)
+                    rows.extend(SmallestResult(category, version, outcome) for version in versions)
     return tuple(rows)
 
 
@@ -77,7 +77,7 @@ class RulesReview(BaseModel):
 
     schema_version: Literal[1]
     snapshot: RecordSnapshot
-    baseline: tuple[SmallestStanding, ...]
+    baseline: tuple[SmallestResult, ...]
 
     @field_validator("snapshot", mode="before")
     @classmethod
@@ -115,15 +115,15 @@ class RulesReview(BaseModel):
 
     @classmethod
     def capture(cls, snapshot: RecordSnapshot, calculator: RecordCalculator) -> Self:
-        # Current standings and regional publications do not participate in point ranking.
+        # Current results and regional publications do not participate in point ranking.
         inputs = replace(snapshot, prior=PriorPublication())
-        return cls(schema_version=1, snapshot=inputs, baseline=smallest_standings(inputs, calculator))
+        return cls(schema_version=1, snapshot=inputs, baseline=smallest_results(inputs, calculator))
 
-    def changes(self, calculator: RecordCalculator) -> tuple[StandingChange, ...]:
+    def changes(self, calculator: RecordCalculator) -> tuple[ResultChange, ...]:
         previous = {(s.category, s.version_id): s.outcome for s in self.baseline}
-        current = {(s.category, s.version_id): s.outcome for s in smallest_standings(self.snapshot, calculator)}
+        current = {(s.category, s.version_id): s.outcome for s in smallest_results(self.snapshot, calculator)}
         return tuple(
-            StandingChange(category, version, previous.get((category, version)), current.get((category, version)))
+            ResultChange(category, version, previous.get((category, version)), current.get((category, version)))
             for category, version in sorted(previous.keys() | current.keys(), key=lambda key: (key[0], key[1] or 0))
             if previous.get((category, version)) != current.get((category, version))
         )

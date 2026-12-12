@@ -215,7 +215,7 @@ class TimelineOutcome(Base, kw_only=True):
 
 
 class TimelineOutcomeBuild(Base, kw_only=True):
-    """A build that holds or ties an outcome, so a build's standings can be found."""
+    """A build that holds or ties an outcome, so a build's results can be found."""
 
     __tablename__ = "record_timeline_outcome_builds"
     __table_args__ = (Index("record_timeline_outcome_builds_build_idx", "build_id"),)

@@ -15,6 +15,7 @@ from squid.bot.app import RedstoneSquid
 from squid.bot.catalogue import CATALOGUE_PAGE_SIZE, MAX_CATALOGUE_PAGE_SIZE
 from squid.bot.catalogue.build_feedback import BuildReportScreen, BuildVersionsScreen
 from squid.bot.catalogue.build_label import build_label, build_subtitle
+from squid.bot.catalogue.build_records import BuildRecordsScreen
 from squid.bot.catalogue.discovery import similar_builds
 from squid.bot.catalogue.library import LibraryScreen
 from squid.bot.catalogue.record_browser import record_browser
@@ -26,7 +27,6 @@ from squid.bot.catalogue.search.filters import GuidedSearch, SearchSelection
 from squid.bot.catalogue.search.help import baseline_search_hint, search_help
 from squid.bot.catalogue.search.labels import filter_label
 from squid.bot.catalogue.search.results import SearchFocus, SearchScreen
-from squid.bot.catalogue.standings import StandingsScreen
 from squid.bot.edit_controller import BoundEdit, EditController
 from squid.bot.follows import follow_control
 from squid.bot.routes import AppNode, AppRequest, AppRoutes, ScreenUnavailable
@@ -279,9 +279,9 @@ class _BuildDetail(sl.Component[ComponentsV2Target, AppRequest]):
             actions.extend(
                 (
                     sl.routed_action(
-                        tr(t"build-standing-action = Standings"),
-                        StandingsScreen.open.custom_id(build_id=build.id),
-                        key="standings",
+                        tr(t"build-records-action = Records"),
+                        BuildRecordsScreen.open.custom_id(build_id=build.id),
+                        key="records",
                     ),
                     sl.routed_action(
                         tr(t"build-save-action = Save"),

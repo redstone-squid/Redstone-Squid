@@ -5907,7 +5907,7 @@ CREATE TABLE public.record_timeline_outcome_builds (
 -- Name: TABLE record_timeline_outcome_builds; Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON TABLE public.record_timeline_outcome_builds IS 'A build that holds or ties an outcome, so a build''s standings can be found.';
+COMMENT ON TABLE public.record_timeline_outcome_builds IS 'A build that holds or ties an outcome, so a build''s results can be found.';
 
 
 --

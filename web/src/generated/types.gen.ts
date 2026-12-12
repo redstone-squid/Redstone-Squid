@@ -4350,7 +4350,7 @@ export type RecordStatus = 'resolved' | 'unresolved';
 /**
  * RecordVersionShortcut
  *
- * Default standings scope when version is omitted.
+ * Default results scope when version is omitted.
  */
 export type RecordVersionShortcut = 'all_time' | 'up_to_date';
 
@@ -8446,7 +8446,7 @@ export type BrowserAuthorizationCallbackErrors = {
 
 export type BrowserAuthorizationCallbackError = BrowserAuthorizationCallbackErrors[keyof BrowserAuthorizationCallbackErrors];
 
-export type BuildsStandingsData = {
+export type BuildsRecordsData = {
     body?: never;
     path: {
         build_id: number;
@@ -8454,10 +8454,10 @@ export type BuildsStandingsData = {
     query?: {
         release_id?: number | null;
     };
-    url: '/v1/builds/{build_id}/standings';
+    url: '/v1/builds/{build_id}/records';
 };
 
-export type BuildsStandingsErrors = {
+export type BuildsRecordsErrors = {
     /**
      * Not Found
      */
@@ -8472,16 +8472,16 @@ export type BuildsStandingsErrors = {
     429: ProblemDetail;
 };
 
-export type BuildsStandingsError = BuildsStandingsErrors[keyof BuildsStandingsErrors];
+export type BuildsRecordsError = BuildsRecordsErrors[keyof BuildsRecordsErrors];
 
-export type BuildsStandingsResponses = {
+export type BuildsRecordsResponses = {
     /**
      * Request fulfilled, document follows
      */
     200: RecordPreview;
 };
 
-export type BuildsStandingsResponse = BuildsStandingsResponses[keyof BuildsStandingsResponses];
+export type BuildsRecordsResponse = BuildsRecordsResponses[keyof BuildsRecordsResponses];
 
 export type BuildsCompareData = {
     body?: never;
@@ -13456,7 +13456,7 @@ export type RecordsExportData = {
          */
         opening?: string | null;
         /**
-         * Default standings scope when version is omitted.
+         * Default results scope when version is omitted.
          */
         version_scope?: RecordVersionShortcut;
         /**
@@ -13484,7 +13484,7 @@ export type RecordsExportData = {
          */
         creator_match?: SetMatchMode;
         /**
-         * Standings for all_time, a numeric release ID, or an alias such as up_to_date. Overrides version_scope. See /v1/records/versions.
+         * Results for all_time, a numeric release ID, or an alias such as up_to_date. Overrides version_scope. See /v1/records/versions.
          */
         version?: string | null;
         tag_match?: MatchMode;
@@ -13629,7 +13629,7 @@ export type RecordsGetData = {
     };
     query?: {
         /**
-         * Standings for all_time, a numeric release ID, or an alias such as up_to_date. See /v1/records/versions.
+         * Results for all_time, a numeric release ID, or an alias such as up_to_date. See /v1/records/versions.
          */
         version?: string;
         at?: string | null;
@@ -13684,7 +13684,7 @@ export type RecordsListData = {
          */
         opening?: string | null;
         /**
-         * Default standings scope when version is omitted.
+         * Default results scope when version is omitted.
          */
         version_scope?: RecordVersionShortcut;
         /**
@@ -13712,7 +13712,7 @@ export type RecordsListData = {
          */
         creator_match?: SetMatchMode;
         /**
-         * Standings for all_time, a numeric release ID, or an alias such as up_to_date. Overrides version_scope. See /v1/records/versions.
+         * Results for all_time, a numeric release ID, or an alias such as up_to_date. Overrides version_scope. See /v1/records/versions.
          */
         version?: string | null;
         tag_match?: MatchMode;
@@ -13856,7 +13856,7 @@ export type RecordsCategoriesData = {
          */
         opening?: string | null;
         /**
-         * Default standings scope when version is omitted.
+         * Default results scope when version is omitted.
          */
         version_scope?: RecordVersionShortcut;
         /**
@@ -13884,7 +13884,7 @@ export type RecordsCategoriesData = {
          */
         creator_match?: SetMatchMode;
         /**
-         * Standings for all_time, a numeric release ID, or an alias such as up_to_date. Overrides version_scope. See /v1/records/versions.
+         * Results for all_time, a numeric release ID, or an alias such as up_to_date. Overrides version_scope. See /v1/records/versions.
          */
         version?: string | null;
         tag_match?: MatchMode;
@@ -14021,7 +14021,7 @@ export type RecordsChoicesData = {
          */
         opening?: string | null;
         /**
-         * Default standings scope when version is omitted.
+         * Default results scope when version is omitted.
          */
         version_scope?: RecordVersionShortcut;
         /**
@@ -14049,7 +14049,7 @@ export type RecordsChoicesData = {
          */
         creator_match?: SetMatchMode;
         /**
-         * Standings for all_time, a numeric release ID, or an alias such as up_to_date. Overrides version_scope. See /v1/records/versions.
+         * Results for all_time, a numeric release ID, or an alias such as up_to_date. Overrides version_scope. See /v1/records/versions.
          */
         version?: string | null;
         tag_match?: MatchMode;
@@ -14172,7 +14172,7 @@ export type RecordsSeriesData = {
          */
         opening?: string | null;
         /**
-         * Default standings scope when version is omitted.
+         * Default results scope when version is omitted.
          */
         version_scope?: RecordVersionShortcut;
         /**
@@ -14200,7 +14200,7 @@ export type RecordsSeriesData = {
          */
         creator_match?: SetMatchMode;
         /**
-         * Standings for all_time, a numeric release ID, or an alias such as up_to_date. Overrides version_scope. See /v1/records/versions.
+         * Results for all_time, a numeric release ID, or an alias such as up_to_date. Overrides version_scope. See /v1/records/versions.
          */
         version?: string | null;
         tag_match?: MatchMode;
@@ -14340,7 +14340,7 @@ export type RecordsChangesData = {
          */
         opening?: string | null;
         /**
-         * Default standings scope when version is omitted.
+         * Default results scope when version is omitted.
          */
         version_scope?: RecordVersionShortcut;
         /**
@@ -14368,7 +14368,7 @@ export type RecordsChangesData = {
          */
         creator_match?: SetMatchMode;
         /**
-         * Standings for all_time, a numeric release ID, or an alias such as up_to_date. Overrides version_scope. See /v1/records/versions.
+         * Results for all_time, a numeric release ID, or an alias such as up_to_date. Overrides version_scope. See /v1/records/versions.
          */
         version?: string | null;
         tag_match?: MatchMode;
@@ -14967,7 +14967,7 @@ export type RecordsInspectData = {
     };
     query?: {
         /**
-         * Standings for all_time, a numeric release ID, or an alias such as up_to_date. See /v1/records/versions.
+         * Results for all_time, a numeric release ID, or an alias such as up_to_date. See /v1/records/versions.
          */
         version?: string;
     };

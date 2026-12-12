@@ -1,4 +1,4 @@
--- Queue the titles whose current standings a statement changed.
+-- Queue the titles whose current results a statement changed.
 CREATE FUNCTION public.enqueue_timeline_search() RETURNS trigger
     LANGUAGE plpgsql
     AS $$

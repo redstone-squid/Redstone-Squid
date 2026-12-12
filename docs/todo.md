@@ -96,10 +96,10 @@
 ## Website
 
 - [ ] Show qualifying records on door and extender build pages, including for builds that have
-  never held a record. Use `GET /v1/builds/{build_id}/standings` for all-time standings or pass
+  never held a record. Use `GET /v1/builds/{build_id}/records` for all-time results or pass
   `release_id` for one release. Show the measurement gap with units and link to each holder.
 - [ ] Add a shareable side-by-side build comparison using `GET /v1/builds/{build_id}/compare/{other_id}`.
-  Let visitors compare with a holder from the standings or choose another build. Show opening
+  Let visitors compare with a holder from the results or choose another build. Show opening
   and closing times, volume, restrictions, and supported releases.
 - [ ] Add an `Other` filter to the build catalogue and link to it from builds in that category.
 - [ ] Serve the catalogue's content-hashed assets (`/_astro/*`) with

@@ -1,4 +1,4 @@
-"""Discord standings keep the selected category while inspecting a build."""
+"""Discord results keep the selected category while inspecting a build."""
 
 from dataclasses import replace
 from datetime import UTC, datetime
@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from squid.bot.catalogue.standings import HistoryScreen, Standings, StandingsScreen
+from squid.bot.catalogue.build_records import BuildRecords, BuildRecordsScreen, HistoryScreen
 from squid.core.builds.application import BuildQueryService
 from squid.core.builds.application.queries import PublicBuildSummary
 from squid.core.builds.domain import BuildStatus
@@ -16,7 +16,7 @@ from squid.core.builds.models import Door
 from squid.core.records.application.metrics import MetricUnit, RecordHolderSummary, RecordMetric
 from squid.core.records.application.preview import MetricDelta, PreviewGap, PreviewHolder, PreviewRecord, RecordPreview
 from squid.core.records.application.read_models import PublicRecordDetail
-from squid.core.records.application.standings import RecordHolderPeriod
+from squid.core.records.application.results import RecordHolderPeriod
 from squid.core.records.domain import BuildKind, RecordCriterion, RecordFact, RecordRelease
 from squid_ui.ext.discord.testing import stage
 from tests.support.catalogue import catalogue_name
@@ -55,7 +55,7 @@ async def test_compare_holder_and_another_build_without_losing_category() -> Non
         current_holders=(),
     )
     preview = RecordPreview(1, NOW, (), (first, ROW), catalogue_name("2x2 door"))
-    async with stage(StandingsScreen(preview, 2)) as ui:
+    async with stage(BuildRecordsScreen(preview, 2)) as ui:
         serve(ui._client, bot_application(build_queries=queries))
         assert ui.has_text("Missing \\#2")
         await ui.select("category", ["1"])
@@ -80,7 +80,7 @@ async def test_edit_moves_between_categories_and_lists_coholders() -> None:
     )
     left = replace(ROW, catalogue_name=catalogue_name("First 2x2 door"), release=RecordRelease(4, 1, 21, 4))
     preview = RecordPreview(1, NOW, (), (current,) * 25, compared=True, left=(left,))
-    async with stage(Standings(preview)) as ui:
+    async with stage(BuildRecords(preview)) as ui:
         assert ui.has_text("Holds → Behind")
         assert ui.has_text("Holder \\#1")
         assert ui.has_text("Holder \\#6")
@@ -129,7 +129,7 @@ async def test_coholder_picker_opens_a_comparison_and_returns_to_the_same_title(
     queries = AsyncMock(spec=BuildQueryService)
     queries.compare.return_value = (_build(2, "Compact"), _build(8, "Compact II"))
     row = replace(ROW, current_holders=(HOLDER, replace(HOLDER, build_id=8, given_name="Compact II")))
-    async with stage(StandingsScreen(RecordPreview(1, NOW, (), (row,)), 2)) as ui:
+    async with stage(BuildRecordsScreen(RecordPreview(1, NOW, (), (row,)), 2)) as ui:
         serve(ui._client, bot_application(build_queries=queries))
         await ui.select("holder-actions-0", ["compare-8"])
         queries.compare.assert_awaited_once_with(2, 8)

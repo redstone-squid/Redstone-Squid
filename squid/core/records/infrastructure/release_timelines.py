@@ -1,4 +1,4 @@
-"""Publish release-specific outcomes and archive the standings they replace."""
+"""Publish release-specific outcomes and archive the results they replace."""
 
 import hashlib
 import json
@@ -23,7 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from squid.core.records.application.computation.progress import record_rebuild_checkpoint
 from squid.core.records.application.computation.release_history import ReleasePeriod
-from squid.core.records.application.standings import StandingOutcome
+from squid.core.records.application.results import RecordOutcome
 from squid.core.records.domain import BuildKind, RecordCriterion
 from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.events import FrontierGain, RecordChange, RecordChangeKind
@@ -60,11 +60,11 @@ async def replace_release_timelines(
     """Replace the titles of `categories`, or every title of the kind when None.
 
     A title among them without periods retires. Categories in `skip`, which a newer
-    batch has published, are left as they are. Changed standings are archived for
+    batch has published, are left as they are. Changed results are archived for
     the accepted `run`, and the titles take its input generation. Return how each
-    changed title's current standing changed, by scope; frontier gains are left out
+    changed title's current result changed, by scope; frontier gains are left out
     until the kind's frontier is baselined. With `restore_all_time`, adding a missing
-    all-time standing to an existing title produces no record change.
+    all-time result to an existing title produces no record change.
     """
     ids = await category_ids(session, kind, {*(period.category for period in periods), *(categories or ()), *skip})
     keys = None if categories is None else {ids[category] for category in categories}
@@ -86,7 +86,7 @@ async def replace_release_timelines(
     }
     grouped: dict[tuple[int, str], list[tuple[ReleasePeriod, bytes]]] = defaultdict(list)
     payloads: dict[bytes, dict[str, object]] = {}
-    outcomes: dict[bytes, StandingOutcome] = {}
+    outcomes: dict[bytes, RecordOutcome] = {}
     for period in periods:
         if period.category in skip:
             continue
@@ -224,7 +224,7 @@ async def replace_release_timelines(
     if history:
         await session.execute(insert(TimelinePeriod), history)
     known = {outcome_ids[digest]: outcome for digest, outcome in outcomes.items() if digest in outcome_ids}
-    changes = await _standing_changes(
+    changes = await _result_changes(
         session,
         {title.id: RecordCriterion(title.base_title) for title in (*(title for title, _ in changed), *retired)},
         previous,
@@ -236,7 +236,7 @@ async def replace_release_timelines(
     )
     # Archive after comparing, so a revived frontier title finds its last awarded performances.
     if run is not None:
-        await _archive_standings(session, run, previous, current_by_title)
+        await _archive_results(session, run, previous, current_by_title)
 
     for chunk in batched(orphan_candidates - set(outcome_ids.values()), 1000, strict=False):
         await session.execute(
@@ -250,7 +250,7 @@ async def replace_release_timelines(
     return changes
 
 
-async def _archive_standings(
+async def _archive_results(
     session: AsyncSession,
     run: ComputationRun,
     previous: dict[int, set[tuple[int, _Releases]]],
@@ -260,7 +260,7 @@ async def _archive_standings(
         title_id for title_id in previous.keys() | current.keys() if previous.get(title_id) != current.get(title_id)
     )
     for chunk in batched(changed, 1000, strict=False):
-        record_rebuild_checkpoint("archiving release standings")
+        record_rebuild_checkpoint("archiving release results")
         versions = await session.execute(
             insert(TimelinePublication).returning(TimelinePublication.id, TimelinePublication.title_id),
             [{"title_id": title_id, "run_id": run.id, "published_at": run.completed_at} for title_id in chunk],
@@ -278,18 +278,18 @@ async def _archive_standings(
             await session.execute(insert(TimelinePublishedOutcome), states)
 
 
-async def _standing_changes(
+async def _result_changes(
     session: AsyncSession,
     titles: dict[int, RecordCriterion],
     previous: dict[int, set[tuple[int, _Releases]]],
     current: dict[int, set[tuple[int, _Releases]]],
-    known: dict[int, StandingOutcome],
+    known: dict[int, RecordOutcome],
     *,
     revived: set[int],
     frontier_baselined: bool,
     restoring_all_time: set[int],
 ) -> tuple[RecordChange, ...]:
-    """Compare each title's current standing before and after, scope by scope.
+    """Compare each title's current result before and after, scope by scope.
 
     Releases sharing a change form one `RecordChange`; all-time changes have no releases.
     A release a title newly covers is compared with the nearest release it covered
@@ -300,7 +300,7 @@ async def _standing_changes(
         rows = await session.execute(
             select(TimelineOutcome.id, TimelineOutcome.payload).where(TimelineOutcome.id.in_(chunk))
         )
-        known.update((id_, StandingOutcome.from_payload(payload)) for id_, payload in rows)
+        known.update((id_, RecordOutcome.from_payload(payload)) for id_, payload in rows)
     entrants = await _last_frontier_entrants(
         session, [id_ for id_ in revived if titles.get(id_) is RecordCriterion.FRONTIER]
     )
@@ -338,9 +338,9 @@ async def _standing_changes(
 
 
 def _by_scope(
-    rows: Iterable[tuple[int, _Releases]], outcomes: dict[int, StandingOutcome]
-) -> dict[int | None, StandingOutcome]:
-    scopes: dict[int | None, StandingOutcome] = {}
+    rows: Iterable[tuple[int, _Releases]], outcomes: dict[int, RecordOutcome]
+) -> dict[int | None, RecordOutcome]:
+    scopes: dict[int | None, RecordOutcome] = {}
     for outcome_id, releases in rows:
         if releases is None:
             scopes[None] = outcomes[outcome_id]
@@ -351,8 +351,8 @@ def _by_scope(
 
 
 def _change(
-    old: StandingOutcome | None,
-    new: StandingOutcome | None,
+    old: RecordOutcome | None,
+    new: RecordOutcome | None,
     *,
     revived: bool,
     frontier: bool,
@@ -387,7 +387,7 @@ async def _last_frontier_entrants(
 ) -> dict[int, tuple[tuple[int, int | None, tuple[int | None, ...]], ...]]:
     """Return the performances each title last awarded, for frontier titles that revive.
 
-    A revived frontier title has no previous standing, so builds regaining a
+    A revived frontier title has no previous result, so builds regaining a
     performance they held before its retirement are found in its archive.
     """
     if not title_ids:
@@ -412,7 +412,7 @@ async def _last_frontier_entrants(
     )
     entrants: dict[int, set[tuple[int, int | None, tuple[int | None, ...]]]] = defaultdict(set)
     for title_id, payload in rows:
-        if (resolution := StandingOutcome.from_payload(payload).frontier) is not None:
+        if (resolution := RecordOutcome.from_payload(payload).frontier) is not None:
             entrants[title_id].update(
                 (id_, p.volume, p.timings) for p in resolution.points for id_ in (*p.holder_ids, *p.tied_ids)
             )

@@ -173,7 +173,7 @@ async def test_current_range_without_a_pin_stays_pending(
     assert publication.latest.error == "current_version_unset"
 
 
-async def test_moving_a_server_alias_keeps_the_original_release_standing(
+async def test_moving_a_server_alias_keeps_the_original_release_result(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     sessions = migrated_session_factory
@@ -226,7 +226,7 @@ async def test_moving_a_server_alias_keeps_the_original_release_standing(
             )
             assert page.total == 1
             ((record,),) = page.items
-            return record.standing.title_id, record.standing.version_id, record.standing.holder_build_ids
+            return record.result.title_id, record.result.version_id, record.result.holder_build_ids
 
     original = await smallest("example-server")
     assert original == await smallest(str(older_id)) == await smallest("another-server")

@@ -1,4 +1,4 @@
-"""Preserve published standings separately from reconstructed holder periods."""
+"""Preserve published results separately from reconstructed holder periods."""
 
 import sqlalchemy as sa
 from alembic import op

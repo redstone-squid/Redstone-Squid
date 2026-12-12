@@ -1,4 +1,4 @@
-"""Speed-size standings for configurations competing at one exact opening."""
+"""Speed-size results for configurations competing at one exact opening."""
 
 from bisect import bisect_left, bisect_right
 from collections import defaultdict
@@ -40,7 +40,7 @@ class FrontierResolution:
     gaps: tuple[CandidateGap, ...] = ()
 
     def as_record(self) -> RecordResolution:
-        """Summarize standing across points for build listings and subscriptions."""
+        """Summarize result across points for build listings and subscriptions."""
         if not self.points:
             return RecordResolution()
         holders = {id for point in self.points for id in point.holder_ids}

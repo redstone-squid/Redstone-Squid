@@ -104,7 +104,7 @@ class PublicRecordQueryService:
         filters: RecordListFilters = ALL_RECORDS,
         page_size: int = 20,
     ) -> Page[PublicRecordSummary]:
-        """Return one page of current standings in display order, with one summary load for the page."""
+        """Return one page of current results in display order, with one summary load for the page."""
         async with self._uow_factory() as uow:
             page = await uow.record_queries.list_published_records(
                 selector=selector, sort=sort, filters=filters, page_size=page_size
@@ -114,7 +114,7 @@ class PublicRecordQueryService:
             build.id: build
             for build in await self._builds.get_public_summaries(holder_ids, include_record_counts=False)
         }
-        items = tuple(PublicRecordSummary.from_standing(standing, builds) for standing in page.items)
+        items = tuple(PublicRecordSummary.from_result(result, builds) for result in page.items)
         return Page(items, page.total, page.next, page.prev)
 
     async def pattern_examples(self, tag_ids: Sequence[int]) -> dict[int, PatternExample]:
@@ -162,21 +162,18 @@ class PublicRecordQueryService:
                 selector=selector, sort=sort, filters=filters, page_size=page_size
             )
             criteria = await uow.record_queries.record_criteria(filters=filters)
-            door = any(records[0].standing.build_kind is BuildKind.DOOR for records in page.items)
+            door = any(records[0].result.build_kind is BuildKind.DOOR for records in page.items)
             ranges = await _RegisteredRanges.load(uow) if door else _RegisteredRanges()
         holder_ids = tuple(
             dict.fromkeys(
-                build_id
-                for records in page.items
-                for record in records
-                for build_id in record.standing.holder_build_ids
+                build_id for records in page.items for record in records for build_id in record.result.holder_build_ids
             )
         )
         mentions = {mention.build_id: mention for mention in await self._builds.get_public_mentions(holder_ids)}
         items = tuple(
             replace(
                 RecordCategorySummary.of(records, mentions),
-                range_query_id=ranges.covering(records[0].standing.category, records[0].standing.version_id),
+                range_query_id=ranges.covering(records[0].result.category, records[0].result.version_id),
             )
             for records in page.items
         )
@@ -225,7 +222,7 @@ class PublicRecordQueryService:
                 build_id
                 for _, records in page.items
                 for record in records
-                for build_id in record.standing.holder_build_ids
+                for build_id in record.result.holder_build_ids
             )
         )
         mentions = {mention.build_id: mention for mention in await self._builds.get_public_mentions(holder_ids)}
@@ -256,7 +253,7 @@ class PublicRecordQueryService:
         at: datetime | None = None,
         as_published_at: datetime | None = None,
     ) -> PublicRecordDetail | None:
-        """Return a record's standing in a scope, with the builds it names.
+        """Return a record's result in a scope, with the builds it names.
 
         `version` is `all_time`, a version ID or an alias name. Read as current, the
         detail also has the title's release runs and, for a smallest door, its opening
@@ -266,30 +263,30 @@ class PublicRecordQueryService:
         """
         current = at is None and as_published_at is None
         async with self._uow_factory() as uow:
-            standing = await uow.record_queries.get_title_standing(
+            result = await uow.record_queries.get_title_result(
                 record_id, version, at=at, as_published_at=as_published_at
             )
-            if standing is None:
+            if result is None:
                 return None
             runs = await uow.record_queries.list_release_runs(record_id) if current else ()
             criteria = await uow.record_queries.list_title_criteria(record_id)
-            contenders = await _category_search(uow, standing.category)
-            pending = await uow.record_queries.refresh_pending(standing.build_kind)
-            ranges = await _RegisteredRanges.load(uow) if standing.build_kind is BuildKind.DOOR else _RegisteredRanges()
+            contenders = await _category_search(uow, result.category)
+            pending = await uow.record_queries.refresh_pending(result.build_kind)
+            ranges = await _RegisteredRanges.load(uow) if result.build_kind is BuildKind.DOOR else _RegisteredRanges()
             regions: tuple[DoorWinningRegion, ...] = ()
-            identity = standing.category
+            identity = result.category
             # Regions are compared at one release, so only that scope shows them.
             if (
                 current
-                and standing.criterion is RecordCriterion.SMALLEST
-                and (query := DoorRecordQuery.comparing(identity, standing.version_id)) is not None
+                and result.criterion is RecordCriterion.SMALLEST
+                and (query := DoorRecordQuery.comparing(identity, result.version_id)) is not None
                 and (publication := await uow.record_regions.current(query)) is not None
                 and (published := publication.published) is not None
                 and published.result is not None
-                and published.version_id == standing.version_id
+                and published.version_id == result.version_id
             ):
                 regions = published.result.regions
-        outcome = standing.outcome
+        outcome = result.outcome
         region_ids = dict.fromkeys(build_id for region in regions for build_id in region.holder_ids)
         named_ids = tuple(
             dict.fromkeys(
@@ -297,7 +294,7 @@ class PublicRecordQueryService:
                     *outcome.holder_build_ids,
                     *outcome.ties,
                     *(gap.build_id for gap in outcome.gaps),
-                    *(build_id for period in standing.history for build_id in period.build_ids),
+                    *(build_id for period in result.history for build_id in period.build_ids),
                     *(build_id for run in runs for build_id in run.holder_build_ids),
                     *region_ids,
                 )
@@ -322,12 +319,12 @@ class PublicRecordQueryService:
         )
         region_builds = tuple(by_id[build_id] for build_id in region_ids if build_id in by_id)
         return replace(
-            PublicRecordDetail.from_standing(standing, by_id, runs),
+            PublicRecordDetail.from_result(result, by_id, runs),
             criteria=criteria,
-            contenders=contenders and replace(contenders, version_id=standing.version_id),
-            changed_at=standing.changed_at,
+            contenders=contenders and replace(contenders, version_id=result.version_id),
+            changed_at=result.changed_at,
             refresh_pending=pending,
-            range_query_id=ranges.covering(standing.category, standing.version_id),
+            range_query_id=ranges.covering(result.category, result.version_id),
             opening_regions=OpeningRegions(regions, region_builds) if region_builds else None,
         )
 

@@ -1,8 +1,8 @@
-# Merge release standings into published records
+# Merge release results into published records
 
 Records exist twice. **Published records** (`record_titles` and the `title_*`
 tables) give each version scope its own record ID. Only all-time, alias targets
-and releases that already had an ID get one. **Release standings** (the
+and releases that already had an ID get one. **Release results** (the
 `record_timeline_*` tables) share one title ID across every release of an edition.
 They store outcomes over release ranges and are computed by a second ranking
 pass. Both are published in the same batch. This plan leaves one model and one
@@ -16,14 +16,14 @@ stay compatible with each other.
   snapshots had drifted apart. The backstop checks only the first ranking.
 - **The second ranking ignores affected sets.** It re-ranks every release
   population of the kind on every batch, including single-build edits.
-- **Standings borrow from records.** `_name_standings` takes names from any
+- **Results borrow from records.** `_name_results` takes names from any
   `RecordDefinition` of a matching record. `_legacy_publication` reads
   `title_ledger` through `Record.version_id`.
 - **History is stored four times.** Reconstructed: `title_holder_history`,
   `record_timeline_periods`. As published: `title_ledger`,
   `record_timeline_publications`.
 - **The browser does the merge.** `RecordDetail` combines sibling records with
-  standing coverage through its `legacy` map. There are two URL schemes.
+  result coverage through its `legacy` map. There are two URL schemes.
 
 ## Target model
 
@@ -32,7 +32,7 @@ stay compatible with each other.
   `title_definitions`, one per rules revision.
 - A **scope** is all-time or a set of concrete releases. Aliases resolve to a
   release when read, so moving one republishes nothing.
-- A title's current standing is one row per distinct outcome, covering
+- A title's current result is one row per distinct outcome, covering
   `releases INT4MULTIRANGE`, null for all-time. No two of a title's rows
   overlap. Reconstructed holder periods and published snapshots use the same
   shape. Holders are indexed per outcome, so build pages, search, tag filters
@@ -54,7 +54,7 @@ and stay as they are.
 ## Steps
 
 1. **Type the outcome.** Replace the JSON dict in `ReleasePeriod` and
-   `ReleaseStanding` with `StandingOutcome`. Remove
+   `ReleaseResult` with `RecordOutcome`. Remove
    `GET /v1/records/{id}/releases/{version}`, which returns the raw dict and has
    no callers. Done.
 2. **One computation.** `compute_snapshot` ranks each release population and
@@ -64,7 +64,7 @@ and stay as they are.
    categories twice: once to find affected keys, once to rank them.
    Release history now follows published holder history, so ties no longer
    split a period.
-3. **Complete the timeline.** Store all-time standings with null releases and
+3. **Complete the timeline.** Store all-time results with null releases and
    index holders and ties per outcome. Done. No client reads door evidence or
    frontier configurations, and inspection recomputes them, so they are not
    carried over. Frontier entrants return with events in step 5.
@@ -97,7 +97,7 @@ and stay as they are.
    - Drift and inspection still read the per-scope results for members and
      gaps; step 7 has to keep membership per scope or derive it.
 6. **API and web.** `GET /v1/records/{id}?version=` serves any scope, including
-   `at` and `as_published_at`. Done. The standings endpoints are gone, and
+   `at` and `as_published_at`. Done. The results endpoints are gone, and
    `/records/{edition}/releases/{version}` redirects to the list at that
    release or, with `?title=`, to the record. Decided with the maintainer:
    - The record page is addressed by title with `?version=`, all-time when

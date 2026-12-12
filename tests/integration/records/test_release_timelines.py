@@ -12,7 +12,7 @@ from whenever import Instant
 
 from squid.core.records.application.computation.release_history import ReleasePeriod
 from squid.core.records.application.read_models import RecordListFilters
-from squid.core.records.application.standings import StandingHolder, StandingOutcome
+from squid.core.records.application.results import RecordHolder, RecordOutcome
 from squid.core.records.domain import BuildKind, RecordCriterion
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape, ExtenderShape
 from squid.core.records.domain.events import RecordChange, RecordChangeKind
@@ -21,7 +21,7 @@ from squid.core.records.infrastructure.queries import PostgresRecordQueries
 from squid.core.records.infrastructure.reads import (
     release_outcome_at,
     release_runs,
-    title_standing,
+    title_result,
 )
 from squid.core.records.infrastructure.release_timelines import replace_release_timelines
 from squid.core.records.models import (
@@ -52,14 +52,12 @@ async def test_release_timeline_lookup_and_replacement(migrated_session_factory:
             held_from=start,
             held_until=switch,
             releases=((first, first + 1), (last, last + 1)),
-            outcome=StandingOutcome((StandingHolder(7, {}),)),
+            outcome=RecordOutcome((RecordHolder(7, {}),)),
             current=False,
         )
-        successor = replace(
-            original, held_from=switch, held_until=None, outcome=StandingOutcome((StandingHolder(10, {}),))
-        )
+        successor = replace(original, held_from=switch, held_until=None, outcome=RecordOutcome((RecordHolder(10, {}),)))
         live = replace(
-            original, held_from=None, held_until=None, outcome=StandingOutcome((StandingHolder(11, {}),)), current=True
+            original, held_from=None, held_until=None, outcome=RecordOutcome((RecordHolder(11, {}),)), current=True
         )
         publish = partial(replace_release_timelines, session, BuildKind.DOOR)
         lookup = partial(
@@ -91,8 +89,8 @@ async def test_release_timeline_lookup_and_replacement(migrated_session_factory:
         additional = replace(
             live,
             criterion=RecordCriterion.FRONTIER,
-            outcome=StandingOutcome(
-                (StandingHolder(11, {}),), frontier=FrontierResolution((FrontierPoint(30, (2,), (11,), ()),))
+            outcome=RecordOutcome(
+                (RecordHolder(11, {}),), frontier=FrontierResolution((FrontierPoint(30, (2,), (11,), ()),))
             ),
         )
         await publish([original, successor, live, additional])
@@ -105,7 +103,7 @@ async def test_release_timeline_lookup_and_replacement(migrated_session_factory:
             ([last], (11,)),
             ([first], (11,)),
         ]
-        read = partial(title_standing, session, title_id=live_title)
+        read = partial(title_result, session, title_id=live_title)
         unheld = await read(version=str(middle))
         assert unheld is not None
         assert (unheld.holder_build_ids, unheld.history, unheld.retired_at) == ((), (), None)
@@ -149,7 +147,7 @@ async def test_release_timeline_lookup_and_replacement(migrated_session_factory:
         assert await session.scalar(select(func.count()).select_from(TimelineOutcome)) == 0
 
 
-async def test_all_time_standing_shares_the_title_without_covering_releases(
+async def test_all_time_result_shares_the_title_without_covering_releases(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     async with migrated_session_factory.begin() as session:
@@ -162,12 +160,12 @@ async def test_all_time_standing_shares_the_title_without_covering_releases(
             held_from=None,
             held_until=None,
             releases=((version.id, version.id + 1),),
-            outcome=StandingOutcome((StandingHolder(7, {}),)),
+            outcome=RecordOutcome((RecordHolder(7, {}),)),
             current=True,
         )
-        all_time = replace(release, releases=None, outcome=StandingOutcome((StandingHolder(8, {}),)))
+        all_time = replace(release, releases=None, outcome=RecordOutcome((RecordHolder(8, {}),)))
         publish = partial(replace_release_timelines, session, BuildKind.DOOR)
-        await publish([replace(release, outcome=StandingOutcome((StandingHolder(9, {}),)))])
+        await publish([replace(release, outcome=RecordOutcome((RecordHolder(9, {}),)))])
         title_id = await session.scalar(select(TimelineTitle.id))
         assert title_id is not None
         changes = await publish([release, all_time], restore_all_time=True)
@@ -182,14 +180,14 @@ async def test_all_time_standing_shares_the_title_without_covering_releases(
             version_id=version.id,
         )
         assert outcome == release.outcome
-        standing = await title_standing(session, title_id=title_id, version="all_time")
-        assert standing is not None
-        assert (standing.version_id, standing.holder_build_ids) == (None, (8,))
+        result = await title_result(session, title_id=title_id, version="all_time")
+        assert result is not None
+        assert (result.version_id, result.holder_build_ids) == (None, (8,))
         indexed = await session.execute(select(TimelineOutcomeBuild.build_id, TimelineOutcomeBuild.tied))
         assert set(indexed) == {(7, False), (8, False)}
         with pytest.raises(IntegrityError, match="record_timeline_current_all_time_key"):
             async with session.begin_nested():
-                await publish([release, all_time, replace(all_time, outcome=StandingOutcome())])
+                await publish([release, all_time, replace(all_time, outcome=RecordOutcome())])
 
 
 async def test_changes_group_releases_and_compare_new_releases_with_their_neighbour(
@@ -211,7 +209,7 @@ async def test_changes_group_releases_and_compare_new_releases_with_their_neighb
             held_from=None,
             held_until=None,
             releases=None,
-            outcome=StandingOutcome((StandingHolder(7, {}),)),
+            outcome=RecordOutcome((RecordHolder(7, {}),)),
             current=True,
         )
         publish = partial(replace_release_timelines, session, BuildKind.DOOR, run=run)
@@ -221,7 +219,7 @@ async def test_changes_group_releases_and_compare_new_releases_with_their_neighb
         assert (at_releases.kind, at_releases.releases) == (RecordChangeKind.APPEARED, (v1, v2))
 
         # The new release v3 starts out held by 9 like v2, so both report one change from 7.
-        taken = replace(held, outcome=StandingOutcome((StandingHolder(9, {}),)))
+        taken = replace(held, outcome=RecordOutcome((RecordHolder(9, {}),)))
         changes = await publish(
             [held, replace(held, releases=((v1, v1 + 1),)), replace(taken, releases=((v2, v3 + 1),))]
         )

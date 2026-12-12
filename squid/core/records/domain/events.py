@@ -69,8 +69,8 @@ class FrontierGain:
 class RecordChangeKind(StrEnum):
     """How a title changed in a published batch, in some scope.
 
-    `appeared` is a title's first standing, `revived` a retired title's new one,
-    `holders_changed` a standing whose holders changed, and `retired` a scope that
+    `appeared` is a title's first result, `revived` a retired title's new one,
+    `holders_changed` a result whose holders changed, and `retired` a scope that
     lost its last competitor.
     """
 
@@ -83,7 +83,7 @@ class RecordChangeKind(StrEnum):
 
 @dataclass(frozen=True, slots=True)
 class RecordChange:
-    """How a title's standing changed at some releases, or at all-time when `releases` is None."""
+    """How a title's result changed at some releases, or at all-time when `releases` is None."""
 
     record_id: int
     kind: RecordChangeKind

@@ -367,7 +367,7 @@ class RecordsScreen(sd.Screen[None, Any, RedstoneSquid]):
         await self._client.current_application().records.restrict_record(
             int(item.value), frozenset(int(tag.value) for tag in self._restrictions)
         )
-        await event.notice(tr(t"records-category-saved = Category saved. Standings will update shortly."))
+        await event.notice(tr(t"records-category-saved = Category saved. Records will update shortly."))
 
     @requires_grant(RECORD_ENTRY_INSPECT)
     async def _lookup[ContextT](self, event: sl.SubmitEvent[ContextT]) -> None:
@@ -409,7 +409,7 @@ class RecordsScreen(sd.Screen[None, Any, RedstoneSquid]):
             shape, tuple(sorted(int(tag.value) for tag in self._restrictions)), edition=form.edition
         )
         await self._client.current_application().records.lookup_or_materialize(identity)
-        await event.notice(tr(t"records-category-saved = Category saved. Standings will update shortly."))
+        await event.notice(tr(t"records-category-saved = Category saved. Records will update shortly."))
 
     @requires_grant(RECORD_ENTRY_REBUILD)
     async def _rebuild[ContextT](self, event: sl.SubmitEvent[ContextT]) -> None:
@@ -418,7 +418,7 @@ class RecordsScreen(sd.Screen[None, Any, RedstoneSquid]):
         kinds = (kind,) if kind is not None else tuple(BuildKind)
         await self._client.current_application().record_administration.rebuild(kinds=kinds)
         self._reload_diagnostics()
-        await event.notice(tr(t"records-refresh-done = Recomputed standings."))
+        await event.notice(tr(t"records-refresh-done = Recomputed records."))
 
 
 def _gap_summary(gap: RecordGap) -> sl.TextLike:

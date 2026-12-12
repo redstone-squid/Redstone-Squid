@@ -7,7 +7,7 @@ from uuid import UUID
 
 import squid_ui as sl
 import squid_ui.ext.discord as sd
-from squid.bot.catalogue.standings import Standings
+from squid.bot.catalogue.build_records import BuildRecords
 from squid.bot.routes import AppRequest, AppRoutes, ScreenUnavailable
 from squid.core.builds.domain import BuildStatus
 from squid.core.i18n import tr
@@ -27,8 +27,8 @@ class ImpactScreen(sd.Screen[None, Any, Any]):
         self.load = load
 
     @sl.resource
-    async def comparison(self) -> Standings:
-        return Standings(await self.load())
+    async def comparison(self) -> BuildRecords:
+        return BuildRecords(await self.load())
 
     @override
     def render(self) -> tuple[sl.LayoutNode[ComponentsV2Target, AppRequest], ...]:

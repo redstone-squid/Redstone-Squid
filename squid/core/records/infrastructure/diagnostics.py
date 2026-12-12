@@ -13,7 +13,7 @@ from squid.core.records.application.inspection import RecordDrift, RecordGap, Re
 from squid.core.records.application.ports import StoredRecord
 from squid.core.records.domain import BuildKind, RecordCriterion, RecordFact, RecordVersionShortcut
 from squid.core.records.infrastructure.publication import category_memberships
-from squid.core.records.infrastructure.reads import title_definitions, title_standing
+from squid.core.records.infrastructure.reads import title_definitions, title_result
 from squid.core.records.models import RecordDefinition
 from squid.core.records.models import RecordDrift as RecordDriftRow
 from squid.core.records.timeline_models import TimelineCurrent, TimelineOutcome, TimelineTitle
@@ -26,7 +26,7 @@ class PostgresRecordDiagnostics:
         self._active_session = active_session
 
     async def list_gaps(self, *, kind: BuildKind | None = None) -> Sequence[RecordGap]:
-        """List titles whose current standings missing facts could change, merging their scopes' gaps."""
+        """List titles whose current results missing facts could change, merging their scopes' gaps."""
         session = self._active_session()
         statement = (
             select(TimelineCurrent.title_id, TimelineOutcome.payload["gaps"])
@@ -54,7 +54,7 @@ class PostgresRecordDiagnostics:
         )
 
     async def list_title_gaps(self, *, kind: BuildKind | None = None) -> Sequence[RecordNameDiagnostic]:
-        """List the latest names of titles with current standings that contain formatter diagnostics."""
+        """List the latest names of titles with current results that contain formatter diagnostics."""
         session = self._active_session()
         statement = (
             select(TimelineTitle.id, TimelineTitle.build_kind, RecordDefinition)
@@ -79,25 +79,23 @@ class PostgresRecordDiagnostics:
 
     async def stored_record(self, title_id: int, version: str = RecordVersionShortcut.ALL_TIME) -> StoredRecord | None:
         session = self._active_session()
-        standing = await title_standing(session, title_id=title_id, version=version)
-        if standing is None:
+        result = await title_result(session, title_id=title_id, version=version)
+        if result is None:
             return None
-        category = (standing.version_id, standing.category)
-        memberships = await category_memberships(
-            session, frozenset({category}), {standing.category: standing.category_id}
-        )
+        category = (result.version_id, result.category)
+        memberships = await category_memberships(session, frozenset({category}), {result.category: result.category_id})
         membership = memberships.get(category)
         return StoredRecord(
             record_id=title_id,
-            catalogue_name=standing.catalogue_name,
-            kind=standing.build_kind,
-            criterion=standing.criterion,
-            version_id=standing.version_id,
-            category=standing.category,
-            holder_build_ids=standing.holder_build_ids,
-            gaps=standing.outcome.gaps,
+            catalogue_name=result.catalogue_name,
+            kind=result.build_kind,
+            criterion=result.criterion,
+            version_id=result.version_id,
+            category=result.category,
+            holder_build_ids=result.holder_build_ids,
+            gaps=result.outcome.gaps,
             member_build_ids=tuple(membership.build_ids) if membership else (),
-            frontier=standing.outcome.frontier,
+            frontier=result.outcome.frontier,
         )
 
     async def list_drift(self, *, selector: PageSelector = FIRST_PAGE, page_size: int) -> Page[RecordDrift]:

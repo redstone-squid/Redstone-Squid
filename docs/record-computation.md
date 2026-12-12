@@ -12,7 +12,7 @@ stable public ID. Its wording lives in `title_definitions`, one row per rules re
 differ only in door size or extender length. A **collection** is a list that
 someone curates.
 
-A **scope** is all-time or one concrete release. A title's **standing** in a
+A **scope** is all-time or one concrete release. A title's **result** in a
 scope is its outcome there: holders with their measurements, ties, gaps in the
 evidence, and frontier points. Aliases such as `up_to_date` resolve to a release
 when read, so moving one republishes nothing. Members belong to a category even
@@ -56,7 +56,7 @@ at an 8×8 opening two blocks deep.
 
 | POST endpoint | Query | Answer |
 | --- | --- | --- |
-| `/v1/records/lookup` | `opening` | Live standings and holder history reconstructed from completion dates |
+| `/v1/records/lookup` | `opening` | Live results and holder history reconstructed from completion dates |
 | `/v1/records/lookup` | `height`, optional `depth`, `minimum` and `maximum` widths | Live smallest-record width ranges |
 | `/v1/records/lookup/published` | Record filters | Latest regional attempt and last publication, or `null` if unknown |
 | `/v1/records/lookup/published` | Record filters and `opening` | Awards Squid published at that opening, oldest first, or `[]` if none |
@@ -123,7 +123,7 @@ answer different questions:
 | Field | What it identifies | When to change it |
 | --- | --- | --- |
 | `rules_source_digest` | The rules source adopted for the catalogue | When adopting a new source. The original digest is pinned in code, independently of edits to [the rules guide](door-rules.md). |
-| `ranking_version` | The implementation of eligibility and winner selection | When the same builds can produce different standings. |
+| `ranking_version` | The implementation of eligibility and winner selection | When the same builds can produce different results. |
 | `title_format_version` | The implementation that names records | When the same category and criterion can produce different catalogue wording. |
 
 Activating a different combination queues a full rebuild for each build kind.
@@ -133,7 +133,7 @@ versions local to those evidence formats.
 
 ## Publication
 
-A title's standings live in the `record_timeline_*` tables. `record_timeline_current`
+A title's results live in the `record_timeline_*` tables. `record_timeline_current`
 holds one row per distinct current outcome, covering a set of releases, or null
 for all-time. `record_timeline_periods` holds the holder periods reconstructed
 from completion dates, in the same shape. Outcomes are interned by digest, and
@@ -155,10 +155,10 @@ takes `at` for the reconstructed history and `as_published_at` for what Squid
 showed. Snapshots from before the merge were copied from the per-record ledger.
 
 Each batch publishes one `record_run.published` event listing, per title and
-group of releases, standings that appeared, revived, retired, or changed
+group of releases, results that appeared, revived, retired, or changed
 holders. A release new to a title is compared with its nearest covered release,
 so a new Minecraft release is not a new record. Notifications treat revivals as
-gains, and send `record_retired` to followers of retired standings.
+gains, and send `record_retired` to followers of retired results.
 
 ## Queue
 
@@ -187,7 +187,7 @@ The bot's staff rebuild still recomputes synchronously, without reporting drift.
 ### Comparing rule changes
 
 In the baseline checkout, use the worker's configuration to capture approved doors,
-release memberships, requested categories, and the resulting smallest-door standings.
+release memberships, requested categories, and the smallest-door results.
 Capture starts after database eligibility filtering. The review covers grouping and
 ranking over those candidates. Changes to ingestion or SQL eligibility need separate
 validation. Replay the file in the proposed checkout. Both checkouts need the tool.
@@ -198,7 +198,7 @@ uv run --locked python -m scripts.compare_record_rules capture /tmp/door-baselin
 uv run --locked python -m scripts.compare_record_rules compare /tmp/door-baseline.json
 ```
 
-Comparison runs offline and prints a JSON array of changed standings at concrete
+Comparison runs offline and prints a JSON array of changed results at concrete
 openings, including all-time and release scopes. Each row gives the category, release
 ID, and both outcomes with holders, volumes, ties and gaps. A null outcome marks a
-new or retired standing. An empty array means the two versions agreed on every standing.
+new or retired result. An empty array means the two versions agreed on every result.

@@ -1,4 +1,4 @@
-"""Invalidate entrance and utility standings when their builds change."""
+"""Invalidate entrance and utility results when their builds change."""
 
 import sqlalchemy as sa
 from alembic import op

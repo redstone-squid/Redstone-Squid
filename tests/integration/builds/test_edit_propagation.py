@@ -1,4 +1,4 @@
-"""Approved door edits converge across record standings, search, and Discord cards."""
+"""Approved door edits converge across record results, search, and Discord cards."""
 
 import os
 from collections.abc import AsyncIterator
@@ -93,8 +93,8 @@ async def test_two_timing_corrections_promote_an_unedited_door(
 
     async def published_fastest() -> tuple[int, tuple[int, ...]]:
         async with factory() as uow:
-            (standing,) = (await uow.record_queries.list_published_records(filters=filters, page_size=20)).items
-            return standing.title_id, standing.holder_build_ids
+            (result,) = (await uow.record_queries.list_published_records(filters=filters, page_size=20)).items
+            return result.title_id, result.holder_build_ids
 
     indexed_time = (
         select(SearchValue.numeric_value)

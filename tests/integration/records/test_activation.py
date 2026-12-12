@@ -113,7 +113,7 @@ async def test_publication_renames_quietly_and_reports_holder_changes(
 
     await transact(records, lambda uow: uow.record_publication.publish(batch), commit=True)
     title_id = await _title_id(sessions)
-    # A renamed title keeps its standing and announces nothing.
+    # A renamed title keeps its result and announces nothing.
     batch = batch_with_records(batch, (replace(batch.records[0], title=formatted_title("Updated smallest door")),))
     await transact(records, lambda uow: uow.record_publication.publish(batch), commit=True)
     # Handing the record to another build is a holder change.
@@ -129,7 +129,7 @@ async def test_publication_renames_quietly_and_reports_holder_changes(
         [("holders_changed", [build_ids[-1]], [build_ids[0]])],
     ]
     async with records() as uow:
-        latest = await uow.record_queries.get_title_standing(title_id, "all_time")
+        latest = await uow.record_queries.get_title_result(title_id, "all_time")
     assert latest is not None
     assert latest.name.formal.first_line == "Updated smallest door"
     assert latest.holder_build_ids == (build_ids[0],)
@@ -158,7 +158,7 @@ async def test_retirement_and_revival_keep_the_title(
     async with records() as uow:
         assert (await uow.record_queries.list_record_categories(page_size=10)).total == 0
         assert await uow.record_queries.count_published_records() == 0
-        shown = await uow.record_queries.get_title_standing(title_id, "all_time")
+        shown = await uow.record_queries.get_title_result(title_id, "all_time")
         prior = await uow.record_publication.prior_publication(BuildKind.DOOR, frozenset(build_ids))
     assert shown is not None
     assert shown.retired_at is not None
@@ -172,7 +172,7 @@ async def test_retirement_and_revival_keep_the_title(
             "nx(n+1)",
             "tall",
         )
-        revived = await uow.record_queries.get_title_standing(title_id, "all_time")
+        revived = await uow.record_queries.get_title_result(title_id, "all_time")
         prior = await uow.record_publication.prior_publication(BuildKind.DOOR, frozenset(build_ids))
     assert revived is not None
     assert revived.retired_at is None
