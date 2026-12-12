@@ -25,7 +25,7 @@ from squid.bot.diagnostics.gateway import GatewayHistory
 from squid.bot.errors import UI_ERRORS, SquidCommandTree
 from squid.bot.events.spec import extension as domain_events_extension
 from squid.bot.extensions import Extension, ExtensionManager
-from squid.bot.i18n import SquidAppCommandTranslator, localization_resolver
+from squid.bot.i18n import SquidAppCommandTranslator, localization_resolver, personal_localization
 from squid.bot.interaction_metrics import InteractionMetrics
 from squid.bot.members import DiscordMembers
 from squid.bot.posts import BuildCardRenderer, PostReconciler, StarboardEntryRenderer, VoteSessionRenderer
@@ -216,6 +216,7 @@ class RedstoneSquid(Bot):
                 bus=self.topic_bus,
                 profiler=self.layout_profiler,
                 localization=localization_resolver,
+                personal_localization=personal_localization,
                 errors=UI_ERRORS,
             ),
             routes=self.ui_router,

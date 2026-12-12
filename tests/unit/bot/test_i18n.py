@@ -3,7 +3,7 @@
 from dataclasses import dataclass, fields
 from functools import partial
 from typing import Any, cast
-from unittest.mock import create_autospec, patch
+from unittest.mock import AsyncMock, create_autospec, patch
 
 import discord
 import pytest
@@ -17,6 +17,7 @@ from squid.core.permissions.application.services import PermissionService
 from squid.core.settings.application import SettingsService
 from squid.core.settings.models import ServerSetting
 from squid_ui.chrome import Chrome
+from squid_ui.ext.discord.testing import InteractionHarness
 from tests.support.database import TEST_WORKER
 from tests.support.discord import FakeClient
 from tests.support.services import bot_application
@@ -88,6 +89,40 @@ def _make_interaction(
             interaction=None,
         ),
     )
+
+
+@pytest.mark.parametrize(
+    ("private", "preference", "expected"),
+    [
+        (True, "zh-CN", "zh-CN"),
+        (True, None, "en"),
+        (False, "en", "zh-CN"),
+    ],
+)
+async def test_personal_language_only_applies_to_private_responses(
+    private: bool,
+    preference: str | None,
+    expected: str,
+) -> None:
+    service = create_autospec(SettingsService, instance=True)
+    service.personal_locale = AsyncMock(return_value=preference)
+    client = FakeClient.serving(bot_application(settings=service))
+    runtime = sd.install(
+        client,
+        sd.Config(
+            localization=AsyncMock(return_value=localization_for("zh-CN")),
+            personal_localization=bot_i18n.personal_localization,
+        ),
+    )
+    interaction = InteractionHarness(client=client)
+    try:
+        request = await sd.request(interaction.source)
+        await request.defer("private" if private else "public")
+        await request.respond(sl.paragraph(bot_i18n.CHROME.cancel))
+        assert service.personal_locale.await_count == int(private)
+        assert ("取消" in str(interaction.edits[0].kwargs["view"].to_components())) == (expected == "zh-CN")
+    finally:
+        await runtime.close()
 
 
 def test_localization_for_builds_the_negotiated_catalogue() -> None:

@@ -13,6 +13,7 @@ from squid.core.i18n import DEFAULT_LOCALE, localization_for, negotiate_locale
 from squid_i18n import Localization, Text, localization_scope
 from squid_ui.ext.discord.commands import to_locale_str as to_locale_str
 from squid_ui.ext.discord.contracts import RequestSource
+from squid_ui.ext.discord.request import Request
 from squid_ui.ext.discord.runtime import DiscordUIRuntime
 
 if TYPE_CHECKING:
@@ -60,6 +61,14 @@ async def resolve_locale(
     if guild is not None:
         return negotiate_locale(str(guild.preferred_locale))
     return DEFAULT_LOCALE
+
+
+async def personal_localization(request: Request[Any, RedstoneSquid]) -> Localization:
+    """Choose the reader's language even if they are acting on behalf of another account."""
+    assert request.interaction is not None
+    reader = UserActor(discord_user_id=request.user.id)
+    preference = await request.client.open(ActingContext.direct(reader)).settings.personal_locale()
+    return localization_for(preference or str(request.interaction.locale))
 
 
 async def publication_localization(client: RedstoneSquid, guild_id: int) -> Localization:

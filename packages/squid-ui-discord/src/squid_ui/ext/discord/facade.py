@@ -197,11 +197,15 @@ class Scope[OwnerT = Any, ClientT: discord.Client = discord.Client]:
         destination = request.destination(
             audience, files=files, allowed_mentions=policy.allowed_mentions or no_mentions()
         )
+        localization = request.localization
+        personal = self._runtime.config.personal_localization
+        if personal is not None and audience != "public" and request.interaction is not None:
+            localization = await personal(request)
         return await self._present(
             content,
             destination=destination,
             policy=policy,
-            localization=request.localization,
+            localization=localization,
             source=request.source,
             actor_id=request.user.id,
             parent=parent,

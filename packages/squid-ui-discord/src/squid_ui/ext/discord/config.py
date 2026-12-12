@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
 from squid_reactivity.topics import TopicBus
+from squid_ui.content.text import Localization
 from squid_ui.ext.discord.contracts import DocumentContent, LocalizationResolver
 from squid_ui.ext.discord.delivery import DeliveryResult
 from squid_ui.ext.discord.messages.defaults import MessageRootDefaults
@@ -40,6 +41,8 @@ class Config:
     defaults: MessageRootDefaults = field(default_factory=lambda: MessageRootDefaults())
     responses: ResponseSpec = field(default_factory=ResponseSpec)
     localization: LocalizationResolver | None = None
+    personal_localization: Callable[[Request[Any, Any]], Awaitable[Localization]] | None = None
+    """Override the opening locale of private interaction responses after resolving their audience."""
     bus: TopicBus | None = None
     """Optional notifications for external dependencies; reactive objects need no bus."""
     profiler: Profiler | None = None
