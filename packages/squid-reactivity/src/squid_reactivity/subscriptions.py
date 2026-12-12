@@ -161,7 +161,13 @@ class _QueuedConsumer:
             return
         try:
             previous = self._dependencies
-            current = previous is not None and previous.current()
+            try:
+                current = previous is not None and previous.current()
+            except Exception:
+                # A computed can switch inputs before validation fails.
+                if previous is not None:
+                    self._subscribe(previous)
+                raise
             if self._closed:
                 return
             if recording := _recording():
@@ -172,7 +178,6 @@ class _QueuedConsumer:
             else:
                 self._rerun()
         except Exception:
-            # Validation can execute user code too. Keep the last subscriptions for retry.
             _log.exception("%s failed", self.describe())
 
     def _rerun(self) -> None:
@@ -206,7 +211,13 @@ class ChangeListener[ValueT](_QueuedConsumer):
     @override
     def _rerun(self) -> None:
         with observe_reads() as dependencies:
-            value = self._read()
+            try:
+                value = self._read()
+            except Exception:
+                # Follow the failed branch, keeping the last successful value for comparison.
+                if dependencies.sources:
+                    self._subscribe(dependencies)
+                raise
         if self._closed:
             return
         self._subscribe(dependencies)

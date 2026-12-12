@@ -128,6 +128,28 @@ def test_a_failing_read_is_retried_on_the_next_change(caplog: pytest.LogCaptureF
     assert "one apple" in caplog.text
 
 
+@pytest.mark.parametrize("use_computed", [False, True])
+def test_a_failed_branch_retries_when_its_new_input_changes(use_computed: bool) -> None:
+    class Model(Cart):
+        def read(self) -> int:
+            return 10 // self.pears if self.discounted else self.apples
+
+        @computed
+        def price(self) -> int:
+            return self.read()
+
+    cart = Model()
+    cart.apples = 5
+    seen: list[int] = []
+    with on_change(lambda: cart.price if use_computed else cart.read(), seen.append):
+        cart.discounted = True  # The new branch divides by zero.
+        assert seen == []
+        cart.pears = 2  # Recovered, but still equal to the last successful read.
+        assert seen == []
+        cart.pears = 5
+        assert seen == [2]
+
+
 def test_closing_or_dropping_the_listener_stops_the_calls() -> None:
     cart = Cart()
     seen: list[int] = []
