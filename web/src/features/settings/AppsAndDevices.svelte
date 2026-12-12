@@ -9,6 +9,7 @@
   import ListItem from "@/ui/data/ListItem.svelte";
   import Badge from "@/ui/feedback/Badge.svelte";
   import EmptyState from "@/ui/feedback/EmptyState.svelte";
+  import Notice from "@/ui/feedback/Notice.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import Section from "@/ui/patterns/Section.svelte";
   import ConfirmAction from "./ConfirmAction.svelte";
@@ -19,8 +20,8 @@
    * first and ends access at once.
    */
   type Props = {
-    devices: CliDeviceResponse[];
-    grants: PlayerGrantResponse[];
+    devices: CliDeviceResponse[] | null;
+    grants: PlayerGrantResponse[] | null;
     confirming?: string;
   };
   let { devices, grants, confirming }: Props = $props();
@@ -28,7 +29,7 @@
   const LOGIN_COMMAND = "squid auth login";
   // Revoked devices stay listed after the active ones, as a record of what was cut off.
   const sortedDevices = $derived(
-    devices.toSorted((a, b) => Number(a.revoked_at !== null) - Number(b.revoked_at !== null)),
+    devices?.toSorted((a, b) => Number(a.revoked_at !== null) - Number(b.revoked_at !== null)),
   );
   const grantName = (grant: PlayerGrantResponse) =>
     grant.origin === "fabric"
@@ -44,7 +45,9 @@
 
 <Layout pattern="stack" gap="xl">
   <Section id="cli" title={m.settingsCliDevices()} description={m.settingsCliDevicesDescription()}>
-    {#if devices.length === 0}
+    {#if devices === null}
+      <Notice>{m.settingsCliUnavailable()}</Notice>
+    {:else if devices.length === 0}
       <EmptyState icon={SquareTerminal} title={m.settingsCliEmpty()}>
         {#snippet actions()}
           <Layout pattern="stack" gap="xs" align="center">
@@ -55,7 +58,7 @@
       </EmptyState>
     {:else}
       <List label={m.settingsCliDevices()}>
-        {#each sortedDevices as device (device.id)}
+        {#each sortedDevices ?? [] as device (device.id)}
           {@const key = `device:${device.id}`}
           {@const revoke = {
             section: "apps",
@@ -98,7 +101,9 @@
   </Section>
 
   <Section id="minecraft" title={m.settingsGrants()} description={m.settingsGrantsDescription()}>
-    {#if grants.length === 0}
+    {#if grants === null}
+      <Notice>{m.settingsGrantsUnavailable()}</Notice>
+    {:else if grants.length === 0}
       <EmptyState
         icon={Blocks}
         title={m.settingsGrantsEmpty()}

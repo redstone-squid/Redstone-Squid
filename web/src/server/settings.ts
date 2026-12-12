@@ -1,15 +1,26 @@
 import type { AstroGlobal } from "astro";
-import { ApiError } from "@/api-client/api-error";
+import { ApiError, type ApiResult } from "@/api-client/api-error";
 import { errorMessage } from "@/api-client/mutation";
 import { settingRoute } from "@/navigation/accounts";
 import { signInRoute } from "@/navigation/site";
 import * as m from "@/locales/messages.gen";
+import { load } from "./api";
 import { writeHeaders } from "./session";
 
 type Context = Pick<
   AstroGlobal,
   "cookies" | "locals" | "request" | "url" | "redirect" | "response"
 >;
+
+/** An unavailable integration leaves the other account settings usable. */
+export async function loadIntegration<T>(call: Promise<ApiResult<T>>): Promise<T | null> {
+  try {
+    return await load(call);
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 503) return null;
+    throw error;
+  }
+}
 
 /** One submitted settings form: its fields, and the headers its API write needs. */
 export class SettingsForm {

@@ -29,7 +29,7 @@
    * public listing to edit, a key to rotate, and can be revoked.
    */
   type Props = {
-    servers: InstallationResponse[];
+    servers: InstallationResponse[] | null;
     issued: { installation: InstallationResponse; secret: string } | null;
     confirming?: string;
     /** A failed form, with what it was about, so the message shows beside it. */
@@ -47,7 +47,7 @@
     failed: m.settingsCopyFailed(),
   });
   const sorted = $derived(
-    servers.toSorted((a, b) => Number(a.revoked_at !== null) - Number(b.revoked_at !== null)),
+    servers?.toSorted((a, b) => Number(a.revoked_at !== null) - Number(b.revoked_at !== null)),
   );
   const failedOn = (intent: string, id = "") =>
     failure !== null && failure.intent === intent && failure.id === id ? failure.message : null;
@@ -91,7 +91,9 @@
     description={m.settingsServersDescription()}
   >
     <Layout pattern="stack" gap="md">
-      {#if servers.length === 0}
+      {#if servers === null}
+        <Notice>{m.settingsServersUnavailable()}</Notice>
+      {:else if servers.length === 0}
         <EmptyState
           icon={Server}
           title={m.settingsServersEmpty()}
@@ -99,7 +101,7 @@
         />
       {:else}
         <List label={m.settingsServersList()}>
-          {#each sorted as server (server.id)}
+          {#each sorted ?? [] as server (server.id)}
             {@const rotateKey = `rotate:${server.id}`}
             {@const revokeKey = `revoke:${server.id}`}
             {@const common = { section: "servers", fields: { id: server.id } }}
@@ -248,32 +250,34 @@
     </Layout>
   </Section>
 
-  <Section
-    id="add"
-    title={m.settingsServerAdd()}
-    description={m.settingsServerAddDescription()}
-    surface
-  >
-    <form method="post">
-      <input type="hidden" name="intent" value="create" />
-      <Layout pattern="stack" gap="md">
-        <TextField
-          name="label"
-          label={m.settingsServerLabel()}
-          hint={m.settingsServerLabelHint()}
-          error={failedOn("create") ?? undefined}
-          maxlength={80}
-          width="md"
-          required
-        />
-        <FormActions>
-          {#snippet primary()}
-            <Button type="submit" variant="primary" icon={Plus}
-              >{m.settingsServerAddButton()}</Button
-            >
-          {/snippet}
-        </FormActions>
-      </Layout>
-    </form>
-  </Section>
+  {#if servers !== null}
+    <Section
+      id="add"
+      title={m.settingsServerAdd()}
+      description={m.settingsServerAddDescription()}
+      surface
+    >
+      <form method="post">
+        <input type="hidden" name="intent" value="create" />
+        <Layout pattern="stack" gap="md">
+          <TextField
+            name="label"
+            label={m.settingsServerLabel()}
+            hint={m.settingsServerLabelHint()}
+            error={failedOn("create") ?? undefined}
+            maxlength={80}
+            width="md"
+            required
+          />
+          <FormActions>
+            {#snippet primary()}
+              <Button type="submit" variant="primary" icon={Plus}
+                >{m.settingsServerAddButton()}</Button
+              >
+            {/snippet}
+          </FormActions>
+        </Layout>
+      </form>
+    </Section>
+  {/if}
 </Layout>

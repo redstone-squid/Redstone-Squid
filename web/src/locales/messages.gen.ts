@@ -8212,6 +8212,48 @@ export function settingsSignedOutOthers(locale: Locale = getLocale()): string {
   }
 }
 
+/** Command-line device management is unavailable right now. */
+export function settingsCliUnavailable(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Command-line device management is unavailable right now.";
+    case "zh-CN":
+      return "命令行设备管理暂时不可用。";
+    case "en-XA":
+      return (
+        "[" +
+        "Çöɱɱåñđ-ļîñé đéṽîçé ɱåñåĝéɱéñţ îš ûñåṽåîļåƀļé ŕîĝĥţ ñöŵ." +
+        "·······················]"
+      );
+  }
+}
+
+/** Minecraft app permissions are unavailable right now. */
+export function settingsGrantsUnavailable(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Minecraft app permissions are unavailable right now.";
+    case "zh-CN":
+      return "Minecraft 应用权限暂时不可用。";
+    case "en-XA":
+      return (
+        "[" + "Ṁîñéçŕåƒţ åþþ þéŕɱîššîöñš åŕé ûñåṽåîļåƀļé ŕîĝĥţ ñöŵ." + "·····················]"
+      );
+  }
+}
+
+/** Paper server management is unavailable right now. */
+export function settingsServersUnavailable(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Paper server management is unavailable right now.";
+    case "zh-CN":
+      return "Paper 服务器管理暂时不可用。";
+    case "en-XA":
+      return "[" + "Þåþéŕ šéŕṽéŕ ɱåñåĝéɱéñţ îš ûñåṽåîļåƀļé ŕîĝĥţ ñöŵ." + "····················]";
+  }
+}
+
 /** Command-line devices */
 export function settingsCliDevices(locale: Locale = getLocale()): string {
   switch (locale) {

@@ -13,7 +13,7 @@ import SettingsLayout from "@/layouts/SettingsLayout.astro";
 import * as m from "@/locales/messages.gen";
 import { load } from "@/server/api";
 import { requireSession } from "@/server/session";
-import { handleSettingsPost } from "@/server/settings";
+import { handleSettingsPost, loadIntegration } from "@/server/settings";
 
 const cookie = requireSession(Astro);
 const client = Astro.locals.api;
@@ -61,7 +61,7 @@ const result = await handleSettingsPost<string, IssuedInstallationResponse>(Astr
 if (result instanceof Response) return result;
 const { failure, shown } = result;
 
-const servers = await load(
+const servers = await loadIntegration(
   paperInstallationsList({ client, headers: { Cookie: cookie }, query: { page_size: 50 } }),
 );
 ---
@@ -69,7 +69,7 @@ const servers = await load(
 <SettingsLayout notices={{ saved: m.settingsSaved, revoked: m.settingsRevokedNotice }}>
   <Servers
     client:load
-    servers={servers.items}
+    servers={servers?.items ?? null}
     issued={shown?.value ?? null}
     confirming={settingRoute.read(Astro.url).confirm}
     failure={

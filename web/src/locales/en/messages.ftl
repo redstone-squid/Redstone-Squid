@@ -1329,6 +1329,9 @@ settings-sign-out-others-description = { $count ->
 }
 settings-signed-out = Signed out of that browser.
 settings-signed-out-others = Signed out of every other browser.
+settings-cli-unavailable = Command-line device management is unavailable right now.
+settings-grants-unavailable = Minecraft app permissions are unavailable right now.
+settings-servers-unavailable = Paper server management is unavailable right now.
 settings-cli-devices = Command-line devices
 settings-cli-devices-description = Computers where you signed in to the Squid CLI.
 settings-cli-empty = No devices yet

@@ -11,7 +11,7 @@ import SettingsLayout from "@/layouts/SettingsLayout.astro";
 import * as m from "@/locales/messages.gen";
 import { load } from "@/server/api";
 import { requireSession } from "@/server/session";
-import { handleSettingsPost } from "@/server/settings";
+import { handleSettingsPost, loadIntegration } from "@/server/settings";
 
 const cookie = requireSession(Astro);
 const client = Astro.locals.api;
@@ -39,8 +39,8 @@ if (result instanceof Response) return result;
 // People rarely hold more than a few of either, so neither list is paged.
 const headers = { Cookie: cookie };
 const [devices, grants] = await Promise.all([
-  load(cliDevicesList({ client, headers, query: { page_size: 50 } })),
-  load(minecraftGrantsList({ client, headers, query: { page_size: 50 } })),
+  loadIntegration(cliDevicesList({ client, headers, query: { page_size: 50 } })),
+  loadIntegration(minecraftGrantsList({ client, headers, query: { page_size: 50 } })),
 ]);
 ---
 
@@ -50,8 +50,8 @@ const [devices, grants] = await Promise.all([
 >
   <AppsAndDevices
     client:load
-    devices={devices.items}
-    grants={grants.items}
+    devices={devices?.items ?? null}
+    grants={grants?.items ?? null}
     confirming={settingRoute.read(Astro.url).confirm}
   />
 </SettingsLayout>
