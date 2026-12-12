@@ -40,6 +40,8 @@ from squid_reactivity._tracking import (
     Dependencies,
     _LoadInputs,
     _ReactiveSource,
+    _Revision,
+    _WriteVersion,
     untracked,
 )
 from squid_reactivity._tracking import (
@@ -195,14 +197,13 @@ class Resource[ValueT](AsyncBinding[ResourceStatus[ValueT]], _ReactiveSource, Su
         self._reactive_subscribers: SubscriberRegistry = {}
         self._address = address if address is not None else CellAddress(self, "status")
         self._owner = owner
-        self._revision = 0
         self._version_cell = _Cell[None](address=self._address)
-        self._committed = _ResourceView(self, Pending(), declared_cells(owner), 0)
+        self._committed = _ResourceView(self, Pending(), declared_cells(owner))
 
     @property
     def version(self) -> int:
         """Revision visible in the caller's transaction."""
-        return self._view().version
+        return int(self._view().revision)
 
     def _view(self) -> _ResourceView[ValueT]:
         current = _active()
@@ -210,10 +211,10 @@ class Resource[ValueT](AsyncBinding[ResourceStatus[ValueT]], _ReactiveSource, Su
         if current is None:
             return committed
         local = current.resource_views.get(self)
-        if local is None or (not local.dirty and local.base_version != committed.version):
+        if local is None or (not local.dirty and local.superseded):
             # A private recheck may discover staged inputs. It must never invalidate
             # the committed cache or cancel a loader running in another task.
-            local = _ResourceView(self, committed.status, committed.watched, committed.version)
+            local = _ResourceView(self, committed.status, committed.watched)
             current.resource_views[self] = local
         return local
 
@@ -330,7 +331,7 @@ class Resource[ValueT](AsyncBinding[ResourceStatus[ValueT]], _ReactiveSource, Su
 
     def track(self) -> None:
         """Record this resource and its version as a dependency of the current reader."""
-        FRAME.get().record(self, self.version)
+        FRAME.get().record(self, self._view().revision)
         current = _active()
         policy = _READ_CONSISTENCY.get()
         if current is None or policy is _ReadConsistency.RELAXED:
@@ -363,11 +364,11 @@ class Resource[ValueT](AsyncBinding[ResourceStatus[ValueT]], _ReactiveSource, Su
         return self._view().watched.sources
 
     @override
-    def validated_version(self) -> int:
+    def validated_version(self) -> _Revision:
         """Recheck dependencies without starting a load."""
         view = self._view()
         view.recheck()
-        return view.version
+        return view.revision
 
     def _notify(self) -> None:
         with _runtime.hold(), untracked():
@@ -387,16 +388,15 @@ class _SupersededLoad(ResourceNotReadyError):
     """A parent awaiting a superseded load must stay pending too."""
 
 
-class _ResourceView[ValueT](TransactionParticipant[bool]):
+class _ResourceView[ValueT](TransactionParticipant[_WriteVersion | None]):
     """One cache and its in-flight load, either committed or local to a transaction."""
 
-    def __init__(
-        self, resource: Resource[ValueT], status: ResourceStatus[ValueT], inputs: Dependencies, version: int
-    ) -> None:
+    def __init__(self, resource: Resource[ValueT], status: ResourceStatus[ValueT], inputs: Dependencies) -> None:
         self.resource = resource
         self.status = status
         self._inputs = inputs
-        self.base_version = self.version = version
+        self.base_version = resource._version_cell.version
+        self.revision = resource._version_cell.revision
         self._loading: _Load[ValueT] | None = None
         self._request_token = 0
         self._generation = (uuid.uuid7(), current_origin())
@@ -411,42 +411,46 @@ class _ResourceView[ValueT](TransactionParticipant[bool]):
 
     @property
     def superseded(self) -> bool:
-        return not self.explicit and self.resource._committed.version != self.base_version
+        return not self.explicit and self.resource._version_cell.version != self.base_version
 
     @property
     def watched(self) -> Dependencies:
         return self._loading.inputs if self._loading is not None else self._inputs
 
     @override
-    def prepare(self, view: TransactionView) -> bool:
+    def prepare(self, view: TransactionView) -> _WriteVersion | None:
         if self._replacement:
             self._inputs = self.watched.rebased()
         else:
             self.recheck()
-        return self.explicit or not isinstance(self.status, Pending)
+        if not self.explicit and isinstance(self.status, Pending):
+            return None
+        assert isinstance(self.revision, _WriteVersion)
+        return self.revision
 
     @override
-    def describe_change(self, prepared: bool) -> None:
+    def describe_change(self, prepared: _WriteVersion | None) -> None:
         return None
 
     @override
-    def apply(self, prepared: bool) -> None:
-        if prepared:
+    def apply(self, prepared: _WriteVersion | None) -> None:
+        if prepared is not None:
             committed = self.resource._committed
             committed._new_generation()
             committed.status = self.status
             committed._inputs = self._inputs
-            committed.version = self.version
-            self.resource._version_cell.revision = self.version
+            cell = self.resource._version_cell
+            prepared.number = max(prepared.number, cell.version + 1)
+            committed.revision = cell.revision = prepared
             _runtime.bump_epoch()
 
     @override
-    def finalize(self, prepared: bool) -> None:
-        if prepared:
+    def finalize(self, prepared: _WriteVersion | None) -> None:
+        if prepared is not None:
             self.resource._notify()
 
     @override
-    def abort(self, prepared: bool | None, cause: BaseException) -> None:
+    def abort(self, prepared: _WriteVersion | None, cause: BaseException) -> None:
         """Discard the private cache with the transaction."""
 
     def recheck(self) -> None:
@@ -485,13 +489,13 @@ class _ResourceView[ValueT](TransactionParticipant[bool]):
         self._notify()
 
     def _moved(self) -> None:
-        # Distinct revisions even for concurrent overlays derived from the same
-        # committed state. Nested resources retain these revisions after commit.
-        self.resource._revision += 1
-        self.version = self.resource._revision
         if self is self.resource._committed:
-            self.resource._version_cell.revision = self.version
-        _runtime.bump_epoch()
+            cell = self.resource._version_cell
+            cell.touch()
+            self.revision = cell.revision
+        else:
+            self.revision = _WriteVersion(int(self.revision) + 1)
+            _runtime.bump_epoch()
 
     def _notify(self) -> None:
         if self is self.resource._committed:

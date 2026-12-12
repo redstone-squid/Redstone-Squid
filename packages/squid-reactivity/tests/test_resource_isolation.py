@@ -300,3 +300,19 @@ async def test_child_finishing_after_rollback_reads_committed_status() -> None:
         release.set()
     assert results == [Pending()]
     assert await page.detail == 1
+
+
+async def test_resource_write_keeps_its_identity_when_renumbered_at_commit() -> None:
+    page = Page()
+    page.title.replace("initial")
+    with transaction():
+        page.title.replace("local")
+        with observe_reads() as reads:
+            assert page.title.value == "local"
+        Context().run(page.title.replace, "other")
+        other_version = Context().run(lambda: page.title.version)
+        assert not Context().run(reads.current)
+        assert reads.current()
+    assert page.title.version > other_version
+    assert reads.current()
+    assert page.title.value == "local"
