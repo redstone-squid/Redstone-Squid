@@ -1,6 +1,6 @@
 import asyncio
 import importlib.metadata
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from dataclasses import replace
 from functools import partial
@@ -77,7 +77,7 @@ async def command_environment(
     application: BotApplication | None = None,
     development_mode: bool = False,
     guild_install: bool = True,
-) -> AsyncIterator[tuple[RedstoneSquid, simcord.Env]]:
+) -> AsyncGenerator[tuple[RedstoneSquid, simcord.Env]]:
     application = application or bot_application()
     if not is_configured(application.accounts):
         application = replace(application, accounts=InMemoryAccountService())

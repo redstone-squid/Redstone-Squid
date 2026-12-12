@@ -141,7 +141,8 @@ class TestTransitions:
     async def test_classic_to_v2_clears_the_legacy_fields(self) -> None:
         message = message_harness(components_v2=False)
         handle = delivery.handle_for(message)
-        assert handle.mode is CLASSIC
+        initial_mode = handle.mode
+        assert initial_mode is CLASSIC
 
         await handle.write(v2())
 
@@ -200,7 +201,9 @@ class TestTransitions:
     async def test_the_webhook_handle_runs_the_same_matrix(self) -> None:
         interaction = interaction_harness(components_v2=False)
         handle = delivery.handle_from(interaction)
-        assert handle is not None and handle.mode is CLASSIC
+        assert handle is not None
+        initial_mode = handle.mode
+        assert initial_mode is CLASSIC
 
         await handle.write(v2())
 

@@ -1,7 +1,7 @@
 """Shared backend setup for the storage contracts."""
 
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -22,7 +22,7 @@ from squid_storage import (
 
 
 @asynccontextmanager
-async def isolated_postgres_pool(dsn: str) -> AsyncIterator[Pool]:
+async def isolated_postgres_pool(dsn: str) -> AsyncGenerator[Pool]:
     schema = f"storage_test_{uuid.uuid4().hex}"
     admin = await asyncpg.connect(dsn)
     try:

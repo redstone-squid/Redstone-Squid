@@ -300,10 +300,8 @@ class TestOperationalInspectorSections:
         await root.dispatch("section", interaction_harness(), values=["roots"])
 
         assert inspector.section == "roots"
-        assert inspector.session_id is None
-        assert inspector.message_root_id is None
-        assert inspector.confirming_session is None
-        assert inspector.confirming_action is None
+        assert (inspector.session_id, inspector.message_root_id) == (None, None)
+        assert (inspector.confirming_session, inspector.confirming_action) == (None, None)
         assert inspector.selected_records == ()
 
     async def test_root_and_session_detail_panels_render(self) -> None:

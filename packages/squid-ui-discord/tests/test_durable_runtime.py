@@ -9,7 +9,7 @@ import gc
 import json
 import time
 import weakref
-from collections.abc import AsyncIterator, Callable, Sequence
+from collections.abc import AsyncGenerator, Callable, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field, replace
 from typing import override
@@ -190,7 +190,7 @@ async def attach_counter(
 
 
 @asynccontextmanager
-async def lifecycle_session(mode: str, frontend: FakeFrontend) -> AsyncIterator[tuple[Session, MemorySessionStore]]:
+async def lifecycle_session(mode: str, frontend: FakeFrontend) -> AsyncGenerator[tuple[Session, MemorySessionStore]]:
     """Yield a local, newly durable, or recovered session for the same attachment-lifetime tests."""
     store = MemorySessionStore()
     if mode == "ordinary":
@@ -846,7 +846,8 @@ async def test_a_failed_membership_checkpoint_leaves_the_session_dirty_and_usabl
 
         assert result.status is MembershipStatus.JOINED
         assert session.members == frozenset({7, 8})
-        assert session.health is DurabilityHealth.CHECKPOINT_PENDING
+        initial_health = session.health
+        assert initial_health is DurabilityHealth.CHECKPOINT_PENDING
 
         await durable.flush()
         record = DurableSessionCodec.loads((await store.list())[0].record_payload)

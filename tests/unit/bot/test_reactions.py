@@ -3,7 +3,7 @@
 import asyncio
 import inspect
 import logging
-from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
+from collections.abc import AsyncGenerator, Awaitable, Callable, Mapping
 from contextlib import asynccontextmanager
 from types import SimpleNamespace
 from typing import cast, override
@@ -91,7 +91,7 @@ def callback_subscriber(
 @asynccontextmanager
 async def running_router(
     *, concurrency: int = 16, max_pending: int = 1024, shutdown_timeout: float = 10
-) -> AsyncIterator[ReactionRouter]:
+) -> AsyncGenerator[ReactionRouter]:
     """Close the router before ending its supervisor, including when an assertion fails."""
     async with BackgroundTaskSupervisor().running() as supervisor:
         router = ReactionRouter(

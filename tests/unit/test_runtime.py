@@ -208,5 +208,5 @@ async def test_background_task_supervisor_isolates_one_job_failure() -> None:
             failing_handle = supervisor.start(failing(), name="failing")
             await failing_handle.finished.wait()
 
-        assert survivor_cancelled is False
+        assert not survivor_cancelled
         assert survivor_handle.finished.is_set() is False

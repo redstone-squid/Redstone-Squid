@@ -118,7 +118,7 @@ def test_failed_mixed_cell_counter_set_action_changes_nothing() -> None:
         document.set("tags").add("urgent")
         raise RuntimeError("failed")
 
-    assert model.selected is False
+    assert not model.selected
     assert document.counter("votes").value == 0
     assert document.set("tags").value == frozenset()
 
@@ -228,7 +228,7 @@ def test_scheduler_places_remote_import_before_local_validation() -> None:
         model.selected = True
 
     assert target.counter("votes").value == 1
-    assert model.selected is False
+    assert not model.selected
 
 
 def test_superseded_replicated_read_rejects_local_publication() -> None:
@@ -244,7 +244,7 @@ def test_superseded_replicated_read_rejects_local_publication() -> None:
         model.selected = True
         _outside(target.import_update, update)
 
-    assert model.selected is False
+    assert not model.selected
     assert target.counter("votes").value == 1
 
 
@@ -263,7 +263,7 @@ def test_a_read_only_replicated_read_does_not_block_an_unrelated_local_write() -
         model.selected = True
         _outside(target.import_update, update)
 
-    assert model.selected is True
+    assert model.selected
     assert target.counter("votes").value == 1
 
 
@@ -665,7 +665,7 @@ def test_outbound_overflow_requires_a_resync_before_draining_again() -> None:
     peer.import_update(later.encode())
     assert peer.counter("votes").value == 1_008
     assert document.dropped_update_count == 0
-    assert document.resync_required is False
+    assert not document.resync_required
     with transaction():
         document.counter("votes").increment(1)
     assert len(document.drain_updates()) == 1
@@ -730,7 +730,7 @@ async def test_history_coordinates_cell_and_semantic_replicated_inverse() -> Non
     result = await history.undo()
 
     assert result.applied
-    assert model.selected is False
+    assert not model.selected
     assert local.counter("votes").value == 3
     assert local.set("tags").value == frozenset({"theirs"})
 

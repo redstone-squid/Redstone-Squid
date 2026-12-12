@@ -1,6 +1,6 @@
 """Screen ownership and results across command and background delivery."""
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from typing import Literal, override
 
@@ -23,7 +23,7 @@ class Anchor(sd.Screen[None, Owner]):
 
 
 @asynccontextmanager
-async def _scope() -> AsyncIterator[sd.Scope[Owner]]:
+async def _scope() -> AsyncGenerator[sd.Scope[Owner]]:
     owner = Owner()
     anchor = Anchor()
     async with sd.testing.stage(anchor, owner=owner) as _ui:

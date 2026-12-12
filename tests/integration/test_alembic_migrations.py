@@ -2187,7 +2187,7 @@ def test_build_notes_move_into_description_without_requeueing_unchanged_cards(
 
         command.downgrade(config, "f3c6b9e4a1d7")
         with engine.connect() as connection:
-            restored = dict(connection.execute(text("SELECT id, extra_info->>'user' FROM builds")).tuples().all())
+            restored = dict(connection.execute(text("SELECT id, extra_info->>'user' FROM builds")).all())
             assert {build_id: restored[build_id] for build_id in notes} == {
                 only_user: "legacy",
                 same: "same",
@@ -2667,7 +2667,7 @@ def test_tag_slug_backfill_prefers_query_names(november_database_url: str, monke
             )
         command.upgrade(config, "812a54bc3f09")
         with engine.connect() as connection:
-            rows = dict(connection.execute(text("SELECT stable_key, slug FROM tag_definitions")).tuples().all())
+            rows = dict(connection.execute(text("SELECT stable_key, slug FROM tag_definitions")).all())
             assert rows["named"] == "slug-test"
             assert rows["fallback"].startswith("slug-test-")
         command.downgrade(config, "5fa81c27d6b4")
@@ -3311,9 +3311,7 @@ def test_title_rank_backfill_uses_heading_precedence(
                 SELECT stable_key, title_rank FROM tag_definitions
                 WHERE stable_key IN ('legacy_pattern_151', 'legacy_pattern_152', 'custom_woven')
             """)
-                )
-                .tuples()
-                .all()
+                ).all()
             )
             assert ranks["legacy_pattern_152"] < ranks["legacy_pattern_151"]
             assert ranks["custom_woven"] is None

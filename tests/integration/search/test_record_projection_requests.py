@@ -46,7 +46,7 @@ async def _queued(sessions: async_sessionmaker[AsyncSession]) -> set[tuple[str, 
                 SearchProjectionQueueItem.resource_kind == "record"
             )
         )
-        return set(rows.tuples().all())
+        return set(rows.all())
 
 
 @dataclass(frozen=True)
@@ -109,7 +109,7 @@ async def _document_states(sessions: async_sessionmaker[AsyncSession]) -> dict[s
         rows = await session.execute(
             select(SearchDocument.source_key, SearchDocument.status).where(SearchDocument.resource_kind == "record")
         )
-        return dict(rows.tuples().all())
+        return dict(rows.all())
 
 
 async def test_titles_are_indexed_at_all_time_and_each_alias_target(

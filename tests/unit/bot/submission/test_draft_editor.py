@@ -693,7 +693,8 @@ async def test_live_projection_moves_from_creating_to_done() -> None:
     editor = await open_editor(application, drafts)
     drafts.current = replace(drafts.current, snapshot=replace(drafts.current.snapshot, status=DraftStatus.PROCESSING))
     await editor.workspace.projection.reload()
-    assert editor.workspace.phase is Phase.CREATING
+    initial_phase = editor.workspace.phase
+    assert initial_phase is Phase.CREATING
     assert "Creating your build" in rendered_text(editor)
     assert "Submit draft" not in labels(editor.render())
     assert "Edit" not in labels(editor.render())

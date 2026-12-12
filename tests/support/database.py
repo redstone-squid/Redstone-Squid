@@ -1,6 +1,6 @@
 """Helpers for observing real database operations in integration tests."""
 
-from collections.abc import Callable, Collection, Iterator, Mapping
+from collections.abc import Callable, Collection, Generator, Mapping
 from contextlib import contextmanager
 from functools import partial
 
@@ -49,7 +49,7 @@ def assert_loaded_detached(entity: Base, *, attributes: Collection[str] | None =
 
 
 @contextmanager
-def record_queries(sessions: async_sessionmaker[AsyncSession]) -> Iterator[list[str]]:
+def record_queries(sessions: async_sessionmaker[AsyncSession]) -> Generator[list[str]]:
     """Collect statements reaching before_cursor_execute on the factory's bound engine.
 
     The listener also sees other sessions using that engine. Statements that fail during

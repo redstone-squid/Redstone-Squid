@@ -88,13 +88,14 @@ def controls(stack: History) -> tuple[Action, Action]:
 
 async def test_nonhistorical_cells_still_commit_and_roll_back() -> None:
     subject, workspace = panel()
+    initial_selection = workspace.selected
     subject._state_descriptors["page"].cell(subject).reversible = False
     with transaction() as tx:
         subject.history.record(tx, "select")
         subject.page = 2
         workspace.selected = 7
     assert (await subject.history.undo()).applied
-    assert workspace.selected is None
+    assert workspace.selected == initial_selection
     assert subject.page == 2
     with pytest.raises(ValueError), transaction():
         subject.page = 3
@@ -163,6 +164,7 @@ def test_one_history_may_only_record_once_per_action() -> None:
 
 async def test_undo_preserves_unrelated_later_work() -> None:
     subject, workspace = panel()
+    initial_selection = workspace.selected
     with transaction() as tx:
         subject.history.record(tx, "select")
         workspace.selected = 7
@@ -172,7 +174,7 @@ async def test_undo_preserves_unrelated_later_work() -> None:
     result = await subject.history.undo()
 
     assert result.status is HistoryResultStatus.APPLIED
-    assert workspace.selected is None
+    assert workspace.selected == initial_selection
     assert subject.page == 4
     assert subject.history.can_redo
 
@@ -201,7 +203,7 @@ async def test_fresh_undo_is_rejected_after_outer_handler_staged_work() -> None:
         await subject.history.undo()
 
     assert subject.page == 4
-    assert subject.open is False
+    assert not subject.open
     # A rejected admission started no inverse, so the entry is still undoable.
     assert subject.history.entries[0].state is HistoryEntryState.READY
     assert subject.history.can_undo
@@ -224,7 +226,7 @@ async def test_fresh_redo_is_rejected_after_outer_handler_staged_work() -> None:
         await subject.history.redo()
 
     assert subject.page == 1
-    assert subject.open is False
+    assert not subject.open
     assert subject.history.redoable[0].state is HistoryEntryState.UNDONE
     assert subject.history.can_redo
 
@@ -291,7 +293,7 @@ async def test_mixed_inverse_is_all_or_nothing() -> None:
     result = await subject.history.undo()
 
     assert result.status is HistoryResultStatus.CONFLICT
-    assert subject.open is True
+    assert subject.open
     assert workspace.selected == 9
 
 

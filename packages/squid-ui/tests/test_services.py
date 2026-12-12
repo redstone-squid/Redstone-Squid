@@ -1,7 +1,7 @@
 """Services start on commit and finish cleaning up when their owner removes them."""
 
 import asyncio
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncGenerator, Generator
 from contextlib import AsyncExitStack, ExitStack, asynccontextmanager, contextmanager
 from typing import override
 
@@ -26,7 +26,7 @@ from squid_ui.runtime import (
 
 
 @asynccontextmanager
-async def running_host() -> AsyncIterator[UIExecutionHost]:
+async def running_host() -> AsyncGenerator[UIExecutionHost]:
     """Run and drain a real execution host under a timeout so lifecycle deadlocks fail the test."""
     with anyio.fail_after(5):
         async with anyio.create_task_group() as tasks:
@@ -208,14 +208,14 @@ async def test_contexts_and_async_callbacks_exit_in_reverse_order() -> None:
         events: list[str] = []
 
         @contextmanager
-        def sync_resource() -> Iterator[str]:
+        def sync_resource() -> Generator[str]:
             try:
                 yield "sync"
             finally:
                 events.append("sync")
 
         @asynccontextmanager
-        async def async_resource() -> AsyncIterator[str]:
+        async def async_resource() -> AsyncGenerator[str]:
             try:
                 yield "async"
             finally:
@@ -523,7 +523,7 @@ async def test_cancellation_during_async_acquisition_still_releases_resource() -
         entering, release, exited = asyncio.Event(), asyncio.Event(), asyncio.Event()
 
         @asynccontextmanager
-        async def resource() -> AsyncIterator[None]:
+        async def resource() -> AsyncGenerator[None]:
             # Simulate an acquisition that completes despite owner cancellation.
             with anyio.CancelScope(shield=True):
                 entering.set()
@@ -772,7 +772,7 @@ async def test_lexical_resources_outlive_workers_and_callbacks(end: str) -> None
 
         class Resources(ManagedService):
             @asynccontextmanager
-            async def client(self) -> AsyncIterator[None]:
+            async def client(self) -> AsyncGenerator[None]:
                 # Real clients can hide a task group and cancel scopes in their context.
                 with anyio.CancelScope():
                     async with anyio.create_task_group() as tasks:
@@ -906,7 +906,7 @@ async def test_resource_entry_failure_unwinds_without_starting_activity() -> Non
 
         class Broken(ManagedService):
             @asynccontextmanager
-            async def client(self) -> AsyncIterator[None]:
+            async def client(self) -> AsyncGenerator[None]:
                 try:
                     raise ValueError("resource entry failed")
                     yield  # Keep this an async generator even though entry always fails.
@@ -1528,7 +1528,8 @@ async def test_resources_and_operations_can_observe_a_service_run(owner: Service
         model = Model()
         execution = model.ready.start()
         assert await execution == 0
-        assert run.status is ServiceRunStatus.READY
+        initial_status = run.status
+        assert initial_status is ServiceRunStatus.READY
 
         values: list[int] = []
 

@@ -125,7 +125,7 @@ async def test_explainer_agrees_with_the_sql_predicate(corpus: async_sessionmake
         )
     values: dict[str, list[FieldValue]] = defaultdict(list)
     kinds: dict[str, str] = {}
-    for key, kind, value in rows.tuples():
+    for key, kind, value in rows:
         kinds[key] = kind
         stored = next(
             item

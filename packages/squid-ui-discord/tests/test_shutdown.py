@@ -34,7 +34,8 @@ async def test_cancel_before_acceptance_leaves_panel_open() -> None:
         with anyio.move_on_after(0):
             await root.finish(wait=False, reason=CloseReason.TIMEOUT)
         assert not root.finished
-        assert root.close_reason is None
+        initial_close_reason = root.close_reason
+        assert initial_close_reason is None
     finally:
         root._presenter.lock.release()
     await root.finish()

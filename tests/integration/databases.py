@@ -1,6 +1,6 @@
 """Isolated PostgreSQL databases for tests that commit or run migrations."""
 
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import closing, contextmanager
 from uuid import uuid4
 
@@ -10,7 +10,7 @@ from testcontainers.postgres import PostgresContainer
 
 
 @contextmanager
-def temporary_database(container: PostgresContainer, *, template: str | None = None) -> Iterator[str]:
+def temporary_database(container: PostgresContainer, *, template: str | None = None) -> Generator[str]:
     """Create an empty database or clone the database at the given template URL."""
     admin_url = container.get_connection_url(driver="psycopg2")
     name = f"redstone_squid_{uuid4().hex}"

@@ -339,7 +339,7 @@ class TestMutatedInPlace:
 
         panel.mutated(panel.service)
 
-        assert runtime.dirty is False
+        assert not runtime.dirty
 
     def test_it_rejects_an_object_no_opaque_field_holds(self):
         """The point of passing the object: the call breaks when the declaration goes away."""
@@ -356,11 +356,11 @@ class TestMutatedInPlace:
 
         with pytest.raises(RuntimeError, match="abort"), transaction():
             panel.mutated(panel.service)
-            assert runtime.dirty is False, "nothing is announced while the action can still fail"
+            assert not runtime.dirty, "nothing is announced while the action can still fail"
             message = "abort"
             raise RuntimeError(message)
 
-        assert runtime.dirty is False
+        assert not runtime.dirty
 
     def test_it_announces_a_committed_signal_once(self):
         class Reader(Panel):

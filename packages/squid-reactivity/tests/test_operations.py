@@ -182,7 +182,7 @@ async def test_operation_completion_publishes_state_as_a_fresh_caused_action() -
         assert owner.value == 42
         result = ledger.results[0]
         assert result.cause == execution.context.causal_ref()
-        assert result.root_transaction_id == str(result.transaction_id)
+        assert result.root_transaction_id == result.transaction_id
 
 
 async def test_action_operation_response_and_resource_generation_form_one_graph() -> None:

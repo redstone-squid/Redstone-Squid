@@ -33,7 +33,8 @@ async def test_run_outcome_survives_owner_shutdown_and_remount(fail: bool) -> No
         owner.activate(host, on_error=report)
         first = service.current_run
         assert first is not None
-        assert first.status is ServiceRunStatus.STARTING
+        initial_status = first.status
+        assert initial_status is ServiceRunStatus.STARTING
         for _ in range(2):
             if fail:
                 with pytest.raises(ExceptionGroup) as result:

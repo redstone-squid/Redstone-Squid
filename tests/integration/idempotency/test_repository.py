@@ -98,7 +98,7 @@ async def test_completed_request_is_replayed(
     assert stored is not None
     assert stored.response_body_key_id == "old"
     assert stored.response_body_ciphertext is not None
-    assert response.body not in bytes(stored.response_body_ciphertext)
+    assert response.body not in stored.response_body_ciphertext
 
     replay = await reserve(repository, now=now.add(seconds=2))
 

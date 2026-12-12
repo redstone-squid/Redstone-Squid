@@ -4,7 +4,7 @@ Per-cog tags inspection cannot detect names claimed by two different cogs.
 """
 
 import sys
-from collections.abc import AsyncIterator, Sequence
+from collections.abc import AsyncGenerator, Sequence
 from contextlib import asynccontextmanager
 from functools import partial
 from typing import Any
@@ -37,7 +37,7 @@ class RegistrationVotes(VoteService):
 
 
 @asynccontextmanager
-async def _loaded_bot(extensions: Sequence[Extension]) -> AsyncIterator[commands.Bot]:
+async def _loaded_bot(extensions: Sequence[Extension]) -> AsyncGenerator[commands.Bot]:
     """Load the requested extensions, restoring imported modules when the context exits.
 
     `load_extension` builds a *fresh* module object and assigns it into `sys.modules`, rather than
@@ -64,7 +64,7 @@ async def _loaded_bot(extensions: Sequence[Extension]) -> AsyncIterator[commands
 
 
 @pytest_asyncio.fixture(scope="module", loop_scope="module")
-async def loaded_bot() -> AsyncIterator[commands.Bot]:
+async def loaded_bot() -> AsyncGenerator[commands.Bot]:
     """Load production and development extensions together to check for collisions."""
     async with _loaded_bot(LOADABLE) as bot:
         yield bot

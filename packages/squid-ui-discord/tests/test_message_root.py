@@ -2078,6 +2078,7 @@ class TestLifecycle:
     async def test_accepted_click_clears_status_and_flushes_without_it(self):
         message_root = MessageRoot(Counter(), access=Everyone(), timeout=None)
         await message_root.send(delivered_to(message_harness()))
+        initial_status = message_root.status
         message_root.status = "Live updates paused"
         message_root.invalidate()
         interaction = interaction_harness()
@@ -2086,7 +2087,7 @@ class TestLifecycle:
 
         written = interaction.response.edit_message.await_args.kwargs["view"]
         assert "Live updates paused" not in str(written.to_components())
-        assert message_root.status is None
+        assert message_root.status == initial_status
 
     async def test_background_refreshes_preserve_the_interaction_idle_budget(self):
         now = 100.0

@@ -1,6 +1,6 @@
 """The public command browser and information surface."""
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from typing import Any, cast
@@ -174,7 +174,7 @@ class DiscoveryCommands(sd.Cog[commands.Bot]):
 
 
 @asynccontextmanager
-async def discovery_runtime() -> AsyncIterator[sd.DiscordUIRuntime[commands.Bot]]:
+async def discovery_runtime() -> AsyncGenerator[sd.DiscordUIRuntime[commands.Bot]]:
     bot = commands.Bot(command_prefix="!", intents=discord.Intents.none(), owner_id=42)
     cast(Any, bot).source_code_url = None
     runtime = sd.install(bot)

@@ -1,6 +1,6 @@
 """Submit and reopen drafts, search the catalogue, and review build messages through Discord."""
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from typing import override
 from uuid import UUID
@@ -38,7 +38,7 @@ class EmptyInference(SubmissionInferenceRuns):
 
 
 @asynccontextmanager
-async def submission() -> AsyncIterator[tuple[simcord.Env, simcord.MemberActor, Drafts, FakeAccountRepository]]:
+async def submission() -> AsyncGenerator[tuple[simcord.Env, simcord.MemberActor, Drafts, FakeAccountRepository]]:
     drafts = Drafts()
     accounts = FakeAccountRepository()
     application = bot_application(

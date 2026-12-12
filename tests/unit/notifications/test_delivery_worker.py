@@ -169,7 +169,7 @@ async def test_delivery_claims_only_after_previous_send_settles(worker: Delivery
     async def claim(*, limit: int) -> tuple[PendingNotificationDelivery, ...]:
         nonlocal attempts
         assert limit == 1
-        if attempts:
+        if attempts > 0:
             assert worker.repository.status == "completed"
         if attempts == 2:
             return ()

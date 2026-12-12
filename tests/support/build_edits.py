@@ -1,6 +1,6 @@
 """Explicit build-edit transactions for fixture setup and repository tests."""
 
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import asynccontextmanager
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -12,7 +12,7 @@ from squid.core.unit_of_work import UnitOfWorkFactory
 
 
 @asynccontextmanager
-async def build_edit_session(sessions: async_sessionmaker[AsyncSession]) -> AsyncIterator[AsyncSession]:
+async def build_edit_session(sessions: async_sessionmaker[AsyncSession]) -> AsyncGenerator[AsyncSession]:
     """Commit explicit fixture writes, including raw SQL, with test attribution."""
     async with (
         sessions.begin() as session,

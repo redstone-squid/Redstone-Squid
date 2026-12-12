@@ -36,7 +36,7 @@ def test_omitted_fields_stay_and_supplied_nulls_clear() -> None:
     assert build.display_name == "Renamed"
     assert (build.visible_opening_time, build.visible_closing_time) == (None, 9)
     _edit(build, {"display_name": None})
-    assert build.display_name is None
+    assert (build.display_name, build.visible_closing_time) == (None, 9)
 
 
 def test_replaying_a_receipt_preserves_resolved_versions() -> None:

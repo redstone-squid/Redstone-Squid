@@ -1,6 +1,6 @@
 """Tests for reading a stored error report from Discord."""
 
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from typing import cast, override
 from uuid import NAMESPACE_URL, uuid5
@@ -30,7 +30,7 @@ from tests.support.discord import make_layout_bot
 
 
 @asynccontextmanager
-async def running_execution_host() -> AsyncIterator[UIExecutionHost]:
+async def running_execution_host() -> AsyncGenerator[UIExecutionHost]:
     with anyio.fail_after(5):
         async with anyio.create_task_group() as tasks:
             host = UIExecutionHost()
@@ -533,7 +533,8 @@ async def test_report_monitor_cancels_initial_check_and_remounts_with_a_new_run(
         first = updates.monitor.current_run
         assert first is not None
         await entered.wait()
-        assert first.status is ServiceRunStatus.STARTING
+        initial_status = first.status
+        assert initial_status is ServiceRunStatus.STARTING
         assert tuple(report.reference for report in screen.reports) == ("abc123",)
         screen.confirming_clear = True
         commit_render(root)

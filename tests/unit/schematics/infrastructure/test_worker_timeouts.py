@@ -4,7 +4,7 @@
 import asyncio
 import os
 import sys
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
 import anyio
@@ -23,7 +23,7 @@ class CallObserved(Exception):
 
 
 @asynccontextmanager
-async def running_child(script: str) -> AsyncIterator[tuple[SchematicWorkerPool, asyncio.subprocess.Process]]:
+async def running_child(script: str) -> AsyncGenerator[tuple[SchematicWorkerPool, asyncio.subprocess.Process]]:
     """Own a Python child's worker and stderr pump until the context exits."""
     process = await asyncio.create_subprocess_exec(
         sys.executable,

@@ -1,7 +1,7 @@
 """Service ownership crosses Discord's delivery/commit and asynchronous teardown boundaries."""
 
 import asyncio
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from typing import override
 
@@ -19,7 +19,7 @@ from squid_ui.runtime import ManagedService, UIExecutionHost
 
 
 @asynccontextmanager
-async def running_host() -> AsyncIterator[UIExecutionHost]:
+async def running_host() -> AsyncGenerator[UIExecutionHost]:
     with anyio.fail_after(5):
         async with anyio.create_task_group() as tasks:
             host = UIExecutionHost()

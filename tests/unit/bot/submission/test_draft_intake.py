@@ -3,7 +3,7 @@
 A failed download remains a draft requirement, so finalization cannot silently omit that file.
 """
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -138,13 +138,13 @@ class CDNResponse:
     def content(self) -> CDNResponse:
         return self
 
-    async def iter_chunked(self, _size: int) -> AsyncIterator[bytes]:
+    async def iter_chunked(self, _size: int) -> AsyncGenerator[bytes]:
         for chunk in self.chunks:
             yield chunk
 
 
 @asynccontextmanager
-async def cdn_response(*chunks: bytes, status: int = 200) -> AsyncIterator[CDNResponse]:
+async def cdn_response(*chunks: bytes, status: int = 200) -> AsyncGenerator[CDNResponse]:
     yield CDNResponse(chunks, status)
 
 

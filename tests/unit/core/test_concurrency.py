@@ -60,7 +60,7 @@ async def test_run_all_cancels_siblings_on_the_first_failure() -> None:
     with anyio.fail_after(5), pytest.raises(RuntimeError):
         await run_all([lambda: failing(), lambda: sibling()])
 
-    assert sibling_cancelled is True
+    assert sibling_cancelled
 
 
 async def test_run_all_groups_simultaneous_failures() -> None:

@@ -395,11 +395,12 @@ def test_a_b_a_conflicts_by_version_lineage(follow: Follow, here: Member) -> Non
 def test_a_conflict_publishes_nothing_at_all(follow: Follow, here: Member) -> None:
     preferences = Preferences()
     workspace = Workspace()
+    initial_selection = workspace.selected
     with pytest.raises(ReactiveConflictError), transaction():
         workspace.selected = 9
         preferences.theme = f"{preferences.theme}!"
         _write_from_elsewhere(preferences, "theme", "dark")
-    assert workspace.selected is None
+    assert workspace.selected == initial_selection
 
 
 def test_local_state_rolls_back_with_a_conflict(follow: Follow, here: Member) -> None:
@@ -417,7 +418,7 @@ def test_local_state_rolls_back_with_a_conflict(follow: Follow, here: Member) ->
         panel.open = True
         preferences.theme = f"{preferences.theme}!"
         _write_from_elsewhere(preferences, "theme", "dark")
-    assert panel.open is False
+    assert not panel.open
 
 
 def test_outside_an_action_every_write_is_blind(follow: Follow, here: Member) -> None:

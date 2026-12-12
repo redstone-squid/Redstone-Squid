@@ -1,7 +1,7 @@
 """Reaction adaptation with real consent, actor resolution, routing and task ownership."""
 
 import asyncio
-from collections.abc import AsyncIterator, Collection, Sequence
+from collections.abc import AsyncGenerator, Collection, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any, Literal, NoReturn, cast, override
@@ -102,7 +102,7 @@ class Reaction:
     members: tuple[Member, ...] = ()
     me: bool = True
 
-    async def users(self, *, limit: None) -> AsyncIterator[Member]:
+    async def users(self, *, limit: None) -> AsyncGenerator[Member]:
         for member in self.members:
             yield member
 
@@ -300,7 +300,7 @@ class ReactionHarness:
         self.cog = VoteCog(self.bot, DomainEventCog(self.bot))
 
     @asynccontextmanager
-    async def running(self) -> AsyncIterator[None]:
+    async def running(self) -> AsyncGenerator[None]:
         with current_acting_context.set(self.event().acting_context):
             async with self.supervisor.running():
                 subscription = self.bot.reactions.subscribe(self.cog.reactions)
