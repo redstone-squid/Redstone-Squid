@@ -1,7 +1,7 @@
 """Deciding where a vote session's cards live and what they say."""
 
 import logging
-from collections.abc import Sequence
+from collections.abc import Sequence, Set
 from typing import TYPE_CHECKING, final, override
 
 import discord
@@ -52,15 +52,18 @@ class VoteSessionRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
         self.bot = bot
 
     @override
-    async def desired(self, resource_key: str) -> Sequence[DesiredPost] | None:
+    async def desired(self, resource_key: str, live_channels: Set[int]) -> Sequence[DesiredPost] | None:
         snapshot = await self.bot.current_application().votes.get_session(int(resource_key))
         if snapshot is None:
             return None
+        channels = {
+            message.channel_id: message.guild_id for message in snapshot.messages if message.channel_id in live_channels
+        }
         if snapshot.kind in {"build", "build_edit"}:
-            return await self._build_review(snapshot)
+            return await self._build_review(snapshot, channels)
         if snapshot.kind == "delete_log":
-            return await self._delete_log(snapshot)
-        return await self._generic_poll(snapshot)
+            return await self._delete_log(snapshot, channels)
+        return await self._generic_poll(snapshot, channels)
 
     @override
     async def after_send(self, resource_key: str, message: discord.Message) -> None:
@@ -85,7 +88,7 @@ class VoteSessionRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
             if isinstance(outcome, TaskFailure) and not isinstance(outcome.error, discord.Forbidden):
                 logger.warning("Failed to add a vote reaction", exc_info=outcome.error)
 
-    async def _build_review(self, snapshot: VoteSessionSnapshot) -> Sequence[DesiredPost]:
+    async def _build_review(self, snapshot: VoteSessionSnapshot, channels: dict[int, int]) -> Sequence[DesiredPost]:
         target = snapshot.target
         if not isinstance(target, BuildVoteTarget | BuildEditVoteTarget):
             logger.warning("A build review session has no build", extra={"squid.vote_session.id": snapshot.id})
@@ -95,7 +98,6 @@ class VoteSessionRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
         if build is None:
             return ()
 
-        channels = await self._published_channels(snapshot)
         if snapshot.status == "open":
             # Fill guilds that have a vote channel but no card yet, which is what makes
             # a retried or partially delivered submission complete itself.
@@ -151,7 +153,7 @@ class VoteSessionRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
                 )
         return posts
 
-    async def _delete_log(self, snapshot: VoteSessionSnapshot) -> Sequence[DesiredPost]:
+    async def _delete_log(self, snapshot: VoteSessionSnapshot, channels: dict[int, int]) -> Sequence[DesiredPost]:
         target = snapshot.target
         content = ""
         if isinstance(target, DeleteLogVoteTarget):
@@ -162,7 +164,6 @@ class VoteSessionRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
                 # Deleted or unreadable: show what was stored, so voters still see what they judge.
                 stored = await self.bot.current_application().messages.get(target.message_id)
                 content = (stored.content if stored is not None else None) or ""
-        channels = await self._published_channels(snapshot)
         if isinstance(target, DeleteLogVoteTarget) and snapshot.is_open:
             channels[target.channel_id] = target.server_id
         posts: list[DesiredPost] = []
@@ -173,11 +174,10 @@ class VoteSessionRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
             posts.append(DesiredPost(channel_id=channel_id, guild_id=guild_id, surface="vote_card", payload=payload))
         return posts
 
-    async def _generic_poll(self, snapshot: VoteSessionSnapshot) -> Sequence[DesiredPost]:
+    async def _generic_poll(self, snapshot: VoteSessionSnapshot, channels: dict[int, int]) -> Sequence[DesiredPost]:
         if snapshot.poll is None:
             return ()
         voter_ids = await self._voter_discord_ids(snapshot)
-        channels = await self._published_channels(snapshot)
         if (
             snapshot.is_open
             and snapshot.poll.publication_channel_id is not None
@@ -219,12 +219,6 @@ class VoteSessionRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
             if identity is not None and identity.discord_id is not None:
                 resolved[Voter.account(account_id)] = identity.discord_id
         return resolved
-
-    async def _published_channels(self, snapshot: VoteSessionSnapshot) -> dict[int, int]:
-        """Channels this session already has live posts in, mapped to their guild."""
-        posts = await self.bot.current_application().posts.list_for_resource("vote_session", str(snapshot.id))
-        live = {post.channel_id for post in posts if post.is_live}
-        return {message.channel_id: message.guild_id for message in snapshot.messages if message.channel_id in live}
 
 
 def _add_reaction(message: discord.Message, emoji: str):

@@ -1,6 +1,6 @@
 """Retire public inference status posts while keeping submission review private."""
 
-from collections.abc import Sequence
+from collections.abc import Sequence, Set
 from typing import TYPE_CHECKING, override
 
 import discord
@@ -26,7 +26,7 @@ class SubmissionStatusRenderer(PostRenderer):
         self.bot = bot
 
     @override
-    async def desired(self, resource_key: str) -> Sequence[DesiredPost]:
+    async def desired(self, resource_key: str, live_channels: Set[int]) -> Sequence[DesiredPost]:
         return ()
 
     @override

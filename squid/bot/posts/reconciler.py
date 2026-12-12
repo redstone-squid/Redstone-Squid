@@ -62,12 +62,13 @@ class PostReconciler[BotT: squid.bot.app.RedstoneSquid]:
                 await renderer.after_send(resource_key, message)
                 await application.posts.finish_send(send, to_message_snapshot(message))
         existing = await application.posts.list_for_resource(resource_kind, resource_key)
+        live = {post.channel_id: post for post in existing if post.is_live}
         if resource_kind in {"build", "vote_session"}:
             baseline = await application.settings.published_baseline()
             with display_baseline.set(baseline):
-                desired = await renderer.desired(resource_key)
+                desired = await renderer.desired(resource_key, live.keys())
         else:
-            desired = await renderer.desired(resource_key)
+            desired = await renderer.desired(resource_key, live.keys())
 
         if desired is None:
             for send in absent:
@@ -75,7 +76,6 @@ class PostReconciler[BotT: squid.bot.app.RedstoneSquid]:
             await self._remove_all(existing)
             return
         wanted_channels = {post.channel_id for post in desired}
-        live = {post.channel_id: post for post in existing if post.is_live}
         suppressed = {post.channel_id for post in existing if not post.is_live}
 
         for want in desired:

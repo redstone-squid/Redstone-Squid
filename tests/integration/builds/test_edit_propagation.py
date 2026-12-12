@@ -155,7 +155,7 @@ async def test_two_timing_corrections_promote_an_unedited_door(
         application=bot_application(build_queries=worker.build_queries, settings=worker.settings),
         media_previews=MediaPreviewClient(),
     )
-    posts = await BuildCardRenderer(bot).desired(build_job.source_key)
+    posts = await BuildCardRenderer(bot).desired(build_job.source_key, set())
     assert posts is not None
     (post,) = posts
     assert (post.channel_id, post.surface) == (800, "build_card")

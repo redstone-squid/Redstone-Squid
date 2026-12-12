@@ -3,7 +3,7 @@
 Cover redelivery, recovery after partial publication, and removal of unwanted posts.
 """
 
-from collections.abc import Sequence
+from collections.abc import Sequence, Set
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any, cast, override
@@ -149,7 +149,7 @@ class FakeRenderer:
         self.repost_if_deleted = repost_if_deleted
         self.after_send_calls: list[int] = []
 
-    async def desired(self, resource_key: str) -> Sequence[DesiredPost] | None:
+    async def desired(self, resource_key: str, live_channels: Set[int]) -> Sequence[DesiredPost] | None:
         del resource_key
         if self.channels is None:
             return None

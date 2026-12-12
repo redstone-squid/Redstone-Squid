@@ -20,7 +20,7 @@ from squid.core.voting.domain import BuildEditVoteTarget, BuildVoteTarget, VoteK
 from tests.support.discord import make_layout_bot
 from tests.support.services import bot_application
 from tests.support.voting import build_snapshot
-from tests.unit.bot.posts.test_vote_renderer import PostRecorder, VoteRecorder
+from tests.unit.bot.posts.test_vote_renderer import VoteRecorder
 
 
 @dataclass(frozen=True)
@@ -80,11 +80,10 @@ async def test_review_destinations_follow_the_session(
             build_queries=BuildQueries(build),
             settings=settings,
             votes=VoteRecorder(snapshot),
-            posts=PostRecorder(snapshot),
         ),
     )
 
-    posts = await VoteSessionRenderer(cast(Any, bot)).desired(str(snapshot.id))
+    posts = await VoteSessionRenderer(cast(Any, bot)).desired(str(snapshot.id), {200})
 
     assert posts is not None
     assert [(post.channel_id, post.guild_id) for post in posts] == (
@@ -108,7 +107,7 @@ async def test_only_confirmed_builds_reach_build_channels(status: BuildStatus | 
         application=bot_application(build_queries=BuildQueries(build), settings=settings),
     )
 
-    posts = await BuildCardRenderer(cast(Any, bot)).desired("7")
+    posts = await BuildCardRenderer(cast(Any, bot)).desired("7", set())
 
     if status is None:
         assert posts is None
@@ -132,7 +131,7 @@ async def test_a_credited_build_post_links_to_its_creators(credited: bool) -> No
         application=bot_application(build_queries=BuildQueries(build), settings=Settings()),
     )
 
-    posts = await BuildCardRenderer(cast(Any, bot)).desired("7")
+    posts = await BuildCardRenderer(cast(Any, bot)).desired("7", set())
 
     assert posts is not None
     view = posts[0].payload.view

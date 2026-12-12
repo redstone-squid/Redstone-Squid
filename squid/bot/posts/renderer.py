@@ -1,6 +1,6 @@
 """What a resource wants rendered into Discord, and who decides it."""
 
-from collections.abc import Sequence
+from collections.abc import Sequence, Set
 from dataclasses import dataclass, field
 from typing import Protocol
 
@@ -24,8 +24,8 @@ class DesiredPost:
 class PostRenderer(Protocol):
     """Choose destinations and content for one resource kind.
 
-    `desired` may read existing posts when location or threshold decisions depend
-    on them. The reconciler owns sending, editing, deletion, and post registration;
+    `desired` receives the channels where the resource already has live posts.
+    The reconciler owns sending, editing, deletion, and post registration.
     `after_send` handles additions such as baseline reactions.
     """
 
@@ -37,7 +37,7 @@ class PostRenderer(Protocol):
     Starboard mirrors allow replacement; build and vote cards preserve removal.
     """
 
-    async def desired(self, resource_key: str) -> Sequence[DesiredPost] | None:
+    async def desired(self, resource_key: str, live_channels: Set[int]) -> Sequence[DesiredPost] | None:
         """Return at most one desired post per channel, or `None` if the resource is gone.
 
         Both `None` and an empty sequence remove the resource's existing posts.

@@ -1,7 +1,7 @@
 """Deciding whether a starboard entry should be mirrored, and what it shows."""
 
 import logging
-from collections.abc import Sequence
+from collections.abc import Sequence, Set
 from typing import TYPE_CHECKING, final, override
 
 import discord
@@ -32,20 +32,18 @@ class StarboardEntryRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
         self.bot = bot
 
     @override
-    async def desired(self, resource_key: str) -> Sequence[DesiredPost] | None:
+    async def desired(self, resource_key: str, live_channels: Set[int]) -> Sequence[DesiredPost] | None:
         key = StarboardEntryKey.parse(resource_key)
         application = self.bot.current_application()
         state = await application.starboards.entry_state(key.starboard_id, key.origin_message_id)
         if state is None:
             return None
 
-        posts = await application.posts.list_for_resource(self.resource_kind, resource_key)
-        currently_posted = any(post.is_live for post in posts)
         if not entry_should_be_posted(
             state.config,
             state.entry.score,
             origin_present=state.origin.present,
-            currently_posted=currently_posted,
+            currently_posted=bool(live_channels),
         ):
             return ()
 

@@ -14,9 +14,6 @@ from squid.core.accounts.application import AccountService
 from squid.core.accounts.models import Account
 from squid.core.messages.application import MessageService
 from squid.core.messages.models import Message
-from squid.core.posts.application import PostService
-from squid.core.posts.domain import ResourceKind
-from squid.core.posts.models import DiscordPost
 from squid.core.settings.application import SettingsService
 from squid.core.settings.domain import Setting
 from squid.core.voting.application import VoteService
@@ -59,26 +56,6 @@ class SettingsRecorder(SettingsService):
         return {guild_id: channel_id for channel_id, guild_id in self.vote_channels.items() if guild_id in server_ids}
 
 
-class PostRecorder(PostService):
-    def __init__(self, snapshot: VoteSessionSnapshot) -> None:
-        self.snapshot = snapshot
-
-    @override
-    async def list_for_resource(self, resource_kind: ResourceKind, resource_key: str) -> Sequence[DiscordPost]:
-        assert (resource_kind, resource_key) == ("vote_session", str(self.snapshot.id))
-        return [
-            DiscordPost(
-                message_id=message.id,
-                channel_id=message.channel_id,
-                resource_kind="vote_session",
-                resource_key=resource_key,
-                surface="vote_card",
-                applied_revision=0,
-            )
-            for message in self.snapshot.messages
-        ]
-
-
 class AccountRecorder(AccountService):
     def __init__(self) -> None:
         pass
@@ -117,7 +94,6 @@ def renderer_for(snapshot: VoteSessionSnapshot, vote_channels: dict[int, int]) -
         application=bot_application(
             votes=VoteRecorder(snapshot),
             settings=SettingsRecorder(vote_channels),
-            posts=PostRecorder(snapshot),
             accounts=AccountRecorder(),
         ),
     )
@@ -130,7 +106,7 @@ async def test_a_guild_poll_is_carded_only_where_it_already_is() -> None:
     )
     renderer = renderer_for(poll, {200: OWNER_GUILD_ID, 201: OTHER_GUILD_ID})
 
-    posts = await renderer.desired(str(poll.id))
+    posts = await renderer.desired(str(poll.id), {200})
 
     assert posts is not None
     assert [post.channel_id for post in posts] == [200]
@@ -142,7 +118,7 @@ async def test_open_poll_without_cards_keeps_its_requested_channel_after_restart
     snapshot = replace(
         snapshot, poll=replace(snapshot.poll, publication_channel_id=200, publication_guild_id=OWNER_GUILD_ID)
     )
-    posts = await renderer_for(snapshot, {}).desired(str(snapshot.id))
+    posts = await renderer_for(snapshot, {}).desired(str(snapshot.id), set())
     assert posts is not None
     assert [(post.channel_id, post.guild_id) for post in posts] == [(200, OWNER_GUILD_ID)]
 
@@ -153,7 +129,7 @@ async def test_an_open_network_poll_reaches_every_configured_vote_channel() -> N
     )
     renderer = renderer_for(poll, {200: OWNER_GUILD_ID, 201: OTHER_GUILD_ID})
 
-    posts = await renderer.desired(str(poll.id))
+    posts = await renderer.desired(str(poll.id), {200})
 
     assert posts is not None
     assert sorted(post.channel_id for post in posts) == [200, 201]
@@ -172,7 +148,7 @@ async def test_a_closed_network_poll_gains_no_new_cards() -> None:
     )
     renderer = renderer_for(poll, {200: OWNER_GUILD_ID, 201: OTHER_GUILD_ID})
 
-    posts = await renderer.desired(str(poll.id))
+    posts = await renderer.desired(str(poll.id), {200})
 
     assert posts is not None
     assert [post.channel_id for post in posts] == [200]
@@ -205,13 +181,9 @@ async def test_a_deleted_vote_target_is_shown_from_its_stored_copy(monkeypatch: 
     )
     renderer = VoteSessionRenderer(cast(Any, bot))
 
-    async def no_channels(snapshot: VoteSessionSnapshot) -> dict[int, int]:
-        return {}
-
-    monkeypatch.setattr(renderer, "_published_channels", no_channels)
     monkeypatch.setattr(vote_renderer, "render_delete_log", render)
 
-    await renderer._delete_log(snapshot)
+    await renderer._delete_log(snapshot, {})
 
     assert fetched == [(DEFAULT_DELETE_LOG_TARGET.channel_id, DEFAULT_DELETE_LOG_TARGET.message_id)]
     assert rendered == ["the stored text"]

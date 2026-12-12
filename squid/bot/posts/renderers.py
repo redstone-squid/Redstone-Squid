@@ -1,6 +1,6 @@
 """Renderers deciding what each kind of resource shows in Discord."""
 
-from collections.abc import Sequence
+from collections.abc import Sequence, Set
 from typing import TYPE_CHECKING, final, override
 
 import discord
@@ -36,7 +36,7 @@ class BuildCardRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
         self.bot = bot
 
     @override
-    async def desired(self, resource_key: str) -> Sequence[DesiredPost] | None:
+    async def desired(self, resource_key: str, live_channels: Set[int]) -> Sequence[DesiredPost] | None:
         application = self.bot.current_application()
         build = await application.build_queries.get(int(resource_key))
         if build is None:
