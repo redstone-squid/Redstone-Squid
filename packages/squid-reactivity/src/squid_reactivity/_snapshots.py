@@ -9,7 +9,6 @@ from squid_reactivity.transactions._context import (
     ActorRef,
     CausalRef,
     ExceptionReport,
-    TransactionContext,
     TransactionRelation,
 )
 from squid_reactivity.transactions._results import (
@@ -45,12 +44,15 @@ class TransactionResultSnapshot:
     relation: TransactionRelation | None = None
     conflict: ConflictDetail | None = None
     exception: ExceptionReport | None = None
+    validation: Validation | None = None
 
     @classmethod
     def from_result(
         cls,
         result: TransactionResult,
         policy: RedactionPolicy | None = None,
+        *,
+        validation: Validation | None = None,
     ) -> TransactionResultSnapshot:
         policy = DEFAULT_REDACTION if policy is None else policy
         context = result.context
@@ -89,6 +91,7 @@ class TransactionResultSnapshot:
             relation=context.relation,
             conflict=conflict,
             exception=exception,
+            validation=validation,
         )
         return policy.redact(snapshot)
 
@@ -108,33 +111,22 @@ class PreconditionSnapshot:
 
 
 @dataclass(frozen=True, slots=True)
-class TransactionValidationSnapshot:
-    """Effective conditions sampled at validation, delivered after the outcome.
+class Validation:
+    """Cell conditions at validation time. An empty tuple means no checks applied."""
 
-    An empty tuple means no cell version conditions applied. A body failure before
-    validation produces no event. Participant-specific validation is not included.
-    """
-
-    transaction_id: str
-    root_transaction_id: str
-    cause: CausalRef | None
     timestamp: datetime
     preconditions: tuple[PreconditionSnapshot, ...]
 
     @classmethod
     def _capture(
         cls,
-        context: TransactionContext,
         required: Mapping[_Cell[Any], int],
         *,
         strong: Container[_Cell[Any]],
         explicit: Container[_Cell[Any]],
-    ) -> TransactionValidationSnapshot:
+    ) -> Validation:
         """Sample the engine's resolved checks before publication can change the versions."""
         return cls(
-            str(context.transaction_id),
-            str(context.root_transaction_id),
-            context.cause,
             datetime.now(UTC),
             tuple(
                 PreconditionSnapshot(
@@ -188,11 +180,7 @@ class ContinuationFailureSnapshot:
 
 
 type CausalEventSnapshot = (
-    TransactionResultSnapshot
-    | TransactionValidationSnapshot
-    | OperationEventSnapshot
-    | ResourceEventSnapshot
-    | ContinuationFailureSnapshot
+    TransactionResultSnapshot | OperationEventSnapshot | ResourceEventSnapshot | ContinuationFailureSnapshot
 )
 
 
@@ -204,15 +192,17 @@ class RedactionPolicy:
     include_metadata: bool = False
     include_exception_messages: bool = False
 
-    def _snapshot(self, event: TransactionResult | CausalEventSnapshot) -> CausalEventSnapshot:
+    def _snapshot(
+        self, event: TransactionResult | CausalEventSnapshot, validation: Validation | None
+    ) -> CausalEventSnapshot:
         if isinstance(event, (TransactionCommit, TransactionRollback)):
-            return TransactionResultSnapshot.from_result(event, self)
+            return TransactionResultSnapshot.from_result(event, self, validation=validation)
+        if isinstance(event, TransactionResultSnapshot) and event.validation is not validation:
+            event = replace(event, validation=validation)
         return self.redact(event)
 
     def redact[SnapshotT: CausalEventSnapshot](self, snapshot: SnapshotT) -> SnapshotT:
         """Restrict sensitive fields, reusing the immutable event when nothing changes."""
-        if isinstance(snapshot, TransactionValidationSnapshot):
-            return snapshot
         exception = self.redact_exception(snapshot.exception)
         if isinstance(snapshot, TransactionResultSnapshot):
             actor = snapshot.actor if self.include_actor else None

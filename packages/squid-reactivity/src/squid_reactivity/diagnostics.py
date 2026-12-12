@@ -25,7 +25,7 @@ from squid_reactivity._snapshots import (
     RedactionPolicy,
     ResourceEventSnapshot,
     TransactionResultSnapshot,
-    TransactionValidationSnapshot,
+    Validation,
 )
 from squid_reactivity.transactions._context import CausalRef, ExceptionReport
 from squid_reactivity.transactions._results import TransactionCommit, TransactionResult, TransactionRollback
@@ -41,7 +41,7 @@ __all__ = [
     "RedactionPolicy",
     "ResourceEventSnapshot",
     "TransactionResultSnapshot",
-    "TransactionValidationSnapshot",
+    "Validation",
     "copy_event_observers",
     "emit_causal_event",
     "emit_continuation_failure",
@@ -113,7 +113,7 @@ def observe_events(
     Exiting disables delivery even in child tasks that inherited the scope. The
     scope owns the registration, not the sink. Nested scopes for the same sink
     deliver once using the innermost active scope's options. Set include_validation
-    to receive effective cell preconditions sampled at commit-time validation.
+    to attach the checked cell versions to each transaction result.
     """
     registration = _Observer(sink, redaction, include_validation)
     with _EVENT_OBSERVERS.set((*_EVENT_OBSERVERS.get(), registration)):
@@ -144,27 +144,23 @@ def has_event_observers() -> bool:
     return False
 
 
-def _active_observers(
-    observers: tuple[_Observer, ...], *, validation: bool
-) -> Iterator[tuple[EventSink, RedactionPolicy]]:
+def _active_observers(observers: tuple[_Observer, ...]) -> Iterator[tuple[EventSink, _Observer]]:
     """Use the innermost active registration for each sink, even in copied contexts."""
     seen: set[int] = set()
     for observer in reversed(observers):
         sink = observer.sink
-        if sink is None or id(sink) in seen:
-            continue
-        seen.add(id(sink))
-        if not validation or observer.include_validation:
-            yield sink, observer.redaction
+        if sink is not None and id(sink) not in seen:
+            seen.add(id(sink))
+            yield sink, observer
 
 
 def has_validation_observers() -> bool:
     """Whether a sink has opted into transaction validation details."""
     observers = _EVENT_OBSERVERS.get()
-    return bool(observers) and next(_active_observers(observers, validation=True), None) is not None
+    return bool(observers) and any(observer.include_validation for _, observer in _active_observers(observers))
 
 
-def emit_causal_event(event: TransactionResult | CausalEventSnapshot) -> None:
+def emit_causal_event(event: TransactionResult | CausalEventSnapshot, *, validation: Validation | None = None) -> None:
     """Deliver an event under each observer's redaction policy, isolating sink failures.
 
     A transaction result is summarised first, and a sink that fails on one is reported
@@ -173,14 +169,17 @@ def emit_causal_event(event: TransactionResult | CausalEventSnapshot) -> None:
     observers = _EVENT_OBSERVERS.get()
     if not observers:
         return
-    snapshots: dict[RedactionPolicy, CausalEventSnapshot] = {}
+    if isinstance(event, TransactionResultSnapshot):
+        validation = event.validation
+    snapshots: dict[tuple[RedactionPolicy, bool], CausalEventSnapshot] = {}
     failures: list[tuple[str, Exception]] = []
-    validation = isinstance(event, TransactionValidationSnapshot)
-    for sink, policy in _active_observers(observers, validation=validation):
+    for sink, observer in _active_observers(observers):
         try:
-            snapshot = snapshots.get(policy)
+            key = (observer.redaction, observer.include_validation)
+            snapshot = snapshots.get(key)
             if snapshot is None:
-                snapshot = snapshots[policy] = policy._snapshot(event)
+                details = validation if observer.include_validation else None
+                snapshot = snapshots[key] = observer.redaction._snapshot(event, details)
             sink.accept(snapshot)
         except Exception as error:
             _log.exception("a diagnostic event sink failed")

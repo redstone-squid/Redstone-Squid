@@ -10,8 +10,9 @@ from squid_reactivity import Reactive, ReactiveConflictError, state, transaction
 from squid_reactivity.diagnostics import (
     CausalEventSnapshot,
     EventLedger,
-    TransactionValidationSnapshot,
+    TransactionResultSnapshot,
     copy_event_observers,
+    emit_causal_event,
     observe_events,
 )
 from squid_reactivity.transactions import (
@@ -29,24 +30,25 @@ class Model(Reactive):
     other: int = state(0)
 
 
-def validations(ledger: EventLedger) -> list[TransactionValidationSnapshot]:
-    return [event for event in ledger.events if isinstance(event, TransactionValidationSnapshot)]
-
-
 def test_validation_is_opt_in_per_sink_and_contains_no_live_owners() -> None:
     normal, detailed = EventLedger(), EventLedger()
     model = Model()
     reference = weakref.ref(model)
     with observe_events(normal), observe_events(detailed, include_validation=True), transaction() as tx:
         model.value += 1
-    assert not validations(normal)
-    (snapshot,) = validations(detailed)
-    (condition,) = snapshot.preconditions
+    assert normal.results[0].validation is None
+    (snapshot,) = detailed.results
+    assert detailed.events == (snapshot,)
+    assert snapshot.validation is not None
+    (condition,) = snapshot.validation.preconditions
     assert snapshot.transaction_id == str(tx.context.transaction_id)
     assert condition.origin == "read_write"
     assert condition.expected_version == condition.actual_version == 0
     assert isinstance(tx.result, TransactionCommit)
-    assert snapshot.timestamp <= tx.result.committed_at
+    assert snapshot.validation.timestamp <= tx.result.committed_at
+    with observe_events(normal):
+        emit_causal_event(snapshot)
+    assert normal.results[-1].validation is None
     del tx, model
     gc.collect()
     assert reference() is None
@@ -65,7 +67,9 @@ def test_origins_follow_effective_precedence_and_first_strong_read_version() -> 
         with strong_read():
             _ = model.value  # Strong read replaces the required version with 2.
         model.value = 3
-    (condition,) = validations(ledger)[0].preconditions
+    validation = ledger.results[0].validation
+    assert validation is not None
+    (condition,) = validation.preconditions
     assert condition.origin == "strong_read"
     assert condition.expected_version == condition.actual_version == 2
 
@@ -73,7 +77,9 @@ def test_origins_follow_effective_precedence_and_first_strong_read_version() -> 
         with strong_read():
             _ = model.value
         apply_conditional_patches((ConditionalCellPatch(target, SlotValue(present=True, value=4), 3),))
-    (condition,) = validations(ledger)[1].preconditions
+    validation = ledger.results[1].validation
+    assert validation is not None
+    (condition,) = validation.preconditions
     assert condition.origin == "explicit"
     assert condition.expected_version == condition.actual_version == 3
 
@@ -91,7 +97,9 @@ def test_unchecked_reads_are_excluded_and_empty_transactions_have_no_conditions(
             model.other = 1  # Blind write.
         with transaction(), strong_read():
             _ = model.value  # No writes or participants: validation does not apply.
-    assert [event.preconditions for event in validations(ledger)] == [(), (), ()]
+    for result in ledger.results:
+        assert result.validation is not None
+        assert result.validation.preconditions == ()
 
 
 def test_conflict_reports_versions_at_validation_and_does_not_publish() -> None:
@@ -100,17 +108,19 @@ def test_conflict_reports_versions_at_validation_and_does_not_publish() -> None:
     with observe_events(ledger, include_validation=True), pytest.raises(ReactiveConflictError), transaction():
         model.value += 1
         Context().run(setattr, model, "value", 10)
-    (condition,) = validations(ledger)[0].preconditions
+    validation = ledger.results[0].validation
+    assert validation is not None
+    (condition,) = validation.preconditions
     assert (condition.expected_version, condition.actual_version) == (0, 1)
     assert model.value == 10
     assert ledger.results[0].reason == "conflict"
 
 
-def test_body_failure_has_no_validation_event() -> None:
+def test_body_failure_has_no_validation() -> None:
     ledger = EventLedger()
     with observe_events(ledger, include_validation=True), pytest.raises(ValueError), transaction():
         raise ValueError("before validation")
-    assert not validations(ledger)
+    assert ledger.results[0].validation is None
 
 
 def test_copied_observers_fall_back_to_the_outer_registration_when_the_inner_expires() -> None:
@@ -129,8 +139,10 @@ def test_copied_observers_fall_back_to_the_outer_registration_when_the_inner_exp
 
     assert [result.name for result in ledger.results] == ["inner", "outer"]
     inner, outer = ledger.results
-    assert [event.transaction_id for event in validations(ledger)] == [outer.transaction_id]
-    assert [event.transaction_id for event in validations(other)] == [inner.transaction_id, outer.transaction_id]
+    assert inner.validation is None
+    assert outer.validation is not None
+    assert [event.transaction_id for event in other.results] == [inner.transaction_id, outer.transaction_id]
+    assert all(event.validation is not None for event in other.results)
 
 
 def test_failing_validation_sink_sees_the_published_value_and_cannot_undo_commit() -> None:
@@ -138,9 +150,9 @@ def test_failing_validation_sink_sees_the_published_value_and_cannot_undo_commit
 
     class Sink:
         def accept(self, result: CausalEventSnapshot) -> None:
-            if isinstance(result, TransactionValidationSnapshot):
+            if isinstance(result, TransactionResultSnapshot) and result.validation is not None:
                 published.append(model.value)
-                raise RuntimeError("diagnostic failure")  # noqa: TRY004
+                raise RuntimeError("diagnostic failure")
 
     model = Model()
     with observe_events(Sink(), include_validation=True), transaction() as tx:

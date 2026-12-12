@@ -37,7 +37,7 @@ from squid_reactivity._errors import (
 )
 from squid_reactivity._runtime import _runtime
 from squid_reactivity.diagnostics import (
-    TransactionValidationSnapshot,
+    Validation,
     emit_causal_event,
     emit_continuation_failure,
     has_validation_observers,
@@ -124,7 +124,7 @@ class _TransactionEngine:
     participants: _Participants = field(default_factory=_Participants)
     write_block: str | None = None
     """Why state may not be written right now, while the transaction itself stays open."""
-    validation_snapshot: TransactionValidationSnapshot | None = None
+    validation: Validation | None = None
 
     @property
     def context(self) -> TransactionContext:
@@ -298,9 +298,7 @@ class _TransactionEngine:
             required.update(self.strong)
             required.update(self.preconditions)
         if has_validation_observers():
-            self.validation_snapshot = TransactionValidationSnapshot._capture(
-                self.context, required, strong=self.strong, explicit=self.preconditions
-            )
+            self.validation = Validation._capture(required, strong=self.strong, explicit=self.preconditions)
         for cell, version in required.items():
             if cell.version == version:
                 continue
@@ -445,11 +443,7 @@ class _TransactionEngine:
 
     def _deliver_result(self, result: TransactionResult) -> None:
         self.handle._result = result
-        emit_causal_event(result)
-        # Sinks may run application code, so validation diagnostics are delivered
-        # only once the outcome is fixed, never between validation and publication.
-        if self.validation_snapshot is not None:
-            emit_causal_event(self.validation_snapshot)
+        emit_causal_event(result, validation=self.validation)
 
 
 @dataclass(frozen=True, slots=True)

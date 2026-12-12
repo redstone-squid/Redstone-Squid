@@ -15,7 +15,6 @@ from squid_reactivity.diagnostics import (
     OperationEventSnapshot,
     ResourceEventSnapshot,
     TransactionResultSnapshot,
-    TransactionValidationSnapshot,
 )
 from squid_reactivity.inspection import inspect_cells, inspect_computed
 from squid_reactivity.topics import CellAddress, TopicBusStats
@@ -117,9 +116,10 @@ def _action_text(status: TransactionResultSnapshot) -> str:
     detail = status.terminal if status.reason is None else f"{status.terminal}:{status.reason}"
     relation = "" if status.relation is None else f" {status.relation.kind}={status.relation.transaction_id}"
     conflict = "" if status.conflict is None else f" conflict={status.conflict.target_id}"
+    checks = "" if status.validation is None else f" checks={len(status.validation.preconditions)}"
     return (
         f"{status.transaction_id} {status.kind} {status.name} {detail} cause={cause} "
-        f"cells={status.changes.cells} participants={status.changes.participants}{relation}{conflict}"
+        f"cells={status.changes.cells} participants={status.changes.participants}{relation}{conflict}{checks}"
     )
 
 
@@ -127,8 +127,6 @@ def event_summary(event: CausalEventSnapshot) -> str:
     match event:
         case TransactionResultSnapshot():
             return _action_text(event)
-        case TransactionValidationSnapshot():
-            return f"transaction:{event.transaction_id} validation: {len(event.preconditions)} version conditions"
         case OperationEventSnapshot():
             cause = "root" if event.cause is None else f"{event.cause.kind}:{event.cause.identity}"
             return f"operation:{event.execution_id} {event.name} {event.status} cause={cause}"
