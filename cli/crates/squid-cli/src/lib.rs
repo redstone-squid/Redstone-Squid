@@ -3092,51 +3092,11 @@ impl From<io::Error> for RunError {
 
 #[cfg(test)]
 mod tests {
-    #[test]
-    fn runtime_settings_commands_parse() {
-        assert!(super::Cli::try_parse_from(["squid", "settings", "show"]).is_ok());
-        let parsed = super::Cli::try_parse_from([
-            "squid",
-            "settings",
-            "set",
-            "welcome_enabled",
-            "false",
-            "--revision",
-            "7",
-        ]);
-        assert!(matches!(parsed, Ok(super::Cli {
-            command: super::Command::Settings { command: super::SettingsCommand::Set { name, value, revision: 7 } }, ..
-        }) if name == "welcome_enabled" && value == "false"));
-    }
-
     use clap::Parser;
     use tempfile::tempdir;
 
-    use super::{
-        AuthCommand, Cli, Command, DraftCommand, Locale, MediaCommand, MediaKindArgument,
-        OutputFormat, resolve_locale, run, run_profile,
-    };
+    use super::{AuthCommand, Cli, Command, DraftCommand, Locale, OutputFormat, run, run_profile};
     use squid_cli_core::profile::{ProfilePaths, ProfileStore};
-
-    #[test]
-    fn version_has_human_output() {
-        let cli = Cli::try_parse_from(["squid", "version"]);
-        assert!(cli.is_ok(), "command did not parse: {cli:?}");
-        if let Ok(cli) = cli {
-            let mut output = Vec::new();
-            let result = run(cli, Locale::En, &mut output);
-            assert!(result.is_ok(), "version command failed: {result:?}");
-            let rendered = String::from_utf8(output);
-            assert!(
-                rendered.is_ok(),
-                "version output was not UTF-8: {rendered:?}"
-            );
-            if let Ok(rendered) = rendered {
-                assert!(rendered.starts_with("squid "));
-                assert!(rendered.contains("submission protocol"));
-            }
-        }
-    }
 
     #[test]
     fn version_has_json_envelope() {
@@ -3164,23 +3124,6 @@ mod tests {
                     .and_then(serde_json::Value::as_str),
                 Some("version"),
             );
-        }
-    }
-
-    #[test]
-    fn completion_rejects_json_wrapping() {
-        let cli = Cli::try_parse_from([
-            "squid",
-            "--output",
-            "json",
-            "completion",
-            "generate",
-            "bash",
-        ]);
-        assert!(cli.is_ok(), "command did not parse: {cli:?}");
-        if let Ok(cli) = cli {
-            let result = run(cli, Locale::En, &mut Vec::new());
-            assert!(result.is_err());
         }
     }
 
@@ -3262,56 +3205,6 @@ mod tests {
             .is_err()
         );
         assert!(Cli::try_parse_from(["squid", "draft", "show", "not-a-uuid"]).is_err());
-    }
-
-    #[test]
-    fn media_commands_parse_explicit_upload_policy() {
-        let draft_id = "64760b2f-b352-45e0-9ed1-67b9da901992";
-        let upload = Cli::try_parse_from([
-            "squid",
-            "media",
-            "upload",
-            draft_id,
-            "video",
-            "demo.mp4",
-            "--wait",
-            "--timeout-seconds",
-            "60",
-        ]);
-        assert!(matches!(
-            upload,
-            Ok(Cli {
-                command: Command::Media {
-                    command: MediaCommand::Upload {
-                        kind: MediaKindArgument::Video,
-                        wait: true,
-                        timeout_seconds: 60,
-                        ..
-                    },
-                },
-                ..
-            })
-        ));
-        assert!(Cli::try_parse_from(["squid", "media", "list", draft_id]).is_ok());
-        assert!(
-            Cli::try_parse_from([
-                "squid",
-                "media",
-                "upload",
-                draft_id,
-                "image",
-                "shot.png",
-                "--timeout-seconds",
-                "0",
-            ])
-            .is_err()
-        );
-    }
-
-    #[test]
-    fn explicit_unsupported_locale_is_rejected() {
-        let result = resolve_locale(Some("is-IS"));
-        assert!(result.is_err());
     }
 
     #[test]

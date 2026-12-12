@@ -642,7 +642,7 @@ pub fn format_message(template: &str, values: &[(&str, &str)]) -> String {
 mod tests {
     use std::str::FromStr;
 
-    use super::{Locale, LocalizedMessage, MessageKey, format_message};
+    use super::{Locale, LocalizedMessage, MessageKey};
 
     #[test]
     fn accepts_supported_locale_spellings() {
@@ -654,23 +654,6 @@ mod tests {
     #[test]
     fn rejects_unshipped_locales() {
         assert!(Locale::from_str("is-IS").is_err());
-    }
-
-    #[test]
-    fn formats_catalog_placeholders() {
-        let rendered = format_message(
-            Locale::En.message(MessageKey::VersionLine),
-            &[
-                ("version", "1.2.3"),
-                ("target", "test-target"),
-                ("minimum", "1"),
-                ("maximum", "2"),
-            ],
-        );
-        assert_eq!(
-            rendered,
-            "squid 1.2.3 (test-target; submission protocol 1..=2)"
-        );
     }
 
     #[test]

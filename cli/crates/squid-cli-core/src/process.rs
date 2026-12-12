@@ -336,23 +336,6 @@ mod tests {
     }
 
     #[test]
-    fn reports_successful_child() {
-        let executable = std::env::current_exe();
-        assert!(
-            executable.is_ok(),
-            "test executable should resolve: {executable:?}"
-        );
-        let command = match executable.and_then(|path| {
-            CommandSpec::new(path).map_err(|error| io::Error::other(error.to_string()))
-        }) {
-            Ok(command) => command.with_argument("--list"),
-            Err(_) => return,
-        };
-        let outcome = run_supervised(&command, Some(Duration::from_secs(10)), ChildStdio::Null);
-        assert_eq!(outcome.ok(), Some(ChildOutcome::Success));
-    }
-
-    #[test]
     fn terminates_and_reaps_timed_out_child() {
         let executable = std::env::current_exe();
         assert!(

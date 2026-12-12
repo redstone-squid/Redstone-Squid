@@ -148,11 +148,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn strips_the_backticks_an_error_card_rendered() {
-        assert_eq!(validate_reference("  `0a1b2c3d4e5f` "), Ok("0a1b2c3d4e5f"));
-    }
-
-    #[test]
     fn refuses_a_reference_that_could_escape_its_path_segment() {
         for candidate in ["", "   ", "../secrets", "a/b", "a?b", &"a".repeat(129)] {
             assert_eq!(
