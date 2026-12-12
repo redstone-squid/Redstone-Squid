@@ -409,6 +409,30 @@ async def test_preview_includes_staged_values_without_changing_the_stored_build(
     assert build.description == "1.20"
 
 
+@pytest.mark.parametrize("description", [None, "First build"])
+async def test_review_actions_follow_undo_and_redo_while_reviewing(description: str | None) -> None:
+    screen = editor(_door())
+    ws = screen.workspace
+    ws.is_moderator = False
+    async with stage(screen) as ui:
+        assert ui.control("review").payload["disabled"]
+        assert ws.prefill({"description": description}) is None
+        with transaction() as tx:
+            await ws.save_values(tx, {"opening_width": 2})
+        await ui.root.refresh()
+        await ui.press("review")
+        assert ui.control("apply").payload["label"] == "Submit for review"
+
+        await ui.press("edit-undo")
+        assert ui.control("apply").payload["label"] == "Apply changes"
+        assert ui.control("apply").payload["disabled"] is (description is None)
+        if description is None:
+            assert any("No changes to review" in text for text in ui.texts())
+        await ui.press("edit-redo")
+        assert not ui.control("apply").payload["disabled"]
+        assert ui.control("apply").payload["label"] == "Submit for review"
+
+
 async def test_review_lists_only_changed_fields_including_cleared_ones() -> None:
     screen = editor(_door(description="1.20", creators_ign=["Alice"], completion_time="2024"))
     await screen.projection.reload()

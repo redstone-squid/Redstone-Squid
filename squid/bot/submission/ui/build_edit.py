@@ -238,7 +238,6 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
     _base_revision: int = sl.state(0)
     comment: str = sl.state("")
     confirming: bool = sl.state(False)
-    needs_vote: bool = sl.state(False)
     saved: bool = sl.state(False)
     conflict: bool = sl.state(False)
     """The build changed after the staged answers were loaded, so they cannot be saved."""
@@ -328,6 +327,7 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
                     tone=sl.Tone.WARNING,
                 )
             )
+        has_changes = bool(ws.changes())
         if self.conflict:
             description: TextLike = tr(
                 t"build-editor-concurrent-change = This build "
@@ -336,8 +336,10 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
             )
         elif ws.notice:
             description = Text(t"⚠️ {ws.notice}")
+        elif self.confirming and not has_changes:
+            description = tr(t"bot-submission-ui-views-no-changes-to-review-yet = No changes to review yet.")
         elif self.confirming:
-            description = tr(t"build-editor-review-hint = Review the changed values below, then apply them.")
+            description = tr(t"build-editor-review-hint = Review the changed values below.")
         else:
             description = tr(
                 t"build-editor-staging-hint = Edit each section, then review and save. Changes are not saved yet."
@@ -374,14 +376,14 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
         children.extend(
             (
                 sl.divider().keep_with_next(),
-                sl.action_row(*self._actions(), key="build-edit-actions"),
+                sl.action_row(*self._actions(has_changes), key="build-edit-actions"),
             )
         )
         nodes.append(
             sl.section(*children, accent=sl.Tone.WARNING if self.conflict or ws.notice else sl.AccentRole.BRAND)
         )
         nodes.extend(ws.history_controls())
-        if self.controller.refresh_failed or (not ws.changes() and not ws.history.can_redo):
+        if self.controller.refresh_failed or (not has_changes and not ws.history.can_redo):
             nodes.extend(self.controller.controls())
         return nodes
 
@@ -417,18 +419,26 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
             if (fields := tuple(field for field in section.fields if field.id in changed))
         ]
 
-    def _actions(self) -> list[sl.semantic.Action]:
+    def _actions(self, has_changes: bool) -> list[sl.semantic.Action]:
         """The last row: the main step first, then Preview, then the ways out."""
         actions: list[sl.semantic.Action] = []
         if self.confirming:
+            fields = {name for name, _, _ in self.workspace.saved_state.changes_to(self.workspace.edited())}
+            decision = decide_build_edit(
+                fields,
+                status=self.build.submission_status,
+                is_maintainer=True,
+                is_moderator=self.workspace.is_moderator,
+            )
             actions.extend(
                 (
                     sl.action(
                         tr(t"build-edit-submit-for-review = Submit for review")
-                        if self.needs_vote
+                        if decision is BuildEditDecision.REVIEW
                         else tr(t"bot-submission-ui-views-apply-changes = Apply changes"),
                         sd.on_press(self._apply),
                         key="apply",
+                        available=has_changes and decision is not BuildEditDecision.DENY,
                         tone=sl.Tone.SUCCESS,
                     ),
                     sl.action(tr(t"bot-submission-ui-views-back = Back"), self._unconfirm, key="unconfirm"),
@@ -441,7 +451,7 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
                     self._review,
                     key="review",
                     tone=sl.Tone.SUCCESS,
-                    available=not self.conflict,
+                    available=has_changes and not self.conflict,
                 )
             )
             if not self.conflict and self.workspace.section("patterns") is not None:
@@ -515,19 +525,8 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
     async def _review(self, event: sl.ActionEventView) -> None:
         if not await self._may_event(event):
             return
-        fields = {name for name, _, _ in self.workspace.saved_state.changes_to(self.workspace.edited())}
-        if not fields:
-            self.workspace.notice = tr(t"bot-submission-ui-views-no-changes-to-review-yet = No changes to review yet.")
+        if not self.workspace.changes():
             return
-        self.needs_vote = (
-            decide_build_edit(
-                fields,
-                status=self.build.submission_status,
-                is_maintainer=True,
-                is_moderator=self.workspace.is_moderator,
-            )
-            is BuildEditDecision.REVIEW
-        )
         self.confirming = True
 
     async def _unconfirm(self, event: sl.ActionEventView) -> None:
