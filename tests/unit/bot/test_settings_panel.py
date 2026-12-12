@@ -471,7 +471,9 @@ async def test_a_reset_press_after_an_undelivered_arm_only_arms_again() -> None:
     generation = message_root.generation
 
     refused = interaction_harness(user_id=1)
-    refused.response.edit_message.side_effect = http_error(message="edit refused")
+    failure = http_error(message="edit refused")
+    refused.response.edit_message.error = failure
+    refused.followup.edit_message.error = failure
     with pytest.raises(discord.HTTPException):
         await message_root.dispatch(reset, refused, generation=generation)
     await message_root.dispatch(reset, interaction_harness(user_id=1), generation=generation)

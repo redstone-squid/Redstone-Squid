@@ -198,7 +198,7 @@ async def test_opening_a_listed_report_replaces_the_list_in_place() -> None:
 
         await open_report(message_root, interaction, browser.reports[1])
 
-        payload = str(interaction.response.edit_message.await_args.kwargs["view"].to_components())
+        payload = str(interaction.edits[-1].kwargs["view"].to_components())
         assert "Error `aaa111-full`" in payload
         assert "Full ID" not in payload
         assert "Full report" not in payload
@@ -217,7 +217,7 @@ async def test_stepping_from_the_newest_report_goes_to_an_older_one() -> None:
 
         buttons = {
             item.label: item.disabled
-            for item in interaction.response.edit_message.await_args.kwargs["view"].walk_children()
+            for item in interaction.edits[-1].kwargs["view"].walk_children()
             if isinstance(item, discord.ui.Button)
         }
         assert buttons["Newer"] is True
@@ -312,7 +312,7 @@ async def test_choosing_a_report_attaches_its_full_text() -> None:
 
         await open_report(message_root, interaction, browser.reports[0])
 
-        attachments = interaction.response.edit_message.await_args.kwargs["attachments"]
+        attachments = interaction.edits[-1].kwargs["attachments"]
         assert [file.filename for file in attachments] == ["error-aaa111.txt"]
 
 
@@ -329,7 +329,7 @@ async def test_going_back_removes_the_attachment() -> None:
 
         await message_root.dispatch(back_key, interaction)
 
-        assert interaction.response.edit_message.await_args.kwargs["attachments"] == []
+        assert interaction.edits[-1].kwargs["attachments"] == []
 
 
 def test_errors_are_a_private_session() -> None:
