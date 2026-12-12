@@ -9,7 +9,7 @@ from bisect import bisect_right
 from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, replace
 from functools import cached_property
-from itertools import count
+from itertools import count, pairwise
 from math import ceil
 
 from squid_ui.errors import LayoutInvariantError
@@ -179,6 +179,35 @@ class PartitionExplorer[RenderTargetT, PayloadT]:
                         last_cut = bisect_right(weights.prefix, ceiling, lo=start + 1, hi=end) - 1
                         return OversizedPage(index, start, end, last_cut, f"page.{weights.axis}", used, capacity)
         return None
+
+    def earliest_partition(
+        self, task: PartitionTask[RenderTargetT, PayloadT], oversized: OversizedPage
+    ) -> PartitionTask[RenderTargetT, PayloadT] | None:
+        """For one oversized region, find the earliest cuts with the fewest possible pages.
+
+        Fill pages backwards under the violated bound. No legal final page can
+        start earlier, and the same holds for each preceding suffix. This is
+        the tie winner if certification also admits the other costs and goals.
+        """
+        if not task.probe or len(task.regions) != 1 or len(task.cuts[0]) != 1 or self.fixed_cuts:
+            return None
+        (node,) = task.regions
+        contract = node.candidate.offer.region
+        assert contract is not None
+        self.context.work.consume(len(node.legal_ends))
+        weights = contract.weights
+        prefix = weights.prefix if weights is not None else range(len(node.units) + 1)
+        capacity = oversized.capacity - (weights.overhead if weights is not None else 0)
+        if weights is not None and contract.max_units is not None:
+            # The two independent limits need not force the same cuts.
+            return None
+        ends = [len(node.units)]
+        for end, start in pairwise(reversed((0, *node.legal_ends))):
+            if prefix[end] - prefix[start] > capacity:
+                return None
+            if prefix[ends[-1]] - prefix[start] > capacity:
+                ends.append(end)
+        return replace(task, cuts=(tuple(reversed(ends)),))
 
     def refine_oversized(
         self, task: PartitionTask[RenderTargetT, PayloadT], oversized: OversizedPage
