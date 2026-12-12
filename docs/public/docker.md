@@ -11,7 +11,7 @@ page. Install it in your Discord server with the `bot` and `applications.command
 scopes. Under **Installation**, keep **Guild Install** enabled and enable
 **User Install** with only the `applications.commands` scope. Choose the Discord
 Provided Link and configure the guild scopes above as the default guild install.
-After startup, [sync global commands](../operator-commands.md) with the owner
+After startup, sync global commands with the owner
 command `s`. A guild sync alone cannot publish user commands.
 
 You need Git and Docker with the Compose plugin. Clone the repository and copy
