@@ -79,3 +79,42 @@ def test_plug_fits_the_narrow_part_of_a_tapered_hallway() -> None:
     assert door.seal == "sealed"
     assert door.opening_sizes == {(1, 1)}
     assert door.agreed_blocks == ((0, 0, 1),)
+
+
+@pytest.mark.parametrize(
+    ("pattern", "insert", "selection"),
+    [
+        ("glass", "purple_stained_glass", "all"),
+        ("sand", "yellow_concrete_powder", "all"),
+        ("full_lamp", "redstone_lamp[lit=false]", "all"),
+        ("glass_stripe", "glass", "stripe"),
+        ("center_glass", "glass", "center"),
+        ("redstone_block_center", "redstone_block", "center"),
+        ("lamp", "redstone_lamp[lit=true]", "center"),
+        ("", "glass_pane", "stripe"),
+    ],
+)
+def test_composition_on_a_translated_funnel(pattern: str, insert: str, selection: str) -> None:
+    profile = {(x, y) for x in range(-4, 1) for y in range(6, 11)}
+    opened = framed(profile, 4)
+    door = {}
+    for x, y in profile:
+        selected = selection == "all" or (x == -2 and (selection == "stripe" or y == 8))
+        depth = min(x + 4, -x, y - 6, 10 - y)
+        door[x, y, depth] = "minecraft:" + insert if selected else "minecraft:quartz_block"
+    (candidate,) = detect_cycle(opened, opened | door, opened, FULL).candidates
+    (funnel,) = candidate.patterns
+    assert funnel.compositions == ((pattern,) if pattern else ())
+
+
+def test_layered_stripe_requires_the_same_columns_at_every_depth() -> None:
+    profile = {(x, y) for x in range(3) for y in range(3)}
+    opened = framed(profile, 4)
+    door = {(x, y, z): GLASS if x == 1 else STONE for x, y in profile for z in (1, 2)}
+    door[1, 0, 2] = STONE
+    (candidate,) = detect_cycle(opened, opened | door, opened, FULL).candidates
+    assert [(m.depth, m.compositions) for m in candidate.patterns if m.arrangement == "flat"] == [
+        (1, ("glass_stripe",)),
+        (2, ()),
+    ]
+    assert [m.compositions for m in candidate.patterns if m.arrangement == "layered"] == [()]

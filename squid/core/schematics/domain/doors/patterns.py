@@ -16,7 +16,7 @@ from collections import defaultdict
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
 
-from squid.core.builds.domain.door_patterns import Cell, Opening, Phase, arrangements
+from squid.core.builds.domain.door_patterns import Cell, Opening, Phase, arrangements, door_compositions
 from squid.core.schematics.domain.doors.hallway import AXES, Hallway, PassageAxis, Point, World
 from squid.core.schematics.domain.values import Vector3
 
@@ -38,16 +38,10 @@ class PatternMatch:
 
 
 def arrangement_matches(
-    outline: set[Point], hallway: Hallway, depth: int, opened: World, closed: World
+    opening: Opening, origin: Point, hallway: Hallway, depth: int, opened: World, closed: World
 ) -> Iterator[PatternMatch]:
     """Bind the shared patterns to this slice and inspect both endpoints."""
-    xs, ys = zip(*outline, strict=True)
-    left, bottom = min(xs), min(ys)
-    opening = Opening(
-        max(xs) - left + 1,
-        max(ys) - bottom + 1,
-        frozenset((x - left, y - bottom) for x, y in outline),
-    )
+    left, bottom = origin
     axis = AXES[hallway.axis]
 
     def position(cell: Cell) -> Vector3:
@@ -69,26 +63,52 @@ def arrangement_matches(
         template = pattern.template_for(opening, {})
         if template.door_blocks and template.match(observe).supported:
             occupied = tuple(sorted(position(cell) for cell in template.door_blocks))
-            yield PatternMatch(name, depth, facing, compositions(closed, occupied, axis), occupied)
+            yield PatternMatch(name, depth, facing, compositions(closed, occupied, axis, opening, origin), occupied)
 
 
-def compositions(observed: Mapping[Vector3, str], blocks: Sequence[Vector3], axis: PassageAxis) -> tuple[str, ...]:
-    """Describe materials at the candidate door positions.
-
-    In a checkerboard each square of the same parity has the same material.
-    Grouping by parity works for either starting color and for translated doors.
-    """
+def compositions(
+    observed: Mapping[Vector3, str], blocks: Sequence[Vector3], axis: PassageAxis, opening: Opening, origin: Point
+) -> tuple[str, ...]:
+    """Check materials across every layer of the placed door."""
     by_parity: tuple[set[str], set[str]] = (set(), set())
+    columns: defaultdict[str, set[Point]] = defaultdict(set)
     for position in blocks:
         across, up = axis.face(position)
-        material = observed[position].partition("[")[0]
-        by_parity[(across + up) % 2].add(material)
+        block = observed[position].partition("[")[0]
+        by_parity[(across + up) % 2].add(block)
+        name = block.removeprefix("minecraft:")
+        if not block.startswith("minecraft:"):
+            material = block
+        elif name in {"glass", "tinted_glass"} or name.endswith("_stained_glass"):
+            material = "glass"
+        elif name in {"sand", "red_sand", "gravel"} or name.endswith("_concrete_powder"):
+            material = "sand"
+        elif name in {"quartz_block", "smooth_quartz", "stone", "smooth_stone"} or name.endswith("_concrete"):
+            # Confirm known quartz-like fillers. Other blocks need their own classification.
+            material = "quartz_like"
+        else:
+            material = name
+        columns[material].add((across - origin[0], up - origin[1]))
+
+    result = []
+    for key, rule in door_compositions(opening):
+        selected = columns.get(rule.material)
+        if not selected:
+            continue
+        if rule.columns is None:
+            if len(columns) == 1:
+                result.append(key)
+        elif (
+            len(columns) == 2
+            and selected <= rule.columns
+            and "quartz_like" in columns
+            and columns["quartz_like"].isdisjoint(rule.columns)
+        ):
+            result.append(key)
     even, odd = by_parity
-    if even | odd == {"minecraft:glass"}:
-        return ("glass",)
     if len(even) == len(odd) == 1 and even != odd:
-        return ("checkerboard",)
-    return ()
+        result.append("checkerboard")
+    return tuple(result)
 
 
 def matches(hallway: Hallway, observed: World, opened: World) -> Iterator[PatternMatch]:
@@ -103,8 +123,18 @@ def matches(hallway: Hallway, observed: World, opened: World) -> Iterator[Patter
         outlines[cell[axis.travel]].add(axis.face(cell))
 
     layers: dict[int, tuple[Vector3, ...]] = {}
+    openings: dict[int, tuple[Opening, Point]] = {}
     for depth in sorted({cell[axis.travel] for cell in observed}):
-        for match in arrangement_matches(outlines[depth], hallway, depth, opened, observed):
+        outline = outlines[depth]
+        xs, ys = zip(*outline, strict=True)
+        left, bottom = min(xs), min(ys)
+        opening = Opening(
+            max(xs) - left + 1,
+            max(ys) - bottom + 1,
+            frozenset((x - left, y - bottom) for x, y in outline),
+        )
+        openings[depth] = opening, (left, bottom)
+        for match in arrangement_matches(opening, (left, bottom), hallway, depth, opened, observed):
             if match.arrangement == "flat":
                 layers[depth] = match.blocks
             yield match
@@ -116,5 +146,7 @@ def matches(hallway: Hallway, observed: World, opened: World) -> Iterator[Patter
         back = front + 1
         while back in layers and outlines[back] == outlines[front]:
             thick.extend(layers[back])
-            yield PatternMatch("layered", front, 1, compositions(observed, thick, axis), tuple(sorted(thick)))
+            yield PatternMatch(
+                "layered", front, 1, compositions(observed, thick, axis, *openings[front]), tuple(sorted(thick))
+            )
             back += 1
