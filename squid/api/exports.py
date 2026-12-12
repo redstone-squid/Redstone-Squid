@@ -52,7 +52,7 @@ class ExportMiddleware:
         self.app = app
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] != "http" or scope["method"] != "GET" or scope.get("path_template") not in EXPORT_PATHS:
+        if scope["type"] != "http" or scope.get("method") != "GET" or scope.get("path_template") not in EXPORT_PATHS:
             await self.app(scope, receive, send)
             return
         request = Request(scope)
