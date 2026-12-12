@@ -255,11 +255,27 @@ class BuildPage(Reactive):
 `await page.title` runs the loader in your task. Changing `build_id` makes the resource
 pending again.
 
-A loader can run several times and an outdated result is thrown away, so keep side effects
-out of it. An outdated load still runs to the end unless you load inside
-`abandon_superseded_loads(anyio.CancelScope)`, which cancels it.
+Callers in the same transaction share a load, as do callers outside transactions.
+If its inputs change while it runs, the result is discarded. If the resource is still
+pending, `await page.title.resolve()` returns `Pending` and `await page.title` raises
+`ResourceNotReadyError`. Await it again to retry.
+Keep loaders free of side effects. To cancel superseded work as soon as invalidation
+is detected, load inside `abandon_superseded_loads(anyio.CancelScope)`.
 
-Readers see a loading value in one of three ways:
+### Resources in transactions
+
+A transaction can reuse a current value. It runs new loads privately against its own
+inputs. `replace(value)`, `invalidate()`, and `await reload()` all change that same
+view. A replacement stays authoritative through commit, even if you update its inputs
+later in the block. Subsequent input changes can make it pending again.
+
+Commit publishes the fields and resources together before notifying subscribers.
+An implicit load loses to a newer committed resource. Explicit writes follow the
+field conflict rules, and a strong read checks both the resource and its tracked
+field inputs. Rollback discards private results. Read-only transactions may load
+privately but cannot replace, invalidate, or reload a resource.
+
+### What readers see while loading
 
 - `@resource` reports `Pending`, and the reader decides what to show.
 - `@resource(pending=PendingMode.ATOMIC)` reports `Pending` only before its first load, by
