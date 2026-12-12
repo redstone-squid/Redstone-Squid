@@ -6,6 +6,7 @@ from typing import override
 import discord
 
 import squid_ui as sl
+import squid_ui.ext.html
 import squid_ui_widgets as sp
 from squid_ui import testing as engine
 from squid_ui.chrome import DEFAULT_CHROME
@@ -235,3 +236,82 @@ async def test_source_count_is_not_a_layout_page_count() -> None:
     assert facts is not None
     assert facts.extent == 3 and facts.index == 0
     assert facts.unit.value == "groups"
+
+
+async def test_large_batch_pages_its_rows_and_picker_without_fetching_again() -> None:
+    items = tuple(f"entry-{index:02}" for index in range(60))
+    sizes: list[int] = []
+
+    class Source:
+        capabilities = sl.sources.SourceCapabilities()
+
+        async def fetch(self, position: sl.sources.Position, fetch_size: int) -> sl.sources.Batch[str]:
+            sizes.append(fetch_size)
+            return sl.sources.Batch(position, items[:fetch_size])
+
+    browser = sp.Browser(Source(), identity=str, label=str, detail=lambda key: f"Detail {key}", fetch_size=60)
+    async with stage(browser) as ui:
+        for start in range(0, 60, 25):
+            if start:
+                await ui.press(selector='Button[label="Next"]')
+            options = ui.control("browser.open").payload["options"]
+            visible = tuple(option["value"] for option in options)
+            assert visible == items[start : start + 25]
+            text = "\n".join(ui.texts())
+            assert tuple(key for key in items if key in text) == visible
+        await ui.select("browser.open", ["entry-50"])
+        await ui.press("browser.item-previous")
+        assert "Detail entry-49" in ui.texts()
+        await ui.press("browser.back")
+        assert "entry-49" in "\n".join(ui.texts())
+        assert ui.control("browser.open").payload["options"][-1]["value"] == "entry-49"
+        assert sizes == [60]
+
+        planned = sl.planning.plan(engine.render_tree(browser), target=squid_ui.ext.html.target())
+        rendered = squid_ui.ext.html.Renderer().draw(planned.scene, plan=planned)
+        assert rendered.count("<option") == 60
+        assert 'data-squid-action="browser.open"' in rendered
+
+
+async def test_search_picker_accumulates_selections_across_menu_windows() -> None:
+    source = sl.sources.list_source(tuple(str(index) for index in range(60)))
+    picks: list[tuple[str, ...]] = []
+
+    async def picked(_event: sl.ActionEvent, items: tuple[str, ...]) -> None:
+        picks.append(items)
+
+    picker = sp.SearchPicker(lambda _query: source, identity=str, label=str, maximum=40, on_pick=picked, fetch_size=60)
+    async with stage(picker) as ui:
+        form = await ui.press_for_form("lookup.search")
+        await form.submit({"query": "entries"})
+        assert ui.control("lookup.results").payload["max_values"] == 25
+        await ui.select("lookup.results", ["0", "24"])
+        await ui.press(selector='Button[label="Next"]')
+        await ui.press(selector='Button[label="Next"]')
+        assert ui.control("lookup.results").payload["max_values"] == 10
+        await ui.select("lookup.results", ["59"])
+        assert picks == [("0", "24"), ("0", "24", "59")]
+
+
+async def test_long_summaries_can_page_within_a_menu_window() -> None:
+    browser = sp.Browser(
+        sl.sources.list_source(tuple(str(index) for index in range(26))),
+        identity=str,
+        label=str,
+        summary=lambda item: f"Summary {item}: " + "content " * 45,
+        detail=str,
+        fetch_size=26,
+    )
+    async with stage(browser) as ui:
+        seen: list[str] = []
+        while len(seen) < 26:
+            options = tuple(option["value"] for option in ui.control("browser.open").payload["options"])
+            text = "\n".join(ui.texts())
+            assert options == tuple(str(i) for i in range(26) if f"Summary {i}:" in text)
+            seen.extend(options)
+            if len(seen) < 26:
+                await ui.press(selector='Button[label="Next"]')
+        assert seen == [str(i) for i in range(26)]
+        await ui.select("browser.open", ["25"])
+        await ui.press("browser.back")
+        assert "Summary 25:" in "\n".join(ui.texts())

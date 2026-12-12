@@ -50,11 +50,6 @@ type BrowserOverview[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT
 ]
 
 
-# The item picker lists every item on the page. Past a select menu's option limit (25 on
-# Discord), the picker would page on its own inside a page the reader thinks is whole.
-_MAX_FETCH_SIZE = 25
-
-
 class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = object](
     SourcePage[ItemT, RenderTargetT, ContextT]
 ):
@@ -72,15 +67,13 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
     Newer and Older. Each batch is one page; `overflow` says what a page that cannot
     fit does. With `PageOverflow.KEEP`, each picker label doubles as the compact
     form of its row, so shortening summaries preserves every choice.
-    `show_fetch_size` adds a form for changing the page size (1 to 25) and
-    changing size returns to the beginning.
+    `show_fetch_size` lets the reader resize the source batch, up to `maximum_fetch_size`
+    when supplied. Changing size returns to the beginning.
 
     The session owns navigation and focus. The detail factory runs through an atomic
     resource on focus changes and must be safe to retry. Refreshing the same item
     retains its detail component, which owns refresh of its domain data.
     """
-
-    maximum_fetch_size = _MAX_FETCH_SIZE
 
     def __init__(
         self,
@@ -94,6 +87,7 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
         entry_actions: Callable[[ItemT], Sequence[Action | RoutedAction | Link]] | None = None,
         overview: BrowserOverview[ItemT, RenderTargetT, ContextT] | None = None,
         fetch_size: int = 10,
+        maximum_fetch_size: int | None = None,
         title: TextLike | None = None,
         empty: ContentLike[RenderTargetT, ContextT] = "No entries",
         show_fetch_size: bool = False,
@@ -112,8 +106,9 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
                 message = "Browser requires identity when given a source"
                 raise ValueError(message)
             self.session = BrowseSession(source, identity=identity, fetch_size=fetch_size)
-        if not 1 <= self.session.fetch_size <= _MAX_FETCH_SIZE:
-            message = f"Browser.fetch_size must be between 1 and {_MAX_FETCH_SIZE}"
+        self.maximum_fetch_size = maximum_fetch_size
+        if maximum_fetch_size is not None and self.session.fetch_size > maximum_fetch_size:
+            message = f"Browser.fetch_size must be between 1 and {maximum_fetch_size}"
             raise ValueError(message)
         self.identity = self.session.identity
         self.label = label
@@ -196,22 +191,20 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
         if items:
             labels = tuple(self.label(item) for item in items)
             compact = self.overflow is PageOverflow.KEEP and self.summary is not None
-            listing = (
-                self.overflow.listing(
-                    bullets(
-                        *(
-                            bullet(
-                                self.summary(item) if self.summary is not None else label,
-                                key=self.identity(item),
-                                fallbacks=(label,) if compact else (),
-                            )
-                            for item, label in zip(items, labels, strict=True)
-                        ),
-                        key=f"{self.key}.items",
+            listing = self.overflow.listing(
+                bullets(
+                    *(
+                        bullet(
+                            self.summary(item) if self.summary is not None else label,
+                            key=self.identity(item),
+                            fallbacks=(label,) if compact else (),
+                        )
+                        for item, label in zip(items, labels, strict=True)
                     ),
-                    fetch_size=self.fetch_size,
-                    chrome=chrome,
+                    key=f"{self.key}.items",
                 ),
+                fetch_size=self.fetch_size,
+                chrome=chrome,
             )
             picker = choices(
                 *(choice(label, key=self.identity(item)) for item, label in zip(items, labels, strict=True)),
@@ -219,15 +212,14 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
                 on_change=partial(self._selected, self.session.revision),
                 minimum=1,
                 maximum=1,
-            )
+            ).windowed(listing)
+            content = (picker,)
         else:
-            listing = self.empty
-            picker = None
+            content = self.empty
         return stack(
             heading(self.title) if self.title is not None else None,
             *extra,
-            *listing,
-            picker,
+            *content,
             *self._navigation(loaded),
             note(status_text) if status_text is not None else None,
             self._retry_row() if retry else None,

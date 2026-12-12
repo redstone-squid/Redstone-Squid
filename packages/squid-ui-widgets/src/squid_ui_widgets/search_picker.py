@@ -76,8 +76,8 @@ class SearchPicker[ItemT](Component):
         if minimum < 0 or maximum < 1 or minimum > maximum:
             message = "SearchPicker bounds must satisfy 0 <= minimum <= maximum and maximum >= 1"
             raise ValueError(message)
-        if not 1 <= fetch_size <= 25:
-            message = "SearchPicker.fetch_size must be between 1 and 25"
+        if fetch_size < 1:
+            message = "SearchPicker.fetch_size must be positive"
             raise ValueError(message)
         initial = tuple(picked)
         identities = tuple(identity(item) for item in initial)
@@ -249,7 +249,7 @@ class SearchPicker[ItemT](Component):
                 on_change=partial(self._selected, self.session.revision),
                 minimum=1,
                 maximum=min(len(entries), max(1, self.maximum - len(self.picked))),
-            )
+            ).windowed()
             if entries
             else note(chrome.no_results)
         )
