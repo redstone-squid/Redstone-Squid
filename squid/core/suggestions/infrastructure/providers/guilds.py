@@ -6,6 +6,7 @@ exists but does not verify guild membership.
 """
 
 from collections.abc import Sequence
+from functools import cache
 from typing import Protocol
 
 from squid.core.permissions.domain.models import ALL_GUILDS, GuildListFilters
@@ -48,6 +49,7 @@ class StarboardNameProvider:
         )
 
 
+@cache
 def starboard_setting_candidates() -> tuple[Candidate, ...]:
     """Suggest editable settings with the value each expects."""
     return tuple(

@@ -1,22 +1,25 @@
 """Offer permission nodes, wildcard prefixes, and tag selectors from the code catalogue."""
 
+from functools import cache
+
 from squid.core.i18n import localization_for
 from squid.core.permissions.domain.catalogue import CATALOGUE
 from squid.core.suggestions.application import Candidate
 from squid.core.suggestions.application.registry import SuggestionSource
 from squid.core.suggestions.domain import SourceKind
 from squid.core.suggestions.infrastructure.providers.static import CallableProvider, StaticProvider
-from squid_i18n import resolve_text
+from squid_i18n import Localization, resolve_text
 
 WILDCARD = "**"
 
 
-def permission_node_candidates(locale: str | None = None) -> tuple[Candidate, ...]:
+@cache
+def permission_node_candidates(localization: Localization) -> tuple[Candidate, ...]:
     """Suggest concrete permission nodes."""
     return tuple(
         Candidate.create(
             node.name,
-            label=resolve_text(node.description, localization_for(locale)).plain(),
+            label=resolve_text(node.description, localization).plain(),
             description=node.name,
             kind="permission_node",
         )
@@ -41,11 +44,12 @@ def permission_pattern_candidates() -> tuple[Candidate, ...]:
     )
 
 
+@cache
 def permission_sources() -> tuple[SuggestionSource, ...]:
     return (
         SuggestionSource(
             id="permission_nodes",
-            provider=CallableProvider(lambda request: permission_node_candidates(request.locale)),
+            provider=CallableProvider(lambda request: permission_node_candidates(localization_for(request.locale))),
             kind=SourceKind.ENUMERABLE,
             kind_label="permission_node",
         ),

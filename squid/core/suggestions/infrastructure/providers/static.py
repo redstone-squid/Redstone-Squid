@@ -1,6 +1,7 @@
 """Share fixed candidate lists and synchronous candidate factories across transports."""
 
 from collections.abc import Callable, Iterable, Sequence
+from functools import cache
 
 from squid.core.i18n import SUPPORTED_LOCALES
 from squid.core.records.domain import BuildKind, RecordCriterion, RecordVersionShortcut
@@ -44,6 +45,7 @@ class CallableProvider:
         return tuple(self._produce(request))
 
 
+@cache
 def static_sources() -> tuple[SuggestionSource, ...]:
     return (
         SuggestionSource(
