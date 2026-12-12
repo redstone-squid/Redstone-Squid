@@ -93,8 +93,11 @@ async def test_exclusive_press_repaints_unpresented_commit_while_continuation_ru
     generation = root.generation
     with anyio.fail_after(1):
         async with anyio.create_task_group() as tasks:
-            tasks.start_soon(root.dispatch, "save", interaction_harness())
+            interaction = interaction_harness()
+            tasks.start_soon(root.dispatch, "save", interaction)
             await entered.wait()
+            await anyio.wait_all_tasks_blocked()
+            interaction.response.defer.assert_awaited_once()
             await root.dispatch("save", interaction_harness(), generation=generation)
             assert panel.value == 1
             assert root.generation > generation

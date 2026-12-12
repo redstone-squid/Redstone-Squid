@@ -340,6 +340,22 @@ class TestEphemeralRenewal:
         assert message_root.handle is not None and message_root.handle.expires_at == interaction.expires_at
         assert not message_root.pending
 
+    async def test_renewal_acknowledges_before_loading_new_content(self) -> None:
+        interaction = interaction_harness(message_id=99)
+
+        class LoadingCounter(Counter):
+            @override
+            async def on_load(self) -> None:
+                if self.count:
+                    interaction.response.defer.assert_awaited_once()
+
+        component = LoadingCounter()
+        root, _, _ = await _armed_root(component)
+        component.count = 1
+        component._loaded = False
+        await root.dispatch("__squid_continue_session", interaction, generation=root.generation)
+        interaction.followup.edit_message.assert_awaited_once()
+
     async def test_denied_renewal_keeps_the_screen_and_old_authority(self) -> None:
         message_root, _, _ = await _armed_root(access=Owner(1))
         original = message_root.handle
@@ -1010,6 +1026,17 @@ class TestRenderAndWire:
                 release.set()
         assert calls == [1, 2]
 
+    async def test_click_waiting_for_render_is_acknowledged_before_the_lock_opens(self) -> None:
+        root = MessageRoot(Counter(), access=Everyone(), timeout=None, acknowledgement_timeout=2.5)
+        commit_render(root)
+        interaction = interaction_harness()
+        with anyio.fail_after(1):
+            async with anyio.create_task_group() as tasks, root._presenter.lock:
+                tasks.start_soon(root.dispatch, "inc", interaction)
+                await anyio.wait_all_tasks_blocked()
+                interaction.response.defer.assert_awaited_once()
+        interaction.followup.edit_message.assert_awaited_once()
+
     async def test_delayed_gateway_click_is_acknowledged_before_access(self) -> None:
         interaction = interaction_harness()
         interaction.created_at = discord.utils.utcnow() - timedelta(seconds=2)
@@ -1203,6 +1230,7 @@ class TestAccessPolicy:
 
         assert component.count == 0
         hook.assert_awaited_once_with(interaction, error, "access")
+        interaction.response.defer.assert_awaited_once()
 
     async def test_modal_submissions_pass_through_the_same_policy(self) -> None:
         submitted = AsyncCallRecorder()

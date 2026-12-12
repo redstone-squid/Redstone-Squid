@@ -272,6 +272,8 @@ class _Dispatch:
                             request = await _resolve_request(self.interaction, root=self.root)
                             async with scope(request):
                                 await self.route()
+                        # Error hooks and middleware may return without a reply.
+                        await _acknowledge(self.interaction, profile=self.profile, source="final_defer")
                         tasks.cancel_scope.cancel()
             except anyio.get_cancelled_exc_class():
                 self.profile.action = ActionStatus.CANCELLED
@@ -619,6 +621,8 @@ class _Dispatch:
                 if responder._finish_requested:
                     # Reserve delivery before commit. Cancellation while acquiring the
                     # lock rolls back the action and leaves its closure unaccepted.
+                    if render_lock.locked():
+                        await _acknowledge(self.interaction, profile=self.profile, source="render_queue")
                     await render_lock.acquire()
                     locked = True
                     if not root.finished:
@@ -658,6 +662,8 @@ class _Dispatch:
         self.profile.finish(DispatchDisposition.COMPLETED)
 
     async def _present_result(self, responder: ActionResponder) -> PresentationStatus:
+        if responder._after_commit:
+            await _acknowledge(self.interaction, profile=self.profile, source="after_commit")
         errors = await responder._wait_after_commit()
         presentation = PresentationStatus.NOT_REQUIRED
         try:
@@ -775,13 +781,15 @@ class _PressDispatch(_Dispatch):
         profile = self.profile
         acknowledge = False
         failure: Exception | None = None
+        if presenter.lock.locked():
+            await _acknowledge(self.interaction, profile=profile, source="render_queue")
         async with presenter.rendering(profile.operation):
             source = presenter.delivery.accept_renewal(self.interaction, binding, self.generation)
             if source is None:
                 acknowledge = True
             else:
                 try:
-                    presented = await presenter.restore(source, profile=profile.operation)
+                    presented = await presenter.restore(source, profile=profile.operation, dispatch=profile)
                 except Exception as error:
                     failure = error
                 else:

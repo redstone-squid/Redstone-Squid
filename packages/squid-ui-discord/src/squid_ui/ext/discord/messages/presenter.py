@@ -548,10 +548,20 @@ class _Presenter[RenderTargetT: DiscordTarget]:
             return presented
 
     async def restore(
-        self, through: deliver.EditHandle, *, source: int = 0, profile: OperationRecorder = NOOP_OPERATION
+        self,
+        through: deliver.EditHandle,
+        *,
+        source: int = 0,
+        profile: OperationRecorder = NOOP_OPERATION,
+        dispatch: _DispatchProfile | None = None,
     ) -> _Presentation:
         """Replace the renewal screen with the application's latest render through fresh authority."""
-        candidate = await self.stage_loaded(profile=profile)
+        candidate = await self.stage_loaded(
+            profile=profile,
+            before_load=partial(_acknowledge, dispatch.interaction, profile=dispatch, source="load")
+            if dispatch is not None
+            else None,
+        )
         return await self.present_live(candidate, _Update(through, source), profile=profile)
 
     # --- Refreshing --------------------------------------------------------------------
@@ -583,6 +593,8 @@ class _Presenter[RenderTargetT: DiscordTarget]:
     ) -> PresentationStatus:
         acknowledge = False
         presentation = PresentationStatus.NO_CHANGE
+        if self.lock.locked():
+            await _acknowledge(interaction, profile=dispatch, source="render_queue")
         async with self.rendering(operation):
             if self.root.finished:
                 return PresentationStatus.ABANDONED
