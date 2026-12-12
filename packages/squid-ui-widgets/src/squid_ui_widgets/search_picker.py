@@ -17,6 +17,7 @@ from squid_ui.factories import (
     form_trigger,
     heading,
     note,
+    paginated,
     paragraph,
     stack,
 )
@@ -174,14 +175,18 @@ class SearchPicker[ItemT](Component):
                         key=f"{self.key}.remove-row.{identity}",
                         overflow=ControlOverflow.WRAP,
                     ),
-                )
+                    key=f"{self.key}.picked.{identity}",
+                ).unbreakable()
             )
-        return tuple(nodes)
+        return (paginated(*nodes, key=f"{self.key}.picked"),) if len(nodes) > 1 else tuple(nodes)
 
     @override
     def render(self) -> DocumentLike:
         """Render query input, retained picks, and result status."""
         chrome = self.inject(CHROME_CONTEXT, DEFAULT_CHROME)
+        picked = self._picked_nodes()
+        if self.maximum > 1 and len(self.picked) == self.maximum:
+            return picked
         label = self.search_label or chrome.search
         search_form = FormSpec(label, (TextField(key="query", label=label, default=self.query or ""),))
         search_control = form_trigger(
@@ -199,7 +204,7 @@ class SearchPicker[ItemT](Component):
         header = heading(chrome.search) if self.show_heading and search_control is not None else None
         query = paragraph(self.query) if self.show_query and self.query else None
         if session is None:
-            return stack(header, query, *self._picked_nodes(), search_control)
+            return stack(header, query, *picked, search_control)
 
         operation = session.operation
         status = None if operation is None else operation.status
@@ -209,7 +214,7 @@ class SearchPicker[ItemT](Component):
             body = self._failure() if failed else (note(self.copy.loading),)
         else:
             body = self._loaded_nodes(current, status_text=message, retry=failed)
-        return stack(header, query, *self._picked_nodes(), search_control, *body)
+        return stack(header, query, *picked, search_control, *body)
 
     def _failure(self) -> tuple[LayoutNode, ...]:
         """Render a failed search with no stale results."""
