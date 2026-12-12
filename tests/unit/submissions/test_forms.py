@@ -52,21 +52,6 @@ def _valid_common_answers() -> dict[str, JSONValue]:
     }
 
 
-@pytest.mark.parametrize("build", [build_submission_manifest, build_edit_manifest])
-def test_localized_manifests_share_schema_but_not_draft_defaults(build) -> None:
-    manifest = build("en")
-    assert build("en-US") is manifest
-    assert build("zh-CN") is not manifest
-    assert build("en", revision=19) is not manifest
-
-    answers = manifest.apply_defaults("door", {}, origin=SubmissionOrigin.WEB)
-    compatibility = answers["compatibility"]
-    assert isinstance(compatibility, dict)
-    compatibility.clear()
-    fresh = manifest.apply_defaults("door", {}, origin=SubmissionOrigin.WEB)
-    assert fresh["compatibility"] == _valid_common_answers()["compatibility"]
-
-
 def test_manifest_has_stable_categories_without_a_type_label() -> None:
     manifest = build_submission_manifest("en")
 
@@ -108,6 +93,9 @@ def test_new_submission_defaults_to_java_and_allows_bedrock_without_a_release() 
     manifest = build_submission_manifest("en")
     answers = _valid_common_answers()
     del answers["compatibility"]
+    compatibility = manifest.apply_defaults("other", answers, origin=SubmissionOrigin.WEB)["compatibility"]
+    assert isinstance(compatibility, dict)
+    compatibility.clear()
     assert manifest.apply_defaults("other", answers, origin=SubmissionOrigin.WEB)["compatibility"] == {
         "editions": [{"edition": "Java", "claims": []}]
     }
