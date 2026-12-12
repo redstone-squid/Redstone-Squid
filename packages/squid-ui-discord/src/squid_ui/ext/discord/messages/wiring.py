@@ -17,11 +17,12 @@ import discord
 # reachable by importing from it directly.
 from discord.ui.select import BaseSelect
 from discord.ui.view import BaseView
-from squid_ui.content.entity import ConversationType, EntityKind, EntityRef, EntityType
+from squid_ui.content.entity import EntityRef, EntityType
 from squid_ui.errors import DrawInvariantError
 from squid_ui.ext.discord import scene
 from squid_ui.ext.discord.acknowledgement import watch_acknowledgement
 from squid_ui.ext.discord.emoji import discord_emoji
+from squid_ui.ext.discord.entities import CONVERSATION_TYPES, default_value, entity_ref
 from squid_ui.ext.discord.rendering.controls import select_option
 from squid_ui.interactions import ActionBinding
 
@@ -145,50 +146,6 @@ class _WiredSelect(discord.ui.Select[AnyMountedView]):
         await self._root.dispatch(self._key, interaction, self.values, generation=self._generation)
 
 
-_CONVERSATION_TYPES = {
-    ConversationType.GUILD_TEXT: discord.ChannelType.text,
-    ConversationType.GUILD_VOICE: discord.ChannelType.voice,
-    ConversationType.GUILD_CATEGORY: discord.ChannelType.category,
-    ConversationType.GUILD_ANNOUNCEMENT: discord.ChannelType.news,
-    ConversationType.GUILD_ANNOUNCEMENT_THREAD: discord.ChannelType.news_thread,
-    ConversationType.GUILD_PUBLIC_THREAD: discord.ChannelType.public_thread,
-    ConversationType.GUILD_PRIVATE_THREAD: discord.ChannelType.private_thread,
-    ConversationType.GUILD_STAGE_VOICE: discord.ChannelType.stage_voice,
-    ConversationType.GUILD_FORUM: discord.ChannelType.forum,
-    ConversationType.GUILD_MEDIA: discord.ChannelType.media,
-}
-
-
-def _default_value(value: EntityRef) -> discord.SelectDefaultValue:
-    kind = {
-        EntityKind.USER: discord.SelectDefaultValueType.user,
-        EntityKind.ROLE: discord.SelectDefaultValueType.role,
-        EntityKind.CONVERSATION: discord.SelectDefaultValueType.channel,
-    }[value.kind]
-    if not isinstance(value.id, int):
-        message = "discord.py entity selects require integer snowflake ids"
-        raise DrawInvariantError(message)
-    return discord.SelectDefaultValue(id=value.id, type=kind)
-
-
-def _entity_ref(value: object) -> EntityRef:
-    if isinstance(value, discord.Role):
-        return EntityRef(EntityKind.ROLE, value.id)
-    if isinstance(value, discord.User | discord.Member):
-        return EntityRef(EntityKind.USER, value.id)
-    # Channel selects return application-command objects, independently of the guild cache.
-    if isinstance(
-        value,
-        discord.abc.GuildChannel
-        | discord.Thread
-        | discord.app_commands.AppCommandChannel
-        | discord.app_commands.AppCommandThread,
-    ):
-        return EntityRef(EntityKind.CONVERSATION, value.id)
-    message = f"unsupported resolved entity {type(value).__name__}"
-    raise TypeError(message)
-
-
 @dataclass(frozen=True, slots=True)
 class _EntityValues:
     refs: tuple[EntityRef, ...]
@@ -213,7 +170,7 @@ class _EntityDispatch:
         await self._root.dispatch(
             self._key,
             interaction,
-            _EntityValues(tuple(_entity_ref(value) for value in resolved), resolved),
+            _EntityValues(tuple(entity_ref(value) for value in resolved), resolved),
             generation=self._generation,
         )
 
@@ -243,7 +200,7 @@ def _entity_kwargs(
         "max_values": node.max_values,
         "disabled": node.disabled,
         "custom_id": control_id(message_root.id, generation, key),
-        "default_values": [_default_value(value) for value in node.default_values],
+        "default_values": [default_value(value) for value in node.default_values],
     }
 
 
@@ -281,7 +238,7 @@ def _wired_entity_select(
         item = _WiredRoleSelect(**kwargs)
     elif node.entity_type is EntityType.CONVERSATION:
         try:
-            channel_types = [_CONVERSATION_TYPES[value] for value in node.conversation_types]
+            channel_types = [CONVERSATION_TYPES[value] for value in node.conversation_types]
         except KeyError as error:
             message = f"discord.py does not support conversation type {error.args[0].value!r}"
             raise DrawInvariantError(message) from error

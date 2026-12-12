@@ -92,6 +92,7 @@ async def test_channel_field_filters_reach_the_native_modal() -> None:
                 label="Channel",
                 entity_type=sl.entity.EntityType.CONVERSATION,
                 channel_types=(discord.ChannelType.text,),
+                default=sl.entity.EntityRef(sl.entity.EntityKind.CONVERSATION, 123),
             ),
         ),
     )
@@ -104,3 +105,4 @@ async def test_channel_field_filters_reach_the_native_modal() -> None:
     assert isinstance(label, discord.ui.Label)
     assert isinstance(label.component, discord.ui.ChannelSelect)
     assert label.component.channel_types == [discord.ChannelType.text]
+    assert [value.id for value in label.component.default_values] == [123]

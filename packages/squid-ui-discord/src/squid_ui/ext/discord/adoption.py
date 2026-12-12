@@ -22,11 +22,11 @@ from squid_reactivity import state
 from squid_ui.authoring.semantic import Document
 from squid_ui.content.assets import Asset, StoredAsset
 from squid_ui.content.emoji import Emoji, normalize_emoji
-from squid_ui.content.entity import EntityKind, EntityRef, EntityType
+from squid_ui.content.entity import EntityType
 from squid_ui.errors import LayoutError
 from squid_ui.ext.discord.acknowledgement import watch_acknowledgement
 from squid_ui.ext.discord.actions import ActionResponder, _responder
-from squid_ui.ext.discord.messages.wiring import _CONVERSATION_TYPES
+from squid_ui.ext.discord.entities import CONVERSATION_TYPES, entity_ref
 from squid_ui.ext.discord.primitives.nodes import (
     Button,
     EntitySelect,
@@ -83,13 +83,7 @@ _ENTITY_SELECTS = tuple(cls for cls, _ in _ENTITY_FAMILIES)
 _SELECTS = (discord.ui.Select, *_ENTITY_SELECTS)
 
 # Inverted rather than written out a second time: one table cannot drift from itself.
-_PORTABLE_CONVERSATION_TYPES = {native: portable for portable, native in _CONVERSATION_TYPES.items()}
-
-_DEFAULT_KINDS = {
-    discord.SelectDefaultValueType.user: EntityKind.USER,
-    discord.SelectDefaultValueType.role: EntityKind.ROLE,
-    discord.SelectDefaultValueType.channel: EntityKind.CONVERSATION,
-}
+_PORTABLE_CONVERSATION_TYPES = {native: portable for portable, native in CONVERSATION_TYPES.items()}
 
 
 @overload
@@ -526,11 +520,7 @@ class _AdoptedView(Component[Any, Any]):
             on_select=self._entity_selection(key),
             key=key,
             placeholder=item.placeholder,
-            default_values=tuple(
-                EntityRef(_DEFAULT_KINDS[value.type], value.id)
-                for value in item._underlying.default_values
-                if value.type in _DEFAULT_KINDS
-            ),
+            default_values=tuple(entity_ref(value) for value in item.default_values),
             conversation_types=conversation_types,
             min_values=item.min_values,
             max_values=item.max_values,

@@ -4,9 +4,10 @@ from dataclasses import dataclass
 from typing import ClassVar, Literal, cast, override
 
 import discord
-from squid_ui.content.entity import EntityType
+from squid_ui.content.entity import EntityKind, EntityRef, EntityType
 from squid_ui.content.text import TextLike
 from squid_ui.ext.discord.capabilities import DiscordCapability
+from squid_ui.ext.discord.entities import entity_ref
 from squid_ui.interactions.forms import ChoiceOption, ExtensionField, FormValueError, MultiChoiceField, UploadedFile
 
 
@@ -26,10 +27,32 @@ class EntityField[RequiredT: (Literal[True], Literal[False]) = Literal[True]](Ex
         values = tuple(raw) if isinstance(raw, list | tuple) else (() if raw is None else (raw,))
         if not values:
             if self.required:
-                message = "This field is required."
-                raise FormValueError(message)
+                raise FormValueError(self.chrome.form_required)
             return None if self.maximum == 1 else ()
+        if len(values) < self.minimum:
+            raise FormValueError(self.chrome.form_selection_minimum(self.minimum))
+        if len(values) > self.maximum:
+            raise FormValueError(self.chrome.form_selection_maximum(self.maximum))
         return values[0] if self.maximum == 1 else values
+
+    @override
+    def format(self, value: object) -> tuple[str, ...]:
+        """Keep entity kinds across retries. A bare ID needs an unambiguous picker family."""
+        values = value if isinstance(value, list | tuple) else (() if value is None else (value,))
+        selected: list[str] = []
+        for item in values:
+            if isinstance(item, EntityRef):
+                ref = item
+            elif isinstance(item, int) and self.entity_type is not EntityType.MENTIONABLE:
+                ref = EntityRef(EntityKind(self.entity_type.value), item)
+            else:
+                try:
+                    ref = entity_ref(item)
+                except TypeError:
+                    continue
+            if self.entity_type.supports(ref.kind) and isinstance(ref.id, int):
+                selected.append(ref.encode())
+        return tuple(selected)
 
 
 @dataclass(frozen=True, slots=True)

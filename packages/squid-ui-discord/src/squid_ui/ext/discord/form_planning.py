@@ -4,13 +4,12 @@ Plans contain resolved presentation values, not mutable controls or submission h
 A renderer can instantiate the same plan repeatedly without sharing interaction state.
 """
 
-import logging
 from dataclasses import dataclass
 from typing import Any, Literal
 
 import discord
 from squid_ui.content.emoji import EmojiLike
-from squid_ui.content.entity import EntityKind, EntityRef, EntityType
+from squid_ui.content.entity import EntityRef, EntityType
 from squid_ui.content.text import NEUTRAL, Localization, TextLike, resolve_text
 from squid_ui.errors import LayoutInvariantError, LimitViolationError
 from squid_ui.ext.discord.conformance import trim
@@ -35,8 +34,6 @@ from squid_ui.interactions.forms import (
     ZonedDateTimeField,
 )
 from squid_ui.target_types import Capability
-
-logger = logging.getLogger(__name__)
 
 FORM_CAPABILITIES = frozenset(
     {
@@ -84,7 +81,7 @@ class BooleanControl:
 class EntityControl:
     channel_types: tuple[discord.ChannelType, ...]
     entity_type: EntityType
-    defaults: tuple[tuple[int, discord.SelectDefaultValueType], ...]
+    defaults: tuple[EntityRef, ...]
     placeholder: str | None
     minimum: int
     maximum: int
@@ -257,14 +254,15 @@ class _Planner:
             if not 0 <= field.minimum <= field.maximum <= limits.select_options or field.maximum < 1:
                 msg = f"{path} has incompatible entity selection bounds"
                 raise LayoutInvariantError(msg)
-            defaults = _entity_defaults(prefill, field.entity_type)
+            assert isinstance(prefill, tuple)
+            defaults = tuple(EntityRef.decode(key) for key in prefill)
             if len(defaults) > field.maximum:
                 msg = f"{path} has more defaults than max_values"
                 raise LayoutInvariantError(msg)
             return EntityControl(
                 field.channel_types,
                 field.entity_type,
-                tuple((value.id, value.type) for value in defaults),
+                defaults,
                 self.optional_text(field.placeholder, limits.select_placeholder, f"{path} placeholder"),
                 max(int(field.requires_input), field.minimum),
                 field.maximum,
@@ -318,48 +316,3 @@ def plan_form(
     if strict and planner.interventions:
         raise LimitViolationError(planner.interventions)
     return DiscordFormPlan(spec, localization, limits, strict, title, tuple(items), tuple(planner.interventions))
-
-
-_ENTITY_DEFAULT_TYPES: dict[EntityKind, discord.SelectDefaultValueType] = {
-    EntityKind.USER: discord.SelectDefaultValueType.user,
-    EntityKind.ROLE: discord.SelectDefaultValueType.role,
-    EntityKind.CONVERSATION: discord.SelectDefaultValueType.channel,
-}
-
-_FIELD_DEFAULT_TYPES: dict[EntityType, discord.SelectDefaultValueType] = {
-    EntityType.USER: discord.SelectDefaultValueType.user,
-    EntityType.ROLE: discord.SelectDefaultValueType.role,
-    EntityType.CONVERSATION: discord.SelectDefaultValueType.channel,
-}
-
-
-def _entity_defaults(prefill: object, entity_type: EntityType) -> list[discord.SelectDefaultValue]:
-    """Narrow a stored entity prefill to the preselected values discord.py accepts.
-
-    `EntityField` is an `ExtensionField[object]`, so a prefill arrives as whatever the store
-    round-tripped: the discord entities the select handed back last time, portable `EntityRef`s,
-    or bare snowflake ids. Everything resolves to an explicit `SelectDefaultValue` rather than a
-    bare `discord.Object`, because discord.py can only infer a missing type from the select's own
-    kind and rejects an untyped object outright on a mentionable select. A value whose kind cannot
-    be determined is dropped: a preselection is a convenience, and guessing it wrong preselects the
-    wrong entity.
-    """
-    values = prefill if isinstance(prefill, list | tuple) else (() if prefill is None else (prefill,))
-    defaults: list[discord.SelectDefaultValue] = []
-    for value in values:
-        match value:
-            case discord.SelectDefaultValue():
-                defaults.append(value)
-            case EntityRef(id=int() as entity_id):
-                defaults.append(discord.SelectDefaultValue(id=entity_id, type=_ENTITY_DEFAULT_TYPES[value.kind]))
-            case discord.Role():
-                defaults.append(discord.SelectDefaultValue(id=value.id, type=discord.SelectDefaultValueType.role))
-            case discord.Member() | discord.User() | discord.ClientUser():
-                defaults.append(discord.SelectDefaultValue(id=value.id, type=discord.SelectDefaultValueType.user))
-            case discord.Thread() | discord.abc.GuildChannel():
-                defaults.append(discord.SelectDefaultValue(id=value.id, type=discord.SelectDefaultValueType.channel))
-            case int() if entity_type in _FIELD_DEFAULT_TYPES:
-                defaults.append(discord.SelectDefaultValue(id=value, type=_FIELD_DEFAULT_TYPES[entity_type]))
-            case _:
-                logger.warning("dropping unrecognized %s prefill of type %s", entity_type, type(value).__name__)
-    return defaults

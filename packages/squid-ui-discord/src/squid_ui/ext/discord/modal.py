@@ -17,6 +17,7 @@ from squid_ui.ext.discord.adapter import DISCORD_PY_27_ADAPTER, require_discord_
 from squid_ui.ext.discord.capabilities import DiscordAdapterCapability
 from squid_ui.ext.discord.conformance import conform_modal
 from squid_ui.ext.discord.emoji import discord_emoji
+from squid_ui.ext.discord.entities import default_value
 from squid_ui.ext.discord.form_fields import CheckboxGroupField as CheckboxGroupField
 from squid_ui.ext.discord.form_fields import EntityField as EntityField
 from squid_ui.ext.discord.form_fields import FileField as FileField
@@ -31,7 +32,6 @@ from squid_ui.ext.discord.form_planning import (
     TextControl,
     plan_form,
 )
-from squid_ui.ext.discord.form_planning import _entity_defaults as _entity_defaults
 from squid_ui.ext.discord.limits import COMPONENT_LIMITS, ComponentLimits
 from squid_ui.ext.discord.target_types import DiscordPyAdapter
 from squid_ui.interactions.forms import FormSpec, FormText, UploadedFile
@@ -205,7 +205,7 @@ def _render_control(field: FieldPlan) -> tuple[discord.ui.Item[Any], Callable[[]
             placeholder=control.placeholder,
             min_values=control.minimum,
             max_values=control.maximum,
-            default_values=[discord.SelectDefaultValue(id=key, type=kind) for key, kind in control.defaults],
+            default_values=[default_value(value) for value in control.defaults],
         )
         if isinstance(component, discord.ui.ChannelSelect):
             component.channel_types = list(control.channel_types)
