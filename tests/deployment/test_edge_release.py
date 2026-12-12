@@ -1,5 +1,6 @@
 """Drive the poller under a real lock with a simulated Docker daemon and public gateway."""
 
+import fcntl
 import json
 import os
 import subprocess
@@ -137,11 +138,13 @@ def test_failed_rollout_preserves_serving_release(host: Path, failure: str) -> N
 def test_interrupted_switch_recovers_before_registry_access(host: Path) -> None:
     poll("a")
     state = json.loads(host.read_text())
-    state.update(phase="routing", pending={**state["current"], "slot": "green-abandoned"})
+    pending = dict(state["current"], slot="green-abandoned", api_container="new-api", web_container="new-web")
+    state.update(phase="routing", pending=pending)
+    Path("containers").write_text("new-api\nnew-web\n")
     host.write_text(json.dumps(state))
     Path(".deploy/gateway/active.caddy").write_text("broken")
     log = poll("a")
-    assert log.index("caddy reload") < log.index("pull ghcr.io")
+    assert log.index("caddy reload") < log.index("rm -f new-api new-web") < log.index("pull ghcr.io")
     assert json.loads(host.read_text())["phase"] == "idle"
 
 
@@ -176,3 +179,10 @@ def test_status_and_logs_follow_the_active_pair_without_pulling(host: Path) -> N
 def test_unpinned_release_never_reaches_migrations(host: Path) -> None:
     assert "migrate" not in poll("a", failure="unpinned")
     assert not host.exists()
+
+
+def test_busy_gateway_skips_poll_and_refuses_rollback(host: Path) -> None:
+    with host.with_name("pull.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        assert not poll("a")
+        assert not poll("a", failure="busy", rollback=True)

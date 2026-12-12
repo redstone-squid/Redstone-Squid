@@ -355,10 +355,8 @@ def operate(command: str, service: str | None) -> None:
             docker("tag", source, image)
     os.environ["COMPOSE_FILE"] = files + separator + "deploy/compose.production.yml"
     site = settings["SITE_URL"].rstrip("/")
-    if deployment.phase != "idle" or deployment.retired:
-        # A previous invocation was interrupted. Finish its recovery before
-        # fetching or applying another release.
-        deployment.recover()
+    # Recover interrupted deployments even if the registry is unavailable.
+    deployment.recover()
     if command == "rollback":
         if not deployment.previous:
             msg = "No previous release"
@@ -388,7 +386,8 @@ def main() -> None:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
-            parser.exit(1, "Deployment in progress\n")
+            # Scheduled polls may overlap a manual deployment or gateway restart.
+            parser.exit(0 if args.command == "deploy" else 1, "Deployment in progress\n")
         operate(args.command, None)
 
 
