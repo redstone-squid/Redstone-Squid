@@ -38,6 +38,7 @@ from squid.api.pagination import (
 )
 from squid.api.security import requires
 from squid.api.v1.browser_views import BrowserViews, RecordView
+from squid.api.v1.catalogue_parameters import BlockBound, TickBound, VolumeBound
 from squid.api.v1.schemas.builds import DoorOpening, door_opening_filter
 from squid.core.builds.domain import DoorOrientationLiteral, ExtenderDirectionLiteral
 from squid.core.door_ranges.application.analysis import DoorRangeQuery, DoorRangeResult
@@ -73,6 +74,12 @@ from squid.core.records.domain import BuildKind, RecordCriterion, RecordVersionS
 from squid.core.records.errors import RecordNotFoundError
 from squid.core.versions.domain import Edition
 
+RecordVersionParam = Annotated[
+    str,
+    QueryParameter(
+        description="Standings for all_time, a numeric release ID, or an alias such as up_to_date. See /v1/records/versions."
+    ),
+]
 RecordFilters = NamedDependency[SkipValidation[RecordListFilters]]
 
 
@@ -100,8 +107,16 @@ class RecordSeriesPage:
 
 def record_filters(
     door_opening: DoorOpening,
-    version_scope: FromQuery[RecordVersionShortcut] = RecordVersionShortcut.ALL_TIME,
-    build_kind: FromQuery[list[BuildKind] | None] = None,
+    version_scope: Annotated[
+        RecordVersionShortcut,
+        QueryParameter(description="Default standings scope when version is omitted."),
+    ] = RecordVersionShortcut.ALL_TIME,
+    build_kind: Annotated[
+        list[BuildKind] | None,
+        QueryParameter(
+            description="Build kind recognized by record rules, for example door. Repeat build_kind to match any selected kind."
+        ),
+    ] = None,
     edition: FromQuery[Edition | None] = None,
     tag_id: FromQuery[list[int] | None] = None,
     tag_slug: FromQuery[list[str] | None] = None,
@@ -113,26 +128,31 @@ def record_filters(
     restriction_match: FromQuery[SetMatchMode] = SetMatchMode.ALL,
     creator_name_id: FromQuery[list[Annotated[int, Meta(ge=1)]] | None] = None,
     creator_match: FromQuery[SetMatchMode] = SetMatchMode.ANY,
-    version: FromQuery[str | None] = None,
+    version: Annotated[
+        str | None,
+        QueryParameter(
+            description="Standings for all_time, a numeric release ID, or an alias such as up_to_date. Overrides version_scope. See /v1/records/versions."
+        ),
+    ] = None,
     tag_match: FromQuery[MatchMode] = MatchMode.ALL,
-    width_min: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
-    width_max: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
-    height_min: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
-    height_max: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
-    depth_min: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
-    depth_max: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
-    volume_min: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
-    volume_max: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
-    opening_time_min: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
-    opening_time_max: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
-    closing_time_min: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
-    closing_time_max: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
-    extension_time_min: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
-    extension_time_max: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
-    retraction_time_min: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
-    retraction_time_max: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
-    length_min: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
-    length_max: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
+    width_min: BlockBound = None,
+    width_max: BlockBound = None,
+    height_min: BlockBound = None,
+    height_max: BlockBound = None,
+    depth_min: BlockBound = None,
+    depth_max: BlockBound = None,
+    volume_min: VolumeBound = None,
+    volume_max: VolumeBound = None,
+    opening_time_min: TickBound = None,
+    opening_time_max: TickBound = None,
+    closing_time_min: TickBound = None,
+    closing_time_max: TickBound = None,
+    extension_time_min: TickBound = None,
+    extension_time_max: TickBound = None,
+    retraction_time_min: TickBound = None,
+    retraction_time_max: TickBound = None,
+    length_min: BlockBound = None,
+    length_max: BlockBound = None,
 ) -> RecordListFilters:
     return RecordListFilters(
         version_scope=version_scope,
@@ -216,7 +236,7 @@ async def get_record(
     records: PublicRecords,
     application: Application,
     caller: CurrentCaller,
-    version: FromQuery[str] = RecordVersionShortcut.ALL_TIME,
+    version: RecordVersionParam = RecordVersionShortcut.ALL_TIME,
     at: FromQuery[datetime | None] = None,
     as_published_at: FromQuery[datetime | None] = None,
 ) -> RecordView:
@@ -259,7 +279,7 @@ async def list_records(
     creator_name_id with the credits on one current holder build. Each accepts any, all, or exact; restrictions
     default to all and the others to any. Under any and all a stronger tier of a chosen restriction also matches.
     restriction_match=exact without restriction_slug keeps categories without restrictions.
-    An opening or door orientation keeps only door records.
+    One current holder build must satisfy all measurement bounds. An opening or door orientation keeps only door records.
     Retired records are not listed; search finds them with `record_state:retired`.
     Door evidence is left out, so it is always null here; read it from the record.
     """
@@ -618,7 +638,7 @@ async def inspect_record(
     record_id: FromPath[int],
     records: Records,
     caller: CurrentCaller,
-    version: FromQuery[str] = RecordVersionShortcut.ALL_TIME,
+    version: RecordVersionParam = RecordVersionShortcut.ALL_TIME,
 ) -> RecordInspection:
     """Compute the record in one scope from current builds, without publishing, and compare it with what is published.
 

@@ -14,6 +14,7 @@ from squid.api.dependencies import Application, BuildQueries, CurrentCaller, Sea
 from squid.api.errors import responses
 from squid.api.exports import FormatParam, export_contract, export_response
 from squid.api.pagination import ListResponse, OffsetParam, PageAnchor, PageSizeParam
+from squid.api.v1.catalogue_parameters import BlockBound, TickBound
 from squid.api.v1.schemas.search import (
     BuildSearchResult,
     MetadataSearchEntry,
@@ -45,17 +46,25 @@ logger = logging.getLogger(__name__)
 PUBLIC_SEARCH_STATUSES = frozenset({"approved"})
 
 
+SearchSortParam = Annotated[
+    str | None,
+    QueryParameter(
+        max_length=80, description="Use a sortable field from /v1/search/fields. Prefix it with - for descending order."
+    ),
+]
+
+
 def search_request(
     q: Annotated[str, QueryParameter(max_length=1_000)],
     search_scope: Annotated[SearchScope, QueryParameter(name="scope")] = SearchScope.ALL,
-    sort: Annotated[str | None, QueryParameter(max_length=80)] = None,
+    sort: SearchSortParam = None,
     group_by_build: Annotated[
         bool, QueryParameter(description="Combine matching records and builds before pagination.")
     ] = False,
-    width_min: Annotated[int | None, QueryParameter(ge=0)] = None,
-    width_max: Annotated[int | None, QueryParameter(ge=0)] = None,
-    opening_time_min: Annotated[int | None, QueryParameter(ge=0)] = None,
-    opening_time_max: Annotated[int | None, QueryParameter(ge=0)] = None,
+    width_min: BlockBound = None,
+    width_max: BlockBound = None,
+    opening_time_min: TickBound = None,
+    opening_time_max: TickBound = None,
     page_size: int = 50,
     offset: int = 0,
 ) -> SearchRequest:
@@ -93,14 +102,14 @@ async def export_search(
     caller: CurrentCaller,
     q: Annotated[str, QueryParameter(max_length=1_000)],
     search_scope: Annotated[SearchScope, QueryParameter(name="scope")] = SearchScope.ALL,
-    sort: Annotated[str | None, QueryParameter(max_length=80)] = None,
+    sort: SearchSortParam = None,
     group_by_build: Annotated[
         bool, QueryParameter(description="Combine matching records and builds before pagination.")
     ] = False,
-    width_min: Annotated[int | None, QueryParameter(ge=0)] = None,
-    width_max: Annotated[int | None, QueryParameter(ge=0)] = None,
-    opening_time_min: Annotated[int | None, QueryParameter(ge=0)] = None,
-    opening_time_max: Annotated[int | None, QueryParameter(ge=0)] = None,
+    width_min: BlockBound = None,
+    width_max: BlockBound = None,
+    opening_time_min: TickBound = None,
+    opening_time_max: TickBound = None,
     file_format: FormatParam = ExportFormat.JSON,
 ) -> Stream:
     """Download the complete browsable search result in display order, including grouped matches.
@@ -163,7 +172,7 @@ async def search(
     build_queries: BuildQueries,
     q: Annotated[str, QueryParameter(max_length=1_000)],
     search_scope: Annotated[SearchScope, QueryParameter(name="scope")] = SearchScope.ALL,
-    sort: Annotated[str | None, QueryParameter(max_length=80)] = None,
+    sort: SearchSortParam = None,
     page_size: PageSizeParam = 20,
     offset: OffsetParam = None,
     group_by_build: Annotated[
@@ -173,15 +182,15 @@ async def search(
         str | None,
         QueryParameter(description="Comma-separated histogram fields: width (blocks), opening_time (game ticks)."),
     ] = None,
-    width_min: Annotated[int | None, QueryParameter(ge=0)] = None,
-    width_max: Annotated[int | None, QueryParameter(ge=0)] = None,
-    opening_time_min: Annotated[int | None, QueryParameter(ge=0)] = None,
-    opening_time_max: Annotated[int | None, QueryParameter(ge=0)] = None,
+    width_min: BlockBound = None,
+    width_max: BlockBound = None,
+    opening_time_min: TickBound = None,
+    opening_time_max: TickBound = None,
     counts: Annotated[
         bool, QueryParameter(description="Also count the matches in every scope, for scope tabs.")
     ] = False,
 ) -> SearchResultPage:
-    """Match builds, computed records, and tag entries in one ranked page."""
+    """Match builds, computed records, and tag entries in one ranked page. Follow pages with the returned offset. Search rejects cursors."""
     fields: list[HistogramField] = []
     if distributions is not None:
         for field in distributions.split(","):

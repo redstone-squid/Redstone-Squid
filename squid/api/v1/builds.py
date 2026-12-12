@@ -40,6 +40,7 @@ from squid.api.pagination import (
 from squid.api.revisions import EDIT_ETAG, InvalidRevisionError, expected_revision, revision_etag
 from squid.api.security import Caller, requires
 from squid.api.v1.browser_views import BrowserViews
+from squid.api.v1.catalogue_parameters import BlockBound, TickBound, VolumeBound
 from squid.api.v1.schemas.builds import (
     BuildChanges,
     BuildDetail,
@@ -188,8 +189,16 @@ BuildFilters = NamedDependency[SkipValidation[BuildListFilters]]
 
 
 def build_filters(
-    category: FromQuery[list[BuildCategory] | None] = None,
-    version_id: FromQuery[list[Annotated[int, Meta(ge=1)]] | None] = None,
+    category: Annotated[
+        list[BuildCategory] | None,
+        QueryParameter(description="Build category, for example Door. Repeat category to match any selected value."),
+    ] = None,
+    version_id: Annotated[
+        list[Annotated[int, Meta(ge=1)]] | None,
+        QueryParameter(
+            description="Compatible release ID from /v1/versions. Repeat version_id and use version_match to select any or all."
+        ),
+    ] = None,
     tag_id: FromQuery[list[int] | None] = None,
     tag_slug: FromQuery[list[str] | None] = None,
     account_id: FromQuery[list[UUID] | None] = None,
@@ -206,24 +215,24 @@ def build_filters(
     pattern_match: FromQuery[SetMatchMode] = SetMatchMode.ANY,
     restriction_slug: FromQuery[list[str] | None] = None,
     restriction_match: FromQuery[SetMatchMode] = SetMatchMode.ALL,
-    width_min: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
-    width_max: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
-    height_min: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
-    height_max: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
-    depth_min: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
-    depth_max: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
-    volume_min: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
-    volume_max: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
-    opening_time_min: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
-    opening_time_max: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
-    closing_time_min: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
-    closing_time_max: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
-    length_min: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
-    length_max: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
-    extension_time_min: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
-    extension_time_max: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
-    retraction_time_min: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
-    retraction_time_max: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
+    width_min: BlockBound = None,
+    width_max: BlockBound = None,
+    height_min: BlockBound = None,
+    height_max: BlockBound = None,
+    depth_min: BlockBound = None,
+    depth_max: BlockBound = None,
+    volume_min: VolumeBound = None,
+    volume_max: VolumeBound = None,
+    opening_time_min: TickBound = None,
+    opening_time_max: TickBound = None,
+    closing_time_min: TickBound = None,
+    closing_time_max: TickBound = None,
+    length_min: BlockBound = None,
+    length_max: BlockBound = None,
+    extension_time_min: TickBound = None,
+    extension_time_max: TickBound = None,
+    retraction_time_min: TickBound = None,
+    retraction_time_max: TickBound = None,
 ) -> BuildListFilters:
     return BuildListFilters(
         tuple(dict.fromkeys(category or ())),
