@@ -5,7 +5,7 @@
     href: string;
     mode: BuildEditMode;
     media?: BuildMedia[];
-    schematics?: SchematicSummary[];
+    schematics?: SchematicSharingSummary[];
     sharing?: FormFieldResponse[];
     testedReleases?: { edition: "Java" | "Bedrock"; label: string }[];
   };
@@ -31,7 +31,7 @@
     DoorParameterization,
     BuildEditMode,
     BuildMedia,
-    SchematicSummary,
+    SchematicSharingSummary,
     FormFieldResponse,
     PublicBuildSummary,
     SubmissionSchematicLicense,
@@ -69,6 +69,8 @@
   import Section from "@/ui/patterns/Section.svelte";
   import SplitLayout from "@/ui/patterns/SplitLayout.svelte";
   import DraftAttachments, { type AttachmentSelection } from "./DraftAttachments.svelte";
+  import SchematicSharingField from "./SchematicSharingField.svelte";
+  import { KEEP, type SharingPlan } from "./schematic-sharing";
   import DraftField from "./DraftField.svelte";
   import {
     DraftForm,
@@ -437,7 +439,7 @@
 
   let comment = $state("");
   let removedMedia = $state<string[]>([]);
-  let removedSchematics = $state<number[]>([]);
+  const plans = $state<Record<number, SharingPlan>>({});
   let sharing = $state<SubmissionSchematicVisibility>("reviewer_only");
   let license = $state<SubmissionSchematicLicense | null>(null);
   let attested = $state(false);
@@ -449,6 +451,13 @@
   );
   const licenseField = $derived(edit?.sharing?.find((field) => field.id === "schematic_license"));
   const rightsField = $derived(edit?.sharing?.find((field) => field.id === "rights_attestation"));
+  const licenseLabel = (license: string | null) =>
+    license == null
+      ? m.draftSchematicReviewers()
+      : m.draftSchematicPublic({
+          license:
+            licenseField?.options.find((option) => option.value === license)?.label ?? license,
+        });
   const publishedMedia = $derived(
     (edit?.media ?? []).flatMap((item, index) =>
       item.upload_id == null
@@ -466,12 +475,16 @@
           ],
     ),
   );
-  const publishedSchematics = $derived(
-    (edit?.schematics ?? []).map((item) => ({
-      id: item.id,
-      url: item.download_url,
-      name: m.draftPublishedSchematic({ id: item.id }),
-    })),
+  const planned = $derived(
+    (edit?.schematics ?? []).flatMap((item) => {
+      const plan = plans[item.id] ?? KEEP;
+      return plan.action === "keep" ? [] : [{ item, plan }];
+    }),
+  );
+  const unlicensed = $derived(
+    planned.find(
+      ({ plan }) => plan.action === "publish" && (plan.license == null || !plan.attested),
+    ),
   );
   const publicDownload = $derived(newSchematics && sharing === "public_download");
 
@@ -489,6 +502,16 @@
     }
     if (edit && additions?.unsettled === true) {
       failure = m.draftFilesPending();
+      return;
+    }
+    if (unlicensed) {
+      failure = m.draftIssueSummary({
+        field: m.draftSchematicNumber({ id: unlicensed.item.id }),
+        message:
+          unlicensed.plan.license == null
+            ? m.draftSchematicLicenseMissing()
+            : m.draftIssueRequired(),
+      });
       return;
     }
     if (edit && publicDownload && (license == null || !attested)) {
@@ -509,7 +532,34 @@
                     comment: present(comment) ?? null,
                     files: {
                       remove_media: removedMedia,
-                      remove_schematics: removedSchematics,
+                      remove_schematics: planned.flatMap(({ item, plan }) =>
+                        plan.action === "remove" ? [item.id] : [],
+                      ),
+                      sharing: planned.flatMap(({ item, plan }) =>
+                        plan.action === "withdraw"
+                          ? [
+                              {
+                                schematic_id: item.id,
+                                policy: {
+                                  visibility: "reviewer_only" as const,
+                                  license: null,
+                                  rights_attested: false,
+                                },
+                              },
+                            ]
+                          : plan.action === "publish"
+                            ? [
+                                {
+                                  schematic_id: item.id,
+                                  policy: {
+                                    visibility: "public_download" as const,
+                                    license: plan.license,
+                                    rights_attested: plan.attested,
+                                  },
+                                },
+                              ]
+                            : [],
+                      ),
                       schematic_policy: {
                         visibility: publicDownload ? "public_download" : "reviewer_only",
                         license: publicDownload ? license : null,
@@ -624,7 +674,9 @@
       ],
       [
         m.draftSchematic(),
-        publishedSchematics.filter((item) => removedSchematics.includes(item.id)),
+        planned.flatMap(({ item, plan }) =>
+          plan.action === "remove" ? [{ name: m.draftSchematicNumber({ id: item.id }) }] : [],
+        ),
         additions?.schematics ?? [],
       ],
     ] as const) {
@@ -635,6 +687,15 @@
           after: added.length > 0 ? formatList([...added]) : null,
           kind: removed.length === 0 ? "added" : added.length === 0 ? "removed" : "changed",
         });
+    }
+    for (const { item, plan } of planned) {
+      if (plan.action === "remove") continue;
+      rows.push({
+        label: m.draftSchematicDownloads({ name: m.draftSchematicNumber({ id: item.id }) }),
+        before: licenseLabel(item.sharing === "public" ? item.license : null),
+        after: licenseLabel(plan.action === "publish" ? plan.license : null),
+        kind: "changed",
+      });
     }
     return rows;
   });
@@ -805,20 +866,14 @@
               <Link href={item.url}>{item.name}</Link>
             </Layout>
           {/each}
-          {#each publishedSchematics as item (item.id)}
-            <Layout pattern="cluster" gap="sm">
-              <CheckField
-                disabled={readonly || !owner}
-                label={m.draftFileRemove({ name: item.name })}
-                checked={removedSchematics.includes(item.id)}
-                onchange={() => {
-                  removedSchematics = !removedSchematics.includes(item.id)
-                    ? [...removedSchematics, item.id]
-                    : removedSchematics.filter((id) => id !== item.id);
-                }}
-              />
-              <Link href={item.url}>{item.name}</Link>
-            </Layout>
+          {#each edit?.schematics ?? [] as item (item.id)}
+            <SchematicSharingField
+              schematic={item}
+              licenses={licenseField?.options ?? []}
+              rightsLabel={rightsField?.label ?? m.draftSchematic()}
+              disabled={readonly || !owner}
+              bind:plan={() => plans[item.id] ?? KEEP, (plan) => (plans[item.id] = plan)}
+            />
           {/each}
           {#if owner && newSchematics && visibilityField && licenseField && rightsField}
             <SelectField

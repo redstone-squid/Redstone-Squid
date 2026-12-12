@@ -17376,18 +17376,241 @@ export function draftTagValueLabel(
   }
 }
 
-/** Published schematic #{ $id } */
-export function draftPublishedSchematic(
+/** Schematic #{ $id } */
+export function draftSchematicNumber(
   args: { id: string | number },
   locale: Locale = getLocale(),
 ): string {
   switch (locale) {
     case "en":
-      return "Published schematic #" + formatValue(locale, args.id);
+      return "Schematic #" + formatValue(locale, args.id);
     case "zh-CN":
-      return "已发布的投影 #" + formatValue(locale, args.id);
+      return "原理图 #" + formatValue(locale, args.id);
     case "en-XA":
-      return "[" + "Þûƀļîšĥéđ šçĥéɱåţîç #" + formatValue(locale, args.id) + "·········]";
+      return "[" + "Šçĥéɱåţîç #" + formatValue(locale, args.id) + "·····]";
+  }
+}
+
+/** Public download, { $license } */
+export function draftSchematicPublic(
+  args: { license: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Public download, " + formatValue(locale, args.license);
+    case "zh-CN":
+      return "公开下载，" + formatValue(locale, args.license);
+    case "en-XA":
+      return "[" + "Þûƀļîç đöŵñļöåđ, " + formatValue(locale, args.license) + "·······]";
+  }
+}
+
+/** Downloads withdrawn */
+export function draftSchematicWithdrawn(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Downloads withdrawn";
+    case "zh-CN":
+      return "已停止下载";
+    case "en-XA":
+      return "[" + "Đöŵñļöåđš ŵîţĥđŕåŵñ" + "········]";
+  }
+}
+
+/** Reviewers only */
+export function draftSchematicReviewers(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Reviewers only";
+    case "zh-CN":
+      return "仅审核者可见";
+    case "en-XA":
+      return "[" + "Ŕéṽîéŵéŕš öñļý" + "······]";
+  }
+}
+
+/** What happens to { $name } */
+export function draftSchematicAction(
+  args: { name: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "What happens to " + formatValue(locale, args.name);
+    case "zh-CN":
+      return "如何处理" + formatValue(locale, args.name);
+    case "en-XA":
+      return "[" + "Ŵĥåţ ĥåþþéñš ţö " + formatValue(locale, args.name) + "·······]";
+  }
+}
+
+/** Keep as it is */
+export function draftSchematicKeep(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Keep as it is";
+    case "zh-CN":
+      return "保持不变";
+    case "en-XA":
+      return "[" + "Ķééþ åš îţ îš" + "······]";
+  }
+}
+
+/** Stop public downloads */
+export function draftSchematicWithdraw(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Stop public downloads";
+    case "zh-CN":
+      return "停止公开下载";
+    case "en-XA":
+      return "[" + "Šţöþ þûƀļîç đöŵñļöåđš" + "·········]";
+  }
+}
+
+/** Reviewers keep the file. Anyone who already downloaded it may still use it under { $license }. */
+export function draftSchematicWithdrawHint(
+  args: { license: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return (
+        "Reviewers keep the file. Anyone who already downloaded it may still use it under " +
+        formatValue(locale, args.license) +
+        "."
+      );
+    case "zh-CN":
+      return (
+        "审核者仍保留该文件。已下载的人仍可按 " + formatValue(locale, args.license) + " 使用。"
+      );
+    case "en-XA":
+      return (
+        "[" +
+        "Ŕéṽîéŵéŕš ķééþ ţĥé ƒîļé. Åñýöñé ŵĥö åļŕéåđý đöŵñļöåđéđ îţ ɱåý šţîļļ ûšé îţ ûñđéŕ " +
+        formatValue(locale, args.license) +
+        "." +
+        "·································]"
+      );
+  }
+}
+
+/** Publish it for download */
+export function draftSchematicPublish(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Publish it for download";
+    case "zh-CN":
+      return "公开供下载";
+    case "en-XA":
+      return "[" + "Þûƀļîšĥ îţ ƒöŕ đöŵñļöåđ" + "··········]";
+  }
+}
+
+/** Change its license */
+export function draftSchematicRelicense(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Change its license";
+    case "zh-CN":
+      return "更改许可协议";
+    case "en-XA":
+      return "[" + "Çĥåñĝé îţš ļîçéñšé" + "········]";
+  }
+}
+
+/** Remove it from the build */
+export function draftSchematicRemove(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Remove it from the build";
+    case "zh-CN":
+      return "从作品中移除";
+    case "en-XA":
+      return "[" + "Ŕéɱöṽé îţ ƒŕöɱ ţĥé ƀûîļđ" + "··········]";
+  }
+}
+
+/** The file is deleted, and reviewers lose it too. */
+export function draftSchematicRemoveHint(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "The file is deleted, and reviewers lose it too.";
+    case "zh-CN":
+      return "文件会被删除，审核者也将无法查看。";
+    case "en-XA":
+      return "[" + "Ţĥé ƒîļé îš đéļéţéđ, åñđ ŕéṽîéŵéŕš ļöšé îţ ţöö." + "···················]";
+  }
+}
+
+/** Only the person who uploaded this file or chose its license can publish it. */
+export function draftSchematicNotYours(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Only the person who uploaded this file or chose its license can publish it.";
+    case "zh-CN":
+      return "只有上传该文件或为其选择许可协议的人才能公开它。";
+    case "en-XA":
+      return (
+        "[" +
+        "Öñļý ţĥé þéŕšöñ ŵĥö ûþļöåđéđ ţĥîš ƒîļé öŕ çĥöšé îţš ļîçéñšé çåñ þûƀļîšĥ îţ." +
+        "······························]"
+      );
+  }
+}
+
+/** License for { $name } */
+export function draftSchematicLicense(
+  args: { name: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "License for " + formatValue(locale, args.name);
+    case "zh-CN":
+      return formatValue(locale, args.name) + "的许可协议";
+    case "en-XA":
+      return "[" + "Ļîçéñšé ƒöŕ " + formatValue(locale, args.name) + "·····]";
+  }
+}
+
+/** Choose a license */
+export function draftSchematicLicensePlaceholder(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Choose a license";
+    case "zh-CN":
+      return "选择许可协议";
+    case "en-XA":
+      return "[" + "Çĥööšé å ļîçéñšé" + "·······]";
+  }
+}
+
+/** Choose a license. */
+export function draftSchematicLicenseMissing(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Choose a license.";
+    case "zh-CN":
+      return "请选择许可协议。";
+    case "en-XA":
+      return "[" + "Çĥööšé å ļîçéñšé." + "·······]";
+  }
+}
+
+/** Downloads of { $name } */
+export function draftSchematicDownloads(
+  args: { name: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Downloads of " + formatValue(locale, args.name);
+    case "zh-CN":
+      return formatValue(locale, args.name) + "的下载";
+    case "en-XA":
+      return "[" + "Đöŵñļöåđš öƒ " + formatValue(locale, args.name) + "······]";
   }
 }
 

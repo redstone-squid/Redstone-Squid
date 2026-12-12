@@ -381,6 +381,84 @@ describe("DraftEditor", () => {
     );
   });
 
+  it("withdraws, relicenses and offers publishing only to a file's licensor", async () => {
+    const { edit, draft, manifest, options } = scenarios.edit;
+    let sent: unknown;
+    server.use(
+      http.post(`${drafts}/attempts`, async ({ request }) => {
+        sent = await request.json();
+        return HttpResponse.json({ status: "needs_attention", issues: [] }, { status: 202 });
+      }),
+    );
+    const schematic = (id: number, sharing: "public" | "reviewers", canLicense: boolean) => ({
+      id,
+      primary: id === 4,
+      attached_at: "2026-01-01T00:00:00Z",
+      format: "litematic",
+      sharing,
+      license: sharing === "public" ? ("cc0_1_0" as const) : null,
+      can_license: canLicense,
+      download_url: sharing === "public" ? `/schematics/${id}` : null,
+    });
+    render(DraftEditor, {
+      baseUrl,
+      categoryLabel: "Door",
+      draft,
+      manifest,
+      options,
+      files: scenarios.submission.files,
+      edit: {
+        ...edit,
+        schematics: [
+          schematic(4, "public", true),
+          schematic(5, "reviewers", false),
+          schematic(6, "public", false),
+        ],
+        sharing: scenarios.submission.manifest.common_sections.flatMap((s) => s.fields),
+      },
+    });
+    const user = userEvent.setup();
+    const action = (id: number) =>
+      screen.getByRole("combobox", { name: `What happens to Schematic #${id}` });
+    expect(within(action(5)).queryByRole("option", { name: /Publish/ })).toBeNull();
+    expect(screen.getByText(/Only the person who uploaded this file/)).toBeVisible();
+
+    await user.selectOptions(action(6), "withdraw");
+    expect(screen.getByText(/may still use it under CC0/)).toBeVisible();
+    await user.selectOptions(action(4), "publish");
+    await user.selectOptions(
+      screen.getByRole("combobox", { name: "License for Schematic #4" }),
+      "cc_by_4_0",
+    );
+    await user.click(screen.getByRole("button", { name: "Submit changes for review" }));
+    expect(sent).toBeUndefined();
+    await user.click(screen.getByRole("checkbox", { name: /permission to distribute/ }));
+    const changes = screen.getByRole("table", { name: /Changes to/ });
+    expect(within(changes).getByText("Downloads of Schematic #6")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Submit changes for review" }));
+    await vi.waitFor(() =>
+      expect(sent).toMatchObject({
+        files: {
+          remove_schematics: [],
+          sharing: [
+            {
+              schematic_id: 4,
+              policy: {
+                visibility: "public_download",
+                license: "cc_by_4_0",
+                rights_attested: true,
+              },
+            },
+            {
+              schematic_id: 6,
+              policy: { visibility: "reviewer_only", license: null, rights_attested: false },
+            },
+          ],
+        },
+      }),
+    );
+  });
+
   it("lets only the owner submit a shared draft", () => {
     const draft = {
       ...scenarios.submission.draft,

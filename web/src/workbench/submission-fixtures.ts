@@ -653,7 +653,35 @@ export function draftEditorScenarios() {
         answers: { ...published, opening_time: 7 },
         progress: null,
       }),
-      edit: { name: m.storyCopperBolt55(), href: "#draft-editor", mode: "propose" as const },
+      edit: {
+        name: m.storyCopperBolt55(),
+        href: "#draft-editor",
+        mode: "propose" as const,
+        // One file the viewer licensed and may relicense, and one only reviewers can open.
+        schematics: [
+          {
+            id: 4,
+            primary: true,
+            attached_at: "2026-01-01T00:00:00Z",
+            format: "litematic",
+            sharing: "public" as const,
+            license: "cc0_1_0" as const,
+            can_license: true,
+            download_url: "#draft-editor",
+          },
+          {
+            id: 5,
+            primary: false,
+            attached_at: "2026-01-02T00:00:00Z",
+            format: "schem",
+            sharing: "reviewers" as const,
+            license: null,
+            can_license: false,
+            download_url: null,
+          },
+        ],
+        sharing: manifest.common_sections.flatMap((section) => section.fields),
+      },
     },
     shared: {
       manifest,
