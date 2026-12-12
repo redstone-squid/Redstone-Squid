@@ -8,6 +8,7 @@ use the [Compose guide](public/docker.md).
 | `just status` | Active and rollback revisions, service health and the last 20 events in UTC |
 | `just logs api` | Follow the serving container. Also accepts `web`, `bot` and `worker` |
 | `just deploy` | Check the production channel now |
+| `just deploy-local` | Build and deploy the VPS checkout, including uncommitted changes |
 | `just rollback` | Restore the previous pair and singleton images offline |
 | `journalctl --user -u redstone-release.service -n 100` | Inspect the last scheduled run |
 
@@ -20,8 +21,12 @@ pass, CI publishes the three digests and Git revision on GHCR's
 The user timer checks every five minutes. Update the VPS checkout separately
 when deployment code, Compose files or host mounts change.
 
-The deployer migrates the shared database, starts a second API and website,
-and checks API readiness and homepage rendering. Caddy switches both routes together.
+`just deploy-local` reads the GHCR production marker, then builds the app, worker
+and website with Docker’s cache. It skips CI and publishes nothing. The timer
+keeps the local build until the published image digests change.
+
+Both paths migrate the shared database, start a second API and website,
+and check API readiness and homepage rendering. Caddy switches both routes together.
 Public `/readyz` and `/` must return 200 from the new pair before the bot and
 worker restart. The bot reconnects. After 30 seconds the old pair stops.
 Keep enough memory and database connections for both pairs during cutover.

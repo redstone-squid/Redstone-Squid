@@ -18,6 +18,11 @@ default:
 deploy:
     python3 deploy/release.py deploy
 
+# Build this checkout and deploy it to production without CI.
+[unix]
+deploy-local:
+    python3 deploy/release.py deploy-local
+
 # Restore the previous release without contacting GHCR.
 [unix]
 rollback:
