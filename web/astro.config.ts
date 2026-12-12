@@ -7,7 +7,6 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { SPECULATION_RULES } from "./src/layouts/speculation-rules";
 import { PUBLIC_LOCALES, localizePath } from "./src/locales/locale";
-import { THEME_COLORS } from "./src/ui/themes";
 
 // Changes on every build so installed workers refetch the server-rendered offline pages.
 const revision = process.env.GITHUB_SHA ?? String(Date.now());
@@ -25,30 +24,7 @@ export default defineConfig({
         url: localizePath("/offline", locale),
         revision,
       })),
-      manifest: {
-        name: "Redstone Squid",
-        short_name: "Redstone Squid",
-        description: "Minecraft redstone builds and records.",
-        start_url: "/",
-        display: "standalone",
-        background_color: THEME_COLORS.light,
-        theme_color: THEME_COLORS.light,
-        color_scheme_dark: {
-          background_color: THEME_COLORS.dark,
-          theme_color: THEME_COLORS.dark,
-        },
-        icons: [
-          { src: "pwa-64x64.png", sizes: "64x64", type: "image/png" },
-          { src: "pwa-192x192.png", sizes: "192x192", type: "image/png" },
-          { src: "pwa-512x512.png", sizes: "512x512", type: "image/png" },
-          {
-            src: "maskable-icon-512x512.png",
-            sizes: "512x512",
-            type: "image/png",
-            purpose: "maskable",
-          },
-        ],
-      },
+      manifest: false, // The locale-aware endpoint serves the install metadata.
       // The offline page uses the shared catalogue shell.
       buildSW: {
         swSrc: "src/sw.ts",

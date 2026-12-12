@@ -59,7 +59,7 @@ const jsonLd = Astro.props.structuredData
 <link rel="alternate" hreflang="x-default" href={defaultUrl} />
 <link rel="icon" href={faviconUrl} type="image/svg+xml" />
 <link rel="apple-touch-icon" href="/apple-touch-icon-180x180.png" />
-<link rel="manifest" href="/manifest.webmanifest" />
+<link rel="manifest" href={localizePath("/manifest.webmanifest")} />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content={m.siteName()} />
 <meta property="og:locale" content={LOCALES[locale].openGraph} />

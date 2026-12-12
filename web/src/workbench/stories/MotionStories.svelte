@@ -1,7 +1,7 @@
 <script lang="ts">
   import Info from "@lucide/svelte/icons/info";
   import Play from "@lucide/svelte/icons/play";
-  import * as m from "@/locales/messages.gen";
+  import * as m from "@/locales/messages-motion.gen";
   import Button from "@/ui/actions/Button.svelte";
   import Card from "@/ui/data/Card.svelte";
   import Disclosure from "@/ui/data/Disclosure.svelte";
