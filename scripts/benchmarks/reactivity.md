@@ -11,30 +11,35 @@ PYTHONPATH="$snapshot/packages/squid-reactivity/src" PYTHONHASHSEED=0 \
   taskset -c 3 .venv/bin/python -m scripts.benchmarks.reactivity
 ```
 
-These are microseconds per operation on CPython 3.15.0, pinned to one CPU. Each
-process took the median of seven warm batches with cyclic GC disabled. The table
-shows the median across five processes for the first four revisions and three for
-the last revision. Small differences can reflect machine load.
+## Computed validation
 
-| Operation | Baseline d314cdc94 | Before tracing a6fcbdeb1 | Tracing off d78aa7406 | Shared inputs 6d3e978cb | Evaluation scopes e9afd8431 |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Cached read | 0.44 | 0.42 | 0.49 | 0.51 | 0.52 |
-| Update and read one of 10 | 5.98 | 5.69 | 5.77 | 6.27 | 6.98 |
-| Update and read one of 2,000 | 6.04 | 5.79 | 5.64 | 6.34 | 6.99 |
-| Read all 2,000 | 836 | 804 | 915 | 970 | 988 |
-| Unrelated write then read all 2,000 | 1,344 | 1,359 | 1,489 | 1,792 | 1,771 |
-| Unrelated write then read 64-deep chain | 26 | 24 | 41 | 52 | 49 |
-| Update 64-deep chain | 148 | 147 | 178 | 210 | 262 |
-| Update 64-way diamond | 193 | 203 | 232 | 248 | 307 |
-| Resolve diamond subscription addresses | 24 | 24 | 24 | 26 | 23 |
-| Switch branch with changed result | 17 | 17 | 19 | 19 | 20 |
-| Switch branch with equal result | 14 | 14 | 16 | 15 | 16 |
-| Commit 1,000 writes across 1,000 models | 5,058 | 5,109 | 5,216 | 5,009 | 5,097 |
+Times are microseconds per operation on CPython 3.15.0 with tracing off. Each
+process took the median of seven warm batches with cyclic GC disabled. Before
+and after runs alternated on one CPU, with five processes per revision. The
+original column comes from the earlier five-process run for context.
 
-All columns used inactive tracing. Wrapping the benchmark in `trace()` at e9afd8431
-raised the cached read to 1.06 µs and the chain update to 411 µs. The next useful
-experiment is reducing work on each validation when tracing is off. Updating just
-one independent model already costs about the same at both population sizes.
+| Operation | Original d314cdc94 | Before e0ae780c4 | After c1a310ba0 |
+| --- | ---: | ---: | ---: |
+| Cached read | 0.44 | 0.48 | 0.41 |
+| Update and read one of 10 | 5.98 | 5.52 | 5.20 |
+| Update and read one of 2,000 | 6.04 | 5.38 | 5.16 |
+| Read all 2,000 | 836 | 926 | 766 |
+| Unrelated write then read all 2,000 | 1,344 | 1,563 | 1,379 |
+| Unrelated write then read 64-deep chain | 26 | 43 | 26 |
+| Update 64-deep chain | 148 | 154 | 121 |
+| Unrelated write then read 64-way diamond | 36 | 48 | 40 |
+| Update 64-way diamond | 193 | 191 | 166 |
+| Resolve diamond subscription addresses | 24 | 23 | 23 |
+| Switch branch with changed result | 17 | 17 | 16 |
+| Switch branch with equal result | 14 | 14 | 13 |
+| Commit 1,000 writes across 1,000 models | 5,058 | 4,927 | 4,894 |
+
+The earlier evaluation scope changes at e9afd8431 took chain updates to 262 µs.
+By e0ae780c4, reusing collectors and avoiding temporary scopes had already
+recovered most of that cost. Validating settled inputs in place and simplifying
+cycle checks brought chain updates down another 21%. An unrelated write still
+forces the next full scan to check input versions. Small differences can reflect
+machine load.
 
 ## Discord refresh
 
