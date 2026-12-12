@@ -135,7 +135,7 @@ class SearchService:
             except Exception:
                 logger.exception("Search query embedding generation failed")
         counts = None
-        bins = None
+        bins: dict[str, list[tuple[int, int, int]]] | None = None
         async with self._uow_factory() as uow:
             backend = uow.search
             result = await backend.search(request, query, sort_field=sort_field, query_embedding=query_embedding)
