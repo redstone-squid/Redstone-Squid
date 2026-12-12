@@ -37,7 +37,6 @@ from squid_reactivity._errors import (
 )
 from squid_reactivity._runtime import _runtime
 from squid_reactivity.diagnostics import (
-    PreconditionSnapshot,
     TransactionValidationSnapshot,
     emit_causal_event,
     emit_continuation_failure,
@@ -299,24 +298,8 @@ class _TransactionEngine:
             required.update(self.strong)
             required.update(self.preconditions)
         if has_validation_observers():
-            self.validation_snapshot = TransactionValidationSnapshot(
-                str(self.context.transaction_id),
-                str(self.context.root_transaction_id),
-                self.context.cause,
-                datetime.now(UTC),
-                tuple(
-                    PreconditionSnapshot(
-                        f"slot:{cell.identity}",
-                        version,
-                        cell.version,
-                        "explicit"
-                        if cell in self.preconditions
-                        else "strong_read"
-                        if cell in self.strong
-                        else "read_write",
-                    )
-                    for cell, version in required.items()
-                ),
+            self.validation_snapshot = TransactionValidationSnapshot._capture(
+                self.context, required, strong=self.strong, explicit=self.preconditions
             )
         for cell, version in required.items():
             if cell.version == version:

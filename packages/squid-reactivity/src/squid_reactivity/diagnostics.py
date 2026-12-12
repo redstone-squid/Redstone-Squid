@@ -9,27 +9,26 @@ passing snapshots to a sink; applications own storage and serialization.
 import logging
 import uuid
 from collections import deque
-from collections.abc import Generator
+from collections.abc import Generator, Iterator
 from contextlib import contextmanager
 from contextvars import Context, ContextVar
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Literal, Protocol, override
+from typing import Protocol, override
 
-from squid_reactivity.transactions._context import (
-    ActorRef,
-    CausalRef,
-    ExceptionReport,
-    TransactionRelation,
+from squid_reactivity._snapshots import (
+    DEFAULT_REDACTION,
+    CausalEventSnapshot,
+    ContinuationFailureSnapshot,
+    OperationEventSnapshot,
+    PreconditionSnapshot,
+    RedactionPolicy,
+    ResourceEventSnapshot,
+    TransactionResultSnapshot,
+    TransactionValidationSnapshot,
 )
-from squid_reactivity.transactions._results import (
-    ChangeReport,
-    CommitSequence,
-    ConflictDetail,
-    TransactionCommit,
-    TransactionResult,
-    TransactionRollback,
-)
+from squid_reactivity.transactions._context import CausalRef, ExceptionReport
+from squid_reactivity.transactions._results import TransactionCommit, TransactionResult, TransactionRollback
 
 __all__ = [
     "DEFAULT_REDACTION",
@@ -49,191 +48,6 @@ __all__ = [
     "has_event_observers",
     "observe_events",
 ]
-
-
-@dataclass(frozen=True, slots=True)
-class TransactionResultSnapshot:
-    """A transaction summary containing change counts instead of cell values."""
-
-    transaction_id: str
-    root_transaction_id: str
-    cause: CausalRef | None
-    kind: str
-    name: str
-    terminal: str
-    timestamp: datetime
-    sequence: CommitSequence | None
-    reason: str | None
-    changes: ChangeReport
-    tags: frozenset[str] = frozenset()
-    actor: ActorRef | None = None
-    metadata: tuple[tuple[str, str], ...] = ()
-    relation: TransactionRelation | None = None
-    conflict: ConflictDetail | None = None
-    exception: ExceptionReport | None = None
-
-    @classmethod
-    def from_result(
-        cls,
-        result: TransactionResult,
-        policy: RedactionPolicy | None = None,
-    ) -> TransactionResultSnapshot:
-        policy = DEFAULT_REDACTION if policy is None else policy
-        context = result.context
-        if isinstance(result, TransactionCommit):
-            terminal = "committed"
-            timestamp = result.committed_at
-            sequence = result.sequence
-            reason = None
-            changes = ChangeReport(len(result.patches), len(result.participant_changes))
-            tags = result.tags
-            conflict = None
-            exception = None
-        else:
-            terminal = "rolled_back"
-            timestamp = result.rolled_back_at
-            sequence = None
-            reason = result.reason.value
-            changes = result.staged_report
-            tags = frozenset()
-            conflict = result.conflict
-            exception = result.exception
-        snapshot = cls(
-            transaction_id=str(context.transaction_id),
-            root_transaction_id=str(context.root_transaction_id),
-            cause=context.cause,
-            kind=context.kind.value,
-            name=context.name,
-            terminal=terminal,
-            timestamp=timestamp,
-            sequence=sequence,
-            reason=reason,
-            changes=changes,
-            tags=tags,
-            actor=context.actor,
-            metadata=tuple(sorted(context.metadata.items())) if policy.include_metadata else (),
-            relation=context.relation,
-            conflict=conflict,
-            exception=exception,
-        )
-        return policy.redact(snapshot)
-
-
-@dataclass(frozen=True, slots=True)
-class PreconditionSnapshot:
-    """One effective version condition, without retaining its cell or value.
-
-    Origin identifies the winning rule: explicit conditions override strong reads,
-    which override ordinary reads of cells subsequently written.
-    """
-
-    target_id: str
-    expected_version: int
-    actual_version: int
-    origin: Literal["read_write", "strong_read", "explicit"]
-
-
-@dataclass(frozen=True, slots=True)
-class TransactionValidationSnapshot:
-    """Effective conditions sampled at validation, delivered after the outcome.
-
-    An empty tuple means no cell version conditions applied. A body failure before
-    validation produces no event. Participant-specific validation is not included.
-    """
-
-    transaction_id: str
-    root_transaction_id: str
-    cause: CausalRef | None
-    timestamp: datetime
-    preconditions: tuple[PreconditionSnapshot, ...]
-
-
-@dataclass(frozen=True, slots=True)
-class OperationEventSnapshot:
-    """One start or terminal transition of a causally identified operation execution."""
-
-    execution_id: str
-    root_transaction_id: str | None
-    cause: CausalRef | None
-    name: str
-    status: str
-    timestamp: datetime
-    exception: ExceptionReport | None = None
-
-
-@dataclass(frozen=True, slots=True)
-class ResourceEventSnapshot:
-    """One start or terminal transition of a causally identified resource generation."""
-
-    generation_id: str
-    root_transaction_id: str | None
-    cause: CausalRef | None
-    name: str
-    status: str
-    timestamp: datetime
-    exception: ExceptionReport | None = None
-
-
-@dataclass(frozen=True, slots=True)
-class ContinuationFailureSnapshot:
-    """A post-result failure that cannot alter the immutable transaction result."""
-
-    failure_id: str
-    root_transaction_id: str
-    cause: CausalRef
-    stage: str
-    callback: str
-    timestamp: datetime
-    exception: ExceptionReport
-
-
-type CausalEventSnapshot = (
-    TransactionResultSnapshot
-    | TransactionValidationSnapshot
-    | OperationEventSnapshot
-    | ResourceEventSnapshot
-    | ContinuationFailureSnapshot
-)
-
-
-@dataclass(frozen=True, slots=True)
-class RedactionPolicy:
-    """Explicit portable-result policy for metadata and exception messages."""
-
-    include_actor: bool = True
-    include_metadata: bool = False
-    include_exception_messages: bool = False
-
-    def redact[SnapshotT: CausalEventSnapshot](self, snapshot: SnapshotT) -> SnapshotT:
-        """Restrict sensitive fields, reusing the immutable event when nothing changes."""
-        if isinstance(snapshot, TransactionValidationSnapshot):
-            return snapshot
-        exception = self.redact_exception(snapshot.exception)
-        if isinstance(snapshot, TransactionResultSnapshot):
-            actor = snapshot.actor if self.include_actor else None
-            metadata = snapshot.metadata if self.include_metadata else ()
-            if actor is snapshot.actor and metadata is snapshot.metadata and exception is snapshot.exception:
-                return snapshot
-            return replace(
-                snapshot,
-                actor=actor,
-                metadata=metadata,
-                exception=exception,
-            )
-        if exception is snapshot.exception:
-            return snapshot
-        if isinstance(snapshot, ContinuationFailureSnapshot):
-            assert exception is not None
-            return replace(snapshot, exception=exception)
-        return replace(snapshot, exception=exception)
-
-    def redact_exception(self, report: ExceptionReport | None) -> ExceptionReport | None:
-        if report is None or self.include_exception_messages or report.message == "[redacted]":
-            return report
-        return ExceptionReport(report.type_name, "[redacted]")
-
-
-DEFAULT_REDACTION = RedactionPolicy()
 
 
 _log = logging.getLogger(__name__)
@@ -330,19 +144,24 @@ def has_event_observers() -> bool:
     return False
 
 
+def _active_observers(
+    observers: tuple[_Observer, ...], *, validation: bool
+) -> Iterator[tuple[EventSink, RedactionPolicy]]:
+    """Use the innermost active registration for each sink, even in copied contexts."""
+    seen: set[int] = set()
+    for observer in reversed(observers):
+        sink = observer.sink
+        if sink is None or id(sink) in seen:
+            continue
+        seen.add(id(sink))
+        if not validation or observer.include_validation:
+            yield sink, observer.redaction
+
+
 def has_validation_observers() -> bool:
     """Whether a sink has opted into transaction validation details."""
     observers = _EVENT_OBSERVERS.get()
-    if not observers:
-        return False
-    seen: set[int] = set()
-    for observer in reversed(observers):
-        if observer.sink is None or id(observer.sink) in seen:
-            continue
-        seen.add(id(observer.sink))
-        if observer.include_validation:
-            return True
-    return False
+    return bool(observers) and next(_active_observers(observers, validation=True), None) is not None
 
 
 def emit_causal_event(event: TransactionResult | CausalEventSnapshot) -> None:
@@ -354,25 +173,14 @@ def emit_causal_event(event: TransactionResult | CausalEventSnapshot) -> None:
     observers = _EVENT_OBSERVERS.get()
     if not observers:
         return
-    seen: set[int] = set()
     snapshots: dict[RedactionPolicy, CausalEventSnapshot] = {}
     failures: list[tuple[str, Exception]] = []
-    for observer in reversed(observers):
-        sink = observer.sink
-        if sink is None or id(sink) in seen:
-            continue
-        seen.add(id(sink))
-        if isinstance(event, TransactionValidationSnapshot) and not observer.include_validation:
-            continue
+    validation = isinstance(event, TransactionValidationSnapshot)
+    for sink, policy in _active_observers(observers, validation=validation):
         try:
-            snapshot = snapshots.get(observer.redaction)
+            snapshot = snapshots.get(policy)
             if snapshot is None:
-                snapshot = (
-                    TransactionResultSnapshot.from_result(event, observer.redaction)
-                    if isinstance(event, (TransactionCommit, TransactionRollback))
-                    else observer.redaction.redact(event)
-                )
-                snapshots[observer.redaction] = snapshot
+                snapshot = snapshots[policy] = policy._snapshot(event)
             sink.accept(snapshot)
         except Exception as error:
             _log.exception("a diagnostic event sink failed")
