@@ -302,12 +302,10 @@ class Resource[ValueT](AsyncBinding[ResourceStatus[ValueT]], _ReactiveSource, Su
         if isinstance(view.status, Pending):
             with FRAME.get().settling(self):
                 await view.load()
+            # A child task may outlive its transaction. In that case return
+            # the committed status instead of a result from a discarded view.
+            view = self._view()
             view.recheck()
-        # A cache fill is optional. Only the owner can publish it, and only
-        # after it settles. A cancelled load leaves no participant behind.
-        current = _active()
-        if current is not None and current.writable() and not current.readonly and view.loaded:
-            current.enlist(self, self._view)
         self.track()
         return view.status
 
@@ -421,10 +419,6 @@ class _ResourceView[ValueT](TransactionParticipant[bool]):
 
     @override
     def prepare(self, view: TransactionView) -> bool:
-        # A cache fill must not overwrite a newer committed generation. Explicit
-        # writes follow normal last-writer semantics.
-        if self.superseded:
-            return False
         if self._replacement:
             self._inputs = self.watched.rebased()
         else:

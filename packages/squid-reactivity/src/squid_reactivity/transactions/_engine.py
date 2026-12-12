@@ -316,6 +316,15 @@ class _TransactionEngine:
 
     def prepare(self) -> TransactionCommit:
         """Validate the overlay and freeze the changes to publish."""
+        # Only the owner publishes settled loads, including those resolved by
+        # child tasks. Drop losing views before validating their parents.
+        if not self.readonly:
+            for resource, local in tuple(self.resource_views.items()):
+                if local.superseded:
+                    del self.resource_views[resource]
+                    _runtime.bump_epoch()
+                elif local.loaded and not local.explicit:
+                    self.participants.enlist(resource, resource._view)
         self.check_preconditions()
         if self.participants:
             # Participants can inspect the overlay. Validation has already run,
@@ -325,13 +334,6 @@ class _TransactionEngine:
                 block_writes("a transaction participant cannot write while preparing"),
                 relaxed_read(),
             ):
-                # Revalidate parents against the winning child, regardless of
-                # participant enlistment order. A private cache fill loses to
-                # a newer committed generation, or may belong to a child task.
-                for resource, local in tuple(self.resource_views.items()):
-                    if local.loaded and (local.superseded or self.participants.get(resource) is None):
-                        del self.resource_views[resource]
-                        _runtime.bump_epoch()
                 changes = self.participants.prepare(_FrozenTransactionView(self))
         else:
             changes = ()

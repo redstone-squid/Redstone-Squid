@@ -465,3 +465,31 @@ async def test_resource_reuses_equal_computed_values_across_read_views() -> None
     assert model.label.status == Ready("odd")
     model.count = 4
     assert model.label.pending
+
+
+async def test_superseded_child_leaves_awaiting_parent_retryable() -> None:
+    started = asyncio.Event()
+    release = asyncio.Event()
+
+    class Model(Reactive):
+        key = state(1)
+
+        @resource
+        async def child(self) -> int:
+            key = self.key
+            started.set()
+            await release.wait()
+            return key
+
+        @resource
+        async def parent(self) -> int:
+            return await self.child * 2
+
+    model = Model()
+    async with anyio.create_task_group() as tasks:
+        tasks.start_soon(model.parent.resolve)
+        await started.wait()
+        model.key = 2
+        release.set()
+    assert model.parent.status == Pending()
+    assert await model.parent == 4

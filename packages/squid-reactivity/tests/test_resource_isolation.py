@@ -260,3 +260,43 @@ async def test_resource_read_modify_write_conflicts_unless_relaxed() -> None:
         page.title.replace(page.title.value.upper())
         Context().run(page.title.replace, "newer")
     assert page.title.value == "OTHER"
+
+
+async def test_owner_publishes_loads_completed_by_child_tasks() -> None:
+    page = Page()
+    with transaction():
+        page.key = 4
+        async with anyio.create_task_group() as tasks:
+            tasks.start_soon(page.title.resolve)
+        assert page.title.status == Ready("Page 4")
+        assert Context().run(lambda: page.title.pending)
+    assert page.title.status == Ready("Page 4")
+
+
+async def test_child_finishing_after_rollback_reads_committed_status() -> None:
+    started = asyncio.Event()
+    release = asyncio.Event()
+    results = []
+
+    class Slow(Page):
+        @resource
+        async def detail(self) -> int:
+            key = self.key
+            started.set()
+            await release.wait()
+            return key
+
+    page = Slow()
+
+    async def load() -> None:
+        results.append(await page.detail.resolve())
+
+    async with anyio.create_task_group() as tasks:
+        with pytest.raises(ValueError, match="abort"), transaction():
+            page.key = 9
+            tasks.start_soon(load)
+            await started.wait()
+            raise ValueError("abort")
+        release.set()
+    assert results == [Pending()]
+    assert await page.detail == 1
