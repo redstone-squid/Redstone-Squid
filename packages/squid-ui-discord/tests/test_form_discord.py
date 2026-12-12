@@ -242,6 +242,23 @@ def test_multi_choice_builds_select_cardinality_and_defaults() -> None:
     assert [option.value for option in component.options if option.default] == ["1", "3"]
 
 
+def test_required_selection_controls_emit_positive_minima() -> None:
+    options = (sl.forms.ChoiceOption("a", "Alpha", 1),)
+    spec = sl.forms.FormSpec(
+        "Required",
+        (
+            sl.forms.MultiChoiceField("Menu", "menu", options=options),
+            CheckboxGroupField("Group", "group", options=options),
+            EntityField("User", "user", minimum=0),
+            FileField("File", "file", minimum=0),
+        ),
+    )
+    modal = build_form_modal(spec, on_submit=_ignore_raw)
+    for label in modal.to_dict()["components"]:
+        assert label["component"]["required"]
+        assert label["component"]["min_values"] == 1
+
+
 def test_multi_choice_rejects_more_than_twenty_five_options() -> None:
     field = sl.forms.MultiChoiceField(
         key="values",

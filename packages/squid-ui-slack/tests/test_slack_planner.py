@@ -231,6 +231,18 @@ def test_modal_requires_one_top_level_form_and_maps_portable_fields(shared: bool
     assert not result.bindings
 
 
+async def test_rejected_scale_answer_can_be_reopened() -> None:
+    spec = forms.FormSpec("Rating", (forms.ScaleField("Score", "score"),), on_submit=_submitted)
+    rejected = await spec.evaluate({"score": "9"})
+    assert rejected.errors
+
+    result = sl.planning.plan(sl.form_trigger("Save", spec.for_retry(rejected), key="rate"), target=MODAL)
+    view = squid_ui.ext.slack.ModalRenderer().draw(result.scene, plan=result)
+    element = view.to_dict()["blocks"][0]["element"]
+    assert element["type"] == "radio_buttons"
+    assert "initial_option" not in element
+
+
 @pytest.mark.parametrize(
     "document",
     [

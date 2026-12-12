@@ -236,9 +236,9 @@ class _Planner:
                         option.emoji,
                     )
                 )
-            minimum = (
-                field.minimum if isinstance(field, MultiChoiceField | CheckboxGroupField) else int(field.requires_input)
-            )
+            minimum = int(field.requires_input)
+            if isinstance(field, MultiChoiceField | CheckboxGroupField):
+                minimum = max(minimum, field.minimum)
             maximum = (
                 (len(field.options) if field.maximum is None else field.maximum)
                 if isinstance(field, MultiChoiceField | CheckboxGroupField)
@@ -266,14 +266,14 @@ class _Planner:
                 field.entity_type,
                 tuple((value.id, value.type) for value in defaults),
                 self.optional_text(field.placeholder, limits.select_placeholder, f"{path} placeholder"),
-                field.minimum,
+                max(int(field.requires_input), field.minimum),
                 field.maximum,
             )
         if isinstance(field, FileField):
             if not 0 <= field.minimum <= field.maximum <= 10 or field.maximum < 1:
                 msg = f"Discord file field {field.key!r} needs 0-10 files with a positive maximum"
                 raise LayoutInvariantError(msg)
-            return FileControl(field.minimum, field.maximum)
+            return FileControl(max(int(field.requires_input), field.minimum), field.maximum)
         msg = f"Discord has no adapter for form field {field.key!r} ({type(field).__name__})"
         raise LayoutInvariantError(msg)
 

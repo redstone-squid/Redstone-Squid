@@ -138,8 +138,9 @@ class SlackFormRenderer:
                 )
                 for value in field.points
             )
+            selected_point = next((option.value for option in options if option.value == initial), None)
             return self._choice_element(
-                field.key, options, initial, multiple=False, requires_input=field.requires_input, path=path
+                field.key, options, selected_point, multiple=False, requires_input=field.requires_input, path=path
             )
         if isinstance(field, forms.ChoiceField | forms.MultiChoiceField):
             options = tuple(
