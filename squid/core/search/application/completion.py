@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from squid.core.search.application.fields import DEFAULT_FIELD_REGISTRY, FieldDefinition, FieldRegistry, FieldType
+from squid.core.search.application.parser import render_value as render_value
 
 _TOKEN_BREAKS = frozenset(" \t\n()[]")
 """Token boundaries outside quotes; field operators stay within the token."""
@@ -102,20 +103,6 @@ def range_hint(field: FieldDefinition) -> str | None:
     if not field.supports_range:
         return None
     return "a value, or [low TO high]"
-
-
-def render_value(value: str, *, quoted: bool) -> str:
-    """Quote a completion containing whitespace or field and grouping punctuation.
-
-    Embedded quotes and backslashes are escaped inside the quoted value. Otherwise,
-    a name such as `slime door` would become two search terms. This does not yet
-    quote bare query keywords or unsupported modifiers, so it is not a general
-    query-literal encoder.
-    """
-    if quoted or any(character in value for character in ' \t()[]:<>"'):
-        escaped = value.replace("\\", "\\\\").replace('"', '\\"')
-        return f'"{escaped}"'
-    return value
 
 
 def _token_start(query: str, position: int) -> int:

@@ -80,6 +80,7 @@ _PUNCTUATION = {
     "]": _TokenKind.RIGHT_BRACKET,
     ":": _TokenKind.COLON,
 }
+_KEYWORDS = {kind.name: kind for kind in (_TokenKind.AND, _TokenKind.OR, _TokenKind.NOT, _TokenKind.TO)}
 _UNSUPPORTED_MODIFIERS = frozenset("*?~^")
 _WORD_BREAKS = frozenset('()[]:<>"*?~^')
 # Normalized timestamps include colons in the time and optional UTC offset.
@@ -280,12 +281,7 @@ class SearchQueryParser:
             ):
                 index += 1
             value = source[start:index]
-            keyword = {
-                "AND": _TokenKind.AND,
-                "OR": _TokenKind.OR,
-                "NOT": _TokenKind.NOT,
-                "TO": _TokenKind.TO,
-            }.get(value.upper())
+            keyword = _KEYWORDS.get(value.upper())
             tokens.append(_Token(keyword or _TokenKind.WORD, value, start))
         tokens.append(_Token(_TokenKind.END, "", len(source)))
         return tuple(tokens)
@@ -500,6 +496,13 @@ def _render_with_parentheses(expression: QueryExpression, parent: BooleanOperato
     if isinstance(expression, BooleanExpression) and expression.operator is not parent:
         return f"({rendered})"
     return rendered
+
+
+def render_value(value: str, *, quoted: bool) -> str:
+    """Encode a field value as one token, preserving an explicit phrase."""
+    if quoted or not value or value.upper() in _KEYWORDS or any(c.isspace() or c in _WORD_BREAKS for c in value):
+        return _quote(value)
+    return value
 
 
 def _quote(value: str) -> str:
