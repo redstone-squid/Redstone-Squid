@@ -16,7 +16,7 @@ from squid_ui.authoring.semantic import Document
 from squid_ui.interactions.ownership import Controlled
 from squid_ui.native import NativeNode
 from squid_ui.pages import PageOwnership
-from squid_ui.target_types import Renderable
+from squid_ui.target_types import Renderable, Structure
 
 type AllocationNode = (
     Renderable[Any, Any]
@@ -58,39 +58,27 @@ class _AllocationComparison:
         if type(left) is not type(right):
             return False
         match left, right:
-            case sem.Paginated(), sem.Paginated():
-                return (
-                    replace(left, children=(), header=(), footer=(), page=self._page_configuration(left.page))
-                    == replace(right, children=(), header=(), footer=(), page=self._page_configuration(right.page))
-                    and self.same_children(left.children, right.children)
-                    and self.same_children(left.header, right.header)
-                    and self.same_children(left.footer, right.footer)
-                )
-            case adaptations.Paged(), adaptations.Paged():
-                return replace(left, node=sem.Group(()), page=self._page_configuration(left.page)) == replace(
-                    right, node=sem.Group(()), page=self._page_configuration(right.page)
-                ) and self.same_node(left.node, right.node)
-            case ((sem.List()), (sem.List())):
-                return replace(left, page=self._page_configuration(left.page)) == replace(
-                    right, page=self._page_configuration(right.page)
-                )
-            case sem.Section(), sem.Section():
-                return (
-                    replace(left, children=(), footer=()) == replace(right, children=(), footer=())
-                    and self.same_children(left.children, right.children)
-                    and self.same_children(left.footer, right.footer)
-                )
-            case sem.Container(), sem.Container():
-                # Some containers require children. Compare their metadata without constructing an empty one.
-                return all(
-                    getattr(left, item.name) == getattr(right, item.name)
-                    for item in fields(left)
-                    if item.compare and item.name != "children"
-                ) and self.same_children(left.children, right.children)
-            case adaptations.Wrapper(), adaptations.Wrapper():
-                return replace(left, node=sem.Group(())) == replace(right, node=sem.Group(())) and self.same_node(
-                    left.node, right.node
-                )
+            case sem.Details(), _ if not isinstance(left.open, Controlled):
+                return False
+            case sem.Container() | sem.Details() | adaptations.Wrapper() | sem.List(), _:
+                # Compare metadata in place. Some classes reject empty child slots.
+                layout = Structure.of(left).layout
+                for item in fields(left):
+                    if not item.compare:
+                        continue
+                    a, b = getattr(left, item.name), getattr(right, item.name)
+                    if item.name in layout:
+                        if isinstance(a, tuple):
+                            if not self.same_children(a, b):
+                                return False
+                        elif not self.same_node(a, b):
+                            return False
+                    elif item.name == "page" and isinstance(left, sem.Paginated | adaptations.Paged | sem.List):
+                        if self._page_configuration(a) != self._page_configuration(b):
+                            return False
+                    elif a != b:
+                        return False
+                return True
             case sem.Action(), sem.Action():
                 return replace(left, on_trigger=right.on_trigger) == right if self.rebind_actions else left == right
             case sem.Actions(), sem.Actions():
@@ -101,16 +89,8 @@ class _AllocationComparison:
                 return replace(left, controls=()) == replace(right, controls=()) and self.same_children(
                     left.controls, right.controls
                 )
-            case (sem.Choices() | sem.EntityPicker() | sem.Toggle(), sem.Choices() | sem.EntityPicker() | sem.Toggle()):
-                return left == right
             case sem.Items(), sem.Items():
                 return isinstance(left.opened, Controlled) and left == right
-            case sem.Details(), sem.Details():
-                return (
-                    isinstance(left.open, Controlled)
-                    and replace(left, children=()) == replace(right, children=())
-                    and self.same_children(left.children, right.children)
-                )
             case sem.Navigation(), sem.Navigation():
                 return isinstance(left.current, Controlled) and left == right
             case Alternatives(), Alternatives():
@@ -133,27 +113,15 @@ class _AllocationComparison:
                 return comparison.same_node(left.primary, right.primary) and comparison.same_children(
                     left.alternates, right.alternates
                 )
+            case _ if sem.is_semantic_leaf(left):
+                return left == right
             case (
-                sem.Heading()
-                | sem.Note()
-                | sem.Code()
-                | sem.Quote()
-                | sem.Status()
-                | sem.ProgressBar()
-                | sem.Metric()
-                | sem.Timestamp()
-                | sem.ZonedTimestamp()
-                | sem.Fields()
+                sem.Fields()
                 | sem.Media()
                 | sem.Figure()
-                | sem.Paragraph()
                 | sem.Table()
-                | sem.Download()
-                | sem.Action()
                 | sem.RoutedAction()
                 | sem.Link()
-                | sem.RoutedChoices()
-                | sem.FormTrigger()
                 | TextPresentation(),
                 _,
             ):

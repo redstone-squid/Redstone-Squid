@@ -937,28 +937,13 @@ class Paginated[RenderTargetT = RenderTarget, ContextT = object](Container[Rende
             raise ValueError(message)
 
 
-type SemanticNode[RenderTargetT = RenderTarget, ContextT = object] = (
-    Group[RenderTargetT, ContextT]
-    | Stack[RenderTargetT, ContextT]
-    | Cluster[RenderTargetT, ContextT]
-    | Themed[RenderTargetT, ContextT]
-    | Section[RenderTargetT, ContextT]
-    | Article[RenderTargetT, ContextT]
-    | Aside[RenderTargetT, ContextT]
-    | Details[RenderTargetT, ContextT]
-    | Items[RenderTargetT, ContextT]
-    | Heading
+type SemanticLeaf[ContextT = object] = (
+    Heading
     | Paragraph
     | Note
     | Divider
-    | List
-    | Fields
-    | Table
     | Quote
     | Code
-    | Lines
-    | Figure
-    | Media
     | Toggle[ContextT]
     | Download
     | Status
@@ -967,17 +952,38 @@ type SemanticNode[RenderTargetT = RenderTarget, ContextT = object] = (
     | Timestamp
     | ZonedTimestamp
     | FormTrigger[ContextT]
-    | ActionRow[ContextT]
-    | Actions[ContextT]
     | Choices[ContextT]
-    | ChoiceWindow[ContextT]
     | EntityPicker[ContextT]
     | RoutedChoices
+)
+"""Portable nodes indexed as a single unit. Choices with explicit rows expand into controls."""
+
+
+type SemanticNode[RenderTargetT = RenderTarget, ContextT = object] = (
+    SemanticLeaf[ContextT]
+    | Group[RenderTargetT, ContextT]
+    | Stack[RenderTargetT, ContextT]
+    | Cluster[RenderTargetT, ContextT]
+    | Themed[RenderTargetT, ContextT]
+    | Section[RenderTargetT, ContextT]
+    | Article[RenderTargetT, ContextT]
+    | Aside[RenderTargetT, ContextT]
+    | Details[RenderTargetT, ContextT]
+    | Items[RenderTargetT, ContextT]
+    | List
+    | Fields
+    | Table
+    | Lines
+    | Figure
+    | Media
+    | ActionRow[ContextT]
+    | Actions[ContextT]
+    | ChoiceWindow[ContextT]
     | Navigation[ContextT]
 )
 """The framework's semantic node types, each describing content rather than target widgets.
 
-Leaves such as Table are portable. Containers retain any target restrictions imposed
+Leaves such as Paragraph are portable. Containers retain any target restrictions imposed
 by their children, so a stack containing a Discord-only primitive is also Discord-only.
 """
 
@@ -1090,6 +1096,13 @@ def _node_types(annotation: object) -> Iterator[type]:
 # it joins `BuiltinLayoutNode`.
 _BUILTIN_TYPES: tuple[type, ...] = tuple(_node_types(BuiltinLayoutNode))
 _PORTABLE_TYPES: tuple[type, ...] = tuple(_node_types(PortableNode))
+
+
+_LEAF_TYPES = tuple(_node_types(SemanticLeaf))
+
+
+def is_semantic_leaf(value: object) -> TypeIs[SemanticLeaf[Any]]:
+    return isinstance(value, _LEAF_TYPES)
 
 
 def is_layout_node(value: object) -> TypeIs[Renderable[Any, Any]]:

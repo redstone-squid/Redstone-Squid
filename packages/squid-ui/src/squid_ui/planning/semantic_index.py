@@ -380,20 +380,10 @@ def semantic_graph[RenderTargetT, ContextT](
                     )
                     for i, child in enumerate(value.footer):
                         visit(child, footer, i)
+            case _ if sem.is_semantic_leaf(value):
+                add(value, path, parent, atomic=True)
             case (
                 sem.MediaItem()
-                | sem.Paragraph()
-                | sem.Heading()
-                | sem.Note()
-                | sem.Divider()
-                | sem.Code()
-                | sem.Quote()
-                | sem.Status()
-                | sem.ProgressBar()
-                | sem.Metric()
-                | sem.Timestamp()
-                | sem.ZonedTimestamp()
-                | sem.Download()
                 | TextPresentation()
                 | AtomicNode()
                 | sem.Column()
@@ -401,11 +391,6 @@ def semantic_graph[RenderTargetT, ContextT](
                 | sem.Action()
                 | sem.RoutedAction()
                 | sem.Link()
-                | sem.Toggle()
-                | sem.FormTrigger()
-                | sem.Choices()
-                | sem.EntityPicker()
-                | sem.RoutedChoices()
             ):
                 add(value, path, parent, atomic=True)
             case _:

@@ -99,39 +99,23 @@ class InputPreparation:
                     return self._visit_wrapper(node)
                 finally:
                     self.shortening_depth = depth
-            case sem.Fields():
-                return node
             case adaptations.Unbreakable() | adaptations.KeepWithNext() | adaptations.Budgeted():
                 if self.policy.budget_ladder and isinstance(node, adaptations.Budgeted) and node.characters is not None:
                     self.combinations = max(self.combinations, node.characters.preferred)
                 return self._visit_wrapper(node)
             case (
-                sem.Heading()
-                | sem.Note()
-                | sem.Divider()
-                | sem.Code()
-                | sem.Quote()
-                | sem.Status()
-                | sem.ProgressBar()
-                | sem.Metric()
-                | sem.Timestamp()
-                | sem.ZonedTimestamp()
+                sem.Fields()
                 | sem.Media()
                 | sem.Figure()
-                | sem.Paragraph()
                 | sem.Table()
-                | sem.Download()
                 | sem.Action()
                 | sem.RoutedAction()
                 | sem.Link()
-                | sem.FormTrigger()
-                | sem.Toggle()
-                | sem.Choices()
-                | sem.EntityPicker()
-                | sem.RoutedChoices()
                 | sem.ActionRow()
                 | TextPresentation()
             ):
+                return node
+            case _ if sem.is_semantic_leaf(node):
                 if self.shortening_depth and isinstance(
                     node, sem.Paragraph | sem.Heading | sem.Note | sem.Code | sem.Quote
                 ):
