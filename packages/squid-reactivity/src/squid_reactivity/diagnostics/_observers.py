@@ -18,11 +18,14 @@ from squid_reactivity.diagnostics._snapshots import (
     DEFAULT_REDACTION,
     CausalEventSnapshot,
     ContinuationFailureSnapshot,
+    OperationEventSnapshot,
     RedactionPolicy,
+    ResourceEventSnapshot,
     TransactionResultSnapshot,
     TransactionValidationSnapshot,
 )
 from squid_reactivity.transactions._context import (
+    CausalRef,
     ExceptionReport,
 )
 from squid_reactivity.transactions._results import (
@@ -178,6 +181,29 @@ def emit_causal_event(event: TransactionResult | CausalEventSnapshot) -> None:
     if isinstance(event, (TransactionCommit, TransactionRollback)):
         for callback, error in failures:
             emit_continuation_failure(event, "result_sink", callback, error)
+
+
+def emit_async_event(
+    event_type: type[OperationEventSnapshot] | type[ResourceEventSnapshot],
+    identity: uuid.UUID,
+    cause: CausalRef | None,
+    root_transaction_id: uuid.UUID | None,
+    name: str,
+    status: str,
+    error: BaseException | None,
+) -> None:
+    if has_event_observers():
+        emit_causal_event(
+            event_type(
+                str(identity),
+                None if root_transaction_id is None else str(root_transaction_id),
+                cause,
+                name,
+                status,
+                datetime.now(UTC),
+                None if error is None else ExceptionReport.capture(error),
+            )
+        )
 
 
 def emit_continuation_failure(result: TransactionResult, stage: str, callback: str, error: BaseException) -> None:

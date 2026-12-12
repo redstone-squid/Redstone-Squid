@@ -3,10 +3,9 @@
 import uuid
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import datetime
 from enum import Enum
 
-from squid_reactivity.diagnostics import OperationEventSnapshot, emit_causal_event, has_event_observers
 from squid_reactivity.operations import OperationContext
 from squid_reactivity.transactions import (
     ExceptionReport,
@@ -71,20 +70,7 @@ class CompensationExecution:
         """Record an inspectable transition without changing any transactional domain state."""
         self.status = status
         self.error = error
-        if not has_event_observers():
-            return
-        report = None if error is None else ExceptionReport.capture(error)
-        emit_causal_event(
-            OperationEventSnapshot(
-                str(self.context.execution_id),
-                None if self.context.root_transaction_id is None else str(self.context.root_transaction_id),
-                self.context.cause,
-                self.context.name,
-                status.value,
-                datetime.now(UTC),
-                report,
-            )
-        )
+        self.context.report(status.value, error)
 
 
 @dataclass(frozen=True, slots=True)

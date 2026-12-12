@@ -115,7 +115,7 @@ class PostCommitOperation[ValueT]:
         except Exception as error:
             self._start_error = error
             self._callback = None
-            self._execution._emit("failed", error)
+            self._execution.context.report("failed", error)
             self._done.resolve(None)
             self._signal.notify()
             _logger.exception("could not start after-commit operation %s", self._name)

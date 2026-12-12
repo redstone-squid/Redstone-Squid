@@ -16,7 +16,6 @@ from collections.abc import Awaitable, Callable, Generator, Iterable
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
-from datetime import UTC, datetime
 from enum import StrEnum
 from types import TracebackType
 from typing import Any, Literal, Protocol, cast, overload, override
@@ -43,16 +42,11 @@ from squid_reactivity._frame import FRAME
 from squid_reactivity._runtime import _bump_epoch
 from squid_reactivity._tracking import _DependencyCollector, _ReactiveSource
 from squid_reactivity.completion import Completion
-from squid_reactivity.diagnostics import (
-    ResourceEventSnapshot,
-    emit_causal_event,
-    has_event_observers,
-)
+from squid_reactivity.diagnostics import ResourceEventSnapshot
+from squid_reactivity.diagnostics._observers import emit_async_event
 from squid_reactivity.transactions import TransactionParticipant, TransactionView, enlist, transaction_participant
 from squid_reactivity.transactions._context import (
-    CausalRef,
-    ExceptionReport,
-    TransactionId,
+    Causality,
     current_causality,
 )
 
@@ -198,10 +192,7 @@ class Resource[ValueT](AsyncBinding[ResourceStatus[ValueT]], _ReactiveSource, Su
         self._status: ResourceStatus[ValueT] = Pending()
         self._loading: _Load[ValueT] | None = None
         self._request_token = 0
-        self._generation_id = uuid.uuid7()
-        causality = current_causality()
-        self._generation_cause = None if causality is None else causality.cause
-        self._generation_root = None if causality is None else causality.root_transaction_id
+        self._generation = (uuid.uuid7(), current_causality())
         self._rechecking = False
         self.version = 0
         """Version checked by dependent resources and computed values.
@@ -418,7 +409,7 @@ class Resource[ValueT](AsyncBinding[ResourceStatus[ValueT]], _ReactiveSource, Su
 
     async def _execute_load(self, load: _Load[ValueT]) -> ResourceStatus[ValueT]:
         token = load.token
-        generation = (self._generation_id, self._generation_cause, self._generation_root)
+        generation = self._generation
         self._emit_generation("started", generation)
         # The active load tracks its own dependencies. Retire the old value's dependencies
         # so they do not remain subscribed after this generation installs its result.
@@ -478,31 +469,23 @@ class Resource[ValueT](AsyncBinding[ResourceStatus[ValueT]], _ReactiveSource, Su
             # Invalidation and replacement both come through here. Stop the obsolete load
             # if a cancellation scope is installed; otherwise its result is discarded later.
             self._loading.scope.cancel()
-        self._generation_id = uuid.uuid7()
-        causality = current_causality()
-        self._generation_cause = None if causality is None else causality.cause
-        self._generation_root = None if causality is None else causality.root_transaction_id
+        self._generation = (uuid.uuid7(), current_causality())
 
     def _emit_generation(
         self,
         status: str,
-        generation: tuple[uuid.UUID, CausalRef | None, TransactionId | None],
+        generation: tuple[uuid.UUID, Causality | None],
         error: BaseException | None = None,
     ) -> None:
-        if not has_event_observers():
-            return
-        generation_id, cause, root_transaction_id = generation
-        exception = None if error is None else ExceptionReport.capture(error)
-        emit_causal_event(
-            ResourceEventSnapshot(
-                str(generation_id),
-                None if root_transaction_id is None else str(root_transaction_id),
-                cause,
-                self._label,
-                status,
-                datetime.now(UTC),
-                exception,
-            )
+        identity, origin = generation
+        emit_async_event(
+            ResourceEventSnapshot,
+            identity,
+            None if origin is None else origin.cause,
+            None if origin is None else origin.root_transaction_id,
+            self._label,
+            status,
+            error,
         )
 
 

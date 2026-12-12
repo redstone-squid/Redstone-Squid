@@ -11,7 +11,6 @@ import uuid
 from collections.abc import Awaitable, Callable, Coroutine, Generator
 from contextlib import contextmanager
 from dataclasses import dataclass
-from datetime import UTC, datetime
 from typing import Any, overload, override
 
 from squid_reactivity._async_values import AsyncBinding, _observe
@@ -19,15 +18,11 @@ from squid_reactivity._cells import Signal
 from squid_reactivity._evaluation import settling
 from squid_reactivity._frame import FRAME
 from squid_reactivity.completion import Completion
-from squid_reactivity.diagnostics import (
-    OperationEventSnapshot,
-    emit_causal_event,
-    has_event_observers,
-)
+from squid_reactivity.diagnostics import OperationEventSnapshot
+from squid_reactivity.diagnostics._observers import emit_async_event
 from squid_reactivity.transactions import fresh_transaction
 from squid_reactivity.transactions._context import (
     CausalRef,
-    ExceptionReport,
     TransactionContext,
     TransactionId,
     TransactionPurpose,
@@ -46,6 +41,12 @@ class OperationContext:
 
     def causal_ref(self) -> CausalRef:
         return CausalRef("operation", str(self.execution_id))
+
+    def report(self, status: str, error: BaseException | None = None) -> None:
+        """Publish an operation transition to active diagnostic observers."""
+        emit_async_event(
+            OperationEventSnapshot, self.execution_id, self.cause, self.root_transaction_id, self.name, status, error
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -261,37 +262,21 @@ class OperationExecution[ValueT, ProgressT](AsyncBinding[OperationStatus[ValueT,
             self._status = Cancelled(current.progress)
             self._signal.notify()
             self._completion.cancel()
-            self._emit("cancelled")
+            self.context.report("cancelled")
             raise
         except Exception as error:
             current = self._status
             assert isinstance(current, Pending)
             self._status = Failed(error, current.progress)
             self._signal.notify()
-            self._emit("failed", error)
+            self.context.report("failed", error)
         else:
             self._status = Succeeded(value)
             self._signal.notify()
-            self._emit("succeeded")
+            self.context.report("succeeded")
         finally:
             FRAME.reset(consumer)
         return self._status
-
-    def _emit(self, status: str, error: BaseException | None = None) -> None:
-        if not has_event_observers():
-            return
-        report = None if error is None else ExceptionReport.capture(error)
-        emit_causal_event(
-            OperationEventSnapshot(
-                str(self.context.execution_id),
-                None if self.context.root_transaction_id is None else str(self.context.root_transaction_id),
-                self.context.cause,
-                self.context.name,
-                status,
-                datetime.now(UTC),
-                report,
-            )
-        )
 
 
 class OperationDefinition[ValueT, ProgressT]:
@@ -331,7 +316,7 @@ class OperationDefinition[ValueT, ProgressT]:
             root_transaction_id = caused_by.root_transaction_id
         context = OperationContext(uuid.uuid7(), cause, root_transaction_id, self.name)
         execution = OperationExecution(self._loader, context=context, initial=self.initial, preparation=preparation)
-        execution._emit("started")
+        context.report("started")
         return execution
 
 
