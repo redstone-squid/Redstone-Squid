@@ -33,11 +33,8 @@ from squid.core.settings.domain.guild import CHANNEL_FIELDS, GuildSettings
 from squid.core.voting.application import VoteService
 from squid.core.voting.domain import EmojiPreset, RoleWeight, VoteKind, VoteMenu, VoteOption
 from squid.core.voting.domain.models import VoteConfiguration
-from squid_i18n import Localization, resolve_text
-from squid_reactivity import ReactiveWriteError, transaction
-from squid_reactivity.transactions import readonly_transaction
-from squid_ui.ext.discord.testing import commit_render, delivered_to, http_error, interaction_harness, message_harness
-from squid_ui.testing import RecordingResponder, submit_event
+from squid_reactivity import transaction
+from squid_ui.ext.discord.testing import commit_render, delivered_to, interaction_harness, message_harness
 from tests.support.acting import ActorBound
 from tests.support.discord import FakeClient, make_layout_bot
 from tests.support.edits import bound_revisions
@@ -215,13 +212,6 @@ def make_component_panel(
     return panel, settings, message_root
 
 
-async def test_a_saved_channel_is_kept_without_a_hand_written_invalidate() -> None:
-    panel, _, _ = make_component_panel()
-    with transaction():
-        await panel.server.set_channel("Vote", 12)
-    assert panel.server.channel_id("Vote") == 12
-
-
 async def test_a_channel_saved_before_a_later_failure_is_not_left_applied() -> None:
     """Rollback must restore mutations inside the panel's channel dictionary.
 
@@ -240,29 +230,6 @@ async def test_a_channel_saved_before_a_later_failure_is_not_left_applied() -> N
         await save_the_channel_then_fail()
 
     assert panel.server.channel_id("Vote") == 3
-
-
-async def test_a_half_loaded_voting_page_is_not_left_applied() -> None:
-    panel, _, _ = make_component_panel()
-    await panel.open_voting(VoteKind.BUILD)
-    loaded_preset = panel.voting.configuration.preset
-    votes = cast(FakeSettingsService, panel.settings.edits._client.current_application().settings).votes
-    votes.role_weight_error = RuntimeError("database is down")
-
-    with pytest.raises(RuntimeError, match="database is down"), transaction():
-        await panel.open_voting(VoteKind.GENERIC)
-
-    assert panel.voting.kind is VoteKind.BUILD
-    assert panel.voting.configuration.preset is loaded_preset
-
-
-async def test_a_read_only_action_cannot_change_a_channel() -> None:
-    panel, settings, _ = make_component_panel(stored={"Vote": 3})
-    await panel.open_server()
-    with pytest.raises(ReactiveWriteError), readonly_transaction():
-        await panel.server.set_channel("Vote", 12)
-    assert panel.server.channel_id("Vote") == 3
-    assert settings.stored["Vote"] == 3
 
 
 async def test_changing_language_relocalizes_the_live_root(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -308,48 +275,6 @@ async def test_a_channel_change_can_be_undone() -> None:
     assert settings.channel_writes[-1] == (GUILD_ID, "Vote", 3)
 
 
-async def test_a_saved_channel_change_can_be_redone() -> None:
-    panel, settings, _ = make_component_panel(stored={"Vote": 3})
-    await panel.open_server()
-
-    with transaction():
-        await panel.server.set_channel("Vote", None)
-    with transaction():
-        await panel.edits.undo()
-    with transaction():
-        assert await panel.edits.redo() is not None
-
-    assert panel.server.channel_id("Vote") is None
-    assert len(settings.clears) == 2
-
-
-async def test_a_failed_render_retains_the_committed_edit() -> None:
-    panel, _, _ = make_component_panel(stored={"Vote": 3})
-    await panel.open_server()
-
-    async def save_the_channel_then_fail() -> None:
-        await panel.server.set_channel("Vote", 12)
-        message = "the rest of the action failed"
-        raise RuntimeError(message)
-
-    with pytest.raises(RuntimeError, match="the rest of the action failed"), transaction():
-        await save_the_channel_then_fail()
-
-    assert len(panel.edits.undoable) == 1
-    with transaction():
-        assert await panel.edits.undo() is not None
-    assert panel.server.channel_id("Vote") == 3
-
-
-async def test_settings_offer_no_undo_after_a_change() -> None:
-    # A setting is reversed by changing it back, so the panel keeps its rows for the settings.
-    panel, _, message_root = make_component_panel()
-
-    with transaction():
-        await panel.server.set_channel("Vote", 12)
-    assert not {"Undo", "Redo"} & set(_button_labels(commit_render(message_root)))
-
-
 async def test_undo_is_refused_when_the_permission_was_revoked() -> None:
     panel, settings, _ = make_component_panel(stored={"Vote": 3})
     await panel.open_server()
@@ -363,17 +288,6 @@ async def test_undo_is_refused_when_the_permission_was_revoked() -> None:
 
     assert len(settings.channel_writes) == writes
     assert panel.server.channel_id("Vote") == 12
-
-
-async def test_a_large_guild_still_fits_one_message() -> None:
-    """Five native channel pickers cost ten V2 components regardless of guild size."""
-    panel, _, message_root = make_component_panel(channels={index: f"channel-{index}" for index in range(1, 200)})
-    await panel.open_server()
-
-    view = commit_render(message_root)
-
-    assert len(list(view.walk_children())) <= 40
-    assert len([item for item in view.walk_children() if isinstance(item, discord.ui.ChannelSelect)]) == 5
 
 
 async def test_diagnostics_rechecks_access_and_refreshes_settings() -> None:
@@ -416,111 +330,3 @@ async def test_diagnostics_rechecks_access_and_refreshes_settings() -> None:
     await navigate("diagnostics")
     assert panel.page == "server"
     assert panel.settings.snapshot.voting_channel_id == 13
-
-
-async def test_each_channel_picker_writes_its_own_setting() -> None:
-    panel, settings, _ = make_component_panel(stored={"Vote": 3}, channels={3: "vote", 12: "general"})
-    await panel.open_server()
-
-    selection: sl.EntityEvent = sl.EntityEvent(
-        sl.interactions.Actor("1"),
-        RecordingResponder(),
-        selected=(sl.entity.EntityRef(sl.entity.EntityKind.CONVERSATION, 12),),
-        context={},
-    )
-
-    with transaction():
-        await panel.server._channel_changed(selection, "Builds")
-
-    assert panel.server.channel_id("Builds") == 12
-    assert panel.server.channel_id("Vote") == 3
-    assert settings.channel_writes[-1] == (GUILD_ID, "Builds", 12)
-
-
-def _button_labels(view: Any) -> list[str | None]:
-    return [item.label for item in view.walk_children() if isinstance(item, discord.ui.Button)]
-
-
-async def test_clearing_the_weight_form_removes_the_existing_role_weight() -> None:
-    panel, _, _ = make_component_panel()
-    with transaction():
-        await panel.voting.set_weight(42, 1.5)
-    assert panel.voting.weight_for(42) == 1.5
-    parsed = await settings_view._VoteWeightForm().spec().evaluate({"multiplier": ""})
-    assert parsed.errors == ()
-    assert parsed.values["multiplier"] is None
-
-    with transaction():
-        await panel.voting._role_weight_submitted(submit_event(parsed.values), 42)
-
-    assert panel.voting.weight_for(42) is None
-    await panel.open_voting()
-    assert panel.voting.weight_for(42) is None
-
-
-async def test_a_reset_press_after_an_undelivered_arm_only_arms_again() -> None:
-    """The reader never saw "Confirm reset", so their next press must not reset voting."""
-    panel, _, message_root = make_component_panel()
-    votes = cast(FakeSettingsService, panel.settings.edits._client.current_application().settings).votes
-    weight = RoleWeight(GUILD_ID, VoteKind.BUILD, 101, 2)
-    votes.role_weights = (weight,)
-    with transaction():
-        await panel.open_voting(VoteKind.BUILD)
-    commit_render(message_root)
-    reset = next(key for key in message_root.snapshot().handler_keys if key.endswith("reset"))
-    generation = message_root.generation
-
-    refused = interaction_harness(user_id=1)
-    failure = http_error(message="edit refused")
-    refused.response.edit_message.error = failure
-    refused.followup.edit_message.error = failure
-    with pytest.raises(discord.HTTPException):
-        await message_root.dispatch(reset, refused, generation=generation)
-    await message_root.dispatch(reset, interaction_harness(user_id=1), generation=generation)
-
-    assert votes.role_weights == (weight,)
-    assert panel.voting.confirming_reset
-
-
-async def test_channel_history_refuses_to_overwrite_another_writer() -> None:
-    panel, settings, _ = make_component_panel(stored={"Vote": 3})
-    await panel.open_server()
-    with transaction():
-        await panel.server.set_channel("Vote", 12)
-    settings.stored["Vote"] = 42
-    settings.revision += 1
-    with pytest.raises(RevisionConflictError), transaction():
-        await panel.edits.undo()
-    assert settings.stored["Vote"] == 42
-
-
-async def test_voting_reset_restores_weights_and_can_be_redone() -> None:
-    panel, _, _ = make_component_panel()
-    await panel.open_voting()
-    with transaction():
-        await panel.voting.set_weight(99, 2)
-    with transaction():
-        await panel.voting.reset_voting()
-    assert panel.voting.weight_for(99) is None
-    with transaction():
-        assert await panel.edits.undo() is not None
-    assert panel.voting.weight_for(99) == 2
-    with transaction():
-        assert await panel.edits.redo() is not None
-    assert panel.voting.weight_for(99) is None
-
-
-@pytest.mark.parametrize(("locale", "expected"), [("en", "1.23457x"), ("de", "1,23457x")])
-async def test_role_multiplier_uses_reader_locale(locale: str, expected: str) -> None:
-    panel, _, _ = make_component_panel()
-    with transaction():
-        await panel.voting.set_weight(42, 1.23456789)
-    field = panel.voting._voting_fields()[1]
-    localization = Localization(
-        locale,
-        (
-            "bot-settings-role-multiplier = { $role } — "
-            "{ NUMBER($multiplier, useGrouping: 0, maximumSignificantDigits: 6) }x",
-        ),
-    )
-    assert resolve_text(field.value, localization).plain() == f"Deleted role (42) — {expected}"

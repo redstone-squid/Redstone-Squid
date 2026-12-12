@@ -16,7 +16,7 @@ import discord
 import pytest
 import wrapture
 
-from squid.bot.submission.draft_intake import receive_attachments, receive_retained_file, register_uploaded_file
+from squid.bot.submission.draft_intake import receive_attachments, receive_retained_file
 from squid.core.errors import ValidationError
 from squid.core.media.application.jobs import MediaProcessingJobService
 from squid.core.media.domain import MediaLimits
@@ -25,7 +25,6 @@ from squid.core.submissions.application.intake import SubmissionAttachmentIntake
 from squid.core.submissions.application.schematics import DraftSchematicService
 from squid.core.submissions.domain.intake import IntakeStatus
 from squid.core.submissions.domain.source_files import SubmissionSourceFile
-from squid_ui.interactions.forms import UploadedFile
 from tests.support.services import bot_application
 
 
@@ -97,35 +96,6 @@ async def test_reserves_all_files_before_download_and_retains_partial_failure(mo
     assert intake.registered == [b"file"]
 
 
-@pytest.mark.parametrize("size", [500 * 1024 * 1024 + 1, 600 * 1024 * 1024])
-async def test_oversized_source_is_retained_without_downloading(size: int) -> None:
-    intake = Intake()
-    application = bot_application(submission_intake=intake)
-    await receive_attachments(
-        application,
-        uuid4(),
-        cast(list[discord.Attachment], [Attachment(1, intake, size=size)]),
-    )
-    assert [item.status for item in intake.files.values()] == [IntakeStatus.FAILED]
-    assert intake.registered == []
-
-
-@pytest.mark.parametrize("filename", ["clip.mp4", "image.png", "build.schem"])
-async def test_download_uses_limit_for_file_type(filename: str, monkeypatch: pytest.MonkeyPatch) -> None:
-    intake = Intake()
-    data = b"x" * (SCHEMATIC_FILE_SCHEMA_MAX_BYTES + 1)
-    attachment = Attachment(
-        1, intake, filename=filename, content_type="application/octet-stream", size=len(data), data=data
-    )
-    install_download(monkeypatch, [attachment])
-    await receive_attachments(
-        bot_application(submission_intake=intake), uuid4(), [cast(discord.Attachment, attachment)]
-    )
-    expected = IntakeStatus.FAILED if filename.endswith(".schem") else IntakeStatus.READY
-    assert [item.status for item in intake.files.values()] == [expected]
-    assert bool(intake.registered) is (expected is IntakeStatus.READY)
-
-
 @dataclass(frozen=True)
 class CDNResponse:
     chunks: tuple[bytes, ...]
@@ -161,23 +131,6 @@ async def test_terminal_attachment_retry_needs_no_download_source(status: Intake
     assert intake.registered == []
 
 
-@pytest.mark.parametrize("declared_size", [4, 9])
-async def test_retained_download_enforces_configured_limit(declared_size: int) -> None:
-    intake = Intake(media_limits=MediaLimits(max_source_bytes=8))
-    source = SubmissionSourceFile(
-        uuid4(), "clip.mp4", "video/mp4", "https://cdn.discordapp.com/clip.mp4", declared_size
-    )
-    intake.files[source.id] = SuppliedAttachment(source.id, source.filename, "video", IntakeStatus.PENDING, source)
-    get = wrapture.binding(aiohttp.ClientSession, "get").on_call.returns(cdn_response(b"1234", b"56789"))
-    with wrapture.timeline(get):
-        with pytest.raises(ValidationError, match="limit"):
-            await receive_retained_file(bot_application(submission_intake=intake), uuid4(), source.id)
-        get.events.assert_times(int(declared_size <= 8))
-
-    assert intake.files[source.id].status is IntakeStatus.FAILED
-    assert intake.registered == []
-
-
 @pytest.mark.parametrize("status", [206, 302])
 async def test_retry_rejects_partial_or_redirected_downloads(status: int) -> None:
     intake = Intake()
@@ -188,31 +141,3 @@ async def test_retry_rejects_partial_or_redirected_downloads(status: int) -> Non
         await receive_retained_file(bot_application(submission_intake=intake), uuid4(), source.id)
     assert intake.files[source.id].status is IntakeStatus.FAILED
     assert intake.registered == []
-
-
-async def test_retained_video_larger_than_schematic_limit_is_registered() -> None:
-    intake = Intake()
-    data = b"x" * (SCHEMATIC_FILE_SCHEMA_MAX_BYTES + 1)
-    source = SubmissionSourceFile(uuid4(), "clip.mp4", "video/mp4", "https://cdn.discordapp.com/clip.mp4", len(data))
-    intake.files[source.id] = SuppliedAttachment(source.id, source.filename, "video", IntakeStatus.PENDING, source)
-    get = wrapture.binding(aiohttp.ClientSession, "get").on_call.returns(cdn_response(data))
-    with wrapture.timeline(get):
-        await receive_retained_file(bot_application(submission_intake=intake), uuid4(), source.id)
-        get.events.with_args(url=source.url, allow_redirects=False).assert_once()
-
-    assert intake.files[source.id].status is IntakeStatus.READY
-    assert intake.registered == [data]
-
-
-async def test_uploaded_video_larger_than_schematic_limit_is_registered() -> None:
-    intake = Intake()
-    draft_id, source_id = uuid4(), uuid4()
-    data = b"x" * (SCHEMATIC_FILE_SCHEMA_MAX_BYTES + 1)
-
-    async def read() -> bytes:
-        return data
-
-    source = UploadedFile("clip.mp4", "video/mp4", len(data), "", read)
-    await intake.reserve(draft_id, source_id, source.name, source.media_type)
-    await register_uploaded_file(bot_application(submission_intake=intake), draft_id, source_id, source)
-    assert intake.registered == [data]

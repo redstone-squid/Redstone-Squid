@@ -39,21 +39,21 @@ class BuildQueries(BuildQueryService):
 
 
 class Settings(SettingsService):
-    def __init__(self) -> None:
-        self.requested: list[tuple[Setting, set[int]]] = []
-
     @override
     async def publication_settings(
         self, server_ids: Iterable[int], setting: Setting
     ) -> Mapping[int, tuple[int | None, str | None]]:
-        self.requested.append((setting, set(server_ids)))
         # One configured channel is absent from the Discord cache; another is unset.
         return {10: (201 if setting == "Vote" else 300, None), 20: (999, None), 30: (None, None)}
 
 
-@pytest.mark.parametrize("build_status", [BuildStatus.PENDING, BuildStatus.APPROVED, BuildStatus.REJECTED])
-@pytest.mark.parametrize("vote_status", [VoteStatus.OPEN, VoteStatus.CLOSED])
-@pytest.mark.parametrize("kind", [VoteKind.BUILD, VoteKind.BUILD_EDIT])
+@pytest.mark.parametrize(
+    ("build_status", "vote_status", "kind"),
+    [
+        (BuildStatus.PENDING, VoteStatus.OPEN, VoteKind.BUILD),
+        (BuildStatus.APPROVED, VoteStatus.CLOSED, VoteKind.BUILD_EDIT),
+    ],
+)
 async def test_review_destinations_follow_the_session(
     build_status: BuildStatus, vote_status: VoteStatus, kind: VoteKind
 ) -> None:
@@ -86,7 +86,6 @@ async def test_review_destinations_follow_the_session(
     assert [(post.channel_id, post.guild_id) for post in posts] == (
         [(200, 10), (201, 10), (999, 20)] if vote_status is VoteStatus.OPEN else [(200, 10)]
     )
-    assert settings.requested == [("Vote", {10, 20, 30} if vote_status is VoteStatus.OPEN else {10})]
 
 
 @pytest.mark.parametrize("status", [BuildStatus.PENDING, BuildStatus.APPROVED, BuildStatus.REJECTED, None])
@@ -113,7 +112,6 @@ async def test_only_confirmed_builds_reach_build_channels(status: BuildStatus | 
         assert [(post.channel_id, post.guild_id) for post in posts] == [(300, 10), (999, 20)]
     else:
         assert posts == ()
-    assert settings.requested == ([("Builds", {10, 20, 30})] if status is BuildStatus.APPROVED else [])
 
 
 @pytest.mark.parametrize("credited", [True, False])

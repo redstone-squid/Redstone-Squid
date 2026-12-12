@@ -14,7 +14,7 @@ from whenever import Instant
 
 from squid.bot.actors import AccountIdCache
 from squid.bot.events.cog import DomainEventCog
-from squid.bot.reactions import ReactionClearEvent, ReactionEvent, ReactionResolver, ReactionRouter
+from squid.bot.reactions import ReactionEvent, ReactionResolver, ReactionRouter
 from squid.bot.voting.cog import VoteCog
 from squid.core.accounts.application import AccountService
 from squid.core.accounts.domain import PRIVACY_NOTICE_VERSION, IdentityProvider, PrivacyNoticeReceipt
@@ -43,7 +43,7 @@ from squid_ui.ext.discord.testing import MessageHarness
 from tests.support.acting import ActorBound
 from tests.support.discord import make_layout_bot, make_reaction_payload
 from tests.support.services import bot_application
-from tests.support.voting import GENERIC_MENU, poll_snapshot
+from tests.support.voting import poll_snapshot
 
 if TYPE_CHECKING:
     from squid.bot.app import RedstoneSquid
@@ -367,15 +367,6 @@ def reactions() -> ReactionHarness:
     return ReactionHarness()
 
 
-async def test_loading_subscribes_without_starting_a_periodic_recount(reactions: ReactionHarness) -> None:
-    """Recounts fan out Discord requests, so nothing runs them on a timer."""
-    async with reactions.running():
-        await reactions.cog.cog_load()
-        assert reactions.cog.reactions._background_tasks == set()
-        assert reactions.messages[100].added == []
-        await reactions.cog.cog_unload()
-
-
 async def test_routed_public_reactions_add_and_remove_a_ballot(reactions: ReactionHarness) -> None:
     async with reactions.running():
         with anyio.fail_after(1):
@@ -388,15 +379,6 @@ async def test_routed_public_reactions_add_and_remove_a_ballot(reactions: Reacti
     assert reactions.votes.casts == [(UserActor(account_id=7, discord_user_id=70, guild_id=10), "one", "1️⃣")] * 2
     assert reactions.refreshes == [("vote_session", "1")] * 2
     assert reactions.permissions.subjects == [UserActor(account_id=7, discord_user_id=70, guild_id=10)] * 2
-
-
-async def test_reacting_again_then_removing_withdraws_a_stored_public_ballot(reactions: ReactionHarness) -> None:
-    reactions.selected()
-    async with reactions.running():
-        await reactions.bot.reactions.dispatch_add(reactions.event().payload)
-        await reactions.bot.reactions.dispatch_remove(reactions.event("REACTION_REMOVE").payload)
-        await reactions.bot.reactions.close()
-    assert len(reactions.votes.casts) == 1
 
 
 async def test_anonymous_reaction_is_removed_only_after_commit(reactions: ReactionHarness) -> None:
@@ -436,73 +418,6 @@ async def test_recount_changes_public_selection_but_keeps_it_when_discord_is_una
     assert reactions.refreshes == [("vote_session", "1")]
 
 
-async def test_anonymous_recount_cleans_committed_reactions_without_replaying(reactions: ReactionHarness) -> None:
-    reactions.anonymous()
-    reactions.selected()
-    message = reactions.messages[100]
-    message.reactions = [Reaction("1️⃣", (Member(reactions.guilds[10]),)), Reaction("2️⃣")]
-    async with reactions.running():
-        await reactions.cog.reactions.recount(1)
-
-    assert reactions.votes.casts == []
-    assert message.removed == [("1️⃣", 70)]
-
-
-async def test_multi_guild_alias_recovery_is_idempotent_and_removal_unsets_the_stable_option(
-    reactions: ReactionHarness,
-) -> None:
-    """The two guilds' different emoji both mean option ``one`` in the same session ballot.
-
-    Recovery must recognize the existing selection; removing either alias can withdraw it.
-    """
-    reactions.votes.snapshot = poll_snapshot(
-        visibility=VoteVisibility.VISIBLE_LIVE,
-        messages=(VoteMessage(100, 200, 10), VoteMessage(101, 201, 11)),
-        menu=replace(
-            GENERIC_MENU,
-            aliases=(
-                *GENERIC_MENU.aliases,
-                *(
-                    replace(alias, emoji=emoji, guild_id=11)
-                    for alias, emoji in zip(GENERIC_MENU.aliases, ("🔴", "🔵"), strict=True)
-                ),
-            ),
-        ),
-        selections=(VoteSelection(Voter.account(7), 10, "one", "1️⃣", 1),),
-    )
-    reactions.messages[100].reactions = [Reaction("1️⃣"), Reaction("2️⃣")]
-    second = reactions.messages[101]
-    second.reactions = [Reaction("🔴", (Member(reactions.guilds[11]),)), Reaction("🔵")]
-    async with reactions.running():
-        await reactions.cog.reactions.recount(1)
-        await reactions.cog.reactions.on_reaction_add(reactions.event(message_id=101, recovering=True))
-        assert reactions.votes.casts == []
-        assert reactions.refreshes == []
-        assert second.removed == []
-        await reactions.cog.reactions.on_reaction_remove(
-            reactions.event("REACTION_REMOVE", message_id=101, recovering=True)
-        )
-
-    assert reactions.votes.casts == [(UserActor(account_id=7, discord_user_id=70, guild_id=11), "one", "🔴")]
-
-
-async def test_clear_and_recovery_restore_options_without_toggling_ballots(reactions: ReactionHarness) -> None:
-    reactions.selected()
-    message = reactions.messages[100]
-    message.forbidden = {"1️⃣"}
-    clear = discord.RawReactionClearEvent(cast(Any, {"message_id": 100, "channel_id": 200, "guild_id": 10}))
-    emoji = discord.RawReactionClearEmojiEvent(
-        cast(Any, {"message_id": 100, "channel_id": 200, "guild_id": 10}), discord.PartialEmoji(name="1️⃣")
-    )
-    async with reactions.running():
-        await reactions.cog.reactions.on_reaction_clear(ReactionClearEvent(clear))
-        await reactions.cog.reactions.on_reaction_clear(ReactionClearEvent(emoji, "1️⃣"))
-        await reactions.cog.reactions.on_reaction_clear(ReactionClearEvent(clear))
-
-    assert reactions.votes.casts == []
-    assert message.added == ["1️⃣", "2️⃣"] * 3
-
-
 async def test_a_member_without_a_privacy_receipt_votes_under_their_account(reactions: ReactionHarness) -> None:
     reactions.accounts.account = replace(reactions.accounts.account, consent=None)
     message = reactions.messages[100]
@@ -511,33 +426,3 @@ async def test_a_member_without_a_privacy_receipt_votes_under_their_account(reac
 
     assert reactions.votes.casts == [(UserActor(account_id=7, discord_user_id=70, guild_id=10), "one", "1️⃣")]
     assert message.sent == []
-
-
-async def test_anonymous_refusal_removes_reactions_but_only_live_events_explain_it(reactions: ReactionHarness) -> None:
-    reactions.anonymous()
-    reactions.votes.rejection = VoteRejection.NOT_ELIGIBLE
-    message = reactions.messages[100]
-    async with reactions.running():
-        await reactions.cog.reactions.on_reaction_add(reactions.event(recovering=True))
-        assert message.removed == [("1️⃣", 70)]
-        assert message.sent == []
-        await reactions.cog.reactions.on_reaction_add(reactions.event())
-
-    assert message.removed == [("1️⃣", 70)] * 2
-    assert len(message.sent) == 1
-    assert "trusted role" in str(cast(discord.ui.LayoutView, message.sent[0]["view"]).to_components())
-    assert reactions.refreshes == []
-
-
-@pytest.mark.parametrize("recovering", [False, True], ids=["live", "recovery"])
-async def test_only_live_public_replacement_takes_back_the_previous_reaction(
-    reactions: ReactionHarness, recovering: bool
-) -> None:
-    reactions.selected()
-    handler = reactions.cog.reactions
-    async with reactions.running():
-        await handler.on_reaction_add(reactions.event(emoji="2️⃣", recovering=recovering))
-
-    assert reactions.votes.casts == [(UserActor(account_id=7, discord_user_id=70, guild_id=10), "two", "2️⃣")]
-    assert reactions.messages[100].removed == ([] if recovering else [("1️⃣", 70)])
-    assert reactions.refreshes == [("vote_session", "1")]

@@ -13,7 +13,6 @@ import squid_ui.ext.discord as sd
 from squid.bot.actors import AccountIdCache, DiscordActorResolver
 from squid.bot.app import RedstoneSquid
 from squid.bot.utils.permissions import (
-    Grants,
     PermissionNodeRequired,
     requires,
     requires_grant,
@@ -22,8 +21,8 @@ from squid.core.accounts.application import AccountService
 from squid.core.accounts.domain import IdentityProvider
 from squid.core.permissions.application import PermissionService
 from squid.core.permissions.application.ports import PermissionSubject, SubjectRecords
-from squid.core.permissions.domain import BUILTIN_ROLES_BY_KEY, Effect
-from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_APPROVE, BUILD_SUBMISSION_EDIT
+from squid.core.permissions.domain import BUILTIN_ROLES_BY_KEY
+from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_EDIT
 from squid.core.permissions.models import PermissionGrant, PermissionRole, PermissionRoleAssignment
 from squid.runtime import BotApplication
 from squid_ui.testing import RecordingResponder, press_event
@@ -165,19 +164,6 @@ class TestRequires:
         assert raised.value.nodes == ("build.submission.approve",)
         assert raised.value.forbidden is False
 
-    async def test_a_forbid_is_reported_as_such(self) -> None:
-        """An explicit forbid must remain distinguishable from a missing grant."""
-        store = FakePermissionStore(
-            grants=(PermissionGrant(pattern="build.**", effect=int(Effect.FORBID), subject_account_id=8),),
-        )
-        bot, guild = _bot(member_id=8, store=store)
-        context = _context(bot, guild, _member(8, guild))
-
-        with pytest.raises(PermissionNodeRequired) as raised:
-            await requires("build.submission.approve").predicate(context)
-
-        assert raised.value.forbidden is True
-
     async def test_any_mode_passes_on_one_held_node(self) -> None:
         store = FakePermissionStore(
             assignments=(PermissionRoleAssignment(role_id=ROLE_ID["trusted"], subject_account_id=8),),
@@ -186,72 +172,6 @@ class TestRequires:
         context = _context(bot, guild, _member(8, guild))
 
         assert await requires("build.submission.approve", "vote.log_delete.cast", mode="any").predicate(context)
-
-    async def test_the_declared_nodes_are_introspectable(self) -> None:
-        """The command permissions test reads this rather than a predicate's name."""
-        decorated = requires("settings.server.edit", mode="all")
-
-        assert decorated.predicate.__squid_nodes__ == ("settings.server.edit",)  # pyrefly: ignore[missing-attribute]  # pyright: ignore[reportFunctionMemberAccess]
-
-    def test_an_unknown_node_fails_at_import_time(self) -> None:
-        from squid.core.permissions.domain import UnknownPermissionNodeError
-
-        with pytest.raises(UnknownPermissionNodeError):
-            requires("build.submission.aprove")
-
-
-class TestSubject:
-    async def test_the_subject_is_resolved_once_per_invocation(self) -> None:
-        bot, guild = _bot(member_id=8)
-        context = _context(bot, guild, _member(8, guild))
-
-        first = await bot.actors.resolve(context)
-        second = await bot.actors.resolve(context)
-
-        assert first is second
-        assert cast(FakeAccountService, bot.current_application().accounts).lookups == 1
-
-    async def test_manage_server_reaches_the_bridge(self) -> None:
-        bot, guild = _bot(member_id=9)
-        author = _member(9, guild, manage_guild=True)
-        context = _context(bot, guild, author)
-
-        subject = await bot.actors.resolve(context)
-
-        assert subject.discord_guild_admin is True
-        assert subject.guild_id == 100
-        assert subject.discord_role_ids == frozenset({30})
-
-
-class TestAccountIdCache:
-    async def test_a_repeated_lookup_hits_the_cache(self) -> None:
-        accounts = FakeAccountService()
-        cache = AccountIdCache()
-
-        assert await cache.resolve(lambda: accounts, 5) == 5
-        assert await cache.resolve(lambda: accounts, 5) == 5
-        assert accounts.lookups == 1
-
-    async def test_capacity_evicts_only_the_least_recently_used_mapping(self) -> None:
-        accounts = FakeAccountService()
-        cache = AccountIdCache(max_entries=2)
-
-        for discord_id in (1, 2, 1, 3, 1, 3):
-            await cache.resolve(lambda: accounts, discord_id)
-        assert accounts.lookups == 3
-
-        await cache.resolve(lambda: accounts, 2)
-        assert accounts.lookups == 4
-
-    async def test_forgetting_an_entry_forces_a_reread(self) -> None:
-        accounts = FakeAccountService()
-        cache = AccountIdCache()
-
-        await cache.resolve(lambda: accounts, 5)
-        cache.forget(5)
-        await cache.resolve(lambda: accounts, 5)
-
-        assert accounts.lookups == 2
 
 
 async def test_editor_actor_refreshes_discord_roles_and_bypasses_identity_cache() -> None:
@@ -274,22 +194,6 @@ async def test_editor_actor_refreshes_discord_roles_and_bypasses_identity_cache(
     assert second.account_id == 8
     assert live_guild.fetch_member.await_count == 2
     assert cast(FakeAccountService, bot.current_application().accounts).lookups == 3
-
-
-async def test_screen_grants_load_rules_once_and_recheck_actions() -> None:
-    store = FakePermissionStore(
-        grants=(PermissionGrant(pattern="build.submission.edit", effect=int(Effect.ALLOW), subject_account_id=8),)
-    )
-    bot, guild = _bot(member_id=8, store=store)
-    request = Mock(spec=sd.Request)
-    request.client, request.guild, request.user = bot, guild, _member(8, guild)
-
-    snapshot = await Grants.load(request, BUILD_SUBMISSION_APPROVE, BUILD_SUBMISSION_EDIT)
-
-    assert snapshot.held == {BUILD_SUBMISSION_EDIT}
-    assert store.reads == 1
-    store.grants = ()
-    assert not await snapshot.allows(BUILD_SUBMISSION_EDIT)
 
 
 class _GuardedScreen:

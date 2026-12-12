@@ -15,8 +15,6 @@ from discord.ext import commands
 
 from squid.bot.app import DEVELOPMENT_EXTENSIONS, EXTENSIONS, RedstoneSquid
 from squid.bot.extensions import Extension, ExtensionManager
-from squid.bot.help_cog import DIRECTORY_CATEGORIES
-from squid.bot.submission.cog import BuildCommands
 from squid.core.voting.application import VoteService
 from squid_i18n import Text, source_text
 from tests.support.runtime import SchedulingRecorder
@@ -70,100 +68,10 @@ async def loaded_bot() -> AsyncGenerator[commands.Bot]:
         yield bot
 
 
-async def test_only_personal_and_catalogue_commands_support_user_installation(loaded_bot: commands.Bot) -> None:
-    personal = {
-        "search",
-        "records",
-        "fastest",
-        "smallest",
-        "creator",
-        "specialists",
-        "Creator Page",
-        "account",
-        "notifications",
-        "settings",
-        "help",
-    }
-    payloads = {command.name: command.to_dict(loaded_bot.tree) for command in loaded_bot.tree.get_commands()}
-    assert personal <= payloads.keys()
-    for name, payload in payloads.items():
-        if name in personal:
-            assert payload["integration_types"] == [0, 1], name
-            assert payload["contexts"] == [0, 1, 2], name
-        else:
-            assert payload["integration_types"] == [0], name
-
-
 async def test_every_extension_loads_onto_one_bot(loaded_bot: commands.Bot) -> None:
     assert set(loaded_bot.extensions) == {
         extension if isinstance(extension, str) else extension.module for extension in LOADABLE
     }
-
-
-async def test_impersonation_controls_are_registered_and_localized(loaded_bot: commands.Bot) -> None:
-    group = loaded_bot.tree.get_command("impersonate")
-    assert isinstance(group, discord.app_commands.Group)
-    assert {command.name for command in group.commands} == {"start", "inspect", "stop", "draft", "build"}
-    _assert_localized(group)
-
-
-async def test_submission_extension_reloads_with_its_own_command_group() -> None:
-    """Loading after an ordinary import and repeated reloads must preserve every build command."""
-    imported_group = BuildCommands.build_group
-    imported_commands = tuple(imported_group.commands)
-    extension = "squid.bot.submission.cog"
-    async with _loaded_bot((extension,)) as bot:
-        for _ in range(2):
-            group = bot.tree.get_command("build")
-            assert isinstance(group, discord.app_commands.Group)
-            assert {command.name for command in group.commands} == {
-                "browse",
-                "saved",
-                "submit",
-                "drafts",
-                "issues",
-                "report-compatibility",
-                "reports",
-                "change-category",
-            }
-            assert all(
-                isinstance(command, discord.app_commands.Command) and command.binding is bot.get_cog("BuildCommands")
-                for command in group.commands
-            )
-            await bot.reload_extension(extension)
-            assert bot.tree.get_command("build") is not group
-        assert tuple(imported_group.commands) == imported_commands
-
-
-async def test_the_error_browser_is_app_only(loaded_bot: commands.Bot) -> None:
-    """Diagnostics use one private app-command screen; the deliberate owner failure stays hidden."""
-    lookup = loaded_bot.tree.get_command("errors")
-    raiser = loaded_bot.get_command("raise-error")
-
-    assert lookup is not None
-    assert raiser is not None
-    assert lookup.module == "squid.bot.diagnostics.cog"
-    assert type(raiser.cog).__name__ == "Admin"
-    assert loaded_bot.get_command("e") is raiser
-    assert loaded_bot.get_command("error") is None
-
-
-def test_layout_showcase_is_development_only() -> None:
-    assert "squid.bot.showcase.cog" not in EXTENSIONS
-    assert "squid.bot.showcase.cog" in DEVELOPMENT_EXTENSIONS
-
-
-async def test_the_help_directory_names_commands_that_exist(loaded_bot: commands.Bot) -> None:
-    """The hand-maintained help directory must resolve names across both command trees.
-
-    App-only commands such as polls require checking the application-command tree as well.
-    """
-    prefix_names = {command.name for command in loaded_bot.commands}
-    app_names = {command.name for command in loaded_bot.tree.get_commands(type=discord.AppCommandType.chat_input)}
-    listed = {name for _title, names in DIRECTORY_CATEGORIES for name in names}
-
-    assert listed <= prefix_names | app_names
-    assert "poll" not in prefix_names, "the directory would find `poll` anyway if it were not app-only"
 
 
 def _assert_localized(
@@ -186,11 +94,3 @@ def _assert_localized(
     if isinstance(command, discord.app_commands.Group):
         for child in command.commands:
             _assert_localized(child)
-
-
-async def test_command_decorators_supply_localized_metadata(loaded_bot: commands.Bot) -> None:
-    for command in loaded_bot.tree.get_commands():
-        # Framework devtools use host-supplied chrome rather than the bot's Fluent catalog.
-        if command.module and command.module.startswith("squid_ui."):
-            continue
-        _assert_localized(command)

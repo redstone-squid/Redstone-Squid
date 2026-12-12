@@ -8,7 +8,6 @@ validates that the *parameter* exists. This walks the real command tree and chec
 import importlib
 from typing import Any, cast
 
-import pytest
 from discord import app_commands
 from discord.ext import commands as ext_commands
 
@@ -46,21 +45,18 @@ def discord_registry() -> SuggestionRegistry:
     )
 
 
-def autocompleted_parameters() -> list[tuple[str, str, app_commands.Parameter]]:
-    """Walk every loaded command and collect the parameters carrying an autocomplete callback."""
-    found: list[tuple[str, str, app_commands.Parameter]] = []
+def test_every_referenced_source_is_registered() -> None:
+    sources: set[str] = set()
 
     def walk(command: object) -> None:
         if isinstance(command, app_commands.Group):
             for child in command.commands:
                 walk(child)
             return
-        name = getattr(command, "qualified_name", "?")
-        found.extend(
-            (name, parameter.name, parameter)
-            for parameter in getattr(command, "_params", {}).values()
-            if parameter.autocomplete is not None
-        )
+        for parameter in getattr(command, "_params", {}).values():
+            source = getattr(parameter.autocomplete, "__squid_source__", None)
+            if source is not None:
+                sources.add(source)
 
     for module_name in COMMAND_MODULES:
         module = importlib.import_module(module_name)
@@ -73,25 +69,7 @@ def autocompleted_parameters() -> list[tuple[str, str, app_commands.Parameter]]:
                         walk(member.app_command)
                 elif isinstance(member, app_commands.Command | app_commands.Group):
                     walk(member)
-    return found
 
-
-PARAMETERS = autocompleted_parameters()
-
-
-def test_the_command_tree_actually_uses_autocomplete() -> None:
-    """Guards the walker itself: an empty list would make every check below vacuous."""
-    assert PARAMETERS
-    assert {command for command, _, _ in PARAMETERS} >= {"build browse", "build submit", "search"}
-
-
-@pytest.mark.parametrize(
-    ("command", "parameter", "source_id"),
-    [
-        (command, parameter, source)
-        for command, parameter, handle in PARAMETERS
-        if (source := getattr(handle.autocomplete, "__squid_source__", None)) is not None
-    ],
-)
-def test_every_referenced_source_is_registered(command: str, parameter: str, source_id: str) -> None:
-    assert source_id in discord_registry(), f"/{command} {parameter} names unregistered source {source_id!r}"
+    registry = discord_registry()
+    assert sources
+    assert not {source for source in sources if source not in registry}

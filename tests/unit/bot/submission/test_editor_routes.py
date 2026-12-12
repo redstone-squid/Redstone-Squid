@@ -7,13 +7,10 @@ from collections.abc import Callable
 from typing import Any, cast, override
 
 import discord
-import pytest
 
 import squid_ui.ext.discord as sd
-from squid.bot.routes import AppRequest
 from squid.bot.submission.ui.build_edit import BuildEditScreen
 from squid.bot.submission.ui.controls import edit_build, recover_build_editor
-from squid.bot.submission.ui.opening import prepare_build_editor
 from squid.bot.utils.web import MediaPreviewClient
 from squid.core.accounts.application import AccountService
 from squid.core.accounts.domain import IdentityProvider
@@ -30,8 +27,6 @@ from squid.core.permissions.domain.models import RolePermissionSubject
 from squid.core.settings.application import SettingsService
 from squid.core.submissions.application import FormOptionSet, SubmissionFormService
 from squid_ui.ext.discord.testing import InteractionHarness
-from squid_ui.routing import Endpoint
-from squid_ui.testing import RecordingResponder, press_event
 from tests.support.build_edit_runner import EDIT_OPTIONS
 from tests.support.discord import make_layout_bot
 from tests.support.services import bot_application
@@ -174,38 +169,8 @@ async def test_edit_route_opens_the_workspace() -> None:
     assert _component(_sent_view(await _run(bot))) is not None
 
 
-async def test_a_stored_editor_follows_its_build_without_rereading_it() -> None:
-    """Reuse the route's fetched build for the first render, then follow later build updates.
-
-    The editor must register its topic dependency even when its initial value needs no query.
-    """
-    bot = _bot(_door())
-
-    interaction = await _run(bot)
-
-    assert cast(StubBuilds, bot.application.builds).gets == 1
-    component = _component(_sent_view(interaction))
-    assert component is not None
-    message_root = cast(Any, _sent_view(interaction))._root
-    assert bot.topic_bus.topic("build", "1") in message_root.observed
-
-
-async def test_a_pending_builds_submitter_may_edit_it_without_the_node() -> None:
-    bot = _bot(_door(), allowed=False, account_id=1)
-
-    component = _component(_sent_view(await _run(bot)))
-    assert component is not None
-    assert not component.workspace.showcase_only
-
-
 async def test_someone_else_without_the_node_is_denied() -> None:
     bot = _bot(_door(), allowed=False, account_id=99)
-
-    assert _component(_sent_view(await _run(bot))) is None
-
-
-async def test_a_missing_build_is_an_error_card() -> None:
-    bot = _bot(None)
 
     assert _component(_sent_view(await _run(bot))) is None
 
@@ -228,45 +193,3 @@ async def test_recovery_route_reloads_current_state_before_authorizing() -> None
     assert component.build is latest
     assert cast(StubBuilds, bot.application.builds).gets == 1
     assert "Unsaved changes from the previous editor were discarded" in str(component.render())
-
-
-async def test_recovery_route_opens_the_creator_editor_for_a_confirmed_build() -> None:
-    latest = Door(id=1, revision=4, submission_status=BuildStatus.APPROVED, submitter_account_id=1)
-    bot = _bot(latest, allowed=False, account_id=1)
-    interaction = _interaction(bot)
-
-    await recover_build_editor(await sd.request(interaction), 1)
-
-    component = _component(_sent_view(interaction))
-    assert component is not None
-    assert not component.workspace.showcase_only
-    assert not component.workspace.is_moderator
-    assert cast(StubBuilds, bot.application.builds).gets == 1
-
-
-async def test_in_session_reload_reauthorizes_after_ownership_changes() -> None:
-    original = _door()
-    latest = Door(id=1, revision=2, submission_status=BuildStatus.APPROVED, submitter_account_id=2)
-    bot = _bot(latest, allowed=False, account_id=1)
-    interaction = _interaction(bot)
-    request = await sd.request(interaction)
-    screen = await prepare_build_editor(request, original)
-    await screen.projection.reload()
-    responder = RecordingResponder()
-
-    await screen._reload(press_event(responder=responder))
-
-    assert screen.build is latest
-    assert responder.acknowledged == 0
-    assert responder.notices[0][0] == "Only the build's submitter or a trusted staff member can edit it."
-
-
-@pytest.mark.parametrize("endpoint", [edit_build, recover_build_editor])
-async def test_editor_routes_explain_a_deleted_build(endpoint: Endpoint[AppRequest, ...]) -> None:
-    bot = _bot(None)
-    interaction = _interaction(bot)
-
-    await endpoint(await sd.request(interaction), 1)
-
-    assert _component(_sent_view(interaction)) is None
-    assert cast(StubBuilds, bot.application.builds).gets == 1

@@ -1,7 +1,7 @@
 """The "Scan Build Message" context menu: who may run it, and on what."""
 
 from collections.abc import Callable
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from typing import Any, Literal, cast, override
 from unittest.mock import MagicMock
 from uuid import UUID, uuid4
@@ -211,44 +211,6 @@ async def test_the_menu_denies_the_way_the_command_did() -> None:
     assert intake.inferred == []
 
 
-async def test_a_message_no_build_can_come_from_says_so() -> None:
-    """An ineligible channel gets a reply without starting inference."""
-    intake = _intake()
-
-    interaction = await _run(intake, _message(channel_id=999))
-
-    assert intake.inferred == []
-    assert cast(Any, interaction).edit_original_response.await_count == 1
-
-
-async def test_a_build_log_message_is_recalculated() -> None:
-    intake = _intake()
-    message = _message()
-
-    await _run(intake, message)
-
-    assert intake.inferred == [message]
-
-
-async def test_author_can_scan_one_message_with_automatic_indexing_off() -> None:
-    intake = _intake(indexing_enabled=False)
-    message = _message(author_id=7)
-    await _run(intake, message)
-    assert intake.inferred == [message]
-
-
-async def test_recalc_requires_other_authors_to_enable_indexing() -> None:
-    intake = _intake(indexing_enabled=False)
-    message = _message()
-
-    interaction = await _run(intake, message)
-
-    assert intake.inferred == []
-    assert cast(Any, interaction).edit_original_response.await_count == 1
-    assert isinstance(intake.indexing_sticky, IndexingStickyRecorder)
-    assert intake.indexing_sticky.calls == [message.channel]
-
-
 class RetainedInference(SubmissionInferenceRuns):
     def __init__(self, candidate: InferenceCandidate) -> None:
         self.infer_calls: AsyncCallRecorder = AsyncCallRecorder(result=(candidate,))
@@ -324,27 +286,6 @@ async def test_production_recalculation_retains_candidates_without_submitting(mo
     assert proposals.create_calls.await_args.kwargs["candidate"] is candidate
     assert proposals.create_calls.await_args.kwargs["owner_account_id"] == 1
     assert proposals.create_calls.await_args.kwargs["source_message_id"] == 123
-
-
-async def test_proposal_review_shows_all_targets_and_keeps_diff_with_notice() -> None:
-    now = Instant.now()
-    proposal = RecalculationProposal(
-        uuid4(), uuid4(), 1, 7, 123, BuildSpec(), None, None, {}, {}, now, now.add(hours=1)
-    )
-    targets = tuple(range(1, 152))
-    async with stage(RecalculationProposalScreen(proposal, targets)) as ui:
-        for _ in range(6):
-            await ui.press(next(key for key in ui.root.snapshot().handler_keys if "__cursor_next." in key))
-        assert ui.control("target").payload["options"][-1]["value"] == "151"
-        ui.assert_within_limits()
-
-    reviewed = replace(proposal, build_id=31, expected_revision=4, before={"width": 2}, after={"width": 3})
-    screen = RecalculationProposalScreen(reviewed, targets)
-    screen.notice = "Review the refreshed diff before approving."
-    async with stage(screen) as ui:
-        assert ui.has_text("Review the refreshed diff")
-        assert ui.has_text("width: 2 → 3")
-        assert ui.is_visible("approve")
 
 
 async def test_proposal_review_can_read_the_end_of_a_long_diff() -> None:

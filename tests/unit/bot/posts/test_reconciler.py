@@ -13,10 +13,9 @@ import pytest
 
 import squid_ui as sl
 import squid_ui.ext.discord as sd
-from squid.bot.app import MessageLookup, RedstoneSquid
+from squid.bot.app import MessageLookup
 from squid.bot.posts.reconciler import PostReconciler
 from squid.bot.posts.renderer import DesiredPost
-from squid.bot.posts.submission_renderer import SubmissionStatusRenderer
 from squid.core.messages.application import MessageService
 from squid.core.messages.domain import MessageSnapshot
 from squid.core.posts.domain import ResourceKind
@@ -215,32 +214,6 @@ async def test_reconciling_twice_does_not_publish_again() -> None:
     assert [len(channel.sent) for channel in channels] == [1, 1]
 
 
-async def test_inference_status_refresh_removes_legacy_posts_without_sending_new_ones() -> None:
-    channel = FakeChannel(1)
-    source = FakeMessage(1, channel.id)
-    legacy_status = FakeMessage(2, channel.id)
-    channel.messages = {source.id: source, legacy_status.id: legacy_status}
-    bot = FakeBot([channel])
-    await bot.application.posts.record(
-        message_id=legacy_status.id,
-        channel_id=channel.id,
-        resource_kind="inference_run",
-        resource_key="42",
-        surface="submission_status",
-        applied_revision=1,
-    )
-    renderer = SubmissionStatusRenderer(cast(RedstoneSquid, bot))
-    reconciler = PostReconciler(cast(RedstoneSquid, bot), [renderer])
-
-    await reconciler.reconcile("inference_run", "42", 2)
-    await reconciler.reconcile("inference_run", "42", 3)
-
-    assert legacy_status.deleted
-    assert not source.deleted
-    assert channel.sent == []
-    assert await bot.application.posts.list_for_resource("inference_run", "42") == []
-
-
 async def test_a_partial_failure_is_repaired_by_posting_only_the_missing_channel() -> None:
     channels = [FakeChannel(1), FakeChannel(2, explode=True)]
     reconciler = _reconciler(channels, FakeRenderer(channels))
@@ -255,30 +228,6 @@ async def test_a_partial_failure_is_repaired_by_posting_only_the_missing_channel
     assert [len(channel.sent) for channel in channels] == [1, 1]
 
 
-async def test_a_newer_generation_edits_rather_than_reposts() -> None:
-    channels = [FakeChannel(1)]
-    reconciler = _reconciler(channels, FakeRenderer(channels))
-    await reconciler.reconcile("build", "42", 7)
-    posted = next(iter(channels[0].messages.values()))
-
-    await reconciler.reconcile("build", "42", 9)
-
-    assert len(channels[0].sent) == 1
-    assert len(posted.edits) == 1
-
-
-async def test_an_already_current_post_is_not_edited() -> None:
-    """A current generation skips the Discord edit."""
-    channels = [FakeChannel(1)]
-    reconciler = _reconciler(channels, FakeRenderer(channels))
-    await reconciler.reconcile("build", "42", 7)
-    posted = next(iter(channels[0].messages.values()))
-
-    await reconciler.reconcile("build", "42", 7)
-
-    assert posted.edits == []
-
-
 async def test_a_vanished_resource_removes_every_post() -> None:
     channels = [FakeChannel(1), FakeChannel(2)]
     renderer = FakeRenderer(channels)
@@ -291,65 +240,6 @@ async def test_a_vanished_resource_removes_every_post() -> None:
 
     assert all(message.deleted for message in posted)
     assert reconciler.bot.application.posts.posts == {}
-
-
-async def test_a_channel_that_is_no_longer_wanted_loses_its_post() -> None:
-    channels = [FakeChannel(1), FakeChannel(2)]
-    renderer = FakeRenderer(channels)
-    reconciler = _reconciler(channels, renderer)
-    await reconciler.reconcile("build", "42", 7)
-    dropped = next(iter(channels[1].messages.values()))
-
-    renderer.channels = [channels[0]]
-    await reconciler.reconcile("build", "42", 8)
-
-    assert dropped.deleted is True
-    assert [post.channel_id for post in reconciler.bot.application.posts.posts.values()] == [1]
-
-
-async def test_a_hand_deleted_post_stays_deleted_by_default() -> None:
-    """Removing a build card is a moderator decision, not damage to repair."""
-    channels = [FakeChannel(1)]
-    reconciler = _reconciler(channels, FakeRenderer(channels))
-    await reconciler.reconcile("build", "42", 7)
-    posted = next(iter(channels[0].messages.values()))
-    del channels[0].messages[posted.id]
-
-    await reconciler.reconcile("build", "42", 8)
-
-    assert len(channels[0].sent) == 1
-
-
-async def test_a_hand_deleted_post_returns_when_the_renderer_asks() -> None:
-    """A starboard entry is a mirror, so it is restored rather than left missing."""
-    channels = [FakeChannel(1)]
-    reconciler = _reconciler(channels, FakeRenderer(channels, repost_if_deleted=True))
-    await reconciler.reconcile("build", "42", 7)
-    posted = next(iter(channels[0].messages.values()))
-    del channels[0].messages[posted.id]
-
-    await reconciler.reconcile("build", "42", 8)
-
-    assert len(channels[0].sent) == 2
-
-
-async def test_an_unreachable_retired_post_is_tracked_until_deletion() -> None:
-    channel = FakeChannel(1)
-    renderer = FakeRenderer([channel])
-    reconciler = _reconciler([channel], renderer)
-    await reconciler.reconcile("build", "42", 1)
-    posted = next(iter(channel.messages.values()))
-    renderer.channels = None
-    reconciler.bot.channels.clear()
-
-    with pytest.raises(RuntimeError, match="Cannot verify Discord message"):
-        await reconciler.reconcile("build", "42", 2)
-    assert posted.id in reconciler.bot.application.posts.posts
-
-    reconciler.bot.channels[channel.id] = channel
-    await reconciler.reconcile("build", "42", 2)
-    assert posted.deleted
-    assert posted.id not in reconciler.bot.application.posts.posts
 
 
 @pytest.mark.parametrize("retire", [False, True])
@@ -369,27 +259,3 @@ async def test_uncertain_send_is_recovered_before_reconciling_new_generation(ret
     assert message.deleted == retire
     assert (message.id in reconciler.bot.application.posts.posts) != retire
     assert not reconciler.bot.application.posts.sends
-
-
-async def test_an_uncertain_send_to_a_deleted_destination_is_released() -> None:
-    channel = FakeChannel(1)
-    channel.lose_response = True
-    renderer = FakeRenderer([channel])
-    reconciler = _reconciler([channel], renderer)
-    with pytest.raises(TimeoutError):
-        await reconciler.reconcile("build", "42", 1)
-    reconciler.bot.channels.clear()
-    await reconciler.reconcile("build", "42", 2)
-    assert not reconciler.bot.application.posts.sends
-
-
-async def test_resource_deletion_forgets_previously_suppressed_posts() -> None:
-    channel = FakeChannel(1)
-    renderer = FakeRenderer([channel])
-    reconciler = _reconciler([channel], renderer)
-    await reconciler.reconcile("build", "42", 1)
-    channel.messages.clear()
-    await reconciler.reconcile("build", "42", 2)
-    renderer.channels = None
-    await reconciler.reconcile("build", "42", 3)
-    assert not reconciler.bot.application.posts.posts

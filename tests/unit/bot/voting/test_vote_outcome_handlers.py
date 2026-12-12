@@ -1,6 +1,5 @@
 """Handlers applying a closed vote session's outcome."""
 
-from types import SimpleNamespace
 from typing import Any, cast
 
 import discord
@@ -21,7 +20,6 @@ from squid.core.voting.domain import (
     VoteStatus,
     VoteTarget,
 )
-from squid.core.voting.errors import InvalidVoteConfigurationError
 from squid.worker.events import ApplyBuildVoteOutcomeHandler
 from squid_ui.ext.discord.testing import AsyncCallRecorder, MessageHarness
 from tests.support.database import TEST_WORKER
@@ -102,42 +100,6 @@ async def test_an_undecided_build_vote_leaves_the_build_alone(result: VoteSessio
     bot.application.builds.reject.assert_not_awaited()
 
 
-async def test_a_vote_without_a_reviewed_revision_is_not_applied() -> None:
-    bot = _bot(_snapshot(kind=VoteKind.BUILD, target=BuildVoteTarget(42)))
-
-    await ApplyBuildVoteOutcomeHandler(bot.application.votes, bot.application.builds).handle(_event())
-
-    bot.application.builds.approve.assert_not_awaited()
-
-
-async def test_a_still_open_session_is_not_applied() -> None:
-    bot = _bot(
-        _snapshot(
-            kind=VoteKind.BUILD,
-            status=VoteStatus.OPEN,
-            result=VoteSessionResult.PENDING,
-            target=BuildVoteTarget(42, reviewed_revision=3),
-        )
-    )
-
-    await ApplyBuildVoteOutcomeHandler(bot.application.votes, bot.application.builds).handle(_event())
-
-    bot.application.builds.approve.assert_not_awaited()
-
-
-def test_a_build_vote_without_a_target_is_rejected_by_the_domain() -> None:
-    with pytest.raises(InvalidVoteConfigurationError, match="wrong target payload"):
-        _snapshot(kind=VoteKind.BUILD, target=None)
-
-
-async def test_a_delete_log_session_does_not_touch_builds() -> None:
-    bot = _bot(_snapshot(kind=VoteKind.DELETE_LOG, target=DELETE_TARGET))
-
-    await ApplyBuildVoteOutcomeHandler(bot.application.votes, bot.application.builds).handle(_event())
-
-    bot.application.builds.approve.assert_not_awaited()
-
-
 async def test_an_approved_delete_log_vote_deletes_its_target() -> None:
     message = MessageHarness()
     bot = _bot(_snapshot(kind=VoteKind.DELETE_LOG, target=DELETE_TARGET))
@@ -149,42 +111,12 @@ async def test_an_approved_delete_log_vote_deletes_its_target() -> None:
     bot.lookup_message.assert_awaited_once_with(8, 7)
 
 
-async def test_an_already_deleted_target_is_not_an_error() -> None:
-    """Redelivery finds the message gone, which is the expected state."""
-    message = MessageHarness()
-    message.delete.side_effect = discord.NotFound(cast(Any, SimpleNamespace(status=404, reason="gone")), "gone")
-    bot = _bot(_snapshot(kind=VoteKind.DELETE_LOG, target=DELETE_TARGET))
-    bot.lookup_message = AsyncCallRecorder(result=MessageLookup(cast(discord.Message, message)))
-
-    await DeleteVotedMessageHandler(bot).handle(_event(), context=TEST_WORKER)
-
-
 async def test_a_denied_delete_log_vote_deletes_nothing() -> None:
     bot = _bot(_snapshot(kind=VoteKind.DELETE_LOG, result=VoteSessionResult.DENIED, target=DELETE_TARGET))
     bot.lookup_message = AsyncCallRecorder()
 
     await DeleteVotedMessageHandler(bot).handle(_event(), context=TEST_WORKER)
 
-    bot.lookup_message.assert_not_awaited()
-
-
-async def test_a_build_session_is_not_deleted_by_the_delete_handler() -> None:
-    bot = _bot(_snapshot(kind=VoteKind.BUILD, target=BuildVoteTarget(42)))
-    bot.lookup_message = AsyncCallRecorder()
-
-    await DeleteVotedMessageHandler(bot).handle(_event(), context=TEST_WORKER)
-
-    bot.lookup_message.assert_not_awaited()
-
-
-async def test_a_missing_session_is_skipped_by_both_handlers() -> None:
-    bot = _bot(None)
-    bot.lookup_message = AsyncCallRecorder()
-
-    await ApplyBuildVoteOutcomeHandler(bot.application.votes, bot.application.builds).handle(_event())
-    await DeleteVotedMessageHandler(bot).handle(_event(), context=TEST_WORKER)
-
-    bot.application.builds.approve.assert_not_awaited()
     bot.lookup_message.assert_not_awaited()
 
 

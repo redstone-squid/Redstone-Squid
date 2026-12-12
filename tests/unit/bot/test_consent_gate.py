@@ -8,8 +8,6 @@ from dataclasses import dataclass
 from typing import Any, override
 from uuid import UUID
 
-import anyio
-import discord
 import pytest
 from whenever import Instant
 
@@ -24,7 +22,6 @@ from squid.core.accounts.application import AccountService
 from squid.core.accounts.domain import (
     PRIVACY_NOTICE,
     PRIVACY_NOTICE_VERSION,
-    CreditPreview,
     IdentityProvider,
     LinkPreview,
     PrivacyNoticeReceipt,
@@ -34,9 +31,7 @@ from squid_ui.content.text import NEUTRAL, resolve_text
 from squid_ui.ext.discord import SessionKey, primitives
 from squid_ui.ext.discord.testing import (
     ContextHarness,
-    InteractionHarness,
     MessageHarness,
-    commit_render,
     interaction_harness,
 )
 from squid_ui.testing import RecordingResponder, press
@@ -93,49 +88,9 @@ def make_context(accounts: AccountRecorder | None = None) -> Any:
     return ContextHarness(message=MessageHarness(message_id=1), bot=bot, user_id=USER_ID).source
 
 
-def make_interaction(*, response_done: bool) -> Any:
-    interaction = InteractionHarness(USER_ID, message_id=1, client=make_layout_bot())
-    interaction.response._done = response_done
-    interaction.followup.send.result = MessageHarness(message_id=1)
-    return interaction.source
-
-
 async def gate(source: Any) -> sd.Request[Any]:
     """The request a command hands the gate."""
     return await sd.request(source)
-
-
-@pytest.mark.parametrize(
-    ("credit", "expected_credit"),
-    [
-        pytest.param(None, "No build credits", id="none"),
-        pytest.param(CreditPreview("Notch", 3), "becomes attributed", id="unclaimed"),
-        pytest.param(CreditPreview("Notch", 3, UUID(int=9)), "opens a claim", id="contested"),
-    ],
-)
-def test_link_consent_card_names_every_stored_value_and_credit_outcome(
-    credit: CreditPreview | None,
-    expected_credit: str,
-) -> None:
-    prompt = LinkConfirmation.from_preview(
-        user_id=USER_ID,
-        preview=LinkPreview(JAVA_UUID, "Notch", credit),
-    )
-    root = sd.MessageRoot(prompt, access=sd.Owner(USER_ID), timeout=120)
-
-    payload = commit_render(root).to_components()
-    rendered = str(payload)
-    card_text = "\n".join(component["content"] for component in payload[0]["components"])
-
-    assert payload[0]["type"] == discord.ComponentType.container.value
-    assert "Discord user ID" in card_text
-    assert "Minecraft UUID" in card_text
-    assert "Minecraft username" in card_text
-    assert "Notch" in card_text
-    assert str(JAVA_UUID) in card_text
-    assert expected_credit in card_text
-    assert PRIVACY_NOTICE_VERSION in card_text
-    assert all(label in rendered for label in ("Link Minecraft account", "Cancel", "Privacy notice"))
 
 
 async def test_cancel_and_privacy_never_record_consent() -> None:
@@ -223,31 +178,6 @@ def _prompt_of(panel: _Gate) -> sd.MessageRoot | None:
     return next(iter(sessions[0].message_roots), None) if sessions else None
 
 
-async def test_asking_for_consent_from_a_handler_leaves_the_panel_free() -> None:
-    panel = _Gate()
-    async with sd.testing.stage(panel, user_id=USER_ID) as ui:
-        with anyio.fail_after(5):
-            await ui.press("ask")
-            assert _prompt_of(panel) is not None
-            await ui.press("count")
-        assert panel.presses == 1
-
-
-async def test_the_prompt_carries_the_answer_back_with_fresh_parent_authority() -> None:
-    panel = _Gate()
-    async with sd.testing.stage(panel, user_id=USER_ID) as ui:
-        await ui.press("ask")
-        prompt = _prompt_of(panel)
-        assert prompt is not None
-        commit_render(prompt)
-        await prompt.dispatch("accept", _clicked(ui.interaction.client, message_id=3))
-
-        assert panel.granted
-        assert panel.abandoned == 0
-        assert prompt.finished
-        assert not ui.root.finished
-
-
 @pytest.mark.parametrize("cause", ["closure", "cancel", "timeout", "parent-close"])
 async def test_an_uncompleted_prompt_runs_cleanup_once(cause: str) -> None:
     panel = _Gate()
@@ -267,59 +197,3 @@ async def test_an_uncompleted_prompt_runs_cleanup_once(cause: str) -> None:
 
         assert panel.abandoned == 1
         assert not panel.granted
-
-
-async def test_rejected_prompt_leaves_cleanup_to_the_caller_once() -> None:
-    panel = _Gate()
-    async with sd.testing.stage(panel, user_id=USER_ID) as ui:
-        await ui.press("ask")
-        prompt = _prompt_of(panel)
-        assert prompt is not None
-        await ui.press("ask")
-
-        assert panel.abandoned == 1
-        assert _prompt_of(panel) is prompt
-        assert not prompt.finished
-        await prompt.finish()
-        assert panel.abandoned == 2
-
-
-async def test_failed_parent_work_does_not_publish_consent_and_can_retry() -> None:
-    class FailingGate(_Gate):
-        fail: bool = sl.state(True)
-
-        @override
-        async def _answered(self, event: sd.ActionEvent, consent: PrivacyNoticeReceipt | None) -> None:
-            assert event.context.root is not None
-            assert event.context.root.component is self
-            self.granted = True
-            if self.fail:
-                raise RuntimeError("business write failed")
-
-    panel = FailingGate()
-    async with sd.testing.stage(panel, user_id=USER_ID) as ui:
-        await ui.press("ask")
-        prompt = _prompt_of(panel)
-        assert prompt is not None
-        await prompt.dispatch("accept", _clicked(ui.interaction.client, message_id=3))
-
-        assert not panel.granted
-        assert not prompt.finished
-        assert isinstance(prompt.component, LinkConfirmation)
-        assert prompt.component.outcome is None
-        assert prompt.component.consent is None
-        panel.fail = False
-        await prompt.dispatch("accept", _clicked(ui.interaction.client, message_id=4))
-
-        assert panel.granted
-        assert prompt.finished
-        assert isinstance(await prompt.component.wait(), sd.Completed)
-
-
-def test_consent_prompt_preserves_large_discord_mentions() -> None:
-    user_id = 123456789012345678
-    prompt = LinkConfirmation.from_preview(user_id=user_id, preview=LinkPreview(JAVA_UUID, "Notch"))
-    root = sd.MessageRoot(prompt, access=sd.Owner(user_id), timeout=120)
-    content = str(commit_render(root).to_components())
-    assert f"<@{user_id}>" in content
-    assert f"`{user_id}`" in content

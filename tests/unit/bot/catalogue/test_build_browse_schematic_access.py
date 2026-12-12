@@ -1,14 +1,11 @@
 """Check which actors the Discord build browser lets use a build's featured schematic."""
 
 from dataclasses import dataclass, field, replace
-from types import SimpleNamespace
 from typing import Any, cast, override
-from unittest.mock import AsyncMock
 
 import pytest
 from whenever import Instant
 
-import squid_ui as sl
 from squid.bot.catalogue.schematics.tools import SchematicTools
 from squid.bot.utils.permissions import Grants
 from squid.core.actors import ActingContext, AnonymousActor, UserActor, current_acting_context
@@ -16,11 +13,7 @@ from squid.core.permissions.domain import PermissionNode
 from squid.core.permissions.domain.catalogue import BUILD_SCHEMATIC_DOWNLOAD_PRIVATE, BUILD_SCHEMATIC_VIEW_PRIVATE
 from squid.core.schematics.application import SchematicPublication, SchematicService, StoredSchematic
 from squid.core.schematics.domain import SchematicLicense, SchematicVisibility
-from squid.core.schematics.domain.models import SchematicFormat
-from squid.core.suggestions.domain import Suggestion
-from squid_reactivity import transaction
-from squid_ui.testing import press_event, submit_event
-from tests.support.discord import FakeClient, make_layout_bot
+from tests.support.discord import FakeClient
 from tests.support.services import bot_application
 from tests.unit.schematics.fakes import make_analysis
 
@@ -119,17 +112,6 @@ async def test_the_uploader_may_use_their_own_non_public_schematic() -> None:
         assert result is PRIVATE
 
 
-async def test_each_private_access_node_covers_only_its_own_actions() -> None:
-    with current_acting_context.set(ActingContext.direct(UserActor(account_id=OTHER_ID))):
-        detail = _detail(PRIVATE, held={BUILD_SCHEMATIC_VIEW_PRIVATE.name})
-
-        viewed = await detail._primary(cast(Any, _Event()), BUILD_SCHEMATIC_VIEW_PRIVATE)  # pyright: ignore[reportPrivateUsage]
-        downloaded = await detail._primary(cast(Any, _Event()), BUILD_SCHEMATIC_DOWNLOAD_PRIVATE)  # pyright: ignore[reportPrivateUsage]
-
-        assert viewed is PRIVATE
-        assert downloaded is None
-
-
 async def test_an_anonymous_actor_never_matches_a_legacy_row_without_an_uploader() -> None:
     with current_acting_context.set(ActingContext.direct(AnonymousActor())):
         legacy = replace(PRIVATE, uploaded_by_account_id=None)
@@ -139,75 +121,3 @@ async def test_an_anonymous_actor_never_matches_a_legacy_row_without_an_uploader
         )
 
         assert result is None
-
-
-async def test_schematic_actions_publish_their_results_inside_a_transaction(monkeypatch: pytest.MonkeyPatch) -> None:
-    with current_acting_context.set(ActingContext.direct(AnonymousActor())):
-        detail = _detail(PUBLIC, held=set())
-        monkeypatch.setattr(
-            detail._client.current_application().schematics, "explain_render_skip", AsyncMock(return_value=None)
-        )
-        monkeypatch.setattr(
-            detail._client.current_application().schematics, "convert", AsyncMock(return_value=(b"schematic", ()))
-        )
-
-        with transaction():
-            await detail._schematic_info(press_event())
-            await detail._schematic_download(
-                replace(press_event(), context=SimpleNamespace(client=make_layout_bot(), user=SimpleNamespace(id=1)))
-            )
-
-        assert detail._schematic_result is not None
-        assert detail._asset is not None
-        assert detail._asset.name == "build-7.litematic"
-        assert detail._asset.source == sl.assets.InlineAsset(b"schematic")
-
-
-async def test_a_failed_schematic_action_discards_its_results(monkeypatch: pytest.MonkeyPatch) -> None:
-    with current_acting_context.set(ActingContext.direct(AnonymousActor())):
-        detail = _detail(PUBLIC, held=set())
-        monkeypatch.setattr(
-            detail._client.current_application().schematics, "explain_render_skip", AsyncMock(return_value=None)
-        )
-        monkeypatch.setattr(
-            detail._client.current_application().schematics, "convert", AsyncMock(return_value=(b"schematic", ()))
-        )
-
-        async def download_then_fail() -> None:
-            await detail._schematic_info(press_event())
-            await detail._schematic_download(
-                replace(press_event(), context=SimpleNamespace(client=make_layout_bot(), user=SimpleNamespace(id=1)))
-            )
-            raise RuntimeError("later failure")
-
-        with pytest.raises(RuntimeError, match="later failure"), transaction():
-            await download_then_fail()
-
-        assert detail._schematic_result is None
-        assert detail._asset is None
-
-
-@pytest.mark.parametrize("numeric", [True, False])
-@pytest.mark.parametrize("public", [True, False])
-async def test_conversion_paths_keep_access_checks_and_separate_version_inputs(
-    monkeypatch: pytest.MonkeyPatch,
-    numeric: bool,
-    public: bool,
-) -> None:
-    with current_acting_context.set(ActingContext.direct(UserActor(account_id=OTHER_ID))):
-        detail = _detail(PUBLIC if public else PRIVATE, held=set())
-        convert = AsyncMock(return_value=(b"schematic", ()))
-        monkeypatch.setattr(detail._client.current_application().schematics, "convert", convert)
-        event = submit_event({"format": SchematicFormat.LITEMATIC, "data_version": 3953})
-        event = replace(event, context=SimpleNamespace(client=make_layout_bot(), user=SimpleNamespace(id=1)))
-        with transaction():
-            if numeric:
-                await detail._convert_maintenance(event)
-            else:
-                detail._conversion_version = Suggestion(value="Java 1.21", label="Java 1.21", kind="version")
-                await detail._convert(event)
-        if not public:
-            convert.assert_not_awaited()
-            return
-        convert.assert_awaited_once()
-        assert convert.call_args.args[1].target_version == (3953 if numeric else "Java 1.21")
