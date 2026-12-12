@@ -125,6 +125,32 @@ class Pattern:
     def with_contents(cls, *rules: ContentRule) -> Pattern:
         return cls(lambda opening: (PatternRules(contents=rules),))
 
+    @classmethod
+    def surface(cls, depth: Callable[[int, int, int, int], int]) -> Pattern:
+        """Place one block per column from x, y, width and height."""
+
+        def contributions(opening: Opening) -> Iterable[PatternRules]:
+            yield PatternRules(
+                frozenset((x, y, depth(x, y, opening.width, opening.height)) for x, y in opening.outline)
+            )
+
+        return cls(contributions)
+
+    def dual(self) -> Pattern:
+        """Mirror an arrangement about its deepest occupied layer."""
+
+        def contributions(opening: Opening) -> Iterable[PatternRules]:
+            parts = tuple(self.rules_for(opening))
+            middle = max(z for part in parts for _, _, z in part.door_blocks)
+
+            def mirror(cells: frozenset[Cell]) -> frozenset[Cell]:
+                return cells | frozenset((x, y, 2 * middle - z) for x, y, z in cells)
+
+            for part in parts:
+                yield PatternRules(mirror(part.door_blocks), mirror(part.clear), part.contents, part.passage_outline)
+
+        return Pattern(contributions)
+
     def compose(self, *others: Pattern) -> Pattern:
         def contributions(opening: Opening) -> Iterable[PatternRules]:
             for part in (self, *others):
@@ -242,31 +268,114 @@ def _funnel(opening: Opening) -> Iterable[PatternRules]:
     )
 
 
-def _bar(opening: Opening) -> Iterable[PatternRules]:
-    middle = opening.height // 2
-    yield PatternRules(
-        frozenset((x, y, 0) for x, y in opening.outline if y == middle),
-        frozenset((x, y, 0) for x, y in opening.outline if y != middle),
-    )
+def _vortex(opening: Opening) -> Iterable[PatternRules]:
+    n = opening.width
+    depths: dict[Point, int] = {}
+    # Visit all four arms at the same depth before stepping inward.
+    for depth in range(n // 2):
+        for column in range(n - 2 - depth):
+            x, y = column, n - 1 - depth
+            for _ in range(4):
+                depths.setdefault((x, y), depth)
+                x, y = y, n - 1 - x
+
+    # The remaining square (even) or cross (odd) closes the center.
+    for point in opening.outline:
+        depths.setdefault(point, (n - 1) // 2)
+
+    blocks = set[Cell]()
+    for (x, y), front in depths.items():
+        neighbors = ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1))
+        # A step of one already seals the passage. Back larger steps
+        # up to the layer immediately before the deeper neighbor.
+        stop = max(front + 1, *(depths.get(p, front) for p in neighbors))
+        blocks.update((x, y, z) for z in range(front, stop))
+    yield PatternRules(frozenset(blocks))
 
 
+def _perforated(opening: Opening, filled: Callable[[int, int], bool]) -> PatternRules:
+    face = frozenset((x, y, 0) for x, y in opening.outline)
+    blocks = frozenset(cell for cell in face if filled(cell[0], cell[1]))
+    return PatternRules(blocks, face - blocks)
+
+
+def _sissy_bar(opening: Opening) -> Iterable[PatternRules]:
+    yield _perforated(opening, lambda x, y: min(y, opening.height - 1 - y) % 2 == 1)
+
+
+def _checkerboard(opening: Opening) -> Iterable[PatternRules]:
+    yield _perforated(opening, lambda x, y: (x + opening.height - 1 - y) % 2 == 0)
+
+
+def _full_checkerboard(opening: Opening) -> Iterable[PatternRules]:
+    for face in _checkerboard(opening):
+        yield PatternRules(
+            face.door_blocks | frozenset((x, y, 1) for x, y, _ in face.clear),
+            face.clear,
+            (ContentRule(Region.DOOR_BLOCKS, Phase.CLOSED, "quartz_like"),),
+        )
+
+
+# Depth increases away from the viewer. x and y start at the bottom left.
 PANEL = Pattern(_panel)
 FUNNEL = Pattern(_funnel)
-BAR = Pattern(_bar)
-_INVERTED_FUNNEL = FUNNEL.transformed(FrameTransform.INVERTED)
-_VERTICAL_BAR = BAR.transformed(FrameTransform.VERTICAL)
+ASDJKE = Pattern.surface(lambda x, y, w, h: max(w - 1 - x, y) % 2)
+CAVE = Pattern.surface(lambda x, y, w, h: min(x, w - 1 - x) + min(y, h - 1 - y))
+CORNER = Pattern.surface(lambda x, y, w, h: max(w, h) - 1 - max(w - 1 - x, y))
+DUAL_CAVE_CORNER = Pattern.surface(lambda x, y, w, h: min(x + y, w + h - 2 - x - y))
+GOLD_PLAY_BUTTON = Pattern.surface(lambda x, y, w, h: int(1 <= x <= 3 and abs(y - 2) <= 3 - x))
+VORTEX = Pattern(_vortex)
+PITCH = Pattern.surface(lambda x, y, w, h: y)
+BAR = Pattern.surface(lambda x, y, w, h: min(y, h - 1 - y))
+WINDOWS = Pattern.surface(lambda x, y, w, h: 1 - x + y)
+SISSY_BAR = Pattern(_sissy_bar)
+CHECKERBOARD = Pattern(_checkerboard)
+FULL_CHECKERBOARD = Pattern(_full_checkerboard)
+VAULT = FUNNEL.dual()
 
 
 def arrangements(opening: Opening) -> Iterable[tuple[str, int, Pattern]]:
-    """Suggest the existing schematic arrangements at this opening."""
+    """Suggest placements in either direction along the hallway axis."""
     yield "flat", 0, PANEL
-    if len(opening.outline) == opening.width * opening.height and min(opening.width, opening.height) >= 3:
-        yield "stepped_funnel", 1, FUNNEL
-        yield "stepped_funnel", -1, _INVERTED_FUNNEL
-    if opening.width >= 3 and opening.width % 2:
-        yield "center_bar", 0, _VERTICAL_BAR
-    if opening.height >= 3 and opening.height % 2:
-        yield "horizontal_bar", 0, BAR
+    w, h = opening.width, opening.height
+    if len(opening.outline) != w * h:
+        return
+    if h >= 3:
+        yield "sissy_bar", 0, SISSY_BAR
+    if min(w, h) >= 2:
+        yield "checkerboard", 0, CHECKERBOARD
+        if w % 2 == h % 2 == 0:
+            yield "checkerboard", 0, CHECKERBOARD.transformed(FrameTransform.VERTICAL)
+
+    surfaces = dict[str, Pattern]()
+    if min(w, h) >= 3:
+        surfaces.update(stepped_funnel=FUNNEL, vault=VAULT, cave=CAVE)
+    if min(w, h) >= 2:
+        surfaces.update(
+            asdjke=ASDJKE, corner=CORNER, dual_cave_corner=DUAL_CAVE_CORNER, full_checkerboard=FULL_CHECKERBOARD
+        )
+        if w % 2 == h % 2 == 0:
+            alternate = FULL_CHECKERBOARD.transformed(FrameTransform.VERTICAL)
+            yield "full_checkerboard", 1, alternate
+            yield "full_checkerboard", -1, alternate.transformed(FrameTransform.INVERTED)
+    if w == h == 2:
+        surfaces["windows"] = WINDOWS
+    if w == h == 5:
+        surfaces["gold_play_button"] = GOLD_PLAY_BUTTON
+    if w == h and w >= 4:
+        surfaces["vortex"] = VORTEX
+    if h >= 2:
+        surfaces["pitch"] = PITCH
+    if w >= 2:
+        surfaces["yaw"] = PITCH.transformed(FrameTransform.VERTICAL)
+    if h >= 3:
+        surfaces["bar"] = BAR
+    if w >= 3:
+        surfaces["vertical_bar"] = BAR.transformed(FrameTransform.VERTICAL)
+    for name, pattern in surfaces.items():
+        yield name, 1, pattern
+        if pattern is not VAULT:
+            yield name, -1, pattern.transformed(FrameTransform.INVERTED)
 
 
 def door_compositions(opening: Opening) -> Iterable[tuple[str, ContentRule]]:
