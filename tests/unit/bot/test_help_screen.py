@@ -302,7 +302,7 @@ async def test_open_subcommand_help_and_return_to_the_group() -> None:
         screen = HelpScreen(_client(), cog._all_commands(), None)
         async with sd.testing.stage(screen) as ui:
             await ui.select("commands.open", ["build"])
-            await ui.select("subcommands-0", ["build show"])
+            await ui.select("subcommands", ["build show"])
             assert "## /build show" in ui.texts()
             assert "Show a build." in ui.texts()
             await ui.press("back")

@@ -65,18 +65,16 @@ class RecalculationProposalScreen(sd.Screen[None, Any, "RedstoneSquid"]):
                 nodes.append(
                     sl.paragraph(tr(t"recalculation-choose-target = Choose a target build to review the changes."))
                 )
-                menus = [
+                nodes.append(
                     sl.choices(
                         *(
                             sl.choice(md_tr(t"recalculation-target = Build #{target}"), key=str(target))
-                            for target in self.targets[start : start + 25]
+                            for target in self.targets
                         ),
-                        key=f"target-{start}",
+                        key="target",
                         on_change=self._match,
-                    ).unbreakable()
-                    for start in range(0, len(self.targets), 25)
-                ]
-                nodes.append(sl.paginated(*menus, key="targets", title=""))
+                    ).windowed()
+                )
             else:
                 nodes.append(sl.note(tr(t"recalculation-no-target = No existing build is linked to this message.")))
         else:

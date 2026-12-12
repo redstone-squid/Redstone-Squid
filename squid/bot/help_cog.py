@@ -137,18 +137,13 @@ class HelpScreen(sd.Screen):
         return sl.section(
             sl.paginated(
                 sl.paragraph(description, key="description"),
-                *(
-                    sl.choices(
-                        *(
-                            sl.choice(f"/{child.qualified_name}", key=child.qualified_name)
-                            for child in children[start : start + 25]
-                        ),
-                        key=f"subcommands-{start}",
-                        placeholder=tr(t"help-choose-subcommand = Choose a subcommand"),
-                        on_change=self._open_child_help,
-                    )
-                    for start in range(0, len(children), 25)
-                ),
+                bool(children)
+                and sl.choices(
+                    *(sl.choice(f"/{child.qualified_name}", key=child.qualified_name) for child in children),
+                    key="subcommands",
+                    placeholder=tr(t"help-choose-subcommand = Choose a subcommand"),
+                    on_change=self._open_child_help,
+                ).windowed(),
                 key=f"help:{qualified_name}",
                 title=heading,
             ),

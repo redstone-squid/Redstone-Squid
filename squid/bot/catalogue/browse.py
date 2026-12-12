@@ -83,9 +83,6 @@ type RefreshPosts = Callable[[int], Awaitable[None]]
 
 router = AppRoutes()
 
-MAX_CREDITS_LISTED = 25
-"""Maximum credits offered by one Discord select."""
-
 
 class _BuildSource(sl.sources.OffsetSource[ListedBuild]):
     def __init__(
@@ -1216,12 +1213,12 @@ def credit_choices(
                 if credit.name_id is not None
                 else tr(t"build-credit-search-name = Builds credited to this name"),
             )
-            for position, credit in enumerate(credits[:MAX_CREDITS_LISTED])
+            for position, credit in enumerate(credits)
         ),
         key="creators",
         placeholder=tr(t"build-credit-choice = Explore creators"),
         on_change=partial(_open_credit, credits, owners),
-    )
+    ).windowed()
 
 
 async def _open_credit(

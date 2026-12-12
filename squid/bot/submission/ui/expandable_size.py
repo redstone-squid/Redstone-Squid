@@ -168,13 +168,13 @@ class ExpansionScreen(sd.Screen[None]):
                 sl.choices(
                     *(
                         sl.choice(_variant_name(branch, number)[:100], key=str(number))
-                        for number, branch in enumerate(branches[:25])
+                        for number, branch in enumerate(branches)
                     ),
                     selection=(str(index),),
                     key="variant",
                     placeholder=tr(t"expansion-pick-variant = Variant to edit"),
                     on_change=self._pick_variant,
-                )
+                ).windowed(initial=str(index))
             )
         branch = branches[index] if branches else ExpansionBranch()
         nodes.append(sl.paragraph(_branch_text(branch, index, several=len(branches) > 1)))
@@ -207,11 +207,11 @@ class ExpansionScreen(sd.Screen[None]):
             nodes.append(sl.paragraph(Text.join("\n", (tr(t"expansion-other-parameters = Other parameters"), *lines))))
             nodes.append(
                 sl.choices(
-                    *(sl.choice(parameter.name, key=parameter.name) for parameter in others[:25]),
+                    *(sl.choice(parameter.name, key=parameter.name) for parameter in others),
                     key="parameter",
                     placeholder=tr(t"expansion-edit-parameter = Edit a parameter…"),
                     on_change=self._pick_parameter,
-                )
+                ).windowed()
             )
         nodes.append(
             sl.action_row(

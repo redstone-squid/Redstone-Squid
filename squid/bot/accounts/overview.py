@@ -42,8 +42,6 @@ from squid_ui.ext.discord.target_types import ComponentsV2Target
 if TYPE_CHECKING:
     from squid.bot.app import RedstoneSquid
 
-MAX_LISTED = 25
-"""Maximum identities offered by one Discord select."""
 
 type LinkConfirmationAnswer = Callable[[sd.ActionEvent, PrivacyNoticeReceipt | None], Awaitable[None]]
 
@@ -111,12 +109,8 @@ class AccountOverview(sl.Component[ComponentsV2Target, sd.Request]):
             self.selected_id = None
 
     @property
-    def identities(self) -> tuple[AccountIdentity, ...]:
-        return self._identities[:MAX_LISTED]
-
-    @property
     def selected(self) -> AccountIdentity | None:
-        return next((identity for identity in self.identities if identity.id == self.selected_id), None)
+        return next((identity for identity in self._identities if identity.id == self.selected_id), None)
 
     @property
     def page_hidden(self) -> bool:
@@ -142,7 +136,7 @@ class AccountOverview(sl.Component[ComponentsV2Target, sd.Request]):
             )
         ]
         identity = self.selected
-        if self.identities:
+        if self._identities:
             nodes.extend(
                 (
                     sl.note(
@@ -157,14 +151,14 @@ class AccountOverview(sl.Component[ComponentsV2Target, sd.Request]):
                                 key=str(linked.id),
                                 description=self._identity_visibility(linked),
                             )
-                            for linked in self.identities
+                            for linked in self._identities
                             # ORM identity columns may still be None before flush.
                             if linked.id is not None  # pyright: ignore[reportUnnecessaryComparison]
                         ),
                         key="identity",
                         selection=(str(self.selected_id),) if self.selected_id is not None else (),
                         on_change=self._selection_changed,
-                    ),
+                    ).windowed(),
                 )
             )
         nodes.append(
@@ -199,7 +193,7 @@ class AccountOverview(sl.Component[ComponentsV2Target, sd.Request]):
                     on_label=tr(t"account-view-shown-on-page = Shown"),
                     off_label=tr(t"account-view-hidden-from-page = Hidden"),
                 ),
-                bool(self.identities)
+                bool(self._identities)
                 and sl.action(
                     tr(t"account-view-unlink = Unlink account"),
                     self._unlink,
@@ -280,7 +274,7 @@ class AccountOverview(sl.Component[ComponentsV2Target, sd.Request]):
 
     def _fields(self) -> list[sl.semantic.Field]:
         fields = own_profile_fields(self._profile)
-        fields += [sl.field(_identity_label(identity), self.identity_detail(identity)) for identity in self.identities]
+        fields += [sl.field(_identity_label(identity), self.identity_detail(identity)) for identity in self._identities]
         if not fields:
             fields.append(
                 sl.field(

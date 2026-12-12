@@ -21,9 +21,6 @@ from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 router = AppRoutes()
 
-MAX_LISTED = 25
-"""Maximum names offered by one Discord select."""
-
 
 class CreatorPage(sd.Screen[None, Any, RedstoneSquid]):
     """A creator's public profile, rendered from the same filtered view the API serves.
@@ -81,22 +78,20 @@ class CreatorPage(sd.Screen[None, Any, RedstoneSquid]):
             )
         nodes: list[sl.LayoutNode[ComponentsV2Target, AppRequest]] = [card]
         if not profile.hidden and len(profile.aliases) > 1:
-            nodes.extend(
-                (
-                    sl.choices(
-                        *(
-                            sl.choice(
-                                truncate_display_text(alias.name, 95),
-                                key=str(index),
-                                description=build_count(alias.build_count),
-                            )
-                            for index, alias in enumerate(profile.aliases[:MAX_LISTED])
-                        ),
-                        key="credited-as",
-                        placeholder=tr(t"creator-name-portfolio = Explore a credited name"),
-                        on_change=self._open_name,
+            nodes.append(
+                sl.choices(
+                    *(
+                        sl.choice(
+                            truncate_display_text(alias.name, 95),
+                            key=str(index),
+                            description=build_count(alias.build_count),
+                        )
+                        for index, alias in enumerate(profile.aliases)
                     ),
-                )
+                    key="credited-as",
+                    placeholder=tr(t"creator-name-portfolio = Explore a credited name"),
+                    on_change=self._open_name,
+                ).windowed()
             )
         nodes.append(
             sl.actions(
@@ -160,12 +155,12 @@ class CreditedNamePage(sd.Screen[None, Any, RedstoneSquid]):
                             key=str(owner.account_id),
                             description=build_count(owner.build_count),
                         )
-                        for owner in self.owners[:MAX_LISTED]
+                        for owner in self.owners
                     ),
                     key="owners",
                     placeholder=tr(t"credit-profiles = Creators credited under this name"),
                     on_change=self._profile,
-                )
+                ).windowed()
             )
         nodes.append(
             sl.action_row(

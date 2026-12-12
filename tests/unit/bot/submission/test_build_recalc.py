@@ -333,9 +333,9 @@ async def test_proposal_review_shows_all_targets_and_keeps_diff_with_notice() ->
     )
     targets = tuple(range(1, 152))
     async with stage(RecalculationProposalScreen(proposal, targets)) as ui:
-        while not any("target-150" in key for key in ui.root.snapshot().handler_keys):
+        for _ in range(6):
             await ui.press(next(key for key in ui.root.snapshot().handler_keys if "__cursor_next." in key))
-        assert ui.control("target-150").payload["options"][-1]["value"] == "151"
+        assert ui.control("target").payload["options"][-1]["value"] == "151"
         ui.assert_within_limits()
 
     reviewed = replace(proposal, build_id=31, expected_revision=4, before={"width": 2}, after={"width": 3})
