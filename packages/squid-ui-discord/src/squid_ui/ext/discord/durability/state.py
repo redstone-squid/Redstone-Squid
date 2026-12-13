@@ -510,7 +510,8 @@ class ComponentRegistry:
             cursors=dict(state.presentation.cursors),
             node_values=dict(state.presentation.node_values),
         )
-        tree = render_component_tree(root, runtime=message_root.runtime)
+        with message_root.presentation_scope():
+            tree = render_component_tree(root, runtime=message_root.runtime, context=dict(message_root.runtime.context))
         if set(by_path) != set(tree.components):
             message = "restored component tree does not match the state paths"
             raise MessageRootStateError(message)

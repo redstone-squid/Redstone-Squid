@@ -5,8 +5,8 @@ Delivery settles each candidate before the presenter follows visible resources.
 
 import asyncio
 import logging
-from collections.abc import AsyncGenerator, Awaitable, Callable, Generator, Sequence
-from contextlib import ExitStack, asynccontextmanager, contextmanager
+from collections.abc import AsyncGenerator, Awaitable, Callable, Sequence
+from contextlib import ExitStack, asynccontextmanager
 from dataclasses import dataclass, replace
 from functools import partial
 from typing import TYPE_CHECKING, Any
@@ -132,7 +132,6 @@ class _Presenter[RenderTargetT: DiscordTarget]:
         self.root = root
         """The root whose configuration this presents and whose views dispatch back to it."""
         self._binding = binding
-        self._presentation_values = tuple((var, var.get()) for var in root.config.presentation_variables)
         self.lock = asyncio.Lock()
         self._before_wait: Callable[[], Awaitable[object]] | None = None
         self.delivery = _MessageDelivery[RenderTargetT](root, self.plan_environment)
@@ -188,12 +187,13 @@ class _Presenter[RenderTargetT: DiscordTarget]:
             message = "a delivery candidate is already staged"
             raise RuntimeError(message)
         runtime = self.root.runtime
-        render = runtime.prepare(terminal=self.root.finished)
-        try:
-            candidate = self.draw(self.plan_tree(render), disabled=disabled)
-        except BaseException:
-            runtime.discard(render)
-            raise
+        with self.root.presentation_scope():
+            render = runtime.prepare(terminal=self.root.finished)
+            try:
+                candidate = self.draw(self.plan_tree(render), disabled=disabled)
+            except BaseException:
+                runtime.discard(render)
+                raise
         self.publication.stage_only(candidate)
         return candidate
 
@@ -445,14 +445,6 @@ class _Presenter[RenderTargetT: DiscordTarget]:
 
     # --- Loading and presenting --------------------------------------------------------
 
-    @contextmanager
-    def scope(self) -> Generator[None]:
-        """Bind the presentation variables captured when the root was constructed."""
-        with ExitStack() as bindings:
-            for variable, value in self._presentation_values:
-                bindings.enter_context(variable.set(value))
-            yield
-
     @asynccontextmanager
     async def rendering(
         self,
@@ -479,7 +471,7 @@ class _Presenter[RenderTargetT: DiscordTarget]:
             await self.lock.acquire()
         try:
             self._before_wait = before_wait
-            with self.scope():
+            with self.root.presentation_scope():
                 yield
         finally:
             self._before_wait = None

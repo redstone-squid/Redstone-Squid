@@ -8,7 +8,8 @@ Dispatch runs access checks, action policy, guards and the handler transaction.
 import logging
 import secrets
 import weakref
-from collections.abc import Awaitable, Callable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Generator, Mapping, Sequence
+from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
 from dataclasses import field as dataclass_field
 from typing import TYPE_CHECKING, Any, Unpack, cast, overload
@@ -18,7 +19,7 @@ from squid_reactivity.subscriptions import Subscriptions
 from squid_reactivity.topics import CellAddress, DependencyAddress
 from squid_reactivity.transactions import current_origin, current_transaction
 from squid_ui.chrome import CHROME_CONTEXT, LOCALIZATION_CONTEXT, localize_chrome
-from squid_ui.content.text import Localization, TextLike
+from squid_ui.content.text import Localization, TextLike, localization_scope
 from squid_ui.errors import LayoutSearchExhaustedError, UnsolvableLayoutError
 from squid_ui.ext.discord import delivery as deliver
 from squid_ui.ext.discord._shutdown import Shutdown
@@ -207,9 +208,9 @@ class MessageRoot[
         self.component = cast(Component[RenderTargetT, Any], component)
         self.clock = config.clock
         self._born = self.clock()  # Diagnostics only; the presenter keeps the idle clock.
-        self.localization = config.localization
+        self._presentation_values = tuple((var, var.get()) for var in config.presentation_variables)
         self.palette = config.palette
-        self.chrome = localize_chrome(config.chrome, self.localization)
+        self.chrome = localize_chrome(config.chrome, config.localization)
         self.nav = config.nav if config.nav is not None else auto_nav
         self.runtime = ComponentRuntime(
             component,
@@ -218,7 +219,7 @@ class MessageRoot[
             on_service_error=self._service_failed,
             context={
                 CHROME_CONTEXT: self.chrome,
-                LOCALIZATION_CONTEXT: self.localization,
+                LOCALIZATION_CONTEXT: config.localization,
                 NAV_FACTORY_CONTEXT: self.nav,
             },
         )
@@ -478,13 +479,27 @@ class MessageRoot[
     def invalidate(self) -> None:
         self.runtime.invalidate()
 
+    @property
+    def localization(self) -> Localization:
+        """The catalog used for component reads and planning."""
+        return cast(Localization, self.runtime.context[LOCALIZATION_CONTEXT])
+
+    @contextmanager
+    def presentation_scope(self) -> Generator[None]:
+        """Bind mount-time display values and the locale current at entry.
+
+        An action can change the language, so its redraw enters a fresh scope.
+        """
+        with ExitStack() as bindings, localization_scope(self.localization):
+            for variable, value in self._presentation_values:
+                bindings.enter_context(variable.set(value))
+            yield
+
     def localize(self, localization: Localization) -> None:
         """Change the locale used by the next render of this live message root."""
-        self.localization = localization
         self.chrome = localize_chrome(self.config.chrome, localization)
         self.runtime.set_context(CHROME_CONTEXT, self.chrome)
         self.runtime.set_context(LOCALIZATION_CONTEXT, localization)
-        self.invalidate()
 
     def use_palette(self, palette: Palette) -> None:
         """Change the presentation colours used by the next render."""

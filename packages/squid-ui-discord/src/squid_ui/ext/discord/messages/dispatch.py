@@ -26,7 +26,7 @@ from squid_reactivity.transactions import (
     readonly_transaction,
     transaction,
 )
-from squid_ui.content.text import TextLike, localization_scope
+from squid_ui.content.text import TextLike
 from squid_ui.errors import LayoutInvariantError, LayoutSearchExhaustedError, UnsolvableLayoutError
 from squid_ui.ext.discord import delivery as deliver
 from squid_ui.ext.discord.access import Allowed, Denied
@@ -242,7 +242,7 @@ class _Dispatch:
             "actor": self.interaction.user.id,
         }
         with (
-            localization_scope(self.root.localization),
+            self.root.presentation_scope(),
             self.root.profiler.operation(OperationKind.DISPATCH, name=self.key, attributes=attributes) as operation,
         ):
             self.profile = _DispatchProfile(
@@ -561,12 +561,11 @@ class _Dispatch:
         async def handle() -> None:
             await self._run_handler(binding, event, context, responder)
 
-        with self.presenter.scope():
-            try:
-                return await self.actions.run(request, handle, self.profile.operation)
-            finally:
-                self.release()
-                responder._start_after_commit()
+        try:
+            return await self.actions.run(request, handle, self.profile.operation)
+        finally:
+            self.release()
+            responder._start_after_commit()
 
     @contextmanager
     def _transaction(self, mode: ActionMode, context: TransactionContext) -> Generator[Transaction]:

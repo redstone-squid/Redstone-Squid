@@ -220,12 +220,13 @@ class TestRenderAndWire:
         class Localized(Component[ComponentsV2Target]):
             @override
             def render(self):
+                greeting = tr(t"test-hello = Hello")
                 return [
-                    Paragraph(tr(t"test-hello = Hello")),
+                    Paragraph(greeting),
+                    Paragraph(f"Eager: {greeting.resolve()}"),
                     Lines(("a", "b")).paged(key="lines", page_size=1),
                 ]
 
-        translated = {"Hello": "Bonjour", "Previous": "Précédent", "Next": "Suivant"}
         chrome = Chrome(previous=tr(t"test-previous = Previous"), next=tr(t"test-next = Next"))
         message_root = MessageRoot(
             Localized(), access=Everyone(), chrome=chrome, localization=Localization("en"), timeout=None
@@ -238,7 +239,7 @@ class TestRenderAndWire:
 
         texts = [item.content for item in view.walk_children() if isinstance(item, discord.ui.TextDisplay)]
         labels = [item.label for item in view.walk_children() if isinstance(item, discord.ui.Button)]
-        assert "Bonjour" in texts
+        assert texts[:2] == ["Bonjour", "Eager: Bonjour"]
         assert labels == ["Précédent", "1 / 2", "Suivant"]
         assert message_root.runtime.context[LOCALIZATION_CONTEXT] is localization
 
