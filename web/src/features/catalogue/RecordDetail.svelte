@@ -1,6 +1,6 @@
 <script lang="ts">
-  import Blocks from "@lucide/svelte/icons/blocks";
   import Flag from "@lucide/svelte/icons/flag";
+  import ListPlus from "@lucide/svelte/icons/list-plus";
   import { groupBy } from "es-toolkit";
   import type { Snippet } from "svelte";
   import type { CatalogueName, FrontierPoint, RecordView, ReleaseRun } from "@/generated/types.gen";
@@ -11,7 +11,6 @@
     recordFactLabel,
     versionScopeLabel,
   } from "@/locales/vocabulary.gen";
-  import Button from "@/ui/actions/Button.svelte";
   import DataTable from "@/ui/table/DataTable.svelte";
   import type { DataTableColumn } from "@/ui/table/types";
   import Link from "@/ui/content/Link.svelte";
@@ -22,9 +21,9 @@
   import EmptyState from "@/ui/feedback/EmptyState.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import Tabs from "@/ui/navigation/Tabs.svelte";
+  import Menu from "@/ui/overlays/Menu.svelte";
   import Picker from "@/ui/overlays/Picker.svelte";
   import PageHeader from "@/ui/patterns/PageHeader.svelte";
-  import RelatedLinks from "@/ui/patterns/RelatedLinks.svelte";
   import Section from "@/ui/patterns/Section.svelte";
   import BuildCard from "./BuildCard.svelte";
   import BuildRow from "./BuildRow.svelte";
@@ -57,20 +56,23 @@
    * tabs under the title, beside a menu of the releases this criterion is ranked at, and a table
    * shows who holds it across each run of releases. `media` replaces a sole holder's preview, such as
    * with its hydrated gallery, and `frontierChart` replaces the static frontier chart, such as
-   * with its hydrated one. Report links to a form for saying another build should hold it.
+   * with its hydrated one. The More menu holds Add to collection, at `collectionHref` until
+   * `collections` enhances it, and Report, a form for saying another build should hold it.
    */
   type Props = {
     record: RecordView;
     requestedScope?: string;
     media?: Snippet;
     frontierChart?: Snippet;
-    /** The Add to collection picker, beside the report button. */
+    collectionHref?: string;
+    /** The Add to collection picker, enhancing the More menu's link to `collectionHref`. */
     collections?: Snippet;
     /** Never rendered. Astro's type check passes two or more named slots as `children`. */
     children?: Snippet;
   };
   // eslint-disable-next-line svelte/no-unused-props -- `children` exists only for Astro's type check.
-  let { record, requestedScope, media, frontierChart, collections }: Props = $props();
+  let { record, requestedScope, media, frontierChart, collectionHref, collections }: Props =
+    $props();
   const gapsByBuild = $derived(groupBy(record.gaps ?? [], (gap) => gap.build_id));
   const missing = (buildId: number): string[] =>
     (gapsByBuild[buildId] ?? []).map((gap) => recordFactLabel(gap.field));
@@ -192,60 +194,55 @@
 </script>
 
 <Layout pattern="stack" gap="xl">
-  <Layout pattern="stack" gap="md">
-    <PageHeader
-      title={record.catalogue_name.formal.first_line}
-      description={record.catalogue_name.formal.second_line ?? undefined}
-    >
-      {#snippet meta()}
-        {#if retiredAt !== null}
-          <Text as="span" tone="muted"
-            >{lastNames.length > 0
-              ? m.recordLastHeld({
-                  holders: formatList(lastNames),
-                  date: lastPeriod?.held_until ?? retiredAt,
-                })
-              : m.recordRetired()}</Text
-          >
-        {/if}
-        <!-- The title names the kind, and the version picker below names the scope. -->
-        <MetaList
-          items={[
-            editionLabel(record.edition),
-            ...(versions.length > 1
-              ? []
-              : [record.release ? releaseNumber(record.release) : versionScopeLabel("all_time")]),
-          ]}
-        />
-        {#if record.changed_at != null}
-          <Text as="span" size="sm" tone="muted"
-            >{m.recordChanged({ date: record.changed_at })}</Text
-          >
-        {/if}
-        {#if record.refresh_pending === true}
-          <Text as="span" size="sm" tone="muted">{m.recordRefreshPending()}</Text>
-        {/if}
-      {/snippet}
-      {#snippet actions()}
-        {@render collections?.()}
-        <Button href={recordReportHref(record)} icon={Flag}>
-          {m.recordReport()}
-        </Button>
-      {/snippet}
-    </PageHeader>
-    {#if record.contenders}
-      <RelatedLinks
-        label={m.catalogueCategoryLinks()}
+  <PageHeader
+    title={record.catalogue_name.formal.first_line}
+    description={record.catalogue_name.formal.second_line ?? undefined}
+  >
+    {#snippet meta()}
+      {#if retiredAt !== null}
+        <Text as="span" tone="muted"
+          >{lastNames.length > 0
+            ? m.recordLastHeld({
+                holders: formatList(lastNames),
+                date: lastPeriod?.held_until ?? retiredAt,
+              })
+            : m.recordRetired()}</Text
+        >
+      {/if}
+      <!-- The title names the kind, and the version picker below names the scope. -->
+      <MetaList
         items={[
-          {
-            label: m.catalogueCategoryBuilds(),
-            href: contendersHref(record.contenders),
-            icon: Blocks,
-          },
+          editionLabel(record.edition),
+          ...(versions.length > 1
+            ? []
+            : [record.release ? releaseNumber(record.release) : versionScopeLabel("all_time")]),
         ]}
       />
-    {/if}
-  </Layout>
+      {#if record.changed_at != null}
+        <Text as="span" size="sm" tone="muted">{m.recordChanged({ date: record.changed_at })}</Text>
+      {/if}
+      {#if record.refresh_pending === true}
+        <Text as="span" size="sm" tone="muted">{m.recordRefreshPending()}</Text>
+      {/if}
+      {#if record.contenders}
+        <Link href={contendersHref(record.contenders)}>{m.catalogueCategoryBuilds()}</Link>
+      {/if}
+    {/snippet}
+    {#snippet actions()}
+      <Menu
+        nojs
+        label={m.catalogueMore()}
+        trigger={{ label: m.catalogueMore() }}
+        items={[
+          ...(collectionHref !== undefined
+            ? [{ label: m.collectionsAddAction(), href: collectionHref, icon: ListPlus }]
+            : []),
+          { label: m.recordReport(), href: recordReportHref(record), icon: Flag },
+        ]}
+      />
+      {@render collections?.()}
+    {/snippet}
+  </PageHeader>
   {#if criterionTabs.length > 1 || versions.length > 1}
     <Layout pattern="cluster" gap="sm" justify="between" align="center">
       {#if criterionTabs.length > 1}
@@ -254,7 +251,11 @@
       {#if versions.length > 1}
         <Picker
           label={m.recordVersionScope()}
-          trigger={{ label: versions.find(({ current }) => current)?.label ?? "", size: "sm" }}
+          trigger={{
+            label: versions.find(({ current }) => current)?.label ?? "",
+            size: "sm",
+            variant: "quiet",
+          }}
           labels={{ search: m.recordsScopeSearch(), empty: m.recordsScopeEmpty() }}
           items={versions}
         />

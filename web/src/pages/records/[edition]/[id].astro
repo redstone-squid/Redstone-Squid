@@ -23,6 +23,9 @@ const record = await load(
   recordsGet({ client: Astro.locals.api, path: { record_id: id }, query: { version } }),
 );
 const destination = recordDestination(record);
+const collectionHref = addToCollectionRoute.href({
+  query: { record: record.record_id, return: destination.href() },
+});
 const { path } = destination;
 // Names change with rules revisions, so a slug may go stale, and a link may name the wrong
 // edition; send readers to the current path.
@@ -59,14 +62,13 @@ const mediaBuild =
   image={record.holder_builds.map(buildShareImage).find(Boolean)}
 >
   {mediaBuild ? (
-    <RecordDetail {record} requestedScope={version}>
+    <RecordDetail {record} requestedScope={version} {collectionHref}>
       {record.frontier && <RecordFrontierChart {record} client:visible slot="frontierChart" />}
       <CollectionAction
         slot="collections"
         target={{ kind: "record", id: record.record_id }}
-        fallbackHref={addToCollectionRoute.href({
-          query: { record: record.record_id, return: recordDestination(record).href() },
-        })}
+        fallbackHref={collectionHref}
+        menuLink
       />
       <Fragment slot="media">
         {media.length > 1 ? (
@@ -77,14 +79,13 @@ const mediaBuild =
       </Fragment>
     </RecordDetail>
   ) : (
-    <RecordDetail {record} requestedScope={version}>
+    <RecordDetail {record} requestedScope={version} {collectionHref}>
       {record.frontier && <RecordFrontierChart {record} client:visible slot="frontierChart" />}
       <CollectionAction
         slot="collections"
         target={{ kind: "record", id: record.record_id }}
-        fallbackHref={addToCollectionRoute.href({
-          query: { record: record.record_id, return: recordDestination(record).href() },
-        })}
+        fallbackHref={collectionHref}
+        menuLink
       />
     </RecordDetail>
   )}

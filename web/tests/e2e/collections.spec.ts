@@ -24,7 +24,7 @@ test.describe("signed in", () => {
   }) => {
     await createCollection(page, "Compact doors");
     await page.goto("/builds/1");
-    await page.getByRole("button", { name: m.buildMore("en") }).click();
+    await page.getByRole("button", { name: m.catalogueMore("en") }).click();
     await page.getByRole("link", { name: m.collectionsAddAction("en") }).click();
     const dialog = page.getByRole("dialog", { name: m.collectionsAdd("en") });
     const compact = dialog.getByRole("checkbox", { name: /Compact doors/ });
@@ -34,9 +34,9 @@ test.describe("signed in", () => {
     await expect(dialog.getByRole("checkbox", { name: /To try/ })).toBeChecked();
 
     await page.keyboard.press("Escape");
-    await expect(page.getByRole("button", { name: m.buildMore("en") })).toBeFocused();
+    await expect(page.getByRole("button", { name: m.catalogueMore("en") })).toBeFocused();
     await page.reload();
-    await page.getByRole("button", { name: m.buildMore("en") }).click();
+    await page.getByRole("button", { name: m.catalogueMore("en") }).click();
     await page.getByRole("link", { name: m.collectionsAddAction("en") }).click();
     await dialog.getByRole("checkbox", { name: /To try/ }).uncheck();
     await expect(dialog.getByRole("checkbox", { name: /To try/ })).not.toBeChecked();

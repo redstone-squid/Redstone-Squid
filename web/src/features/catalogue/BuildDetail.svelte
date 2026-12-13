@@ -341,8 +341,8 @@
         {#if build.status === "approved"}
           <Menu
             nojs
-            label={m.buildMore()}
-            trigger={{ label: m.buildMore() }}
+            label={m.catalogueMore()}
+            trigger={{ label: m.catalogueMore() }}
             items={[
               ...(collectionHref !== undefined
                 ? [{ label: m.collectionsAddAction(), href: collectionHref, icon: ListPlus }]

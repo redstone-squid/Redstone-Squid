@@ -70,7 +70,7 @@
         <Text size="sm" tone="muted">{m.recordSince({ date: since })}</Text>
       {/if}
       <!-- The linked title is easy to miss beside a gallery, whose images open a lightbox. -->
-      <div><Button href={buildHref(build.id)}>{m.buildView()}</Button></div>
+      <div><Button href={buildHref(build.id)} variant="primary">{m.buildView()}</Button></div>
     </Layout>
   </Layout>
 </article>

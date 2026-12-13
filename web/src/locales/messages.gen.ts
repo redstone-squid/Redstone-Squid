@@ -19281,7 +19281,7 @@ export function notificationsRecordRetired(
 }
 
 /** More */
-export function buildMore(locale: Locale = getLocale()): string {
+export function catalogueMore(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
       return "More";

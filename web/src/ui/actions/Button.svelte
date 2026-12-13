@@ -56,7 +56,9 @@
   /**
    * A command, or with `href` a link styled as one. Use it for navigation that reads as an
    * action, such as "Submit a build"; use `Link` inside text. `md` suits a form's main
-   * actions, `sm` toolbars and the header, and `xs` actions repeated on list rows.
+   * actions, `sm` toolbars and the header, and `xs` actions repeated on list rows. A region
+   * shows at most one bordered or filled button, the `primary` one if any; rarer actions go
+   * in a More `Menu` or use `quiet`, so the main action stands out.
    *
    * `pending` keeps the button focusable but ignores clicks and form submission, swaps the
    * start icon for a spinner, and announces `pendingLabel`. A disabled link renders without
