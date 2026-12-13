@@ -25,6 +25,13 @@
     <input type="hidden" name="return" value={back} />
     <Layout pattern="stack" gap="lg">
       {#if collections.length > 0}
+        {#each collections as item (item.id)}
+          <input
+            type="hidden"
+            name="original"
+            value={`${item.id}:${item.revision}:${item.entry_id ?? ""}`}
+          />
+        {/each}
         <ChoiceGroup
           type="checkbox"
           name="collection"

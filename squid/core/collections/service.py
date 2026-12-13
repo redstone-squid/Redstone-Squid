@@ -49,6 +49,24 @@ class AddEntry(BaseModel):
     note: Annotated[str | None, Field(max_length=4000)] = None
 
 
+class InsertEntry(AddEntry):
+    before_entry_id: UUID | None = None
+
+
+class MembershipChange(BaseModel):
+    collection_id: UUID
+    revision: int = Field(ge=1)
+    remove_entry_id: UUID | None = None
+
+
+class CollectionMemberships(BaseModel):
+    """Add the target or remove the named entry in each changed collection."""
+
+    target: CollectionTarget
+    changes: list[MembershipChange] = Field(max_length=200)
+    new_title: str | None = Field(default=None, min_length=1, max_length=160)
+
+
 class CollectionCreate(CollectionSettings):
     first_entry: AddEntry | None = None
 
@@ -168,24 +186,45 @@ class CollectionService:
 
     async def create(self, settings: CollectionCreate) -> CollectionSummary:
         async with self._uow_factory() as uow:
-            owner = self._actor.require_account_id()
-            if await uow.collections.lock_owner_and_count(owner) >= 200:
-                raise ConflictError(
-                    tr(t"collection-limit = You can have up to 200 collections."), code=ErrorCode.COLLECTION_LIMIT
-                )
-            row = Collection(
-                owner_account_id=owner,
-                title=collection_title(settings),
-                visibility=settings.visibility,
-                description=settings.description,
-            )
-            uow.collections.add(row)
-            if settings.first_entry is not None:
-                first = settings.first_entry
-                await uow.collections.append(row.id, 0, first.target, first.note)
+            row = await self._create(uow.collections, settings)
             result = await uow.collections.detail(row, owned=True)
             await uow.commit()
             return result.summary()
+
+    async def _create(self, repo: CollectionRepository, settings: CollectionCreate) -> Collection:
+        owner = self._actor.require_account_id()
+        if await repo.lock_owner_and_count(owner) >= 200:
+            raise ConflictError(
+                tr(t"collection-limit = You can have up to 200 collections."), code=ErrorCode.COLLECTION_LIMIT
+            )
+        row = Collection(
+            owner_account_id=owner,
+            title=collection_title(settings),
+            visibility=settings.visibility,
+            description=settings.description,
+        )
+        repo.add(row)
+        if settings.first_entry is not None:
+            first = settings.first_entry
+            await repo.append(row.id, 0, first.target, first.note)
+        return row
+
+    async def memberships(self, request: CollectionMemberships) -> None:
+        """Save the picker together, locking changed collections in a consistent order."""
+        owner = self._actor.require_account_id()
+        async with self._uow_factory() as uow:
+            repo = uow.collections
+            if request.new_title is not None:
+                await self._create(
+                    repo, CollectionCreate(title=request.new_title, first_entry=AddEntry(target=request.target))
+                )
+            for change in sorted(request.changes, key=lambda item: item.collection_id):
+                row = await self._owned(repo, change.collection_id, owner, change.revision)
+                action = (
+                    RemoveEntry(change.remove_entry_id) if change.remove_entry_id else AddEntry(target=request.target)
+                )
+                await self._apply(repo, row, action)
+            await uow.commit()
 
     async def list_owned(
         self, selector: PageSelector, page_size: int, target: CollectionTarget | None
@@ -237,43 +276,57 @@ class CollectionService:
     ) -> CollectionDetail:
         async with self._uow_factory() as uow:
             row = await self._owned(uow.collections, collection_id, self._actor.require_account_id(), expected)
-            entries = await uow.collections.entries(collection_id)
-            by_id = {entry.id: entry for entry in entries}
-            match change:
-                case CollectionSettings():
-                    row.title = collection_title(change)
-                    row.visibility = change.visibility
-                    row.description = change.description
-                case AddEntry():
-                    if len(entries) >= 500:
-                        raise ConflictError(
-                            tr(t"collection-entry-limit = A collection can hold up to 500 entries."),
-                            code=ErrorCode.COLLECTION_ENTRY_LIMIT,
-                        )
-                    position = entries[-1].position + 1 if entries else 0
-                    await uow.collections.append(collection_id, position, change.target, change.note)
-                case _:
-                    entry = by_id.get(change.entry_id)
-                    if entry is None:
-                        raise NotFoundError
-                    match change:
-                        case RemoveEntry():
-                            await uow.collections.remove_entry(row, entry)
-                        case EditNote():
-                            entry.note = change.note
-                        case MoveEntry() if change.before_entry_id != entry.id:
-                            entries.remove(entry)
-                            if change.before_entry_id is None:
-                                entries.append(entry)
-                            elif change.before_entry_id in by_id:
-                                entries.insert(entries.index(by_id[change.before_entry_id]), entry)
-                            else:
-                                raise NotFoundError
-                            for position, item in enumerate(entries):
-                                item.position = position
-            if not isinstance(change, RemoveEntry):
-                row.revision += 1
-                row.updated_at = Instant.now()
+            await self._apply(uow.collections, row, change)
             result = await uow.collections.detail(row, owned=True)
             await uow.commit()
             return result
+
+    @staticmethod
+    async def _apply(
+        repo: CollectionRepository,
+        row: Collection,
+        change: CollectionSettings | AddEntry | MoveEntry | RemoveEntry | EditNote,
+    ) -> None:
+        entries = await repo.entries(row.id)
+        by_id = {entry.id: entry for entry in entries}
+        match change:
+            case CollectionSettings():
+                row.title = collection_title(change)
+                row.visibility = change.visibility
+                row.description = change.description
+            case AddEntry():
+                if len(entries) >= 500:
+                    raise ConflictError(
+                        tr(t"collection-entry-limit = A collection can hold up to 500 entries."),
+                        code=ErrorCode.COLLECTION_ENTRY_LIMIT,
+                    )
+                position = entries[-1].position + 1 if entries else 0
+                added = await repo.append(row.id, position, change.target, change.note)
+                if isinstance(change, InsertEntry) and change.before_entry_id is not None:
+                    if change.before_entry_id not in by_id:
+                        raise NotFoundError
+                    entries.insert(entries.index(by_id[change.before_entry_id]), added)
+                    for position, item in enumerate(entries):
+                        item.position = position
+            case _:
+                entry = by_id.get(change.entry_id)
+                if entry is None:
+                    raise NotFoundError
+                match change:
+                    case RemoveEntry():
+                        await repo.remove_entry(row, entry)
+                    case EditNote():
+                        entry.note = change.note
+                    case MoveEntry() if change.before_entry_id != entry.id:
+                        entries.remove(entry)
+                        if change.before_entry_id is None:
+                            entries.append(entry)
+                        elif change.before_entry_id in by_id:
+                            entries.insert(entries.index(by_id[change.before_entry_id]), entry)
+                        else:
+                            raise NotFoundError
+                        for position, item in enumerate(entries):
+                            item.position = position
+        if not isinstance(change, RemoveEntry):
+            row.revision += 1
+            row.updated_at = Instant.now()

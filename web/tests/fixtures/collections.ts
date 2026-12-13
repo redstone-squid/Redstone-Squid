@@ -1,5 +1,6 @@
 import type {
-  AddEntry,
+  InsertEntry,
+  CollectionMemberships,
   CollectionCreate,
   CollectionDetail,
   CollectionItem,
@@ -106,9 +107,24 @@ export async function routeCollections(
         ),
     );
   }
-  if (path === "/v1/collections" && request.method === "POST") {
+  let create: CollectionCreate | undefined;
+  if (path === "/v1/collections/memberships") {
+    const body = (await request.json()) as CollectionMemberships;
+    for (const change of body.changes) {
+      const stored = collections.get(change.collection_id);
+      if (!stored || stored.session !== session) return problem(request, 404, "NOT_FOUND");
+      if (stored.revision !== change.revision) return problem(request, 412, "REVISION_CONFLICT");
+      if (change.remove_entry_id)
+        stored.entries = stored.entries.filter((entry) => entry.id !== change.remove_entry_id);
+      else stored.entries.push({ id: crypto.randomUUID(), note: null, target: body.target });
+      stored.revision += 1;
+    }
+    if (!body.new_title) return new Response(null, { status: 204 });
+    create = { title: body.new_title, first_entry: { target: body.target } };
+  }
+  if (create || (path === "/v1/collections" && request.method === "POST")) {
     if (session === null) return problem(request, 401, "AUTHENTICATION_REQUIRED");
-    const body = (await request.json()) as CollectionCreate;
+    const body = create ?? ((await request.json()) as CollectionCreate);
     const stored: Stored = {
       id: crypto.randomUUID(),
       session,
@@ -125,6 +141,7 @@ export async function routeCollections(
         : [],
     };
     collections.set(stored.id, stored);
+    if (create) return new Response(null, { status: 204 });
     return json(summary(stored), 201, { ETag: etag(stored) });
   }
 
@@ -153,8 +170,13 @@ export async function routeCollections(
       visibility: body.visibility ?? "private",
     });
   } else if (request.method === "POST" && entryId === undefined) {
-    const body = (await request.json()) as AddEntry;
-    stored.entries.push({ id: crypto.randomUUID(), note: body.note ?? null, target: body.target });
+    const body = (await request.json()) as InsertEntry;
+    const at = stored.entries.findIndex((entry) => entry.id === body.before_entry_id);
+    stored.entries.splice(at < 0 ? stored.entries.length : at, 0, {
+      id: crypto.randomUUID(),
+      note: body.note ?? null,
+      target: body.target,
+    });
   } else if (entry === undefined) {
     return problem(request, 404, "NOT_FOUND");
   } else if (request.method === "DELETE") {

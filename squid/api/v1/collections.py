@@ -16,14 +16,15 @@ from squid.api.pagination import CursorParam, OffsetParam, Page, PageSizeParam, 
 from squid.api.revisions import EDIT_ETAG, IfMatch, expected_revision, revision_etag
 from squid.api.security import requires
 from squid.core.collections.service import (
-    AddEntry,
     CatalogueTarget,
     CollectionCreate,
     CollectionDetail,
+    CollectionMemberships,
     CollectionSettings,
     CollectionSummary,
     CreatorTarget,
     EditNote,
+    InsertEntry,
     MoveEntry,
     RemoveEntry,
 )
@@ -124,6 +125,26 @@ async def create_collection(
     return collection_response(await application.collections.create(data), 201)
 
 
+@post(
+    "/memberships",
+    operation_id="collections_memberships",
+    status_code=204,
+    responses=responses(400, 401, 403, 404, 409, 412, 422, 503),
+    security=[WEB_WRITE, DEVICE],
+    opt=contract(cli=transport_only()),
+    guards=[requires(ACCOUNT_SELF_MANAGE)],
+    dependencies={"_reservation": Provide(reserve_idempotent_request)},
+)
+async def save_memberships(
+    application: Application,
+    caller: CurrentCaller,
+    _reservation: NamedDependency[SkipValidation[None]],
+    data: JSONBody[CollectionMemberships],
+) -> None:
+    """Apply collection changes and optional creation atomically."""
+    await application.collections.memberships(data)
+
+
 @put(
     "/{collection_id:uuid}",
     operation_id="collections_update",
@@ -164,11 +185,11 @@ async def add_entry(
     application: Application,
     caller: CurrentCaller,
     _reservation: NamedDependency[SkipValidation[None]],
-    data: JSONBody[AddEntry],
+    data: JSONBody[InsertEntry],
     collection_id: FromPath[UUID],
     if_match: IfMatch = None,
 ) -> Response[CollectionDetail]:
-    """Append one catalogue item."""
+    """Insert an item before another entry or append it."""
     return collection_response(
         await application.collections.edit(collection_id, precondition(collection_id, if_match), data)
     )
@@ -284,6 +305,7 @@ router = Router(
         list_collections,
         get_collection,
         create_collection,
+        save_memberships,
         update_collection,
         add_entry,
         update_note,

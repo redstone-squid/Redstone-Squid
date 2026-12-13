@@ -943,6 +943,15 @@ export type CollectionItem = {
 };
 
 /**
+ * CollectionMemberships
+ */
+export type CollectionMemberships = {
+    target: CatalogueTarget | CreatorTarget;
+    changes: Array<MembershipChange>;
+    new_title?: string | null;
+};
+
+/**
  * CollectionPerson
  */
 export type CollectionPerson = {
@@ -2530,6 +2539,15 @@ export type IncludedRoleRequest = {
 };
 
 /**
+ * InsertEntry
+ */
+export type InsertEntry = {
+    target: CatalogueTarget | CreatorTarget;
+    note?: string | null;
+    before_entry_id?: string | null;
+};
+
+/**
  * InstallationCreateRequest
  */
 export type InstallationCreateRequest = {
@@ -2692,6 +2710,15 @@ export type MediaKind = 'image' | 'video';
 export type MediaLink = {
     url: string;
     media_type: 'image' | 'video' | 'world-download' | 'schematic' | 'render';
+};
+
+/**
+ * MembershipChange
+ */
+export type MembershipChange = {
+    collection_id: string;
+    revision: number;
+    remove_entry_id?: string | null;
 };
 
 /**
@@ -10573,8 +10600,71 @@ export type CollectionsUpdateResponses = {
 
 export type CollectionsUpdateResponse = CollectionsUpdateResponses[keyof CollectionsUpdateResponses];
 
+export type CollectionsMembershipsData = {
+    body: CollectionMemberships;
+    headers?: {
+        /**
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/v1/collections/memberships';
+};
+
+export type CollectionsMembershipsErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetail;
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetail;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetail;
+    /**
+     * Not Found
+     */
+    404: ProblemDetail;
+    /**
+     * Conflict
+     */
+    409: ProblemDetail;
+    /**
+     * Precondition Failed
+     */
+    412: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type CollectionsMembershipsError = CollectionsMembershipsErrors[keyof CollectionsMembershipsErrors];
+
+export type CollectionsMembershipsResponses = {
+    /**
+     * Request fulfilled, nothing follows
+     */
+    204: void;
+};
+
+export type CollectionsMembershipsResponse = CollectionsMembershipsResponses[keyof CollectionsMembershipsResponses];
+
 export type CollectionsEntriesAddData = {
-    body: AddEntry;
+    body: InsertEntry;
     headers?: {
         /**
          * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.

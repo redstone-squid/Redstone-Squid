@@ -11,6 +11,7 @@ import {
   collectionsEntriesRemove,
   collectionsGet,
   collectionsList,
+  collectionsMemberships,
   collectionsUpdate,
 } from "@/generated/sdk.gen";
 import type {
@@ -156,27 +157,20 @@ export async function loadCollection(context: Context, id: string) {
         case "restore": {
           const target = readTarget(field(form, "kind"), field(form, "target"));
           if (target === null) throw new ApiError(400);
-          const added = collectionsEntriesAdd({
-            ...write,
-            headers: ifMatch,
-            body: { target, note: optional(form, "note") },
-          });
-          const restored = await load(added);
-          const before = field(form, "restore_before");
-          const entryId = restored.entries.at(-1)?.id;
-          if (before !== "" && entryId !== undefined)
-            await load(
-              collectionsEntriesMove({
-                ...write,
-                headers: {
-                  ...headers,
-                  "Idempotency-Key": crypto.randomUUID(),
-                  "If-Match": (await added).response?.headers.get("ETag") ?? "",
-                },
-                path: { collection_id: id, entry_id: entryId },
-                body: { before_entry_id: before },
-              }),
-            );
+          const restored = await load(
+            collectionsEntriesAdd({
+              ...write,
+              headers: ifMatch,
+              body: {
+                target,
+                note: optional(form, "note"),
+                before_entry_id: optional(form, "restore_before"),
+              },
+            }),
+          );
+          const entryId = restored.entries.find(
+            (entry) => entry.target?.kind === target.kind && entry.target.id === target.id,
+          )?.id;
           return back(entryId === undefined ? undefined : `entry-${entryId}`);
         }
         case "delete": {
@@ -295,34 +289,20 @@ export async function loadAddToCollection(context: Context) {
     const form = await context.request.formData();
     const checked = new Set(form.getAll("collection").map(String));
     try {
-      for (const collection of await everyCollection()) {
-        const key = { "Idempotency-Key": crypto.randomUUID() };
-        const path = { collection_id: collection.id };
-        if (collection.entry_id === null && checked.has(collection.id))
-          await load(
-            collectionsEntriesAdd({
-              client,
-              headers: { ...writes, ...key },
-              path,
-              body: { target },
-            }),
-          );
-        else if (collection.entry_id !== null && !checked.has(collection.id))
-          await load(
-            collectionsEntriesRemove({
-              client,
-              headers: { ...writes, ...key },
-              path: { ...path, entry_id: collection.entry_id },
-            }),
-          );
-      }
-      const title = field(form, "title");
-      if (title !== "")
+      const changes = form.getAll("original").flatMap((value) => {
+        const [collection_id, revision, entry] = String(value).split(":");
+        if (!collection_id || !revision) throw new ApiError(400);
+        return checked.has(collection_id) === Boolean(entry)
+          ? []
+          : [{ collection_id, revision: Number(revision), remove_entry_id: entry || null }];
+      });
+      const new_title = optional(form, "title");
+      if (changes.length || new_title)
         await load(
-          collectionsCreate({
+          collectionsMemberships({
             client,
-            headers: { ...writes, "Idempotency-Key": crypto.randomUUID() },
-            body: { title, visibility: "private", first_entry: { target } },
+            headers: writes,
+            body: { target, changes, new_title },
           }),
         );
       return context.redirect(returnPath(form.get("return")), 303);
