@@ -6,7 +6,6 @@ import { aboutRoute, homeRoute } from "@/navigation/site";
 import { patternsRoute, restrictionsRoute, tagsRoute } from "@/navigation/tags";
 import HeaderSearch from "./HeaderSearch.astro";
 import Logo from "@/ui/favicon.svg";
-import ArrowUpRight from "@lucide/svelte/icons/arrow-up-right";
 import type { ComponentProps } from "astro/types";
 import AccountMenu from "./AccountMenu.astro";
 import NotificationBell from "./NotificationBell.astro";
@@ -90,7 +89,7 @@ const palette = {
           <Fragment slot="actions">
             <HeaderSearch />
             <LanguageSelector />
-            <Button variant="quiet" size="sm" href={myBuildsRoute.href()} iconEnd={ArrowUpRight}>
+            <Button variant="primary" size="sm" href={myBuildsRoute.href()}>
               {m.navSubmit()}
             </Button>
             <AccountMenu />

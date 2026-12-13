@@ -92,7 +92,7 @@
         </ul>
         {#if actions}
           <div
-            class="flex flex-wrap items-center gap-2 @max-4xl:mt-1.5 @max-4xl:border-t @max-4xl:border-line @max-4xl:pt-2 @max-4xl:*:last:ms-auto @4xl:gap-1.5"
+            class="flex flex-wrap items-center gap-2 @max-4xl:mt-1.5 @max-4xl:border-t @max-4xl:border-line @max-4xl:pt-2 @max-4xl:*:last:ms-auto @4xl:gap-1"
           >
             {@render actions()}
           </div>
