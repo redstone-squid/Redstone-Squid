@@ -190,6 +190,7 @@ SELECT pg_catalog.set_config('search_path', '', false);
 \ir public/SEQUENCES/record_computation_runs_id_seq.sql
 \ir public/TABLES/record_drift.sql
 \ir public/SEQUENCES/record_drift_id_seq.sql
+\ir public/TABLES/record_headlines.sql
 \ir public/TABLES/record_input_generations.sql
 \ir public/TABLES/record_listing_revisions.sql
 \ir public/TABLES/record_recompute_queue.sql
