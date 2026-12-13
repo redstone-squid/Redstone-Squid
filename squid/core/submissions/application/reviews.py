@@ -41,6 +41,59 @@ class SubmissionChange:
     after: JsonValue
 
 
+def reviewed_submission(
+    facts: dict[str, JsonValue], snapshot: dict[str, JsonValue]
+) -> tuple[dict[str, JsonValue], tuple[SubmissionChange, ...]]:
+    """Compare only owner-visible fields recorded by this version of the snapshot."""
+    build = snapshot.get("build")
+    if not isinstance(build, dict):
+        return {}, ()
+    reviewed = {
+        key: build[key]
+        for key in (
+            "category",
+            "description",
+            "reported_volume",
+            "reported_volume_approximate",
+            "dimensions_approximate",
+            "version_spec",
+            "completion_time",
+        )
+        if key in build
+    }
+    details = snapshot.get("doors") or snapshot.get("entrances") or snapshot.get("extenders")
+    if not isinstance(details, dict):
+        details = {}
+    for key in (
+        "orientation",
+        "extension_length",
+        "extender_type",
+        "extension_time",
+        "retraction_time",
+        "extension_reset_time",
+        "retraction_reset_time",
+        "normal_opening_time",
+        "normal_closing_time",
+        "visible_opening_time",
+        "visible_closing_time",
+        "opening_reset_time",
+        "closing_reset_time",
+    ):
+        for field in (key, f"{key}_approximate"):
+            if field in details:
+                reviewed[field] = details[field]
+    for source, prefix in ((build, ""), (details, "door_")):
+        sides = ("width", "height", "depth")
+        if any(prefix + side in source for side in sides):
+            reviewed[prefix + "dimensions"] = {side: source.get(prefix + side) for side in sides}
+    changes = tuple(
+        SubmissionChange(key, facts.get(key), value)
+        for key, value in reviewed.items()
+        if facts.get(key, False if key.endswith("_approximate") else None) != value
+    )
+    return reviewed, changes
+
+
 @dataclass(frozen=True)
 class SubmissionDetail:
     submission: SubmissionSummary
@@ -54,7 +107,7 @@ class SubmissionDetail:
     can_reject: bool = False
     comment: str | None = None
     changes: tuple[SubmissionChange, ...] = ()
-    """What an edit would change, in the vote's field names. Empty for a new build."""
+    """Proposed edits or differences between submitted facts and the reviewed snapshot."""
 
 
 @dataclass(frozen=True)

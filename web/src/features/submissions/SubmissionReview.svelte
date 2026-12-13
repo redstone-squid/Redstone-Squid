@@ -8,7 +8,7 @@
   import Layout from "@/ui/layout/Layout.svelte";
   import PageHeader from "@/ui/patterns/PageHeader.svelte";
   import Section from "@/ui/patterns/Section.svelte";
-  import { factRows } from "./status";
+  import { changeRows, factRows } from "./status";
   import SubmissionStatus from "./SubmissionStatus.svelte";
   import SubmissionVote from "./SubmissionVote.svelte";
 
@@ -25,28 +25,7 @@
   };
   let { title, detail, vote, children }: Props = $props();
   const submitted = $derived(factRows(detail.facts));
-  const changes = $derived.by(() => {
-    const reviewed = factRows(detail.reviewed_facts);
-    const keys = [...new Set([...submitted, ...reviewed].map((fact) => fact.key))];
-    return keys.map((key) => {
-      const before = submitted.find((fact) => fact.key === key);
-      const after = reviewed.find((fact) => fact.key === key);
-      const kind =
-        before === undefined
-          ? ("added" as const)
-          : after === undefined
-            ? ("removed" as const)
-            : before.value === after.value
-              ? ("unchanged" as const)
-              : ("changed" as const);
-      return {
-        label: (after ?? before)?.term ?? key,
-        before: before?.value ?? null,
-        after: after?.value ?? null,
-        kind,
-      };
-    });
-  });
+  const changes = $derived(changeRows(detail.changes ?? []));
 </script>
 
 <Layout pattern="stack" gap="xl">
@@ -60,7 +39,7 @@
       </Section>
       {#if Object.keys(detail.reviewed_facts).length > 0}
         <Section title={m.submissionReviewedVersion({ revision: detail.review_revision ?? 0 })}>
-          {#if changes.some((change) => change.kind !== "unchanged")}
+          {#if changes.length > 0}
             <Diff
               rows={changes}
               caption={m.submissionReviewedChanges()}

@@ -33,6 +33,7 @@ from squid.core.submissions.application.reviews import (
     SubmissionListFilters,
     SubmissionStatus,
     SubmissionSummary,
+    reviewed_submission,
 )
 from squid.core.submissions.domain.drafts import DraftStatus
 from squid.core.submissions.models.entities import SubmissionDraft
@@ -171,30 +172,20 @@ class PostgresViewerRepository:
             if review_revision is not None
             else None
         )
-        reviewed_facts: dict[str, JsonValue] = {}
-        if reviewed:
-            build = reviewed.get("build")
-            if isinstance(build, dict):
-                reviewed_facts = {
-                    key: build[key]
-                    for key in ("display_name", "description", "category", "width", "height", "depth", "version_spec")
-                    if build.get(key) is not None
-                }
-                if declaration := build.get("release_declaration"):
-                    reviewed_facts["compatibility"] = declaration
-            for key in ("doors", "entrances", "extenders"):
-                if reviewed.get(key):
-                    reviewed_facts[key] = reviewed[key]
+        submitted = cast(dict[str, JsonValue], facts)
+        reviewed_facts, changes = reviewed_submission(submitted, reviewed or {})
         return SubmissionDetail(
             self._submission_summary(row, title, status),
             row.base_revision,
             vote_id,
-            cast(dict[str, JsonValue], facts),
+            submitted,
             review_revision,
             reviewed_facts,
             comment=vote.comment if vote is not None else None,
             changes=tuple(SubmissionChange(*change) for change in vote.changes)
             if vote is not None and row.edit_vote_id is not None
+            else changes
+            if row.edit_vote_id is None
             else (),
             feedback=row.feedback if row.decision == "rejected" else None,
         )
