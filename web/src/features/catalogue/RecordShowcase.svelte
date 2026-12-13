@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { RecordCategorySummary } from "@/generated/types.gen";
+  import type { PublicRecordSummary } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
   import Card from "@/ui/data/Card.svelte";
   import Marquee from "@/ui/data/Marquee.svelte";
@@ -10,21 +10,20 @@
   import RecordHolder from "./RecordHolder.svelte";
 
   /**
-   * Rows of door categories, each card the smallest record at one opening: its holder's
-   * preview, the opening, the volume, and its holders one per line.
-   * Categories without a smallest record or an opening are left out, and so are empty rows.
+   * Rows of door records, each card one opening's record: its holder's preview, the opening,
+   * the volume, and its holders one per line. Records without an opening are left out, and so
+   * are empty rows.
    */
-  type Props = { rows: { title: string; categories: RecordCategorySummary[] }[] };
+  type Props = { rows: { title: string; records: PublicRecordSummary[] }[] };
   let { rows }: Props = $props();
 
   const cards = $derived(
     rows
-      .map(({ title, categories }) => ({
+      .map(({ title, records }) => ({
         title,
-        items: categories.flatMap(({ door_opening: opening, records, edition }) => {
-          const record = records.find((candidate) => candidate.criterion === "smallest");
-          return opening == null || record === undefined ? [] : [{ opening, record, edition }];
-        }),
+        items: records.flatMap((record) =>
+          record.door_opening == null ? [] : [{ opening: record.door_opening, record }],
+        ),
       }))
       .filter((row) => row.items.length > 0),
   );
@@ -35,12 +34,12 @@
   key={({ record }) => record.record_id}
   labels={{ pause: m.homeShowcasePause(), play: m.homeShowcasePlay() }}
 >
-  {#snippet item({ opening, record, edition })}
+  {#snippet item({ opening, record })}
     {@const [holder] = record.holders}
     <Card
       as="div"
       title={doorOpeningName(opening.width, opening.height, opening.depth)}
-      href={recordHref({ ...record, edition })}
+      href={recordHref(record)}
       headingLevel={4}
       padding="sm"
     >

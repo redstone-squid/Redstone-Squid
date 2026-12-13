@@ -221,11 +221,11 @@ async def test_moving_a_server_alias_keeps_the_original_release_result(
 
     async def smallest(version: str) -> tuple[int, int | None, tuple[int, ...]]:
         async with factory() as uow:
-            page = await uow.record_queries.list_record_categories(
+            page = await uow.record_queries.list_published_records(
                 filters=RecordListFilters(criteria=(RecordCriterion.SMALLEST,), version=version), page_size=20
             )
             assert page.total == 1
-            ((record,),) = page.items
+            (record,) = page.items
             return record.result.title_id, record.result.version_id, record.result.holder_build_ids
 
     original = await smallest("example-server")

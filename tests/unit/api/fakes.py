@@ -87,8 +87,10 @@ from squid.core.records.application.read_models import (
     ALL_RECORDS,
     PublicRecordDetail,
     PublicRecordSummary,
+    RecordGrouping,
     RecordListFilters,
     RecordListSort,
+    RecordPage,
 )
 from squid.core.records.domain import BuildKind
 from squid.core.records.domain.build_records import BuildRecords
@@ -623,8 +625,9 @@ class MockPublicRecords(PublicRecordQueryService):
         sort: RecordListSort = RecordListSort.ID,
         filters: RecordListFilters = ALL_RECORDS,
         page_size: int = 20,
-    ) -> Page[PublicRecordSummary]:
-        return cast(Page[PublicRecordSummary], _EMPTY_PAGE)
+        group_by: RecordGrouping | None = None,
+    ) -> RecordPage[PublicRecordSummary]:
+        return RecordPage((), 0, None, None)
 
 
 class MockSubmissionForms(SubmissionFormService):

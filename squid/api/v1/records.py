@@ -45,10 +45,10 @@ from squid.core.door_ranges.application.analysis import DoorRangeQuery, DoorRang
 from squid.core.door_ranges.application.points import PublishedDoorPoint
 from squid.core.door_ranges.application.ports import RangeListFilters
 from squid.core.door_ranges.application.snapshots import RangePublication, RangeRegistration
-from squid.core.errors import ValidationError
+from squid.core.errors import ErrorCode, ValidationError
 from squid.core.exports import ExportFormat
 from squid.core.filters import MatchMode, SetMatchMode
-from squid.core.pagination import ChronologicalSort, PageSelector
+from squid.core.pagination import ChronologicalSort
 from squid.core.permissions.domain.catalogue import RECORD_ENTRY_INSPECT, RECORD_ENTRY_REBUILD
 from squid.core.records.application.doors.live import DoorRecordQuery
 from squid.core.records.application.doors.queries import DoorPointQuery, DoorPointResult
@@ -60,18 +60,17 @@ from squid.core.records.application.inspection import RecomputeItem, RecordDrift
 from squid.core.records.application.read_models import (
     PublicRecordSummary,
     RecordCategoryChoices,
-    RecordCategorySort,
-    RecordCategorySummary,
     RecordEditionReleases,
+    RecordGrouping,
     RecordHolderChange,
     RecordListFilters,
     RecordListSort,
     RecordReleaseAlias,
-    RecordSeries,
 )
 from squid.core.records.application.results import RecordStatus
 from squid.core.records.domain import BuildKind, RecordCriterion, RecordVersionShortcut
 from squid.core.records.errors import RecordNotFoundError
+from squid.core.validation import FieldErrorCode, SimpleIssue
 from squid.core.versions.domain import Edition
 
 RecordVersionParam = Annotated[
@@ -84,25 +83,19 @@ RecordFilters = NamedDependency[SkipValidation[RecordListFilters]]
 
 
 @dataclass
-class RecordCategoryPage:
-    """One page of record categories, with every criterion the listing could show."""
+class RecordListPage:
+    """One page of records.
 
-    items: list[RecordCategorySummary]
+    `start` is the zero-based position of the first item and `pages` the number of pages at this
+    page size; both are null for cursor pages.
+    """
+
+    items: list[PublicRecordSummary]
     total: int
     next: PageAnchor | None
     prev: PageAnchor | None
-    criteria: list[RecordCriterion]
-
-
-@dataclass
-class RecordSeriesPage:
-    """One page of record series, with every criterion the listing could show."""
-
-    items: list[RecordSeries]
-    total: int
-    next: PageAnchor | None
-    prev: PageAnchor | None
-    criteria: list[RecordCriterion]
+    start: int | None
+    pages: int | None
 
 
 def record_filters(
@@ -265,12 +258,19 @@ async def list_records(
     records: PublicRecords,
     caller: CurrentCaller,
     category_filters: RecordFilters,
+    q: Annotated[str, QueryParameter(max_length=1_000)] = "",
     status: FromQuery[list[RecordStatus] | None] = None,
     sort: FromQuery[RecordListSort] = RecordListSort.ID,
+    group_by: Annotated[
+        RecordGrouping | None,
+        QueryParameter(
+            description="Keep each category's or series' records together and on one page. Excludes cursor."
+        ),
+    ] = None,
     page_size: PageSizeParam = 20,
     offset: OffsetParam = None,
     cursor: CursorParam = None,
-) -> Page[PublicRecordSummary]:
+) -> RecordListPage:
     """List current record results with their visible holders.
 
     By default every selected tag must match. With tag_match=any, one suffices. Tags match patterns and restrictions
@@ -282,47 +282,36 @@ async def list_records(
     One current holder build must satisfy all measurement bounds. An opening or door orientation keeps only door records.
     Retired records are not listed; search finds them with `record_state:retired`.
     Door evidence is left out, so it is always null here; read it from the record.
+
+    With group_by, a group goes on the page its first record falls in, so a page holds about
+    page_size records and `start` says where it begins. Groups follow the sort by their first
+    record; inside one, smaller sizes come first, then criteria in order.
     """
+    if group_by is not None and cursor is not None:
+        msg = "group_by and cursor cannot be combined"
+        raise ValidationError(
+            msg,
+            code=ErrorCode.INVALID_QUERY,
+            issues=tuple(
+                SimpleIssue(field=f"/query/{key}", code=FieldErrorCode.INCOMPATIBLE_FIELDS)
+                for key in ("group_by", "cursor")
+            ),
+        )
     page = await records.list_page(
         selector=resolve_selector(offset=offset, cursor=cursor),
         sort=sort,
-        filters=replace(category_filters, statuses=tuple(dict.fromkeys(status or ()))),
+        filters=replace(category_filters, query=q.strip(), statuses=tuple(dict.fromkeys(status or ()))),
         page_size=page_size,
+        group_by=group_by,
     )
-    return Page[PublicRecordSummary].from_domain(page)
-
-
-@get(
-    "/categories",
-    responses=responses(400, 422, 503),
-    response_class=ListResponse,
-    operation_id="records_categories",
-    dependencies={"records": Provide(get_public_records, sync_to_thread=False)},
-    security=[ANONYMOUS],
-    opt=contract(cli=transport_only()),
-)
-async def list_record_categories(
-    records: PublicRecords,
-    caller: CurrentCaller,
-    category_filters: RecordFilters,
-    q: Annotated[str, QueryParameter(max_length=1_000)] = "",
-    sort: FromQuery[RecordCategorySort] = RecordCategorySort.CATALOGUE,
-    page_size: PageSizeParam = 20,
-    offset: OffsetParam = None,
-) -> RecordCategoryPage:
-    """List record categories with their current records in one release or across all releases, one per criterion.
-
-    `criteria` lists every criterion the listing could show, ignoring the criterion filter.
-    `/choices` lists everything else it could be narrowed to.
-    """
-    page, criteria = await records.list_categories(
-        selector=PageSelector(offset=offset),
-        sort=sort,
-        filters=replace(category_filters, query=q.strip()),
-        page_size=page_size,
+    return RecordListPage(
+        list(page.items),
+        page.total,
+        None if page.next is None else PageAnchor.from_domain(page.next),
+        None if page.prev is None else PageAnchor.from_domain(page.prev),
+        page.start,
+        page.pages,
     )
-    listing = Page[RecordCategorySummary].from_domain(page)
-    return RecordCategoryPage(listing.items, listing.total, listing.next, listing.prev, list(criteria))
 
 
 @get(
@@ -338,47 +327,11 @@ async def get_record_choices(
     caller: CurrentCaller,
     category_filters: RecordFilters,
 ) -> RecordCategoryChoices:
-    """List what `/categories` or `/series` with the same filters could be narrowed to.
+    """List what `/records` with the same filters could be narrowed to.
 
     Each list ignores its own filter, so picking one option keeps the others offered.
-    For series, pass the series criterion as `criterion`.
     """
     return await records.choices(filters=category_filters)
-
-
-@get(
-    "/series",
-    responses=responses(400, 422, 503),
-    response_class=ListResponse,
-    operation_id="records_series",
-    dependencies={"records": Provide(get_public_records, sync_to_thread=False)},
-    security=[ANONYMOUS],
-    opt=contract(cli=transport_only()),
-)
-async def list_record_series(
-    records: PublicRecords,
-    caller: CurrentCaller,
-    filters: RecordFilters,
-    criterion: FromQuery[RecordCriterion] = RecordCriterion.SMALLEST,
-    q: Annotated[str, QueryParameter(max_length=1_000)] = "",
-    sort: FromQuery[RecordCategorySort] = RecordCategorySort.CATALOGUE,
-    page_size: PageSizeParam = 10,
-    offset: OffsetParam = None,
-) -> RecordSeriesPage:
-    """List one criterion's records as series: categories that differ only in size, smallest first.
-
-    A series heading names the pattern and restrictions its records share. Pages count series,
-    so a series never splits across pages. Filters and `criteria` work as on `/categories`.
-    """
-    page, criteria = await records.list_series(
-        criterion=criterion,
-        selector=PageSelector(offset=offset),
-        sort=sort,
-        filters=replace(filters, query=q.strip()),
-        page_size=page_size,
-    )
-    listing = Page[RecordSeries].from_domain(page)
-    return RecordSeriesPage(listing.items, listing.total, listing.next, listing.prev, list(criteria))
 
 
 @get(
@@ -737,9 +690,7 @@ router = Router(
         export_records,
         get_record,
         list_records,
-        list_record_categories,
         get_record_choices,
-        list_record_series,
         list_holder_changes,
         list_record_versions,
         set_record_version_alias,

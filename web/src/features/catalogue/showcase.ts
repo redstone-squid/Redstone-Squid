@@ -1,13 +1,13 @@
-import type { RecordsCategoriesData } from "@/generated/types.gen";
+import type { RecordsListData } from "@/generated/types.gen";
 import * as m from "@/locales/messages.gen";
 
-/** A home page row: the smallest record of one door category at each square size. */
+/** A home page row: the smallest record of one door pattern at each square size. */
 export type ShowcaseRow = {
   title: () => string;
   query: Query;
 };
 
-type Query = NonNullable<RecordsCategoriesData["query"]>;
+type Query = NonNullable<RecordsListData["query"]>;
 type Orientation = NonNullable<Query["door_orientation"]>[number];
 
 const row = (

@@ -1,6 +1,6 @@
 """Filters, summaries and details returned by public record queries."""
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from enum import StrEnum
@@ -16,6 +16,7 @@ from squid.core.builds.domain import (
 )
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.filters import MatchMode, MeasurementBounds, SetMatchMode
+from squid.core.pagination import PageAnchor
 from squid.core.records.application.metrics import RecordHolderSummary, RecordMetric
 from squid.core.records.application.results import RecordHolderPeriod, RecordStatus, TitleResult
 from squid.core.records.domain import BuildKind, CandidateGap, RecordCriterion, RecordVersionShortcut
@@ -29,14 +30,43 @@ from squid.core.versions.domain import Edition, ReleaseRange
 class RecordListSort(StrEnum):
     """A named display order for record listings.
 
-    `ID` lists the newest results first. A result keeps its ID while it is
-    updated, so `RECENTLY_CHANGED` orders by when its contents last changed.
+    `CATALOGUE` puts fewer restrictions and smaller sizes first, as the rules list them. `ID`
+    lists the newest results first. A result keeps its ID while it is updated, so
+    `RECENTLY_CHANGED` orders by when its contents last changed.
     """
 
-    CATEGORY = "category"
+    CATALOGUE = "catalogue"
     ID = "id"
     RECENTLY_CHANGED = "recently_changed"
     TITLE = "title"
+
+
+class RecordGrouping(StrEnum):
+    """Records a listing keeps together: one category's criteria, or one series' sizes.
+
+    Groups follow the sort by their first record. Inside a group, smaller sizes come first, then
+    criteria in their usual order. A group never spans two pages.
+    """
+
+    CATEGORY = "category"
+    SERIES = "series"
+
+
+@dataclass(frozen=True, slots=True)
+class RecordPage[ItemT]:
+    """One page of records.
+
+    `start` is the zero-based position of the first item and `pages` the number of pages at this
+    page size; both are None for cursor pages. Grouped pages hold whole groups, so their sizes
+    vary around the page size and `start` may differ from the offset requested.
+    """
+
+    items: tuple[ItemT, ...]
+    total: int
+    next: PageAnchor | None
+    prev: PageAnchor | None
+    start: int | None = None
+    pages: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -138,17 +168,6 @@ class RecordListFilters:
 ALL_RECORDS = RecordListFilters()
 
 
-class RecordCategorySort(StrEnum):
-    """Display orders for record categories.
-
-    `CATALOGUE` puts fewer restrictions and smaller openings first, as the rules list them.
-    `RECENTLY_CHANGED` orders by the latest change to any of the category's results.
-    """
-
-    CATALOGUE = "catalogue"
-    RECENTLY_CHANGED = "recently_changed"
-
-
 @dataclass(frozen=True, slots=True)
 class RecordFilterOption:
     """A selectable tag slug or creator alias ID, with its display name.
@@ -164,7 +183,7 @@ class RecordFilterOption:
 
 @dataclass(frozen=True, slots=True)
 class RecordCategoryChoices:
-    """What a category listing could be narrowed to.
+    """What a record listing could be narrowed to.
 
     Each choice ignores its own filter, so a listing can offer the alternatives. Patterns and
     restrictions list every one used in the listing's edition, release and build kinds, so a
@@ -193,24 +212,28 @@ class DoorOpeningSize:
 
 
 @dataclass(frozen=True, slots=True)
-class GroupedResult:
-    """A result listed under its category, named without its criterion.
+class ListedResult:
+    """A result in a listing, with the names its category and series go by.
 
-    `series_name` also leaves out the door opening or extender length.
+    `category_name` leaves out the criterion, and `series_name` also the door opening or extender
+    length. `series_id` is the lowest category ID in the series, whatever the filters.
     """
 
     result: TitleResult
     category_name: CatalogueName
+    series_id: int
     series_name: CatalogueName
     door_opening: DoorOpeningSize | None = None
-    search_match: bool = False
 
 
 @dataclass(frozen=True, slots=True)
 class PublicRecordSummary:
     """A record's current result in a public list, with summaries of its visible holders.
 
-    `release` is None for all-time. `holder_build_ids` keeps hidden holders' IDs.
+    `release` is None for all-time. `holder_build_ids` keeps hidden holders' IDs. Records of one
+    category share `category_id` and `category_name`, which leaves out the criterion; records
+    of one series share `series_id` and `series_name`, which also leaves out the size.
+    `door_opening` and `length` give a door's or an extender's size.
     """
 
     record_id: int
@@ -218,11 +241,16 @@ class PublicRecordSummary:
     criterion: RecordCriterion
     build_kind: BuildKind
     category_id: int
+    category_name: CatalogueName
+    series_id: int
+    series_name: CatalogueName
     edition: Edition
     release: RecordRelease | None
     status: RecordStatus
     holder_build_ids: tuple[int, ...]
     holders: tuple[RecordHolderSummary, ...]
+    door_opening: DoorOpeningSize | None = None
+    length: int | None = None
     tied_build_ids: tuple[int, ...] = ()
     metrics: Mapping[str, RecordMetric] = field(default_factory=dict)
     frontier: FrontierResolution | None = None
@@ -231,14 +259,20 @@ class PublicRecordSummary:
     refresh_pending: bool = False
 
     @classmethod
-    def from_result(cls, result: TitleResult, builds: Mapping[int, PublicBuildSummary]) -> Self:
+    def from_listed(cls, listed: ListedResult, builds: Mapping[int, PublicBuildSummary]) -> Self:
         """Attach summaries of the holders present in `builds`; hidden holders are left out."""
+        result = listed.result
         return cls(
             record_id=result.title_id,
             catalogue_name=result.name,
             criterion=result.criterion,
             build_kind=result.build_kind,
             category_id=result.category_id,
+            category_name=listed.category_name,
+            series_id=listed.series_id,
+            series_name=listed.series_name,
+            door_opening=listed.door_opening,
+            length=result.category.length,
             edition=result.edition,
             release=result.release,
             status=result.status,
@@ -250,144 +284,6 @@ class PublicRecordSummary:
             holder_since=result.holder_since,
             changed_at=result.changed_at,
             refresh_pending=result.refresh_pending,
-        )
-
-
-@dataclass(frozen=True, slots=True)
-class CategoryRecord:
-    record_id: int
-    catalogue_name: CatalogueName
-    criterion: RecordCriterion
-    metrics: Mapping[str, RecordMetric]
-    holders: tuple[PublicBuildMention, ...]
-    search_match: bool = False
-
-    @classmethod
-    def of(cls, record: GroupedResult, mentions: Mapping[int, PublicBuildMention]) -> Self:
-        result = record.result
-        return cls(
-            result.title_id,
-            result.name,
-            result.criterion,
-            {} if result.criterion is RecordCriterion.FRONTIER else result.metrics,
-            tuple(mentions[id] for id in result.holder_build_ids if id in mentions),
-            record.search_match,
-        )
-
-
-@dataclass(frozen=True, slots=True)
-class RecordCategorySummary:
-    """A category's current records in one scope, one per criterion.
-
-    `catalogue_name` is the records' name without its criterion term, and `changed_at` is
-    the latest change among them. `door_opening` is null for other build kinds.
-    `range_query_id` names a registered door range query whose widths include it.
-    """
-
-    build_kind: BuildKind
-    edition: Edition
-    category_id: int
-    catalogue_name: CatalogueName
-    changed_at: datetime | None
-    records: tuple[CategoryRecord, ...]
-    door_opening: DoorOpeningSize | None = None
-    range_query_id: int | None = None
-    release: RecordRelease | None = None
-
-    @classmethod
-    def of(cls, records: tuple[GroupedResult, ...], mentions: Mapping[int, PublicBuildMention]) -> Self:
-        first = records[0].result
-        return cls(
-            build_kind=first.build_kind,
-            edition=first.edition,
-            category_id=first.category_id,
-            catalogue_name=records[0].category_name,
-            changed_at=_latest(record.result.changed_at for record in records),
-            release=first.release,
-            door_opening=records[0].door_opening,
-            records=tuple(CategoryRecord.of(record, mentions) for record in records),
-        )
-
-
-def _latest(moments: Iterable[datetime | None]) -> datetime | None:
-    return max((moment for moment in moments if moment is not None), default=None)
-
-
-@dataclass(frozen=True, slots=True)
-class SeriesFrontierPoint:
-    """One point of a frontier record in a series, with the holders the reader can see."""
-
-    volume: int | None
-    timings: tuple[int | None, ...]
-    holders: tuple[PublicBuildMention, ...]
-
-
-@dataclass(frozen=True, slots=True)
-class SeriesRecord:
-    """One size's record in a series.
-
-    `door_opening` names a door's size and `length` an extender's; both are null for other kinds.
-    `frontier` lists a frontier record's points, smallest first, and is empty for other criteria.
-    """
-
-    record_id: int
-    catalogue_name: CatalogueName
-    criterion: RecordCriterion
-    metrics: Mapping[str, RecordMetric]
-    holders: tuple[PublicBuildMention, ...]
-    door_opening: DoorOpeningSize | None
-    length: int | None
-    frontier: tuple[SeriesFrontierPoint, ...] = ()
-
-
-@dataclass(frozen=True, slots=True)
-class RecordSeries:
-    """The current records of categories that differ only in size, smallest first.
-
-    `catalogue_name` names the series without its criterion or size, such as "Seamless Piston
-    Door". `changed_at` is the latest change among its records.
-    """
-
-    build_kind: BuildKind
-    edition: Edition
-    series_id: int
-    """The lowest category ID among the listed categories of the series."""
-    catalogue_name: CatalogueName
-    changed_at: datetime | None
-    records: tuple[SeriesRecord, ...]
-    release: RecordRelease | None = None
-
-    @classmethod
-    def of(cls, series_id: int, records: tuple[GroupedResult, ...], mentions: Mapping[int, PublicBuildMention]) -> Self:
-        first = records[0].result
-        return cls(
-            build_kind=first.build_kind,
-            edition=first.edition,
-            series_id=series_id,
-            catalogue_name=records[0].series_name,
-            changed_at=_latest(record.result.changed_at for record in records),
-            release=first.release,
-            records=tuple(
-                SeriesRecord(
-                    result.title_id,
-                    result.name,
-                    result.criterion,
-                    {} if result.criterion is RecordCriterion.FRONTIER else result.metrics,
-                    tuple(mentions[id] for id in result.holder_build_ids if id in mentions),
-                    record.door_opening,
-                    result.category.length,
-                    tuple(
-                        SeriesFrontierPoint(
-                            point.volume,
-                            point.timings,
-                            tuple(mentions[id] for id in point.holder_ids if id in mentions),
-                        )
-                        for point in (result.outcome.frontier.points if result.outcome.frontier else ())
-                    ),
-                )
-                for record in records
-                for result in (record.result,)
-            ),
         )
 
 

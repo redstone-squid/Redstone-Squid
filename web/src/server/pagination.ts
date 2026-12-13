@@ -33,16 +33,27 @@ function numberHref(url: URL, page: number): string {
  * Pagination for a listing whose total is exact: previous and next, the position such as
  * "21–40 of 312", and numbered links to the first and last pages and those beside the current
  * one. `null` marks skipped pages; a gap of one page shows that page instead. `last` is the
- * last page, or null for an empty listing, so a page past the end can link back to it.
+ * last page, or null for an empty listing, so a page past the end can link back to it. A
+ * listing whose pages vary in size, such as grouped records, gives its `pages` and the
+ * position its page `start`s at.
  */
 export function pageLinks(
   url: URL,
   address: PageAddress,
-  listing: { total: number; prev: PageAnchor | null; next: PageAnchor | null },
+  listing: {
+    total: number;
+    prev: PageAnchor | null;
+    next: PageAnchor | null;
+    items: readonly unknown[];
+    start?: number | null;
+    pages?: number | null;
+  },
 ) {
   const { offset, page_size } = address;
   const current = offset / page_size + 1;
-  const last = Math.min(Math.ceil(listing.total / page_size), maxOffset / page_size + 1);
+  const last =
+    listing.pages ?? Math.min(Math.ceil(listing.total / page_size), maxOffset / page_size + 1);
+  const first = (listing.start ?? offset) + 1;
   const numbers = [...new Set([1, current - 1, current, current + 1, last])]
     .filter((page) => page >= 1 && page <= last)
     .toSorted((a, b) => a - b);
@@ -60,12 +71,8 @@ export function pageLinks(
     nextHref: listing.next ? pageHref(url, listing.next, page_size) : null,
     pages,
     range:
-      listing.total > 0
-        ? m.navPageRange({
-            first: offset + 1,
-            last: Math.min(offset + page_size, listing.total),
-            total: listing.total,
-          })
+      listing.items.length > 0
+        ? m.navPageRange({ first, last: first + listing.items.length - 1, total: listing.total })
         : undefined,
   };
 

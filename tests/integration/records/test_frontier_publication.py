@@ -57,7 +57,7 @@ async def test_frontier_gain_displaces_two_points_and_replay_is_silent(
     rebuild = partial(service(actor=AnonymousActor()).rebuild, kinds=(BuildKind.DOOR,))
     await rebuild()
     async with factory() as uow:
-        listed = (await uow.record_queries.list_published_records(page_size=50)).items
+        listed = [listed.result for listed in (await uow.record_queries.list_published_records(page_size=50)).items]
         record_id = next(r.title_id for r in listed if r.criterion is RecordCriterion.FRONTIER)
     async with build_edit_session(sessions) as session:
         build = await session.get(Door, winner)
@@ -142,7 +142,7 @@ async def test_frontier_inspection_and_revival_keep_achievement_identity(
         build_id = door.id
     await rebuild()
     async with factory() as uow:
-        listed = (await uow.record_queries.list_published_records(page_size=50)).items
+        listed = [listed.result for listed in (await uow.record_queries.list_published_records(page_size=50)).items]
         record_id = next(r.title_id for r in listed if r.criterion is RecordCriterion.FRONTIER)
         stored = await uow.record_diagnostics.stored_record(record_id)
     assert stored is not None

@@ -3,12 +3,7 @@
   import ListFilter from "@lucide/svelte/icons/list-filter";
   import Trophy from "@lucide/svelte/icons/trophy";
   import type { ComponentProps, Snippet } from "svelte";
-  import type {
-    RecordCategoryPage,
-    RecordCategorySort,
-    RecordCriterion,
-    RecordSeriesPage,
-  } from "@/generated/types.gen";
+  import type { RecordCriterion, RecordListPage } from "@/generated/types.gen";
   import { formatList } from "@/locales/format";
   import * as m from "@/locales/messages.gen";
   import { buildKindLabel, recordCriterionLabel } from "@/locales/vocabulary.gen";
@@ -22,14 +17,16 @@
   import PageHeader from "@/ui/patterns/PageHeader.svelte";
   import ResultsToolbar from "@/ui/patterns/ResultsToolbar.svelte";
   import RecordCategoryTable from "./RecordCategoryTable.svelte";
-  import RecordSeriesList from "./RecordSeriesList.svelte";
+  import RecordSeriesTable from "./RecordSeriesTable.svelte";
   import {
     RECORD_KINDS,
+    RECORD_SORTS,
     CRITERION_COLUMNS,
     hasFilters,
     NO_FILTERS,
     RECORD_VIEWS,
     recordsRoute,
+    type RecordsSort,
     type RecordsState,
     type RecordsView,
   } from "./records-route";
@@ -42,14 +39,15 @@
    * URL. The page passes the scope picker as `scope` and the filters as `filters`, so only they
    * hydrate.
    *
-   * `listing.view` must match `state.view`; it says which listing the page loaded.
-   * `listing.criteria` are those the listing could show, whatever criteria `state` picks, so
-   * the grid's columns don't shift between pages.
+   * `listing` holds each series' or category's records together, as `state.view` groups them.
+   * `criteria` are those the listing could show, whatever criteria `state` picks, so the grid's
+   * columns don't shift between pages.
    */
   type Props = {
     url: URL;
     state: RecordsState;
-    listing: (RecordSeriesPage & { view: "series" }) | (RecordCategoryPage & { view: "grid" });
+    listing: RecordListPage;
+    criteria: RecordCriterion[];
     pagination: Omit<ComponentProps<typeof Pagination>, "labels">;
     /** The listing's last page, given when the requested page is past it. */
     lastPage?: { page: number; href: string } | null;
@@ -59,7 +57,16 @@
     children?: Snippet;
   };
   // eslint-disable-next-line svelte/no-unused-props -- `children` exists only for Astro's type check.
-  let { url, state, listing, pagination, lastPage = null, scope, filters }: Props = $props();
+  let {
+    url,
+    state,
+    listing,
+    criteria,
+    pagination,
+    lastPage = null,
+    scope,
+    filters,
+  }: Props = $props();
 
   const nav = $derived(recordsRoute(state.edition).at(url));
   // Changing what is listed starts again from the first page.
@@ -75,11 +82,11 @@
   const sortLabels = {
     catalogue: m.recordsSortCatalogue,
     recently_changed: m.recordsSortRecent,
-  } satisfies Record<RecordCategorySort, () => string>;
+  } satisfies Record<RecordsSort, () => string>;
   const sort = $derived({
     label: m.recordsSort(),
     current: m.recordsSortCurrent({ order: sortLabels[state.sort]() }),
-    options: (["catalogue", "recently_changed"] satisfies RecordCategorySort[]).map((value) => ({
+    options: RECORD_SORTS.map((value) => ({
       label: sortLabels[value](),
       href: go({ sort: value === "catalogue" ? null : value }),
       current: value === state.sort,
@@ -104,7 +111,7 @@
       : CRITERION_COLUMNS.filter((other) => other === criterion || state.criteria.includes(other));
   const offered = $derived(
     CRITERION_COLUMNS.filter(
-      (criterion) => listing.criteria.includes(criterion) || state.criteria.includes(criterion),
+      (criterion) => criteria.includes(criterion) || state.criteria.includes(criterion),
     ),
   );
   // A series compares one criterion, so picking one replaces the other.
@@ -170,12 +177,7 @@
     {@render filters?.()}
     <div data-swap="records-results">
       {#if listing.items.length > 0}
-        <ResultsToolbar
-          count={listing.view === "grid"
-            ? m.recordsCategoriesTotal({ count: listing.total })
-            : undefined}
-          {sort}
-        >
+        <ResultsToolbar {sort}>
           {#snippet extra()}
             {#if state.kind !== "all"}
               <SegmentedControl label={m.recordsView()} size="sm" items={views} />
@@ -190,11 +192,15 @@
             {/if}
           {/snippet}
         </ResultsToolbar>
-        {#if listing.view === "series"}
-          <RecordSeriesList series={listing.items} recordScope={state} />
+        {#if state.view === "series"}
+          <RecordSeriesTable
+            records={listing.items}
+            recordScope={state}
+            caption={m.recordsTitle()}
+          />
         {:else}
           <RecordCategoryTable
-            categories={listing.items}
+            records={listing.items}
             recordScope={state}
             criteria={columns}
             caption={m.recordsTitle()}

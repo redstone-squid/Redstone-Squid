@@ -156,7 +156,6 @@ async def test_retirement_and_revival_keep_the_title(
     )
     assert retired.retired == 1
     async with records() as uow:
-        assert (await uow.record_queries.list_record_categories(page_size=10)).total == 0
         assert (await uow.record_queries.list_published_records(page_size=1)).total == 0
         shown = await uow.record_queries.get_title_result(title_id, "all_time")
         prior = await uow.record_publication.prior_publication(BuildKind.DOOR, frozenset(build_ids))
@@ -201,7 +200,9 @@ async def test_an_older_generation_cannot_replace_a_newer_publication(
     )
 
     async with records() as uow:
-        (published,) = (await uow.record_queries.list_published_records(page_size=10)).items
+        (published,) = [
+            listed.result for listed in (await uow.record_queries.list_published_records(page_size=10)).items
+        ]
     assert published.holder_build_ids == (build_ids[-1],)
 
 

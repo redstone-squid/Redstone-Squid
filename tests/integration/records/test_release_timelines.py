@@ -79,14 +79,14 @@ async def test_release_timeline_lookup_and_replacement(migrated_session_factory:
         listings = PostgresRecordQueries(lambda: session)
         filters = RecordListFilters(edition="Java", version=str(first))
         releases = await listings.list_releases()
-        assert await listings.record_criteria(filters=filters) == (RecordCriterion.SMALLEST,)
+        assert (await listings.record_category_choices(filters=filters)).criteria == (RecordCriterion.SMALLEST,)
         retirement = await session.begin_nested()
         await publish([])
-        assert await listings.record_criteria(filters=filters) == ()
+        assert (await listings.record_category_choices(filters=filters)).criteria == ()
         assert all(not edition.releases for edition in await listings.list_releases())
         await retirement.rollback()
         assert await listings.list_releases() == releases
-        assert await listings.record_criteria(filters=filters) == (RecordCriterion.SMALLEST,)
+        assert (await listings.record_category_choices(filters=filters)).criteria == (RecordCriterion.SMALLEST,)
 
         additional = replace(
             live,

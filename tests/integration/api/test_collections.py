@@ -75,7 +75,7 @@ async def test_mixed_collection_through_rest(
         uow_factory=factory, actor=AnonymousActor(), compute_limiter=anyio.CapacityLimiter(1)
     ).rebuild(kinds=(BuildKind.DOOR,))
     async with factory() as uow:
-        record = (await uow.record_queries.list_published_records(page_size=1)).items[0]
+        record = (await uow.record_queries.list_published_records(page_size=1)).items[0].result
 
     application = build_application()
 

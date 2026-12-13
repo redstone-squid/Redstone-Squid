@@ -38,8 +38,6 @@ import type {
   RecordView,
   PublicRecordSummary,
   RecordCategoryChoices,
-  RecordCategoryPage,
-  RecordSeriesPage,
   RecordHolderChange,
   RecordEditionReleases,
   BrowserProvider,
@@ -268,6 +266,10 @@ const records = [
     build_kind: "door",
     edition: "Java",
     category_id: 5,
+    category_name: fixtureName("5×5 seamless door", "Observerless Directional"),
+    series_id: 5,
+    series_name: fixtureName("Seamless door", "Observerless Directional"),
+    door_opening: { width: 5, height: 5, depth: 1 },
     release: null,
     status: "resolved",
     holder_build_ids: [1],
@@ -291,6 +293,10 @@ const records = [
     edition: "Java",
     release: { version_id: 7, major: 1, minor: 21, patch: 7 },
     category_id: 12,
+    category_name: fixtureName("Piston extender"),
+    series_id: 12,
+    series_name: fixtureName("Piston extender"),
+    length: 3,
     status: "resolved",
     holder_build_ids: [3],
     holders: [
@@ -398,16 +404,25 @@ function buildPage(url: URL): BuildsListResponse {
 
 function recordPage(url: URL): RecordsListResponse {
   if (url.searchParams.get("page_size") === "3")
-    return { items: records, total: records.length, next: null, prev: null };
+    return { items: records, total: records.length, next: null, prev: null, start: 0, pages: 1 };
   if (url.searchParams.get("offset") === "20") {
     return {
       items: [records[1]],
       total: 2,
       next: null,
       prev: { offset: 0, cursor: null },
+      start: 20,
+      pages: 2,
     };
   }
-  return { items: [records[0]], total: 2, next: { offset: 20, cursor: null }, prev: null };
+  return {
+    items: [records[0]],
+    total: 2,
+    next: { offset: 20, cursor: null },
+    prev: null,
+    start: 0,
+    pages: 2,
+  };
 }
 
 /** Whether the query's opening expression allows a flat 5×5 opening. */
@@ -423,115 +438,92 @@ const BAD_OPENING = "3x3x3x3";
  * The home page's rows ask for exact tags: doors list the smallest 5×5 door, shared by two
  * builds, and trapdoors list nothing.
  */
-function showcasePage(url: URL): RecordCategoryPage {
+function showcaseRecords(url: URL): PublicRecordSummary[] {
   const [door] = records;
-  const holder = (build: (typeof builds)[number]) => ({
-    build_id: build.id,
-    catalogue_name: build.catalogue_name,
-    given_name: null,
-    creators: build.creators,
-    preview: build.preview,
-  });
-  const category = {
-    build_kind: door.build_kind,
-    edition: door.edition,
-    category_id: door.category_id,
-    catalogue_name: fixtureName("5×5 seamless door"),
-    changed_at: frozenDate,
-    door_opening: { width: 5, height: 5, depth: 1 },
-    records: [
-      {
-        record_id: 33,
-        catalogue_name: fixtureName("Smallest 5×5 seamless door"),
-        criterion: "smallest" as const,
-        metrics: { volume: { value: 120, unit: "blocks" as const, display: "120 blocks" } },
-        holders: [holder(builds[0]), holder(builds[1])],
-      },
-    ],
-  };
   const restrictions = new Set(url.searchParams.getAll("restriction_slug"));
   const matchesTags =
     url.searchParams.getAll("pattern_slug").join() === "regular" &&
     ["full-seamless", "no-slime-blocks"].every((slug) => restrictions.has(slug)) &&
     (restrictions.size === 2 || (restrictions.size === 3 && restrictions.has("no-observers")));
-  const items =
-    url.searchParams.get("door_orientation") === "Door" && matchesTags ? [category] : [];
-  return { items, total: items.length, next: null, prev: null, criteria: ["smallest"] };
+  if (url.searchParams.get("door_orientation") !== "Door" || !matchesTags) return [];
+  return [
+    {
+      ...door,
+      record_id: 33,
+      catalogue_name: fixtureName("Smallest 5×5 seamless door"),
+      criterion: "smallest",
+      metrics: { volume: { value: 120, unit: "blocks", display: "120 blocks" } },
+      holder_build_ids: [builds[0].id, builds[1].id],
+      holders: [builds[0], builds[1]].map((build) => ({
+        build_id: build.id,
+        catalogue_name: build.catalogue_name,
+        creators: build.creators,
+        preview: build.preview,
+      })),
+    },
+  ];
 }
 
 /**
- * Doors list the 5×5 category; any size that excludes it lists nothing, to show the empty state.
- * Without a kind, the door and extender categories are listed together.
+ * The records the records page lists, before the criterion filter: doors list the 5×5
+ * category, whose fastest smallest record is shared, and any size that excludes it lists
+ * nothing, to show the empty state. Without a kind, doors and extenders are listed together.
+ * Every fixture record is Java, so the Bedrock catalogue shows its empty state.
  */
-function recordCategoryPage(url: URL): RecordCategoryPage {
-  if (url.searchParams.get("restriction_match") === "exact") return showcasePage(url);
-  // Every fixture record is Java, so the Bedrock catalogue shows its empty state.
-  if (url.searchParams.get("edition") === "Bedrock")
-    return { items: [], total: 0, next: null, prev: null, criteria: [] };
+function catalogueRecords(url: URL): PublicRecordSummary[] {
+  if (url.searchParams.get("edition") === "Bedrock") return [];
   const kind = url.searchParams.get("build_kind");
   const [door, extender] = records;
-  const cell = (record: PublicRecordSummary) => ({
-    ...record,
-    metrics: record.metrics ?? {},
-    holders: record.holders.map((holder) => ({
-      ...holder,
-      given_name: holder.given_name ?? null,
-    })),
-  });
-  const extenderCategory = {
-    build_kind: extender.build_kind,
-    edition: extender.edition,
-    category_id: extender.category_id,
-    catalogue_name: fixtureName("Piston extender"),
-    changed_at: frozenDate,
-    records: [cell(extender)],
-  };
-  const category =
-    kind === "extender"
-      ? extenderCategory
-      : {
-          build_kind: door.build_kind,
-          edition: door.edition,
-          category_id: door.category_id,
-          catalogue_name: fixtureName("5×5 seamless door", "Observerless Directional"),
-          changed_at: frozenDate,
-          records: [
-            cell({
-              ...door,
-              ...pick(fastestDoorRecord, ["record_id", "catalogue_name", "criterion", "metrics"]),
-            }),
-            cell({
-              ...door,
-              holder_build_ids: [...door.holder_build_ids, builds[1].id],
-              holders: [
-                ...door.holders,
-                {
-                  build_id: builds[1].id,
-                  catalogue_name: builds[1].catalogue_name,
-                  creators: builds[1].creators,
-                  preview: null,
-                },
-              ],
-            }),
-          ],
-        };
-  const matching =
-    kind === null
-      ? [category, extenderCategory]
-      : kind === "door" && !allowsFiveByFive(url.searchParams)
-        ? []
-        : [category];
-  const items = matching.slice(Number(url.searchParams.get("offset") ?? 0));
-  const criteria = [
-    ...new Set(matching.flatMap((item) => item.records.map((record) => record.criterion))),
+  const doors: PublicRecordSummary[] = [
+    {
+      ...door,
+      ...pick(fastestDoorRecord, ["record_id", "catalogue_name", "criterion", "metrics"]),
+    },
+    {
+      ...door,
+      holder_build_ids: [...door.holder_build_ids, builds[1].id],
+      holders: [
+        ...door.holders,
+        {
+          build_id: builds[1].id,
+          catalogue_name: builds[1].catalogue_name,
+          creators: builds[1].creators,
+          preview: null,
+        },
+      ],
+    },
   ];
-  return { items, total: matching.length, next: null, prev: null, criteria };
+  if (kind === null) return [...doors, extender];
+  if (kind === "extender") return [extender];
+  return allowsFiveByFive(url.searchParams) ? doors : [];
 }
 
-/** What the category listing with the same filters could be narrowed to. */
+/** A grouped page of the records page's listing; the fixture has one page at most. */
+function groupedRecordPage(url: URL): RecordsListResponse {
+  if (url.searchParams.get("restriction_match") === "exact") {
+    const items = showcaseRecords(url);
+    return { items, total: items.length, next: null, prev: null, start: 0, pages: 1 };
+  }
+  const criteria = url.searchParams.getAll("criterion");
+  const matching = catalogueRecords(url).filter(
+    (record) => criteria.length === 0 || criteria.includes(record.criterion),
+  );
+  const offset = Number(url.searchParams.get("offset") ?? 0);
+  return {
+    items: offset > 0 ? [] : matching,
+    total: matching.length,
+    next: null,
+    prev: offset > 0 ? { offset: 0, cursor: null } : null,
+    start: offset,
+    pages: matching.length > 0 ? 1 : 0,
+  };
+}
+
+/** What the records listing with the same filters could be narrowed to. */
 function recordChoices(url: URL): RecordCategoryChoices {
-  const { items: matching, criteria } = recordCategoryPage(url);
   if (url.searchParams.get("edition") === "Bedrock") return noChoices;
+  const matching = catalogueRecords(url);
+  const criteria = [...new Set(matching.map((record) => record.criterion))];
   const door = url.searchParams.get("build_kind") === "door";
   return {
     criteria,
@@ -565,42 +557,6 @@ const filterOptions = {
     { value: "2", name: "Bob", restriction_type: null },
   ],
 } satisfies Pick<RecordCategoryChoices, keyof typeof noFilterOptions>;
-
-/**
- * Series hold the category listing's records of the requested criterion. Doors have no smallest
- * record, so the default door catalogue falls back to its fastest 5×5 door.
- */
-function recordSeriesPage(url: URL): RecordSeriesPage {
-  const unpaged = new URL(url);
-  unpaged.searchParams.delete("offset");
-  const categories = recordCategoryPage(unpaged);
-  const criterion = url.searchParams.get("criterion") ?? "smallest";
-  const matching = categories.items.flatMap((category) => {
-    const door = category.build_kind === "door";
-    const records = category.records
-      .filter((record) => record.criterion === criterion)
-      .map((record) => ({
-        ...record,
-        holder_since: frozenDate,
-        door_opening: door ? { width: 5, height: 5, depth: 1 } : null,
-        length: door ? null : 3,
-      }));
-    if (records.length === 0) return [];
-    const name = door ? "Seamless door" : "Piston extender";
-    return [
-      {
-        build_kind: category.build_kind,
-        edition: category.edition,
-        series_id: category.category_id,
-        catalogue_name: fixtureName(name, category.catalogue_name.formal.second_line),
-        changed_at: frozenDate,
-        records,
-      },
-    ];
-  });
-  const items = matching.slice(Number(url.searchParams.get("offset") ?? 0));
-  return { ...categories, items, total: matching.length };
-}
 
 /** Doors list one change: Copper Bolt took the 5×5 record from the extender fixture's build. */
 function holderChanges(url: URL): RecordHolderChange[] {
@@ -999,9 +955,7 @@ async function routeRequest(request: Request): Promise<Response> {
     });
   }
   if (
-    ["/v1/records/categories", "/v1/records/series", "/v1/records/choices", "/v1/builds"].includes(
-      url.pathname,
-    ) &&
+    ["/v1/records", "/v1/records/choices", "/v1/builds"].includes(url.pathname) &&
     url.searchParams.get("opening") === BAD_OPENING
   )
     return problem(request, 400, "INVALID_QUERY");
@@ -1408,9 +1362,12 @@ async function routeRequest(request: Request): Promise<Response> {
   if (/^\/v1\/builds\/\d+(?:\/schematics)?$/.test(url.pathname))
     return problem(request, 404, "not_found");
 
-  if (url.pathname === "/v1/records") return json(recordPage(url) satisfies RecordsListResponse);
-  if (url.pathname === "/v1/records/categories") return json(recordCategoryPage(url));
-  if (url.pathname === "/v1/records/series") return json(recordSeriesPage(url));
+  if (url.pathname === "/v1/records")
+    return json(
+      url.searchParams.has("group_by") || url.searchParams.has("restriction_match")
+        ? groupedRecordPage(url)
+        : recordPage(url),
+    );
   if (url.pathname === "/v1/records/choices") return json(recordChoices(url));
   if (url.pathname === "/v1/records/versions") {
     const java1216 = { version_id: 6, major: 1, minor: 21, patch: 6 };

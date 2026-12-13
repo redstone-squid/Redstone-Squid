@@ -93,7 +93,10 @@ async def test_two_timing_corrections_promote_an_unedited_door(
 
     async def published_fastest() -> tuple[int, tuple[int, ...]]:
         async with factory() as uow:
-            (result,) = (await uow.record_queries.list_published_records(filters=filters, page_size=20)).items
+            (result,) = [
+                listed.result
+                for listed in (await uow.record_queries.list_published_records(filters=filters, page_size=20)).items
+            ]
             return result.title_id, result.holder_build_ids
 
     indexed_time = (

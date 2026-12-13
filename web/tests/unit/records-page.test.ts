@@ -2,7 +2,7 @@ import { fireEvent, render, screen, within } from "@testing-library/svelte";
 import { describe, expect, it } from "vitest";
 import OpeningFilter from "@/features/catalogue/OpeningFilter.svelte";
 import RecordCategoryTable from "@/features/catalogue/RecordCategoryTable.svelte";
-import RecordSeriesList from "@/features/catalogue/RecordSeriesList.svelte";
+import RecordSeriesTable from "@/features/catalogue/RecordSeriesTable.svelte";
 import RecentHolderChanges from "@/features/catalogue/RecentHolderChanges.svelte";
 import RecordReleases from "@/features/catalogue/RecordReleases.svelte";
 import RecordScopePicker from "@/features/catalogue/RecordScopePicker.svelte";
@@ -14,12 +14,7 @@ import {
   recordsFilterQuery,
   recordsRoute,
 } from "@/features/catalogue/records-route";
-import type {
-  RecordCategoryPage,
-  RecordCategorySummary,
-  RecordSeries,
-  SeriesRecord,
-} from "@/generated/types.gen";
+import type { PublicRecordSummary, RecordListPage } from "@/generated/types.gen";
 import * as m from "@/locales/messages.gen";
 import {
   buildKindLabel,
@@ -103,16 +98,8 @@ describe("records page", () => {
   it("puts each record under its criterion and leaves missing criteria empty", () => {
     const [record] = recordFixtures();
     if (!record) throw new Error("The workbench needs a record fixture.");
-    const category: RecordCategorySummary = {
-      build_kind: "door",
-      edition: "Java",
-      category_id: 3,
-      catalogue_name: { formal: { first_line: "3×3 door", second_line: null }, inline: "3×3 door" },
-      changed_at: record.changed_at ?? null,
-      records: [{ ...record, criterion: "fastest", metrics: record.metrics ?? {}, holders: [] }],
-    };
     render(RecordCategoryTable, {
-      categories: [category],
+      records: [{ ...record, criterion: "fastest", holders: [] }],
       criteria: ["first", "fastest", "smallest"],
       caption: "Records",
     });
@@ -138,27 +125,14 @@ describe("records page", () => {
     if (!record || !holder) throw new Error("The workbench needs a held record fixture.");
     const mention = { ...holder, given_name: holder.given_name ?? null };
     render(RecordCategoryTable, {
-      categories: [
+      records: [
         {
-          build_kind: "door",
-          edition: "Java",
-          category_id: 3,
-          catalogue_name: {
-            formal: { first_line: "3×3 door", second_line: null },
-            inline: "3×3 door",
-          },
-          changed_at: record.changed_at ?? null,
-          records: [
-            {
-              ...record,
-              criterion: "fastest",
-              metrics: record.metrics ?? {},
-              holders: Array.from({ length: HOLDER_LIMIT + 2 }, (_, index) => ({
-                ...mention,
-                build_id: mention.build_id + index,
-              })),
-            },
-          ],
+          ...record,
+          criterion: "fastest",
+          holders: Array.from({ length: HOLDER_LIMIT + 2 }, (_, index) => ({
+            ...mention,
+            build_id: mention.build_id + index,
+          })),
         },
       ],
       criteria: ["fastest"],
@@ -182,13 +156,13 @@ describe("records page", () => {
     expect(within(cell).getByText(m.recordMoreHolders({ count: 2 }))).toBeVisible();
   });
 
-  const listing = (items: RecordCategorySummary[]): RecordCategoryPage & { view: "grid" } => ({
-    view: "grid",
+  const listing = (items: PublicRecordSummary[]): RecordListPage => ({
     items,
     total: items.length,
     next: null,
     prev: null,
-    criteria: [],
+    start: 0,
+    pages: items.length > 0 ? 1 : 0,
   });
 
   it("clears every filter from the empty state", () => {
@@ -197,6 +171,7 @@ describe("records page", () => {
       url,
       state: readRecordsState("Java", url.searchParams),
       listing: listing([]),
+      criteria: [],
       pagination: {},
     });
 
@@ -353,23 +328,11 @@ describe("records page", () => {
     const url = new URL(
       "https://catalogue.invalid/records/java?view=grid&criterion=fastest&page=2",
     );
-    const page = listing([
-      {
-        build_kind: "door",
-        edition: "Java",
-        category_id: 3,
-        catalogue_name: {
-          formal: { first_line: "3×3 door", second_line: null },
-          inline: "3×3 door",
-        },
-        changed_at: record.changed_at ?? null,
-        records: [{ ...record, criterion: "fastest", metrics: record.metrics ?? {}, holders: [] }],
-      },
-    ]);
     render(RecordsPage, {
       url,
       state: readRecordsState("Java", url.searchParams),
-      listing: { ...page, criteria: ["smallest", "fastest"] },
+      listing: listing([{ ...record, criterion: "fastest", holders: [] }]),
+      criteria: ["smallest", "fastest"],
       pagination: {},
     });
 
@@ -404,24 +367,8 @@ describe("records page", () => {
     render(RecordsPage, {
       url,
       state: readRecordsState("Java", url.searchParams),
-      listing: {
-        ...listing([
-          {
-            build_kind: "extender",
-            edition: "Java",
-            category_id: 4,
-            catalogue_name: {
-              formal: { first_line: "Extender", second_line: null },
-              inline: "Extender",
-            },
-            changed_at: null,
-            records: [
-              { ...record, criterion: "fastest", metrics: record.metrics ?? {}, holders: [] },
-            ],
-          },
-        ]),
-        criteria: ["first", "fastest"],
-      },
+      listing: listing([{ ...record, build_kind: "extender", criterion: "fastest", holders: [] }]),
+      criteria: ["first", "fastest"],
       pagination: {},
     });
 
@@ -447,119 +394,98 @@ describe("records page", () => {
       url,
       state: readRecordsState("Java", url.searchParams),
       listing: listing([]),
+      criteria: [],
       pagination: {},
     });
 
     expect(screen.queryByRole("link", { name: m.recordsClearFilters() })).toBeNull();
   });
-  const series = (records: SeriesRecord[]): RecordSeries => ({
-    build_kind: "door",
-    edition: "Java",
-    series_id: 3,
-    catalogue_name: {
-      formal: { first_line: "Seamless door", second_line: "Observerless" },
-      inline: "Seamless door (Observerless)",
-    },
-    changed_at: "2026-09-01T00:00:00Z",
-    records,
-  });
-  const sized = (record_id: number, width: number, holders: SeriesRecord["holders"]) => ({
-    record_id,
-    catalogue_name: {
-      formal: {
-        first_line: `Smallest ${String(width)}×${String(width)} seamless door`,
-        second_line: null,
-      },
-      inline: `Smallest ${String(width)}×${String(width)} seamless door`,
-    },
-    criterion: "smallest" as const,
-    metrics: { volume: { value: width * 40, unit: "blocks" as const, display: "" } },
-    holders,
-    holder_since: null,
-    door_opening: { width, height: width, depth: 1 },
-    length: null,
-  });
-
-  it("lists a series under its pattern with a card per size and holder", () => {
+  const sized = (
+    record_id: number,
+    series_id: number,
+    width: number,
+    holders: PublicRecordSummary["holders"],
+  ): PublicRecordSummary => {
     const [record] = recordFixtures();
-    const holder = record?.holders[0];
-    if (!holder) throw new Error("The workbench needs a held record fixture.");
-    const mention = { ...holder, given_name: holder.given_name ?? null };
-    render(RecordSeriesList, {
-      series: [series([sized(1, 2, [mention, { ...mention, build_id: 99 }]), sized(2, 3, [])])],
-    });
+    if (!record) throw new Error("The workbench needs a record fixture.");
+    const name = `Smallest ${String(width)}×${String(width)} seamless door`;
+    return {
+      ...record,
+      record_id,
+      catalogue_name: { formal: { first_line: name, second_line: null }, inline: name },
+      criterion: "smallest",
+      category_id: record_id,
+      series_id,
+      series_name: {
+        formal: { first_line: `Door ${String(series_id)}`, second_line: null },
+        inline: `Door ${String(series_id)}`,
+      },
+      metrics: { volume: { value: width * 40, unit: "blocks", display: String(width * 40) } },
+      holder_build_ids: holders.map((holder) => holder.build_id),
+      holders,
+      door_opening: { width, height: width, depth: 1 },
+    };
+  };
 
-    const section = screen.getByRole("region", { name: "Smallest · Seamless door" });
-    const [first, second, three] = within(section).getAllByRole("listitem");
-    if (!first || !second || !three) throw new Error("The series needs a card per holder.");
-    // A shared holder's card, preview included, leads to the record, which leads on to the
-    // build.
-    for (const card of [first, second]) {
-      expect(within(card).getByRole("link", { name: "2×2" })).toHaveAttribute(
-        "href",
-        "/records/java/1-smallest-2-2-seamless-door",
-      );
-      expect(
-        within(card)
-          .getAllByRole("link")
-          .filter((link) => link.getAttribute("href")?.startsWith("/builds/")),
-      ).toEqual([]);
-    }
-    // The run is labelled once, at its start.
-    expect(within(first).getByText(m.recordsSeriesShared())).toBeVisible();
-    expect(within(second).queryByText(m.recordsSeriesShared())).toBeNull();
-    expect(within(three).getByText(m.recordNoneYet())).toBeVisible();
-  });
-
-  it("prioritizes only the first series card's thumbnail", () => {
+  it("puts each series on a row and each size in a column, smallest first", () => {
     const holder = recordFixtures()[0]?.holders[0];
     if (!holder) throw new Error("The workbench needs a held record fixture.");
-    const mention = { ...holder, given_name: holder.given_name ?? null };
-    render(RecordSeriesList, {
-      series: [
-        series([sized(1, 2, [mention, { ...mention, build_id: 99 }]), sized(2, 3, [mention])]),
-        { ...series([sized(3, 5, [mention])]), series_id: 4 },
+    render(RecordSeriesTable, {
+      records: [
+        sized(1, 1, 2, [holder, { ...holder, build_id: 99 }]),
+        sized(2, 1, 3, []),
+        sized(3, 3, 3, [holder]),
       ],
+      caption: "Records",
     });
 
-    const images = screen.getAllByRole("img");
-    const [first, ...later] = images;
-    expect(images).toHaveLength(4);
-    expect(first).toHaveAttribute("loading", "eager");
-    expect(first).toHaveAttribute("fetchpriority", "high");
-    for (const image of later) {
-      expect(image).toHaveAttribute("loading", "lazy");
-      expect(image).not.toHaveAttribute("fetchpriority");
-    }
+    const headers = screen.getAllByRole("columnheader").map((header) => header.textContent.trim());
+    expect(headers.slice(1)).toEqual(["2×2", "3×3"]);
+    const [first, second] = screen.getAllByRole("row").slice(1);
+    if (!first || !second) throw new Error("The table needs a row per series.");
+    const [shared, empty] = within(first).getAllByRole("cell");
+    // A shared record names every holder; a size without one says so.
+    expect(
+      within(shared ?? document.body)
+        .getAllByRole("link")
+        .filter((link) => link.getAttribute("href")?.startsWith("/builds/")),
+    ).toHaveLength(2);
+    expect(within(empty ?? document.body).getByText(m.recordNoneYet())).toBeVisible();
+    // A series without the smallest size leaves its cell empty.
+    expect(within(second).getAllByRole("cell")[0]?.textContent.trim()).toBe("");
   });
 
-  it("lists every frontier point of a size, each linking to its build", () => {
-    const [record] = recordFixtures();
-    const holder = record?.holders[0];
+  it("lists every frontier point of a size, each linking to the record", () => {
+    const holder = recordFixtures()[0]?.holders[0];
     if (!holder) throw new Error("The workbench needs a held record fixture.");
-    const mention = { ...holder, given_name: holder.given_name ?? null };
-    const frontier = {
-      ...sized(1, 2, [mention]),
-      criterion: "frontier" as const,
-      metrics: {},
-      frontier: [
-        { volume: 80, timings: [20, 10], holders: [mention] },
-        { volume: 120, timings: [20, 6], holders: [{ ...mention, build_id: 99 }] },
+    const point = (volume: number, timings: number[], holder_ids: number[]) => ({
+      volume,
+      timings,
+      holder_ids,
+      tied_ids: [],
+    });
+    render(RecordSeriesTable, {
+      records: [
+        {
+          ...sized(1, 1, 2, [holder, { ...holder, build_id: 99 }]),
+          criterion: "frontier",
+          metrics: {},
+          frontier: {
+            points: [point(80, [20, 10], [holder.build_id]), point(120, [20, 6], [99])],
+          },
+        },
       ],
-    };
-    render(RecordSeriesList, { series: [series([frontier])] });
+      caption: "Records",
+    });
 
-    const section = screen.getByRole("region", { name: "Speed-Size Frontier · Seamless door" });
-    expect(within(section).getByRole("link", { name: "2×2" })).toHaveAttribute(
+    const [cell] = screen.getAllByRole("cell");
+    const points = within(cell ?? document.body).getAllByRole("listitem");
+    expect(points).toHaveLength(2);
+    expect(within(points[1] ?? document.body).getAllByRole("link")[0]).toHaveAttribute(
       "href",
-      "/records/java/1-smallest-2-2-seamless-door",
+      expect.stringMatching(/^\/records\/java\/1-/),
     );
-    const points = within(section).getAllByRole("heading", { level: 4 });
-    expect(points.map((point) => within(point).getByRole("link").getAttribute("href"))).toEqual([
-      `/builds/${String(mention.build_id)}`,
-      "/builds/99",
-    ]);
-    expect(within(section).getByText(/4 gt faster/)).toBeVisible();
+    expect(within(points[1] ?? document.body).getByText(/4 gt faster/)).toBeVisible();
   });
 
   it("offers one criterion at a time in series and switches view keeping it", () => {
@@ -567,14 +493,8 @@ describe("records page", () => {
     render(RecordsPage, {
       url,
       state: readRecordsState("Java", url.searchParams),
-      listing: {
-        view: "series",
-        items: [series([])],
-        total: 1,
-        next: null,
-        prev: null,
-        criteria: ["smallest", "fastest"],
-      },
+      listing: listing([sized(1, 1, 2, [])]),
+      criteria: ["smallest", "fastest"],
       pagination: {},
     });
 

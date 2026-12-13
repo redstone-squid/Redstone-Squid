@@ -16,11 +16,11 @@ import type {
   PublicBuildPreview,
   PublicBuildStatus,
   PublicBuildSummary,
+  PublicRecordSummary,
   RecordCriterion,
   RecordFact,
   RecordMetric,
   ReleaseRange,
-  SeriesRecord,
   CollectionVisibility,
 } from "@/generated/types.gen";
 import { formatList } from "@/locales/format";
@@ -339,12 +339,12 @@ export const timingMethods = (kind: BuildKind) =>
         "closing_reset",
       ] as const);
 
-/** A series record's size, such as "3x3" or "Length 4"; one without a size uses its full name. */
+/** A record's size, such as "3x3" or "Length 4"; one without a size uses its full name. */
 export function seriesSizeLabel({
   door_opening: opening,
   length,
   catalogue_name,
-}: Pick<SeriesRecord, "door_opening" | "length" | "catalogue_name">): string {
+}: Pick<PublicRecordSummary, "door_opening" | "length" | "catalogue_name">): string {
   if (opening != null) return doorOpeningName(opening.width, opening.height, opening.depth);
   if (length != null) return m.recordsSeriesLength({ length });
   return catalogue_name.inline;

@@ -15,14 +15,15 @@ from squid.core.records.application.computation.snapshots import PriorPublicatio
 from squid.core.records.application.doors.region_publications import DoorRegionReader
 from squid.core.records.application.inspection import RecomputeItem, RecordDrift, RecordGap, RecordNameDiagnostic
 from squid.core.records.application.read_models import (
-    GroupedResult,
+    ListedResult,
     RecordCategoryChoices,
-    RecordCategorySort,
     RecordCriterionTab,
     RecordEditionReleases,
+    RecordGrouping,
     RecordHolderChange,
     RecordListFilters,
     RecordListSort,
+    RecordPage,
     RecordReleaseAlias,
     ReleaseRun,
 )
@@ -219,22 +220,16 @@ class RecordQueryRepository(Protocol):
     async def catalogue_offset(self, title_id: int, *, filters: RecordListFilters) -> int | None: ...
 
     async def list_published_records(
-        self, *, selector: PageSelector, sort: RecordListSort, filters: RecordListFilters, page_size: int
-    ) -> Page[TitleResult]: ...
-
-    async def list_record_categories(
-        self, *, selector: PageSelector, sort: RecordCategorySort, filters: RecordListFilters, page_size: int
-    ) -> Page[tuple[GroupedResult, ...]]: ...
-
-    async def list_record_series(
-        self, *, selector: PageSelector, sort: RecordCategorySort, filters: RecordListFilters, page_size: int
-    ) -> Page[tuple[int, tuple[GroupedResult, ...]]]: ...
+        self,
+        *,
+        selector: PageSelector,
+        sort: RecordListSort,
+        filters: RecordListFilters,
+        page_size: int,
+        group_by: RecordGrouping | None = None,
+    ) -> RecordPage[ListedResult]: ...
 
     async def record_category_choices(self, *, filters: RecordListFilters) -> RecordCategoryChoices: ...
-
-    async def record_criteria(self, *, filters: RecordListFilters) -> tuple[RecordCriterion, ...]:
-        """Return the criteria a listing could show, ignoring its criterion filter, in criterion order."""
-        ...
 
     async def publication_marker(self) -> Hashable:
         """Return a value that changes whenever records are published or a release alias moves."""

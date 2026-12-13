@@ -14,7 +14,7 @@ from squid.core.builds.models import Door
 from squid.core.records.application import RecordComputationService
 from squid.core.records.application.doors.live import DoorRecordQuery
 from squid.core.records.application.doors.queries import DoorPointQuery, DoorRecordQueryService
-from squid.core.records.application.read_models import RecordListFilters
+from squid.core.records.application.read_models import RecordGrouping, RecordListFilters
 from squid.core.tags.models import (
     TagAuthority,
     TagDefinition,
@@ -71,7 +71,7 @@ async def test_worker_tracks_a_family_before_and_after_a_fixed_door_enters(
         assert region.holder_ids == (family_id,)
         assert first.at((8, 9, 2)) is None
         assert first.at((8, 8, 1)) is None
-        assert not (await uow.record_queries.list_published_records(page_size=1)).items
+        assert not [listed.result for listed in (await uow.record_queries.list_published_records(page_size=1)).items]
 
     unseen = await queries.lookup(DoorPointQuery(opening=(8, 8, 2)))
     assert unseen.evaluation.resolution == region.resolution
@@ -185,11 +185,11 @@ async def test_expandable_catalogue_lists_open_and_inherited_categories(
         uow_factory=factory, actor=WorkerActor(worker_name="test-worker"), compute_limiter=anyio.CapacityLimiter(1)
     ).process_queue()
     async with factory() as uow:
-        listing = await uow.record_queries.list_record_categories(page_size=20)
-        assert len(listing.items) == 3
+        listing = await uow.record_queries.list_published_records(page_size=20, group_by=RecordGrouping.CATEGORY)
+        assert len({listed.result.category_id for listed in listing.items}) == 3
         filters = RecordListFilters(tag_ids=(generic,))
-        expandable = await uow.record_queries.list_record_categories(filters=filters, page_size=20)
-        titles = {record.result.name.inline for category in expandable.items for record in category}
+        expandable = await uow.record_queries.list_published_records(filters=filters, page_size=20)
+        titles = {listed.result.name.inline for listed in expandable.items}
         assert "Smallest 4x4 Door (Expandable)" in titles
         assert "Smallest 4x4 Door (Infinitely Expandable)" in titles
         assert "Smallest 4x4 Door" not in titles

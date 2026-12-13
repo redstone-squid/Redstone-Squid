@@ -19,7 +19,7 @@
   import RecordDetail from "@/features/catalogue/RecordDetail.svelte";
   import RecordList from "@/features/catalogue/RecordList.svelte";
   import RecordRow from "@/features/catalogue/RecordRow.svelte";
-  import RecordSeriesList from "@/features/catalogue/RecordSeriesList.svelte";
+  import RecordSeriesTable from "@/features/catalogue/RecordSeriesTable.svelte";
   import RecordTable from "@/features/catalogue/RecordTable.svelte";
   import SchematicViewer from "@/features/catalogue/SchematicViewer.svelte";
   import List from "@/ui/data/List.svelte";
@@ -32,6 +32,7 @@
     recordDetailScenarios,
     recordPerCriterion,
     recordScenarios,
+    frontierSeriesFixtures,
     recordSeriesFixtures,
     recordTableFixtures,
     unnamedHistory,
@@ -354,11 +355,16 @@
 </Story>
 
 <Story
-  name="RecordSeriesList"
-  source="features/catalogue/RecordSeriesList.svelte"
-  description={m.storyRecordserieslistDescription()}
+  name="RecordSeriesTable"
+  source="features/catalogue/RecordSeriesTable.svelte"
+  description={m.storyRecordseriestableDescription()}
 >
-  <RecordSeriesList series={recordSeriesFixtures()} />
+  <Variant label={recordCriterionLabel("smallest")}>
+    <RecordSeriesTable records={recordSeriesFixtures()} caption={m.recordsTitle()} />
+  </Variant>
+  <Variant label={recordCriterionLabel("frontier")}>
+    <RecordSeriesTable records={frontierSeriesFixtures()} caption={m.recordsTitle()} />
+  </Variant>
 </Story>
 
 <Story

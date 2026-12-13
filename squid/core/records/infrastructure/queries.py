@@ -1,6 +1,6 @@
 """Public queries over published record results."""
 
-from collections import OrderedDict, defaultdict
+from collections import defaultdict
 from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime
@@ -14,6 +14,7 @@ from sqlalchemy import (
     String,
     and_,
     any_,
+    case,
     exists,
     false,
     func,
@@ -29,7 +30,7 @@ from sqlalchemy import cast as sql_cast
 from sqlalchemy.dialects.postgresql import ARRAY, JSONPATH
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute, aliased
-from sqlalchemy.sql.selectable import ScalarSelect
+from sqlalchemy.sql.selectable import ScalarSelect, Subquery
 from whenever import Instant
 
 from squid.core.accounts.models import CreatorAlias
@@ -46,21 +47,22 @@ from squid.core.builds.domain.opening_filter import SUGGESTED_OPENINGS
 from squid.core.builds.infrastructure.listing import door_opening_conditions, filter_measurements
 from squid.core.builds.models import Build, BuildCredit
 from squid.core.filters import MatchMode, SetMatchMode
-from squid.core.pagination import FIRST_PAGE, Page, PageSelector, offset_page
+from squid.core.pagination import FIRST_PAGE, MAX_PAGE_OFFSET, PageAnchor, PageSelector
 from squid.core.persistence.paging import KeysetOrder
 from squid.core.records.application.metrics import holder_metrics
 from squid.core.records.application.read_models import (
     ALL_RECORDS,
     DoorOpeningSize,
-    GroupedResult,
+    ListedResult,
     RecordCategoryChoices,
-    RecordCategorySort,
     RecordCriterionTab,
     RecordEditionReleases,
     RecordFilterOption,
+    RecordGrouping,
     RecordHolderChange,
     RecordListFilters,
     RecordListSort,
+    RecordPage,
     RecordReleaseAlias,
     ReleaseRun,
 )
@@ -107,8 +109,6 @@ class PostgresRecordQueries:
     # Every records listing asks which releases have results, and answering means scanning
     # every current row, so each process keeps the last answer until the rows change.
     _covered_releases: ClassVar[tuple[tuple[Any, ...], frozenset[int]] | None] = None
-
-    _criteria: ClassVar[OrderedDict[tuple[Any, ...], tuple[RecordCriterion, ...]]] = OrderedDict()
 
     def __init__(self, active_session: Callable[[], AsyncSession]) -> None:
         self._active_session = active_session
@@ -248,7 +248,7 @@ class PostgresRecordQueries:
         listing = current.with_only_columns(TimelineCurrent.title_id, TimelineCurrent.outcome_id, Version)
         title_id = TimelineCurrent.title_id
         match sort:
-            case RecordListSort.CATEGORY | RecordListSort.TITLE:
+            case RecordListSort.CATALOGUE | RecordListSort.TITLE:
                 # Read only the ordering columns from the wording history.
                 eligible = current.with_only_columns(title_id)
                 latest = (
@@ -261,7 +261,7 @@ class PostgresRecordQueries:
                     RecordDefinition, RecordDefinition.id == latest.c.id
                 )
                 name = func.lower(RecordDefinition.inline_name, type_=String)
-                key = RecordCategory.catalogue_order + name if sort is RecordListSort.CATEGORY else name
+                key = RecordCategory.catalogue_order + name if sort is RecordListSort.CATALOGUE else name
             case RecordListSort.RECENTLY_CHANGED:
                 key = _changed_at()
             case RecordListSort.ID:
@@ -273,7 +273,7 @@ class PostgresRecordQueries:
 
     async def catalogue_offset(self, title_id: int, *, filters: RecordListFilters) -> int | None:
         """Locate a record in catalogue order without hydrating preceding results."""
-        listing, order = self._ordered_listing(await self._current(filters), RecordListSort.CATEGORY)
+        listing, order = self._ordered_listing(await self._current(filters), RecordListSort.CATALOGUE)
         rank = func.row_number().over(order_by=(order.key.asc().nulls_last(), order.id.asc()))
         positions = listing.with_only_columns(TimelineCurrent.title_id, (rank - 1).label("offset")).subquery()
         return await self._active_session().scalar(select(positions.c.offset).where(positions.c.title_id == title_id))
@@ -285,124 +285,111 @@ class PostgresRecordQueries:
         sort: RecordListSort = RecordListSort.ID,
         filters: RecordListFilters = ALL_RECORDS,
         page_size: int,
-    ) -> Page[TitleResult]:
-        """List one page of current results in display order; ties fall back to the title ID."""
-        session = self._active_session()
-        current = await self._current(filters)
-        total = await session.scalar(select(func.count()).select_from(current.subquery())) or 0
-        listing, order = self._ordered_listing(current, sort)
-        page = await order.page(session, listing, selector, page_size=page_size, total=total)
-        if not page.items:
-            return page
-        # A publication may change the current outcome between reads. Hydrate the
-        # title/outcome pairs selected by the page, including its original release.
-        rows = await session.execute(
-            select(TimelineOutcome.id, TimelineOutcome.payload).where(
-                TimelineOutcome.id.in_({outcome for _, outcome, _ in page.items})
-            )
-        )
-        outcomes = dict(rows.all())
-        results = [(title, outcomes[outcome], version) for title, outcome, version in page.items]
-        return replace(page, items=await describe_results(session, results))
+        group_by: RecordGrouping | None = None,
+    ) -> RecordPage[ListedResult]:
+        """List one page of current results in display order; ties fall back to the title ID.
 
-    async def list_record_categories(
-        self,
-        *,
-        selector: PageSelector = FIRST_PAGE,
-        sort: RecordCategorySort = RecordCategorySort.CATALOGUE,
-        filters: RecordListFilters = ALL_RECORDS,
-        page_size: int,
-    ) -> Page[tuple[GroupedResult, ...]]:
-        """List one offset-addressed page of categories, each as its current results in criterion order."""
-        session = self._active_session()
-        key = RecordCategory.id
-        selection = await self._selection(filters)
-        current = selection.current(filters)
-        match = await self._search_match(filters.query) if filters.query else None
-        if match is not None:
-            current = current.where(match)
-        listing = current.with_only_columns(key).group_by(key)
-        order = RecordCategory.catalogue_order
-        if sort is RecordCategorySort.RECENTLY_CHANGED:
-            order = func.max(_changed_at()).desc().nulls_last()
-        offset = selector.offset or 0
-        page = (
-            await session.execute(
-                listing.add_columns(
-                    func.count().over(),
-                    func.array_agg(TimelineCurrent.title_id) if match is not None else literal(None),
-                )
-                .order_by(order, key)
-                .offset(offset)
-                .limit(page_size)
-            )
-        ).all()
-        if not page:
-            total = await session.scalar(select(func.count()).select_from(listing.subquery())) if offset else 0
-            return offset_page((), offset=offset, page_size=page_size, total=total or 0)
-        ids = [category_id for category_id, _, _ in page]
-        total = page[0][1]
-        by_id = await self._grouped(ids, filters, selection)
-        if match is not None:
-            for category_id, _, matches in page:
-                by_id[category_id] = [
-                    replace(record, search_match=record.result.title_id in matches) for record in by_id[category_id]
-                ]
-        items = tuple(tuple(by_id[id_]) for id_ in ids if by_id[id_])
-        return offset_page(items, offset=offset, page_size=page_size, total=total)
-
-    async def list_record_series(
-        self,
-        *,
-        selector: PageSelector = FIRST_PAGE,
-        sort: RecordCategorySort = RecordCategorySort.CATALOGUE,
-        filters: RecordListFilters = ALL_RECORDS,
-        page_size: int,
-    ) -> Page[tuple[int, tuple[GroupedResult, ...]]]:
-        """List one offset-addressed page of series, each as its ID and its categories' results by size.
-
-        A series is the categories that differ only in door opening or extender length, and its
-        ID is its lowest category ID among the listed ones. Catalogue order puts fewer
-        restrictions first, then larger series; within a series, smaller sizes come first.
-        Pass one criterion in `filters`, since a series compares one measurement.
+        Grouped listings are addressed by offset alone, and `offset // page_size` picks the page.
         """
         session = self._active_session()
-        category = RecordCategory
-        selection = await self._selection(filters)
-        current = selection.current(filters)
+        current = await self._current(filters)
         if filters.query:
             current = current.where(await self._search_match(filters.query))
-        categories = current.with_only_columns(
-            category.id.label("category_id"),
-            category.catalogue_order,
-            func.cardinality(category.restriction_ids).label("restrictions"),
-            func.min(category.id).over(partition_by=category.series()).label("series"),
-        ).group_by(category.id)
-        if sort is RecordCategorySort.RECENTLY_CHANGED:
-            categories = categories.add_columns(func.max(_changed_at()).label("changed_at"))
-        members = categories.subquery()
-        series = select(
-            members.c.series,
-            func.array_agg(members.c.category_id).aggregate_order_by(members.c.catalogue_order, members.c.category_id),
-            func.count().over(),
-        ).group_by(members.c.series)
-        order = (
-            (func.min(members.c.restrictions), func.count().desc())
-            if sort is RecordCategorySort.CATALOGUE
-            else (func.max(members.c.changed_at).desc().nulls_last(),)
+        series = _series_ids()
+        current = current.join(series, series.c.category_id == RecordCategory.id)
+        listing, order = self._ordered_listing(current, sort)
+        if group_by is not None:
+            return await self._grouped_page(listing, order, group_by, series, selector.offset or 0, page_size)
+        total = await session.scalar(select(func.count()).select_from(current.subquery())) or 0
+        page = await order.page(
+            session, listing.add_columns(series.c.series_id), selector, page_size=page_size, total=total
         )
-        offset = selector.offset or 0
-        page = (await session.execute(series.order_by(*order, members.c.series).offset(offset).limit(page_size))).all()
-        if not page:
-            total = await session.scalar(select(func.count(members.c.series.distinct()))) if offset else 0
-            return offset_page((), offset=offset, page_size=page_size, total=total or 0)
-        by_category = await self._grouped([id_ for _, ids, _ in page for id_ in ids], filters, selection)
-        items = tuple(
-            (series_id, results)
-            for series_id, ids, _ in page
-            if (results := tuple(record for id_ in ids for record in by_category[id_]))
+        items = await self._listed(page.items)
+        if selector.offset is None:
+            return RecordPage(items, total, page.next, page.prev)
+        pages = min(-(-total // page_size), MAX_PAGE_OFFSET // page_size + 1)
+        return RecordPage(items, total, page.next, page.prev, start=selector.offset, pages=pages)
+
+    async def _grouped_page(
+        self,
+        listing: Select[int, int, Version],
+        order: KeysetOrder,
+        group_by: RecordGrouping,
+        series: Subquery,
+        offset: int,
+        page_size: int,
+    ) -> RecordPage[ListedResult]:
+        """Read the page of whole groups that `offset // page_size` numbers.
+
+        A group goes on the page its first record's position falls in, which keeps page numbers
+        stable and each page within one group of `page_size` records.
+        """
+        session = self._active_session()
+        group = RecordCategory.id if group_by is RecordGrouping.CATEGORY else series.c.series_id
+        criteria = case(
+            {criterion.value: rank for rank, criterion in enumerate(RecordCriterion)}, value=TimelineCurrent.criterion
         )
-        return offset_page(items, offset=offset, page_size=page_size, total=page[0][2])
+        members = listing.with_only_columns(
+            TimelineCurrent.title_id,
+            TimelineCurrent.outcome_id,
+            Version.id.label("version_id"),
+            series.c.series_id,
+            group.label("group_id"),
+            (func.max if order.descending else func.min)(order.key).over(partition_by=group).label("group_key"),
+            RecordCategory.catalogue_order.label("size"),
+            criteria.label("criterion"),
+        ).subquery()
+        group_key = members.c.group_key.desc() if order.descending else members.c.group_key.asc()
+        position = func.row_number().over(
+            order_by=(
+                group_key.nulls_last(),
+                members.c.group_id,
+                members.c.size,
+                members.c.criterion,
+                members.c.title_id,
+            )
+        )
+        positioned = select(members, (position - 1).label("position")).subquery()
+        starts = select(
+            positioned, func.min(positioned.c.position).over(partition_by=positioned.c.group_id).label("start")
+        ).subquery()
+        # A group bigger than a page would leave the next page empty, so pages are numbered
+        # by the page-sized stretches that groups start in.
+        paged = select(
+            starts, (func.dense_rank().over(order_by=starts.c.start // page_size) - 1).label("page")
+        ).subquery()
+        ranked = select(
+            paged.c.title_id,
+            paged.c.outcome_id,
+            paged.c.version_id,
+            paged.c.series_id,
+            paged.c.position,
+            paged.c.page,
+            func.count().over().label("total"),
+            func.max(paged.c.page).over().label("last_page"),
+        ).subquery()
+        index = offset // page_size
+        rows = (await session.execute(select(ranked).where(ranked.c.page == index).order_by(ranked.c.position))).all()
+        summary = rows[0] if rows else (await session.execute(select(ranked).limit(1))).first()
+        total, last_page = (summary.total, summary.last_page) if summary is not None else (0, -1)
+        pages = min(last_page + 1, MAX_PAGE_OFFSET // page_size + 1)
+        releases = {
+            release.id: release
+            for release in await session.scalars(
+                select(Version).where(Version.id.in_({row.version_id for row in rows} - {None}))
+            )
+        }
+        items = await self._listed(
+            [(row.title_id, row.outcome_id, releases.get(row.version_id), row.series_id) for row in rows]
+        )
+        return RecordPage(
+            items,
+            total,
+            next=PageAnchor(offset=(index + 1) * page_size) if index + 1 < pages else None,
+            prev=PageAnchor(offset=(index - 1) * page_size) if index else None,
+            start=rows[0].position if rows else index * page_size,
+            pages=pages,
+        )
 
     async def _search_match(self, query: str) -> ColumnElement[bool]:
         keys = await PostgresSearchBackend(self._active_session).matching_keys(
@@ -413,65 +400,45 @@ class PostgresRecordQueries:
         )
         return key.in_(keys)
 
-    async def _grouped(
-        self, category_ids: Sequence[int], filters: RecordListFilters, selection: _RecordSelection
-    ) -> dict[int, list[GroupedResult]]:
-        """Load the current results in `category_ids` that match `filters`, in criterion order."""
+    async def _listed(self, rows: Sequence[tuple[int, int, Version | None, int]]) -> tuple[ListedResult, ...]:
+        """Describe `(title ID, outcome ID, release, series ID)` rows, keeping their order.
+
+        A publication may change the current outcome between reads, so each row is read at the
+        outcome the page selected.
+        """
+        if not rows:
+            return ()
         session = self._active_session()
-        current = selection.current(replace(filters, door_opening=ANY_DOOR_OPENING))
-        listing = (
-            current.join(TimelineOutcome, TimelineOutcome.id == TimelineCurrent.outcome_id)
-            .where(TimelineCurrent.category_id.in_(category_ids))
-            .with_only_columns(TimelineCurrent.title_id, TimelineOutcome.payload, Version)
+        payloads = dict(
+            (
+                await session.execute(
+                    select(TimelineOutcome.id, TimelineOutcome.payload).where(
+                        TimelineOutcome.id.in_({outcome for _, outcome, _, _ in rows})
+                    )
+                )
+            ).all()
         )
-        rows = (await session.execute(listing)).all()
-        definitions = await title_definitions(session, {title_id for title_id, _, _ in rows}, require_all=True)
-        results = await describe_results(session, rows, definitions=definitions)
-        criteria = list(RecordCriterion)
-        by_id: dict[int, list[GroupedResult]] = defaultdict(list)
-        for result in sorted(results, key=lambda result: criteria.index(result.criterion)):
+        definitions = await title_definitions(session, {title_id for title_id, _, _, _ in rows}, require_all=True)
+        results = await describe_results(
+            session,
+            [(title_id, payloads[outcome], release) for title_id, outcome, release, _ in rows],
+            definitions=definitions,
+        )
+        listed = []
+        for result, (_, _, _, series_id) in zip(results, rows, strict=True):
             _, definition = definitions[result.title_id]
             category, criterion = result.category, result.criterion
             opening = category.shape.opening if isinstance(category.shape, DoorShape) else None
-            by_id[result.category_id].append(
-                GroupedResult(
+            listed.append(
+                ListedResult(
                     result,
                     definition.name_for_category(category, criterion, omit_criterion=True),
+                    series_id,
                     definition.name_for_category(category, criterion, omit_criterion=True, omit_size=True),
                     DoorOpeningSize(*opening) if opening else None,
                 )
             )
-        return by_id
-
-    async def record_criteria(self, *, filters: RecordListFilters = ALL_RECORDS) -> tuple[RecordCriterion, ...]:
-        """The criteria a listing could show, ignoring its criterion filter, in criterion order."""
-        session = self._active_session()
-        filters = replace(filters, criteria=(), query="")
-        scope = await self._scope(filters)
-        # Record-holding build measurements, tags and credits can change independently of record publication.
-        key = None
-        if not (
-            filters.statuses
-            or filters.measurements
-            or filters.tag_ids
-            or filters.tag_slugs
-            or filters.pattern_slugs
-            or filters.creator_name_ids
-        ):
-            revision = await self.publication_marker()
-            key = (revision, filters, scope)
-            if key in self._criteria:
-                self._criteria.move_to_end(key)
-                return self._criteria[key]
-        selection = await _RecordSelection.resolve(session, scope, filters)
-        listing = selection.current(filters).with_only_columns(TimelineCurrent.criterion)
-        found = set(await session.scalars(listing.distinct()))
-        criteria = tuple(criterion for criterion in RecordCriterion if criterion in found)
-        if key is not None and await self.publication_marker() == key[0]:
-            self._criteria[key] = criteria
-            if len(self._criteria) > 512:
-                self._criteria.popitem(last=False)
-        return criteria
+        return tuple(listed)
 
     async def publication_marker(self) -> tuple[int, str]:
         """Identify the visible results, categories, releases and alias targets in this database."""
@@ -968,6 +935,14 @@ def _holder_has_tag(tag_id: int) -> ColumnElement[bool]:
         .correlate(TimelineCurrent)
         .exists()
     )
+
+
+def _series_ids() -> Subquery:
+    """Each category's series, named by its lowest category ID whatever a listing filters."""
+    return select(
+        RecordCategory.id.label("category_id"),
+        func.min(RecordCategory.id).over(partition_by=RecordCategory.series()).label("series_id"),
+    ).subquery()
 
 
 def _changed_at() -> ScalarSelect[Instant]:

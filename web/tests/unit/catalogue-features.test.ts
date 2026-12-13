@@ -8,7 +8,7 @@ import RecordDetail from "@/features/catalogue/RecordDetail.svelte";
 import RecordList from "@/features/catalogue/RecordList.svelte";
 import RecordShowcase from "@/features/catalogue/RecordShowcase.svelte";
 import { buildName, buildShareImage, recordDestination } from "@/features/catalogue/presentation";
-import type { RecordCategorySummary } from "@/generated/types.gen";
+import type { PublicRecordSummary } from "@/generated/types.gen";
 import * as m from "@/locales/messages.gen";
 import {
   buildDetailScenarios,
@@ -744,34 +744,35 @@ describe("record showcase", () => {
     creators: [],
     preview: null,
   });
-  const category = (size: number, records: RecordCategorySummary["records"]) => ({
-    build_kind: "door" as const,
-    edition: "Java" as const,
+  const smallest = (size: number, holders: ReturnType<typeof holder>[]): PublicRecordSummary => ({
+    record_id: size,
+    catalogue_name: name(`Smallest door ${String(size)}`),
+    criterion: "smallest",
+    build_kind: "door",
     category_id: size,
-    catalogue_name: name(`${String(size)}×${String(size)} door`),
-    changed_at: "2026-01-01T00:00:00Z",
-    door_opening: { width: size, height: size, depth: 1 },
-    records,
-  });
-  const smallest = (record_id: number, holders: ReturnType<typeof holder>[]) => ({
-    record_id,
-    catalogue_name: name(`Smallest door ${String(record_id)}`),
-    criterion: "smallest" as const,
-    metrics: { volume: { value: 120, unit: "blocks" as const, display: "120 blocks" } },
+    category_name: name(`${String(size)}×${String(size)} door`),
+    series_id: 1,
+    series_name: name("Door"),
+    edition: "Java",
+    release: null,
+    status: "resolved",
+    metrics: { volume: { value: 120, unit: "blocks", display: "120 blocks" } },
+    holder_build_ids: holders.map((build) => build.build_id),
     holders,
+    door_opening: { width: size, height: size, depth: 1 },
   });
 
-  it("shows the smallest record at each opening, counting co-holders", () => {
+  it("shows the record at each opening, with every holder", () => {
     render(RecordShowcase, {
       rows: [
         {
           title: "Seamless doors",
-          categories: [
-            category(3, [smallest(3, [holder(1, "Copper Bolt"), holder(2, "Iris")])]),
-            category(4, [{ ...smallest(4, [holder(1, "Copper Bolt")]), criterion: "fastest" }]),
+          records: [
+            smallest(3, [holder(1, "Copper Bolt"), holder(2, "Iris")]),
+            { ...smallest(4, [holder(1, "Copper Bolt")]), door_opening: null },
           ],
         },
-        { title: "Trapdoors", categories: [] },
+        { title: "Trapdoors", records: [] },
       ],
     });
     const row = screen.getByRole("list", { name: "Seamless doors" });
@@ -781,7 +782,7 @@ describe("record showcase", () => {
     );
     expect(within(row).getByText("Copper Bolt")).toBeVisible();
     expect(within(row).getByText("Iris")).toBeVisible();
-    expect(within(row).queryByRole("link", { name: "4×4" })).toBeNull();
+    expect(within(row).queryByRole("link", { name: "Smallest door 4" })).toBeNull();
     expect(screen.queryByRole("heading", { name: "Trapdoors" })).toBeNull();
   });
 });

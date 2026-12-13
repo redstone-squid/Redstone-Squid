@@ -91,7 +91,7 @@ Each screen lists only the fields that say something: *Goal*, *Layout* (reading 
   - Sorts: catalogue order, which follows the rules, and recently changed.
 - Retired records stay in P2.
 - *Actions:* follow these filters (signed in).
-- *Data:* `records/categories` or `records/series`, and `records/choices` from the filter bar; items 66 (follow by door size) and 67 (range query link).
+- *Data:* `records` grouped by category or series, and `records/choices` from the filter bar; items 66 (follow by door size) and 67 (range query link).
 
 **P8. Record detail `/records/[id]-[slug]`**
 - *Goal:* find out who holds this record, with what number and since when, and whether that could change.

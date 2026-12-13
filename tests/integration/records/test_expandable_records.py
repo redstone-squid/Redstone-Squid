@@ -66,7 +66,7 @@ async def test_ordinary_publication_uses_saved_configuration_and_survives_source
     computation = partial(RecordComputationService, uow_factory=factory, compute_limiter=anyio.CapacityLimiter(1))
     await computation(actor=AnonymousActor()).rebuild(kinds=(BuildKind.DOOR,))
     async with factory() as uow:
-        listing = (await uow.record_queries.list_published_records(page_size=20)).items
+        listing = [listed.result for listed in (await uow.record_queries.list_published_records(page_size=20)).items]
         assert len(listing) == len(RecordCriterion)
         assert all("6x3" in r.name.formal.first_line for r in listing)
         smallest = next(r for r in listing if r.criterion is RecordCriterion.SMALLEST)
@@ -108,7 +108,7 @@ async def test_ordinary_publication_uses_saved_configuration_and_survives_source
         assert await uow.record_queries.get_title_result(smallest.title_id, "all_time") == result
     await computation(actor=AnonymousActor()).rebuild(kinds=(BuildKind.DOOR,))
     async with factory() as uow:
-        listing = (await uow.record_queries.list_published_records(page_size=20)).items
+        listing = [listed.result for listed in (await uow.record_queries.list_published_records(page_size=20)).items]
         replacement = next(r for r in listing if r.criterion is RecordCriterion.SMALLEST)
         assert replacement.title_id == smallest.title_id
         assert replacement.holder_build_ids == (fixed_id,)
@@ -123,7 +123,7 @@ async def test_ordinary_publication_uses_saved_configuration_and_survives_source
     await service.lookup_or_materialize(CategoryIdentity(DoorShape("9999x3", "Door")))
     await computation(actor=WorkerActor(worker_name="test-worker")).process_queue()
     async with factory() as uow:
-        listing = (await uow.record_queries.list_published_records(page_size=20)).items
+        listing = [listed.result for listed in (await uow.record_queries.list_published_records(page_size=20)).items]
         # Only the family competes at 9999x3, and it has no completion date, so "first" has no result.
         assert len(listing) == 2 * len(RecordCriterion) - 1
         large = next(

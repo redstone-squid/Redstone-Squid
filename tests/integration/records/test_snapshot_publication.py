@@ -225,13 +225,13 @@ async def test_source_edit_during_computation_survives_atomic_acknowledgement(
         assert await _current_volumes(session) == {100}
 
     async with factory() as uow:
-        records = (await uow.record_queries.list_published_records(page_size=100)).items
+        records = [listed.result for listed in (await uow.record_queries.list_published_records(page_size=100)).items]
         assert records
         assert all(record.refresh_pending for record in records)
 
     await computation.process_queue()
     async with factory() as uow:
-        records = (await uow.record_queries.list_published_records(page_size=100)).items
+        records = [listed.result for listed in (await uow.record_queries.list_published_records(page_size=100)).items]
         assert records
         assert all(not record.refresh_pending and record.changed_at is not None for record in records)
     async with sessions() as session:
@@ -428,7 +428,7 @@ async def test_typed_entrance_and_utility_publish_in_separate_categories(
     )
     await computation.rebuild(kinds=(BuildKind.ENTRANCE, BuildKind.UTILITY))
     async with factory() as uow:
-        rows = (await uow.record_queries.list_published_records(page_size=100)).items
+        rows = [listed.result for listed in (await uow.record_queries.list_published_records(page_size=100)).items]
         records = {(row.build_kind, row.criterion): row.holder_build_ids for row in rows}
         assert records[BuildKind.ENTRANCE, RecordCriterion.FASTEST] == (entrance.id,)
         assert records[BuildKind.UTILITY, RecordCriterion.SMALLEST] == (utility.id,)

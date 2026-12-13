@@ -78,7 +78,7 @@ class RecordFilterInput(BaseModel):
     criteria: set[RecordCriterion] = Field(default_factory=set)
     version_scopes: set[str] = Field(default_factory=set)
     door_sizes: set[Annotated[str, Field(pattern=DOOR_SIZE_PATTERN, examples=["3x3", "3x3x2"])]] = Field(
-        default_factory=set, max_length=16, description="Door openings, as `GET /v1/records/categories` names them."
+        default_factory=set, max_length=16, description="Door openings, as `GET /v1/records/choices` names them."
     )
     opening: str = Field(default="", max_length=MAX_EXPRESSION_LENGTH, examples=["square", "3+x3+"])
     tag_match: MatchMode = MatchMode.ALL

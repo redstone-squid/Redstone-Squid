@@ -3,7 +3,7 @@ import { homeRoute } from "@/navigation/site";
 import RecentHolderChanges from "@/features/catalogue/RecentHolderChanges.svelte";
 import RecordShowcase from "@/features/catalogue/RecordShowcase.svelte";
 import { SHOWCASE_ROWS } from "@/features/catalogue/showcase";
-import { recordsCategories, recordsChanges } from "@/generated/sdk.gen";
+import { recordsChanges, recordsList } from "@/generated/sdk.gen";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import * as m from "@/locales/messages.gen";
 import { load } from "@/server/api";
@@ -18,7 +18,7 @@ const [rows, changes] = await Promise.all([
   Promise.all(
     SHOWCASE_ROWS.map(async ({ title, query }) => ({
       title: title(),
-      categories: (await load(recordsCategories({ client, query }))).items,
+      records: (await load(recordsList({ client, query }))).items,
     })),
   ),
   load(recordsChanges({ client })),

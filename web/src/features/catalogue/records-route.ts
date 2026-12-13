@@ -1,7 +1,7 @@
 import type {
   BuildKind,
   CategorySearch,
-  RecordCategorySort,
+  RecordListSort,
   RecordCriterion,
   RecordEditionReleases,
   RecordView,
@@ -119,7 +119,11 @@ export const EXTENDER_DIRECTIONS = [
 ] as const satisfies readonly NonNullable<CategorySearch["extender_direction"]>[];
 type ExtenderDirection = (typeof EXTENDER_DIRECTIONS)[number];
 
-const SORTS = ["catalogue", "recently_changed"] as const satisfies readonly RecordCategorySort[];
+export const RECORD_SORTS = [
+  "catalogue",
+  "recently_changed",
+] as const satisfies readonly RecordListSort[];
+export type RecordsSort = (typeof RECORD_SORTS)[number];
 
 /**
  * Ways to show the listing: `series` lists one criterion's records by size under each pattern;
@@ -187,7 +191,7 @@ export type RecordsState = CatalogueFilters & {
    * names exactly one, smallest unless the query picks another.
    */
   criteria: RecordCriterion[];
-  sort: RecordCategorySort;
+  sort: RecordsSort;
 };
 
 /** A query update that removes every filter, keeping the kind, scope, view and sort. */
@@ -243,7 +247,7 @@ const listing = defineDynamicRoute(
     scope: scalar(readRecordScope),
     view: oneOf(RECORD_VIEWS),
     criterion: repeatedCriteria,
-    sort: oneOf(SORTS),
+    sort: oneOf(RECORD_SORTS),
     page: integer,
   },
   ({ recordScope }, { edition }) =>

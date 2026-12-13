@@ -697,20 +697,6 @@ export type CategoryFormResponse = {
 };
 
 /**
- * CategoryRecord
- */
-export type CategoryRecord = {
-    record_id: number;
-    catalogue_name: CatalogueName;
-    criterion: RecordCriterion;
-    metrics: {
-        [key: string]: RecordMetric;
-    };
-    holders: Array<PublicBuildMention>;
-    search_match?: boolean;
-};
-
-/**
  * CategorySearch
  */
 export type CategorySearch = {
@@ -3310,16 +3296,6 @@ export type PageSquidCoreRecordsApplicationInspectionRecordDrift = {
 };
 
 /**
- * Page[PublicRecordSummary]
- */
-export type PageSquidCoreRecordsApplicationReadModelsPublicRecordSummary = {
-    items: Array<PublicRecordSummary>;
-    total: number;
-    next: PageAnchor | null;
-    prev: PageAnchor | null;
-};
-
-/**
  * Page[ReviewItem]
  */
 export type PageSquidCoreReviewQueuesReviewItem = {
@@ -3779,11 +3755,16 @@ export type PublicRecordSummary = {
     criterion: RecordCriterion;
     build_kind: BuildKind;
     category_id: number;
+    category_name: CatalogueName;
+    series_id: number;
+    series_name: CatalogueName;
     edition: 'Java' | 'Bedrock';
     release: RecordRelease | null;
     status: RecordStatus;
     holder_build_ids: Array<number>;
     holders: Array<RecordHolderSummary>;
+    door_opening?: DoorOpeningSize | null;
+    length?: number | null;
     tied_build_ids?: Array<number>;
     metrics?: {
         [key: string]: RecordMetric;
@@ -4041,43 +4022,6 @@ export type RecordCategoryChoices = {
 };
 
 /**
- * RecordCategoryPage
- */
-export type RecordCategoryPage = {
-    items: Array<RecordCategorySummary>;
-    total: number;
-    next: PageAnchor | null;
-    prev: PageAnchor | null;
-    criteria: Array<RecordCriterion>;
-};
-
-/**
- * RecordCategorySort
- *
- * Display orders for record categories.
- *
- * `CATALOGUE` puts fewer restrictions and smaller openings first, as the rules list them.
- * `RECENTLY_CHANGED` orders by the latest change to any of the category's results.
- *
- */
-export type RecordCategorySort = 'catalogue' | 'recently_changed';
-
-/**
- * RecordCategorySummary
- */
-export type RecordCategorySummary = {
-    build_kind: BuildKind;
-    edition: 'Java' | 'Bedrock';
-    category_id: number;
-    catalogue_name: CatalogueName;
-    changed_at: string | null;
-    records: Array<CategoryRecord>;
-    door_opening?: DoorOpeningSize | null;
-    range_query_id?: number | null;
-    release?: RecordRelease | null;
-};
-
-/**
  * RecordCriterion
  *
  * A metric by which records are classified.
@@ -4135,7 +4079,7 @@ export type RecordFilterInput = {
     criteria?: Array<RecordCriterion>;
     version_scopes?: Array<string>;
     /**
-     * Door openings, as `GET /v1/records/categories` names them.
+     * Door openings, as `GET /v1/records/choices` names them.
      */
     door_sizes?: Array<string>;
     opening?: string;
@@ -4161,6 +4105,17 @@ export type RecordGainedNotification = {
     build: NotifiedBuildDetail;
     records: Array<NotifiedRecordDetail>;
 };
+
+/**
+ * RecordGrouping
+ *
+ * Records a listing keeps together: one category's criteria, or one series' sizes.
+ *
+ * Groups follow the sort by their first record. Inside a group, smaller sizes come first, then
+ * criteria in their usual order. A group never spans two pages.
+ *
+ */
+export type RecordGrouping = 'category' | 'series';
 
 /**
  * RecordHolderChange
@@ -4240,15 +4195,28 @@ export type RecordInspection = {
 };
 
 /**
+ * RecordListPage
+ */
+export type RecordListPage = {
+    items: Array<PublicRecordSummary>;
+    total: number;
+    next: PageAnchor | null;
+    prev: PageAnchor | null;
+    start: number | null;
+    pages: number | null;
+};
+
+/**
  * RecordListSort
  *
  * A named display order for record listings.
  *
- * `ID` lists the newest results first. A result keeps its ID while it is
- * updated, so `RECENTLY_CHANGED` orders by when its contents last changed.
+ * `CATALOGUE` puts fewer restrictions and smaller sizes first, as the rules list them. `ID`
+ * lists the newest results first. A result keeps its ID while it is updated, so
+ * `RECENTLY_CHANGED` orders by when its contents last changed.
  *
  */
-export type RecordListSort = 'category' | 'id' | 'recently_changed' | 'title';
+export type RecordListSort = 'catalogue' | 'id' | 'recently_changed' | 'title';
 
 /**
  * RecordMetric
@@ -4350,30 +4318,6 @@ export type RecordSearchResult = {
     resource_kind?: 'record';
     score: number | null;
     record: RecordSearchEntry;
-};
-
-/**
- * RecordSeries
- */
-export type RecordSeries = {
-    build_kind: BuildKind;
-    edition: 'Java' | 'Bedrock';
-    series_id: number;
-    catalogue_name: CatalogueName;
-    changed_at: string | null;
-    records: Array<SeriesRecord>;
-    release?: RecordRelease | null;
-};
-
-/**
- * RecordSeriesPage
- */
-export type RecordSeriesPage = {
-    items: Array<RecordSeries>;
-    total: number;
-    next: PageAnchor | null;
-    prev: PageAnchor | null;
-    criteria: Array<RecordCriterion>;
 };
 
 /**
@@ -5182,31 +5126,6 @@ export type SectionProgressResponse = {
     section_id: string;
     required: number;
     filled: number;
-};
-
-/**
- * SeriesFrontierPoint
- */
-export type SeriesFrontierPoint = {
-    volume: number | null;
-    timings: Array<number | null>;
-    holders: Array<PublicBuildMention>;
-};
-
-/**
- * SeriesRecord
- */
-export type SeriesRecord = {
-    record_id: number;
-    catalogue_name: CatalogueName;
-    criterion: RecordCriterion;
-    metrics: {
-        [key: string]: RecordMetric;
-    };
-    holders: Array<PublicBuildMention>;
-    door_opening: DoorOpeningSize | null;
-    length: number | null;
-    frontier?: Array<SeriesFrontierPoint>;
 };
 
 /**
@@ -13604,8 +13523,9 @@ export type RecordsExportData = {
         /**
          * A named display order for record listings.
          *
-         * `ID` lists the newest results first. A result keeps its ID while it is
-         * updated, so `RECENTLY_CHANGED` orders by when its contents last changed.
+         * `CATALOGUE` puts fewer restrictions and smaller sizes first, as the rules list them. `ID`
+         * lists the newest results first. A result keeps its ID while it is updated, so
+         * `RECENTLY_CHANGED` orders by when its contents last changed.
          *
          */
         sort?: RecordListSort;
@@ -13828,15 +13748,21 @@ export type RecordsListData = {
          */
         length_max?: number | null;
         criterion?: Array<RecordCriterion> | null;
+        q?: string;
         status?: Array<RecordStatus> | null;
         /**
          * A named display order for record listings.
          *
-         * `ID` lists the newest results first. A result keeps its ID while it is
-         * updated, so `RECENTLY_CHANGED` orders by when its contents last changed.
+         * `CATALOGUE` puts fewer restrictions and smaller sizes first, as the rules list them. `ID`
+         * lists the newest results first. A result keeps its ID while it is updated, so
+         * `RECENTLY_CHANGED` orders by when its contents last changed.
          *
          */
         sort?: RecordListSort;
+        /**
+         * Keep each category's or series' records together and on one page. Excludes cursor.
+         */
+        group_by?: RecordGrouping | null;
         /**
          * Maximum number of items to return.
          */
@@ -13878,178 +13804,10 @@ export type RecordsListResponses = {
     /**
      * Request fulfilled, document follows
      */
-    200: PageSquidCoreRecordsApplicationReadModelsPublicRecordSummary;
+    200: RecordListPage;
 };
 
 export type RecordsListResponse = RecordsListResponses[keyof RecordsListResponses];
-
-export type RecordsCategoriesData = {
-    body?: never;
-    headers?: {
-        'If-None-Match'?: string;
-    };
-    path?: never;
-    query?: {
-        /**
-         * Door openings as an expression, such as 3x3, 3+x3+, nx(n+1) or wide, with any limits after commas, as in nxn, n>=3. Skydoors and trapdoors also match the opening flipped. An exact opening with its depth, such as 3x3x1, also matches door families that build it.
-         */
-        opening?: string | null;
-        /**
-         * Default results scope when version is omitted.
-         */
-        version_scope?: RecordVersionShortcut;
-        /**
-         * Build kind recognized by record rules, for example door. Repeat build_kind to match any selected kind.
-         */
-        build_kind?: Array<BuildKind> | null;
-        edition?: 'Java' | 'Bedrock' | null;
-        tag_id?: Array<number> | null;
-        tag_slug?: Array<string> | null;
-        door_orientation?: Array<'Door' | 'Skydoor' | 'Trapdoor'> | null;
-        extender_direction?: Array<'Horizontal' | 'Upward' | 'Downward'> | null;
-        /**
-         * Compare a selection with the values on one candidate.
-         */
-        pattern_match?: SetMatchMode;
-        pattern_slug?: Array<string> | null;
-        restriction_slug?: Array<string> | null;
-        /**
-         * Compare a selection with the values on one candidate.
-         */
-        restriction_match?: SetMatchMode;
-        creator_name_id?: Array<number> | null;
-        /**
-         * Compare a selection with the values on one candidate.
-         */
-        creator_match?: SetMatchMode;
-        /**
-         * Results for all_time, a numeric release ID, or an alias such as up_to_date. Overrides version_scope. See /v1/records/versions.
-         */
-        version?: string | null;
-        tag_match?: MatchMode;
-        /**
-         * Inclusive bound in blocks.
-         */
-        width_min?: number | null;
-        /**
-         * Inclusive bound in blocks.
-         */
-        width_max?: number | null;
-        /**
-         * Inclusive bound in blocks.
-         */
-        height_min?: number | null;
-        /**
-         * Inclusive bound in blocks.
-         */
-        height_max?: number | null;
-        /**
-         * Inclusive bound in blocks.
-         */
-        depth_min?: number | null;
-        /**
-         * Inclusive bound in blocks.
-         */
-        depth_max?: number | null;
-        /**
-         * Inclusive volume bound in cubic blocks.
-         */
-        volume_min?: number | null;
-        /**
-         * Inclusive volume bound in cubic blocks.
-         */
-        volume_max?: number | null;
-        /**
-         * Inclusive duration bound in game ticks (20 per second).
-         */
-        opening_time_min?: number | null;
-        /**
-         * Inclusive duration bound in game ticks (20 per second).
-         */
-        opening_time_max?: number | null;
-        /**
-         * Inclusive duration bound in game ticks (20 per second).
-         */
-        closing_time_min?: number | null;
-        /**
-         * Inclusive duration bound in game ticks (20 per second).
-         */
-        closing_time_max?: number | null;
-        /**
-         * Inclusive duration bound in game ticks (20 per second).
-         */
-        extension_time_min?: number | null;
-        /**
-         * Inclusive duration bound in game ticks (20 per second).
-         */
-        extension_time_max?: number | null;
-        /**
-         * Inclusive duration bound in game ticks (20 per second).
-         */
-        retraction_time_min?: number | null;
-        /**
-         * Inclusive duration bound in game ticks (20 per second).
-         */
-        retraction_time_max?: number | null;
-        /**
-         * Inclusive bound in blocks.
-         */
-        length_min?: number | null;
-        /**
-         * Inclusive bound in blocks.
-         */
-        length_max?: number | null;
-        criterion?: Array<RecordCriterion> | null;
-        q?: string;
-        /**
-         * Display orders for record categories.
-         *
-         * `CATALOGUE` puts fewer restrictions and smaller openings first, as the rules list them.
-         * `RECENTLY_CHANGED` orders by the latest change to any of the category's results.
-         *
-         */
-        sort?: RecordCategorySort;
-        /**
-         * Maximum number of items to return.
-         */
-        page_size?: number;
-        /**
-         * Number of items to skip. Excludes cursor.
-         */
-        offset?: number | null;
-    };
-    url: '/v1/records/categories';
-};
-
-export type RecordsCategoriesErrors = {
-    /**
-     * Bad Request
-     */
-    400: ProblemDetail;
-    /**
-     * Unprocessable Content
-     */
-    422: ValidationProblemDetail;
-    /**
-     * Too Many Requests
-     */
-    429: ProblemDetail;
-    /**
-     * Service Unavailable
-     */
-    503: ProblemDetail;
-};
-
-export type RecordsCategoriesError = RecordsCategoriesErrors[keyof RecordsCategoriesErrors];
-
-export type RecordsCategoriesResponses = {
-    /**
-     * Request fulfilled, document follows
-     */
-    200: RecordCategoryPage;
-};
-
-export type RecordsCategoriesResponse = RecordsCategoriesResponses[keyof RecordsCategoriesResponses];
 
 export type RecordsChoicesData = {
     body?: never;
@@ -14198,177 +13956,6 @@ export type RecordsChoicesResponses = {
 };
 
 export type RecordsChoicesResponse = RecordsChoicesResponses[keyof RecordsChoicesResponses];
-
-export type RecordsSeriesData = {
-    body?: never;
-    headers?: {
-        'If-None-Match'?: string;
-    };
-    path?: never;
-    query?: {
-        /**
-         * Door openings as an expression, such as 3x3, 3+x3+, nx(n+1) or wide, with any limits after commas, as in nxn, n>=3. Skydoors and trapdoors also match the opening flipped. An exact opening with its depth, such as 3x3x1, also matches door families that build it.
-         */
-        opening?: string | null;
-        /**
-         * Default results scope when version is omitted.
-         */
-        version_scope?: RecordVersionShortcut;
-        /**
-         * Build kind recognized by record rules, for example door. Repeat build_kind to match any selected kind.
-         */
-        build_kind?: Array<BuildKind> | null;
-        edition?: 'Java' | 'Bedrock' | null;
-        tag_id?: Array<number> | null;
-        tag_slug?: Array<string> | null;
-        door_orientation?: Array<'Door' | 'Skydoor' | 'Trapdoor'> | null;
-        extender_direction?: Array<'Horizontal' | 'Upward' | 'Downward'> | null;
-        /**
-         * Compare a selection with the values on one candidate.
-         */
-        pattern_match?: SetMatchMode;
-        pattern_slug?: Array<string> | null;
-        restriction_slug?: Array<string> | null;
-        /**
-         * Compare a selection with the values on one candidate.
-         */
-        restriction_match?: SetMatchMode;
-        creator_name_id?: Array<number> | null;
-        /**
-         * Compare a selection with the values on one candidate.
-         */
-        creator_match?: SetMatchMode;
-        /**
-         * Results for all_time, a numeric release ID, or an alias such as up_to_date. Overrides version_scope. See /v1/records/versions.
-         */
-        version?: string | null;
-        tag_match?: MatchMode;
-        /**
-         * Inclusive bound in blocks.
-         */
-        width_min?: number | null;
-        /**
-         * Inclusive bound in blocks.
-         */
-        width_max?: number | null;
-        /**
-         * Inclusive bound in blocks.
-         */
-        height_min?: number | null;
-        /**
-         * Inclusive bound in blocks.
-         */
-        height_max?: number | null;
-        /**
-         * Inclusive bound in blocks.
-         */
-        depth_min?: number | null;
-        /**
-         * Inclusive bound in blocks.
-         */
-        depth_max?: number | null;
-        /**
-         * Inclusive volume bound in cubic blocks.
-         */
-        volume_min?: number | null;
-        /**
-         * Inclusive volume bound in cubic blocks.
-         */
-        volume_max?: number | null;
-        /**
-         * Inclusive duration bound in game ticks (20 per second).
-         */
-        opening_time_min?: number | null;
-        /**
-         * Inclusive duration bound in game ticks (20 per second).
-         */
-        opening_time_max?: number | null;
-        /**
-         * Inclusive duration bound in game ticks (20 per second).
-         */
-        closing_time_min?: number | null;
-        /**
-         * Inclusive duration bound in game ticks (20 per second).
-         */
-        closing_time_max?: number | null;
-        /**
-         * Inclusive duration bound in game ticks (20 per second).
-         */
-        extension_time_min?: number | null;
-        /**
-         * Inclusive duration bound in game ticks (20 per second).
-         */
-        extension_time_max?: number | null;
-        /**
-         * Inclusive duration bound in game ticks (20 per second).
-         */
-        retraction_time_min?: number | null;
-        /**
-         * Inclusive duration bound in game ticks (20 per second).
-         */
-        retraction_time_max?: number | null;
-        /**
-         * Inclusive bound in blocks.
-         */
-        length_min?: number | null;
-        /**
-         * Inclusive bound in blocks.
-         */
-        length_max?: number | null;
-        /**
-         * A metric by which records are classified.
-         */
-        criterion?: RecordCriterion;
-        q?: string;
-        /**
-         * Display orders for record categories.
-         *
-         * `CATALOGUE` puts fewer restrictions and smaller openings first, as the rules list them.
-         * `RECENTLY_CHANGED` orders by the latest change to any of the category's results.
-         *
-         */
-        sort?: RecordCategorySort;
-        /**
-         * Maximum number of items to return.
-         */
-        page_size?: number;
-        /**
-         * Number of items to skip. Excludes cursor.
-         */
-        offset?: number | null;
-    };
-    url: '/v1/records/series';
-};
-
-export type RecordsSeriesErrors = {
-    /**
-     * Bad Request
-     */
-    400: ProblemDetail;
-    /**
-     * Unprocessable Content
-     */
-    422: ValidationProblemDetail;
-    /**
-     * Too Many Requests
-     */
-    429: ProblemDetail;
-    /**
-     * Service Unavailable
-     */
-    503: ProblemDetail;
-};
-
-export type RecordsSeriesError = RecordsSeriesErrors[keyof RecordsSeriesErrors];
-
-export type RecordsSeriesResponses = {
-    /**
-     * Request fulfilled, document follows
-     */
-    200: RecordSeriesPage;
-};
-
-export type RecordsSeriesResponse = RecordsSeriesResponses[keyof RecordsSeriesResponses];
 
 export type RecordsChangesData = {
     body?: never;

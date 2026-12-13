@@ -45,7 +45,7 @@ class RecordSource(sl.sources.OffsetSource[PublicRecordSummary]):
         page = await self._client.current_application().public_records.list_page(
             selector=PageSelector(offset=offset),
             page_size=limit,
-            sort=RecordListSort.CATEGORY,
+            sort=RecordListSort.CATALOGUE,
             filters=self._filters,
         )
         return sl.sources.Slice(page.items, page.total)

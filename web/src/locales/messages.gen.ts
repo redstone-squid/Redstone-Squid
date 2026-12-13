@@ -2611,62 +2611,6 @@ export function recordsCriterionCurrent(
   }
 }
 
-/** { $count -> [one] { NUMBER($count) } category *[other] { NUMBER($count) } categories } */
-export function recordsCategoriesTotal(
-  args: { count: number },
-  locale: Locale = getLocale(),
-): string {
-  switch (locale) {
-    case "en":
-      return select(
-        locale,
-        args.count,
-        {
-          one: formatNumber(locale, args.count) + " category",
-          other: formatNumber(locale, args.count) + " categories",
-        },
-        "other",
-      );
-    case "zh-CN":
-      return formatNumber(locale, args.count) + " 个类别";
-    case "en-XA":
-      return (
-        "[" +
-        select(
-          locale,
-          args.count,
-          {
-            one: formatNumber(locale, args.count) + " çåţéĝöŕý",
-            other: formatNumber(locale, args.count) + " çåţéĝöŕîéš",
-          },
-          "other",
-        ) +
-        "·····]"
-      );
-  }
-}
-
-/** { $criterion } · { $pattern } */
-export function recordsSeriesHeading(
-  args: { criterion: string | number; pattern: string | number },
-  locale: Locale = getLocale(),
-): string {
-  switch (locale) {
-    case "en":
-      return formatValue(locale, args.criterion) + " · " + formatValue(locale, args.pattern);
-    case "zh-CN":
-      return formatValue(locale, args.pattern) + " · " + formatValue(locale, args.criterion);
-    case "en-XA":
-      return (
-        "[" +
-        formatValue(locale, args.criterion) +
-        " · " +
-        formatValue(locale, args.pattern) +
-        "··]"
-      );
-  }
-}
-
 /** Length { NUMBER($length) } */
 export function recordsSeriesLength(
   args: { length: number },
@@ -2682,15 +2626,15 @@ export function recordsSeriesLength(
   }
 }
 
-/** Shared */
-export function recordsSeriesShared(locale: Locale = getLocale()): string {
+/** Pattern */
+export function recordsSeriesPattern(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Shared";
+      return "Pattern";
     case "zh-CN":
-      return "共同保持";
+      return "图案";
     case "en-XA":
-      return "[" + "Šĥåŕéđ" + "···]";
+      return "[" + "Þåţţéŕñ" + "···]";
   }
 }
 

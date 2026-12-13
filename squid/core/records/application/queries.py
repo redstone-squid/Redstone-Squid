@@ -9,7 +9,7 @@ from typing import Self
 
 from squid.core.builds.application.queries import PublicBuildMention
 from squid.core.errors import DataIntegrityError
-from squid.core.pagination import FIRST_PAGE, Page, PageSelector
+from squid.core.pagination import FIRST_PAGE, PageSelector
 from squid.core.records.application.computation.planning import category_identity
 from squid.core.records.application.doors.live import DoorRecordQuery
 from squid.core.records.application.metrics import PatternExample
@@ -24,13 +24,12 @@ from squid.core.records.application.read_models import (
     PublicRecordDetail,
     PublicRecordSummary,
     RecordCategoryChoices,
-    RecordCategorySort,
-    RecordCategorySummary,
     RecordEditionReleases,
+    RecordGrouping,
     RecordHolderChange,
     RecordListFilters,
     RecordListSort,
-    RecordSeries,
+    RecordPage,
 )
 from squid.core.records.domain import (
     BuildKind,
@@ -103,18 +102,24 @@ class PublicRecordQueryService:
         sort: RecordListSort = RecordListSort.ID,
         filters: RecordListFilters = ALL_RECORDS,
         page_size: int = 20,
-    ) -> Page[PublicRecordSummary]:
-        """Return one page of current results in display order, with one summary load for the page."""
+        group_by: RecordGrouping | None = None,
+    ) -> RecordPage[PublicRecordSummary]:
+        """Return one page of current results in display order, with one summary load for the page.
+
+        With `group_by`, each group's records stay together and on one page; see `RecordGrouping`.
+        """
         async with self._uow_factory() as uow:
             page = await uow.record_queries.list_published_records(
-                selector=selector, sort=sort, filters=filters, page_size=page_size
+                selector=selector, sort=sort, filters=filters, page_size=page_size, group_by=group_by
             )
-        holder_ids = tuple(dict.fromkeys(build_id for record in page.items for build_id in record.holder_build_ids))
+        holder_ids = tuple(
+            dict.fromkeys(build_id for listed in page.items for build_id in listed.result.holder_build_ids)
+        )
         builds = {
             build.id: build for build in await self._builds.get_public_summaries(holder_ids, include_holding=False)
         }
-        items = tuple(PublicRecordSummary.from_result(result, builds) for result in page.items)
-        return Page(items, page.total, page.next, page.prev)
+        items = tuple(PublicRecordSummary.from_listed(listed, builds) for listed in page.items)
+        return RecordPage(items, page.total, page.next, page.prev, page.start, page.pages)
 
     async def pattern_examples(self, tag_ids: Sequence[int]) -> dict[int, PatternExample]:
         """Choose the newest visible holder with a preview for each pattern."""
@@ -144,42 +149,8 @@ class PublicRecordQueryService:
             offset += 4
         return examples
 
-    async def list_categories(
-        self,
-        *,
-        selector: PageSelector = FIRST_PAGE,
-        sort: RecordCategorySort = RecordCategorySort.CATALOGUE,
-        filters: RecordListFilters = ALL_RECORDS,
-        page_size: int = 20,
-    ) -> tuple[Page[RecordCategorySummary], tuple[RecordCriterion, ...]]:
-        """Return one page of categories in a version scope, and the criteria the listing could show.
-
-        A criterion filter leaves the other criteria out of each category.
-        """
-        async with self._uow_factory() as uow:
-            page = await uow.record_queries.list_record_categories(
-                selector=selector, sort=sort, filters=filters, page_size=page_size
-            )
-            criteria = await uow.record_queries.record_criteria(filters=filters)
-            door = any(records[0].result.build_kind is BuildKind.DOOR for records in page.items)
-            ranges = await _RegisteredRanges.load(uow) if door else _RegisteredRanges()
-        holder_ids = tuple(
-            dict.fromkeys(
-                build_id for records in page.items for record in records for build_id in record.result.holder_build_ids
-            )
-        )
-        mentions = {mention.build_id: mention for mention in await self._builds.get_public_mentions(holder_ids)}
-        items = tuple(
-            replace(
-                RecordCategorySummary.of(records, mentions),
-                range_query_id=ranges.covering(records[0].result.category, records[0].result.version_id),
-            )
-            for records in page.items
-        )
-        return Page(items, page.total, page.next, page.prev), criteria
-
     async def choices(self, *, filters: RecordListFilters = ALL_RECORDS) -> RecordCategoryChoices:
-        """Return what a category or series listing in this scope could be narrowed to.
+        """Return what a record listing in this scope could be narrowed to.
 
         Each choice list ignores its own filter, so picking one option keeps the others offered.
         Answers are cached until records are published, an alias moves, or `CHOICES_TTL_SECONDS` pass.
@@ -196,37 +167,6 @@ class PublicRecordQueryService:
         while len(self._choices) > _CHOICES_LIMIT:
             self._choices.popitem(last=False)
         return choices
-
-    async def list_series(
-        self,
-        *,
-        criterion: RecordCriterion,
-        selector: PageSelector = FIRST_PAGE,
-        sort: RecordCategorySort = RecordCategorySort.CATALOGUE,
-        filters: RecordListFilters = ALL_RECORDS,
-        page_size: int = 10,
-    ) -> tuple[Page[RecordSeries], tuple[RecordCriterion, ...]]:
-        """Return one page of series for one criterion, and every criterion the listing could show.
-
-        `criterion` selects the records shown in each series.
-        """
-        filters = replace(filters, criteria=(criterion,))
-        async with self._uow_factory() as uow:
-            page = await uow.record_queries.list_record_series(
-                selector=selector, sort=sort, filters=filters, page_size=page_size
-            )
-            criteria = await uow.record_queries.record_criteria(filters=filters)
-        holder_ids = tuple(
-            dict.fromkeys(
-                build_id
-                for _, records in page.items
-                for record in records
-                for build_id in record.result.holder_build_ids
-            )
-        )
-        mentions = {mention.build_id: mention for mention in await self._builds.get_public_mentions(holder_ids)}
-        items = tuple(RecordSeries.of(series_id, records, mentions) for series_id, records in page.items)
-        return Page(items, page.total, page.next, page.prev), criteria
 
     async def holder_changes(
         self, *, filters: RecordListFilters = ALL_RECORDS, limit: int = 5

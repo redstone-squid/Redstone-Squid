@@ -44,14 +44,15 @@ from squid.core.records.application.inspection import RecomputeItem, RecordDrift
 from squid.core.records.application.ports import RecomputeLease, StoredRecord
 from squid.core.records.application.read_models import (
     ALL_RECORDS,
-    GroupedResult,
+    ListedResult,
     RecordCategoryChoices,
-    RecordCategorySort,
     RecordCriterionTab,
     RecordEditionReleases,
+    RecordGrouping,
     RecordHolderChange,
     RecordListFilters,
     RecordListSort,
+    RecordPage,
     RecordReleaseAlias,
     ReleaseRun,
 )
@@ -201,40 +202,18 @@ class FakeRuns:
         sort: RecordListSort = RecordListSort.ID,
         filters: RecordListFilters = ALL_RECORDS,
         page_size: int,
-    ) -> Page[TitleResult]:
-        return offset_page(self._in_scope(filters), offset=selector.offset, page_size=page_size)
-
-    async def list_record_categories(
-        self,
-        *,
-        selector: PageSelector = FIRST_PAGE,
-        sort: RecordCategorySort = RecordCategorySort.CATALOGUE,
-        filters: RecordListFilters = ALL_RECORDS,
-        page_size: int,
-    ) -> Page[tuple[GroupedResult, ...]]:
-        categories: dict[CategoryIdentity, list[GroupedResult]] = {}
-        for result in self._in_scope(filters):
-            name = result.name.without_criterion(result.criterion)
-            categories.setdefault(result.category, []).append(GroupedResult(result, name, name))
-        return offset_page(
-            [tuple(categories[key]) for key in sorted(categories)], offset=selector.offset, page_size=page_size
-        )
-
-    async def list_record_series(
-        self,
-        *,
-        selector: PageSelector = FIRST_PAGE,
-        sort: RecordCategorySort = RecordCategorySort.CATALOGUE,
-        filters: RecordListFilters = ALL_RECORDS,
-        page_size: int,
-    ) -> Page[tuple[int, tuple[GroupedResult, ...]]]:
-        return offset_page((), offset=selector.offset, page_size=page_size)
+        group_by: RecordGrouping | None = None,
+    ) -> RecordPage[ListedResult]:
+        listed = [
+            ListedResult(result, name, result.category_id, name)
+            for result in self._in_scope(filters)
+            for name in (result.name.without_criterion(result.criterion),)
+        ]
+        page = offset_page(listed, offset=selector.offset, page_size=page_size)
+        return RecordPage(page.items, page.total, page.next, page.prev)
 
     async def record_category_choices(self, *, filters: RecordListFilters = ALL_RECORDS) -> RecordCategoryChoices:
         return RecordCategoryChoices((), (), (), (), (), (), (), ())
-
-    async def record_criteria(self, *, filters: RecordListFilters = ALL_RECORDS) -> tuple[RecordCriterion, ...]:
-        return tuple(dict.fromkeys(result.criterion for result in self.listed))
 
     async def publication_marker(self) -> int:
         return self.publication

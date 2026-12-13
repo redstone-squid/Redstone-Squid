@@ -1,9 +1,5 @@
 <script lang="ts">
-  import type {
-    CategoryRecord,
-    RecordCategorySummary,
-    RecordCriterion,
-  } from "@/generated/types.gen";
+  import type { PublicRecordSummary, RecordCriterion } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
   import { recordCriterionLabel } from "@/locales/vocabulary.gen";
   import Link from "@/ui/content/Link.svelte";
@@ -23,34 +19,48 @@
   import { CRITERION_COLUMNS, type RecordScope } from "./records-route";
 
   /**
-   * Record categories as a grid: one row per category and one column per criterion, each
-   * cell showing that record's deciding value and holder. `criteria` names the columns, so
-   * they stay put while paging; a category without a criterion leaves its cell empty.
+   * Records as a grid of categories: one row per category and one column per criterion, each
+   * cell showing that record's deciding value and holder. `records` lists each category's
+   * records together. `criteria` names the columns, so they stay put while paging; a category
+   * without a criterion leaves its cell empty.
    */
   type Props = {
-    categories: RecordCategorySummary[];
+    records: PublicRecordSummary[];
     criteria: RecordCriterion[];
     caption: string;
     recordScope?: RecordScope;
   };
-  let { categories, criteria, caption, recordScope }: Props = $props();
+  let { records, criteria, caption, recordScope }: Props = $props();
 
-  const recordFor = (category: RecordCategorySummary, criterion: string) =>
+  type Category = {
+    category_id: number;
+    name: PublicRecordSummary["category_name"];
+    records: PublicRecordSummary[];
+  };
+  const categories = $derived(
+    [...Map.groupBy(records, (record) => record.category_id)].flatMap(
+      ([category_id, members]): Category[] =>
+        members[0] === undefined
+          ? []
+          : [{ category_id, name: members[0].category_name, records: members }],
+    ),
+  );
+  const recordFor = (category: Category, criterion: string) =>
     category.records.find((record) => record.criterion === criterion);
-  const value = (record: CategoryRecord | undefined) =>
+  const value = (record: PublicRecordSummary | undefined) =>
     record === undefined ? null : (recordMeasurements(record)[0]?.value ?? null);
 
-  const columns = $derived<DataTableColumn<RecordCategorySummary>[]>([
+  const columns = $derived<DataTableColumn<Category>[]>([
     {
       id: "category",
       header: m.recordsCategory(),
-      value: (category) => category.catalogue_name.formal.first_line,
+      value: (category) => category.name.formal.first_line,
       width: "lg",
     },
     ...CRITERION_COLUMNS.filter((criterion) => criteria.includes(criterion)).map((criterion) => ({
       id: criterion,
       header: recordCriterionLabel(criterion),
-      value: (category: RecordCategorySummary) => {
+      value: (category: Category) => {
         const shown = value(recordFor(category, criterion));
         return shown === null ? null : valueText(shown);
       },
@@ -70,9 +80,9 @@
   {#snippet cell(category, column)}
     {#if column.id === "category"}
       <span class="grid">
-        <span>{category.catalogue_name.formal.first_line}</span>
-        {#if category.catalogue_name.formal.second_line}<Text as="span" size="xs" tone="muted"
-            >{category.catalogue_name.formal.second_line}</Text
+        <span>{category.name.formal.first_line}</span>
+        {#if category.name.formal.second_line}<Text as="span" size="xs" tone="muted"
+            >{category.name.formal.second_line}</Text
           >{/if}
       </span>
     {:else}
@@ -80,10 +90,7 @@
       {#if record !== undefined}
         {@const shown = value(record)}
         <Layout pattern="stack" gap="2xs">
-          <Link
-            href={recordHref({ ...record, edition: category.edition }, recordScope)}
-            class={record.search_match ? "bg-surface-muted ring-2 ring-current" : undefined}
-            variant="standalone"
+          <Link href={recordHref(record, recordScope)} variant="standalone"
             >{#if shown !== null && typeof shown === "object"}<Timestamp
                 {...shown}
               />{:else}{shown ?? recordCriterionLabel(record.criterion)}{/if}</Link
