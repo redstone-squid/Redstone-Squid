@@ -20,7 +20,6 @@ from squid.core.diagnostics.domain import EVERY_REPORT, ErrorReportFilters
 from squid.core.diagnostics.models import ErrorReport
 from squid.core.pagination import Page
 from squid_i18n import md_tr
-from squid_reactivity.resources import Resource
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 SESSION_SECONDS = 300
@@ -72,13 +71,9 @@ class _ReportUpdates(sl.Component[ComponentsV2Target, sd.Request]):
         self._open_reports = open_reports
         self._shown = tuple(report.id for report in shown)
         self._work_lost_only = work_lost_only
-        self._notice = _ReportUpdateNotice()
-        self._controls = _ReportUpdateControls(refresh, list_actions)
-        self.monitor = self.own(ErrorReportRefresh(self._check))
-
-    @property
-    def changed(self) -> Resource[bool]:
-        return self.monitor.changes
+        self._refresh = refresh
+        self._list_actions = list_actions
+        self._monitor = self.own(ErrorReportRefresh(self._check))
 
     async def _check(self) -> bool:
         reports = await self._open_reports()
@@ -89,20 +84,8 @@ class _ReportUpdates(sl.Component[ComponentsV2Target, sd.Request]):
         return tuple(report.id for report in page.items) != self._shown
 
     @override
-    def render(self) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request], ...]:
-        self.provide(_REPORT_MONITOR, self.monitor)
-        return self._notice, self._controls
-
-
-_REPORT_MONITOR = sl.runtime.ContextKey[ErrorReportRefresh]("report-monitor")
-
-
-class _ReportUpdateNotice(sl.Component[ComponentsV2Target, sd.Request]):
-    """Display the shared monitor's latest comparison without changing the open report."""
-
-    @override
     def render(self) -> list[sl.LayoutNode[ComponentsV2Target, sd.Request]]:
-        status = self.inject(_REPORT_MONITOR).changes.status
+        status = self._monitor.changes.status
         changed = (
             status.value
             if isinstance(status, sl.resources.Ready)
@@ -119,41 +102,88 @@ class _ReportUpdateNotice(sl.Component[ComponentsV2Target, sd.Request]):
             nodes.append(
                 sl.note(tr(t"diagnostics-report-list-stale = The report list has changed. Refresh when you are ready."))
             )
+        # Keep manual refresh available even when the automatic check failed.
+        nodes.append(
+            sl.actions(
+                sl.action(
+                    tr(t"diagnostics-view-refresh-reports = Refresh reports"),
+                    self._refresh,
+                    key="refresh",
+                    tone=sl.Tone.INFO if isinstance(status, sl.resources.Ready) and changed else sl.Tone.NEUTRAL,
+                ),
+                *self._list_actions(),
+                key="report-updates",
+                overflow="menu",
+            )
+        )
         return nodes
 
 
 type _ListAction = sl.semantic.Action | sl.semantic.Toggle
 
 
-class _ReportUpdateControls(sl.Component[ComponentsV2Target, sd.Request]):
-    """Keep manual refresh available while automatic checks load or fail.
+@dataclasses.dataclass(frozen=True, slots=True)
+class _ReportDetail(sl.StatelessComponent[ComponentsV2Target, sd.Request]):
+    """Show the same report from the browser or a reference lookup."""
 
-    The screen's other list controls join Refresh here, so the list ends with one row of controls.
-    """
-
-    def __init__(
-        self,
-        refresh: Callable[[sl.PressEvent], Awaitable[None]],
-        list_actions: Callable[[], tuple[_ListAction, ...]],
-    ) -> None:
-        self._refresh = refresh
-        self._list_actions = list_actions
+    report: ErrorReport
+    matches: int = 1
 
     @override
     def render(self) -> sl.LayoutNode[ComponentsV2Target, sd.Request]:
-        status = self.inject(_REPORT_MONITOR).changes.status
-        changed = isinstance(status, sl.resources.Ready) and status.value
-        return sl.actions(
-            sl.action(
-                tr(t"diagnostics-view-refresh-reports = Refresh reports"),
-                self._refresh,
-                key="refresh",
-                tone=sl.Tone.INFO if changed else sl.Tone.NEUTRAL,
-            ),
-            *self._list_actions(),
-            key="report-updates",
-            overflow="menu",
+        report = self.report
+        identifier = sl.inline_code(report.correlation_id)
+        traceback_text: sl.TextLike = report.traceback.strip() or tr(
+            t"diagnostics-view-no-traceback-was-recorded = No traceback was recorded."
         )
+        children: list[sl.LayoutNode[ComponentsV2Target, sd.Request]] = [
+            sl.heading(md_tr(t"diagnostics-view-error = Error {identifier}")),
+            # Opens at the end because the failing frame is the last one.
+            sl.code(traceback_text).paged(key="traceback", page=-1, footer=_traceback_footer),
+        ]
+        if report.log_tail:
+            # The run-up to the failure: its last lines matter most, so it trims from the
+            # front; the attachment carries all of it.
+            children.append(
+                sl.heading(
+                    tr(t"diagnostics-view-log-tail = Log tail"), level=3, importance=sl.adaptations.Importance.NORMAL
+                )
+            )
+            children.append(
+                sl.code("\n".join(report.log_tail), importance=sl.adaptations.Importance.LOW).truncate(keep="tail")
+            )
+        children.append(sl.fields(*self._summary_fields()))
+        children.append(sl.download(report_asset(report), label="", key="full-report"))
+        return sl.stack(*children)
+
+    def _summary_fields(self) -> list[sl.semantic.Field]:
+        report = self.report
+        entries = [
+            sl.field(
+                tr(t"diagnostics-view-when = When"),
+                sl.text.Text(t"{report.occurred_at.to_stdlib()}"),
+            ),
+            sl.field(tr(t"diagnostics-view-where = Where"), sl.text.Text(t"{report.surface} — {report.origin or '—'}")),
+            sl.field(tr(t"diagnostics-view-exception = Exception"), sl.md(t"{report.exception_type}")),
+        ]
+        if report.work_lost:
+            entries.append(
+                sl.field(
+                    tr(t"diagnostics-view-work-lost = Work lost"),
+                    tr(t"diagnostics-abandoned-job-note = This job was abandoned; nothing will retry it."),
+                )
+            )
+        if self.matches > 1:
+            count = self.matches
+            entries.append(
+                sl.field(
+                    tr(t"diagnostics-view-ambiguous = Ambiguous"),
+                    md_tr(
+                        t"diagnostics-shared-reference-note = {count} reports match this reference; this is the newest.",
+                    ),
+                )
+            )
+        return entries
 
 
 class ErrorReportScreen(sd.Screen[int]):
@@ -227,7 +257,7 @@ class ErrorReportScreen(sd.Screen[int]):
             identity=lambda report: str(report.id),
             label=lambda report: report.reference,
             summary=_list_line,
-            detail=lambda report: self._render_report(report, 1),
+            detail=_ReportDetail,
             pagination=sl.pages.auto(size=10),
             title=tr(t"diagnostics-view-recent-errors = Recent errors"),
             empty=tr(t"diagnostics-no-recent-errors = Nothing has failed within the retention window."),
@@ -258,7 +288,7 @@ class ErrorReportScreen(sd.Screen[int]):
         if self._clear_decision is not None:
             return sl.Document((self._clear_decision,))
         if self._detail is not None:
-            return sl.Document((self._render_report(self._detail, self._matches),))
+            return sl.Document((_ReportDetail(self._detail, self._matches),))
         if self._browser is None:
             return sl.Document((sl.status(tr(t"diagnostics-view-loading-error-reports = Loading error reports.")),))
         assert self._updates is not None
@@ -279,31 +309,6 @@ class ErrorReportScreen(sd.Screen[int]):
                 tr(t"diagnostics-view-clear-all = Clear all"), self._confirm_clear, key="clear", tone=sl.Tone.DANGER
             ),
         )
-
-    def _render_report(self, report: ErrorReport, matches: int) -> sl.LayoutNode[ComponentsV2Target, sd.Request]:
-        identifier = sl.inline_code(report.correlation_id)
-        traceback_text: sl.TextLike = report.traceback.strip() or tr(
-            t"diagnostics-view-no-traceback-was-recorded = No traceback was recorded."
-        )
-        children: list[sl.LayoutNode[ComponentsV2Target, sd.Request]] = [
-            sl.heading(md_tr(t"diagnostics-view-error = Error {identifier}")),
-            # Opens at the end because the failing frame is the last one.
-            sl.code(traceback_text).paged(key="traceback", page=-1, footer=_traceback_footer),
-        ]
-        if report.log_tail:
-            # The run-up to the failure: its last lines matter most, so it trims from the
-            # front; the attachment carries all of it.
-            children.append(
-                sl.heading(
-                    tr(t"diagnostics-view-log-tail = Log tail"), level=3, importance=sl.adaptations.Importance.NORMAL
-                )
-            )
-            children.append(
-                sl.code("\n".join(report.log_tail), importance=sl.adaptations.Importance.LOW).truncate(keep="tail")
-            )
-        children.append(sl.fields(*_summary_fields(report, matches)))
-        children.append(sl.download(report_asset(report), label="", key="full-report"))
-        return sl.stack(*children)
 
     async def _refresh_reports(self, event: sl.PressEvent) -> None:
         await event.acknowledge()
@@ -377,35 +382,6 @@ def report_asset(report: ErrorReport) -> sl.assets.Asset:
         media_type="text/plain",
         source=sl.assets.InlineAsset("\n".join(lines).encode()),
     )
-
-
-def _summary_fields(report: ErrorReport, matches: int) -> list[sl.semantic.Field]:
-    entries = [
-        sl.field(
-            tr(t"diagnostics-view-when = When"),
-            sl.text.Text(t"{report.occurred_at.to_stdlib()}"),
-        ),
-        sl.field(tr(t"diagnostics-view-where = Where"), sl.text.Text(t"{report.surface} — {report.origin or '—'}")),
-        sl.field(tr(t"diagnostics-view-exception = Exception"), sl.md(t"{report.exception_type}")),
-    ]
-    if report.work_lost:
-        entries.append(
-            sl.field(
-                tr(t"diagnostics-view-work-lost = Work lost"),
-                tr(t"diagnostics-abandoned-job-note = This job was abandoned; nothing will retry it."),
-            )
-        )
-    if matches > 1:
-        count = matches
-        entries.append(
-            sl.field(
-                tr(t"diagnostics-view-ambiguous = Ambiguous"),
-                md_tr(
-                    t"diagnostics-shared-reference-note = {count} reports match this reference; this is the newest.",
-                ),
-            )
-        )
-    return entries
 
 
 def _list_line(report: ErrorReport) -> sl.TextLike:
