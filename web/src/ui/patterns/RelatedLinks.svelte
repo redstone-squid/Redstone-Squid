@@ -5,7 +5,7 @@
 
   /**
    * Links to a page's related records, such as a build's versions or a creator's records held,
-   * as a row of links under the `PageHeader`, each with its count when one is known. A screen shows the
+   * as a strip under the `PageHeader`, each with its count when one is known. A screen shows the
    * same items in the same order whatever the data, so a zero count still renders; leave an item
    * out only on pages where it can never apply. Keep labels to one or two words ("versions", "past holders");
    * the page already says what they relate to. Verbs belong in the `PageHeader` actions.
@@ -19,21 +19,31 @@
   let { items, label, class: className }: Props = $props();
 </script>
 
-<nav aria-label={label} class={cn("min-w-0 print:hidden", className)}>
-  <ul class="flex flex-wrap gap-x-5 gap-y-1">
+<!--
+  One bordered strip whose dividers are 1px gaps showing the border color, so they stay right
+  however the items wrap. Narrow, it is a full-width list; wide, a row. Never a mix of both.
+-->
+<nav aria-label={label} class={cn("@container min-w-0 print:hidden", className)}>
+  <ul
+    class="flex w-full flex-col gap-px overflow-hidden rounded-sm border border-line-strong bg-line @2xl:w-fit @2xl:max-w-full @2xl:flex-row @2xl:flex-wrap"
+  >
     {#each items as item (item.href)}
-      <li class="flex min-w-0">
+      <li class="flex grow bg-surface">
         <a
           href={item.href}
-          class="group relative flex min-h-control-sm min-w-0 items-center gap-1.5 rounded-xs text-sm font-medium text-fg no-underline hover:underline pointer-coarse:hit-area"
+          class="group flex min-h-control-sm grow items-start gap-2 px-3 py-2 text-sm font-semibold text-fg no-underline transition-colors duration-fast ease-standard hover:bg-surface-muted focus-visible:-outline-offset-3 pointer-coarse:min-h-control"
         >
           {#if item.icon}
-            <span class="flex text-fg-muted group-hover:text-fg"><Icon icon={item.icon} /></span>
+            <!-- Top-aligned on the first line; the padding makes one line exactly the control height. -->
+            <span class="flex h-lh items-center text-fg-muted group-hover:text-fg">
+              <Icon icon={item.icon} />
+            </span>
           {/if}
           <span class="min-w-0 wrap-break-word">{item.label}</span>
           {#if item.count !== undefined}
             <!-- The whitespace before the count keeps "versions 3" apart in the link's name. -->
-            <span class="shrink-0 rounded-xs bg-surface-muted px-1.5 tabular-nums"
+            <span
+              class="ms-auto shrink-0 rounded-xs bg-surface-muted px-1.5 tabular-nums group-hover:bg-surface"
               >{item.count}</span
             >
           {/if}
