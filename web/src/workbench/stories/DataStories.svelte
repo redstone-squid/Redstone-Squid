@@ -61,10 +61,17 @@
     </Variant>
   </Layout>
   <Variant label={m.storyCardRun()}>
-    <Layout as="ul" pattern="grid" min="tile">
+    <Layout as="ul" pattern="grid" min="tile-pair" rowGap="lg">
       <Card as="li" title={m.storyIrisDoor()} href="#card" padding="sm" />
-      {#each ["first", "middle", "middle", "middle", "last"] as const as run, index (index)}
-        <Card as="li" {run} title={m.storyFlushPistonDoor()} href="#card" padding="sm" />
+      {#each { length: 5 }, index (index)}
+        <Card
+          as="li"
+          run={{ index, length: 5 }}
+          runLabel={m.storyFlushPistonDoor()}
+          title={m.storyFlushPistonDoor()}
+          href="#card"
+          padding="sm"
+        />
       {/each}
       <Card as="li" title={m.storyIrisDoor()} href="#card" padding="sm" />
     </Layout>

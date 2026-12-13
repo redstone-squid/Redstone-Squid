@@ -10,11 +10,12 @@
    *
    * `headingLevel` follows the heading the card sits under: 2 directly under the page title.
    *
-   * `run` marks the card's place in a run of cards that belong together in a `Layout` grid,
-   * such as one record's holders. The run's cards share one outline that spans the grid gap and
-   * stays open where the run wraps to the next row; `first` and `last` close its ends.
-   * `runLabel` names the run in a tag on the first card's edge of the outline. The tag rises
-   * into the gap above, so give the grid a row gap of at least `gap-y-6`.
+   * `run` places the card in a run of `length` cards that belong together in a `Layout` grid,
+   * such as one series' records. The run's cards share one outline that spans the grid gap and
+   * stays open where the run wraps to the next row. `runLabel` names the run in a tag on the
+   * outline's top edge, above its first card and, in a `tile-pair` grid, above the first card of
+   * every row it wraps onto; there the tag may stretch over the run's cards in that row. The tag
+   * rises into the gap above, so give the grid a row gap of at least `gap-y-6`.
    */
   type Props = {
     as?: "article" | "li" | "div";
@@ -26,7 +27,7 @@
     tone?: "default" | "muted" | "selected" | "warning";
     media?: Snippet;
     footer?: Snippet;
-    run?: "first" | "middle" | "last";
+    run?: { index: number; length: number };
     runLabel?: string;
     class?: string;
     children?: Snippet;
@@ -58,12 +59,20 @@
 {#if run === undefined}
   {@render card(as)}
 {:else}
-  <svelte:element this={as} data-card-run={run} class="relative min-w-0">
+  {@const position = run.index === 0 ? "first" : run.index === run.length - 1 ? "last" : "middle"}
+  <svelte:element
+    this={as}
+    data-card-run={position}
+    data-card-run-rest={Math.min(run.length - run.index, 8)}
+    class="relative min-w-0"
+  >
     {@render card("div", "h-full")}
-    {#if run === "first" && runLabel !== undefined}
+    {#if runLabel !== undefined}
+      <!-- Later cards repeat the label where they start a row; the first one names the run. -->
       <span
-        data-card-run-label
-        class="pointer-events-none absolute z-sticky rounded-full border border-line-strong bg-surface px-2 py-0.5 text-xs leading-none text-fg-muted"
+        data-card-run-label={position === "first" ? "" : "repeat"}
+        aria-hidden={position === "first" ? undefined : "true"}
+        class="pointer-events-none absolute z-sticky truncate rounded-full border border-line-strong bg-surface px-2 py-0.5 text-xs leading-none text-fg-muted"
         >{runLabel}</span
       >
     {/if}
@@ -136,11 +145,47 @@
     border-end-end-radius: var(--run-radius);
   }
 
-  /* The label sits on the outline's top edge, clear of the rounded corner. */
+  /*
+   * The label sits on the outline's top edge, clear of the rounded corner. Where the grid says
+   * which column the card is in, it may reach over the run's later cards in the same row;
+   * elsewhere it stays over its own card. It is cut short rather than spill past either.
+   */
+  [data-card-run] {
+    --run-rest: 8;
+    --run-span: min(var(--run-rest), var(--grid-cols) - var(--grid-col) + 1);
+    --run-room: calc(
+      var(--run-span) * (100cqi + var(--grid-gap)) / var(--grid-cols) - var(--grid-gap)
+    );
+  }
+  [data-card-run-rest="1"] {
+    --run-rest: 1;
+  }
+  [data-card-run-rest="2"] {
+    --run-rest: 2;
+  }
+  [data-card-run-rest="3"] {
+    --run-rest: 3;
+  }
+  [data-card-run-rest="4"] {
+    --run-rest: 4;
+  }
+  [data-card-run-rest="5"] {
+    --run-rest: 5;
+  }
+  [data-card-run-rest="6"] {
+    --run-rest: 6;
+  }
+  [data-card-run-rest="7"] {
+    --run-rest: 7;
+  }
   [data-card-run-label] {
     inset-block-start: calc(var(--spacing) * -1);
     inset-inline-start: calc(var(--radius-md) + var(--spacing) * 2);
+    max-inline-size: calc(var(--run-room, 100%) - var(--radius-md) - var(--spacing) * 4);
     translate: 0 -50%;
+  }
+  [data-card-run-label="repeat"] {
+    display: var(--grid-row-start, none);
   }
 
   /* The title link stretches over the card; other controls stay clickable on top. */

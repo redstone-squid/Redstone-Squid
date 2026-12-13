@@ -185,6 +185,167 @@
 }
 
 /*
+ * A `grid-cols-pair-tile` grid with the default gap tells each item where it sits: `--grid-cols`
+ * and `--grid-col` (from 1), the column gap as `--grid-gap`, and `--grid-row-start: block` on
+ * the first item of each row. A card run uses them to label every row it fills. The widths
+ * follow from 12rem columns and a 1rem gap: n columns fit from 13n - 1rem, and never fewer
+ * than two.
+ */
+.grid-cols-pair-tile.gap-4 {
+  container: pair-grid / inline-size;
+}
+.grid-cols-pair-tile.gap-4 > * {
+  --grid-gap: 1rem;
+}
+@container pair-grid (width < 38rem) {
+  .grid-cols-pair-tile.gap-4 > * {
+    --grid-cols: 2;
+  }
+  .grid-cols-pair-tile.gap-4 > :nth-child(2n + 1) {
+    --grid-col: 1;
+    --grid-row-start: block;
+  }
+  .grid-cols-pair-tile.gap-4 > :nth-child(2n + 2) {
+    --grid-col: 2;
+  }
+}
+@container pair-grid (38rem <= width < 51rem) {
+  .grid-cols-pair-tile.gap-4 > * {
+    --grid-cols: 3;
+  }
+  .grid-cols-pair-tile.gap-4 > :nth-child(3n + 1) {
+    --grid-col: 1;
+    --grid-row-start: block;
+  }
+  .grid-cols-pair-tile.gap-4 > :nth-child(3n + 2) {
+    --grid-col: 2;
+  }
+  .grid-cols-pair-tile.gap-4 > :nth-child(3n + 3) {
+    --grid-col: 3;
+  }
+}
+@container pair-grid (51rem <= width < 64rem) {
+  .grid-cols-pair-tile.gap-4 > * {
+    --grid-cols: 4;
+  }
+  .grid-cols-pair-tile.gap-4 > :nth-child(4n + 1) {
+    --grid-col: 1;
+    --grid-row-start: block;
+  }
+  .grid-cols-pair-tile.gap-4 > :nth-child(4n + 2) {
+    --grid-col: 2;
+  }
+  .grid-cols-pair-tile.gap-4 > :nth-child(4n + 3) {
+    --grid-col: 3;
+  }
+  .grid-cols-pair-tile.gap-4 > :nth-child(4n + 4) {
+    --grid-col: 4;
+  }
+}
+@container pair-grid (64rem <= width < 77rem) {
+  .grid-cols-pair-tile.gap-4 > * {
+    --grid-cols: 5;
+  }
+  .grid-cols-pair-tile.gap-4 > :nth-child(5n + 1) {
+    --grid-col: 1;
+    --grid-row-start: block;
+  }
+  .grid-cols-pair-tile.gap-4 > :nth-child(5n + 2) {
+    --grid-col: 2;
+  }
+  .grid-cols-pair-tile.gap-4 > :nth-child(5n + 3) {
+    --grid-col: 3;
+  }
+  .grid-cols-pair-tile.gap-4 > :nth-child(5n + 4) {
+    --grid-col: 4;
+  }
+  .grid-cols-pair-tile.gap-4 > :nth-child(5n + 5) {
+    --grid-col: 5;
+  }
+}
+@container pair-grid (77rem <= width < 90rem) {
+  .grid-cols-pair-tile.gap-4 > * {
+    --grid-cols: 6;
+  }
+  .grid-cols-pair-tile.gap-4 > :nth-child(6n + 1) {
+    --grid-col: 1;
+    --grid-row-start: block;
+  }
+  .grid-cols-pair-tile.gap-4 > :nth-child(6n + 2) {
+    --grid-col: 2;
+  }
+  .grid-cols-pair-tile.gap-4 > :nth-child(6n + 3) {
+    --grid-col: 3;
+  }
+  .grid-cols-pair-tile.gap-4 > :nth-child(6n + 4) {
+    --grid-col: 4;
+  }
+  .grid-cols-pair-tile.gap-4 > :nth-child(6n + 5) {
+    --grid-col: 5;
+  }
+  .grid-cols-pair-tile.gap-4 > :nth-child(6n + 6) {
+    --grid-col: 6;
+  }
+}
+@container pair-grid (90rem <= width < 103rem) {
+  .grid-cols-pair-tile.gap-4 > * {
+    --grid-cols: 7;
+  }
+  .grid-cols-pair-tile.gap-4 > :nth-child(7n + 1) {
+    --grid-col: 1;
+    --grid-row-start: block;
+  }
+  .grid-cols-pair-tile.gap-4 > :nth-child(7n + 2) {
+    --grid-col: 2;
+  }
+  .grid-cols-pair-tile.gap-4 > :nth-child(7n + 3) {
+    --grid-col: 3;
+  }
+  .grid-cols-pair-tile.gap-4 > :nth-child(7n + 4) {
+    --grid-col: 4;
+  }
+  .grid-cols-pair-tile.gap-4 > :nth-child(7n + 5) {
+    --grid-col: 5;
+  }
+  .grid-cols-pair-tile.gap-4 > :nth-child(7n + 6) {
+    --grid-col: 6;
+  }
+  .grid-cols-pair-tile.gap-4 > :nth-child(7n + 7) {
+    --grid-col: 7;
+  }
+}
+@container pair-grid (width >= 103rem) {
+  .grid-cols-pair-tile.gap-4 > * {
+    --grid-cols: 8;
+  }
+  .grid-cols-pair-tile.gap-4 > :nth-child(8n + 1) {
+    --grid-col: 1;
+    --grid-row-start: block;
+  }
+  .grid-cols-pair-tile.gap-4 > :nth-child(8n + 2) {
+    --grid-col: 2;
+  }
+  .grid-cols-pair-tile.gap-4 > :nth-child(8n + 3) {
+    --grid-col: 3;
+  }
+  .grid-cols-pair-tile.gap-4 > :nth-child(8n + 4) {
+    --grid-col: 4;
+  }
+  .grid-cols-pair-tile.gap-4 > :nth-child(8n + 5) {
+    --grid-col: 5;
+  }
+  .grid-cols-pair-tile.gap-4 > :nth-child(8n + 6) {
+    --grid-col: 6;
+  }
+  .grid-cols-pair-tile.gap-4 > :nth-child(8n + 7) {
+    --grid-col: 7;
+  }
+  .grid-cols-pair-tile.gap-4 > :nth-child(8n + 8) {
+    --grid-col: 8;
+  }
+}
+
+/*
  * Tailwind's transition-* utilities reset the duration to --tw-duration or their 150ms default,
  * so the tokens set both, and win whichever class comes later in the stylesheet.
  */

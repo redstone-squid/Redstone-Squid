@@ -1,126 +1,142 @@
 <script lang="ts">
-  import type { PublicBuildMention, RecordSeries, SeriesRecord } from "@/generated/types.gen";
+  import type {
+    BuildKind,
+    PublicBuildMention,
+    RecordSeries,
+    SeriesRecord,
+  } from "@/generated/types.gen";
+  import { timeUnit } from "@/locales/durations";
   import * as m from "@/locales/messages.gen";
   import Text from "@/ui/content/Text.svelte";
   import Timestamp from "@/ui/content/Timestamp.svelte";
   import Card from "@/ui/data/Card.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
-  import Section from "@/ui/patterns/Section.svelte";
   import BuildPreview from "./BuildPreview.svelte";
   import {
     HOLDER_LIMIT,
+    frontierTiebreak,
     holderBuild,
+    metricValue,
     recordHref,
     recordMeasurements,
     seriesSizeLabel,
+    timing,
   } from "./presentation";
-  import { recordCriterionLabel } from "@/locales/vocabulary.gen";
-  import RecordFrontierSeries from "./RecordFrontierSeries.svelte";
   import type { RecordScope } from "./records-route";
   import RecordHolder from "./RecordHolder.svelte";
 
   /**
-   * One criterion's records grouped into series: a section per pattern and restrictions, with a
-   * card per size, smallest first, filling rows left to right. The section names what the cards
-   * share, so each card only says its size, deciding value and holder.
+   * One criterion's records in a single card grid. A series is an outlined run of cards labelled
+   * with its pattern and restrictions, smallest size first, and each card says its size, deciding
+   * value and holder. A series that comes down to one card, as under a size filter, is a plain
+   * card named after its record, so filtered pages fill the grid.
    *
-   * A record shared by several builds gets a full card per holder, up to `HOLDER_LIMIT` and then
-   * one counting the rest, in an outlined run labelled "Shared" that wraps with the grid. Every card links
-   * to its record, which leads on to the build. Frontier series list their points instead, a row
-   * per size.
+   * A record gets a card per holder, up to `HOLDER_LIMIT` and then one counting the rest; a
+   * frontier record gets a card per point. Every card links to its record.
    */
   type Props = { series: RecordSeries[]; recordScope?: RecordScope };
   let { series, recordScope }: Props = $props();
 
-  // A shared record's holders become a run of cards; a lone holder or none is one plain card.
   type Slot = {
     key: string;
+    record: SeriesRecord;
     holder?: PublicBuildMention;
-    more?: number;
-    run?: "first" | "middle" | "last";
+    value?: ReturnType<typeof timing>[];
+    note?: string;
   };
 
-  const slots = (record: SeriesRecord): Slot[] => {
-    if (record.holders.length <= 1) return [{ key: "only", holder: record.holders[0] }];
-    const hidden = record.holders.length - HOLDER_LIMIT;
-    const run: Slot[] = [
-      ...record.holders
-        .slice(0, HOLDER_LIMIT)
-        .map((holder) => ({ key: String(holder.build_id), holder })),
-      ...(hidden > 0 ? [{ key: "more", more: hidden }] : []),
-    ];
-    return run.map((slot, index) => ({
-      ...slot,
-      run: index === 0 ? "first" : index === run.length - 1 ? "last" : "middle",
+  function slots(record: SeriesRecord, kind: BuildKind): Slot[] {
+    if (record.criterion === "frontier") {
+      const points = record.frontier ?? [];
+      if (points.length === 0) return [{ key: String(record.record_id), record }];
+      // Every point of a size shares a time unit, so their times read alike.
+      const unit = timeUnit(points.flatMap((point) => point.timings[0] ?? []));
+      return points.map((point, index) => ({
+        key: `${String(record.record_id)}:${String(index)}`,
+        record,
+        holder: point.holders[0],
+        value: [
+          point.volume === null
+            ? m.recordFrontierUnknownVolume()
+            : metricValue(point.volume, "blocks"),
+          timing(point.timings[0] ?? null, unit),
+        ],
+        note: frontierTiebreak(kind, point, points[index - 1]).text,
+      }));
+    }
+    const measured = recordMeasurements(record)[0]?.value;
+    const value = measured === undefined ? undefined : [measured];
+    const shared = record.holders.length > 1 ? m.recordsSeriesShared() : undefined;
+    const holders: Slot[] = record.holders.slice(0, HOLDER_LIMIT).map((holder) => ({
+      key: `${String(record.record_id)}:${String(holder.build_id)}`,
+      record,
+      holder,
+      value,
+      note: shared,
     }));
-  };
+    const hidden = record.holders.length - HOLDER_LIMIT;
+    if (hidden > 0)
+      holders.push({
+        key: `${String(record.record_id)}:more`,
+        record,
+        note: m.recordMoreHolders({ count: hidden }),
+      });
+    return holders.length > 0 ? holders : [{ key: String(record.record_id), record, value }];
+  }
+
+  const groups = $derived(
+    series.map((group) => ({
+      group,
+      slots: group.records.flatMap((record) => slots(record, group.build_kind)),
+    })),
+  );
 </script>
 
-<Layout pattern="stack" gap="xl">
-  {#each series as group, groupIndex (`${String(group.release?.version_id)}:${String(group.series_id)}`)}
-    {@const firstRecord = group.records[0]}
-    <Section
-      title={firstRecord
-        ? m.recordsSeriesHeading({
-            criterion: recordCriterionLabel(firstRecord.criterion),
-            pattern: group.catalogue_name.formal.first_line,
-          })
-        : group.catalogue_name.formal.first_line}
-      description={group.catalogue_name.formal.second_line ?? undefined}
-    >
-      {#if group.records[0]?.criterion === "frontier"}
-        <RecordFrontierSeries
-          records={group.records}
-          edition={group.edition}
-          kind={group.build_kind}
-          {recordScope}
-        />
-      {:else}
-        <!-- Two columns on a phone, so a long series isn't a column of large cards. The taller
-             row gap leaves room for a shared run's label. -->
-        <Layout as="ul" pattern="grid" min="tile-pair" rowGap="lg">
-          {#each group.records as record, recordIndex (record.record_id)}
-            {@const value = recordMeasurements(record)[0]?.value}
-            {#each slots(record) as slot, slotIndex (slot.key)}
-              <Card
-                as="li"
-                run={slot.run}
-                runLabel={m.recordsSeriesShared()}
-                title={seriesSizeLabel(record)}
-                href={recordHref({ ...record, edition: group.edition }, recordScope)}
-                padding="sm"
-              >
-                {#snippet media()}
-                  {#if slot.holder !== undefined}
-                    <BuildPreview
-                      build={holderBuild(slot.holder)}
-                      thumbnail="wide"
-                      priority={groupIndex === 0 && recordIndex === 0 && slotIndex === 0}
-                      class="w-full"
-                    />
-                  {/if}
-                {/snippet}
-                {#if slot.more !== undefined}
-                  <Text size="sm" tone="muted">{m.recordMoreHolders({ count: slot.more })}</Text>
-                {:else}
-                  {#if value !== undefined}
-                    <Text weight="semibold" numeric
-                      >{#if typeof value === "object"}<Timestamp
-                          {...value}
-                        />{:else}{value}{/if}</Text
-                    >
-                  {/if}
-                  {#if slot.holder !== undefined}
-                    <RecordHolder holders={[holderBuild(slot.holder)]} linked={false} />
-                  {:else}
-                    <Text size="sm" tone="muted">{m.recordNoneYet()}</Text>
-                  {/if}
-                {/if}
-              </Card>
-            {/each}
-          {/each}
-        </Layout>
-      {/if}
-    </Section>
+<!-- Two columns on a phone, so a long series isn't a column of large cards. The taller row gap
+     leaves room for a run's label. -->
+<Layout as="ul" pattern="grid" min="tile-pair" rowGap="lg">
+  {#each groups as { group, slots: cards }, groupIndex (`${String(group.release?.version_id)}:${String(group.series_id)}`)}
+    {#each cards as slot, slotIndex (slot.key)}
+      {@const run = cards.length === 1 ? undefined : { index: slotIndex, length: cards.length }}
+      <Card
+        as="li"
+        {run}
+        runLabel={group.catalogue_name.inline}
+        href={recordHref({ ...slot.record, edition: group.edition }, recordScope)}
+        padding="sm"
+      >
+        {#snippet title()}{#if run === undefined}{slot.record.catalogue_name.inline}{:else}<span
+              class="sr-only">{group.catalogue_name.inline},</span
+            >
+            {seriesSizeLabel(slot.record)}{/if}{/snippet}
+        {#snippet media()}
+          {#if slot.holder !== undefined}
+            <BuildPreview
+              build={holderBuild(slot.holder)}
+              thumbnail="wide"
+              priority={groupIndex === 0 && slotIndex === 0}
+              class="w-full"
+            />
+          {/if}
+        {/snippet}
+        {#if slot.value !== undefined}
+          <Text weight="semibold" numeric
+            >{#each slot.value as part, index (index)}{index > 0
+                ? " · "
+                : ""}{#if typeof part === "object"}<Timestamp
+                  {...part}
+                />{:else}{part}{/if}{/each}</Text
+          >
+        {/if}
+        {#if slot.note !== undefined}
+          <Text size="xs" tone="muted">{slot.note}</Text>
+        {/if}
+        {#if slot.holder !== undefined}
+          <RecordHolder holders={[holderBuild(slot.holder)]} linked={false} />
+        {:else if slot.note === undefined}
+          <Text size="sm" tone="muted">{m.recordNoneYet()}</Text>
+        {/if}
+      </Card>
+    {/each}
   {/each}
 </Layout>

@@ -216,7 +216,6 @@ records-categories-total = { $count ->
     [one] { NUMBER($count) } category
    *[other] { NUMBER($count) } categories
     }
-records-series-heading = { $criterion } · { $pattern }
 records-series-length = Length { NUMBER($length) }
 records-series-shared = Shared
 records-criteria = Criteria
@@ -1905,7 +1904,9 @@ story-no-slime = No slime blocks
 story-on-a-build-page = On a build page
 story-pending-extender = Extender awaiting review
 story-recordrow-description = A record as one row: for the records a build or creator holds.
-story-recordserieslist-description = One criterion’s records under each pattern, a card per size from smallest with the holder’s preview, and a card per holder when several share a record. Frontier series list every point, a row per size.
+story-recordserieslist-description = One criterion’s records in one grid: each series is a run labelled with its pattern, a card per size, holder or frontier point. A series with one card is a plain card named after its record.
+story-record-series-every-size = Every size
+story-record-series-one-size = One opening size
 story-recordtable-description = Every record’s value and build in one table, for scanning many at once.
 story-smallest-extender = Smallest piston extender
 story-smallest-flush-door = Smallest 3×3 flush piston door
