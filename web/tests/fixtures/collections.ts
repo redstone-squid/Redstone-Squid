@@ -112,14 +112,14 @@ export async function routeCollections(
     const body = (await request.json()) as CollectionMemberships;
     for (const change of body.changes) {
       const stored = collections.get(change.collection_id);
-      if (!stored || stored.session !== session) return problem(request, 404, "NOT_FOUND");
+      if (stored?.session !== session) return problem(request, 404, "NOT_FOUND");
       if (stored.revision !== change.revision) return problem(request, 412, "REVISION_CONFLICT");
-      if (change.remove_entry_id)
+      if (change.remove_entry_id != null)
         stored.entries = stored.entries.filter((entry) => entry.id !== change.remove_entry_id);
       else stored.entries.push({ id: crypto.randomUUID(), note: null, target: body.target });
       stored.revision += 1;
     }
-    if (!body.new_title) return new Response(null, { status: 204 });
+    if (body.new_title == null) return new Response(null, { status: 204 });
     create = { title: body.new_title, first_entry: { target: body.target } };
   }
   if (create || (path === "/v1/collections" && request.method === "POST")) {

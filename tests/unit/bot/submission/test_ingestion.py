@@ -78,6 +78,7 @@ class FinalizationRecorder(ActorBound, SubmissionFinalizationService):
         *,
         locale: str | None,
         now: Instant | None = None,
+        expected_revision: int | None = None,
         comment: str | None = None,
         files: EditFileSelection | None = None,
     ) -> FinalizationJobSnapshot:

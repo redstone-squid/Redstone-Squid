@@ -290,14 +290,22 @@ export async function loadAddToCollection(context: Context) {
     const checked = new Set(form.getAll("collection").map(String));
     try {
       const changes = form.getAll("original").flatMap((value) => {
-        const [collection_id, revision, entry] = String(value).split(":");
-        if (!collection_id || !revision) throw new ApiError(400);
+        if (typeof value !== "string") throw new ApiError(400);
+        const [collection_id, revision, entry] = value.split(":");
+        if (collection_id === undefined || revision === undefined || entry === undefined)
+          throw new ApiError(400);
         return checked.has(collection_id) === Boolean(entry)
           ? []
-          : [{ collection_id, revision: Number(revision), remove_entry_id: entry || null }];
+          : [
+              {
+                collection_id,
+                revision: Number(revision),
+                remove_entry_id: entry === "" ? null : entry,
+              },
+            ];
       });
       const new_title = optional(form, "title");
-      if (changes.length || new_title)
+      if (changes.length > 0 || new_title !== null)
         await load(
           collectionsMemberships({
             client,

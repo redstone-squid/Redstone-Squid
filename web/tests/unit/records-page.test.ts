@@ -191,10 +191,16 @@ describe("records page", () => {
   const editions = [
     {
       edition: "Java" as const,
+      searchable_scopes: ["all_time", "up_to_date", "7"],
       aliases: [{ key: "up_to_date", release: release(7, 7) }],
       releases: [release(7, 7), release(6, 6)],
     },
-    { edition: "Bedrock" as const, aliases: [], releases: [release(9, 50)] },
+    {
+      edition: "Bedrock" as const,
+      searchable_scopes: ["all_time"],
+      aliases: [],
+      releases: [release(9, 50)],
+    },
   ];
 
   it("picks a version of either edition, keeping the filters from the first page", async () => {
@@ -232,6 +238,7 @@ describe("records page", () => {
       url,
       releases: {
         edition: "Java",
+        searchable_scopes: ["all_time"],
         aliases: [],
         releases: [
           release(7, 7),
@@ -308,8 +315,13 @@ describe("records page", () => {
       href: (opening: string | null) => nav.update({ opening, page: null }),
     });
 
+    // jsdom keeps native popovers closed. Inspect the panel contents directly.
+    const panel = screen.getByRole("dialog", { hidden: true });
+    panel.removeAttribute("popover");
     expect(screen.getByRole("textbox", { name: m.doorOpeningLabel() })).toHaveValue("4+x4+");
-    expect(screen.getByText("Write limits such as n>=3.")).toBeVisible();
+    expect(
+      within(screen.getByRole("dialog")).getByText("Write limits such as n>=3."),
+    ).toBeVisible();
     const picks = screen.getByRole("navigation", { name: m.doorOpeningSuggestions() });
     expect(
       within(picks).getByRole("link", {

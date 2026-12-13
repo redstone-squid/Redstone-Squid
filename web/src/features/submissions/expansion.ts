@@ -1,3 +1,4 @@
+import { omit } from "es-toolkit";
 import type {
   DoorParameterization,
   ExpansionBranch,
@@ -108,7 +109,7 @@ export function withAxis(
   size: FixedAxis | AdjustableAxis,
   measured: Opening = [null, null, null],
 ): OpeningEdit {
-  const { kind: _kind, ...choice } = size;
+  const choice = omit(size, ["kind"]);
   return { ...expansion, measured, axis_edits: { ...expansion?.axis_edits, [axis]: choice } };
 }
 
