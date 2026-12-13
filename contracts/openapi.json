@@ -74170,6 +74170,9 @@
               "$ref": "#/components/schemas/RecordFilterOption"
             },
             "type": "array"
+          },
+          "series_criterion": {
+            "$ref": "#/components/schemas/RecordCriterion"
           }
         },
         "type": "object",
@@ -74181,6 +74184,7 @@
           "openings",
           "patterns",
           "restrictions",
+          "series_criterion",
           "tags"
         ],
         "title": "RecordCategoryChoices"
@@ -74296,13 +74300,20 @@
               "$ref": "#/components/schemas/RecordRelease"
             },
             "type": "array"
+          },
+          "searchable_scopes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           }
         },
         "type": "object",
         "required": [
           "aliases",
           "edition",
-          "releases"
+          "releases",
+          "searchable_scopes"
         ],
         "title": "RecordEditionReleases"
       },

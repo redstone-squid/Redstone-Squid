@@ -370,6 +370,9 @@ function problem(request: Request, status: number, code: string): Response {
     status,
     detail: chinese ? "请检查搜索语法后重试。" : "Check the search syntax and try again.",
     code: code as ProblemDetail["code"],
+    ...(code === "INVALID_QUERY"
+      ? { context: { fields: [{ field: "opening", code: "invalid_value" as const }] } }
+      : {}),
   };
   return Response.json(body, {
     status,
@@ -527,6 +530,7 @@ function recordChoices(url: URL): RecordCategoryChoices {
   const door = url.searchParams.get("build_kind") === "door";
   return {
     criteria,
+    series_criterion: criteria.includes("smallest") ? "smallest" : (criteria[0] ?? "smallest"),
     openings: door ? ["5x5", "9x9", "nxn"] : [],
     door_orientations: door ? ["Door", "Trapdoor"] : [],
     extender_directions: [],
@@ -538,6 +542,7 @@ const noFilterOptions = { patterns: [], restrictions: [], tags: [], creators: []
 
 /** What an empty listing could be narrowed to. */
 const noChoices: RecordCategoryChoices = {
+  series_criterion: "smallest",
   criteria: [],
   openings: [],
   door_orientations: [],
@@ -1378,13 +1383,14 @@ async function routeRequest(request: Request): Promise<Response> {
     return json([
       {
         edition: "Java",
+        searchable_scopes: ["all_time", "up_to_date", "7", "example-server", "6"],
         aliases: [
           { key: "up_to_date", release: { version_id: 7, major: 1, minor: 21, patch: 7 } },
           { key: "example-server", release: java1216 },
         ],
         releases: [java1216, { version_id: 5, major: 1, minor: 21, patch: 5 }],
       },
-      { edition: "Bedrock", aliases: [], releases: [] },
+      { edition: "Bedrock", aliases: [], releases: [], searchable_scopes: ["all_time"] },
     ] satisfies RecordEditionReleases[]);
   }
   if (url.pathname === "/v1/records/changes") return json(holderChanges(url));

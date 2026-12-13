@@ -4047,6 +4047,7 @@ export type RecordCategoryChoices = {
     restrictions: Array<RecordFilterOption>;
     tags: Array<RecordFilterOption>;
     creators: Array<RecordFilterOption>;
+    series_criterion: RecordCriterion;
 };
 
 /**
@@ -4090,6 +4091,7 @@ export type RecordEditionReleases = {
     edition: 'Java' | 'Bedrock';
     aliases: Array<RecordReleaseAlias>;
     releases: Array<RecordRelease>;
+    searchable_scopes: Array<string>;
 };
 
 /**

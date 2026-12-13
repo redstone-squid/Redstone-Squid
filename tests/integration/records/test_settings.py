@@ -243,6 +243,7 @@ async def test_moving_a_server_alias_keeps_the_original_release_result(
             RecordReleaseAlias("example-server", older_release),
         ),
         (newer_release, older_release),
+        ("all_time", "up_to_date", str(newer_id), "another-server", str(older_id), "example-server"),
     )
     current = await smallest("up_to_date")
     assert current[1] == newer_id

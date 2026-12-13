@@ -18,6 +18,7 @@ from squid.core.builds.domain.expansion_math import (
 )
 from squid.core.builds.domain.openings import Opening, OpeningCondition, OpeningGrid, OpeningStep
 from squid.core.errors import ErrorCode, ValidationError
+from squid.core.validation import FieldErrorCode, SimpleIssue
 
 MAX_EXPRESSION_LENGTH = 128
 
@@ -128,7 +129,9 @@ ANY_DOOR_OPENING = DoorOpeningFilter()
 
 
 def _invalid(message: str) -> ValidationError:
-    return ValidationError(message, code=ErrorCode.INVALID_QUERY)
+    return ValidationError(
+        message, code=ErrorCode.INVALID_QUERY, issues=(SimpleIssue(field="opening", code=FieldErrorCode.INVALID_VALUE),)
+    )
 
 
 def _compile(text: str) -> tuple[OpeningGrid | None, tuple[OpeningCondition, ...]]:

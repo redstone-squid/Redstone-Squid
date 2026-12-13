@@ -84,6 +84,7 @@ class RecordEditionReleases:
     edition: Edition
     aliases: tuple[RecordReleaseAlias, ...]
     releases: tuple[RecordRelease, ...]
+    searchable_scopes: tuple[str, ...]
 
 
 @dataclass(frozen=True, slots=True)
@@ -200,6 +201,8 @@ class RecordCategoryChoices:
     restrictions: tuple[RecordFilterOption, ...]
     tags: tuple[RecordFilterOption, ...]
     creators: tuple[RecordFilterOption, ...]
+    series_criterion: RecordCriterion
+    """Preferred criterion when the visitor opens a series without choosing one."""
 
 
 @dataclass(frozen=True, slots=True)

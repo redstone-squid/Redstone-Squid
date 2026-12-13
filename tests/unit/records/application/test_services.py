@@ -213,7 +213,7 @@ class FakeRuns:
         return RecordPage(page.items, page.total, page.next, page.prev)
 
     async def record_category_choices(self, *, filters: RecordListFilters = ALL_RECORDS) -> RecordCategoryChoices:
-        return RecordCategoryChoices((), (), (), (), (), (), (), ())
+        return RecordCategoryChoices((), (), (), (), (), (), (), (), RecordCriterion.SMALLEST)
 
     async def publication_marker(self) -> int:
         return self.publication

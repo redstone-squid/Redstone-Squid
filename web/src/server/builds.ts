@@ -31,7 +31,7 @@ export async function loadBuildListing(
       caught.status !== 400 ||
       (query.opening ?? "") === "" ||
       caught.problem?.code !== "INVALID_QUERY" ||
-      caught.problem.context?.position !== undefined
+      !caught.fieldErrors.some((issue) => issue.field === "opening")
     )
       throw caught;
     openingError = caught.message;

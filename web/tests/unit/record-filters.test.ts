@@ -19,6 +19,7 @@ afterEach(() => {
 afterAll(() => server.close());
 
 const choices: RecordCategoryChoices = {
+  series_criterion: "smallest",
   criteria: [],
   openings: ["1x1", "nxn"],
   door_orientations: ["Door"],

@@ -139,6 +139,19 @@ class PostgresRecordQueries:
                     if release.edition == edition
                 ),
                 tuple(by_edition[edition]),
+                tuple(
+                    dict.fromkeys(
+                        [
+                            "all_time",
+                            *(
+                                scope
+                                for name, release in aliases
+                                if release.edition == edition
+                                for scope in (name, str(release.id))
+                            ),
+                        ]
+                    )
+                ),
             )
             for edition in get_args(Edition)
         )
@@ -493,6 +506,14 @@ class PostgresRecordQueries:
 
         return RecordCategoryChoices(
             criteria=tuple(criterion for criterion in RecordCriterion if criterion in criteria),
+            series_criterion=next(
+                (
+                    criterion
+                    for criterion in (RecordCriterion.SMALLEST, RecordCriterion.FASTEST, *RecordCriterion)
+                    if criterion in criteria
+                ),
+                RecordCriterion.SMALLEST,
+            ),
             openings=tuple(suggestions),
             door_orientations=tuple(door_type for door_type in DOOR_ORIENTATION_NAMES if door_type in orientations),
             extender_directions=tuple(direction for direction in EXTENDER_DIRECTIONS if direction in orientations),
