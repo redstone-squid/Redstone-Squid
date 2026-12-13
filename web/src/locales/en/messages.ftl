@@ -943,7 +943,6 @@ story-filters-preserved = Your filters are preserved. Try again shortly.
 story-image-position = Image { $current } of { $total }
 story-heading-size = level 3, size { $size }
 story-button-variants = variants, size { $size }
-story-button-brand = Brand
 story-tileable = tileable
 story-compact-tag = compact
 story-extender = Extender

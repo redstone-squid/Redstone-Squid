@@ -921,7 +921,6 @@ story-filters-preserved = 已保留筛选条件，请稍后重试。
 story-image-position = 第 { $current } 张，共 { $total } 张
 story-heading-size = 三级标题，尺寸 { $size }
 story-button-variants = 按钮变体，尺寸 { $size }
-story-button-brand = 品牌
 story-tileable = 可平铺
 story-compact-tag = 紧凑
 story-extender = 延伸器

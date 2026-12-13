@@ -320,6 +320,18 @@ export function storyStandaloneSubtleCurrentExternal(locale: Locale = getLocale(
   }
 }
 
+/** opens another site */
+export function storyOpensAnotherSite(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "opens another site";
+    case "zh-CN":
+      return "打开其他网站";
+    case "en-XA":
+      return "[" + "öþéñš åñöţĥéŕ šîţé" + "········]";
+  }
+}
+
 /** Decorative unless given a label. */
 export function storyIconDescription(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -566,7 +578,6 @@ export {
   storyMeasuredWithATickCounterOnJava1,
   storyNumbered,
   storyOpeningTimeIsMeasuredInGameTicks,
-  storyOpensAnotherSite,
   storySeamless33FlushDoor,
   storyThisBuildIsPendingReview,
   storyTones,

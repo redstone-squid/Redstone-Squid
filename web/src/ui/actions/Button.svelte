@@ -20,8 +20,6 @@
             "border-line-strong bg-surface font-medium text-fg hover:not-disabled:not-aria-disabled:bg-surface-muted disabled:border-line disabled:bg-surface-muted data-disabled:border-line data-disabled:bg-surface-muted",
           quiet:
             "border-transparent bg-transparent font-medium text-fg hover:not-disabled:not-aria-disabled:bg-surface-muted",
-          discord:
-            "border-discord bg-discord font-semibold text-on-discord hover:not-disabled:not-aria-disabled:border-discord-hover hover:not-disabled:not-aria-disabled:bg-discord-hover",
           danger:
             "border-danger bg-danger font-semibold text-on-danger hover:not-disabled:not-aria-disabled:opacity-90 disabled:border-line disabled:bg-surface-muted data-disabled:border-line data-disabled:bg-surface-muted",
         },
