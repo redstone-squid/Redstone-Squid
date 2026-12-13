@@ -1,6 +1,6 @@
 """Build comparisons and the holders of a title over time."""
 
-from dataclasses import replace
+from dataclasses import dataclass
 from functools import partial
 from itertools import batched
 from typing import Any, Self, override
@@ -256,7 +256,7 @@ class BuildRecords(sl.Component[ComponentsV2Target, AppRequest]):
             left, right = self.comparison
             build_id = right.id
             return (
-                *_comparison(left, right),
+                _BuildComparison(left, right),
                 sl.action_row(
                     sl.action(
                         tr(t"record-browse-open-holder = Open build #{build_id!s}"),
@@ -407,58 +407,69 @@ class BuildRecordsScreen(sd.Screen[None, Any, Any]):
         return (sl.heading(f"#{self.content.build_id} {name}"), self.content)
 
 
-def _comparison(left: PublicBuildSummary, right: PublicBuildSummary) -> tuple[Node, ...]:
-    # Compare like with like when the submitters used different timing conventions.
-    left, right = (
-        replace(
-            b,
-            opening_time=TimingConvention.convert_ticks(b.opening_time, b.timing_convention),
-            closing_time=TimingConvention.convert_ticks(b.closing_time, b.timing_convention),
-            timing_convention=TimingConvention.NEWEST,
+@dataclass(frozen=True, slots=True)
+class _BuildComparison(sl.StatelessComponent[ComponentsV2Target, AppRequest]):
+    left: PublicBuildSummary
+    right: PublicBuildSummary
+
+    @override
+    def render(self) -> list[Node]:
+        nodes: list[Node] = []
+        for build in (self.left, self.right):
+            nodes.append(sl.heading(Text(t"#{build.id!s} {build_label(build, formal=True)}")))
+            if subtitle := build_subtitle(build):
+                nodes.append(sl.note(truncate_display_text(subtitle.resolve(), 240)))
+            if build.creators:
+                nodes.append(sl.note(truncate_display_text(", ".join(c.name for c in build.creators), 180)))
+
+        if lines := self._measurements():
+            nodes.append(sl.paragraph(Text.join("\n", [Text(f"#{self.left.id} / #{self.right.id}"), *lines])))
+
+        for build in (self.left, self.right):
+            releases = ", ".join(map(str, build.version_ranges)) or build.version_spec
+            tags = ", ".join(tag.name for tag in build.tags)
+            details = " · ".join(item for item in (releases, tags) if item)
+            if details:
+                nodes.append(sl.note(truncate_display_text(f"#{build.id} {details}", 500)))
+        return nodes
+
+    def _measurements(self) -> list[Text]:
+        # Normalize both builds before choosing one time unit for the comparison.
+        left, right = (
+            TimingConvention.newest_door_timings((build.opening_time, build.closing_time), build.timing_convention)
+            for build in (self.left, self.right)
         )
-        for b in (left, right)
-    )
-    unit = TimeUnit.for_timings((left.opening_time, right.opening_time, left.closing_time, right.closing_time))
-    nodes: list[Node] = []
-    rows: dict[str, list[str]] = {}
-    for build in (left, right):
-        nodes.append(sl.heading(Text(t"#{build.id!s} {build_label(build, formal=True)}")))
-        if subtitle := build_subtitle(build):
-            nodes.append(sl.note(truncate_display_text(subtitle.resolve(), 240)))
-        if build.creators:
-            nodes.append(sl.note(truncate_display_text(", ".join(c.name for c in build.creators), 180)))
+        unit = TimeUnit.for_timings((*left, *right))
+        labels = (
+            tr(t"record-result-size = Size"),
+            SEARCH_FIELDS["volume"],
+            SEARCH_FIELDS["opening_time"],
+            SEARCH_FIELDS["closing_time"],
+        )
+        first = self._values(self.left, unit, *left)
+        second = self._values(self.right, unit, *right)
+        return [
+            Text(t"{label}  {a} / {b}")
+            for label, a, b in zip(labels, first, second, strict=True)
+            if a != "—" or b != "—"
+        ]
+
+    @staticmethod
+    def _values(build: PublicBuildSummary, unit: TimeUnit, opening: int | None, closing: int | None) -> tuple[str, ...]:
+        def measured(value: str | None, approximate: bool) -> str:
+            if value is None:
+                return "—"
+            return ("≈" if approximate else "") + value
+
         size = build.dimensions
-        dimensions = " x ".join(
-            str(value) if value is not None else "?" for value in (size.width, size.height, size.depth)
+        values = (size.width, size.height, size.depth)
+        dimensions = " x ".join(str(value) if value is not None else "?" for value in values)
+        return (
+            measured(None if dimensions == "? x ? x ?" else dimensions, build.dimensions_approximate),
+            measured(
+                RecordMetric.render(build.volume, MetricUnit.BLOCKS).display if build.volume is not None else None,
+                build.volume_approximate,
+            ),
+            measured(unit.text(opening).resolve() if opening is not None else None, build.opening_time_approximate),
+            measured(unit.text(closing).resolve() if closing is not None else None, build.closing_time_approximate),
         )
-        rows.setdefault(tr(t"record-result-size = Size").resolve(), []).append(
-            "—" if dimensions == "? x ? x ?" else ("≈" if build.dimensions_approximate else "") + dimensions
-        )
-        for key, value, approximate in (
-            ("volume", build.volume, build.volume_approximate),
-            ("opening_time", build.opening_time, build.opening_time_approximate),
-            ("closing_time", build.closing_time, build.closing_time_approximate),
-        ):
-            display = "—"
-            if value is not None:
-                display = (
-                    RecordMetric.render(value, MetricUnit.BLOCKS).display
-                    if key == "volume"
-                    else unit.text(value).resolve()
-                )
-                if approximate:
-                    display = "≈" + display
-            rows.setdefault(SEARCH_FIELDS[key].resolve(), []).append(display)
-    lines: list[Text] = []
-    for label, (first, second) in rows.items():
-        if first != "—" or second != "—":
-            lines.append(Text(t"{label}  {first} / {second}"))
-    if lines:
-        nodes.append(sl.paragraph(Text.join("\n", [Text(f"#{left.id} / #{right.id}"), *lines])))
-    for build in (left, right):
-        releases = ", ".join(map(str, build.version_ranges)) or build.version_spec
-        tags = ", ".join(tag.name for tag in build.tags)
-        details = " · ".join(item for item in (releases, tags) if item)
-        if details:
-            nodes.append(sl.note(truncate_display_text(f"#{build.id} {details}", 500)))
-    return tuple(nodes)
