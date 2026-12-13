@@ -8,6 +8,7 @@
   import BuildCard from "@/features/catalogue/BuildCard.svelte";
   import RecordCard from "@/features/catalogue/RecordCard.svelte";
   import Button from "@/ui/actions/Button.svelte";
+  import Text from "@/ui/content/Text.svelte";
   import Avatar from "@/ui/data/Avatar.svelte";
   import Badge from "@/ui/feedback/Badge.svelte";
   import Notice from "@/ui/feedback/Notice.svelte";
@@ -130,6 +131,7 @@
     }}
   >
     {#snippet media()}<Avatar name="CircuitSage" size="lg" />{/snippet}
+    {#snippet byline()}<Text size="sm" tone="muted">CircuitSage</Text>{/snippet}
     {#snippet meta()}<Badge tone="success" dot>{m.storyApproved()}</Badge>{/snippet}
     {#snippet actions()}<Button icon={Pencil}>{m.storyEdit()}</Button>{/snippet}
     {#snippet notice()}<Notice tone="warning">{m.storyPendingReviewByStaff()}</Notice>{/snippet}

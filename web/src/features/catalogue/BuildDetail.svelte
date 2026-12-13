@@ -23,7 +23,6 @@
   import * as m from "@/locales/messages.gen";
   import { creditRoleLabel, recordFactLabel } from "@/locales/vocabulary.gen";
   import Button from "@/ui/actions/Button.svelte";
-  import DiscordLogo from "@/ui/content/DiscordLogo.svelte";
   import Link from "@/ui/content/Link.svelte";
   import Text from "@/ui/content/Text.svelte";
   import DescriptionList from "@/ui/data/DescriptionList.svelte";
@@ -292,21 +291,42 @@
   ]);
 </script>
 
+{#snippet creators()}<CreatorLinks creators={build.creators} />{/snippet}
+
 <Layout pattern="stack" gap="xl">
   <Layout pattern="stack" gap="md">
-    <PageHeader description={subtitle ?? undefined} {notice}>
+    <PageHeader
+      description={subtitle ?? undefined}
+      byline={build.creators.length > 0 ? creators : undefined}
+      {notice}
+    >
       {#snippet title()}<BuildLabel {build} formal subtitle={false} />{/snippet}
       {#snippet meta()}
         <Text as="span" size="sm" tone="muted">{categoryLabel(build.category)}</Text>
         {#if build.records_held && build.records_held.length > 0 && !recordsSection}
-          <Link href="#build-records"
-            >{m.buildRecordCount({ count: build.records_held.length })}</Link
+          <Text as="span" size="sm"
+            ><Link href="#build-records"
+              >{m.buildRecordCount({ count: build.records_held.length })}</Link
+            ></Text
+          >
+        {/if}
+        {#if build.original_message_url}
+          <Text as="span" size="sm"
+            ><Link href={build.original_message_url} externalLabel={m.catalogueExternal()}
+              >{m.buildOriginalMessage()}</Link
+            ></Text
           >
         {/if}
       {/snippet}
       {#snippet actions()}
         {#if build.status === "approved" && typeof favourite === "object"}
-          <Button href={favourite.signInHref} icon={Star} iconOnly label={m.favouritesAdd()} />
+          <Button
+            href={favourite.signInHref}
+            variant="quiet"
+            icon={Star}
+            iconOnly
+            label={m.favouritesAdd()}
+          />
         {:else if build.status === "approved" && favourite !== undefined}
           <form method="post">
             <input type="hidden" name="build_id" value={build.id} />
@@ -314,22 +334,13 @@
               type="submit"
               name="favourite"
               value={favourite === true ? "remove" : "add"}
+              variant="quiet"
               icon={Star}
               iconOnly
               iconClass={favourite === true ? "fill-favourite text-favourite" : undefined}
               label={favourite === true ? m.favouritesAdded() : m.favouritesAdd()}
             />
           </form>
-        {/if}
-        {#if build.original_message_url}
-          <Button
-            href={build.original_message_url}
-            variant="discord"
-            icon={DiscordLogo}
-            externalLabel={m.catalogueExternal()}
-          >
-            {m.buildOriginalMessage()}
-          </Button>
         {/if}
         {#if build.viewer && build.viewer.edit_mode !== "unavailable"}
           <form method="post" action={buildEditRoute({ id: build.id }).href()}>
@@ -402,7 +413,6 @@
         >{/each}
     </Section>
   {/if}
-  {#if build.creators.length > 0}<CreatorLinks creators={build.creators} />{/if}
   <Layout pattern="grid" min="card-wide" gap="xl" class="@container">
     <div class="min-w-0">
       {#if media}

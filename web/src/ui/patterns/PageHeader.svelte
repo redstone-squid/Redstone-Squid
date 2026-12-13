@@ -5,7 +5,8 @@
 
   /**
    * The top of a page: breadcrumbs, the page's only `h1`, and optional `media` (an avatar),
-   * `meta` (badges, dates), `actions`, and a `notice` such as a status banner. Scripts that
+   * a `byline` naming who made the subject, `meta` (badges, dates), `actions`, and a `notice`
+   * such as a status banner. Scripts that
    * replace the page content move focus to the heading.
    */
   type Props = {
@@ -15,6 +16,7 @@
     breadcrumbs?: { label: string; items: { label: string; href?: string }[] };
     size?: "display" | "xl";
     media?: Snippet;
+    byline?: Snippet;
     meta?: Snippet;
     actions?: Snippet;
     notice?: Snippet;
@@ -26,6 +28,7 @@
     breadcrumbs,
     size = "xl",
     media,
+    byline,
     meta,
     actions,
     notice,
@@ -53,6 +56,7 @@
       {#if description}<p class="max-w-prose wrap-break-word text-fg-muted @xl:col-start-1">
           {description}
         </p>{/if}
+      {#if byline}<div class="min-w-0 @xl:col-start-1">{@render byline()}</div>{/if}
       {#if meta}<div class="flex flex-wrap items-center gap-2 @xl:col-start-1">
           {@render meta()}
         </div>{/if}

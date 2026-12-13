@@ -225,7 +225,9 @@
         <Text as="span" size="sm" tone="muted">{m.recordRefreshPending()}</Text>
       {/if}
       {#if record.contenders}
-        <Link href={contendersHref(record.contenders)}>{m.catalogueCategoryBuilds()}</Link>
+        <Text as="span" size="sm"
+          ><Link href={contendersHref(record.contenders)}>{m.catalogueCategoryBuilds()}</Link></Text
+        >
       {/if}
     {/snippet}
     {#snippet actions()}
