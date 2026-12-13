@@ -3094,10 +3094,10 @@ cli-cli-device-proof-invalid = The CLI device proof is invalid.
 # squid/core/collections/infrastructure/repository.py:374
 collection-duplicate-entry = This item is already in the collection.
 
-# squid/core/collections/service.py:250
+# squid/core/collections/service.py:300
 collection-entry-limit = A collection can hold up to 500 entries.
 
-# squid/core/collections/service.py:174
+# squid/core/collections/service.py:198
 collection-limit = You can have up to 200 collections.
 
 # squid/bot/permissions_cog.py:48
@@ -7937,19 +7937,19 @@ submissions-application-forms-vertical-upward = Vertical upward
 # squid/core/submissions/application/attachments.py:82
 submissions-attachment-upload-authority = The draft attachment upload authority is no longer available.
 
-# squid/core/submissions/application/finalization.py:262
+# squid/core/submissions/application/finalization.py:268
 submissions-attention-retention-positive = finalization attention retention must be positive
 
-# squid/core/submissions/domain/drafts.py:130
+# squid/core/submissions/domain/drafts.py:133
 submissions-base-revision-negative = base_revision cannot be negative
 
 # squid/core/builds/form/manifest.py:561
 submissions-before-submitting = Before you submit
 
-# squid/core/builds/form/fields.py:467
+# squid/core/builds/form/fields.py:483
 submissions-category-blank-label = category { $category } has a blank label
 
-# squid/core/builds/form/fields.py:536
+# squid/core/builds/form/fields.py:552
 submissions-category-duplicates-common = category { $category_code } duplicates common fields: { $fields }
 
 # squid/core/builds/form/manifest.py:1074
@@ -7967,22 +7967,22 @@ submissions-cc-by-nd = CC BY-ND 4.0
 # squid/core/builds/form/manifest.py:1072
 submissions-cc-by-sa = CC BY-SA 4.0
 
-# squid/core/builds/form/fields.py:147
+# squid/core/builds/form/fields.py:163
 submissions-choice-characters-without = choice values must be 1-120 characters without surrounding whitespace
 
-# squid/core/builds/form/fields.py:153
+# squid/core/builds/form/fields.py:169
 submissions-choice-labels-blank = choice labels cannot be blank
 
-# squid/core/builds/form/fields.py:328
+# squid/core/builds/form/fields.py:344
 submissions-choice-options-required = choice field { $field_id } requires options
 
-# squid/core/builds/form/fields.py:156
+# squid/core/builds/form/fields.py:172
 submissions-choice-value-type = choice value types must be text, numeric, boolean, or absent
 
 # squid/core/builds/form/manifest.py:389
 submissions-choose-explicitly-publication = Nothing is published unless you choose Anyone.
 
-# squid/core/submissions/application/finalization.py:482
+# squid/core/submissions/application/finalization.py:497
 submissions-claim-limit = finalization claim limit must be between 1 and { $maximum }
 
 # squid/core/submissions/application/finalization.py:85
@@ -7997,7 +7997,7 @@ submissions-clear-opening-height = Clear opening height
 # squid/core/builds/form/manifest.py:653
 submissions-clear-opening-width = Clear opening width
 
-# squid/core/submissions/domain/drafts.py:135
+# squid/core/submissions/domain/drafts.py:138
 submissions-client-instance-id = client_instance_id has an invalid format
 
 # squid/core/builds/form/manifest.py:773
@@ -8060,7 +8060,7 @@ submissions-door-type-opening = Door type and size
 # squid/core/submissions/errors.py:34
 submissions-draft-account-required = No linked account was found for this request.
 
-# squid/core/submissions/domain/drafts.py:228
+# squid/core/submissions/domain/drafts.py:243
 submissions-draft-answers-exceed = The draft answers exceed the retained data limit.
 
 # squid/core/submissions/application/attachments.py:76
@@ -8069,40 +8069,40 @@ submissions-draft-attachment-upload = Draft attachment upload authority is inval
 # squid/core/submissions/application/drafts.py:364
 submissions-draft-capacity-positive = draft capacity must be positive
 
-# squid/core/submissions/domain/drafts.py:156
+# squid/core/submissions/domain/drafts.py:159
 submissions-draft-change-duplicate-field = a draft change may mutate each field at most once
 
-# squid/core/submissions/domain/drafts.py:68
+# squid/core/submissions/domain/drafts.py:71
 submissions-draft-change-keys = draft change keys must be 8-255 visible ASCII characters
 
-# squid/core/submissions/domain/drafts.py:145
+# squid/core/submissions/domain/drafts.py:148
 submissions-draft-changes-exceed = draft changes cannot exceed { $limit } operations
 
 # squid/core/submissions/application/drafts.py:652
 submissions-draft-expiry-limit = draft expiry limit must be between 1 and 1000
 
-# squid/core/submissions/domain/drafts.py:306, squid/core/submissions/domain/drafts.py:314
+# squid/core/submissions/domain/drafts.py:321, squid/core/submissions/domain/drafts.py:329
 submissions-draft-json-compatible = draft values must be JSON-compatible
 
-# squid/core/submissions/domain/drafts.py:324
+# squid/core/submissions/domain/drafts.py:339
 submissions-draft-json-cycle-invalid = draft JSON values cannot contain cycles or shared containers
 
-# squid/core/submissions/domain/drafts.py:309, squid/core/submissions/domain/drafts.py:317
+# squid/core/submissions/domain/drafts.py:324, squid/core/submissions/domain/drafts.py:332
 submissions-draft-json-exceed = draft JSON values exceed the retained byte limit
 
-# squid/core/submissions/domain/drafts.py:284
+# squid/core/submissions/domain/drafts.py:299
 submissions-draft-json-integers = draft JSON integers are too large
 
-# squid/core/submissions/domain/drafts.py:276
+# squid/core/submissions/domain/drafts.py:291
 submissions-draft-json-nested = draft JSON values are nested too deeply
 
-# squid/core/submissions/domain/drafts.py:289
+# squid/core/submissions/domain/drafts.py:304
 submissions-draft-json-numbers = draft JSON numbers must be finite
 
-# squid/core/submissions/domain/drafts.py:297
+# squid/core/submissions/domain/drafts.py:312
 submissions-draft-json-object = draft JSON object keys must be strings
 
-# squid/core/submissions/domain/drafts.py:140
+# squid/core/submissions/domain/drafts.py:143
 submissions-draft-operation-required = draft changes require at least one operation
 
 # squid/core/submissions/errors.py:40
@@ -8117,7 +8117,7 @@ submissions-draft-retention-positive = draft retention must be positive
 # squid/core/submissions/errors.py:36
 submissions-draft-staff-unconfigured = Staff access to submission drafts is not configured for this service. Contact the service operator.
 
-# squid/core/submissions/domain/drafts.py:251
+# squid/core/submissions/domain/drafts.py:266
 submissions-draft-transition = draft cannot transition from { $current } to { $next_status }
 
 # squid/core/builds/form/manifest.py:480
@@ -8135,40 +8135,40 @@ submissions-exact-source-minecraft = Minecraft version
 # squid/core/builds/form/manifest.py:960
 submissions-external-links = External links
 
-# squid/core/builds/form/fields.py:349
+# squid/core/builds/form/fields.py:365
 submissions-field-apply = field { $field_id } must apply to at least one origin
 
-# squid/core/builds/form/fields.py:312
+# squid/core/builds/form/fields.py:328
 submissions-field-blank-label = field { $field_id } has a blank label
 
-# squid/core/builds/form/fields.py:320
+# squid/core/builds/form/fields.py:336
 submissions-field-inline-dynamic = field { $field_id } cannot have inline and dynamic options
 
-# squid/core/builds/form/fields.py:879
+# squid/core/builds/form/fields.py:895
 submissions-field-name-format = { $label } must start with a letter and contain only lowercase letters, digits, or underscores
 
 # squid/core/submissions/domain/normalization.py:101, squid/core/submissions/domain/normalization.py:114
 submissions-field-not-string = validated field { $field_id } is not a string
 
-# squid/core/builds/form/fields.py:343
+# squid/core/builds/form/fields.py:359
 submissions-field-purpose = field { $field_id } must apply to at least one purpose
 
-# squid/core/submissions/application/finalization.py:308
+# squid/core/submissions/application/finalization.py:323
 submissions-finalization-job-missing = processing draft has no active finalization job
 
-# squid/core/submissions/application/finalization.py:314
+# squid/core/submissions/application/finalization.py:329
 submissions-finalization-result-missing = submitted draft has no retained finalization result
 
 # squid/core/submissions/domain/finalization.py:289
 submissions-finalized-build-identity = finalized build identity is invalid
 
-# squid/core/builds/form/fields.py:519
+# squid/core/builds/form/fields.py:535
 submissions-form-revision-protocol = form revision and protocol bounds must be positive and ordered
 
 # squid/core/builds/form/manifest.py:418
 submissions-i-permission-distribute = I have permission to distribute this schematic under the selected license.
 
-# squid/core/submissions/domain/drafts.py:96
+# squid/core/submissions/domain/drafts.py:99
 submissions-invalid-draft-field-id = invalid draft field ID: { $field_id }
 
 # squid/core/submissions/domain/finalization.py:116
@@ -8177,7 +8177,7 @@ submissions-invalid-submission-attention = invalid submission attention field ID
 # squid/core/builds/form/manifest.py:492
 submissions-iteration-note = What changed since then
 
-# squid/core/submissions/domain/drafts.py:273
+# squid/core/submissions/domain/drafts.py:288
 submissions-json-contain-too = draft JSON values contain too many nodes
 
 # squid/core/submissions/domain/finalization.py:313
@@ -8192,16 +8192,16 @@ submissions-links = Links
 # squid/core/builds/form/manifest.py:942
 submissions-links-help = Videos, pictures and world downloads hosted elsewhere.
 
-# squid/core/builds/form/fields.py:224
+# squid/core/builds/form/fields.py:240
 submissions-min-items-exceed = min_items cannot exceed max_items
 
-# squid/core/builds/form/fields.py:221
+# squid/core/builds/form/fields.py:237
 submissions-min-length-exceed = min_length cannot exceed max_length
 
 # squid/core/builds/form/manifest.py:290
 submissions-minecraft-compatibility = Minecraft compatibility
 
-# squid/core/builds/form/fields.py:214
+# squid/core/builds/form/fields.py:230
 submissions-minimum-exceed-maximum = minimum cannot exceed maximum
 
 # squid/core/builds/form/manifest.py:544, squid/core/builds/form/manifest.py:570
@@ -8210,7 +8210,7 @@ submissions-name-and-credits = Name and credits
 # squid/core/builds/form/manifest.py:148
 submissions-name-shown = Shown next to the title generated from the build's details.
 
-# squid/core/builds/form/fields.py:219
+# squid/core/builds/form/fields.py:235
 submissions-negative = { $name } cannot be negative
 
 # squid/core/submissions/domain/finalization.py:185
@@ -8234,7 +8234,7 @@ submissions-opening-reset-time-approximate = Opening reset time is approximate
 # squid/core/builds/form/manifest.py:789
 submissions-opening-time-approximate = Opening time is approximate
 
-# squid/core/submissions/domain/drafts.py:152
+# squid/core/submissions/domain/drafts.py:155
 submissions-operation-ids-unique = operation IDs must be unique within a draft change
 
 # squid/core/submissions/application/forms.py:40
@@ -8249,7 +8249,7 @@ submissions-optional-name-shown = Optional. Shown next to the title generated fr
 # squid/core/builds/form/manifest.py:549
 submissions-overall-size = Overall size
 
-# squid/core/submissions/domain/drafts.py:184
+# squid/core/submissions/domain/drafts.py:187
 submissions-owner-account-id = owner_account_id must be positive
 
 # squid/core/submissions/domain/finalization.py:259
@@ -8294,7 +8294,7 @@ submissions-rejected-build-submission = rejected build submission requires at le
 # squid/core/submissions/application/preparation.py:47
 submissions-rejected-preparation-requirement = rejected submission preparation requires at least one issue
 
-# squid/core/builds/form/fields.py:337
+# squid/core/builds/form/fields.py:353
 submissions-repeatable-field-use = repeatable field { $field_id } must use string_list values
 
 # squid/core/builds/form/manifest.py:199
@@ -8309,22 +8309,22 @@ submissions-reported-volume-help = Enclosing volume in cubic blocks, if the auth
 # squid/core/builds/form/manifest.py:310
 submissions-restrictions-tags = Restrictions and tags
 
-# squid/core/submissions/application/finalization.py:462
+# squid/core/submissions/application/finalization.py:477
 submissions-retry-retention-limits = finalization retry and retention limits must be positive
 
 # squid/core/submissions/domain/finalization.py:160
 submissions-reviewer-schematics-carry = reviewer-only schematics cannot carry a public distribution grant
 
-# squid/core/builds/form/fields.py:516
+# squid/core/builds/form/fields.py:532
 submissions-schema-id-stable = schema_id must be a stable lowercase identifier
 
-# squid/core/submissions/domain/drafts.py:187
+# squid/core/submissions/domain/drafts.py:190
 submissions-schema-revision-positive = schema_revision must be positive and revision cannot be negative
 
 # squid/core/builds/form/manifest.py:584
 submissions-schematic-rights-privacy = Schematic sharing
 
-# squid/core/builds/form/fields.py:446
+# squid/core/builds/form/fields.py:462
 submissions-section-blank-title = section { $section_id } has a blank title
 
 # squid/core/builds/form/manifest.py:140
@@ -8339,7 +8339,7 @@ submissions-sponsor-installation-match-required = Sponsor attribution requires a
 # squid/core/submissions/application/attachments.py:105
 submissions-staged-attachment-unavailable = The staged attachment is no longer available.
 
-# squid/core/submissions/domain/drafts.py:209
+# squid/core/submissions/domain/drafts.py:212
 submissions-state-edited = drafts in { $current_status } state cannot be edited
 
 # squid/core/submissions/application/drafts.py:304
@@ -8366,13 +8366,13 @@ submissions-timing-newest = Newest terms
 # squid/core/builds/form/manifest.py:738
 submissions-timing-oldest = Oldest terms
 
-# squid/core/builds/form/fields.py:889
+# squid/core/builds/form/fields.py:905
 submissions-unique = { $label } must be unique
 
-# squid/core/builds/form/fields.py:593
+# squid/core/builds/form/fields.py:609
 submissions-unknown-submission-category = unknown submission category: { $category }
 
-# squid/core/submissions/domain/drafts.py:102
+# squid/core/submissions/domain/drafts.py:105
 submissions-unset-operations-carry = unset operations cannot carry a value
 
 # squid/core/builds/form/manifest.py:106
@@ -8528,7 +8528,7 @@ tags-history-proposal = Propose showcase tag
 # squid/bot/tags_view.py:238
 tags-link-account-instructions = Link and consent an account in `/account` before proposing tags.
 
-# squid/core/tags/application/services.py:118
+# squid/core/tags/application/services.py:153
 tags-names-start-letter = query names must start with a letter and contain only lowercase letters, digits, or underscores
 
 # squid/bot/tags_view.py:163
@@ -8540,7 +8540,7 @@ tags-public-catalogue-warning = This changes the public tag catalogue and cannot
 # squid/core/tags/domain/values.py:31
 tags-requires-value = { $display_name } requires a { $value_type } value.
 
-# squid/core/tags/application/services.py:114
+# squid/core/tags/application/services.py:149
 tags-tag-name-length = Tag names must contain between 1 and 80 characters.
 
 # squid/core/tags/errors.py:11
