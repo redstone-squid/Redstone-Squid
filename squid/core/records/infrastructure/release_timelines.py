@@ -150,11 +150,12 @@ async def replace_release_timelines(
         title.fingerprint = b""
     await session.flush()
     # A title without periods revives if it was ever published; otherwise it appears.
-    revived = (
-        set(await session.scalars(select(TimelinePublication.title_id).where(TimelinePublication.title_id.in_(unheld))))
-        if unheld
-        else set()
-    )
+    revived: set[int] = set()
+    if unheld:
+        published = select(TimelinePublication.title_id).where(
+            TimelinePublication.title_id == any_(literal(unheld, type_=ARRAY(BigInteger)))
+        )
+        revived.update(await session.scalars(published.distinct()))
     # Outcomes are shared across kinds. Serialize interning and garbage collection
     # so another publisher cannot adopt an outcome while we remove its last use.
     await session.execute(select(func.pg_advisory_xact_lock(func.hashtextextended("record-timeline-outcomes", 0))))
@@ -408,7 +409,7 @@ async def _last_frontier_entrants(
         .select_from(TimelineTitle)
         .join(TimelinePublishedOutcome, TimelinePublishedOutcome.publication_id == last)
         .join(TimelineOutcome, TimelineOutcome.id == TimelinePublishedOutcome.outcome_id)
-        .where(TimelineTitle.id.in_(title_ids))
+        .where(TimelineTitle.id == any_(literal(list(title_ids), type_=ARRAY(BigInteger))))
     )
     entrants: dict[int, set[tuple[int, int | None, tuple[int | None, ...]]]] = defaultdict(set)
     for title_id, payload in rows:
