@@ -58,7 +58,9 @@ class BuildSubmission(Base, kw_only=True):
             key: spec.get(key)
             for key in (
                 "category",
+                "display_name",
                 "description",
+                "compatibility",
                 "dimensions",
                 "dimensions_approximate",
                 "reported_volume",

@@ -153,7 +153,7 @@ class PostgresViewerRepository:
         if review_session_id is not None and vote is None:
             return None
         vote_id = vote.vote_session_id if vote is not None else None
-        facts = row.visible_content
+        submitted = cast(dict[str, JsonValue], row.visible_content)
         review_revision = row.base_revision or revision
         if row.base_revision is None and row.decision != "pending":
             review_revision = row.decided_revision - 1 if row.decided_revision else None
@@ -172,8 +172,9 @@ class PostgresViewerRepository:
             if review_revision is not None
             else None
         )
-        submitted = cast(dict[str, JsonValue], facts)
         reviewed_facts, changes = reviewed_submission(submitted, reviewed or {})
+        if row.edit_vote_id is not None:
+            changes = tuple(SubmissionChange(*change) for change in vote.changes) if vote is not None else ()
         return SubmissionDetail(
             self._submission_summary(row, title, status),
             row.base_revision,
@@ -182,11 +183,7 @@ class PostgresViewerRepository:
             review_revision,
             reviewed_facts,
             comment=vote.comment if vote is not None else None,
-            changes=tuple(SubmissionChange(*change) for change in vote.changes)
-            if vote is not None and row.edit_vote_id is not None
-            else changes
-            if row.edit_vote_id is None
-            else (),
+            changes=changes,
             feedback=row.feedback if row.decision == "rejected" else None,
         )
 

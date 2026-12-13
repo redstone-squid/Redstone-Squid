@@ -34,7 +34,7 @@ class SubmissionSummary:
 
 @dataclass(frozen=True)
 class SubmissionChange:
-    """One field a proposed edit changes, with its JSON value before and after."""
+    """One changed field, with its JSON value before and after review."""
 
     field: str
     before: JsonValue
@@ -52,6 +52,7 @@ def reviewed_submission(
         key: build[key]
         for key in (
             "category",
+            "display_name",
             "description",
             "reported_volume",
             "reported_volume_approximate",
@@ -61,6 +62,10 @@ def reviewed_submission(
         )
         if key in build
     }
+    # Older submissions only supplied version_spec. A derived release declaration
+    # on the build is not a change to the original claim.
+    if "compatibility" in facts and "release_declaration" in build:
+        reviewed["compatibility"] = build["release_declaration"]
     details = snapshot.get("doors") or snapshot.get("entrances") or snapshot.get("extenders")
     if not isinstance(details, dict):
         details = {}
@@ -86,12 +91,14 @@ def reviewed_submission(
         sides = ("width", "height", "depth")
         if any(prefix + side in source for side in sides):
             reviewed[prefix + "dimensions"] = {side: source.get(prefix + side) for side in sides}
-    changes = tuple(
-        SubmissionChange(key, facts.get(key), value)
-        for key, value in reviewed.items()
-        if facts.get(key, False if key.endswith("_approximate") else None) != value
-    )
-    return reviewed, changes
+    changes = []
+    for key, value in reviewed.items():
+        before = facts.get(key)
+        if key.endswith("_approximate"):
+            before, value = bool(before), bool(value)
+        if before != value:
+            changes.append(SubmissionChange(key, before, value))
+    return reviewed, tuple(changes)
 
 
 @dataclass(frozen=True)
