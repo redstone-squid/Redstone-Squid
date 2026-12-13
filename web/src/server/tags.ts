@@ -36,17 +36,15 @@ export async function allTags(context: Context, query: NonNullable<TagsListData[
   return items;
 }
 
-/**
- * Every pattern or restriction in rules order, and with `q`, the IDs of those whose name or
- * alias starts with it. Restrictions keep a whole family when one tier matches, which the page
- * decides from these IDs.
- */
-export async function loadOfficialTags(context: Context, kind: Official, q: string) {
-  const [tags, matches] = await Promise.all([
-    allTags(context, { kind, authority: "official", sort: "rules" }),
-    q === "" ? null : allTags(context, { kind, authority: "official", q }),
-  ]);
-  return { tags, matches: matches?.map((tag) => tag.id) ?? null };
+/** Search in rules order, keeping whole restriction families together. */
+export function loadOfficialTags(context: Context, kind: Official, q: string) {
+  return allTags(context, {
+    kind,
+    authority: "official",
+    sort: "rules",
+    q,
+    include_families: kind === "restriction",
+  });
 }
 
 /** Community tags by name, and with `q`, official tags matching it too, grouped by the page. */
@@ -105,18 +103,15 @@ export async function loadTagPage(context: Context, slug: string, kind: Official
     return context.redirect(route.from(context.url), 303);
   }
 
-  const [builds, records, family] = await Promise.all([
+  const [builds, records] = await Promise.all([
     load(buildsList({ client, query: { tag_slug: [slug], sort: "newest", page_size: 6 } })),
     load(recordsList({ client, query: { tag_slug: [slug], page_size: 10 } })),
-    tag.family == null
-      ? []
-      : allTags(context, { kind: "restriction", authority: "official", sort: "rules" }),
   ]);
   return {
     tag,
     builds: builds.items,
     records: records.items,
-    family: family.filter((tier) => tier.family?.key === tag.family?.key),
+    family: tag.tiers ?? [],
     canonicalPath: route.path,
     signInHref: signInHref(context.locals.requestedPath),
   };

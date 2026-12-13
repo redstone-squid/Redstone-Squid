@@ -1,10 +1,5 @@
 import { expect, it } from "vitest";
-import {
-  appliesToText,
-  broaderTiers,
-  patternSections,
-  restrictionSections,
-} from "@/features/catalogue/tags";
+import { appliesToText, patternSections, restrictionSections } from "@/features/catalogue/tags";
 import type { TagSummary } from "@/generated/types.gen";
 
 function tag(id: number, fields: Partial<TagSummary>): TagSummary {
@@ -33,7 +28,7 @@ function tag(id: number, fields: Partial<TagSummary>): TagSummary {
   };
 }
 
-it("keeps all tiers in rules order when only one matches", () => {
+it("keeps all tiers in rules order in a single family", () => {
   const family = { key: "wiring", name: "Wiring", description: "" };
   const tiers: [TagSummary, TagSummary, TagSummary] = [
     tag(1, { family, restriction_type: "wiring-placement", broader: [2, 3] }),
@@ -41,25 +36,21 @@ it("keeps all tiers in rules order when only one matches", () => {
     tag(3, { family, restriction_type: "wiring-placement" }),
   ];
   const other = tag(4, {});
-  const tags = [other, ...tiers, tag(5, { restriction_type: "component" })];
-  expect(restrictionSections(tags, [2, 4])).toEqual([
+  const tags = [other, ...tiers];
+  expect(restrictionSections(tags)).toEqual([
     { type: "wiring-placement", rows: [{ kind: "family", family, tiers }] },
     { type: "miscellaneous", rows: [{ kind: "single", tag: other }] },
   ]);
-  expect(restrictionSections(tags, [5]).map((s) => s.type)).toEqual(["component"]);
-  expect(broaderTiers(tiers[0], tiers)).toEqual(tiers.slice(1));
 });
 
 it("lists entrance-only patterns separately and drops empty groups after filtering", () => {
   const shared = tag(1, { kind: "pattern", group: "modifier", applies_to: ["Door", "Entrance"] });
   const entrance = tag(2, { kind: "pattern", group: "modifier", applies_to: ["Entrance"] });
-  expect(patternSections([entrance, shared], null)).toEqual([
+  expect(patternSections([entrance, shared])).toEqual([
     { group: "modifier", patterns: [shared] },
     { group: "entrance", patterns: [entrance] },
   ]);
-  expect(patternSections([entrance, shared], [2])).toEqual([
-    { group: "entrance", patterns: [entrance] },
-  ]);
+  expect(patternSections([entrance])).toEqual([{ group: "entrance", patterns: [entrance] }]);
   expect(appliesToText(shared)).toContain("Entrance");
   expect(appliesToText({ applies_to: ["Door"] })).toBeNull();
   expect(appliesToText({ applies_to: [] })).toBeNull();

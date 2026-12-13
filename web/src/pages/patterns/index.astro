@@ -6,7 +6,7 @@ import { patternsRoute } from "@/navigation/tags";
 import { loadOfficialTags } from "@/server/tags";
 
 const { q } = patternsRoute.read(Astro.url);
-const { tags, matches } = await loadOfficialTags(Astro, "pattern", q);
+const tags = await loadOfficialTags(Astro, "pattern", q);
 ---
 
 <CatalogueLayout
@@ -15,5 +15,5 @@ const { tags, matches } = await loadOfficialTags(Astro, "pattern", q);
   canonicalPath={patternsRoute.path}
   noindex={q !== ""}
 >
-  <PatternGallery patterns={tags} {matches} {q} />
+  <PatternGallery patterns={tags} {q} />
 </CatalogueLayout>

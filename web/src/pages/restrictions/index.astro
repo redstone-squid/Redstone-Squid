@@ -6,7 +6,7 @@ import { restrictionsRoute } from "@/navigation/tags";
 import { loadOfficialTags } from "@/server/tags";
 
 const { q } = restrictionsRoute.read(Astro.url);
-const { tags, matches } = await loadOfficialTags(Astro, "restriction", q);
+const tags = await loadOfficialTags(Astro, "restriction", q);
 ---
 
 <CatalogueLayout
@@ -15,5 +15,5 @@ const { tags, matches } = await loadOfficialTags(Astro, "restriction", q);
   canonicalPath={restrictionsRoute.path}
   noindex={q !== ""}
 >
-  <RestrictionRulebook restrictions={tags} {matches} {q} />
+  <RestrictionRulebook restrictions={tags} {q} />
 </CatalogueLayout>

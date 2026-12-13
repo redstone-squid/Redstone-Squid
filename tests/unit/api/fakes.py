@@ -366,7 +366,12 @@ class MockTags(TagService):
 
     @override
     async def public_definitions(
-        self, *, kind: TagSemanticKind | None = None, authority: TagAuthority | None = None, q: str = ""
+        self,
+        *,
+        kind: TagSemanticKind | None = None,
+        authority: TagAuthority | None = None,
+        q: str = "",
+        include_families: bool = False,
     ) -> tuple[TagDefinition, ...]:
         return ()
 

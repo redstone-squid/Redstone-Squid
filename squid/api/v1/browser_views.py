@@ -129,6 +129,8 @@ class TagSummary(PublicTagFields):
 
 
 class TagDetail(PublicTagFields):
+    tiers: list[TagSummary] = Field(default_factory=list)
+    implied_tier_ids: list[int] = Field(default_factory=list)
     broader: list[RelatedTag] = Field(validation_alias="broader_tags")
     narrower: list[RelatedTag] = Field(validation_alias="narrower_tags")
     opposite_names: list[str] = Field(description="Names for the absence of this tag, preferred title wording first.")
@@ -262,6 +264,9 @@ class BrowserViews:
 
     async def tag(self, definition: TagDefinition) -> TagDetail:
         detail = TagDetail.from_definition(definition)
+        if detail.family:
+            tiers, detail.implied_tier_ids = await self.application.tags.restriction_family(definition)
+            detail.tiers = [TagSummary.from_definition(tier) for tier in tiers]
         await TagDetail.load_pictures([detail], self.application.public_records)
         if self.account_id is not None:
             record_filter = RecordSubscriptionFilter(tags=(TagPredicate(definition.id),))

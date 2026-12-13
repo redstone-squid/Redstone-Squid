@@ -5574,6 +5574,8 @@ export type TagDetail = {
     illustration?: PatternIllustration | null;
     example?: PatternExample | null;
     family?: TagFamily | null;
+    tiers?: Array<TagSummary>;
+    implied_tier_ids?: Array<number>;
     broader: Array<RelatedTag>;
     narrower: Array<RelatedTag>;
     /**
@@ -18755,6 +18757,7 @@ export type TagsListData = {
          * Case-insensitive display name or alias prefix.
          */
         q?: string;
+        include_families?: boolean;
         /**
          * Maximum number of items to return.
          */

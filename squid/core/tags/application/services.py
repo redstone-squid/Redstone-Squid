@@ -11,6 +11,7 @@ from squid.core.i18n import tr
 from squid.core.pagination import ChronologicalSort, Page, PageSelector
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
 from squid.core.tags.models import TagDefinition
+from squid.core.tags.official import OFFICIAL_TAGS
 from squid.core.unit_of_work import UnitOfWork, UnitOfWorkFactory
 
 _QUERY_NAME = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
@@ -45,7 +46,12 @@ class TagDefinitionRepository(Protocol):
     async def get(self, tag_id: int | str) -> TagDefinition | None: ...
 
     async def approved(
-        self, *, kind: TagSemanticKind | None = None, authority: TagAuthority | None = None, q: str = ""
+        self,
+        *,
+        kind: TagSemanticKind | None = None,
+        authority: TagAuthority | None = None,
+        q: str = "",
+        keys: set[str] | None = None,
     ) -> Sequence[TagDefinition]: ...
 
     async def set_status(self, tag_id: int, status: TagModerationStatus) -> TagDefinition | None: ...
@@ -89,11 +95,40 @@ class TagService:
         )
 
     async def public_definitions(
-        self, *, kind: TagSemanticKind | None = None, authority: TagAuthority | None = None, q: str = ""
+        self,
+        *,
+        kind: TagSemanticKind | None = None,
+        authority: TagAuthority | None = None,
+        q: str = "",
+        include_families: bool = False,
     ) -> Sequence[TagDefinition]:
         """List tag definitions available to public search and build clients."""
         async with self._uow_factory() as uow:
-            return await uow.tags.approved(kind=kind, authority=authority, q=q)
+            matches = await uow.tags.approved(kind=kind, authority=authority, q=q)
+            if not q or not include_families:
+                return matches
+            families = {
+                tag.family.key
+                for row in matches
+                if row.authority is TagAuthority.OFFICIAL and (tag := OFFICIAL_TAGS.get(row.stable_key)) and tag.family
+            }
+            if not families:
+                return matches
+            keys = {row.stable_key for row in matches}
+            keys.update(tag.key for tag in OFFICIAL_TAGS if tag.family and tag.family.key in families)
+            return await uow.tags.approved(kind=kind, authority=authority, keys=keys)
+
+    async def restriction_family(self, definition: TagDefinition) -> tuple[list[TagDefinition], list[int]]:
+        """Published tiers in rules order and the ones implied by this restriction."""
+        official = OFFICIAL_TAGS.get(definition.stable_key)
+        if definition.authority is not TagAuthority.OFFICIAL or not official or not official.family:
+            return [], []
+        keys = {tag.key for tag in OFFICIAL_TAGS if tag.family == official.family}
+        async with self._uow_factory() as uow:
+            rows = await uow.tags.approved(kind=TagSemanticKind.RESTRICTION, authority=TagAuthority.OFFICIAL, keys=keys)
+        tiers = sorted(rows, key=lambda row: (row.rules_order, row.id))
+        implied = OFFICIAL_TAGS.broader_keys([definition.stable_key])
+        return tiers, [tier.id for tier in tiers if tier.stable_key in implied]
 
     async def public_definition(self, tag_id: int | str) -> TagDefinition | None:
         """Return an approved tag, or None if it is missing or has another status."""

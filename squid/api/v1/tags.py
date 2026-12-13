@@ -32,13 +32,14 @@ async def list_tags(
     kind: FromQuery[TagSemanticKind | None] = None,
     authority: FromQuery[TagAuthority | None] = None,
     q: Annotated[str, QueryParameter(description="Case-insensitive display name or alias prefix.")] = "",
+    include_families: FromQuery[bool] = False,
     page_size: PageSizeParam = 50,
     sort: FromQuery[TagListSort] = TagListSort.DISPLAY,
     cursor: CursorParam = None,
     offset: OffsetParam = None,
 ) -> Page[TagSummary]:
     """List published tag definitions."""
-    definitions = await tags.public_definitions(kind=kind, authority=authority, q=q)
+    definitions = await tags.public_definitions(kind=kind, authority=authority, q=q, include_families=include_families)
     page = sort.page(definitions, selector=resolve_selector(offset=offset, cursor=cursor), page_size=page_size)
     response = Page[TagSummary].from_domain(page, TagSummary.from_definition)
     await TagSummary.load_pictures(response.items, public_records)

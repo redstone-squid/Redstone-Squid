@@ -36,7 +36,7 @@
   import PatternPicture from "./PatternPicture.svelte";
   import RecordRow from "./RecordRow.svelte";
   import { buildHref } from "./presentation";
-  import { appliesToText, broaderTiers } from "./tags";
+  import { appliesToText } from "./tags";
 
   /**
    * One pattern or restriction: what it looks like or requires, then where it is used. A
@@ -76,8 +76,7 @@
     ],
   });
   const scope = $derived(appliesToText(tag));
-  const self = $derived(family.find((tier) => tier.id === tag.id));
-  const alsoCounts = $derived(self === undefined ? [] : broaderTiers(self, family));
+  const alsoCounts = $derived(family.filter((tier) => tag.implied_tier_ids?.includes(tier.id)));
   const viewer = $derived(tag.viewer ?? null);
   const filter = $derived(pattern ? { pattern: [tag.slug] } : { restriction: [tag.slug] });
   const recordsHref = $derived(

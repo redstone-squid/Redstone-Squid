@@ -18,12 +18,11 @@
   /**
    * Every restriction by type, in the door rules' order. A family is one row: its name, its
    * tiers strongest first, and what it is about; each tier's own page explains the tier.
-   * `matches` holds the IDs the `q` filter kept, or null without a filter.
    */
-  type Props = { restrictions: TagSummary[]; matches: number[] | null; q: string };
-  let { restrictions, matches, q }: Props = $props();
+  type Props = { restrictions: TagSummary[]; q: string };
+  let { restrictions, q }: Props = $props();
 
-  const sections = $derived(restrictionSections(restrictions, matches));
+  const sections = $derived(restrictionSections(restrictions));
 </script>
 
 <Layout pattern="stack" gap="xl">

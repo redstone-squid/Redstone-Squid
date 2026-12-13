@@ -19,12 +19,11 @@
   /**
    * Every pattern as a picture card, in the door rules' sections. Modifiers change another
    * pattern, so a picture of one alone would mean nothing: they are rows that say what they do.
-   * `matches` holds the IDs the `q` filter kept, or null without a filter.
    */
-  type Props = { patterns: TagSummary[]; matches: number[] | null; q: string };
-  let { patterns, matches, q }: Props = $props();
+  type Props = { patterns: TagSummary[]; q: string };
+  let { patterns, q }: Props = $props();
 
-  const sections = $derived(patternSections(patterns, matches));
+  const sections = $derived(patternSections(patterns));
   const href = (pattern: TagSummary) => patternRoute({ slug: pattern.slug }).href();
 </script>
 

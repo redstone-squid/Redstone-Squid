@@ -100,6 +100,8 @@ const related = (ids: number[]) =>
 function detail(tag: TagSummary): TagDetail {
   return {
     ...tag,
+    tiers: fixtureTags.filter((t) => tag.family && t.family?.key === tag.family.key),
+    implied_tier_ids: tag.broader,
     broader: related(tag.broader),
     narrower: related(
       fixtureTags.filter((other) => other.broader.includes(tag.id)).map((other) => other.id),
@@ -116,12 +118,18 @@ export function routeTags(request: Request, url: URL, problem: Problem): Respons
   if (url.pathname === "/v1/tags") {
     const query = url.searchParams;
     const prefix = (query.get("q") ?? "").toLowerCase();
-    const items = fixtureTags.filter(
+    const matches = fixtureTags.filter(
       (tag) =>
         (query.get("kind") ?? tag.kind) === tag.kind &&
         (query.get("authority") ?? tag.authority) === tag.authority &&
         [tag.name, ...tag.aliases].some((name) => name.toLowerCase().startsWith(prefix)),
     );
+    const items =
+      query.get("include_families") === "true"
+        ? fixtureTags.filter((t) =>
+            matches.some((m) => t === m || (m.family && m.family.key === t.family?.key)),
+          )
+        : matches;
     return Response.json({ items, total: items.length, next: null, prev: null });
   }
   if (url.pathname === "/v1/tags/lookup") {

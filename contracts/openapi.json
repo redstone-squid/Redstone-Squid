@@ -53152,6 +53152,18 @@
             "allowReserved": false
           },
           {
+            "name": "include_families",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
             "name": "page_size",
             "in": "query",
             "schema": {
@@ -79585,6 +79597,18 @@
                 "type": "null"
               }
             ]
+          },
+          "tiers": {
+            "items": {
+              "$ref": "#/components/schemas/TagSummary"
+            },
+            "type": "array"
+          },
+          "implied_tier_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
           },
           "broader": {
             "items": {

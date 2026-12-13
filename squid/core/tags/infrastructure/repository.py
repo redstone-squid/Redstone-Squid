@@ -171,12 +171,19 @@ class PostgresTagDefinitionRepository(TagDefinitionRepository):
 
     @override
     async def approved(
-        self, *, kind: TagSemanticKind | None = None, authority: TagAuthority | None = None, q: str = ""
+        self,
+        *,
+        kind: TagSemanticKind | None = None,
+        authority: TagAuthority | None = None,
+        q: str = "",
+        keys: set[str] | None = None,
     ) -> Sequence[TagDefinition]:
         session = self._active_session()
         roots = select(TagDefinition.id).where(
             TagDefinition.moderation_status == TagModerationStatus.APPROVED, TagDefinition.withdrawn.is_(False)
         )
+        if keys is not None:
+            roots = roots.where(TagDefinition.stable_key.in_(keys))
         if kind is not None:
             roots = roots.where(TagDefinition.semantic_kind == kind)
         if authority is not None:
