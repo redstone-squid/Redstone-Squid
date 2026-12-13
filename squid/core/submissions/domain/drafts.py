@@ -16,6 +16,9 @@ from dataclasses import dataclass, field, replace
 from enum import StrEnum
 from uuid import UUID
 
+from pydantic import ValidationError as InvalidValue
+
+from squid.core.builds.domain.expandable_size import OpeningEdit
 from squid.core.errors import JSONValue, StaleRevisionError, ValidationError
 from squid.core.i18n import tr
 from squid.core.validation import (
@@ -214,10 +217,22 @@ class DraftSnapshot:
             raise DraftRevisionConflictError(expected=change.base_revision, current=self.revision)
         answers = deepcopy(dict(self.answers))
         for operation in change.operations:
-            if operation.kind is FieldOperationKind.SET:
-                answers[operation.field_id] = deepcopy(operation.value)
-            else:
+            value = operation.value
+            if operation.kind is FieldOperationKind.UNSET:
                 answers.pop(operation.field_id, None)
+            elif operation.field_id == "door_expansion" and isinstance(value, Mapping) and "axis_edits" in value:
+                try:
+                    document = OpeningEdit.model_validate(value).apply()
+                except InvalidValue as error:
+                    raise ValidationError(
+                        issues=(SimpleIssue(field=operation.field_id, code=FieldErrorCode.INVALID_VALUE),)
+                    ) from error
+                if document is None:
+                    answers.pop(operation.field_id, None)
+                else:
+                    answers[operation.field_id] = document.model_dump(mode="json", exclude_defaults=True)
+            else:
+                answers[operation.field_id] = deepcopy(value)
         try:
             _require_json_budget(
                 answers,

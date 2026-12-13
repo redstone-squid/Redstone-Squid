@@ -1,4 +1,3 @@
-import { isEqual } from "es-toolkit";
 import type {
   DoorParameterization,
   ExpansionBranch,
@@ -8,15 +7,14 @@ import type {
 import * as m from "@/locales/messages.gen";
 import type { FieldValue } from "./draft-form";
 
-/**
- * The door expansion answer, edited one opening axis at a time. Mirrors `read_axis` and
- * `with_axis` in `squid/core/builds/domain/expandable_size.py`; the server validates the result.
- */
-
 export const OPENING_AXES = ["width", "height", "depth"] as const;
 export type OpeningAxis = (typeof OPENING_AXES)[number];
 export type Opening = [number | null, number | null, number | null];
-type FormulaKey = `opening_${OpeningAxis}`;
+type PendingAxis = { size: number | null } | Omit<AdjustableAxis, "kind">;
+export type OpeningEdit = DoorParameterization & {
+  axis_edits?: Partial<Record<OpeningAxis, PendingAxis>>;
+  measured?: Opening;
+};
 
 export type FixedAxis = { kind: "fixed"; size: number | null };
 export type AdjustableAxis = {
@@ -36,14 +34,13 @@ type VariedAxis = { kind: "varied" };
 export type AxisSize = FixedAxis | AdjustableAxis | FormulaAxis | VariedAxis;
 
 const AXIS_PARAMETERS: Record<OpeningAxis, string> = { width: "w", height: "h", depth: "d" };
-const NAME = /[A-Z_]\w*/gi;
 export const PARAMETER_NAME = /^[A-Z_]\w*$/i;
 
 const record = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
 /** The saved answer as a document, or null when the door is built at one size. */
-export function readExpansion(value: FieldValue): DoorParameterization | null {
+export function readExpansion(value: FieldValue): OpeningEdit | null {
   return record(value) ? value : null;
 }
 
@@ -58,7 +55,10 @@ export const timingsOf = (branch: ExpansionBranch): ExpansionTiming[] =>
   );
 
 /** How `expansion` sizes one axis. A document that leaves it unstated fixes it at an unknown size. */
-export function readAxis(expansion: DoorParameterization | null, axis: OpeningAxis): AxisSize {
+export function readAxis(expansion: OpeningEdit | null, axis: OpeningAxis): AxisSize {
+  const pending = expansion?.axis_edits?.[axis];
+  if (pending)
+    return "size" in pending ? { kind: "fixed", ...pending } : { kind: "adjustable", ...pending };
   const formulas = new Set(
     branchesOf(expansion).map((branch) => branch[`opening_${axis}`] ?? null),
   );
@@ -101,58 +101,15 @@ export function rangeProblem(size: AdjustableAxis): "maximum" | "unreachable" | 
   return null;
 }
 
-/**
- * `expansion` with one axis sized as `size` in every variant. Making an axis adjustable fixes
- * the axes it leaves unstated at the `measured` opening, since Squid reads an unstated width or
- * height as unknown and an unstated depth as one block. Parameters no formula names are dropped.
- * Returns null once the document states nothing, meaning the door is built at one size.
- */
+/** Keep the source intact until core applies all pending axes to this draft revision. */
 export function withAxis(
-  expansion: DoorParameterization | null,
+  expansion: OpeningEdit | null,
   axis: OpeningAxis,
   size: FixedAxis | AdjustableAxis,
   measured: Opening = [null, null, null],
-): DoorParameterization | null {
-  const current = expansion ?? {};
-  let branches: ExpansionBranch[] = branchesOf(current).length > 0 ? branchesOf(current) : [{}];
-  const parameters = [...parametersOf(current)];
-  let formula: string | null;
-  if (size.kind === "adjustable") {
-    const previous = readAxis(current, axis);
-    const taken = new Set(parameters.map((item) => item.name));
-    let name = previous.kind === "adjustable" ? previous.parameter : size.parameter;
-    if (previous.kind !== "adjustable" && taken.has(name)) name = freeName(name, taken);
-    const index = parameters.findIndex((item) => item.name === name);
-    const updated: ExpansionParameter = {
-      ...parameters[index],
-      name,
-      minimum: size.minimum,
-      maximum_kind: size.maximum_kind,
-      maximum: size.maximum,
-      initial_steps: size.step === null ? null : [],
-      repeating_steps: size.step === null ? null : [size.step],
-    };
-    if (index >= 0) parameters[index] = updated;
-    else parameters.push(updated);
-    formula = name;
-  } else {
-    formula = size.size === null ? null : String(size.size);
-  }
-  branches = setFormula(branches, `opening_${axis}`, formula);
-  if (size.kind === "adjustable")
-    OPENING_AXES.forEach((other, i) => {
-      const value = measured[i];
-      if (other === axis || value == null) return;
-      if (isEqual(readAxis(current, other), { kind: "fixed", size: null }))
-        branches = setFormula(branches, `opening_${other}`, String(value));
-    });
-  const used = new Set(branches.flatMap(names));
-  const edited: DoorParameterization = {
-    ...current,
-    parameters: parameters.filter((item) => used.has(item.name)),
-    branches,
-  };
-  return statesNothing(edited) ? null : edited;
+): OpeningEdit {
+  const { kind: _kind, ...choice } = size;
+  return { ...expansion, measured, axis_edits: { ...expansion?.axis_edits, [axis]: choice } };
 }
 
 /** A free parameter name such as `n2`, for a parameter the user adds. */
@@ -160,52 +117,10 @@ export function freeName(name: string, taken: Set<string>): string {
   for (let n = 2; ; n++) if (!taken.has(`${name}${n}`)) return `${name}${n}`;
 }
 
-/** Parameter names used by the branch's formulas, conditions, volume and timings. */
-function names(branch: ExpansionBranch): string[] {
-  const dimensions = branch.build_dimensions;
-  const texts = [
-    branch.opening_width,
-    branch.opening_height,
-    branch.opening_depth,
-    branch.domain,
-    branch.volume,
-    ...timingsOf(branch).map((timing) => timing.expression),
-    ...(dimensions ? [dimensions.width, dimensions.height, dimensions.depth] : []),
-  ];
-  return texts.flatMap((text) => (text == null ? [] : (String(text).match(NAME) ?? [])));
-}
-
-/** The document, or null once it states nothing, meaning the door is built at one size. */
-export function tidy(expansion: DoorParameterization): DoorParameterization | null {
-  return statesNothing(expansion) ? null : expansion;
-}
-
-function setFormula(
-  branches: ExpansionBranch[],
-  key: FormulaKey,
-  formula: string | null,
-): ExpansionBranch[] {
-  return branches.map((branch) => ({ ...branch, [key]: formula }));
-}
-
 function evenSteps(parameter: ExpansionParameter): boolean {
   const initial = parameter.initial_steps ?? [];
   if (parameter.repeating_steps == null) return initial.length === 0;
   return initial.length === 0 && parameter.repeating_steps.length === 1;
-}
-
-function statesNothing(expansion: DoorParameterization): boolean {
-  // Fixed opening sizes alone say nothing the measured opening doesn't.
-  const empty = (value: unknown) =>
-    value == null || value === "" || (Array.isArray(value) && value.length === 0);
-  return (
-    parametersOf(expansion).length === 0 &&
-    (expansion.evidence ?? []).length === 0 &&
-    empty(expansion.raw_description) &&
-    branchesOf(expansion).every((branch) =>
-      Object.entries(branch).every(([key, value]) => key.startsWith("opening_") || empty(value)),
-    )
-  );
 }
 
 const AXIS_LABELS = {

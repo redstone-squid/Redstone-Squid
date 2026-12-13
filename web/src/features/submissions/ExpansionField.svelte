@@ -32,7 +32,7 @@
     readAxis,
     readExpansion,
     startRange,
-    tidy,
+    type OpeningEdit,
     timingsOf,
     withAxis,
     type AdjustableAxis,
@@ -55,7 +55,7 @@
     /** The door's measured opening, from the size fields. */
     measured: Opening;
     review: (expansion: DoorParameterization, opening: Opening) => Promise<DoorExpansionReview>;
-    onedit: (expansion: DoorParameterization | null) => void;
+    onedit: (expansion: OpeningEdit | null) => void;
     onerror: (message: string | null) => void;
   };
   let {
@@ -134,7 +134,7 @@
   }
 
   function save(next: DoorParameterization | null): void {
-    onedit(next === null ? null : tidy(next));
+    onedit(next && { measured, axis_edits: {}, ...next });
   }
 
   function setKind(axis: OpeningAxis, index: number, kind: string): void {
@@ -298,6 +298,7 @@
   $effect(() => {
     const current = doc;
     const opening: Opening = [...measured];
+    if (current?.axis_edits) return;
     if (current === null) {
       reviewed = null;
       return;

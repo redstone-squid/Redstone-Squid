@@ -228,6 +228,26 @@ def with_axis(
     return None if _states_nothing(edited) else edited
 
 
+class FixedOpening(ExpansionFact):
+    size: int | None = Field(strict=True, ge=1)
+
+
+class OpeningEdit(DoorParameterization):
+    """Pending axis choices on a draft document, applied before storing the answer."""
+
+    axis_edits: dict[OpeningAxis, FixedOpening | AdjustableAxis]
+    measured: tuple[int | None, int | None, int | None]
+
+    def apply(self) -> DoorParameterization | None:
+        document: DoorParameterization | None = DoorParameterization.model_validate(
+            self.model_dump(exclude={"axis_edits", "measured"})
+        )
+        for axis, size in self.axis_edits.items():
+            choice = FixedAxis(size.size) if isinstance(size, FixedOpening) else size
+            document = with_axis(document, axis, choice, self.measured)
+        return None if document is None or _states_nothing(document) else document
+
+
 def default_parameter(axis: OpeningAxis) -> str:
     """The parameter name a newly adjustable axis gets, such as `w` for the width."""
     return _AXIS_PARAMETERS[axis]
