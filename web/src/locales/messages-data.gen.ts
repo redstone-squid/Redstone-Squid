@@ -68,6 +68,18 @@ export function storyWide(locale: Locale = getLocale()): string {
   }
 }
 
+/** Copper door */
+export function storyCopperDoor(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Copper door";
+    case "zh-CN":
+      return "铜门";
+    case "en-XA":
+      return "[" + "Çöþþéŕ đööŕ" + "·····]";
+  }
+}
+
 /** square, contain */
 export function storySquareContain(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -716,7 +728,6 @@ export {
   story9748Gt,
   storyClose,
   storyCopperBolt55,
-  storyCopperDoor,
   storyCreator,
   storyDoorEvidence,
   storyDownload,

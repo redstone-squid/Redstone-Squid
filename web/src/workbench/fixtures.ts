@@ -207,102 +207,75 @@ export function recordTableFixtures(): PublicRecordSummary[] {
 
 /**
  * Series for the series list: a door pattern at three sizes, one with a co-holder and one with
- * no holder, an extender series named by length, and a frontier series.
+ * no holder, and an extender series named by length.
  */
 export function recordSeriesFixtures(): RecordSeries[] {
-  const [copper, iris, extender] = seriesHolders();
-  return [
-    series(911, fixtureName(m.storyObserverlessIris(), m.storyFullFlushSeamless()), [
-      smallest(911, m.storySmallestIris(), [copper], 96, door(2)),
-      smallest(912, m.storySmallestIris(), [iris, copper, extender], 180, door(3)),
-      smallest(913, m.storySmallestIris(), [], 320, door(4)),
-    ]),
-    {
-      ...series(921, fixtureName(m.storySlimExtender()), [
-        smallest(921, m.storySlimExtender(), [extender], 24, { door_opening: null, length: 2 }),
-        smallest(922, m.storySlimExtender(), [extender], 45, { door_opening: null, length: 3 }),
-      ]),
-      build_kind: "extender",
-    },
-    series(931, fixtureName(m.storyObserverlessIris()), [
-      frontier(931, door(2), [
-        [96, [40, 30], [copper]],
-        [140, [24, 30], [iris]],
-        [160, [24, 20], [extender]],
-        [300, [8, 12], [iris, copper]],
-      ]),
-      frontier(932, door(3), [
-        [180, [60, 40], [iris]],
-        [420, [16, 16], [copper]],
-      ]),
-      frontier(933, door(4), []),
-    ]),
-  ];
-}
-
-/** Series under a filter that keeps one opening size, so most come down to one record. */
-export function oneSizeSeriesFixtures(): RecordSeries[] {
-  const [copper, iris, extender] = seriesHolders();
-  const patterns: [string, PublicBuildMention[]][] = [
-    [m.storyIrisDoor(), [copper]],
-    [m.storyFlushPistonDoor(), [iris]],
-    [m.storySpiralDoor(), [extender]],
-    [m.storyCopperDoor(), []],
-    [m.storySmallestIris(), [copper]],
-  ];
-  return [
-    ...patterns.map(([pattern, holders], index) =>
-      series(940 + index, fixtureName(pattern), [
-        smallest(940 + index, pattern, holders, 120 + index * 30, door(3)),
-      ]),
-    ),
-    series(950, fixtureName(m.storyObserverlessIris(), m.storyFullFlushSeamless()), [
-      smallest(950, m.storySmallestIris(), [iris, copper], 180, door(3)),
-    ]),
-  ];
-}
-
-function seriesHolders() {
-  return buildFixtures().map((build) => ({
+  const [copper, iris, extender] = buildFixtures().map((build) => ({
     ...holderOf(build),
     given_name: build.given_name,
   })) as [PublicBuildMention, PublicBuildMention, PublicBuildMention];
-}
-
-function series(
-  id: number,
-  catalogue_name: RecordSeries["catalogue_name"],
-  records: SeriesRecord[],
-): RecordSeries {
-  return {
-    build_kind: "door",
-    edition: "Java",
-    series_id: id,
-    catalogue_name,
-    changed_at: "2026-01-12T00:00:00Z",
-    records,
-  };
-}
-
-function smallest(
-  id: number,
-  name: string,
-  holders: PublicBuildMention[],
-  volume: number,
-  size: Pick<SeriesRecord, "door_opening" | "length">,
-): SeriesRecord {
-  return {
+  const row = (
+    id: number,
+    holders: PublicBuildMention[],
+    volume: number,
+    size: Pick<SeriesRecord, "door_opening" | "length">,
+  ): SeriesRecord => ({
     record_id: id,
-    catalogue_name: fixtureName(name),
+    catalogue_name: fixtureName(m.storySmallestIris()),
     criterion: "smallest",
     metrics: { volume: blocksMetric(volume) },
     holders,
     ...size,
-  };
-}
-
-function door(width: number): Pick<SeriesRecord, "door_opening" | "length"> {
-  return { door_opening: { width, height: width, depth: 1 }, length: null };
+  });
+  const door = (width: number) => ({
+    door_opening: { width, height: width, depth: 1 },
+    length: null,
+  });
+  return [
+    {
+      build_kind: "door",
+      edition: "Java",
+      series_id: 911,
+      catalogue_name: fixtureName(m.storyObserverlessIris(), m.storyFullFlushSeamless()),
+      changed_at: "2026-01-12T00:00:00Z",
+      records: [
+        row(911, [copper], 96, door(2)),
+        row(912, [iris, copper, extender], 180, door(3)),
+        row(913, [], 320, door(4)),
+      ],
+    },
+    {
+      build_kind: "extender",
+      edition: "Java",
+      series_id: 921,
+      catalogue_name: fixtureName(m.storySlimExtender()),
+      changed_at: "2026-01-12T00:00:00Z",
+      records: [
+        row(921, [extender], 24, { door_opening: null, length: 2 }),
+        row(922, [extender], 45, { door_opening: null, length: 3 }),
+      ],
+    },
+    {
+      build_kind: "door",
+      edition: "Java",
+      series_id: 931,
+      catalogue_name: fixtureName(m.storyObserverlessIris()),
+      changed_at: "2026-01-12T00:00:00Z",
+      records: [
+        frontier(931, door(2), [
+          [96, [40, 30], [copper]],
+          [140, [24, 30], [iris]],
+          [160, [24, 20], [extender]],
+          [300, [8, 12], [iris, copper]],
+        ]),
+        frontier(932, door(3), [
+          [180, [60, 40], [iris]],
+          [420, [16, 16], [copper]],
+        ]),
+        frontier(933, door(4), []),
+      ],
+    },
+  ];
 }
 
 /** A frontier record whose points are `[volume, timings, holders]`, smallest first. */

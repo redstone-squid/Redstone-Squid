@@ -426,6 +426,18 @@ export function storySun(locale: Locale = getLocale()): string {
   }
 }
 
+/** Spiral door */
+export function storySpiralDoor(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Spiral door";
+    case "zh-CN":
+      return "螺旋门";
+    case "en-XA":
+      return "[" + "Šþîŕåļ đööŕ" + "·····]";
+  }
+}
+
 /** Sticky piston */
 export function storyStickyPiston(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -761,7 +773,6 @@ export {
   storyFlushPistonDoor,
   storyIrisDoor,
   storyOpeningTime,
-  storySpiralDoor,
   storySubmissions,
   storyTicks,
   storyVolume,

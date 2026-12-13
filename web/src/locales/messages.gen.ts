@@ -2646,6 +2646,27 @@ export function recordsCategoriesTotal(
   }
 }
 
+/** { $criterion } · { $pattern } */
+export function recordsSeriesHeading(
+  args: { criterion: string | number; pattern: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return formatValue(locale, args.criterion) + " · " + formatValue(locale, args.pattern);
+    case "zh-CN":
+      return formatValue(locale, args.pattern) + " · " + formatValue(locale, args.criterion);
+    case "en-XA":
+      return (
+        "[" +
+        formatValue(locale, args.criterion) +
+        " · " +
+        formatValue(locale, args.pattern) +
+        "··]"
+      );
+  }
+}
+
 /** Length { NUMBER($length) } */
 export function recordsSeriesLength(
   args: { length: number },
@@ -4221,18 +4242,6 @@ export function storyFlushPistonDoor(locale: Locale = getLocale()): string {
   }
 }
 
-/** Spiral door */
-export function storySpiralDoor(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Spiral door";
-    case "zh-CN":
-      return "螺旋门";
-    case "en-XA":
-      return "[" + "Šþîŕåļ đööŕ" + "·····]";
-  }
-}
-
 /** Date */
 export function storyDate(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -4458,18 +4467,6 @@ export function storyNoPreview(locale: Locale = getLocale()): string {
       return "暂无预览";
     case "en-XA":
       return "[" + "Ñö þŕéṽîéŵ" + "····]";
-  }
-}
-
-/** Copper door */
-export function storyCopperDoor(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Copper door";
-    case "zh-CN":
-      return "铜门";
-    case "en-XA":
-      return "[" + "Çöþþéŕ đööŕ" + "·····]";
   }
 }
 

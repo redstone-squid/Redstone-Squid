@@ -480,32 +480,35 @@ describe("records page", () => {
     length: null,
   });
 
-  it("runs a series' cards under its pattern and names a lone record in full", () => {
+  it("lists a series under its pattern with a card per size and holder", () => {
     const [record] = recordFixtures();
     const holder = record?.holders[0];
     if (!holder) throw new Error("The workbench needs a held record fixture.");
     const mention = { ...holder, given_name: holder.given_name ?? null };
     render(RecordSeriesList, {
-      series: [
-        series([sized(1, 2, [mention, { ...mention, build_id: 99 }]), sized(2, 3, [])]),
-        { ...series([sized(3, 5, [mention])]), series_id: 4 },
-      ],
+      series: [series([sized(1, 2, [mention, { ...mention, build_id: 99 }]), sized(2, 3, [])])],
     });
 
-    // Every card leads to its record, which leads on to the build; a run's sizes are named
-    // with their pattern.
-    const shared = screen.getAllByRole("link", { name: "Seamless door (Observerless), 2×2" });
-    expect(shared).toHaveLength(2);
-    for (const link of shared)
-      expect(link).toHaveAttribute("href", "/records/java/1-smallest-2-2-seamless-door");
-    expect(screen.getAllByText(m.recordsSeriesShared())).toHaveLength(2);
-    expect(
-      screen.getByRole("link", { name: "Seamless door (Observerless), 3×3" }).closest("li"),
-    ).toHaveTextContent(m.recordNoneYet());
-    expect(screen.getByRole("link", { name: "Smallest 5×5 seamless door" })).toHaveAttribute(
-      "href",
-      "/records/java/3-smallest-5-5-seamless-door",
-    );
+    const section = screen.getByRole("region", { name: "Smallest · Seamless door" });
+    const [first, second, three] = within(section).getAllByRole("listitem");
+    if (!first || !second || !three) throw new Error("The series needs a card per holder.");
+    // A shared holder's card, preview included, leads to the record, which leads on to the
+    // build.
+    for (const card of [first, second]) {
+      expect(within(card).getByRole("link", { name: "2×2" })).toHaveAttribute(
+        "href",
+        "/records/java/1-smallest-2-2-seamless-door",
+      );
+      expect(
+        within(card)
+          .getAllByRole("link")
+          .filter((link) => link.getAttribute("href")?.startsWith("/builds/")),
+      ).toEqual([]);
+    }
+    // The run is labelled once, at its start.
+    expect(within(first).getByText(m.recordsSeriesShared())).toBeVisible();
+    expect(within(second).queryByText(m.recordsSeriesShared())).toBeNull();
+    expect(within(three).getByText(m.recordNoneYet())).toBeVisible();
   });
 
   it("prioritizes only the first series card's thumbnail", () => {
@@ -530,7 +533,7 @@ describe("records page", () => {
     }
   });
 
-  it("gives each frontier point a card with its volume and time", () => {
+  it("lists every frontier point of a size, each linking to its build", () => {
     const [record] = recordFixtures();
     const holder = record?.holders[0];
     if (!holder) throw new Error("The workbench needs a held record fixture.");
@@ -546,10 +549,17 @@ describe("records page", () => {
     };
     render(RecordSeriesList, { series: [series([frontier])] });
 
-    const points = screen.getAllByRole("listitem");
-    expect(points).toHaveLength(2);
-    expect(points[1]).toHaveTextContent(/120 blocks · 20 gt/);
-    expect(points[1]).toHaveTextContent(/4 gt faster/);
+    const section = screen.getByRole("region", { name: "Speed-Size Frontier · Seamless door" });
+    expect(within(section).getByRole("link", { name: "2×2" })).toHaveAttribute(
+      "href",
+      "/records/java/1-smallest-2-2-seamless-door",
+    );
+    const points = within(section).getAllByRole("heading", { level: 4 });
+    expect(points.map((point) => within(point).getByRole("link").getAttribute("href"))).toEqual([
+      `/builds/${String(mention.build_id)}`,
+      "/builds/99",
+    ]);
+    expect(within(section).getByText(/4 gt faster/)).toBeVisible();
   });
 
   it("offers one criterion at a time in series and switches view keeping it", () => {

@@ -32,7 +32,6 @@
     recordDetailScenarios,
     recordPerCriterion,
     recordScenarios,
-    oneSizeSeriesFixtures,
     recordSeriesFixtures,
     recordTableFixtures,
     unnamedHistory,
@@ -359,12 +358,7 @@
   source="features/catalogue/RecordSeriesList.svelte"
   description={m.storyRecordserieslistDescription()}
 >
-  <Variant label={m.storyRecordSeriesEverySize()}>
-    <RecordSeriesList series={recordSeriesFixtures()} />
-  </Variant>
-  <Variant label={m.storyRecordSeriesOneSize()}>
-    <RecordSeriesList series={oneSizeSeriesFixtures()} />
-  </Variant>
+  <RecordSeriesList series={recordSeriesFixtures()} />
 </Story>
 
 <Story
