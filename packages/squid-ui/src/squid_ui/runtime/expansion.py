@@ -8,7 +8,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import replace
 from functools import partial
 from types import MappingProxyType
-from typing import Any
+from typing import Any, cast
 
 from squid_reactivity import capture_reads
 from squid_reactivity.resources import (
@@ -30,7 +30,9 @@ from squid_ui.authoring.semantic import (
     LayoutNode,
 )
 from squid_ui.authoring.traversal import map_layout_children, namespace_keys
+from squid_ui.chrome import LOCALIZATION_CONTEXT
 from squid_ui.content.assets import Asset
+from squid_ui.content.text import Localization, current_localization, localization_scope
 from squid_ui.context_keys import ContextKey
 from squid_ui.errors import LayoutInvariantError
 from squid_ui.runtime.definition import _CURRENT_CONTEXT, AnyComponent, Component, RuntimeOwner, StatelessComponent
@@ -92,6 +94,17 @@ class _InlineRender[RenderTargetT: RenderTarget, ContextT]:
         ]
 
 
+def render_static_document[RenderTargetT: RenderTarget, ContextT](
+    content: DocumentLike[RenderTargetT, ContextT], localization: Localization
+) -> Document[RenderTargetT, ContextT]:
+    """Resolve inline components in a single render without starting a lifecycle."""
+    with localization_scope(localization), _CURRENT_CONTEXT.set({LOCALIZATION_CONTEXT: localization}), read_only():
+        own = Document.of(content.render() if isinstance(content, Component) else content)
+        inline = _InlineRender[RenderTargetT, ContextT]()
+        nodes = inline.children(own, "$")
+        return Document(tuple(nodes), (*own.assets, *inline.assets), own.key)
+
+
 class _Caught(Exception):
     """An error boundary caught an error; the expansion stops so the caller can record it."""
 
@@ -137,7 +150,7 @@ class _TreeRender[RenderTargetT: RenderTarget, ContextT = object]:
         root: Component[RenderTargetT, ContextT],
         *,
         runtime: RuntimeOwner | None,
-        context: dict[ContextKey[Any], object] | None,
+        context: dict[ContextKey[Any], object],
         defer: Callable[[Component[RenderTargetT, ContextT]], bool] | None,
         incremental: IncrementalRender[RenderTargetT, ContextT],
     ) -> None:
@@ -165,7 +178,7 @@ class _TreeRender[RenderTargetT: RenderTarget, ContextT = object]:
         attempted_splices: set[AnyComponent] = set()
         try:
             try:
-                spliced = _splice_dirty_subtrees(self.root, incremental, self.expand, attempted_splices)
+                spliced = _splice_dirty_subtrees(self.root, self.context, incremental, self.expand, attempted_splices)
             except AtomicResourcePending:
                 raise
             except Exception:
@@ -177,7 +190,7 @@ class _TreeRender[RenderTargetT: RenderTarget, ContextT = object]:
                 incremental.dirty.difference_update(attempted_splices)
                 incremental.forced.difference_update(attempted_splices)
                 self._reset()
-                nodes = tuple(self.expand(self.root, "$", self.context or {}))
+                nodes = tuple(self.expand(self.root, "$", self.context))
             else:
                 nodes = spliced.subtree.nodes
         except AtomicResourcePending as pending:
@@ -490,20 +503,23 @@ def render_component_tree[RenderTargetT: RenderTarget, ContextT = object](
     renders again with its fallback.
     """
     incremental = incremental if incremental is not None else IncrementalRender()
-    while True:
-        try:
-            tree = _TreeRender(
-                root,
-                runtime=runtime,
-                context=context,
-                defer=defer,
-                incremental=incremental,
-            ).run()
-            break
-        except _Caught as caught:
-            # Each boundary catches at most once, since it stops catching once it shows its fallback.
-            caught.boundary.catch(caught.error)
-            incremental.force(caught.boundary, caught.path)
+    if context is None or LOCALIZATION_CONTEXT not in context:
+        context = {**(context or {}), LOCALIZATION_CONTEXT: current_localization()}
+    with localization_scope(cast(Localization, context[LOCALIZATION_CONTEXT])):
+        while True:
+            try:
+                tree = _TreeRender(
+                    root,
+                    runtime=runtime,
+                    context=context,
+                    defer=defer,
+                    incremental=incremental,
+                ).run()
+                break
+            except _Caught as caught:
+                # Each boundary catches at most once, since it stops catching once it shows its fallback.
+                caught.boundary.catch(caught.error)
+                incremental.force(caught.boundary, caught.path)
     if runtime is not None and not tree.deferred and not tree.suspended:
         runtime.placements.select(tree.components)
     return replace(
@@ -527,6 +543,7 @@ async def _settle_loads(root: AnyComponent, context: dict[ContextKey[Any], objec
 
 def _splice_dirty_subtrees[RenderTargetT: RenderTarget, ContextT = object](
     root: Component[RenderTargetT, ContextT],
+    context: dict[ContextKey[Any], object],
     incremental: IncrementalRender[RenderTargetT, ContextT],
     expand: Callable[
         [Component[RenderTargetT, ContextT], str, dict[ContextKey[Any], object]],
@@ -546,7 +563,7 @@ def _splice_dirty_subtrees[RenderTargetT: RenderTarget, ContextT = object](
     if incremental.force_all or not dirty or (root, "$") not in render_cache:
         return None
     root_subtree = subtree_cache.get("$")
-    if root_subtree is None:
+    if root_subtree is None or not _same_context(root_subtree.inherited_context, context):
         return None
     base_topology = root_subtree.topology
     removed_components: list[tuple[str, AnyComponent]] = []

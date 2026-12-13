@@ -28,6 +28,7 @@ from squid_ui.planning.resources import EMPTY_COST, ResourceCost
 from squid_ui.planning.target import Target
 from squid_ui.profiling import NOOP_OPERATION, OperationRecorder
 from squid_ui.runtime.definition import Component
+from squid_ui.runtime.expansion import render_static_document
 
 if TYPE_CHECKING:
     from squid_ui.ext.discord.request import Request
@@ -69,7 +70,8 @@ def render_static[ProfileT: DiscordPyAdapter = DiscordPy27Adapter](
     A Component is rendered once, without starting its reactive lifecycle. Use routed
     controls for interactions; local callbacks require a mounted frontend.
     """
-    return render_message(nodes.render() if isinstance(nodes, Component) else nodes, target=target, **options).payload
+    document = render_static_document(nodes, options.get("localization", NEUTRAL))
+    return render_message(document, target=target, **options).payload
 
 
 def render_item[ProfileT: DiscordPyAdapter = DiscordPy27Adapter](

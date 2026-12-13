@@ -122,9 +122,8 @@ class Scope[OwnerT = Any, ClientT: discord.Client = discord.Client]:
                 return MessagePayload.components_v2(content)
             case discord.ui.View():
                 return MessagePayload.classic(view=content)
-        rendered = content.render() if isinstance(content, Component) else content
         return render_static(
-            rendered,
+            content,
             target=defaults.target,
             chrome=defaults.chrome,
             localization=selected,

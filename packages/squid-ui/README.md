@@ -114,10 +114,15 @@ class Greeting(sl.StatelessComponent):
         return sl.paragraph(f"Hello, {self.name}!")
 ```
 
-Inline layout renders with its parent. Pass changing display inputs through reactive state
-or injected context so the runtime knows when to redraw. Reading a Python `ContextVar`
-alone does not register a dependency. Keep translated `Text` unresolved in computed values
-so the planner can apply the current language.
+Inline layout renders with its parent. Returning a `StatelessComponent` from `@sl.computed`
+caches the instance and still calls its `render()`. Use a computed property on the parent
+for expensive derivations from reactive inputs. Read injected context during rendering.
+A Python `ContextVar` read alone does not register a dependency.
+
+Keep translated `Text` unresolved in computed values so the planner can apply the current
+language. A standalone `ComponentRuntime` captures the locale at creation. Use
+`runtime.set_context(sl.chrome.LOCALIZATION_CONTEXT, localization)` to change it, or
+`root.localize(localization)` for a Discord message.
 
 Create and retain stateful children during setup or actions. Rendering places those instances
 directly: `return self.child` or `sl.stack(self.first, self.second)`. It cannot construct
