@@ -41,12 +41,14 @@
   const removable = $derived(removeLabel !== undefined);
   const shell = $derived(
     cn(
-      "inline-flex max-w-full min-w-0 items-center rounded-xs border text-sm",
+      // A filled pill with no border, so a tag never reads as a button. Forced colors draw the
+      // transparent border, which keeps the pill's edge there.
+      "inline-flex max-w-full min-w-0 items-center rounded-full border text-sm",
       tone === "accent" || pressed === true
         ? "border-accent bg-accent-soft text-fg"
         : tone === "muted"
           ? "border-dashed border-line-strong bg-transparent text-fg-muted"
-          : "border-line-strong bg-surface text-fg",
+          : "border-transparent bg-surface-muted text-fg",
       className,
     ),
   );
@@ -58,12 +60,11 @@
   );
   const remover = $derived(
     cn(
-      "grid shrink-0 place-items-center rounded-xs hover:bg-surface-muted",
+      "grid shrink-0 place-items-center rounded-full hover:bg-line",
       size === "xs" ? "size-7" : "size-control-sm",
     ),
   );
-  const interactive =
-    "relative cursor-pointer rounded-xs hover:bg-surface-muted pointer-coarse:hit-area";
+  const interactive = "relative cursor-pointer rounded-full hover:bg-line pointer-coarse:hit-area";
 </script>
 
 {#snippet label()}
