@@ -101,9 +101,27 @@ with its own Previous and Next controls.
 
 ## Component lifetime
 
-Create and retain child components during setup or actions. Rendering places those instances
+For shared layout, construct a `StatelessComponent` directly in `render()`, for example
+`sl.stack(Greeting(self.name), self.editor)`. It shares the parent's control keys and can
+read reactive values and injected context. Keep state, resources and lifecycle hooks on the parent.
+
+```python
+@dataclass(frozen=True)
+class Greeting(sl.StatelessComponent, memo=True):
+    name: str
+
+    def render(self) -> sl.LayoutNode:
+        return sl.paragraph(f"Hello, {self.name}!")
+```
+
+By default inline layout renders with its parent. `memo=True` allows incremental renders to
+reuse the output at the same position when the type, inputs, context and reactive reads still
+match. Define `__eq__` over all inputs, including callbacks. Avoid inputs that mutate in place.
+Planning still fits the result to the available space.
+
+Create and retain stateful children during setup or actions. Rendering places those instances
 directly: `return self.child` or `sl.stack(self.first, self.second)`. It cannot construct
-components or write reactive state. Each instance gets an automatic control namespace that
+a new `Component` or write reactive state. Each instance gets an automatic control namespace that
 survives reordering under the same parent. For a namespace stable across new instances or
 process restarts, use `child.keyed("editor")` (integer keys are also accepted).
 

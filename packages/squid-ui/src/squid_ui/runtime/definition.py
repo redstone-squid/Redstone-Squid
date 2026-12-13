@@ -86,10 +86,19 @@ class StatelessComponent(_ContextReader, Renderable[RenderTargetT, ContextT], AB
     """Inline layout that shares its enclosing component's context and control keys.
 
     Construct it in render(). Keep state, resources and lifecycle hooks on the
-    enclosing Component and pass in values and callbacks.
+    enclosing Component and pass in values and callbacks. With memo=True,
+    equality must cover every input, including callback behavior.
     """
 
     __slots__ = ()
+
+    _memo: ClassVar[bool] = False
+
+    def __init_subclass__(cls, *, memo: bool | None = None, **kwargs: Any) -> None:
+        super().__init_subclass__(**kwargs)
+        # A slots dataclass rebuilds the class without replaying class keywords.
+        if memo is not None:
+            cls._memo = memo
 
     @abstractmethod
     def render(self) -> DocumentLike[RenderTargetT, ContextT]:

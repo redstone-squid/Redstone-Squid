@@ -10,7 +10,7 @@ from functools import partial
 from types import MappingProxyType
 from typing import Any
 
-from squid_reactivity import capture_reads
+from squid_reactivity import Dependencies, capture_reads
 from squid_reactivity.resources import (
     AsyncBinding,
     AtomicResourcePending,
@@ -43,6 +43,7 @@ from squid_ui.runtime.tree import (
     IncrementalRender,
     _ComponentRender,
     _ExpandedSubtree,
+    _Memo,
     _SpliceResult,
 )
 from squid_ui.target_types import RenderTarget
@@ -62,10 +63,20 @@ def _document[RenderTargetT: RenderTarget, ContextT = object](
 class _InlineRender[RenderTargetT: RenderTarget, ContextT]:
     """Resolve inline layout while the enclosing component still captures reads."""
 
-    def __init__(self) -> None:
+    def __init__(
+        self,
+        observation: Dependencies,
+        bindings: list[AsyncBinding[object]],
+        previous: dict[str, _Memo[RenderTargetT, ContextT]],
+        active: set[int],
+    ) -> None:
+        self.observation = observation
+        self.bindings = bindings
+        self.previous = previous
+        self.memo: dict[str, _Memo[RenderTargetT, ContextT]] = {}
+        self.active = active
         self.assets: list[Asset] = []
         self.needs_expansion = False
-        self.active: set[int] = set()
 
     def expand(self, node: LayoutNode[RenderTargetT, ContextT], path: str) -> list[LayoutNode[RenderTargetT, ContextT]]:
         if isinstance(node, Component | Boundary | Contextual):
@@ -78,11 +89,38 @@ class _InlineRender[RenderTargetT: RenderTarget, ContextT]:
             raise LayoutInvariantError(message)
         self.active.add(id(node))
         try:
+            if node._memo:
+                return self.memoized(node, path)
             document = _document(node.render(), path)
             self.assets.extend(document.assets)
             return self.children(document, path)
         finally:
             self.active.remove(id(node))
+
+    def memoized(
+        self, node: StatelessComponent[RenderTargetT, ContextT], path: str
+    ) -> list[LayoutNode[RenderTargetT, ContextT]]:
+        if type(node).__eq__ is object.__eq__:
+            message = f"{type(node).__name__} needs value equality (__eq__) for memo=True"
+            raise LayoutInvariantError(message)
+        cached = self.previous.get(path)
+        if cached is not None and type(node) is not type(cached.component):
+            cached = None
+        if cached is None or not (node == cached.component and cached.observation.current()):
+            with capture_reads() as reads, observe_async_bindings() as bindings:
+                nested = _InlineRender[RenderTargetT, ContextT](
+                    reads, bindings, cached.children if cached else {}, self.active
+                )
+                document = _document(node.render(), path)
+                nested.assets.extend(document.assets)
+                nodes = nested.children(document, path)
+            cached = _Memo(node, nodes, nested.assets, nested.needs_expansion, reads, bindings, nested.memo)
+        self.memo[path] = cached
+        self.observation.sources.update(cached.observation.sources)
+        self.bindings.extend(cached.bindings)
+        self.assets.extend(cached.assets)
+        self.needs_expansion |= cached.needs_expansion
+        return cached.nodes
 
     def children(
         self, document: Document[RenderTargetT, ContextT], path: str
@@ -271,12 +309,14 @@ class _TreeRender[RenderTargetT: RenderTarget, ContextT = object]:
             with read_only(), capture_reads() as observation, observe_async_bindings() as bindings:
                 value = component.render()
                 own = _document(value, path)
-                inline = _InlineRender[RenderTargetT, ContextT]()
+                previous = cached.memo if cached and _same_context(cached.child_context, local_context) else {}
+                inline = _InlineRender[RenderTargetT, ContextT](observation, bindings, previous, set())
                 nodes = inline.children(own, path)
         finally:
             _CURRENT_CONTEXT.reset(token)
         snapshot = _ComponentRender[RenderTargetT, ContextT](
             inline.needs_expansion,
+            inline.memo,
             revision,
             path == "$",
             dict(inherited_context),
@@ -399,7 +439,19 @@ class _TreeRender[RenderTargetT: RenderTarget, ContextT = object]:
             self.observed_addresses.append(suspense.loaded.address)
             fallback = _document(suspense.fallback, path)
             self.assets.extend(fallback.assets)
-            return expand_nodes(fallback.children)
+            with (
+                _CURRENT_CONTEXT.set(context),
+                read_only(),
+                capture_reads() as reads,
+                observe_async_bindings() as bindings,
+            ):
+                inline = _InlineRender[RenderTargetT, ContextT](reads, bindings, {}, set())
+                children = inline.children(fallback, path)
+            snapshot.observation.sources.update(reads.sources)
+            self.observed_addresses.extend(reads.addresses())
+            self.observed_bindings.extend(bindings)
+            self.assets.extend(inline.assets)
+            return expand_nodes(children)
 
         try:
             try:
