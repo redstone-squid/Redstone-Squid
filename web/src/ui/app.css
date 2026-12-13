@@ -76,7 +76,8 @@
   --radius-md: 0.75rem;
   --radius-lg: 1.25rem;
 
-  /* Page and panel padding, the 44px touch target, and the sticky-header offset for anchors. */
+  /* Page and panel padding, the 44px touch target (40px on a fine pointer, below), and the
+     sticky-header offset for anchors. */
   --spacing-gutter: clamp(1rem, 4vw, 3rem);
   --spacing-panel: clamp(1rem, 3vw, 1.5rem);
   --spacing-control: 2.75rem;
@@ -119,6 +120,13 @@
   --z-overlay: 40;
   --z-modal: 50;
   --z-skiplink: 60;
+}
+
+/* A mouse needs no 44px target, and full-height controls made desktop pages look chunky. */
+@media (pointer: fine) {
+  :root {
+    --spacing-control: 2.5rem;
+  }
 }
 
 :root:lang(zh) {

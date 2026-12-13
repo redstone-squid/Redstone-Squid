@@ -27,7 +27,7 @@
         },
         // Sizes below `md` are drawn smaller than a touch target; `hit-area` makes up the rest.
         size: {
-          md: "min-h-control px-4 py-2.5 text-sm",
+          md: "min-h-control px-4 py-2 text-sm",
           sm: "min-h-control-sm px-3 py-1.5 text-sm pointer-coarse:hit-area",
           xs: "min-h-7 gap-1.5 px-2 py-0.5 text-sm pointer-coarse:hit-area",
         },
