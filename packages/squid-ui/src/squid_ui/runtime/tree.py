@@ -16,7 +16,7 @@ from squid_ui.authoring.semantic import LayoutNode
 from squid_ui.content.assets import Asset
 from squid_ui.context_keys import ContextKey
 from squid_ui.runtime.async_bindings import async_render_policy
-from squid_ui.runtime.definition import AnyComponent, ContextT, RenderTargetT, StatelessComponent
+from squid_ui.runtime.definition import AnyComponent, ContextT, RenderTargetT
 from squid_ui.scene.model import QueryIndexOwner
 from squid_ui.target_types import RenderTarget
 
@@ -82,24 +82,10 @@ class ComponentTree(QueryIndexOwner, Generic[RenderTargetT, ContextT]):  # noqa:
 
 
 @dataclass(slots=True)
-class _Memo[RenderTargetT: RenderTarget, ContextT]:
-    """Inline output and the reads to replay into the enclosing snapshot."""
-
-    component: StatelessComponent[RenderTargetT, ContextT]
-    nodes: list[LayoutNode[RenderTargetT, ContextT]]
-    assets: list[Asset]
-    needs_expansion: bool
-    observation: Dependencies
-    bindings: list[AsyncBinding[object]]
-    children: dict[str, _Memo[RenderTargetT, ContextT]]
-
-
-@dataclass(slots=True)
 class _ComponentRender[RenderTargetT: RenderTarget, ContextT = object]:
     """One component's current pure render result and everything that read produced."""
 
     needs_expansion: bool
-    memo: dict[str, _Memo[RenderTargetT, ContextT]]
     revision: int
     root: bool
     inherited_context: dict[ContextKey[Any], object]
