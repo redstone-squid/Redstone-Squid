@@ -1080,7 +1080,7 @@ story-relatedlinks-description = 页面标题下的相关纪录计数。
 story-related-count = { NUMBER($count) }
 story-related-under-header = 位于创作者页面标题下
 story-related-zero-counts = 标签，含零计数和四位数计数
-story-related-without-counts = 作品纪录类别，没有已知计数
+story-related-without-section = 没有纪录，因此无可打开的内容
 story-related-to-creator = 与此创作者相关
 story-related-to-tag = 与此标签相关
 story-related-records-held = { $count ->
@@ -1575,7 +1575,6 @@ build-category-other = 其他
 build-records = 保持过的纪录
 build-category-records = 此类别的纪录
 build-category-records-in-edition = { $edition }中此类别的纪录
-build-record-count = { $count } 项纪录
 build-specifications = 规格
 build-edition-releases = { $edition } { $releases }
 build-release-range = { $first } – { $last }
@@ -1676,7 +1675,18 @@ catalogue-gallery-download = 下载
 catalogue-external = 打开其他网站
 catalogue-category-links = 纪录类别
 catalogue-category-builds = 此类别的作品
-catalogue-category-builds-in-edition = { $edition }中此类别的作品
+catalogue-category-name = { $opening } { $kind }
+catalogue-category-name-in-edition = { $name }（{ $edition }）
+catalogue-related-records = 现持纪录
+catalogue-related-past = 过往纪录
+build-related = 作品的纪录
+record-related = 纪录的挑战者与过往保持者
+record-related-challengers = { $count ->
+   *[other] 挑战者
+}
+record-related-past-holders = { $count ->
+   *[other] 过往保持者
+}
 creator-records-held = 纪录
 creator-records-ever = 纪录（含过往）
 creator-unnamed = 未命名创作者
@@ -1695,8 +1705,6 @@ creator-related = 创作者的作品与纪录
 creator-related-builds = { $count ->
    *[other] 作品
 }
-creator-related-records = 现持纪录
-creator-related-past = 过往纪录
 creator-about = 简介
 creator-identities = 已关联账号
 creator-identity-discord = Discord

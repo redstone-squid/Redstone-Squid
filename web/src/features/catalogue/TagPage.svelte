@@ -31,7 +31,6 @@
   import EmptyState from "@/ui/feedback/EmptyState.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import PageHeader from "@/ui/patterns/PageHeader.svelte";
-  import RelatedLinks from "@/ui/patterns/RelatedLinks.svelte";
   import Section from "@/ui/patterns/Section.svelte";
   import BuildCard from "./BuildCard.svelte";
   import PatternPicture from "./PatternPicture.svelte";
@@ -124,16 +123,14 @@
 {/snippet}
 
 <Layout pattern="stack" gap="xl">
-  <Layout pattern="stack" gap="md">
-    <PageHeader
-      title={tag.name}
-      {breadcrumbs}
-      meta={tag.aliases.length > 0 ? meta : undefined}
-      {actions}
-    />
-    <RelatedLinks
-      label={m.tagsRelated({ name: tag.name })}
-      items={[
+  <PageHeader
+    title={tag.name}
+    {breadcrumbs}
+    meta={tag.aliases.length > 0 ? meta : undefined}
+    {actions}
+    related={{
+      label: m.tagsRelated({ name: tag.name }),
+      items: [
         {
           label: m.tagsRelatedBuilds({ count: tag.build_count }),
           count: String(tag.build_count),
@@ -146,9 +143,9 @@
           href: recordsHref,
           icon: Trophy,
         },
-      ]}
-    />
-  </Layout>
+      ],
+    }}
+  />
 
   {#if pattern && (tag.illustration != null || tag.example != null)}
     <Layout pattern="stack" gap="xs">

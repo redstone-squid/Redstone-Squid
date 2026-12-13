@@ -29,7 +29,6 @@
   import Layout from "@/ui/layout/Layout.svelte";
   import type Pagination from "@/ui/navigation/Pagination.svelte";
   import PageHeader from "@/ui/patterns/PageHeader.svelte";
-  import RelatedLinks from "@/ui/patterns/RelatedLinks.svelte";
   import Section from "@/ui/patterns/Section.svelte";
   import Disclosure from "@/ui/data/Disclosure.svelte";
   import SplitLayout from "@/ui/patterns/SplitLayout.svelte";
@@ -332,17 +331,15 @@
   </Layout>
 {:else}
   <Layout pattern="stack" gap="xl">
-    <Layout pattern="stack" gap="md">
-      <PageHeader
-        title={name}
-        media={avatar}
-        meta={meta.length > 0 ? details : undefined}
-        {actions}
-        notice={moderation?.confirming === true ? confirmClear : undefined}
-      />
-      <RelatedLinks
-        label={m.creatorRelated()}
-        items={[
+    <PageHeader
+      title={name}
+      media={avatar}
+      meta={meta.length > 0 ? details : undefined}
+      {actions}
+      notice={moderation?.confirming === true ? confirmClear : undefined}
+      related={{
+        label: m.creatorRelated(),
+        items: [
           {
             label: m.creatorRelatedBuilds({ count: stats.build_count }),
             count: String(stats.build_count),
@@ -350,20 +347,20 @@
             icon: Blocks,
           },
           {
-            label: m.creatorRelatedRecords(),
+            label: m.catalogueRelatedRecords(),
             count: String(stats.records_held.length),
             href: "#records",
             icon: Trophy,
           },
           {
-            label: m.creatorRelatedPast(),
+            label: m.catalogueRelatedPast(),
             count: String(pastRecords),
             href: "#records-past",
             icon: History,
           },
-        ]}
-      />
-    </Layout>
+        ],
+      }}
+    />
     <SplitLayout side="end" sidebarLabel={m.creatorDetails({ name })} {sidebar}>
       <Layout pattern="stack" gap="xl">
         <CreatorRecords {stats} />

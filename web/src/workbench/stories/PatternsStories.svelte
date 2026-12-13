@@ -146,14 +146,11 @@
   {@const count = (value: number) => m.storyRelatedCount({ count: value })}
   {@const creator = "CircuitSage"}
   <Variant label={m.storyRelatedUnderHeader()}>
-    <div class="grid min-w-0 gap-4">
-      <PageHeader title={creator}>
-        {#snippet media()}<Avatar name={creator} size="lg" />{/snippet}
-        {#snippet actions()}<Button variant="primary">{m.storyFollow()}</Button>{/snippet}
-      </PageHeader>
-      <RelatedLinks
-        label={m.storyRelatedToCreator()}
-        items={[
+    <PageHeader
+      title={creator}
+      related={{
+        label: m.storyRelatedToCreator(),
+        items: [
           {
             label: m.storyRelatedBuilds({ count: 14 }),
             count: count(14),
@@ -172,9 +169,12 @@
             href: "#relatedlinks-past",
             icon: History,
           },
-        ]}
-      />
-    </div>
+        ],
+      }}
+    >
+      {#snippet media()}<Avatar name={creator} size="lg" />{/snippet}
+      {#snippet actions()}<Button variant="primary">{m.storyFollow()}</Button>{/snippet}
+    </PageHeader>
   </Variant>
   <Variant label={m.storyRelatedZeroCounts()}>
     <RelatedLinks
@@ -193,19 +193,19 @@
       ]}
     />
   </Variant>
-  <Variant label={m.storyRelatedWithoutCounts()}>
+  <Variant label={m.storyRelatedWithoutSection()}>
     <RelatedLinks
-      label={m.catalogueCategoryLinks()}
+      label={m.buildRelated()}
       items={[
         {
-          label: m.catalogueCategoryBuilds(),
-          href: "#relatedlinks-category-builds",
-          icon: Blocks,
+          label: m.storyRelatedRecordsHeld({ count: 0 }),
+          count: count(0),
+          icon: Trophy,
         },
         {
-          label: m.buildCategoryRecords(),
-          href: "#relatedlinks-category-records",
-          icon: Trophy,
+          label: m.storyRelatedPastRecords({ count: 0 }),
+          count: count(0),
+          icon: History,
         },
       ]}
     />

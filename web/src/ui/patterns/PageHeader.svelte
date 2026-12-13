@@ -2,11 +2,14 @@
   import type { Snippet } from "svelte";
   import Heading from "@/ui/content/Heading.svelte";
   import Breadcrumbs from "@/ui/navigation/Breadcrumbs.svelte";
+  import type { RelatedLink } from "./related-links";
+  import RelatedLinks from "./RelatedLinks.svelte";
 
   /**
    * The top of a page: breadcrumbs, the page's only `h1`, and optional `media` (an avatar),
-   * a `byline` naming who made the subject, `meta` (badges, dates), `actions`, and a `notice`
-   * such as a status banner. Scripts that
+   * a `byline` naming who made the subject, `meta` (badges, dates), `actions`, a `notice` such
+   * as a status banner, and `related`, the subject's own related records as `RelatedLinks`
+   * along the header's foot. Scripts that
    * replace the page content move focus to the heading.
    */
   type Props = {
@@ -20,6 +23,8 @@
     meta?: Snippet;
     actions?: Snippet;
     notice?: Snippet;
+    /** `label` names the navigation landmark. */
+    related?: { label: string; items: RelatedLink[] };
   };
   let {
     title,
@@ -32,13 +37,14 @@
     meta,
     actions,
     notice,
+    related,
   }: Props = $props();
 </script>
 
 <!--
   Everything after the media shares one column, so meta lines up with the title rather than the
   avatar. Actions come last, which is where a narrow header shows them; a wide one places them
-  beside the title's last line.
+  beside the title's last line. Related links span the whole header, clear of a narrow column.
 -->
 <header class="@container grid min-w-0 gap-4">
   {#if breadcrumbs}<Breadcrumbs label={breadcrumbs.label} items={breadcrumbs.items} />{/if}
@@ -67,4 +73,5 @@
         </div>{/if}
     </div>
   </div>
+  {#if related}<RelatedLinks label={related.label} items={related.items} />{/if}
 </header>

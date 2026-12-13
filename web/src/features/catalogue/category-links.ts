@@ -1,5 +1,8 @@
 import type { CategorySearch } from "@/generated/types.gen";
+import * as m from "@/locales/messages.gen";
+import { doorOrientationLabel } from "@/locales/vocabulary.gen";
 import { buildKind, buildsRoute } from "./builds-route";
+import { categoryLabel } from "./presentation";
 import { recordsRoute } from "./records-route";
 
 // Every dimension of the category becomes a filter the visitor can remove.
@@ -30,3 +33,11 @@ export const categoryRecordsHref = (search: CategorySearch): string =>
   recordsRoute(search.edition).href({
     query: { ...categoryQuery(search), restriction_match: "exact", view: "grid" },
   });
+
+/** A category's short name for breadcrumbs, such as "1x2 Door". Its other filters show on arrival. */
+export const categoryName = (search: CategorySearch): string => {
+  const kind =
+    (search.door_orientation == null ? undefined : doorOrientationLabel(search.door_orientation)) ??
+    categoryLabel(search.category);
+  return search.opening == null ? kind : m.catalogueCategoryName({ opening: search.opening, kind });
+};

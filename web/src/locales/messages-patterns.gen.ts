@@ -1640,15 +1640,15 @@ export function storyRelatedZeroCounts(locale: Locale = getLocale()): string {
   }
 }
 
-/** build record category, where no count is known */
-export function storyRelatedWithoutCounts(locale: Locale = getLocale()): string {
+/** no records, so nothing to open */
+export function storyRelatedWithoutSection(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "build record category, where no count is known";
+      return "no records, so nothing to open";
     case "zh-CN":
-      return "作品纪录类别，没有已知计数";
+      return "没有纪录，因此无可打开的内容";
     case "en-XA":
-      return "[" + "ƀûîļđ ŕéçöŕđ çåţéĝöŕý, ŵĥéŕé ñö çöûñţ îš ķñöŵñ" + "···················]";
+      return "[" + "ñö ŕéçöŕđš, šö ñöţĥîñĝ ţö öþéñ" + "············]";
   }
 }
 
@@ -1789,9 +1789,7 @@ export function storyDefaultTone(locale: Locale = getLocale()): string {
 }
 
 export {
-  buildCategoryRecords,
-  catalogueCategoryBuilds,
-  catalogueCategoryLinks,
+  buildRelated,
   navAbout,
   navBuilds,
   navClearSearch,

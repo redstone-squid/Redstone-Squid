@@ -4,8 +4,10 @@
   import type { RelatedLink } from "./related-links";
 
   /**
-   * Links to a page's related records, such as a build's versions or a creator's records held,
-   * as a strip under the `PageHeader`, each with its count when one is known. A screen shows the
+   * Links to a page's own related records, such as a creator's records held, each with its count
+   * when one is known, like an Odoo smart button. `PageHeader` places it from its `related` prop,
+   * so every page has it in the same spot. Context such as the category a build belongs to is not
+   * the page's own and goes in the breadcrumbs. A screen shows the
    * same items in the same order whatever the data, so a zero count still renders; leave an item
    * out only on pages where it can never apply. Keep labels to one or two words ("versions", "past holders");
    * the page already says what they relate to. Verbs belong in the `PageHeader` actions.
@@ -27,11 +29,17 @@
   <ul
     class="flex w-full flex-col gap-px overflow-hidden rounded-sm border border-line-strong bg-line @2xl:w-fit @2xl:max-w-full @2xl:flex-row @2xl:flex-wrap"
   >
-    {#each items as item (item.href)}
+    {#each items as item (item.label)}
       <li class="flex grow bg-surface">
-        <a
+        <svelte:element
+          this={item.href === undefined ? "span" : "a"}
           href={item.href}
-          class="group flex min-h-control-sm grow items-start gap-2 px-3 py-2 text-sm font-semibold text-fg no-underline transition-colors duration-fast ease-standard hover:bg-surface-muted focus-visible:-outline-offset-3 pointer-coarse:min-h-control"
+          class={cn(
+            "group flex min-h-control-sm grow items-start gap-2 px-3 py-2 text-sm font-semibold no-underline pointer-coarse:min-h-control",
+            item.href === undefined
+              ? "text-fg-muted"
+              : "text-fg transition-colors duration-fast ease-standard hover:bg-surface-muted focus-visible:-outline-offset-3",
+          )}
         >
           {#if item.icon}
             <!-- Top-aligned on the first line; the padding makes one line exactly the control height. -->
@@ -47,7 +55,7 @@
               >{item.count}</span
             >
           {/if}
-        </a>
+        </svelte:element>
       </li>
     {/each}
   </ul>

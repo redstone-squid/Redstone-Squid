@@ -7,12 +7,7 @@ import BuildTable from "@/features/catalogue/BuildTable.svelte";
 import RecordDetail from "@/features/catalogue/RecordDetail.svelte";
 import RecordList from "@/features/catalogue/RecordList.svelte";
 import RecordShowcase from "@/features/catalogue/RecordShowcase.svelte";
-import {
-  buildName,
-  buildShareImage,
-  categoryLabel,
-  recordDestination,
-} from "@/features/catalogue/presentation";
+import { buildName, buildShareImage, recordDestination } from "@/features/catalogue/presentation";
 import type { RecordCategorySummary } from "@/generated/types.gen";
 import * as m from "@/locales/messages.gen";
 import {
@@ -658,24 +653,23 @@ describe("build category links", () => {
     pattern_match: "exact" as const,
     restriction_slug: ["no-slime"],
   });
-  const links = () =>
+  const crumb = () =>
     within(screen.getByRole("navigation", { name: m.catalogueCategoryLinks() })).getAllByRole(
       "link",
-    );
+    )[1];
 
   // Contenders have at least the category's restrictions; its records have exactly them.
-  it("links the kind nowhere and lists the category's builds, then its records grid", () => {
+  it("leads up to the category's builds and from records held to its records grid", () => {
     const { door } = buildDetailScenarios();
     render(BuildDetailPage, { build: { ...door, record_categories: [category("Java")] } });
 
-    expect(screen.getByText(categoryLabel(door.category))).toBeVisible();
-    expect(screen.queryByRole("link", { name: categoryLabel(door.category) })).toBeNull();
-    expect(links().map((link) => link.textContent.trim())).toEqual([
-      m.catalogueCategoryBuilds(),
-      m.buildCategoryRecords(),
-    ]);
-    const [builds, records] = links().map(
-      (link) => new URL(link.getAttribute("href") ?? "", "https://catalogue.test"),
+    expect(crumb()).toHaveTextContent("3x3x1 Door");
+    const records = within(screen.getByRole("region", { name: m.buildRecords() })).getByRole(
+      "link",
+      { name: m.buildCategoryRecords() },
+    );
+    const [builds, grid] = [crumb(), records].map(
+      (link) => new URL(link?.getAttribute("href") ?? "", "https://catalogue.test"),
     );
     const filters = {
       kind: "door",
@@ -687,8 +681,8 @@ describe("build category links", () => {
     };
     expect(builds?.pathname).toBe("/builds");
     expect(Object.fromEntries(builds?.searchParams ?? [])).toEqual({ ...filters, edition: "Java" });
-    expect(records?.pathname).toBe("/records/java");
-    expect(Object.fromEntries(records?.searchParams ?? [])).toEqual({
+    expect(grid?.pathname).toBe("/records/java");
+    expect(Object.fromEntries(grid?.searchParams ?? [])).toEqual({
       ...filters,
       restriction_match: "exact",
       view: "grid",
@@ -701,16 +695,9 @@ describe("build category links", () => {
       build: { ...door, record_categories: [category("Java"), category("Bedrock")] },
     });
 
-    expect(links()[0]).toHaveTextContent(
-      m.catalogueCategoryBuildsInEdition({ edition: m.recordsEditionJava() }),
+    expect(crumb()).toHaveTextContent(
+      m.catalogueCategoryNameInEdition({ name: "3x3x1 Door", edition: m.recordsEditionJava() }),
     );
-  });
-
-  it("shows no category strip for a build outside records", () => {
-    const { door } = buildDetailScenarios();
-    render(BuildDetailPage, { build: { ...door, record_categories: [] } });
-
-    expect(screen.queryByRole("navigation", { name: m.catalogueCategoryLinks() })).toBeNull();
   });
 });
 

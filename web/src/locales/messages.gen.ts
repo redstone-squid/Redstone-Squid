@@ -11547,32 +11547,6 @@ export function buildCategoryRecordsInEdition(
   }
 }
 
-/** { $count -> [one] 1 record *[other] { $count } records } */
-export function buildRecordCount(args: { count: number }, locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return select(
-        locale,
-        args.count,
-        { one: "1 record", other: formatNumber(locale, args.count) + " records" },
-        "other",
-      );
-    case "zh-CN":
-      return formatNumber(locale, args.count) + " 项纪录";
-    case "en-XA":
-      return (
-        "[" +
-        select(
-          locale,
-          args.count,
-          { one: "1 ŕéçöŕđ", other: formatNumber(locale, args.count) + " ŕéçöŕđš" },
-          "other",
-        ) +
-        "····]"
-      );
-  }
-}
-
 /** Specifications */
 export function buildSpecifications(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -12942,18 +12916,126 @@ export function catalogueCategoryBuilds(locale: Locale = getLocale()): string {
   }
 }
 
-/** { $edition } builds in this category */
-export function catalogueCategoryBuildsInEdition(
-  args: { edition: string | number },
+/** { $opening } { $kind } */
+export function catalogueCategoryName(
+  args: { kind: string | number; opening: string | number },
   locale: Locale = getLocale(),
 ): string {
   switch (locale) {
     case "en":
-      return formatValue(locale, args.edition) + " builds in this category";
+      return formatValue(locale, args.opening) + " " + formatValue(locale, args.kind);
     case "zh-CN":
-      return formatValue(locale, args.edition) + "中此类别的作品";
+      return formatValue(locale, args.opening) + " " + formatValue(locale, args.kind);
     case "en-XA":
-      return "[" + formatValue(locale, args.edition) + " ƀûîļđš îñ ţĥîš çåţéĝöŕý" + "··········]";
+      return "[" + formatValue(locale, args.opening) + " " + formatValue(locale, args.kind) + "·]";
+  }
+}
+
+/** { $name } ({ $edition }) */
+export function catalogueCategoryNameInEdition(
+  args: { edition: string | number; name: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return formatValue(locale, args.name) + " (" + formatValue(locale, args.edition) + ")";
+    case "zh-CN":
+      return formatValue(locale, args.name) + "（" + formatValue(locale, args.edition) + "）";
+    case "en-XA":
+      return (
+        "[" +
+        formatValue(locale, args.name) +
+        " (" +
+        formatValue(locale, args.edition) +
+        ")" +
+        "··]"
+      );
+  }
+}
+
+/** records held */
+export function catalogueRelatedRecords(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "records held";
+    case "zh-CN":
+      return "现持纪录";
+    case "en-XA":
+      return "[" + "ŕéçöŕđš ĥéļđ" + "·····]";
+  }
+}
+
+/** past records */
+export function catalogueRelatedPast(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "past records";
+    case "zh-CN":
+      return "过往纪录";
+    case "en-XA":
+      return "[" + "þåšţ ŕéçöŕđš" + "·····]";
+  }
+}
+
+/** Build’s records */
+export function buildRelated(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Build’s records";
+    case "zh-CN":
+      return "作品的纪录";
+    case "en-XA":
+      return "[" + "Ɓûîļđ’š ŕéçöŕđš" + "······]";
+  }
+}
+
+/** Record’s challengers and past holders */
+export function recordRelated(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Record’s challengers and past holders";
+    case "zh-CN":
+      return "纪录的挑战者与过往保持者";
+    case "en-XA":
+      return "[" + "Ŕéçöŕđ’š çĥåļļéñĝéŕš åñđ þåšţ ĥöļđéŕš" + "···············]";
+  }
+}
+
+/** { $count -> [one] challenger *[other] challengers } */
+export function recordRelatedChallengers(
+  args: { count: number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return select(locale, args.count, { one: "challenger", other: "challengers" }, "other");
+    case "zh-CN":
+      return select(locale, args.count, { other: "挑战者" }, "other");
+    case "en-XA":
+      return (
+        "[" +
+        select(locale, args.count, { one: "çĥåļļéñĝéŕ", other: "çĥåļļéñĝéŕš" }, "other") +
+        "·····]"
+      );
+  }
+}
+
+/** { $count -> [one] past holder *[other] past holders } */
+export function recordRelatedPastHolders(
+  args: { count: number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return select(locale, args.count, { one: "past holder", other: "past holders" }, "other");
+    case "zh-CN":
+      return select(locale, args.count, { other: "过往保持者" }, "other");
+    case "en-XA":
+      return (
+        "[" +
+        select(locale, args.count, { one: "þåšţ ĥöļđéŕ", other: "þåšţ ĥöļđéŕš" }, "other") +
+        "·····]"
+      );
   }
 }
 
@@ -13165,30 +13247,6 @@ export function creatorRelatedBuilds(
       return select(locale, args.count, { other: "作品" }, "other");
     case "en-XA":
       return "[" + select(locale, args.count, { one: "ƀûîļđ", other: "ƀûîļđš" }, "other") + "···]";
-  }
-}
-
-/** records held */
-export function creatorRelatedRecords(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "records held";
-    case "zh-CN":
-      return "现持纪录";
-    case "en-XA":
-      return "[" + "ŕéçöŕđš ĥéļđ" + "·····]";
-  }
-}
-
-/** past records */
-export function creatorRelatedPast(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "past records";
-    case "zh-CN":
-      return "过往纪录";
-    case "en-XA":
-      return "[" + "þåšţ ŕéçöŕđš" + "·····]";
   }
 }
 

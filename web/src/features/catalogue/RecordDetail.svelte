@@ -1,6 +1,8 @@
 <script lang="ts">
   import Flag from "@lucide/svelte/icons/flag";
+  import History from "@lucide/svelte/icons/history";
   import ListPlus from "@lucide/svelte/icons/list-plus";
+  import Swords from "@lucide/svelte/icons/swords";
   import { groupBy } from "es-toolkit";
   import type { Snippet } from "svelte";
   import type { CatalogueName, FrontierPoint, RecordView, ReleaseRun } from "@/generated/types.gen";
@@ -45,8 +47,8 @@
     timingMethods,
     valueText,
   } from "./presentation";
-  import { contendersHref } from "./category-links";
-  import { CRITERION_COLUMNS } from "./records-route";
+  import { categoryName, categoryRecordsHref, contendersHref } from "./category-links";
+  import { CRITERION_COLUMNS, recordsRoute } from "./records-route";
 
   /**
    * A record's page: the number that decides it and its holder, the builds tied with it,
@@ -122,6 +124,24 @@
       : m.recordNoHolders(),
   );
   const history = $derived(record.history ?? []);
+  const pastHolders = $derived(
+    new Set(history.filter((period) => period.held_until != null).flatMap((p) => p.build_ids)).size,
+  );
+  const breadcrumbs = $derived({
+    label: m.catalogueCategoryLinks(),
+    items: [
+      { label: m.navRecords(), href: recordsRoute(record.edition).href() },
+      ...(record.contenders
+        ? [
+            {
+              label: categoryName(record.contenders),
+              href: categoryRecordsHref(record.contenders),
+            },
+          ]
+        : []),
+      { label: record.catalogue_name.formal.first_line },
+    ],
+  });
   const lastPeriod = $derived(history.at(-1));
   const lastNames = $derived(
     lastPeriod?.build_ids.map((id) => {
@@ -197,6 +217,24 @@
   <PageHeader
     title={record.catalogue_name.formal.first_line}
     description={record.catalogue_name.formal.second_line ?? undefined}
+    {breadcrumbs}
+    related={{
+      label: m.recordRelated(),
+      items: [
+        {
+          label: m.recordRelatedChallengers({ count: contenders.length }),
+          count: String(contenders.length),
+          href: contenders.length > 0 ? "#record-challengers" : undefined,
+          icon: Swords,
+        },
+        {
+          label: m.recordRelatedPastHolders({ count: pastHolders }),
+          count: String(pastHolders),
+          href: history.length > 0 ? "#record-history" : undefined,
+          icon: History,
+        },
+      ],
+    }}
   >
     {#snippet meta()}
       {#if retiredAt !== null}
@@ -321,7 +359,11 @@
     </Section>
   {/if}
   {#if contenders.length > 0}
-    <Section title={m.recordContenders()} description={m.recordContendersDescription()}>
+    <Section
+      id="record-challengers"
+      title={m.recordContenders()}
+      description={m.recordContendersDescription()}
+    >
       <List>
         {#each contenders as build (build.id)}
           <BuildRow {build} missingFacts={missing(build.id)} />
@@ -358,7 +400,7 @@
     </Section>
   {/if}
   {#if history.length > 0}
-    <Section title={m.recordHistory()}>
+    <Section id="record-history" title={m.recordHistory()}>
       <HolderTimeline {history} criterion={record.criterion} label={m.recordHistory()} />
     </Section>
   {/if}

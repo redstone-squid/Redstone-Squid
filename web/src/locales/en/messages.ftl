@@ -1102,7 +1102,7 @@ story-relatedlinks-description = Counts of related records, under the page heade
 story-related-count = { NUMBER($count) }
 story-related-under-header = under a creator's page header
 story-related-zero-counts = tag, with zero and four-digit counts
-story-related-without-counts = build record category, where no count is known
+story-related-without-section = no records, so nothing to open
 story-related-to-creator = Related to this creator
 story-related-to-tag = Related to this tag
 story-related-records-held = { $count ->
@@ -1636,10 +1636,6 @@ build-category-other = Other
 build-records = Records held
 build-category-records = Records in this category
 build-category-records-in-edition = { $edition } records in this category
-build-record-count = { $count ->
-    [one] 1 record
-   *[other] { $count } records
-}
 build-specifications = Specifications
 build-edition-releases = { $edition } { $releases }
 build-release-range = { $first } – { $last }
@@ -1748,7 +1744,20 @@ catalogue-gallery-download = Download
 catalogue-external = opens another site
 catalogue-category-links = Record category
 catalogue-category-builds = Builds in this category
-catalogue-category-builds-in-edition = { $edition } builds in this category
+catalogue-category-name = { $opening } { $kind }
+catalogue-category-name-in-edition = { $name } ({ $edition })
+catalogue-related-records = records held
+catalogue-related-past = past records
+build-related = Build’s records
+record-related = Record’s challengers and past holders
+record-related-challengers = { $count ->
+    [one] challenger
+   *[other] challengers
+}
+record-related-past-holders = { $count ->
+    [one] past holder
+   *[other] past holders
+}
 creator-records-held = Records
 creator-records-ever = Records, past and present
 creator-unnamed = Unnamed creator
@@ -1768,8 +1777,6 @@ creator-related-builds = { $count ->
     [one] build
    *[other] builds
 }
-creator-related-records = records held
-creator-related-past = past records
 creator-about = About
 creator-identities = Linked accounts
 creator-identity-discord = Discord
