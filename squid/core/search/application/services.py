@@ -186,8 +186,7 @@ class SearchService:
         if not holder_ids:
             return hits
         builds = {
-            build.id: build
-            for build in await self._builds.get_public_summaries(holder_ids, include_record_counts=False)
+            build.id: build for build in await self._builds.get_public_summaries(holder_ids, include_holding=False)
         }
 
         def summarize(record: RecordSearchHit) -> RecordSearchHit:

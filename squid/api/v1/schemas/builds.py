@@ -15,7 +15,6 @@ from squid.api.v1.schemas.schematics import SchematicSummary
 from squid.core.auth.application.viewer import ViewerBallot
 from squid.core.builds.application.edit_schema import BuildChanges as BuildChanges
 from squid.core.builds.application.queries import (
-    BuildRecordSummary,
     MeasurementChange,
     PublicBuildDimensions,
     PublicBuildSummary,
@@ -374,7 +373,7 @@ class BuildDetail(PublicBuildSummary):
         """Render public detail without raw extra_info or account identifiers."""
         summary = replace(
             PublicBuildSummary.from_build(build),
-            record_summary=BuildRecordSummary(len(titles.held), len(titles.former)),
+            holds_record=bool(titles.held),
         )
         return cls(
             **{field.name: getattr(summary, field.name) for field in fields(summary)},

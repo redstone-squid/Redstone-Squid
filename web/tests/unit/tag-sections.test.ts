@@ -24,7 +24,6 @@ function tag(id: number, fields: Partial<TagSummary>): TagSummary {
     description: null,
     broader: [],
     build_count: 0,
-    record_count: 0,
     record_operator: null,
     canonical_unit: null,
     display_unit: null,

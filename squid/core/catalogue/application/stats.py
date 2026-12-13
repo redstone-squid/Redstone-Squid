@@ -14,7 +14,6 @@ from squid.core.builds.application.queries import (
 from squid.core.builds.domain import BuildListFilters, BuildStatus
 from squid.core.catalogue.application.portfolio import Portfolio
 from squid.core.catalogue.domain.titles import CatalogueName
-from squid.core.records.application.read_models import ALL_RECORDS, RecordListFilters
 from squid.core.records.domain.build_records import BuildRecords
 from squid.core.unit_of_work import ReadUnitOfWork, UnitOfWorkFactory
 from squid.core.versions.domain import Edition
@@ -22,10 +21,10 @@ from squid.core.versions.domain import Edition
 
 @dataclass(frozen=True, slots=True)
 class CatalogueStats:
-    """Counts of approved builds, current records, and the people credited on them."""
+    """Counts of approved builds, those holding a record, and the people credited on them."""
 
     builds: int
-    records: int
+    record_builds: int
     creators: int
 
 
@@ -40,25 +39,27 @@ class CreatorRecord:
 class CreatorStats:
     build_count: int
     builds_by_year: tuple[CreatorYear, ...]
+    record_builds: int
+    """Builds that hold a record now."""
     records_held: tuple[CreatorRecord, ...]
-    records_ever: int
+    """Headline records the builds hold now, each once; the rest follow from these."""
     collaborators: tuple[CreatorCollaborator, ...]
     """The people sharing the most builds, most first, then by name."""
 
     @classmethod
     def of(cls, builds: CreatorBuilds, titles: Collection[BuildRecords]) -> CreatorStats:
-        """Summarize a creator's builds and the titles those builds hold or held, each title once."""
+        """Summarize a creator's builds and the headline records they hold."""
         held = {
             title.record_id: CreatorRecord(title.record_id, title.catalogue_name, title.edition)
             for records in titles
             for title in records.held
+            if title.headline
         }
-        former = {title.record_id for records in titles for title in records.former}
         return cls(
             len(builds.build_ids),
             builds.builds_by_year,
+            sum(bool(records.held) for records in titles),
             tuple(sorted(held.values(), key=lambda record: (record.catalogue_name.inline, record.id))),
-            len(former | held.keys()),
             builds.collaborators,
         )
 
@@ -76,7 +77,7 @@ class _BuildReads(Protocol):
 
 
 class _RecordReads(Protocol):
-    async def count_published_records(self, *, filters: RecordListFilters) -> int: ...
+    async def count_record_holders(self) -> int: ...
 
     async def build_titles(self, build_ids: Collection[int]) -> Mapping[int, BuildRecords]: ...
 
@@ -99,7 +100,7 @@ class CatalogueStatsService:
         async with self._uow_factory() as uow:
             return CatalogueStats(
                 builds=await uow.build_queries.count(statuses=frozenset({BuildStatus.APPROVED})),
-                records=await uow.record_queries.count_published_records(filters=ALL_RECORDS),
+                record_builds=await uow.record_queries.count_record_holders(),
                 creators=await uow.build_queries.count_creators(),
             )
 

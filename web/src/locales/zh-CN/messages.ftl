@@ -57,7 +57,7 @@ builds-past-end-detail = 这些作品到第 { NUMBER($last) } 页为止。
 builds-last-page = 前往第 { NUMBER($last) } 页
 builds-apply = 应用
 builds-tags = 标签
-build-holds-records = 保持 { NUMBER($count) } 项纪录
+build-holds-record = 保持纪录
 creator-claims = 我的署名申请
 creator-claims-empty = 尚无署名申请。
 creator-claim-approved = 已批准
@@ -490,7 +490,7 @@ story-close = 关闭
 story-view-full-size = 查看原图
 story-zoom = 缩放
 story-image-could-not-be-loaded = 无法加载图片
-story-records-held = 保持的纪录
+story-records-held = 保持纪录的作品
 story-3-gt-faster-than-the-last-holder = 比上任保持者快 3 游戏刻
 story-12-jan-2026 = 2026 年 1 月 12 日
 story-8-gt-3-gt-faster = 8 游戏刻，快了 3 游戏刻
@@ -1076,24 +1076,19 @@ story-remove-file = 移除 { $name }
 story-use-as-cover = 将 { $name } 设为封面
 story-files-summary = { $ready } 个文件就绪，{ $failed } 个失败
 story-build-filters = 作品筛选
-story-relatedlinks-description = 页面标题下的相关纪录计数。
+story-relatedlinks-description = 页面标题下的相关页面链接及其计数。
 story-related-count = { NUMBER($count) }
 story-related-under-header = 位于创作者页面标题下
-story-related-zero-counts = 标签，含零计数和四位数计数
-story-related-without-section = 没有纪录，因此无可打开的内容
+story-related-zero-counts = 标签，含零计数和一个无计数的链接
+story-related-without-section = 无可打开的内容，因此链接显示为文本
 story-related-to-creator = 与此创作者相关
 story-related-to-tag = 与此标签相关
-story-related-records-held = { $count ->
-   *[other] 项保持的纪录
+story-related-record-builds = { $count ->
+   *[other] 件保持纪录的作品
     }
-story-related-records = { $count ->
-   *[other] 项纪录
-    }
+story-related-records = 纪录
 story-related-builds = { $count ->
    *[other] 个作品
-    }
-story-related-past-records = { $count ->
-   *[other] 项过往纪录
     }
 story-vote = 投票
 story-follow = 关注
@@ -1573,6 +1568,7 @@ build-component-restrictions = 元件限制
 build-miscellaneous-restrictions = 其他限制
 build-category-other = 其他
 build-records = 保持过的纪录
+build-records-more = 更多纪录
 build-category-records = 此类别的纪录
 build-category-records-in-edition = { $edition }中此类别的纪录
 build-specifications = 规格
@@ -1688,7 +1684,7 @@ record-related-past-holders = { $count ->
    *[other] 过往保持者
 }
 creator-records-held = 纪录
-creator-records-ever = 纪录（含过往）
+creator-record-builds = 保持纪录的作品
 creator-unnamed = 未命名创作者
 creator-hidden = 已隐藏的资料
 creator-hidden-detail = 此创作者已隐藏个人资料。其作品仍显示署名时使用的名字。
@@ -1705,6 +1701,12 @@ creator-related = 创作者的作品与纪录
 creator-related-builds = { $count ->
    *[other] 作品
 }
+creator-related-record-builds = { $count ->
+   *[other] 件保持纪录的作品
+}
+creator-share-record-builds = { $count ->
+   *[other] { NUMBER($count) } 件保持纪录的作品
+}
 creator-about = 简介
 creator-identities = 已关联账号
 creator-identity-discord = Discord
@@ -1712,7 +1714,6 @@ creator-identity-java = Java 版
 creator-identity-bedrock = 基岩版
 creator-also-credited = 其他署名
 creator-records-none = 目前没有纪录。
-creator-records-past = 过往还持有过 { $count } 项其他纪录。
 creator-account-builds-empty = 暂无已发布的作品。
 creator-builds-table = { $name } 的作品
 creator-details = 关于 { $name }
@@ -1720,7 +1721,7 @@ creator-activity = 动态
 creator-first-year = 首个作品
 creator-busiest-year = 最活跃年份
 creator-busiest-year-value = { $year } 年，{ $count } 个作品
-creator-records-more = 再显示 { $count } 项纪录
+creator-records-more = 显示更多纪录
 creator-collaborators = 常合作的创作者
 creator-shared-builds = 共同完成 { $count } 个作品
 credited-name-kind = 署名
@@ -2169,11 +2170,11 @@ notifications-draft-shared = 你受邀编辑 { $draft }
 notifications-draft-shared-untitled = 你受邀编辑一份草稿
 notifications-staff-submission = 有作品等待审核
 notifications-record-gained = { $count ->
-   *[other] { NUMBER($count) } 项新纪录
+   *[other] 新纪录
 }
 notifications-record-gained-detail = { $records }，由 { $build } 保持
 notifications-record-retired = { $count ->
-   *[other] 你关注的 { NUMBER($count) } 项纪录已退役
+   *[other] 你关注的纪录已退役
 }
 catalogue-more = 更多
 build-iteration-submit = 提交迭代版本
@@ -2283,9 +2284,7 @@ tags-related = { $name }的使用情况
 tags-related-builds = { $count ->
    *[other] 作品
 }
-tags-related-records = { $count ->
-   *[other] 纪录
-}
+tags-related-records = 纪录
 tags-definition = 定义
 tags-no-definition = 暂无定义。请参阅门规则。
 tags-also-counts = { $name }作品同时也算作{ $tiers }。

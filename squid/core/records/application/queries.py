@@ -111,8 +111,7 @@ class PublicRecordQueryService:
             )
         holder_ids = tuple(dict.fromkeys(build_id for record in page.items for build_id in record.holder_build_ids))
         builds = {
-            build.id: build
-            for build in await self._builds.get_public_summaries(holder_ids, include_record_counts=False)
+            build.id: build for build in await self._builds.get_public_summaries(holder_ids, include_holding=False)
         }
         items = tuple(PublicRecordSummary.from_result(result, builds) for result in page.items)
         return Page(items, page.total, page.next, page.prev)
@@ -136,7 +135,7 @@ class PublicRecordQueryService:
             build_ids = tuple(dict.fromkeys(id for ids in remaining.values() for id in ids))
             previews = {
                 build.id: PatternExample(build.id, build.given_name or build.catalogue_name.inline, build.preview)
-                for build in await self._builds.get_public_summaries(build_ids, include_record_counts=False)
+                for build in await self._builds.get_public_summaries(build_ids, include_holding=False)
                 if build.preview is not None
             }
             for tag, ids in remaining.items():
@@ -240,9 +239,7 @@ class PublicRecordQueryService:
                 id for change in changes for id in (*change.holder_build_ids, *change.previous_holder_build_ids)
             )
         )
-        builds = {
-            build.id: build for build in await self._builds.get_public_summaries(ids, include_record_counts=False)
-        }
+        builds = {build.id: build for build in await self._builds.get_public_summaries(ids, include_holding=False)}
         return tuple(change.with_builds(builds) for change in changes)
 
     async def get(

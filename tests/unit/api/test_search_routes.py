@@ -61,7 +61,7 @@ class BuildQueryFake(BuildQueryService):
 
     @override
     async def get_public_summaries(
-        self, build_ids: Sequence[int], *, include_record_counts: bool = True
+        self, build_ids: Sequence[int], *, include_holding: bool = True
     ) -> Sequence[PublicBuildSummary]:
         self.requested.append(tuple(build_ids))
         return [PublicBuildSummary.from_build(b) for b in self.builds if b.submission_status is BuildStatus.APPROVED]

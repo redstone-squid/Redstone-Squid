@@ -585,7 +585,7 @@ class MockCatalogueStats(CatalogueStatsService):
 
     @override
     async def stats(self) -> CatalogueStats:
-        return CatalogueStats(builds=0, records=0, creators=0)
+        return CatalogueStats(builds=0, record_builds=0, creators=0)
 
 
 class MockPublicRecords(PublicRecordQueryService):

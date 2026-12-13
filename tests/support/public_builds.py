@@ -16,7 +16,7 @@ class NoPublicBuilds:
     """A catalogue in which no build is public."""
 
     async def get_public_summaries(
-        self, build_ids: Sequence[int], *, include_record_counts: bool = True
+        self, build_ids: Sequence[int], *, include_holding: bool = True
     ) -> Sequence[PublicBuildSummary]:
         return ()
 

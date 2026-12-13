@@ -772,32 +772,15 @@ export function buildsTags(locale: Locale = getLocale()): string {
   }
 }
 
-/** { $count -> [one] Holds a record *[other] Holds { NUMBER($count) } records } */
-export function buildHoldsRecords(args: { count: number }, locale: Locale = getLocale()): string {
+/** Holds a record */
+export function buildHoldsRecord(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return select(
-        locale,
-        args.count,
-        { one: "Holds a record", other: "Holds " + formatNumber(locale, args.count) + " records" },
-        "other",
-      );
+      return "Holds a record";
     case "zh-CN":
-      return "保持 " + formatNumber(locale, args.count) + " 项纪录";
+      return "保持纪录";
     case "en-XA":
-      return (
-        "[" +
-        select(
-          locale,
-          args.count,
-          {
-            one: "Ĥöļđš å ŕéçöŕđ",
-            other: "Ĥöļđš " + formatNumber(locale, args.count) + " ŕéçöŕđš",
-          },
-          "other",
-        ) +
-        "······]"
-      );
+      return "[" + "Ĥöļđš å ŕéçöŕđ" + "······]";
   }
 }
 
@@ -11520,6 +11503,18 @@ export function buildRecords(locale: Locale = getLocale()): string {
   }
 }
 
+/** More records */
+export function buildRecordsMore(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "More records";
+    case "zh-CN":
+      return "更多纪录";
+    case "en-XA":
+      return "[" + "Ṁöŕé ŕéçöŕđš" + "·····]";
+  }
+}
+
 /** Records in this category */
 export function buildCategoryRecords(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -13051,15 +13046,15 @@ export function creatorRecordsHeld(locale: Locale = getLocale()): string {
   }
 }
 
-/** Records, past and present */
-export function creatorRecordsEver(locale: Locale = getLocale()): string {
+/** Builds with records */
+export function creatorRecordBuilds(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Records, past and present";
+      return "Builds with records";
     case "zh-CN":
-      return "纪录（含过往）";
+      return "保持纪录的作品";
     case "en-XA":
-      return "[" + "Ŕéçöŕđš, þåšţ åñđ þŕéšéñţ" + "··········]";
+      return "[" + "Ɓûîļđš ŵîţĥ ŕéçöŕđš" + "········]";
   }
 }
 
@@ -13250,6 +13245,75 @@ export function creatorRelatedBuilds(
   }
 }
 
+/** { $count -> [one] build with a record *[other] builds with records } */
+export function creatorRelatedRecordBuilds(
+  args: { count: number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return select(
+        locale,
+        args.count,
+        { one: "build with a record", other: "builds with records" },
+        "other",
+      );
+    case "zh-CN":
+      return select(locale, args.count, { other: "件保持纪录的作品" }, "other");
+    case "en-XA":
+      return (
+        "[" +
+        select(
+          locale,
+          args.count,
+          { one: "ƀûîļđ ŵîţĥ å ŕéçöŕđ", other: "ƀûîļđš ŵîţĥ ŕéçöŕđš" },
+          "other",
+        ) +
+        "········]"
+      );
+  }
+}
+
+/** { $count -> [one] { NUMBER($count) } build with a record *[other] { NUMBER($count) } builds with records } */
+export function creatorShareRecordBuilds(
+  args: { count: number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return select(
+        locale,
+        args.count,
+        {
+          one: formatNumber(locale, args.count) + " build with a record",
+          other: formatNumber(locale, args.count) + " builds with records",
+        },
+        "other",
+      );
+    case "zh-CN":
+      return select(
+        locale,
+        args.count,
+        { other: formatNumber(locale, args.count) + " 件保持纪录的作品" },
+        "other",
+      );
+    case "en-XA":
+      return (
+        "[" +
+        select(
+          locale,
+          args.count,
+          {
+            one: formatNumber(locale, args.count) + " ƀûîļđ ŵîţĥ å ŕéçöŕđ",
+            other: formatNumber(locale, args.count) + " ƀûîļđš ŵîţĥ ŕéçöŕđš",
+          },
+          "other",
+        ) +
+        "········]"
+      );
+  }
+}
+
 /** About */
 export function creatorAbout(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -13331,38 +13395,6 @@ export function creatorRecordsNone(locale: Locale = getLocale()): string {
       return "目前没有纪录。";
     case "en-XA":
       return "[" + "Ĥöļđš ñö ŕéçöŕđš ŕîĝĥţ ñöŵ." + "···········]";
-  }
-}
-
-/** { $count -> [one] Held 1 other record in the past. *[other] Held { $count } other records in the past. } */
-export function creatorRecordsPast(args: { count: number }, locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return select(
-        locale,
-        args.count,
-        {
-          one: "Held 1 other record in the past.",
-          other: "Held " + formatNumber(locale, args.count) + " other records in the past.",
-        },
-        "other",
-      );
-    case "zh-CN":
-      return "过往还持有过 " + formatNumber(locale, args.count) + " 项其他纪录。";
-    case "en-XA":
-      return (
-        "[" +
-        select(
-          locale,
-          args.count,
-          {
-            one: "Ĥéļđ 1 öţĥéŕ ŕéçöŕđ îñ ţĥé þåšţ.",
-            other: "Ĥéļđ " + formatNumber(locale, args.count) + " öţĥéŕ ŕéçöŕđš îñ ţĥé þåšţ.",
-          },
-          "other",
-        ) +
-        "·············]"
-      );
   }
 }
 
@@ -13483,35 +13515,15 @@ export function creatorBusiestYearValue(
   }
 }
 
-/** { $count -> [one] Show 1 more record *[other] Show { $count } more records } */
-export function creatorRecordsMore(args: { count: number }, locale: Locale = getLocale()): string {
+/** Show more records */
+export function creatorRecordsMore(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return select(
-        locale,
-        args.count,
-        {
-          one: "Show 1 more record",
-          other: "Show " + formatNumber(locale, args.count) + " more records",
-        },
-        "other",
-      );
+      return "Show more records";
     case "zh-CN":
-      return "再显示 " + formatNumber(locale, args.count) + " 项纪录";
+      return "显示更多纪录";
     case "en-XA":
-      return (
-        "[" +
-        select(
-          locale,
-          args.count,
-          {
-            one: "Šĥöŵ 1 ɱöŕé ŕéçöŕđ",
-            other: "Šĥöŵ " + formatNumber(locale, args.count) + " ɱöŕé ŕéçöŕđš",
-          },
-          "other",
-        ) +
-        "········]"
-      );
+      return "[" + "Šĥöŵ ɱöŕé ŕéçöŕđš" + "·······]";
   }
 }
 
@@ -19229,35 +19241,20 @@ export function notificationsStaffSubmission(locale: Locale = getLocale()): stri
   }
 }
 
-/** { $count -> [one] New record *[other] { NUMBER($count) } new records } */
+/** { $count -> [one] New record *[other] New records } */
 export function notificationsRecordGained(
   args: { count: number },
   locale: Locale = getLocale(),
 ): string {
   switch (locale) {
     case "en":
-      return select(
-        locale,
-        args.count,
-        { one: "New record", other: formatNumber(locale, args.count) + " new records" },
-        "other",
-      );
+      return select(locale, args.count, { one: "New record", other: "New records" }, "other");
     case "zh-CN":
-      return select(
-        locale,
-        args.count,
-        { other: formatNumber(locale, args.count) + " 项新纪录" },
-        "other",
-      );
+      return select(locale, args.count, { other: "新纪录" }, "other");
     case "en-XA":
       return (
         "[" +
-        select(
-          locale,
-          args.count,
-          { one: "Ñéŵ ŕéçöŕđ", other: formatNumber(locale, args.count) + " ñéŵ ŕéçöŕđš" },
-          "other",
-        ) +
+        select(locale, args.count, { one: "Ñéŵ ŕéçöŕđ", other: "Ñéŵ ŕéçöŕđš" }, "other") +
         "·····]"
       );
   }
@@ -19286,7 +19283,7 @@ export function notificationsRecordGainedDetail(
   }
 }
 
-/** { $count -> [one] A record you follow was retired *[other] { NUMBER($count) } records you follow were retired } */
+/** { $count -> [one] A record you follow was retired *[other] Records you follow were retired } */
 export function notificationsRecordRetired(
   args: { count: number },
   locale: Locale = getLocale(),
@@ -19296,29 +19293,18 @@ export function notificationsRecordRetired(
       return select(
         locale,
         args.count,
-        {
-          one: "A record you follow was retired",
-          other: formatNumber(locale, args.count) + " records you follow were retired",
-        },
+        { one: "A record you follow was retired", other: "Records you follow were retired" },
         "other",
       );
     case "zh-CN":
-      return select(
-        locale,
-        args.count,
-        { other: "你关注的 " + formatNumber(locale, args.count) + " 项纪录已退役" },
-        "other",
-      );
+      return select(locale, args.count, { other: "你关注的纪录已退役" }, "other");
     case "en-XA":
       return (
         "[" +
         select(
           locale,
           args.count,
-          {
-            one: "Å ŕéçöŕđ ýöû ƒöļļöŵ ŵåš ŕéţîŕéđ",
-            other: formatNumber(locale, args.count) + " ŕéçöŕđš ýöû ƒöļļöŵ ŵéŕé ŕéţîŕéđ",
-          },
+          { one: "Å ŕéçöŕđ ýöû ƒöļļöŵ ŵåš ŕéţîŕéđ", other: "Ŕéçöŕđš ýöû ƒöļļöŵ ŵéŕé ŕéţîŕéđ" },
           "other",
         ) +
         "·············]"
@@ -20709,17 +20695,15 @@ export function tagsRelatedBuilds(args: { count: number }, locale: Locale = getL
   }
 }
 
-/** { $count -> [one] record *[other] records } */
-export function tagsRelatedRecords(args: { count: number }, locale: Locale = getLocale()): string {
+/** records */
+export function tagsRelatedRecords(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return select(locale, args.count, { one: "record", other: "records" }, "other");
+      return "records";
     case "zh-CN":
-      return select(locale, args.count, { other: "纪录" }, "other");
+      return "纪录";
     case "en-XA":
-      return (
-        "[" + select(locale, args.count, { one: "ŕéçöŕđ", other: "ŕéçöŕđš" }, "other") + "···]"
-      );
+      return "[" + "ŕéçöŕđš" + "···]";
   }
 }
 

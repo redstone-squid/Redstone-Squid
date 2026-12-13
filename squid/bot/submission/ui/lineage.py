@@ -41,7 +41,7 @@ class LineageScreen(sd.Screen[None, Any, RedstoneSquid]):
         build = await app.build_queries.get_public(build_id)
         successors, _ = await app.build_queries.iterations(build)
         identifiers = [identifier for identifier in (build.predecessor_id, *successors) if identifier is not None]
-        relatives = await app.build_queries.get_public_summaries(identifiers, include_record_counts=False)
+        relatives = await app.build_queries.get_public_summaries(identifiers, include_holding=False)
         editor = app.submission_finalization.editor
         return cls(
             build,

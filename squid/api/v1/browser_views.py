@@ -100,7 +100,6 @@ class PublicTagFields(BaseModel):
     aliases: list[str] = Field(validation_alias="alias_names")
     description: str | None
     build_count: int
-    record_count: int = Field(description="Current all-time records matching this tag or a subtype.")
     illustration: PatternIllustration | None = None
     example: PatternExample | None = None
     family: TagFamily | None = None

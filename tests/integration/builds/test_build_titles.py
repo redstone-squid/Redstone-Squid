@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.models import Account
 from squid.core.actors import ActingContext, AnonymousActor
-from squid.core.builds.application.queries import BuildQueryService, BuildRecordSummary
+from squid.core.builds.application.queries import BuildQueryService
 from squid.core.builds.domain import BuildListFilters, BuildStatus
 from squid.core.builds.models import Door
 from squid.core.catalogue.application import CatalogueStatsService
@@ -61,12 +61,14 @@ async def test_summaries_details_and_creator_stats_show_titles_of_approved_build
     titles = await records.build_titles(door_id)
     assert titles.held
     (summary,) = await builds.get_public_summaries((door_id,))
-    assert summary.record_summary == BuildRecordSummary(len(titles.held), 0)
+    assert summary.holds_record
     page = await builds.list_summaries(statuses=frozenset({BuildStatus.APPROVED}))
-    assert [item.record_summary for item in page.items] == [summary.record_summary]
+    assert [item.holds_record for item in page.items] == [True]
     stats = await statistics.creator_stats(BuildListFilters())
-    assert stats.build_count == 1
-    assert {record.id for record in stats.records_held} == {title.record_id for title in titles.held}
+    assert (stats.build_count, stats.record_builds, (await statistics.stats()).record_builds) == (1, 1, 1)
+    # An unrestricted door's records are all headlines.
+    assert {record.id for record in stats.records_held} == {title.record_id for title in titles.held if title.headline}
+    assert all(title.headline for title in titles.held)
 
     # Withdrawing a build keeps its published outcomes but hides its titles.
     async with build_edit_session(sessions) as session:

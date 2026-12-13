@@ -1592,15 +1592,19 @@ export function storyBuildFilters(locale: Locale = getLocale()): string {
   }
 }
 
-/** Counts of related records, under the page header. */
+/** Links to related pages, with their counts, under the page header. */
 export function storyRelatedlinksDescription(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Counts of related records, under the page header.";
+      return "Links to related pages, with their counts, under the page header.";
     case "zh-CN":
-      return "页面标题下的相关纪录计数。";
+      return "页面标题下的相关页面链接及其计数。";
     case "en-XA":
-      return "[" + "Çöûñţš öƒ ŕéļåţéđ ŕéçöŕđš, ûñđéŕ ţĥé þåĝé ĥéåđéŕ." + "····················]";
+      return (
+        "[" +
+        "Ļîñķš ţö ŕéļåţéđ þåĝéš, ŵîţĥ ţĥéîŕ çöûñţš, ûñđéŕ ţĥé þåĝé ĥéåđéŕ." +
+        "··························]"
+      );
   }
 }
 
@@ -1628,27 +1632,27 @@ export function storyRelatedUnderHeader(locale: Locale = getLocale()): string {
   }
 }
 
-/** tag, with zero and four-digit counts */
+/** tag, with a zero count and a link without one */
 export function storyRelatedZeroCounts(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "tag, with zero and four-digit counts";
+      return "tag, with a zero count and a link without one";
     case "zh-CN":
-      return "标签，含零计数和四位数计数";
+      return "标签，含零计数和一个无计数的链接";
     case "en-XA":
-      return "[" + "ţåĝ, ŵîţĥ žéŕö åñđ ƒöûŕ-đîĝîţ çöûñţš" + "···············]";
+      return "[" + "ţåĝ, ŵîţĥ å žéŕö çöûñţ åñđ å ļîñķ ŵîţĥöûţ öñé" + "··················]";
   }
 }
 
-/** no records, so nothing to open */
+/** nothing to open, so the links show as text */
 export function storyRelatedWithoutSection(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "no records, so nothing to open";
+      return "nothing to open, so the links show as text";
     case "zh-CN":
-      return "没有纪录，因此无可打开的内容";
+      return "无可打开的内容，因此链接显示为文本";
     case "en-XA":
-      return "[" + "ñö ŕéçöŕđš, šö ñöţĥîñĝ ţö öþéñ" + "············]";
+      return "[" + "ñöţĥîñĝ ţö öþéñ, šö ţĥé ļîñķš šĥöŵ åš ţéẋţ" + "·················]";
   }
 }
 
@@ -1676,36 +1680,44 @@ export function storyRelatedToTag(locale: Locale = getLocale()): string {
   }
 }
 
-/** { $count -> [one] record held *[other] records held } */
-export function storyRelatedRecordsHeld(
+/** { $count -> [one] build with a record *[other] builds with records } */
+export function storyRelatedRecordBuilds(
   args: { count: number },
   locale: Locale = getLocale(),
 ): string {
   switch (locale) {
     case "en":
-      return select(locale, args.count, { one: "record held", other: "records held" }, "other");
+      return select(
+        locale,
+        args.count,
+        { one: "build with a record", other: "builds with records" },
+        "other",
+      );
     case "zh-CN":
-      return select(locale, args.count, { other: "项保持的纪录" }, "other");
+      return select(locale, args.count, { other: "件保持纪录的作品" }, "other");
     case "en-XA":
       return (
         "[" +
-        select(locale, args.count, { one: "ŕéçöŕđ ĥéļđ", other: "ŕéçöŕđš ĥéļđ" }, "other") +
-        "·····]"
+        select(
+          locale,
+          args.count,
+          { one: "ƀûîļđ ŵîţĥ å ŕéçöŕđ", other: "ƀûîļđš ŵîţĥ ŕéçöŕđš" },
+          "other",
+        ) +
+        "········]"
       );
   }
 }
 
-/** { $count -> [one] record *[other] records } */
-export function storyRelatedRecords(args: { count: number }, locale: Locale = getLocale()): string {
+/** records */
+export function storyRelatedRecords(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return select(locale, args.count, { one: "record", other: "records" }, "other");
+      return "records";
     case "zh-CN":
-      return select(locale, args.count, { other: "项纪录" }, "other");
+      return "纪录";
     case "en-XA":
-      return (
-        "[" + select(locale, args.count, { one: "ŕéçöŕđ", other: "ŕéçöŕđš" }, "other") + "···]"
-      );
+      return "[" + "ŕéçöŕđš" + "···]";
   }
 }
 
@@ -1718,25 +1730,6 @@ export function storyRelatedBuilds(args: { count: number }, locale: Locale = get
       return select(locale, args.count, { other: "个作品" }, "other");
     case "en-XA":
       return "[" + select(locale, args.count, { one: "ƀûîļđ", other: "ƀûîļđš" }, "other") + "···]";
-  }
-}
-
-/** { $count -> [one] past record *[other] past records } */
-export function storyRelatedPastRecords(
-  args: { count: number },
-  locale: Locale = getLocale(),
-): string {
-  switch (locale) {
-    case "en":
-      return select(locale, args.count, { one: "past record", other: "past records" }, "other");
-    case "zh-CN":
-      return select(locale, args.count, { other: "项过往纪录" }, "other");
-    case "en-XA":
-      return (
-        "[" +
-        select(locale, args.count, { one: "þåšţ ŕéçöŕđ", other: "þåšţ ŕéçöŕđš" }, "other") +
-        "·····]"
-      );
   }
 }
 

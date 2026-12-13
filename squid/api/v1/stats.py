@@ -17,14 +17,14 @@ class CatalogueStatsDetail(BaseModel):
 
     builds: int
     """Approved builds, the total of the default build list."""
-    records: int
-    """Current record results, the total of the default record list."""
+    record_builds: int
+    """Approved builds that hold a record now."""
     creators: int
     """Distinct creators and designers credited on approved builds; a claimed account counts once."""
 
     @classmethod
     def from_domain(cls, stats: CatalogueStats) -> CatalogueStatsDetail:
-        return cls(builds=stats.builds, records=stats.records, creators=stats.creators)
+        return cls(builds=stats.builds, record_builds=stats.record_builds, creators=stats.creators)
 
 
 @get(
@@ -38,5 +38,5 @@ class CatalogueStatsDetail(BaseModel):
     opt=contract(cli=transport_only()),
 )
 async def catalogue_stats(statistics: CatalogueStatistics, caller: CurrentCaller) -> CatalogueStatsDetail:
-    """Count approved builds, current records, and credited creators."""
+    """Count approved builds, those holding a record, and credited creators."""
     return CatalogueStatsDetail.from_domain(await statistics.stats())

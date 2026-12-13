@@ -13,14 +13,11 @@ from typing import Literal
 from typing import cast as type_cast
 
 from sqlalchemy import (
-    ARRAY,
-    BigInteger,
     DateTime,
     Integer,
     Nullable,
     Select,
     and_,
-    any_,
     cast,
     false,
     func,
@@ -28,14 +25,14 @@ from sqlalchemy import (
     null,
     or_,
     select,
-    true,
 )
 from sqlalchemy.dialects.postgresql import Range
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased, joinedload
 from whenever import Instant
 
-from squid.core.builds.application.queries import BuildRecordSummary
+from squid.core.builds.domain import BuildStatus
+from squid.core.builds.models import Build
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.errors import DataIntegrityError
 from squid.core.records.application.metrics import RecordMetric, holder_metrics
@@ -455,34 +452,17 @@ async def _results(session: AsyncSession, build_ids: Collection[int]) -> dict[tu
     return held
 
 
-async def build_title_counts(session: AsyncSession, build_ids: Collection[int]) -> dict[int, BuildRecordSummary]:
-    """Count the titles each build holds and formerly held, grouped as `build_titles` groups them."""
-    if not build_ids:
-        return {}
-    builds = TimelineOutcomeBuild
-    holders = select(builds.build_id, builds.outcome_id).where(builds.build_id.in_(build_ids), ~builds.tied).cte()
-    # Look up the page's outcomes in batches. Unrestricted joins can scan both timelines for a small page.
-    outcome_ids = cast(select(func.array_agg(func.distinct(holders.c.outcome_id))).scalar_subquery(), ARRAY(BigInteger))
-    current = select(TimelineCurrent.outcome_id, TimelineCurrent.title_id, true().label("current")).where(
-        TimelineCurrent.outcome_id == any_(outcome_ids)
+def record_holders(build_ids: Collection[int] | None = None) -> Select[int]:
+    """Select the approved builds, of `build_ids` if given, that hold a named title now, each once."""
+    named = select(RecordDefinition.record_id).where(RecordDefinition.record_id == TimelineCurrent.title_id)
+    holders = (
+        select(TimelineOutcomeBuild.build_id)
+        .join(TimelineCurrent, TimelineCurrent.outcome_id == TimelineOutcomeBuild.outcome_id)
+        .join(Build, Build.id == TimelineOutcomeBuild.build_id)
+        .where(~TimelineOutcomeBuild.tied, Build.submission_status == BuildStatus.APPROVED, named.exists())
+        .distinct()
     )
-    past = select(TimelinePeriod.outcome_id, TimelinePeriod.title_id, false()).where(
-        TimelinePeriod.outcome_id == any_(outcome_ids)
-    )
-    appearances = current.union_all(past).subquery()
-    titles = (
-        select(holders.c.build_id, appearances.c.title_id, func.bool_or(appearances.c.current).label("current"))
-        .join_from(holders, appearances, holders.c.outcome_id == appearances.c.outcome_id)
-        .group_by(holders.c.build_id, appearances.c.title_id)
-        .subquery()
-    )
-    definition = select(RecordDefinition.record_id).where(RecordDefinition.record_id == titles.c.title_id)
-    rows = await session.execute(
-        select(titles.c.build_id, func.count().filter(titles.c.current), func.count().filter(~titles.c.current))
-        .where(definition.exists())
-        .group_by(titles.c.build_id)
-    )
-    return {build_id: BuildRecordSummary(current, former) for build_id, current, former in rows}
+    return holders if build_ids is None else holders.where(TimelineOutcomeBuild.build_id.in_(build_ids))
 
 
 async def build_titles(session: AsyncSession, build_ids: Collection[int]) -> dict[int, BuildRecords]:

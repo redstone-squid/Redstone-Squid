@@ -237,12 +237,11 @@ export function buildShareImage(build: NamedBuild & Pick<BuildIdentity, "preview
     : { src, alt, width, height };
 }
 
-/** A creator's share card text: their build count and records held, then any bio. */
+/** A creator's share card text: their build count and how many hold records, then any bio. */
 export function creatorShareDescription(stats: CreatorStats, bio?: string | null): string {
-  const held = stats.records_held.length;
   return [
     m.buildsCount({ count: stats.build_count }),
-    held > 0 && m.buildHoldsRecords({ count: held }),
+    stats.record_builds > 0 && m.creatorShareRecordBuilds({ count: stats.record_builds }),
     bio,
   ]
     .filter(Boolean)

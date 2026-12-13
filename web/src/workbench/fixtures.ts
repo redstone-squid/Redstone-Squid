@@ -517,7 +517,7 @@ export function creatorFixtures() {
       { id: 901, catalogue_name: fixtureName(m.storyFastestFlushDoor()), edition: "Java" },
       { id: 902, catalogue_name: fixtureName(m.storySmallestIris()), edition: "Java" },
     ],
-    records_ever: 4,
+    record_builds: 2,
     collaborators: [{ name: "红石猫", account_id: null, shared_builds: 1 }],
   };
   const name: CreditedNameSummary = {
@@ -538,8 +538,8 @@ export function creatorFixtures() {
     stats: {
       build_count: 0,
       builds_by_year: [],
+      record_builds: 0,
       records_held: [],
-      records_ever: 0,
       collaborators: [],
     },
     unlinked_credits: [],
@@ -668,6 +668,7 @@ export function buildDetailScenarios(): Record<"door" | "extender", BuildDetail>
             },
           ],
           since: "2026-01-12T00:00:00Z",
+          headline: true,
         },
       ],
       records_former: [

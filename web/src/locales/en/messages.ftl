@@ -64,10 +64,7 @@ builds-past-end-detail = These builds end at page { NUMBER($last) }.
 builds-last-page = Go to page { NUMBER($last) }
 builds-apply = Apply
 builds-tags = Tags
-build-holds-records = { $count ->
-    [one] Holds a record
-   *[other] Holds { NUMBER($count) } records
-}
+build-holds-record = Holds a record
 creator-claims = Your credit claims
 creator-claims-empty = No credit claims yet.
 creator-claim-approved = Approved
@@ -512,7 +509,7 @@ story-close = Close
 story-view-full-size = View full size
 story-zoom = Zoom
 story-image-could-not-be-loaded = Image could not be loaded
-story-records-held = Records held
+story-records-held = Builds with records
 story-3-gt-faster-than-the-last-holder = 3 gt faster than the last holder
 story-12-jan-2026 = 12 Jan 2026
 story-8-gt-3-gt-faster = 8 gt, 3 gt faster
@@ -1098,28 +1095,21 @@ story-remove-file = Remove { $name }
 story-use-as-cover = Use { $name } as the cover
 story-files-summary = { $ready } files ready, { $failed } failed
 story-build-filters = Build filters
-story-relatedlinks-description = Counts of related records, under the page header.
+story-relatedlinks-description = Links to related pages, with their counts, under the page header.
 story-related-count = { NUMBER($count) }
 story-related-under-header = under a creator's page header
-story-related-zero-counts = tag, with zero and four-digit counts
-story-related-without-section = no records, so nothing to open
+story-related-zero-counts = tag, with a zero count and a link without one
+story-related-without-section = nothing to open, so the links show as text
 story-related-to-creator = Related to this creator
 story-related-to-tag = Related to this tag
-story-related-records-held = { $count ->
-    [one] record held
-   *[other] records held
+story-related-record-builds = { $count ->
+    [one] build with a record
+   *[other] builds with records
     }
-story-related-records = { $count ->
-    [one] record
-   *[other] records
-    }
+story-related-records = records
 story-related-builds = { $count ->
     [one] build
    *[other] builds
-    }
-story-related-past-records = { $count ->
-    [one] past record
-   *[other] past records
     }
 story-vote = Vote
 story-follow = Follow
@@ -1634,6 +1624,7 @@ build-component-restrictions = Component restrictions
 build-miscellaneous-restrictions = Miscellaneous restrictions
 build-category-other = Other
 build-records = Records held
+build-records-more = More records
 build-category-records = Records in this category
 build-category-records-in-edition = { $edition } records in this category
 build-specifications = Specifications
@@ -1759,7 +1750,7 @@ record-related-past-holders = { $count ->
    *[other] past holders
 }
 creator-records-held = Records
-creator-records-ever = Records, past and present
+creator-record-builds = Builds with records
 creator-unnamed = Unnamed creator
 creator-hidden = Hidden profile
 creator-hidden-detail = This creator has hidden their profile. Their builds still show the names they were credited under.
@@ -1777,6 +1768,14 @@ creator-related-builds = { $count ->
     [one] build
    *[other] builds
 }
+creator-related-record-builds = { $count ->
+    [one] build with a record
+   *[other] builds with records
+}
+creator-share-record-builds = { $count ->
+    [one] { NUMBER($count) } build with a record
+   *[other] { NUMBER($count) } builds with records
+}
 creator-about = About
 creator-identities = Linked accounts
 creator-identity-discord = Discord
@@ -1784,10 +1783,6 @@ creator-identity-java = Java
 creator-identity-bedrock = Bedrock
 creator-also-credited = Also credited as
 creator-records-none = Holds no records right now.
-creator-records-past = { $count ->
-    [one] Held 1 other record in the past.
-   *[other] Held { $count } other records in the past.
-}
 creator-account-builds-empty = No published builds yet.
 creator-builds-table = Builds by { $name }
 creator-details = About { $name }
@@ -1798,10 +1793,7 @@ creator-busiest-year-value = { $count ->
     [one] { $year }, 1 build
    *[other] { $year }, { $count } builds
 }
-creator-records-more = { $count ->
-    [one] Show 1 more record
-   *[other] Show { $count } more records
-}
+creator-records-more = Show more records
 creator-collaborators = Frequent collaborators
 creator-shared-builds = { $count ->
     [one] 1 shared build
@@ -2272,12 +2264,12 @@ notifications-draft-shared-untitled = You were invited to edit a draft
 notifications-staff-submission = A build is waiting for review
 notifications-record-gained = { $count ->
     [one] New record
-   *[other] { NUMBER($count) } new records
+   *[other] New records
 }
 notifications-record-gained-detail = { $records }, held by { $build }
 notifications-record-retired = { $count ->
     [one] A record you follow was retired
-   *[other] { NUMBER($count) } records you follow were retired
+   *[other] Records you follow were retired
 }
 catalogue-more = More
 build-iteration-submit = Submit an iteration
@@ -2395,10 +2387,7 @@ tags-related-builds = { $count ->
     [one] build
    *[other] builds
 }
-tags-related-records = { $count ->
-    [one] record
-   *[other] records
-}
+tags-related-records = records
 tags-definition = Definition
 tags-no-definition = No definition yet. The door rules describe it.
 tags-also-counts = A { $name } build also counts as { $tiers }.

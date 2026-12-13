@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol
 
-from squid.core.builds.application.queries import BuildRecordSummary, PublicBuildMention, PublicBuildSummary
+from squid.core.builds.application.queries import PublicBuildMention, PublicBuildSummary
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.pagination import Page, PageSelector
 from squid.core.records.application.candidates import CandidateBuild
@@ -110,7 +110,7 @@ class PublicBuildSummaryReader(Protocol):
     """Load only build fields approved for public record details."""
 
     async def get_public_summaries(
-        self, build_ids: Sequence[int], *, include_record_counts: bool = True
+        self, build_ids: Sequence[int], *, include_holding: bool = True
     ) -> Sequence[PublicBuildSummary]: ...
 
 
@@ -204,8 +204,12 @@ class RecordQueryRepository(Protocol):
         """Return the titles each approved build holds, ties or held; builds with none are left out."""
         ...
 
-    async def build_title_counts(self, build_ids: Collection[int]) -> Mapping[int, BuildRecordSummary]:
-        """Count the titles each build holds and formerly held, as `build_titles` groups them."""
+    async def record_holders(self, build_ids: Collection[int]) -> Collection[int]:
+        """Return the approved builds among `build_ids` that hold a record now."""
+        ...
+
+    async def count_record_holders(self) -> int:
+        """Count the approved builds that hold a record now."""
         ...
 
     async def pattern_holders(self, tag_ids: Sequence[int]) -> Mapping[int, Sequence[int]]:
@@ -217,8 +221,6 @@ class RecordQueryRepository(Protocol):
     async def list_published_records(
         self, *, selector: PageSelector, sort: RecordListSort, filters: RecordListFilters, page_size: int
     ) -> Page[TitleResult]: ...
-
-    async def count_published_records(self, *, filters: RecordListFilters) -> int: ...
 
     async def list_record_categories(
         self, *, selector: PageSelector, sort: RecordCategorySort, filters: RecordListFilters, page_size: int

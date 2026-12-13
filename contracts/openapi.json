@@ -44954,7 +44954,7 @@
           "catalogue"
         ],
         "summary": "CatalogueStats",
-        "description": "Count approved builds, current records, and credited creators.",
+        "description": "Count approved builds, those holding a record, and credited creators.",
         "operationId": "catalogue_stats",
         "responses": {
           "200": {
@@ -61510,8 +61510,9 @@
               }
             ]
           },
-          "record_summary": {
-            "$ref": "#/components/schemas/BuildRecordSummary"
+          "holds_record": {
+            "type": "boolean",
+            "default": false
           },
           "credits": {
             "items": {
@@ -61980,8 +61981,9 @@
               }
             ]
           },
-          "record_summary": {
-            "$ref": "#/components/schemas/BuildRecordSummary"
+          "holds_record": {
+            "type": "boolean",
+            "default": false
           },
           "credits": {
             "items": {
@@ -62522,25 +62524,6 @@
           "kind"
         ],
         "title": "BuildOutcomeNotification"
-      },
-      "BuildRecordSummary": {
-        "properties": {
-          "held_count": {
-            "type": "integer",
-            "default": 0
-          },
-          "former_count": {
-            "type": "integer",
-            "default": 0
-          }
-        },
-        "type": "object",
-        "required": [],
-        "title": "BuildRecordSummary",
-        "default": {
-          "held_count": 0,
-          "former_count": 0
-        }
       },
       "BuildSchematicOverview": {
         "properties": {
@@ -63118,6 +63101,10 @@
                 "type": "null"
               }
             ]
+          },
+          "headline": {
+            "type": "boolean",
+            "default": false
           }
         },
         "type": "object",
@@ -63212,7 +63199,7 @@
           "builds": {
             "type": "integer"
           },
-          "records": {
+          "record_builds": {
             "type": "integer"
           },
           "creators": {
@@ -63223,7 +63210,7 @@
         "required": [
           "builds",
           "creators",
-          "records"
+          "record_builds"
         ],
         "title": "CatalogueStatsDetail"
       },
@@ -64651,14 +64638,14 @@
             },
             "type": "array"
           },
+          "record_builds": {
+            "type": "integer"
+          },
           "records_held": {
             "items": {
               "$ref": "#/components/schemas/CreatorRecord"
             },
             "type": "array"
-          },
-          "records_ever": {
-            "type": "integer"
           },
           "collaborators": {
             "items": {
@@ -64672,7 +64659,7 @@
           "build_count",
           "builds_by_year",
           "collaborators",
-          "records_ever",
+          "record_builds",
           "records_held"
         ],
         "title": "CreatorStats"
@@ -74399,8 +74386,9 @@
               }
             ]
           },
-          "record_summary": {
-            "$ref": "#/components/schemas/BuildRecordSummary"
+          "holds_record": {
+            "type": "boolean",
+            "default": false
           },
           "credits": {
             "items": {
@@ -81277,10 +81265,6 @@
           "build_count": {
             "type": "integer"
           },
-          "record_count": {
-            "type": "integer",
-            "description": "Current all-time records matching this tag or a subtype."
-          },
           "illustration": {
             "oneOf": [
               {
@@ -81374,7 +81358,6 @@
           "numeric_step",
           "opposite_names",
           "query_name",
-          "record_count",
           "record_operator",
           "restriction_type",
           "revision",
@@ -81738,10 +81721,6 @@
           "build_count": {
             "type": "integer"
           },
-          "record_count": {
-            "type": "integer",
-            "description": "Current all-time records matching this tag or a subtype."
-          },
           "illustration": {
             "oneOf": [
               {
@@ -81797,7 +81776,6 @@
           "name",
           "numeric_step",
           "query_name",
-          "record_count",
           "record_operator",
           "restriction_type",
           "slug",

@@ -17,7 +17,6 @@ const base = {
   aliases: [],
   description: null,
   build_count: 0,
-  record_count: 0,
   illustration: null,
   example: null,
   family: null,
@@ -42,7 +41,6 @@ const fixtureTags: TagSummary[] = [
     group: "door_block_arrangement",
     description: "The closed door fills a flat rectangle.",
     build_count: 12,
-    record_count: 3,
   },
   {
     ...base,
@@ -56,7 +54,6 @@ const fixtureTags: TagSummary[] = [
     family: seamless,
     broader: [3],
     build_count: 4,
-    record_count: 2,
   },
   {
     ...base,
@@ -70,7 +67,6 @@ const fixtureTags: TagSummary[] = [
     description: "Circuitry is hidden in the open hallway.",
     family: seamless,
     build_count: 9,
-    record_count: 5,
   },
   {
     ...base,

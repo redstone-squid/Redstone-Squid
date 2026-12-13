@@ -1,5 +1,7 @@
 # Headline records
 
+Done, except the items under Later.
+
 ## Problem
 
 A build qualifies for every subset of its restrictions, so it competes in roughly 2^k

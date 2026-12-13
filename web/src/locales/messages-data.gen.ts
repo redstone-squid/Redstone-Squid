@@ -360,15 +360,15 @@ export function storyImageCouldNotBeLoaded(locale: Locale = getLocale()): string
   }
 }
 
-/** Records held */
+/** Builds with records */
 export function storyRecordsHeld(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Records held";
+      return "Builds with records";
     case "zh-CN":
-      return "保持的纪录";
+      return "保持纪录的作品";
     case "en-XA":
-      return "[" + "Ŕéçöŕđš ĥéļđ" + "·····]";
+      return "[" + "Ɓûîļđš ŵîţĥ ŕéçöŕđš" + "········]";
   }
 }
 

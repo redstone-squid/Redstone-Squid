@@ -3412,7 +3412,7 @@ export const titleBaselineSet = <ThrowOnError extends boolean = false>(options: 
 /**
  * CatalogueStats
  *
- * Count approved builds, current records, and credited creators.
+ * Count approved builds, those holding a record, and credited creators.
  */
 export const catalogueStats = <ThrowOnError extends boolean = false>(options?: Options<CatalogueStatsData, ThrowOnError>): RequestResult<CatalogueStatsResponses, CatalogueStatsErrors, ThrowOnError> => (options?.client ?? client).get<CatalogueStatsResponses, CatalogueStatsErrors, ThrowOnError>({ url: '/v1/stats', ...options });
 

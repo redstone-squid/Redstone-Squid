@@ -138,8 +138,7 @@
           icon: Blocks,
         },
         {
-          label: m.tagsRelatedRecords({ count: tag.record_count }),
-          count: String(tag.record_count),
+          label: m.tagsRelatedRecords(),
           href: recordsHref,
           icon: Trophy,
         },

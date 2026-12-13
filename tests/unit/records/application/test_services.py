@@ -10,7 +10,6 @@ import pytest
 
 from squid.core.actors import AnonymousActor, WorkerActor
 from squid.core.builds.application.queries import (
-    BuildRecordSummary,
     PublicBuildDimensions,
     PublicBuildMention,
     PublicBuildStatus,
@@ -174,8 +173,11 @@ class FakeRuns:
     async def build_titles(self, build_ids: Collection[int]) -> dict[int, BuildRecords]:
         return {}
 
-    async def build_title_counts(self, build_ids: Collection[int]) -> dict[int, BuildRecordSummary]:
-        return {}
+    async def record_holders(self, build_ids: Collection[int]) -> set[int]:
+        return set()
+
+    async def count_record_holders(self) -> int:
+        return 0
 
     async def pattern_holders(self, tag_ids: Sequence[int]) -> dict[int, list[int]]:
         holders = {
@@ -201,9 +203,6 @@ class FakeRuns:
         page_size: int,
     ) -> Page[TitleResult]:
         return offset_page(self._in_scope(filters), offset=selector.offset, page_size=page_size)
-
-    async def count_published_records(self, *, filters: RecordListFilters = ALL_RECORDS) -> int:
-        return len(self._in_scope(filters))
 
     async def list_record_categories(
         self,
@@ -302,7 +301,7 @@ class FakePublicBuilds:
         return tuple(PublicBuildMention.from_summary(build) for build in await self.get_public_summaries(build_ids))
 
     async def get_public_summaries(
-        self, build_ids: Sequence[int], *, include_record_counts: bool = True
+        self, build_ids: Sequence[int], *, include_holding: bool = True
     ) -> Sequence[PublicBuildSummary]:
         self.requests.append(tuple(build_ids))
         return tuple(self.summaries[build_id] for build_id in build_ids if build_id in self.summaries)

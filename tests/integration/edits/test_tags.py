@@ -77,7 +77,7 @@ async def test_alias_history_fences_legacy_writers_and_current_permissions(
     detail = await tags.public_definition(definition.id)
     assert detail is not None
     assert detail.alias_names == ["Alternate", "Other alias"]
-    assert (detail.build_count, detail.record_count) == (0, 0)
+    assert detail.build_count == 0
     for prefix in ("ReSt", "aLt", " other  A "):
         matches = await tags.public_definitions(
             kind=TagSemanticKind.RESTRICTION, authority=TagAuthority.OFFICIAL, q=prefix

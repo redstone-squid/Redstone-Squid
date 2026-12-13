@@ -33,7 +33,6 @@ from sqlalchemy.sql.selectable import ScalarSelect
 from whenever import Instant
 
 from squid.core.accounts.models import CreatorAlias
-from squid.core.builds.application.queries import BuildRecordSummary
 from squid.core.builds.domain import (
     ANY_DOOR_OPENING,
     DOOR_ORIENTATION_NAMES,
@@ -203,8 +202,15 @@ class PostgresRecordQueries:
     async def build_titles(self, build_ids: Collection[int]) -> dict[int, BuildRecords]:
         return await reads.build_titles(self._active_session(), await self._approved(build_ids))
 
-    async def build_title_counts(self, build_ids: Collection[int]) -> dict[int, BuildRecordSummary]:
-        return await reads.build_title_counts(self._active_session(), await self._approved(build_ids))
+    async def record_holders(self, build_ids: Collection[int]) -> set[int]:
+        if not build_ids:
+            return set()
+        return set(await self._active_session().scalars(reads.record_holders(build_ids)))
+
+    async def count_record_holders(self) -> int:
+        """Count the approved builds that hold a record now."""
+        holders = reads.record_holders().subquery()
+        return await self._active_session().scalar(select(func.count()).select_from(holders)) or 0
 
     async def _approved(self, build_ids: Collection[int]) -> list[int]:
         # A build withdrawn after holding a title keeps its outcomes but shows no titles.
@@ -298,11 +304,6 @@ class PostgresRecordQueries:
         outcomes = dict(rows.all())
         results = [(title, outcomes[outcome], version) for title, outcome, version in page.items]
         return replace(page, items=await describe_results(session, results))
-
-    async def count_published_records(self, *, filters: RecordListFilters = ALL_RECORDS) -> int:
-        """Count current results."""
-        listing = (await self._current(filters)).subquery()
-        return await self._active_session().scalar(select(func.count()).select_from(listing)) or 0
 
     async def list_record_categories(
         self,

@@ -163,12 +163,6 @@ class CatalogueBuildRow:
 
 
 @dataclass(frozen=True, slots=True)
-class BuildRecordSummary:
-    held_count: int = 0
-    former_count: int = 0
-
-
-@dataclass(frozen=True, slots=True)
 class PublicBuildCreator:
     name: str
     account_id: UUID | None
@@ -242,7 +236,8 @@ class PublicBuildSummary:
     updated_at: datetime | None
     details_need_verification: bool = False
     compatibility: BuildCompatibility | None = None
-    record_summary: BuildRecordSummary = BuildRecordSummary()
+    holds_record: bool = False
+    """Whether the build holds a record now. Set only where summaries are read with their records."""
     credits: tuple[PublicBuildCredit, ...] = ()
     dimensions_approximate: bool = False
     reported_volume: int | None = None
@@ -604,7 +599,7 @@ class BuildQueryService:
         """Summarize the builds the caller may see, in requested order, without loading whole builds."""
         async with self._uow_factory() as uow:
             rows = await uow.build_queries.get_summaries(build_ids)
-            summaries = await self._with_record_counts(uow, [row.summary for row in rows])
+            summaries = await self._with_holding(uow, [row.summary for row in rows])
         visible = {row.id for row in await visible_builds(rows, self._actor, self._permissions)}
         return [summary for summary in summaries if summary.id in visible]
 
@@ -613,12 +608,12 @@ class BuildQueryService:
             return await uow.build_queries.get_public_mentions(build_ids)
 
     async def get_public_summaries(
-        self, build_ids: Sequence[int], *, include_record_counts: bool = True
+        self, build_ids: Sequence[int], *, include_holding: bool = True
     ) -> Sequence[PublicBuildSummary]:
-        """Return approved summaries in requested order, optionally including title counts."""
+        """Return approved summaries in requested order, optionally with whether each holds a record."""
         async with self._uow_factory() as uow:
             summaries = await uow.build_queries.get_public_summaries(build_ids)
-            return await self._with_record_counts(uow, summaries) if include_record_counts else summaries
+            return await self._with_holding(uow, summaries) if include_holding else summaries
 
     async def pick(self, *, query: str = "", daily: bool = False) -> int | None:
         """Choose among approved matches. Daily picks use a shared UTC date."""
@@ -636,8 +631,7 @@ class BuildQueryService:
     async def compare(self, build_id: int, other_id: int) -> tuple[PublicBuildSummary, PublicBuildSummary]:
         """Return the two approved builds in link order."""
         builds = {
-            build.id: build
-            for build in await self.get_public_summaries((build_id, other_id), include_record_counts=False)
+            build.id: build for build in await self.get_public_summaries((build_id, other_id), include_holding=False)
         }
         for identifier in (build_id, other_id):
             if identifier not in builds:
@@ -696,7 +690,7 @@ class BuildQueryService:
                 selector=selector,
                 page_size=page_size,
             )
-            return replace(page, items=tuple(await self._with_record_counts(uow, page.items)))
+            return replace(page, items=tuple(await self._with_holding(uow, page.items)))
 
     async def list_catalogue_rows(
         self,
@@ -713,11 +707,11 @@ class BuildQueryService:
             )
 
     @staticmethod
-    async def _with_record_counts(
+    async def _with_holding(
         uow: BuildQueryUnitOfWork, summaries: Sequence[PublicBuildSummary]
     ) -> list[PublicBuildSummary]:
-        counts = await uow.record_queries.build_title_counts([summary.id for summary in summaries])
-        return [replace(summary, record_summary=counts.get(summary.id, BuildRecordSummary())) for summary in summaries]
+        holders = await uow.record_queries.record_holders([summary.id for summary in summaries])
+        return [replace(summary, holds_record=summary.id in holders) for summary in summaries]
 
     async def _require_listing(self, statuses: frozenset[BuildStatus], submitter_account_id: int | None) -> None:
         actor = self._actor
@@ -755,9 +749,9 @@ class PublicHistoryReader(Protocol):
     ) -> Page[PublicBuildRevision]: ...
 
 
-class BuildTitleCounts(Protocol):
-    async def build_title_counts(self, build_ids: Collection[int]) -> Mapping[int, BuildRecordSummary]:
-        """Count the record titles each approved build holds and formerly held."""
+class RecordHolders(Protocol):
+    async def record_holders(self, build_ids: Collection[int]) -> Collection[int]:
+        """Return the approved builds among `build_ids` that hold a record now."""
         ...
 
 
@@ -766,7 +760,7 @@ class BuildQueryUnitOfWork(ReadUnitOfWork, Protocol):
     def build_history(self) -> PublicHistoryReader: ...
 
     @property
-    def record_queries(self) -> BuildTitleCounts: ...
+    def record_queries(self) -> RecordHolders: ...
 
     @property
     def builds(self) -> BuildReader: ...

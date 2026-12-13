@@ -10,13 +10,12 @@
   import Section from "@/ui/patterns/Section.svelte";
   import { recordHref } from "./presentation";
 
-  /** The records a creator or a name holds now, then a count of those held in the past. */
+  /** The headline records a creator's or a name's builds hold now. */
   type Props = { stats: CreatorStats };
   let { stats }: Props = $props();
 
   // Records beyond these sit in a disclosure, so a prolific holder's list stays short.
   const RECORDS_SHOWN = 6;
-  const pastRecords = $derived(Math.max(stats.records_ever - stats.records_held.length, 0));
 </script>
 
 {#snippet recordTiles(records: CreatorStats["records_held"])}
@@ -43,18 +42,10 @@
     {:else}
       {@render recordTiles(stats.records_held.slice(0, RECORDS_SHOWN))}
       {#if stats.records_held.length > RECORDS_SHOWN}
-        <Disclosure
-          summary={m.creatorRecordsMore({ count: stats.records_held.length - RECORDS_SHOWN })}
-        >
+        <Disclosure summary={m.creatorRecordsMore()}>
           {@render recordTiles(stats.records_held.slice(RECORDS_SHOWN))}
         </Disclosure>
       {/if}
     {/if}
-    <!-- Past records are only counted until the API lists them (api-gaps item 83). -->
-    <Layout id="records-past">
-      {#if pastRecords > 0}
-        <Text size="sm" tone="muted">{m.creatorRecordsPast({ count: pastRecords })}</Text>
-      {/if}
-    </Layout>
   </Layout>
 </Section>

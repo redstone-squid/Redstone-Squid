@@ -2,7 +2,6 @@
   import { collectionRoute, creatorRoute, settingRoute } from "@/navigation/accounts";
   import Bell from "@lucide/svelte/icons/bell";
   import Blocks from "@lucide/svelte/icons/blocks";
-  import History from "@lucide/svelte/icons/history";
   import Trophy from "@lucide/svelte/icons/trophy";
   import BellOff from "@lucide/svelte/icons/bell-off";
   import EyeOff from "@lucide/svelte/icons/eye-off";
@@ -98,9 +97,6 @@
     ...(profile.pronouns == null ? [] : [profile.pronouns]),
     ...(profile.joined_at == null ? [] : [m.creatorJoined({ date: new Date(profile.joined_at) })]),
   ]);
-  const pastRecords = $derived(
-    Math.max((stats?.records_ever ?? 0) - (stats?.records_held.length ?? 0), 0),
-  );
   const years = $derived((stats?.builds_by_year ?? []).toSorted((a, b) => a.year - b.year));
 
   // Every year from the first to the last, so a quiet year shows as a gap instead of vanishing.
@@ -114,9 +110,9 @@
     }));
   });
 
-  /** First and busiest years, and records ever held: what the counts above don't say. */
+  /** First and busiest years, and builds holding records: what the counts above don't say. */
   const activity = $derived.by(() => {
-    const records = { term: m.creatorRecordsEver(), value: String(stats?.records_ever ?? 0) };
+    const records = { term: m.creatorRecordBuilds(), value: String(stats?.record_builds ?? 0) };
     const [first] = years;
     if (first === undefined) return [records];
     // The earliest year wins a tie, as the first to reach that count.
@@ -255,7 +251,7 @@
 {#snippet sidebar()}
   <Layout pattern="stack" gap="lg">
     {#if hasAbout}{@render about()}{/if}
-    {#if years.length > 0 || (stats?.records_ever ?? 0) > 0}
+    {#if years.length > 0 || (stats?.record_builds ?? 0) > 0}
       <Section title={m.creatorActivity()} surface>
         <DescriptionList size="sm" items={activity} />
       </Section>
@@ -347,16 +343,10 @@
             icon: Blocks,
           },
           {
-            label: m.catalogueRelatedRecords(),
-            count: String(stats.records_held.length),
-            href: "#records",
+            label: m.creatorRelatedRecordBuilds({ count: stats.record_builds }),
+            count: String(stats.record_builds),
+            href: stats.records_held.length > 0 ? "#records" : undefined,
             icon: Trophy,
-          },
-          {
-            label: m.catalogueRelatedPast(),
-            count: String(pastRecords),
-            href: "#records-past",
-            icon: History,
           },
         ],
       }}

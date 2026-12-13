@@ -96,7 +96,7 @@ const builds = [
     closing_time: 10,
     created_at: "2026-08-01T09:00:00Z",
     updated_at: frozenDate,
-    record_summary: { held_count: 2, former_count: 0 },
+    holds_record: true,
   },
   {
     id: 2,
@@ -822,7 +822,7 @@ async function routeRequest(request: Request): Promise<Response> {
     build_count: 1,
     builds_by_year: [{ year: 2026, count: 1 }],
     records_held: [],
-    records_ever: 0,
+    record_builds: 0,
     collaborators: [],
   };
   // Space Builder's credits all belong to the fixture account; CircuitSage's belong to nobody.
@@ -939,7 +939,7 @@ async function routeRequest(request: Request): Promise<Response> {
         catalogue_name: records[0].catalogue_name,
         edition: records[0].edition,
       })),
-      records_ever: 10,
+      record_builds: 3,
       collaborators: [
         { name: "CircuitSage", account_id: null, shared_builds: 3 },
         {

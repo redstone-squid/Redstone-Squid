@@ -2,7 +2,6 @@
   import * as m from "@/locales/messages-patterns.gen";
   import Bell from "@lucide/svelte/icons/bell";
   import Blocks from "@lucide/svelte/icons/blocks";
-  import History from "@lucide/svelte/icons/history";
   import Pencil from "@lucide/svelte/icons/pencil";
   import Trophy from "@lucide/svelte/icons/trophy";
   import BuildCard from "@/features/catalogue/BuildCard.svelte";
@@ -158,16 +157,10 @@
             icon: Blocks,
           },
           {
-            label: m.storyRelatedRecordsHeld({ count: 6 }),
+            label: m.storyRelatedRecordBuilds({ count: 6 }),
             count: count(6),
             href: "#relatedlinks-held",
             icon: Trophy,
-          },
-          {
-            label: m.storyRelatedPastRecords({ count: 23 }),
-            count: count(23),
-            href: "#relatedlinks-past",
-            icon: History,
           },
         ],
       }}
@@ -181,13 +174,12 @@
       label={m.storyRelatedToTag()}
       items={[
         {
-          label: m.storyRelatedBuilds({ count: 1204 }),
-          count: count(1204),
+          label: m.storyRelatedBuilds({ count: 0 }),
+          count: count(0),
           href: "#relatedlinks-tag-builds",
         },
         {
-          label: m.storyRelatedRecords({ count: 0 }),
-          count: count(0),
+          label: m.storyRelatedRecords(),
           href: "#relatedlinks-tag-records",
         },
       ]}
@@ -198,14 +190,13 @@
       label={m.buildRelated()}
       items={[
         {
-          label: m.storyRelatedRecordsHeld({ count: 0 }),
+          label: m.storyRelatedBuilds({ count: 0 }),
           count: count(0),
-          icon: Trophy,
+          icon: Blocks,
         },
         {
-          label: m.storyRelatedPastRecords({ count: 0 }),
-          count: count(0),
-          icon: History,
+          label: m.storyRelatedRecords(),
+          icon: Trophy,
         },
       ]}
     />

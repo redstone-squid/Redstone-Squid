@@ -38,7 +38,7 @@ from squid.core.records.infrastructure.reads import (
     RecordDefinition,
     TimelineCurrent,
     TimelineOutcome,
-    build_title_counts,
+    record_holders,
     title_definitions,
 )
 from squid.core.tags.domain.models import TagModerationStatus
@@ -261,9 +261,9 @@ class PostgresCollectionRepository:
         build_ids = {row.build_id for row in entries if row.build_id is not None}
         session = self._active_session()
         builds = self._build_queries
-        counts = await build_title_counts(session, build_ids)
+        holders = set(await session.scalars(record_holders(build_ids))) if build_ids else set()
         summaries = {
-            build.id: replace(build, record_summary=counts.get(build.id, build.record_summary))
+            build.id: replace(build, holds_record=build.id in holders)
             for build in await builds.get_public_summaries(tuple(build_ids))
         }
         record_ids = {row.record_id for row in entries if row.record_id is not None}

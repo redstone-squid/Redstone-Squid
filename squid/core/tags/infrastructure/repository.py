@@ -14,7 +14,6 @@ from squid.core.builds.history import HistoryActor
 from squid.core.builds.models import Build
 from squid.core.edits.domain import Revision
 from squid.core.edits.revisions import flush_revision
-from squid.core.records.timeline_models import RecordCategory, TimelineCurrent, TimelineOutcomeBuild
 from squid.core.tags.application import TagDefinitionRepository, TagProposal
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
 from squid.core.tags.models import TagAlias, TagApplicability, TagAssignment, TagDefinition, TagRelation, TagSlug
@@ -93,35 +92,6 @@ class PostgresTagDefinitionRepository(TagDefinitionRepository):
             .group_by(subtypes.c.ancestor_id)
             .subquery()
         )
-        # Patterns and restrictions describe the category. Showcase tags describe its current holders.
-        categories = (
-            select(
-                TimelineCurrent.title_id,
-                func.unnest(RecordCategory.type_ids + RecordCategory.restriction_ids).label("tag_id"),
-            )
-            .join(RecordCategory, RecordCategory.id == TimelineCurrent.category_id)
-            .where(TimelineCurrent.releases.is_(None))
-        )
-        showcases = (
-            select(TimelineCurrent.title_id, TagAssignment.tag_id)
-            .join(TimelineOutcomeBuild, TimelineOutcomeBuild.outcome_id == TimelineCurrent.outcome_id)
-            .join(Build, Build.id == TimelineOutcomeBuild.build_id)
-            .join(TagAssignment, TagAssignment.build_id == Build.id)
-            .join(TagDefinition, TagDefinition.id == TagAssignment.tag_id)
-            .where(
-                TimelineCurrent.releases.is_(None),
-                ~TimelineOutcomeBuild.tied,
-                Build.submission_status == BuildStatus.APPROVED,
-                TagDefinition.semantic_kind == TagSemanticKind.SHOWCASE,
-            )
-        )
-        memberships = categories.union_all(showcases).subquery()
-        records = (
-            select(subtypes.c.ancestor_id, func.count(memberships.c.title_id.distinct()).label("total"))
-            .join(memberships, memberships.c.tag_id == subtypes.c.tag_id)
-            .group_by(subtypes.c.ancestor_id)
-            .subquery()
-        )
         public = (TagDefinition.moderation_status == TagModerationStatus.APPROVED) & ~TagDefinition.withdrawn
         # A broader tier can also be a root. Refreshing it during the relationship load
         # would discard data already loaded for that root.
@@ -129,13 +99,11 @@ class PostgresTagDefinitionRepository(TagDefinitionRepository):
             select(TagDefinition)
             .where(TagDefinition.id.in_(roots))
             .outerjoin(builds, builds.c.ancestor_id == TagDefinition.id)
-            .outerjoin(records, records.c.ancestor_id == TagDefinition.id)
             .options(
                 selectinload(TagDefinition.aliases),
                 selectinload(TagDefinition.applicabilities),
                 selectinload(TagDefinition.broader_tags.and_(public)),
                 with_expression(TagDefinition.build_count, func.coalesce(builds.c.total, 0)),
-                with_expression(TagDefinition.record_count, func.coalesce(records.c.total, 0)),
             )
         )
 

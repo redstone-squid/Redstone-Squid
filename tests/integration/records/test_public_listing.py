@@ -107,16 +107,19 @@ async def test_listing_filters_sorts_and_reports_holder_facts(
         glossary = await uow.tags.get(pattern.id)
         assert glossary is not None
         assert glossary.build_count == 1
-        matching = await records.count_published_records(filters=RecordListFilters(tag_slugs=(pattern.slug,)))
+        matching = (
+            await records.list_published_records(filters=RecordListFilters(tag_slugs=(pattern.slug,)), page_size=1)
+        ).total
         assert matching > 0
-        assert glossary.record_count == matching
         assert glossary.broader_ids == [textile.id]
         for ancestor in ancestors:
             entry = await uow.tags.get(ancestor.id)
             assert entry is not None
             assert entry.build_count == 1
-            inherited_count = await records.count_published_records(filters=RecordListFilters(tag_ids=(ancestor.id,)))
-            assert entry.record_count == inherited_count == matching
+            inherited = await records.list_published_records(
+                filters=RecordListFilters(tag_ids=(ancestor.id,)), page_size=1
+            )
+            assert inherited.total == matching
             if ancestor.id == decorated.id:
                 assert [tag.id for tag in entry.narrower_tags] == [textile.id]
         # Suggestions offer each title once, by the ID its record page uses.
@@ -124,19 +127,15 @@ async def test_listing_filters_sorts_and_reports_holder_facts(
         listed = (await records.list_published_records(page_size=100)).items
         assert sorted(int(title_id) for title_id, _ in suggested) == sorted(r.title_id for r in listed)
         smallest = RecordListFilters(criteria=(RecordCriterion.SMALLEST,), version_scope=RecordVersionShortcut.ALL_TIME)
-        assert await records.count_published_records(filters=smallest) == 2
+        assert (await records.list_published_records(filters=smallest, page_size=1)).total == 2
         catalogue = await records.list_published_records(sort=RecordListSort.CATEGORY, filters=smallest, page_size=2)
         for offset, row in enumerate(catalogue.items):
             assert await records.catalogue_offset(row.title_id, filters=smallest) == offset
         assert await records.catalogue_offset(-1, filters=smallest) is None
         bounded = replace(smallest, measurements=(("volume", 32, 32), ("opening_time", 10, 10)))
-        assert await records.count_published_records(filters=bounded) == 1
-        assert (
-            await records.count_published_records(
-                filters=replace(bounded, measurements=(("retraction_time", 0, None),))
-            )
-            == 0
-        )
+        assert (await records.list_published_records(filters=bounded, page_size=1)).total == 1
+        unbounded = replace(bounded, measurements=(("retraction_time", 0, None),))
+        assert (await records.list_published_records(filters=unbounded, page_size=1)).total == 0
         by_title = await records.list_published_records(sort=RecordListSort.TITLE, filters=smallest, page_size=1)
         (first,) = by_title.items
         assert by_title.next is not None
@@ -164,13 +163,23 @@ async def test_listing_filters_sorts_and_reports_holder_facts(
         assert two.metrics["opening_time"].value == 10
         assert two.status is RecordStatus.RESOLVED
 
-        everything = await records.count_published_records(filters=RecordListFilters())
-        assert await records.count_published_records(filters=RecordListFilters(statuses=(RecordStatus.RESOLVED,))) == (
-            everything
-        )
-        assert await records.count_published_records(filters=RecordListFilters(build_kinds=(BuildKind.EXTENDER,))) == 0
-        assert await records.count_published_records(filters=RecordListFilters(tag_slugs=("no-such-tag",))) == 0
-        assert await records.count_published_records(filters=RecordListFilters(tag_ids=(2**40,))) == 0
+        everything = (await records.list_published_records(filters=RecordListFilters(), page_size=1)).total
+        assert (
+            await records.list_published_records(
+                filters=RecordListFilters(statuses=(RecordStatus.RESOLVED,)), page_size=1
+            )
+        ).total == (everything)
+        assert (
+            await records.list_published_records(
+                filters=RecordListFilters(build_kinds=(BuildKind.EXTENDER,)), page_size=1
+            )
+        ).total == 0
+        assert (
+            await records.list_published_records(filters=RecordListFilters(tag_slugs=("no-such-tag",)), page_size=1)
+        ).total == 0
+        assert (
+            await records.list_published_records(filters=RecordListFilters(tag_ids=(2**40,)), page_size=1)
+        ).total == 0
         all_statuses = RecordListFilters(statuses=(RecordStatus.RESOLVED, RecordStatus.UNRESOLVED))
         page = await records.list_published_records(filters=all_statuses, page_size=1)
         assert page.total == everything
@@ -227,7 +236,7 @@ async def test_listing_filters_sorts_and_reports_holder_facts(
         assert (await records.list_record_categories(filters=square, page_size=5)).total == 2
         wide = replace(all_time, door_opening=DoorOpeningFilter.parse("wide"))
         assert (await records.list_record_categories(filters=wide, page_size=5)).total == 0
-        assert await records.count_published_records(filters=wide) == 0
+        assert (await records.list_published_records(filters=wide, page_size=1)).total == 0
 
         tagged = replace(smallest, tag_slugs=(pattern.slug,))
         (tagged_category,) = (await records.list_record_categories(filters=tagged, page_size=1)).items

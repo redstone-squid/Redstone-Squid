@@ -341,7 +341,7 @@ export type BuildDetail = {
     updated_at: string | null;
     details_need_verification?: boolean;
     compatibility?: BuildCompatibility | null;
-    record_summary?: BuildRecordSummary;
+    holds_record?: boolean;
     credits?: Array<PublicBuildCredit>;
     dimensions_approximate?: boolean;
     reported_volume?: number | null;
@@ -413,7 +413,7 @@ export type BuildEditReview = {
     updated_at: string | null;
     details_need_verification?: boolean;
     compatibility?: BuildCompatibility | null;
-    record_summary?: BuildRecordSummary;
+    holds_record?: boolean;
     credits?: Array<PublicBuildCredit>;
     dimensions_approximate?: boolean;
     reported_volume?: number | null;
@@ -520,14 +520,6 @@ export type BuildMedia = {
 export type BuildOutcomeNotification = {
     kind: 'build_confirmed' | 'build_denied';
     build: NotifiedBuildDetail;
-};
-
-/**
- * BuildRecordSummary
- */
-export type BuildRecordSummary = {
-    held_count?: number;
-    former_count?: number;
 };
 
 /**
@@ -643,6 +635,7 @@ export type BuildTitle = {
     until?: string | null;
     retired?: boolean;
     release?: RecordRelease | null;
+    headline?: boolean;
 };
 
 /**
@@ -681,7 +674,7 @@ export type CatalogueName = {
  */
 export type CatalogueStatsDetail = {
     builds: number;
-    records: number;
+    record_builds: number;
     creators: number;
 };
 
@@ -1117,8 +1110,8 @@ export type CreatorRecord = {
 export type CreatorStats = {
     build_count: number;
     builds_by_year: Array<CreatorYear>;
+    record_builds: number;
     records_held: Array<CreatorRecord>;
-    records_ever: number;
     collaborators: Array<CreatorCollaborator>;
 };
 
@@ -3753,7 +3746,7 @@ export type PublicBuildSummary = {
     updated_at: string | null;
     details_need_verification?: boolean;
     compatibility?: BuildCompatibility | null;
-    record_summary?: BuildRecordSummary;
+    holds_record?: boolean;
     credits?: Array<PublicBuildCredit>;
     dimensions_approximate?: boolean;
     reported_volume?: number | null;
@@ -5628,10 +5621,6 @@ export type TagDetail = {
     aliases: Array<string>;
     description: string | null;
     build_count: number;
-    /**
-     * Current all-time records matching this tag or a subtype.
-     */
-    record_count: number;
     illustration?: PatternIllustration | null;
     example?: PatternExample | null;
     family?: TagFamily | null;
@@ -5749,10 +5738,6 @@ export type TagSummary = {
     aliases: Array<string>;
     description: string | null;
     build_count: number;
-    /**
-     * Current all-time records matching this tag or a subtype.
-     */
-    record_count: number;
     illustration?: PatternIllustration | null;
     example?: PatternExample | null;
     family?: TagFamily | null;

@@ -26,6 +26,7 @@
   import Link from "@/ui/content/Link.svelte";
   import Text from "@/ui/content/Text.svelte";
   import DescriptionList from "@/ui/data/DescriptionList.svelte";
+  import Disclosure from "@/ui/data/Disclosure.svelte";
   import List from "@/ui/data/List.svelte";
   import ListItem from "@/ui/data/ListItem.svelte";
   import StatGroup from "@/ui/data/StatGroup.svelte";
@@ -249,9 +250,22 @@
       values !== undefined && values.length > 0 ? [{ term, value: formatList(values) }] : [],
     ),
   ]);
-  const records = $derived([
-    ...(build.records_held ?? []).map((record) => ({ record, former: false })),
-    ...(build.records_former ?? []).map((record) => ({ record, former: true })),
+  // Headline records come first. The rest follow from them, or are past, so they wait behind
+  // a disclosure: a build with many restrictions holds many narrower records.
+  const held = $derived(build.records_held ?? []);
+  const former = $derived(build.records_former ?? []);
+  const headlines = $derived(held.filter((record) => record.headline));
+  const otherRecords = $derived([
+    ...held.filter((record) => !record.headline).map((record) => ({ record, former: false })),
+    ...former.map((record) => ({ record, former: true })),
+  ]);
+  const relatedRecords = $derived([
+    ...(held.length > 0
+      ? [{ label: m.catalogueRelatedRecords(), href: "#build-records", icon: Trophy }]
+      : []),
+    ...(former.length > 0
+      ? [{ label: m.catalogueRelatedPast(), href: "#build-records", icon: History }]
+      : []),
   ]);
   // A date reads as precisely as it was given; older free-text notes read as written.
   function completed(when: string, evidence: string | null | undefined): string {
@@ -298,25 +312,9 @@
     byline={build.creators.length > 0 ? creators : undefined}
     {breadcrumbs}
     {notice}
-    related={recordsSection
+    related={recordsSection || relatedRecords.length === 0
       ? undefined
-      : {
-          label: m.buildRelated(),
-          items: [
-            {
-              label: m.catalogueRelatedRecords(),
-              count: String(build.records_held?.length ?? 0),
-              href: records.length > 0 ? "#build-records" : undefined,
-              icon: Trophy,
-            },
-            {
-              label: m.catalogueRelatedPast(),
-              count: String(build.records_former?.length ?? 0),
-              href: records.length > 0 ? "#build-records" : undefined,
-              icon: History,
-            },
-          ],
-        }}
+      : { label: m.buildRelated(), items: relatedRecords }}
   >
     {#snippet title()}<BuildLabel {build} formal subtitle={false} />{/snippet}
     {#snippet meta()}
@@ -498,7 +496,7 @@
   </Layout>
   {#if recordsSection}
     {@render recordsSection()}
-  {:else if records.length > 0}
+  {:else if held.length > 0 || former.length > 0}
     <Section id="build-records" title={m.buildRecords()}>
       {#snippet actions()}
         {#each categories as search (search.edition)}
@@ -511,11 +509,24 @@
           >
         {/each}
       {/snippet}
-      <List>
-        {#each records as { record, former } (record.record_id)}
-          <RecordRow {record} {former} />
-        {/each}
-      </List>
+      <Layout pattern="stack" gap="sm">
+        {#if headlines.length > 0}
+          <List>
+            {#each headlines as record (record.record_id)}
+              <RecordRow {record} />
+            {/each}
+          </List>
+        {/if}
+        {#if otherRecords.length > 0}
+          <Disclosure summary={m.buildRecordsMore()} open={headlines.length === 0}>
+            <List>
+              {#each otherRecords as { record, former } (record.record_id)}
+                <RecordRow {record} {former} />
+              {/each}
+            </List>
+          </Disclosure>
+        {/if}
+      </Layout>
     </Section>
   {/if}
   {@render children?.()}
