@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { ChoiceOptionResponse } from "@/generated/types.gen";
   import type { ComponentProps } from "svelte";
   import { claimLabel, compatibilityEdition } from "@/locales/releases";
   import * as m from "@/locales/messages.gen";
@@ -27,7 +28,7 @@
     error?: string;
     disabled?: boolean;
     value: FieldValue;
-    options: { value: string }[];
+    options: ChoiceOptionResponse[];
     labels: ComponentProps<typeof Combobox>["labels"];
     onedit: (value: { editions: EditionClaims[] }) => void;
     onerror: (message: string | null) => void;
@@ -147,18 +148,23 @@
         </Layout>
       {/each}
       {#if editing?.edition === entry.edition}
-        {@const prefix = `${entry.edition} `}
-        {@const releases = options
-          .filter((item) => item.value.startsWith(prefix))
-          .map((item) => ({
-            value: item.value.slice(prefix.length),
-            label: item.value.slice(prefix.length),
-          }))}
+        {@const releases = options.flatMap(({ release }) =>
+          release?.edition === entry.edition
+            ? [
+                {
+                  value: release.number,
+                  label: release.number,
+                  kind: release.kind,
+                  rank: release.rank,
+                },
+              ]
+            : [],
+        )}
         {@const current = editing.claim}
-        {@const start = releases.findIndex((item) => item.value === current.first)}
-        {@const ends = releases
-          .slice(0, start + 1)
-          .filter((item) => item.value.startsWith("Beta ") === current.first.startsWith("Beta "))}
+        {@const start = releases.find((item) => item.value === current.first)}
+        {@const ends = releases.filter(
+          (item) => item.kind === start?.kind && item.rank <= start.rank,
+        )}
         <ChoiceGroup
           label={m.draftCompatibilityKind()}
           name="claim-kind"
@@ -211,7 +217,7 @@
           <Button
             size="sm"
             disabled={disabled ||
-              start < 0 ||
+              start === undefined ||
               (current.kind === "between" && !ends.some((item) => item.value === current.last))}
             onclick={() => apply(entry)}>{m.draftCompatibilityApply()}</Button
           >

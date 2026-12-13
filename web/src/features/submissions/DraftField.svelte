@@ -199,7 +199,7 @@
     error={shown}
     {disabled}
     {value}
-    options={catalogue}
+    options={available}
     labels={comboboxLabels}
     onedit={(next) => commit(next, "now")}
     {onerror}

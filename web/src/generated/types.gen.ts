@@ -767,6 +767,7 @@ export type ChoiceOptionResponse = {
     value: string;
     label: string;
     edition?: 'Java' | 'Bedrock' | null;
+    release?: ReleaseOption | null;
     value_type: 'text' | 'numeric' | 'boolean' | null;
 };
 
@@ -4428,6 +4429,16 @@ export type ReleaseClaim = {
     first: string;
     last?: string | null;
     exclude?: boolean;
+};
+
+/**
+ * ReleaseOption
+ */
+export type ReleaseOption = {
+    edition: 'Java' | 'Bedrock';
+    kind: string;
+    number: string;
+    rank: number;
 };
 
 /**

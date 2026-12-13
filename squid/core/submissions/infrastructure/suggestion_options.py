@@ -85,7 +85,12 @@ class SuggestionFormOptionCatalog(FormOptionCatalog):
             raise ValueError(msg)
 
         result = await self._suggestions.enumerate(source, source_context={"category": category}, locale=locale)
-        choices = tuple(ChoiceOption(item.value, item.label, item.value_type, item.edition) for item in result.items)
+        choices = tuple(
+            ChoiceOption.for_release(MinecraftVersion.parse(item.value), rank)
+            if source == "approved_source_versions"
+            else ChoiceOption(item.value, item.label, item.value_type, item.edition)
+            for rank, item in enumerate(result.items)
+        )
         # Reuse the suggestion source's revision so both clients can cache the same choices.
         return FormOptionSet(source, category, result.revision or 1, choices)
 

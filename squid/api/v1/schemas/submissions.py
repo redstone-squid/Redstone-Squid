@@ -36,6 +36,7 @@ from squid.core.builds.form import (
     VisibilityOperator,
     VisibilityRule,
 )
+from squid.core.builds.form.fields import ReleaseOption
 from squid.core.errors import JSONValue
 from squid.core.errors import ValidationError as DomainValidationError
 from squid.core.submissions.application import (
@@ -105,6 +106,7 @@ class ChoiceOptionResponse(StrictSchema):
     value: Annotated[str, Field(min_length=1, max_length=120)]
     label: str
     edition: Edition | None = Field(default=None, exclude_if=lambda value: value is None)
+    release: ReleaseOption | None = Field(default=None, exclude_if=lambda value: value is None)
     value_type: OptionValueType | None
     """The value a showcase tag option takes with it; null when it takes none."""
 
@@ -114,6 +116,7 @@ class ChoiceOptionResponse(StrictSchema):
             value=option.value,
             label=option.label,
             edition=option.edition,
+            release=option.release,
             # ChoiceOption validates its value type against the same three names.
             value_type=cast(OptionValueType | None, option.value_type),
         )

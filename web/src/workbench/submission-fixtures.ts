@@ -586,9 +586,16 @@ export function draftEditorScenarios() {
       { value: "java-1.21.4", label: "Java 1.21.4", value_type: null },
       { value: "java-1.20.6", label: "Java 1.20.6", value_type: null },
     ],
-    approved_source_versions: ["Java 1.21.4", "Java 1.20.6", "Bedrock 1.21.50"].map((value) => ({
-      value,
-      label: value,
+    approved_source_versions: (
+      [
+        ["Java", "1.21.4"],
+        ["Java", "1.20.6"],
+        ["Bedrock", "1.21.50"],
+      ] as const
+    ).map(([edition, number], rank) => ({
+      release: { edition, number, rank, kind: "release" },
+      value: `${edition} ${number}`,
+      label: `${edition} ${number}`,
       value_type: null,
     })),
     approved_restrictions: [

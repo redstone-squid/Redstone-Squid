@@ -43,7 +43,7 @@ from squid.core.validation import (
     TooShortParams,
     ValidationIssue,
 )
-from squid.core.versions.domain import Edition
+from squid.core.versions.domain import Edition, MinecraftVersion
 from squid.core.versions.errors import InvalidVersionError
 from squid_i18n import md_tr
 
@@ -133,6 +133,16 @@ class VisibilityOperator(StrEnum):
 
 
 @dataclass(frozen=True, slots=True)
+class ReleaseOption:
+    """A claim bound with its rank in the newest-first version catalogue."""
+
+    edition: Edition
+    kind: str
+    number: str
+    rank: int
+
+
+@dataclass(frozen=True, slots=True)
 class ChoiceOption:
     """One stable option value and its already-localized label."""
 
@@ -141,6 +151,12 @@ class ChoiceOption:
     value_type: str | None = None
     """What a showcase tag option takes with it: "text", "numeric", "boolean", or None for nothing."""
     edition: Edition | None = None
+    release: ReleaseOption | None = None
+
+    @classmethod
+    def for_release(cls, version: MinecraftVersion, rank: int) -> Self:
+        release = ReleaseOption(version.edition, version.release_kind, version.number, rank)
+        return cls(str(version), str(version), release=release)
 
     def __post_init__(self) -> None:
         if not self.value.strip() or self.value != self.value.strip() or len(self.value) > 120:

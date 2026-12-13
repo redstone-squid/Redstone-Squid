@@ -47,10 +47,12 @@ class ApprovedSubmissionOptionCatalog(FormOptionCatalog):
         del locale
         if source == "approved_source_versions":
             choices = tuple(
-                ChoiceOption(str(value), str(value))
-                for value in sorted(
-                    await self._versions.list_all(),
-                    key=VersionEntry.newest_first_key,
+                ChoiceOption.for_release(value.version, rank)
+                for rank, value in enumerate(
+                    sorted(
+                        await self._versions.list_all(),
+                        key=VersionEntry.newest_first_key,
+                    )
                 )
             )
             return FormOptionSet(source, category, content_revision(choices), choices)

@@ -62024,6 +62024,16 @@
               null
             ]
           },
+          "release": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ReleaseOption"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "value_type": {
             "oneOf": [
               {
@@ -75454,6 +75464,34 @@
           "kind"
         ],
         "title": "ReleaseClaim"
+      },
+      "ReleaseOption": {
+        "properties": {
+          "edition": {
+            "type": "string",
+            "enum": [
+              "Java",
+              "Bedrock"
+            ]
+          },
+          "kind": {
+            "type": "string"
+          },
+          "number": {
+            "type": "string"
+          },
+          "rank": {
+            "type": "integer"
+          }
+        },
+        "type": "object",
+        "required": [
+          "edition",
+          "kind",
+          "number",
+          "rank"
+        ],
+        "title": "ReleaseOption"
       },
       "ReleaseRange": {
         "properties": {
