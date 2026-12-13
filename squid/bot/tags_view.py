@@ -4,7 +4,8 @@ Tags are put on a build from the build's own editor, not here.
 """
 
 import re
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
 from functools import partial
 from typing import Any, Literal, override
 
@@ -46,32 +47,37 @@ from squid_ui.ext.discord.target_types import ComponentsV2Target
 type ModerationRequest = Callable[[TagDefinition, str], Awaitable[None]]
 
 
-class _ModerationActions(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]):
-    """Portable actions for one tag detail."""
+@dataclass(frozen=True, slots=True)
+class _TagDetail(sl.StatelessComponent[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]):
+    """Show the tag and any moderation actions available to this viewer."""
 
-    def __init__(
-        self,
-        tag: TagDefinition,
-        actions: Sequence[str],
-        request: ModerationRequest,
-    ) -> None:
-        self._tag = tag
-        self._actions = tuple(actions)
-        self._request = request
+    tag: TagDefinition
+    actions: tuple[str, ...]
+    request: ModerationRequest
 
     @override
     def render(self) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]], ...]:
+        tag = self.tag
+        fields = sl.fields(
+            sl.field(tr(t"bot-tags-view-id = ID"), str(tag.id)),
+            sl.field(tr(t"bot-tags-view-kind = Kind"), tag.semantic_kind.value),
+            *((sl.field(tr(t"bot-version-tracking-edition = Edition"), tag.edition),) if tag.edition else ()),
+            sl.field(tr(t"bot-tags-view-value = Value"), tag.value_type.value),
+            sl.field(tr(t"bot-tags-view-query-field = Query field"), tag.query_name or "—"),
+        )
+        if not self.actions:
+            return (fields,)
         return (
-            _tag_fields(self._tag),
+            fields,
             sl.actions(
                 *(
                     sl.action(
                         _action_label(action),
-                        lambda _event, selected=action: self._request(self._tag, selected),
+                        lambda _event, selected=action: self.request(tag, selected),
                         key=action,
                         tone=sl.Tone.DANGER if action in {"reject", "archive"} else sl.Tone.SUCCESS,
                     )
-                    for action in self._actions
+                    for action in self.actions
                 ),
                 key="moderation-actions",
                 overflow="menu",
@@ -151,9 +157,7 @@ class TagsScreen(sd.Screen[None, Any, RedstoneSquid]):
                 identity=lambda tag: str(tag.id),
                 label=lambda tag: tag.display_name,
                 summary=_tag_summary,
-                detail=lambda tag: (
-                    _ModerationActions(tag, actions, self._request_moderation) if actions else _tag_fields(tag)
-                ),
+                detail=lambda tag: _TagDetail(tag, actions, self._request_moderation),
                 pagination=sl.pages.auto(size=15),
                 title=tr(t"bot-tags-view-tag-proposals-awaiting-review = Tag proposals awaiting review"),
                 empty=tr(t"tags-no-proposals-awaiting-review = No tag proposals are awaiting review."),
@@ -250,10 +254,9 @@ class TagsScreen(sd.Screen[None, Any, RedstoneSquid]):
             ),
         )
 
-    def _tag_detail(self, tag: TagDefinition) -> sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]:
-        if TAG_PROPOSAL_ARCHIVE in self.grants and tag.authority is TagAuthority.USER:
-            return _ModerationActions(tag, ("archive",), self._request_moderation)
-        return _tag_fields(tag)
+    def _tag_detail(self, tag: TagDefinition) -> _TagDetail:
+        can_archive = TAG_PROPOSAL_ARCHIVE in self.grants and tag.authority is TagAuthority.USER
+        return _TagDetail(tag, ("archive",) if can_archive else (), self._request_moderation)
 
     @staticmethod
     def _proposal_form() -> sl.forms.FormSpec[sd.Request[Any, Any]]:
@@ -503,16 +506,6 @@ def _unofficial_summary(item: UnofficialName) -> Text:
 
 def _tag_summary(tag: TagDefinition) -> str:
     return f"{tag.display_name} · {tag.semantic_kind.value} · {tag.value_type.value}"
-
-
-def _tag_fields(tag: TagDefinition) -> sl.semantic.Fields:
-    return sl.fields(
-        sl.field(tr(t"bot-tags-view-id = ID"), str(tag.id)),
-        sl.field(tr(t"bot-tags-view-kind = Kind"), tag.semantic_kind.value),
-        *((sl.field(tr(t"bot-version-tracking-edition = Edition"), tag.edition),) if tag.edition else ()),
-        sl.field(tr(t"bot-tags-view-value = Value"), tag.value_type.value),
-        sl.field(tr(t"bot-tags-view-query-field = Query field"), tag.query_name or "—"),
-    )
 
 
 def _action_label(action: str) -> sl.TextLike:
