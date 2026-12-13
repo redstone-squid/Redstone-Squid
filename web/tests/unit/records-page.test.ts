@@ -2,7 +2,7 @@ import { fireEvent, render, screen, within } from "@testing-library/svelte";
 import { describe, expect, it } from "vitest";
 import OpeningFilter from "@/features/catalogue/OpeningFilter.svelte";
 import RecordCategoryTable from "@/features/catalogue/RecordCategoryTable.svelte";
-import RecordSeriesTable from "@/features/catalogue/RecordSeriesTable.svelte";
+import RecordSeriesCards from "@/features/catalogue/RecordSeriesCards.svelte";
 import RecentHolderChanges from "@/features/catalogue/RecentHolderChanges.svelte";
 import RecordReleases from "@/features/catalogue/RecordReleases.svelte";
 import RecordScopePicker from "@/features/catalogue/RecordScopePicker.svelte";
@@ -439,35 +439,28 @@ describe("records page", () => {
     };
   };
 
-  it("puts each series on a row and each size in a column, smallest first", () => {
+  it("heads a series with several sizes and names a lone record's whole category", () => {
     const holder = recordFixtures()[0]?.holders[0];
     if (!holder) throw new Error("The workbench needs a held record fixture.");
-    render(RecordSeriesTable, {
-      records: [
-        sized(1, 1, 2, [holder, { ...holder, build_id: 99 }]),
-        sized(2, 1, 3, []),
-        sized(3, 3, 3, [holder]),
-      ],
-      caption: "Records",
+    const lone = sized(3, 3, 3, [holder]);
+    render(RecordSeriesCards, {
+      records: [sized(1, 1, 2, [holder, { ...holder, build_id: 99 }]), sized(2, 1, 3, []), lone],
     });
 
-    const headers = screen.getAllByRole("columnheader").map((header) => header.textContent.trim());
-    expect(headers.slice(1)).toEqual(["2×2", "3×3"]);
-    const [first, second] = screen.getAllByRole("row").slice(1);
-    if (!first || !second) throw new Error("The table needs a row per series.");
-    const [shared, empty] = within(first).getAllByRole("cell");
-    // A shared record names every holder; a size without one says so.
-    expect(
-      within(shared ?? document.body)
-        .getAllByRole("link")
-        .filter((link) => link.getAttribute("href")?.startsWith("/builds/")),
-    ).toHaveLength(2);
-    expect(within(empty ?? document.body).getByText(m.recordNoneYet())).toBeVisible();
-    // A series without the smallest size leaves its cell empty.
-    expect(within(second).getAllByRole("cell")[0]?.textContent.trim()).toBe("");
+    const series = screen.getByRole("region", { name: "Door 1" });
+    // A shared record gets a card per holder, each leading to the record.
+    const shared = within(series).getAllByRole("link", { name: "2×2" });
+    expect(shared).toHaveLength(2);
+    for (const card of shared) {
+      expect(card).toHaveAttribute("href", "/records/java/1-smallest-2-2-seamless-door");
+    }
+    expect(within(series).getByText(m.recordsSeriesShared())).toBeVisible();
+    expect(within(series).getByText(m.recordNoneYet())).toBeVisible();
+    expect(screen.queryByRole("region", { name: "Door 3" })).toBeNull();
+    expect(screen.getByRole("link", { name: lone.category_name.formal.first_line })).toBeVisible();
   });
 
-  it("lists every frontier point of a size, each linking to the record", () => {
+  it("gives each frontier point a card under its size", () => {
     const holder = recordFixtures()[0]?.holders[0];
     if (!holder) throw new Error("The workbench needs a held record fixture.");
     const point = (volume: number, timings: number[], holder_ids: number[]) => ({
@@ -476,10 +469,11 @@ describe("records page", () => {
       holder_ids,
       tied_ids: [],
     });
-    render(RecordSeriesTable, {
+    const record = sized(1, 1, 2, [holder, { ...holder, build_id: 99 }]);
+    render(RecordSeriesCards, {
       records: [
         {
-          ...sized(1, 1, 2, [holder, { ...holder, build_id: 99 }]),
+          ...record,
           criterion: "frontier",
           metrics: {},
           frontier: {
@@ -487,17 +481,13 @@ describe("records page", () => {
           },
         },
       ],
-      caption: "Records",
     });
 
-    const [cell] = screen.getAllByRole("cell");
-    const points = within(cell ?? document.body).getAllByRole("listitem");
-    expect(points).toHaveLength(2);
-    expect(within(points[1] ?? document.body).getAllByRole("link")[0]).toHaveAttribute(
-      "href",
-      expect.stringMatching(/^\/records\/java\/1-/),
-    );
-    expect(within(points[1] ?? document.body).getByText(/4 gt faster/)).toBeVisible();
+    const cards = screen.getAllByRole("listitem");
+    expect(cards).toHaveLength(2);
+    expect(within(cards[1] ?? document.body).getByText(/4 gt faster/)).toBeVisible();
+    // A lone record's run is labelled with its whole category.
+    expect(screen.getByText(record.category_name.formal.first_line)).toBeVisible();
   });
 
   it("offers one criterion at a time in series and switches view keeping it", () => {

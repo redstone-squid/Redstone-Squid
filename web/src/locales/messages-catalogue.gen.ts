@@ -745,18 +745,18 @@ export function storyRecordrowDescription(locale: Locale = getLocale()): string 
   }
 }
 
-/** One criterion’s records with a row per pattern and a column per size, smallest first. Shared records list each holder; frontier cells list every point. */
-export function storyRecordseriestableDescription(locale: Locale = getLocale()): string {
+/** One criterion’s records as cards, a series’ sizes under its pattern. Shared records and frontier points are outlined together. */
+export function storyRecordseriescardsDescription(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "One criterion’s records with a row per pattern and a column per size, smallest first. Shared records list each holder; frontier cells list every point.";
+      return "One criterion’s records as cards, a series’ sizes under its pattern. Shared records and frontier points are outlined together.";
     case "zh-CN":
-      return "同一标准的纪录：每个图案一行，每个尺寸一列，从最小的开始。共同保持的纪录列出每个持有作品；前沿单元格列出每个点。";
+      return "以卡片列出某一标准的纪录，同一系列的各尺寸归在其图案之下。共同保持的纪录和前沿点以轮廓框在一起。";
     case "en-XA":
       return (
         "[" +
-        "Öñé çŕîţéŕîöñ’š ŕéçöŕđš ŵîţĥ å ŕöŵ þéŕ þåţţéŕñ åñđ å çöļûɱñ þéŕ šîžé, šɱåļļéšţ ƒîŕšţ. Šĥåŕéđ ŕéçöŕđš ļîšţ éåçĥ ĥöļđéŕ; ƒŕöñţîéŕ çéļļš ļîšţ éṽéŕý þöîñţ." +
-        "·····························································]"
+        "Öñé çŕîţéŕîöñ’š ŕéçöŕđš åš çåŕđš, å šéŕîéš’ šîžéš ûñđéŕ îţš þåţţéŕñ. Šĥåŕéđ ŕéçöŕđš åñđ ƒŕöñţîéŕ þöîñţš åŕé öûţļîñéđ ţöĝéţĥéŕ." +
+        "···················································]"
       );
   }
 }

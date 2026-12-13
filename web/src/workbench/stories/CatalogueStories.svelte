@@ -19,7 +19,7 @@
   import RecordDetail from "@/features/catalogue/RecordDetail.svelte";
   import RecordList from "@/features/catalogue/RecordList.svelte";
   import RecordRow from "@/features/catalogue/RecordRow.svelte";
-  import RecordSeriesTable from "@/features/catalogue/RecordSeriesTable.svelte";
+  import RecordSeriesCards from "@/features/catalogue/RecordSeriesCards.svelte";
   import RecordTable from "@/features/catalogue/RecordTable.svelte";
   import SchematicViewer from "@/features/catalogue/SchematicViewer.svelte";
   import List from "@/ui/data/List.svelte";
@@ -355,15 +355,15 @@
 </Story>
 
 <Story
-  name="RecordSeriesTable"
-  source="features/catalogue/RecordSeriesTable.svelte"
-  description={m.storyRecordseriestableDescription()}
+  name="RecordSeriesCards"
+  source="features/catalogue/RecordSeriesCards.svelte"
+  description={m.storyRecordseriescardsDescription()}
 >
   <Variant label={recordCriterionLabel("smallest")}>
-    <RecordSeriesTable records={recordSeriesFixtures()} caption={m.recordsTitle()} />
+    <RecordSeriesCards records={recordSeriesFixtures()} />
   </Variant>
   <Variant label={recordCriterionLabel("frontier")}>
-    <RecordSeriesTable records={frontierSeriesFixtures()} caption={m.recordsTitle()} />
+    <RecordSeriesCards records={frontierSeriesFixtures()} />
   </Variant>
 </Story>
 

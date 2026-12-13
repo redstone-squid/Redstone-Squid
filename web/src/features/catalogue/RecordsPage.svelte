@@ -17,7 +17,7 @@
   import PageHeader from "@/ui/patterns/PageHeader.svelte";
   import ResultsToolbar from "@/ui/patterns/ResultsToolbar.svelte";
   import RecordCategoryTable from "./RecordCategoryTable.svelte";
-  import RecordSeriesTable from "./RecordSeriesTable.svelte";
+  import RecordSeriesCards from "./RecordSeriesCards.svelte";
   import {
     RECORD_KINDS,
     RECORD_SORTS,
@@ -193,11 +193,7 @@
           {/snippet}
         </ResultsToolbar>
         {#if state.view === "series"}
-          <RecordSeriesTable
-            records={listing.items}
-            recordScope={state}
-            caption={m.recordsTitle()}
-          />
+          <RecordSeriesCards records={listing.items} recordScope={state} />
         {:else}
           <RecordCategoryTable
             records={listing.items}

@@ -2626,15 +2626,15 @@ export function recordsSeriesLength(
   }
 }
 
-/** Pattern */
-export function recordsSeriesPattern(locale: Locale = getLocale()): string {
+/** Shared */
+export function recordsSeriesShared(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Pattern";
+      return "Shared";
     case "zh-CN":
-      return "图案";
+      return "共同保持";
     case "en-XA":
-      return "[" + "Þåţţéŕñ" + "···]";
+      return "[" + "Šĥåŕéđ" + "···]";
   }
 }
 
