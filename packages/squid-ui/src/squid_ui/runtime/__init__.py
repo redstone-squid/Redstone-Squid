@@ -9,7 +9,7 @@ from squid_ui.presentation_state import (
     SessionUpdate,
 )
 from squid_ui.runtime.continuations import ActionDiscardedError, Discarded, PostCommitOperation
-from squid_ui.runtime.definition import Component
+from squid_ui.runtime.definition import Component, StatelessComponent
 from squid_ui.runtime.histories import (
     History,
     HistoryEntry,
@@ -59,6 +59,7 @@ __all__ = [
     "ServiceRun",
     "ServiceRunStatus",
     "SessionUpdate",
+    "StatelessComponent",
     "UIExecutionHost",
     "UndoResult",
     "history",

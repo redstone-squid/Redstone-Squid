@@ -33,7 +33,7 @@ from squid_ui.authoring.traversal import map_layout_children, namespace_keys
 from squid_ui.content.assets import Asset
 from squid_ui.context_keys import ContextKey
 from squid_ui.errors import LayoutInvariantError
-from squid_ui.runtime.definition import _CURRENT_CONTEXT, AnyComponent, Component, RuntimeOwner
+from squid_ui.runtime.definition import _CURRENT_CONTEXT, AnyComponent, Component, RuntimeOwner, StatelessComponent
 from squid_ui.runtime.error_boundary import ErrorBoundary
 from squid_ui.runtime.loading import load_until_renderable
 from squid_ui.runtime.preparation import ComponentPreparation, needs_load
@@ -57,6 +57,39 @@ def _document[RenderTargetT: RenderTarget, ContextT = object](
         message = f"{path}: only the root component may return a keyed Document"
         raise LayoutInvariantError(message)
     return document
+
+
+class _InlineRender[RenderTargetT: RenderTarget, ContextT]:
+    """Resolve inline layout while the enclosing component still captures reads."""
+
+    def __init__(self) -> None:
+        self.assets: list[Asset] = []
+        self.needs_expansion = False
+        self.active: set[int] = set()
+
+    def expand(self, node: LayoutNode[RenderTargetT, ContextT], path: str) -> list[LayoutNode[RenderTargetT, ContextT]]:
+        if isinstance(node, Component | Boundary | Contextual):
+            self.needs_expansion = True
+            return [node]
+        if not isinstance(node, StatelessComponent):
+            return [map_layout_children(node, path, self.expand)]
+        if id(node) in self.active:
+            message = f"{path}: stateless component embedding cycle"
+            raise LayoutInvariantError(message)
+        self.active.add(id(node))
+        try:
+            document = _document(node.render(), path)
+            self.assets.extend(document.assets)
+            return self.children(document, path)
+        finally:
+            self.active.remove(id(node))
+
+    def children(
+        self, document: Document[RenderTargetT, ContextT], path: str
+    ) -> list[LayoutNode[RenderTargetT, ContextT]]:
+        return [
+            result for index, child in enumerate(document.children) for result in self.expand(child, f"{path}.{index}")
+        ]
 
 
 class _Caught(Exception):
@@ -238,15 +271,18 @@ class _TreeRender[RenderTargetT: RenderTarget, ContextT = object]:
             with read_only(), capture_reads() as observation, observe_async_bindings() as bindings:
                 value = component.render()
                 own = _document(value, path)
+                inline = _InlineRender[RenderTargetT, ContextT]()
+                nodes = inline.children(own, path)
         finally:
             _CURRENT_CONTEXT.reset(token)
         snapshot = _ComponentRender[RenderTargetT, ContextT](
+            inline.needs_expansion,
             revision,
             path == "$",
             dict(inherited_context),
             local_context,
-            own.children,
-            own.assets,
+            tuple(nodes),
+            (*own.assets, *inline.assets),
             own.key,
             observation,
             observation.addresses(),
@@ -254,7 +290,7 @@ class _TreeRender[RenderTargetT: RenderTarget, ContextT = object]:
         )
         self.observed_addresses.extend(snapshot.addresses)
         self.observed_bindings.extend(snapshot.async_bindings)
-        self.assets.extend(own.assets)
+        self.assets.extend(snapshot.assets)
         render_cache[(component, path)] = snapshot
         # State can move again before delivery. Invalidate speculative placements too.
         if incremental.component_paths is not None:
@@ -368,7 +404,7 @@ class _TreeRender[RenderTargetT: RenderTarget, ContextT = object]:
         try:
             try:
                 self.suspending += suspense is not None
-                nodes = expand_nodes(snapshot.nodes)
+                nodes = expand_nodes(snapshot.nodes) if snapshot.needs_expansion else list(snapshot.nodes)
                 waiting = len(self.deferred) > marks.deferred
             except AtomicResourcePending:
                 if suspense is None:

@@ -85,6 +85,7 @@ class ComponentTree(QueryIndexOwner, Generic[RenderTargetT, ContextT]):  # noqa:
 class _ComponentRender[RenderTargetT: RenderTarget, ContextT = object]:
     """One component's current pure render result and everything that read produced."""
 
+    needs_expansion: bool
     revision: int
     root: bool
     inherited_context: dict[ContextKey[Any], object]

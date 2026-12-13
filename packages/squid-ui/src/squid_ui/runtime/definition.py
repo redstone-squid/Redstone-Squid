@@ -62,7 +62,41 @@ so this is the only way to preserve portable-component substitution.
 _COMPONENT_KEYS = count()
 
 
-class Component(Reactive, Renderable[RenderTargetT, ContextT], ABC, Generic[RenderTargetT, ContextT]):
+class _ContextReader:
+    __slots__ = ()
+
+    @overload
+    def inject[ValueT](self, key: ContextKey[ValueT]) -> ValueT: ...
+
+    @overload
+    def inject[ValueT](self, key: ContextKey[ValueT], default: ValueT) -> ValueT: ...
+
+    def inject[ValueT](self, key: ContextKey[ValueT], default: ValueT | _Missing = _MISSING) -> ValueT:
+        """Read the nearest provided value while rendering."""
+        context = _CURRENT_CONTEXT.get()
+        if context is not None and key in context:
+            return cast(ValueT, context[key])
+        if not isinstance(default, _Missing):
+            return default
+        message = f"no value was provided for context key {key.name!r}"
+        raise LookupError(message)
+
+
+class StatelessComponent(_ContextReader, Renderable[RenderTargetT, ContextT], ABC, Generic[RenderTargetT, ContextT]):
+    """Inline layout that shares its enclosing component's context and control keys.
+
+    Construct it in render(). Keep state, resources and lifecycle hooks on the
+    enclosing Component and pass in values and callbacks.
+    """
+
+    __slots__ = ()
+
+    @abstractmethod
+    def render(self) -> DocumentLike[RenderTargetT, ContextT]:
+        """Return layout synchronously without changing state."""
+
+
+class Component(Reactive, _ContextReader, Renderable[RenderTargetT, ContextT], ABC, Generic[RenderTargetT, ContextT]):
     """A reusable part of an interface, combining state with a render method.
 
     render describes the current layout without changing state. State changes
@@ -189,19 +223,3 @@ class Component(Reactive, Renderable[RenderTargetT, ContextT], ABC, Generic[Rend
             message = "provide() is only available while rendering"
             raise RuntimeError(message)
         context[key] = value
-
-    @overload
-    def inject[ValueT](self, key: ContextKey[ValueT]) -> ValueT: ...
-
-    @overload
-    def inject[ValueT](self, key: ContextKey[ValueT], default: ValueT) -> ValueT: ...
-
-    def inject[ValueT](self, key: ContextKey[ValueT], default: ValueT | _Missing = _MISSING) -> ValueT:
-        """Read the nearest provided value while rendering."""
-        context = _CURRENT_CONTEXT.get()
-        if context is not None and key in context:
-            return cast(ValueT, context[key])
-        if not isinstance(default, _Missing):
-            return default
-        message = f"no value was provided for context key {key.name!r}"
-        raise LookupError(message)
