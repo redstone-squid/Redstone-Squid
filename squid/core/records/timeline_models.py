@@ -229,6 +229,22 @@ class TimelineOutcomeBuild(Base, kw_only=True):
     """Whether the build ties the holders rather than holding."""
 
 
+class TimelineHeadline(Base, kw_only=True):
+    """A title a build holds now without holding a broader one, in some scope.
+
+    `replace_release_timelines` keeps these in step with current outcomes.
+    """
+
+    __tablename__ = "record_headlines"
+    __table_args__ = ({"comment": "Titles a build holds now without holding a broader one, in some scope."},)
+
+    # No foreign key to builds, as for outcome builds.
+    build_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    title_id: Mapped[int] = mapped_column(
+        ForeignKey("record_timeline_titles.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+
+
 class TimelinePeriod(Base, kw_only=True):
     """An outcome during a holder period for a set of exact version IDs."""
 

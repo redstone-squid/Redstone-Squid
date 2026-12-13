@@ -25,6 +25,7 @@ from squid.core.records.application.computation.progress import record_rebuild_c
 from squid.core.records.application.computation.release_history import ReleasePeriod
 from squid.core.records.application.results import RecordOutcome
 from squid.core.records.domain import BuildKind, RecordCriterion
+from squid.core.records.domain.build_records import headline_titles
 from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.events import FrontierGain, RecordChange, RecordChangeKind
 from squid.core.records.infrastructure.categories import category_ids
@@ -33,7 +34,9 @@ from squid.core.records.models import (
     ComputationRun,
 )
 from squid.core.records.timeline_models import (
+    RecordCategory,
     TimelineCurrent,
+    TimelineHeadline,
     TimelineOutcome,
     TimelineOutcomeBuild,
     TimelinePeriod,
@@ -64,7 +67,9 @@ async def replace_release_timelines(
     the accepted `run`, and the titles take its input generation. Return how each
     changed title's current result changed, by scope; frontier gains are left out
     until the kind's frontier is baselined. With `restore_all_time`, adding a missing
-    all-time result to an existing title produces no record change.
+    all-time result to an existing title produces no record change. Builds that held or
+    hold a changed result get their headline titles recomputed, every holder when
+    `categories` is None.
     """
     ids = await category_ids(session, kind, {*(period.category for period in periods), *(categories or ()), *skip})
     keys = None if categories is None else {ids[category] for category in categories}
@@ -144,6 +149,8 @@ async def replace_release_timelines(
 
     retired = [title for title in existing.values() if title.fingerprint]
     if not changed and not retired:
+        if categories is None:
+            await _refresh_headlines(session, await _current_holders(session, kind))
         return ()
     for title in retired:
         # Preserve the title ID if this category gains eligible builds again.
@@ -235,6 +242,18 @@ async def replace_release_timelines(
         frontier_baselined=frontier_baselined,
         restoring_all_time=set(replaced_ids) if restore_all_time else set(),
     )
+    # Every build that held or holds a changed result may gain or lose a broader record.
+    # A full batch rechecks every holder, which also fills a new or repaired table.
+    holders = {
+        build_id
+        for title_id in previous.keys() | current_by_title.keys()
+        if previous.get(title_id) != current_by_title.get(title_id)
+        for outcome_id, _ in (*previous.get(title_id, ()), *current_by_title.get(title_id, ()))
+        for build_id in known[outcome_id].holder_build_ids
+    }
+    await _refresh_headlines(
+        session, holders | await _current_holders(session, kind) if categories is None else holders
+    )
     # Archive after comparing, so a revived frontier title finds its last awarded performances.
     if run is not None:
         await _archive_results(session, run, previous, current_by_title)
@@ -249,6 +268,49 @@ async def replace_release_timelines(
             )
         )
     return changes
+
+
+async def _current_holders(session: AsyncSession, kind: BuildKind) -> set[int]:
+    holders = (
+        select(TimelineOutcomeBuild.build_id)
+        .join(TimelineCurrent, TimelineCurrent.outcome_id == TimelineOutcomeBuild.outcome_id)
+        .join(TimelineTitle, TimelineTitle.id == TimelineCurrent.title_id)
+        .where(TimelineTitle.build_kind == kind, ~TimelineOutcomeBuild.tied)
+        .distinct()
+    )
+    return set(await session.scalars(holders))
+
+
+async def _refresh_headlines(session: AsyncSession, build_ids: Collection[int]) -> None:
+    """Recompute the headline titles of `build_ids` from their current results."""
+    for chunk in batched(sorted(build_ids), 1000, strict=False):
+        record_rebuild_checkpoint("marking headline records")
+        ids = literal(list(chunk), type_=ARRAY(BigInteger))
+        await session.execute(delete(TimelineHeadline).where(TimelineHeadline.build_id == any_(ids)))
+        held: dict[int, list[tuple[int, str, CategoryIdentity, int | None]]] = defaultdict(list)
+        rows = await session.execute(
+            select(
+                TimelineOutcomeBuild.build_id,
+                TimelineCurrent.title_id,
+                TimelineCurrent.criterion,
+                TimelineCurrent.releases,
+                RecordCategory,
+            )
+            .join(TimelineCurrent, TimelineCurrent.outcome_id == TimelineOutcomeBuild.outcome_id)
+            .join(RecordCategory, RecordCategory.id == TimelineCurrent.category_id)
+            .where(TimelineOutcomeBuild.build_id == any_(ids), ~TimelineOutcomeBuild.tied)
+        )
+        for build_id, title_id, criterion, releases, category in rows:
+            identity = category.identity
+            scopes = [None] if releases is None else release_ids(releases)
+            held[build_id].extend((title_id, criterion, identity, scope) for scope in scopes)
+        headlines = [
+            {"build_id": build_id, "title_id": title_id}
+            for build_id, titles in held.items()
+            for title_id in headline_titles(titles)
+        ]
+        if headlines:
+            await session.execute(insert(TimelineHeadline), headlines)
 
 
 async def _archive_results(

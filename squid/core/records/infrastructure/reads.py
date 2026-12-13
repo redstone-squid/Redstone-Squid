@@ -54,6 +54,7 @@ from squid.core.records.models import (
 from squid.core.records.timeline_models import (
     RecordCategory,
     TimelineCurrent,
+    TimelineHeadline,
     TimelineOutcome,
     TimelineOutcomeBuild,
     TimelinePeriod,
@@ -496,6 +497,10 @@ async def build_titles(session: AsyncSession, build_ids: Collection[int]) -> dic
     if not held:
         return {}
     titles = await title_definitions(session, {title_id for _, title_id, _ in held})
+    headlines = select(TimelineHeadline.build_id, TimelineHeadline.title_id).where(
+        TimelineHeadline.build_id.in_(build_ids)
+    )
+    headline_keys = {(build_id, title_id) for build_id, title_id in await session.execute(headlines)}
     snapshot = await ReleaseSnapshot.load(session)
     releases = snapshot.releases
     aliases: dict[int, list[str]] = defaultdict(list)
@@ -531,6 +536,7 @@ async def build_titles(session: AsyncSession, build_ids: Collection[int]) -> dic
                 until=until,
                 retired=not title.fingerprint,
                 release=None if newest is None else RecordRelease.from_version(newest, releases[newest]),
+                headline=(build_id, title_id) in headline_keys,
             )
         )
     return {

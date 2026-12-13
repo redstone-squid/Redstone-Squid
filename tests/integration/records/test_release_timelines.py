@@ -17,6 +17,7 @@ from squid.core.records.domain import BuildKind, RecordCriterion
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape, ExtenderShape
 from squid.core.records.domain.events import RecordChange, RecordChangeKind
 from squid.core.records.domain.frontier import FrontierPoint, FrontierResolution
+from squid.core.records.infrastructure.categories import category_ids
 from squid.core.records.infrastructure.queries import PostgresRecordQueries
 from squid.core.records.infrastructure.reads import (
     release_outcome_at,
@@ -29,6 +30,7 @@ from squid.core.records.models import (
     RulesRevision,
 )
 from squid.core.records.timeline_models import (
+    TimelineHeadline,
     TimelineOutcome,
     TimelineOutcomeBuild,
     TimelinePeriod,
@@ -238,3 +240,33 @@ async def test_changes_group_releases_and_compare_new_releases_with_their_neighb
         }
         (revived, *_) = await publish([held])
         assert (revived.kind, revived.releases) == (RecordChangeKind.REVIVED, None)
+
+
+async def test_losing_a_broader_record_makes_a_narrower_one_a_headline(
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    async with migrated_session_factory.begin() as session:
+        broad = CategoryIdentity(DoorShape("3x3", "Door"))
+        narrow = replace(broad, restriction_ids=(5,))
+        held = ReleasePeriod(
+            category=broad,
+            criterion=RecordCriterion.SMALLEST,
+            held_from=None,
+            held_until=None,
+            releases=None,
+            outcome=RecordOutcome((RecordHolder(1, {}),)),
+            current=True,
+        )
+        await replace_release_timelines(session, BuildKind.DOOR, [held, replace(held, category=narrow)])
+        titles = dict((await session.execute(select(TimelineTitle.category_id, TimelineTitle.id))).all())
+        ids = await category_ids(session, BuildKind.DOOR, [broad, narrow])
+        headlines = select(TimelineHeadline.build_id, TimelineHeadline.title_id)
+        assert set((await session.execute(headlines)).all()) == {(1, titles[ids[broad]])}
+
+        # Only the broad category is republished, yet build 1's narrow record now stands alone.
+        beaten = replace(held, outcome=RecordOutcome((RecordHolder(2, {}),)))
+        await replace_release_timelines(session, BuildKind.DOOR, [beaten], [broad])
+        assert set((await session.execute(headlines)).all()) == {
+            (1, titles[ids[narrow]]),
+            (2, titles[ids[broad]]),
+        }

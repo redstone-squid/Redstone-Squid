@@ -149,6 +149,13 @@ compared by fingerprint, is not rewritten. A title without competitors retires:
 its timeline rows go, and the title keeps its ID, follows and archive, so a
 later competitor revives it. `record_computation_runs` logs published batches.
 
+A **headline record** is one a build holds, in some scope, without holding a broader
+record: same shape and criterion, a subset of the restrictions, thresholds no stricter.
+Every other record the build holds follows from its headline records, so screens show
+these and never count records. Whether a record is a headline depends on other categories'
+results, so each publication rechecks every build that held or holds a changed result,
+and a full batch rechecks every holder. `record_headlines` stores the result.
+
 Every change also appends one snapshot of the title's current outcomes to
 `record_timeline_publications`, which is append-only. `GET /v1/records/{id}`
 takes `at` for the reconstructed history and `as_published_at` for what Squid

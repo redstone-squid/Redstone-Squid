@@ -2,6 +2,7 @@
 
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
+from decimal import Decimal
 from typing import Self, cast
 
 from squid.core.builds.domain import (
@@ -181,6 +182,27 @@ class CategoryIdentity:
 
     def without_restrictions(self) -> Self:
         return replace(self, restriction_ids=(), restriction_values=())
+
+    def is_broader_than(self, other: Self) -> bool:
+        """Whether this category has every build of `other` because it asks for strictly less.
+
+        It has the same shape and a subset of `other`'s restrictions, each threshold equal or looser.
+        """
+        if self == other or self.without_restrictions() != other.without_restrictions():
+            return False
+        if not set(self.restriction_ids) <= set(other.restriction_ids):
+            return False
+        thresholds = {tag_id: (operator, value) for tag_id, operator, value in other.restriction_values}
+        for tag_id, operator, value in self.restriction_values:
+            if (theirs := thresholds.get(tag_id)) is None or theirs[0] != operator:
+                return False
+            if operator == "at_most" and Decimal(value) < Decimal(theirs[1]):
+                return False
+            if operator == "at_least" and Decimal(value) > Decimal(theirs[1]):
+                return False
+            if operator not in ("at_most", "at_least") and value != theirs[1]:
+                return False
+        return True
 
     def display_name(self, name: CatalogueName, criterion: str) -> CatalogueName:
         baseline = display_baseline.get()
