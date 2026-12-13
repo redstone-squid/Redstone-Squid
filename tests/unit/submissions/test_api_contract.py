@@ -234,7 +234,13 @@ class FakeFinalization(ActorBound, SubmissionFinalizationCommands):
 
     @override
     async def submit(
-        self, draft_id: UUID, *, locale: str | None, comment: str | None = None, files: EditFileSelection | None = None
+        self,
+        draft_id: UUID,
+        *,
+        locale: str | None,
+        expected_revision: int | None = None,
+        comment: str | None = None,
+        files: EditFileSelection | None = None,
     ) -> FinalizationJobSnapshot:
         actor = self.acting_actor()
         self.submit_calls.append((draft_id, actor, locale, comment))

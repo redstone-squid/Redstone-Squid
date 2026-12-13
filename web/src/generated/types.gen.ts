@@ -1851,6 +1851,7 @@ export type DraftStatus = 'editing' | 'processing' | 'needs_attention' | 'submit
  * DraftSubmitRequest
  */
 export type DraftSubmitRequest = {
+    base_revision?: number | null;
     files?: EditFileSelection | null;
     comment?: string | null;
 };

@@ -231,7 +231,13 @@ class DraftEditor(Protocol):
         origin: SubmissionOrigin = SubmissionOrigin.WEB,
     ) -> StoredDraft: ...
     async def finish(
-        self, draft_id: UUID, locale: str | None, *, comment: str | None = None, files: EditFileSelection | None = None
+        self,
+        draft_id: UUID,
+        locale: str | None,
+        *,
+        expected_revision: int | None = None,
+        comment: str | None = None,
+        files: EditFileSelection | None = None,
     ) -> DraftEditResult: ...
     async def rebase(self, draft_id: UUID, expected_revision: int) -> StoredDraft: ...
 
@@ -273,6 +279,7 @@ class SubmissionFinalizationService:
         *,
         locale: str | None,
         now: Instant | None = None,
+        expected_revision: int | None = None,
         comment: str | None = None,
         files: EditFileSelection | None = None,
     ) -> SubmissionRequestResult | DraftEditResult:
@@ -287,7 +294,15 @@ class SubmissionFinalizationService:
         if current.edit_source is not None:
             if self.editor is None:
                 raise InvalidStateError
-            return await self.editor.finish(draft_id, locale, comment=comment, files=files)
+            return await self.editor.finish(
+                draft_id, locale, expected_revision=expected_revision, comment=comment, files=files
+            )
+        if (
+            expected_revision is not None
+            and current.snapshot.status not in {DraftStatus.PROCESSING, DraftStatus.SUBMITTED}
+            and current.snapshot.revision != expected_revision
+        ):
+            raise DraftRevisionConflictError(expected=expected_revision, current=current.snapshot.revision)
         if files is not None:
             msg = "File edits require a draft of a published build."
             raise ValidationError(msg)

@@ -36,7 +36,7 @@ from squid.core.submissions.application.drafts import (
 )
 from squid.core.submissions.application.forms import SubmissionFormService
 from squid.core.submissions.application.prefill import prefill_submission
-from squid.core.submissions.domain import DraftStatus
+from squid.core.submissions.domain import DraftRevisionConflictError, DraftStatus
 from squid.core.submissions.domain.build_edit import DraftEditResult, DraftEditSource, DraftFileEdit, EditFileSelection
 from squid.core.submissions.errors import DraftStateConflictError
 from squid.core.unit_of_work import UnitOfWorkFactory
@@ -229,7 +229,13 @@ class BuildDraftEditor:
             return rebased
 
     async def finish(
-        self, draft_id: UUID, locale: str | None, *, comment: str | None = None, files: EditFileSelection | None = None
+        self,
+        draft_id: UUID,
+        locale: str | None,
+        *,
+        expected_revision: int | None = None,
+        comment: str | None = None,
+        files: EditFileSelection | None = None,
     ) -> DraftEditResult:
         actor = self._actor
         async with self.factory() as uow:
@@ -240,6 +246,8 @@ class BuildDraftEditor:
             assert source is not None
             if source.result is not None:
                 return source.result
+            if expected_revision is not None and current.snapshot.revision != expected_revision:
+                raise DraftRevisionConflictError(expected=expected_revision, current=current.snapshot.revision)
             if current.snapshot.status not in {DraftStatus.EDITING, DraftStatus.NEEDS_ATTENTION}:
                 raise DraftStateConflictError(current.snapshot.status.value, operation="submit")
             build = await uow.builds.get_for_update(source.build_id)

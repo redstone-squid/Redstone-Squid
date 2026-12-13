@@ -530,6 +530,7 @@
             ...(edit
               ? {
                   body: {
+                    base_revision: sync.revision,
                     comment: present(comment) ?? null,
                     files: {
                       remove_media: removedMedia,
@@ -569,7 +570,7 @@
                     },
                   },
                 }
-              : {}),
+              : { body: { base_revision: sync.revision } }),
             client: api.client,
             headers,
             path: { draft_id: draft.id },
@@ -591,7 +592,7 @@
       }
     } catch (caught) {
       const error = ApiError.from(caught);
-      if (edit && error.conflict) stale = true;
+      if (edit && error.conflict && error.problem?.resource !== "submission_draft") stale = true;
       else failure = errorMessage(error);
     }
     submitting = false;

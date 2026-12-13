@@ -554,6 +554,7 @@ class DraftManifestUpgradeRequest(StrictSchema):
 
 
 class DraftSubmitRequest(StrictSchema):
+    base_revision: int | None = Field(default=None, ge=0)
     files: EditFileSelection | None = None
     comment: str | None = Field(default=None, max_length=1000)
 

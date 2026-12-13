@@ -65378,6 +65378,16 @@
       },
       "DraftSubmitRequest": {
         "properties": {
+          "base_revision": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "files": {
             "oneOf": [
               {

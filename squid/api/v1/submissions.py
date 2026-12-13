@@ -155,7 +155,13 @@ class SubmissionFinalizationCommands(Protocol):
     def editor(self) -> DraftEditor | None: ...
 
     async def submit(
-        self, draft_id: UUID, *, locale: str | None, comment: str | None = None, files: EditFileSelection | None = None
+        self,
+        draft_id: UUID,
+        *,
+        locale: str | None,
+        expected_revision: int | None = None,
+        comment: str | None = None,
+        files: EditFileSelection | None = None,
     ) -> SubmissionRequestResult | DraftEditResult: ...
 
     async def status(self, draft_id: UUID) -> SubmissionRequestResult | DraftEditResult | None: ...
@@ -693,6 +699,7 @@ async def submit_draft(
     snapshot = await finalization.submit(
         draft_id,
         locale=locale_for_request(request),
+        expected_revision=data.base_revision if data else None,
         comment=data.comment if data else None,
         files=data.files if data else None,
     )
