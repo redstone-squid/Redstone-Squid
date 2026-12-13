@@ -10,7 +10,7 @@ import squid_ui as sl
 import squid_ui_widgets as sp
 from squid.bot.catalogue import CATALOGUE_PAGE_SIZE, MAX_CATALOGUE_PAGE_SIZE
 from squid.bot.catalogue.build_records import history_action
-from squid.bot.catalogue.record_display import BuildOpener, record_result_line, record_results
+from squid.bot.catalogue.record_display import BuildOpener, RecordResults, record_result_line
 from squid.bot.catalogue.rows import catalogue_row
 from squid.bot.follows import follow_control
 from squid.bot.routes import AppNode, AppRequest
@@ -94,7 +94,7 @@ def record_browser(
             details.append(sl.note(md_tr(t"record-browse-changed = Changed {changed_at}")))
         if record.refresh_pending:
             details.append(sl.note(tr(t"record-browse-pending = Newer inputs are waiting to be checked.")))
-        return record_results(
+        return RecordResults(
             record.catalogue_name.formal,
             record.criterion,
             record.holder_build_ids,

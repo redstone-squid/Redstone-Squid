@@ -11,7 +11,7 @@ from squid.bot.app import RedstoneSquid
 from squid.bot.catalogue import MAX_CATALOGUE_PAGE_SIZE
 from squid.bot.catalogue.build_label import build_count, build_label, build_subtitle
 from squid.bot.catalogue.build_records import history_action
-from squid.bot.catalogue.record_display import BuildOpener, record_result_line, record_results
+from squid.bot.catalogue.record_display import BuildOpener, RecordResults, record_result_line
 from squid.bot.catalogue.rows import DETAIL_INDENT, build_row, catalogue_row
 from squid.bot.catalogue.search.clauses import CatalogueQuery
 from squid.bot.catalogue.search.help import baseline_search_hint
@@ -360,7 +360,7 @@ class _GroupedBuildDetail(sl.Component[ComponentsV2Target, AppRequest]):
 
     def _record_detail(self, record: RecordSearchHit) -> AppNode:
         metrics = ", ".join(f"{key}: {value}" for key, value in record.metrics.items())
-        return record_results(
+        return RecordResults(
             record.catalogue_name.formal,
             RecordCriterion(record.criterion),
             record.holder_build_ids,
@@ -526,7 +526,7 @@ class SearchScreen(sd.Screen[None, Any, RedstoneSquid]):
             details.append(sl.action_row(history_action(hit.record_id, hit.release)))
             if hit.matched_holder_id is not None and hit.metrics:
                 details.insert(0, sl.paragraph(_detail_text(hit)).truncate())
-            return record_results(
+            return RecordResults(
                 hit.catalogue_name.formal,
                 RecordCriterion(hit.criterion),
                 hit.holder_build_ids,

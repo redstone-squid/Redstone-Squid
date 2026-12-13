@@ -1,7 +1,9 @@
 """Shared record rows for catalogue browsing and search."""
 
 from collections.abc import Awaitable, Callable, Sequence
+from dataclasses import KW_ONLY, dataclass
 from functools import partial
+from typing import override
 
 import squid_ui as sl
 from squid.bot.catalogue.build_label import build_label
@@ -15,6 +17,7 @@ from squid.core.records.domain.models import BuildKind, RecordCriterion, RecordV
 from squid.core.search.application.results import RecordSearchHit
 from squid.core.vocabulary import BUILD_KINDS, VERSION_SCOPES
 from squid_i18n import Text
+from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 type BuildOpener = Callable[[int, sl.PressEvent[AppRequest]], Awaitable[None]]
 
@@ -54,46 +57,52 @@ def record_result_line(record: PublicRecordSummary | RecordSearchHit) -> Text:
     return Text.join(" · ", parts)
 
 
-def record_results(
-    heading: FormalHeading,
-    criterion: RecordCriterion,
-    holders: Sequence[int],
-    open_build: BuildOpener,
-    *,
-    render_line: Callable[[str], sl.TextLike] = sl.plain,
-    build_kind: BuildKind | None = None,
-    release: str | None = None,
-    current_holder: int | None = None,
-    details: Sequence[AppNode] = (),
-) -> AppNode:
-    """Show the record and its holders, with room for publication or search details."""
-    scope = release or VERSION_SCOPES[RecordVersionShortcut.ALL_TIME]
-    others = tuple(build_id for build_id in holders if build_id != current_holder)
-    return sl.section(
-        sl.paragraph(render_line(heading.second_line)) if heading.second_line else None,
-        sl.note(Text(t"{BUILD_KINDS[build_kind]} · {scope}") if build_kind else scope),
-        sl.paragraph(_comparison_rule(criterion)),
-        *details,
-        sl.note(tr(t"search-grouped-tied-holders = Builds sharing this record"))
-        if len(holders) > 1 and criterion is not RecordCriterion.FRONTIER
-        else None,
-        sl.actions(
-            *(
-                sl.action(
-                    tr(t"record-browse-open-holder = Open build #{build_id!s}"),
-                    partial(open_build, build_id),
-                    key=f"holder-{build_id}",
-                )
-                for build_id in others
-            ),
-            key="record-holders",
-            overflow="menu",
+@dataclass(frozen=True, slots=True)
+class RecordResults(sl.StatelessComponent[ComponentsV2Target, AppRequest]):
+    """Record details shared by published records and search results."""
+
+    heading: FormalHeading
+    criterion: RecordCriterion
+    holders: Sequence[int]
+    open_build: BuildOpener
+    _: KW_ONLY
+    render_line: Callable[[str], sl.TextLike] = sl.plain
+    build_kind: BuildKind | None = None
+    release: str | None = None
+    current_holder: int | None = None
+    details: Sequence[AppNode] = ()
+
+    @override
+    def render(self) -> AppNode:
+        scope = self.release or VERSION_SCOPES[RecordVersionShortcut.ALL_TIME]
+        return sl.section(
+            sl.paragraph(self.render_line(self.heading.second_line)) if self.heading.second_line else None,
+            sl.note(Text(t"{BUILD_KINDS[self.build_kind]} · {scope}") if self.build_kind else scope),
+            sl.paragraph(_comparison_rule(self.criterion)),
+            *self.details,
+            *self._holder_controls(),
+            title=sl.heading(self.render_line(self.heading.first_line)),
         )
-        if others
-        else None,
-        sl.note(tr(t"record-browse-no-holders = No build holds this record yet.")) if not holders else None,
-        title=sl.heading(render_line(heading.first_line)),
-    )
+
+    def _holder_controls(self) -> list[AppNode]:
+        if not self.holders:
+            return [sl.note(tr(t"record-browse-no-holders = No build holds this record yet."))]
+
+        nodes: list[AppNode] = []
+        if len(self.holders) > 1 and self.criterion is not RecordCriterion.FRONTIER:
+            nodes.append(sl.note(tr(t"search-grouped-tied-holders = Builds sharing this record")))
+        actions = [
+            sl.action(
+                tr(t"record-browse-open-holder = Open build #{build_id!s}"),
+                partial(self.open_build, build_id),
+                key=f"holder-{build_id}",
+            )
+            for build_id in self.holders
+            if build_id != self.current_holder
+        ]
+        if actions:
+            nodes.append(sl.actions(*actions, key="record-holders", overflow="menu"))
+        return nodes
 
 
 def _comparison_rule(criterion: RecordCriterion) -> sl.TextLike:
