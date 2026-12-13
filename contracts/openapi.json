@@ -78106,6 +78106,19 @@
                 "type": "null"
               }
             ]
+          },
+          "review_queues": {
+            "oneOf": [
+              {
+                "additionalProperties": {
+                  "type": "integer"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",

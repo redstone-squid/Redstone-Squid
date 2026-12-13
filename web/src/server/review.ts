@@ -11,7 +11,6 @@ import {
   creditClaimQueue,
   creditClaimReject,
   reviewQueueItems,
-  reviewQueueList,
   submissionCorrectionInbox,
   submissionFormCurrent,
   submissionRevisionList,
@@ -120,27 +119,14 @@ export async function loadReviewQueue(context: Context) {
     }
   }
 
-  // Members see the reports queue to submit to it, without a pending list.
-  const readable = new Set(
-    (await load(reviewQueueList({ client, headers })))
-      .filter((queue) => queue.pending_path !== null)
-      .map((queue) => queue.key),
-  );
-  const visible = REVIEW_TABS.filter((key) => readable.has(key));
+  const counts = context.locals.session?.counts.review_queues ?? {};
+  const visible = REVIEW_TABS.filter((key) => Object.hasOwn(counts, key));
   const [first] = visible;
   if (first === undefined) throw new ApiError(403);
-
   const address = readPageAddress(context.url.searchParams);
-  // One item from each queue gives its count. Queues the API doesn't count load a page, so
-  // the tab can say "20+".
-  const probes = await Promise.all(
-    visible.map(async (key) => {
-      return { key, ...(await list(key, { offset: 0, page_size: 1 })) };
-    }),
-  );
   const tab =
     (state.tab !== null && visible.includes(state.tab) ? state.tab : null) ??
-    probes.find((probe) => probe.items.length > 0)?.key ??
+    visible.find((key) => (counts[key] ?? 0) > 0) ??
     first;
 
   const [listing, manifest, choices] = await Promise.all([
@@ -161,9 +147,9 @@ export async function loadReviewQueue(context: Context) {
   const { done = "", failed = 0 } = reviewRoute.read(context.url);
   return {
     tab,
-    tabs: probes.map(({ key, total }) => ({
+    tabs: visible.map((key) => ({
       key,
-      count: m.reviewCount({ count: total }),
+      count: m.reviewCount({ count: counts[key] ?? 0 }),
       href: reviewRoute.href({ query: { tab: key } }),
     })),
     listing,

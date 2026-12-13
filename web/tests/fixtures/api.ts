@@ -704,6 +704,10 @@ function session(request: Request): SessionSnapshot {
       drafts_needing_attention: 0,
       // One item in each of the seven queues moderators read.
       review_queue: name === "moderator" ? 7 : null,
+      review_queues:
+        name === "moderator"
+          ? { builds: 1, attention: 1, corrections: 1, reports: 1, versions: 1, tags: 1, claims: 1 }
+          : null,
     },
     title_baseline: titleBaselines.get(cookie(request, "__Host-squid_session") ?? "")?.includes(21)
       ? baselineOption

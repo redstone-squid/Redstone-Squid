@@ -196,18 +196,16 @@ REVIEW_QUEUES = (
 )
 
 
-async def pending_total(sources: QueueSources, actor: Actor) -> int | None:
-    """Count the items waiting in every queue `actor` can read, or None when they can read none."""
+async def pending_counts(sources: QueueSources, actor: Actor) -> dict[str, int]:
+    """Count pending items by readable queue, including empty queues."""
     allowed = (await sources.permissions.check(actor, *{queue.read for queue in REVIEW_QUEUES})).allowed_nodes
     readable = [queue for queue in REVIEW_QUEUES if queue.read.name in allowed]
-    if not readable:
-        return None
-    totals: list[int] = []
+    totals: dict[str, int] = {}
 
     async def count(queue: ReviewQueue) -> None:
-        totals.append((await queue.items(sources, FIRST_PAGE, 1, actor=actor)).total)
+        totals[queue.key] = (await queue.items(sources, FIRST_PAGE, 1, actor=actor)).total
 
     async with anyio.create_task_group() as group:
         for queue in readable:
             group.start_soon(count, queue)
-    return sum(totals)
+    return totals

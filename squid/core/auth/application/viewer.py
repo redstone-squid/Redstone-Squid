@@ -48,6 +48,7 @@ class SessionCounts:
 
     `ViewerRepository.session` leaves it None; the review queues fill it in.
     """
+    review_queues: dict[str, int] | None = None
 
 
 @dataclass(frozen=True)

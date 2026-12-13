@@ -5181,6 +5181,9 @@ export type SessionCounts = {
     drafts: number;
     drafts_needing_attention: number;
     review_queue: number | null;
+    review_queues?: {
+        [key: string]: number;
+    } | null;
 };
 
 /**
