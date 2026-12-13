@@ -1607,28 +1607,28 @@ bot-submission-ui-views-reload-latest = Reload latest
 # squid/bot/submission/ui/build_edit.py:447
 bot-submission-ui-views-review-changes = Review changes
 
-# squid/bot/tags_view.py:279
+# squid/bot/tags_view.py:282
 bot-tags-view-add-restriction-alias = Add restriction alias
 
-# squid/bot/tags_view.py:520
+# squid/bot/tags_view.py:513
 bot-tags-view-approve = Approve
 
-# squid/bot/tags_view.py:522
+# squid/bot/tags_view.py:515
 bot-tags-view-archive = Archive
 
-# squid/bot/tags_view.py:432
+# squid/bot/tags_view.py:435
 bot-tags-view-cancel = Cancel
 
-# squid/bot/tags_view.py:178
+# squid/bot/tags_view.py:182
 bot-tags-view-catalogue = Catalogue
 
-# squid/bot/tags_view.py:333
+# squid/bot/tags_view.py:336
 bot-tags-view-choose-official-tag = Choose the official tag
 
-# squid/bot/tags_view.py:431
+# squid/bot/tags_view.py:434
 bot-tags-view-confirm = Confirm
 
-# squid/bot/tags_view.py:202
+# squid/bot/tags_view.py:206
 bot-tags-view-confirm-action =
     { $action ->
         [approve] Approve **{ $tag_name }**?
@@ -1636,43 +1636,43 @@ bot-tags-view-confirm-action =
        *[archive] Archive **{ $tag_name }**?
     }
 
-# squid/bot/tags_view.py:335
+# squid/bot/tags_view.py:338
 bot-tags-view-confirm-mapping = Map { $count } builds to this tag
 
-# squid/bot/tags_view.py:210
+# squid/bot/tags_view.py:214
 bot-tags-view-confirm-tag-moderation = Confirm tag moderation
 
-# squid/bot/tags_view.py:529
+# squid/bot/tags_view.py:522
 bot-tags-view-display-name = Display name
 
-# squid/bot/tags_view.py:314
+# squid/bot/tags_view.py:317
 bot-tags-view-drop-unofficial = Remove from builds
 
-# squid/bot/tags_view.py:370
+# squid/bot/tags_view.py:373
 bot-tags-view-dropped = Removed **{ $name }** from { $removed } builds.
 
-# squid/bot/tags_view.py:364
+# squid/bot/tags_view.py:367
 bot-tags-view-dropped-partly = Removed **{ $name }** from { $removed } builds. { $failed } could not change: { $builds }
 
-# squid/bot/tags_view.py:510
+# squid/bot/tags_view.py:62
 bot-tags-view-id = ID
 
-# squid/bot/tags_view.py:511
+# squid/bot/tags_view.py:63
 bot-tags-view-kind = Kind
 
-# squid/bot/tags_view.py:215
+# squid/bot/tags_view.py:219
 bot-tags-view-loading-tags = Loading tags.
 
-# squid/bot/tags_view.py:307
+# squid/bot/tags_view.py:310
 bot-tags-view-map-unofficial = Map to official tag…
 
-# squid/bot/tags_view.py:353
+# squid/bot/tags_view.py:356
 bot-tags-view-mapped = Mapped **{ $name }** to **{ $tag_name }** on { $mapped } builds.
 
-# squid/bot/tags_view.py:347
+# squid/bot/tags_view.py:350
 bot-tags-view-mapped-partly = Mapped **{ $name }** to **{ $tag_name }** on { $mapped } builds. { $failed } could not take the tag, such as an edition conflict: { $builds }
 
-# squid/bot/tags_view.py:471
+# squid/bot/tags_view.py:474
 bot-tags-view-moderated =
     { $action ->
         [approve] Approved **{ $tag_name }**.
@@ -1680,61 +1680,61 @@ bot-tags-view-moderated =
        *[archive] Archived **{ $tag_name }**.
     }
 
-# squid/bot/tags_view.py:181
+# squid/bot/tags_view.py:185
 bot-tags-view-moderation = Moderation
 
-# squid/bot/tags_view.py:284
+# squid/bot/tags_view.py:287
 bot-tags-view-new-alias = New alias
 
-# squid/bot/tags_view.py:136
+# squid/bot/tags_view.py:142
 bot-tags-view-no-public-build-tags-are-available = No public build tags are available.
 
-# squid/bot/tags_view.py:179
+# squid/bot/tags_view.py:183
 bot-tags-view-propose = Propose
 
-# squid/bot/tags_view.py:527
+# squid/bot/tags_view.py:520
 bot-tags-view-propose-showcase-tag = Propose showcase tag
 
-# squid/bot/tags_view.py:243
+# squid/bot/tags_view.py:247
 bot-tags-view-propose-tag = Propose tag
 
-# squid/bot/tags_view.py:135
+# squid/bot/tags_view.py:141
 bot-tags-view-published-build-tags = Published build tags
 
-# squid/bot/tags_view.py:514
+# squid/bot/tags_view.py:66
 bot-tags-view-query-field = Query field
 
-# squid/bot/tags_view.py:547
+# squid/bot/tags_view.py:540
 bot-tags-view-query-field-help = Used in search expressions. Leave empty to derive it from the name.
 
-# squid/bot/tags_view.py:546
+# squid/bot/tags_view.py:539
 bot-tags-view-query-field-override = Advanced: query field
 
-# squid/bot/tags_view.py:521
+# squid/bot/tags_view.py:514
 bot-tags-view-reject = Reject
 
-# squid/bot/tags_view.py:394
+# squid/bot/tags_view.py:397
 bot-tags-view-restriction-alias-added = Restriction alias added.
 
-# squid/bot/tags_view.py:186
+# squid/bot/tags_view.py:190
 bot-tags-view-restriction-aliases = Restriction aliases
 
-# squid/bot/tags_view.py:417
+# squid/bot/tags_view.py:420
 bot-tags-view-tag-is-awaiting-staff-approval = Tag #{ $tag_id } is awaiting staff approval.
 
-# squid/bot/tags_view.py:158
+# squid/bot/tags_view.py:162
 bot-tags-view-tag-proposals-awaiting-review = Tag proposals awaiting review
 
-# squid/bot/tags_view.py:183
+# squid/bot/tags_view.py:187
 bot-tags-view-unofficial = Unofficial names
 
-# squid/bot/tags_view.py:172
+# squid/bot/tags_view.py:176
 bot-tags-view-unofficial-empty = Every build tag name matches an official tag.
 
-# squid/bot/tags_view.py:300
+# squid/bot/tags_view.py:303
 bot-tags-view-unofficial-help = Map this name to an official tag to give its { $count } builds that tag instead. Each build gets an edit in its history.
 
-# squid/bot/tags_view.py:490
+# squid/bot/tags_view.py:493
 bot-tags-view-unofficial-summary =
     { $kind ->
         [restriction] Restriction
@@ -1745,13 +1745,13 @@ bot-tags-view-unofficial-summary =
        *[other] { $count } builds
     }
 
-# squid/bot/tags_view.py:171
+# squid/bot/tags_view.py:175
 bot-tags-view-unofficial-title = Names that match no official tag
 
-# squid/bot/tags_view.py:513
+# squid/bot/tags_view.py:65
 bot-tags-view-value = Value
 
-# squid/bot/tags_view.py:531
+# squid/bot/tags_view.py:524
 bot-tags-view-value-type = Value type
 
 # squid/bot/chrome.py:272
@@ -1886,7 +1886,7 @@ bot-version-tracking-added = Added { $version }.
 # squid/bot/catalogue/records.py:456, squid/bot/version_tracking_cog.py:158
 bot-version-tracking-bedrock = Bedrock
 
-# squid/bot/catalogue/records.py:452, squid/bot/tags_view.py:512, squid/bot/tags_view.py:537, squid/bot/version_tracking_cog.py:154, squid/bot/version_tracking_cog.py:52
+# squid/bot/catalogue/records.py:452, squid/bot/tags_view.py:530, squid/bot/tags_view.py:64, squid/bot/version_tracking_cog.py:154, squid/bot/version_tracking_cog.py:52
 bot-version-tracking-edition = Edition
 
 # squid/bot/catalogue/records.py:455, squid/bot/version_tracking_cog.py:157
@@ -3908,19 +3908,19 @@ credits-title = Credits
 # squid/bot/submission/cog.py:210
 daily-empty = No approved builds yet.
 
-# squid/bot/diagnostics/screen.py:395
+# squid/bot/diagnostics/screen.py:173
 diagnostics-abandoned-job-note = This job was abandoned; nothing will retry it.
 
-# squid/bot/diagnostics/screen.py:46
+# squid/bot/diagnostics/screen.py:45
 diagnostics-attachment-page-hint = { $section } — page { $page } of { $pages }
 
-# squid/bot/diagnostics/screen.py:335
+# squid/bot/diagnostics/screen.py:340
 diagnostics-clear-forbidden = You are no longer allowed to clear error reports.
 
-# squid/bot/diagnostics/screen.py:54
+# squid/bot/diagnostics/screen.py:53
 diagnostics-controls-not-owner = These error controls belong to someone else.
 
-# squid/bot/diagnostics/screen.py:321
+# squid/bot/diagnostics/screen.py:326
 diagnostics-delete-warning = This permanently deletes reports that have not expired yet.
 
 # squid/core/diagnostics/domain.py:27
@@ -3929,82 +3929,82 @@ diagnostics-error-report-not-found = Error report not found
 # squid/core/diagnostics/application.py:88
 diagnostics-error-report-retention = Error report retention must be at least one hour.
 
-# squid/bot/diagnostics/screen.py:233
+# squid/bot/diagnostics/screen.py:263
 diagnostics-no-recent-errors = Nothing has failed within the retention window.
 
 # squid/core/diagnostics/domain.py:26
 diagnostics-no-stored-error = No stored error matches that reference.
 
-# squid/bot/diagnostics/screen.py:166
+# squid/bot/diagnostics/screen.py:196
 diagnostics-path-privacy-warning = An error report names internal paths, so it is never posted in a channel.
 
-# squid/bot/diagnostics/screen.py:120
+# squid/bot/diagnostics/screen.py:103
 diagnostics-report-list-stale = The report list has changed. Refresh when you are ready.
 
-# squid/bot/diagnostics/screen.py:403
+# squid/bot/diagnostics/screen.py:181
 diagnostics-shared-reference-note = { $count } reports match this reference; this is the newest.
 
-# squid/bot/diagnostics/screen.py:115
+# squid/bot/diagnostics/screen.py:98
 diagnostics-update-check-failed = Could not check for updates. You can still refresh reports.
 
-# squid/bot/diagnostics/screen.py:402
+# squid/bot/diagnostics/screen.py:180
 diagnostics-view-ambiguous = Ambiguous
 
-# squid/bot/diagnostics/screen.py:279
+# squid/bot/diagnostics/screen.py:309
 diagnostics-view-clear-all = Clear all
 
-# squid/bot/diagnostics/screen.py:323
+# squid/bot/diagnostics/screen.py:328
 diagnostics-view-clear-every-error-report = Clear every error report?
 
-# squid/bot/diagnostics/screen.py:328
+# squid/bot/diagnostics/screen.py:333
 diagnostics-view-delete-reports = Delete reports
 
-# squid/bot/diagnostics/screen.py:250
+# squid/bot/diagnostics/screen.py:280
 diagnostics-view-deleted-stored-error-reports = Deleted { $count } stored error reports.
 
-# squid/bot/diagnostics/screen.py:55
+# squid/bot/diagnostics/screen.py:54
 diagnostics-view-earlier = Earlier
 
-# squid/bot/diagnostics/screen.py:289
+# squid/bot/diagnostics/screen.py:140
 diagnostics-view-error = Error { $identifier }
 
-# squid/bot/diagnostics/screen.py:254
+# squid/bot/diagnostics/screen.py:284
 diagnostics-view-errors-cleared = Errors cleared
 
-# squid/bot/diagnostics/screen.py:389
+# squid/bot/diagnostics/screen.py:167
 diagnostics-view-exception = Exception
 
-# squid/bot/diagnostics/screen.py:56
+# squid/bot/diagnostics/screen.py:55
 diagnostics-view-later = Later
 
-# squid/bot/diagnostics/screen.py:263
+# squid/bot/diagnostics/screen.py:293
 diagnostics-view-loading-error-reports = Loading error reports.
 
-# squid/bot/diagnostics/screen.py:298
+# squid/bot/diagnostics/screen.py:149
 diagnostics-view-log-tail = Log tail
 
-# squid/bot/diagnostics/screen.py:285
+# squid/bot/diagnostics/screen.py:136
 diagnostics-view-no-traceback-was-recorded = No traceback was recorded.
 
-# squid/bot/diagnostics/screen.py:232
+# squid/bot/diagnostics/screen.py:262
 diagnostics-view-recent-errors = Recent errors
 
-# squid/bot/diagnostics/screen.py:148
+# squid/bot/diagnostics/screen.py:109
 diagnostics-view-refresh-reports = Refresh reports
 
-# squid/bot/diagnostics/screen.py:45
+# squid/bot/diagnostics/screen.py:44
 diagnostics-view-traceback = Traceback
 
-# squid/bot/diagnostics/screen.py:385
+# squid/bot/diagnostics/screen.py:163
 diagnostics-view-when = When
 
-# squid/bot/diagnostics/screen.py:388
+# squid/bot/diagnostics/screen.py:166
 diagnostics-view-where = Where
 
-# squid/bot/diagnostics/screen.py:394
+# squid/bot/diagnostics/screen.py:172
 diagnostics-view-work-lost = Work lost
 
-# squid/bot/diagnostics/screen.py:269
+# squid/bot/diagnostics/screen.py:299
 diagnostics-view-work-lost-only = Work lost only
 
 # squid/bot/submission/indexing.py:18
@@ -6704,10 +6704,10 @@ record-browse-changed = Changed { $changed_at }
 # squid/bot/catalogue/record_browser.py:132
 record-browse-empty = No published records are available.
 
-# squid/bot/catalogue/record_display.py:53, squid/bot/catalogue/record_display.py:94
+# squid/bot/catalogue/record_display.py:56, squid/bot/catalogue/record_display.py:89
 record-browse-no-holders = No build holds this record yet.
 
-# squid/bot/catalogue/build_records.py:121, squid/bot/catalogue/build_records.py:262, squid/bot/catalogue/build_records.py:322, squid/bot/catalogue/discovery.py:37, squid/bot/catalogue/record_display.py:83
+# squid/bot/catalogue/build_records.py:121, squid/bot/catalogue/build_records.py:262, squid/bot/catalogue/build_records.py:322, squid/bot/catalogue/discovery.py:37, squid/bot/catalogue/record_display.py:96
 record-browse-open-holder = Open build #{ $build_id }
 
 # squid/bot/catalogue/build_records.py:78, squid/bot/catalogue/record_browser.py:96
@@ -6758,7 +6758,7 @@ record-impact-loading = Comparing records…
 # squid/bot/submission/ui/impact.py:57
 record-impact-unavailable = This build is no longer pending.
 
-# squid/bot/catalogue/record_display.py:42
+# squid/bot/catalogue/record_display.py:45
 record-more-holders = { $remaining } more holders
 
 # squid/bot/catalogue/build_records.py:267
@@ -6812,28 +6812,28 @@ record-result-proposed = Proposed
 # squid/bot/catalogue/build_records.py:161
 record-result-shares = Shares
 
-# squid/bot/catalogue/build_records.py:434
+# squid/bot/catalogue/build_records.py:444
 record-result-size = Size
 
 # squid/bot/catalogue/build_records.py:164
 record-result-undecided = Undecided
 
-# squid/bot/catalogue/record_display.py:110
+# squid/bot/catalogue/record_display.py:119
 record-rule-fastest = Fastest worst-case timing; earliest completion breaks a tie.
 
-# squid/bot/catalogue/record_display.py:112
+# squid/bot/catalogue/record_display.py:121
 record-rule-fastest-smallest = Lowest volume, then fastest timing, then earliest completion.
 
-# squid/bot/catalogue/record_display.py:106
+# squid/bot/catalogue/record_display.py:115
 record-rule-first = Earliest known completion date.
 
-# squid/bot/catalogue/record_display.py:102
+# squid/bot/catalogue/record_display.py:111
 record-rule-frontier = The frontier shows the best speed-size trade-offs, including the smallest and fastest endpoints when their other measurement is unknown.
 
-# squid/bot/catalogue/record_display.py:108
+# squid/bot/catalogue/record_display.py:117
 record-rule-smallest = Lowest volume; earliest completion breaks a tie.
 
-# squid/bot/catalogue/record_display.py:114
+# squid/bot/catalogue/record_display.py:123
 record-rule-smallest-fastest = Fastest timing, then lowest volume, then earliest completion.
 
 # squid/bot/submission/cog.py:269
@@ -7511,7 +7511,7 @@ search-grouped-result-count =
        *[other] { $total } results
     }
 
-# squid/bot/catalogue/record_display.py:77
+# squid/bot/catalogue/record_display.py:93
 search-grouped-tied-holders = Builds sharing this record
 
 # squid/core/search/application/ranking.py:73
@@ -8492,16 +8492,16 @@ sync-claim-limit-between = claim limit must be between 1 and 100
 # squid/core/sync/application.py:95
 sync-max-attempts-positive = max_attempts must be positive
 
-# squid/bot/tags_view.py:399
+# squid/bot/tags_view.py:402
 tags-account-consent-required = A linked, consented account is required.
 
-# squid/bot/tags_view.py:392
+# squid/bot/tags_view.py:395
 tags-alias-already-exists = That alias is already on this restriction.
 
-# squid/bot/tags_view.py:539
+# squid/bot/tags_view.py:532
 tags-all-editions = All editions
 
-# squid/bot/tags_view.py:266, squid/bot/tags_view.py:376
+# squid/bot/tags_view.py:269, squid/bot/tags_view.py:379
 tags-choose-restriction = Choose restriction
 
 # squid/core/tags/domain/values.py:24
@@ -8519,22 +8519,22 @@ tags-expects-number-canonical = { $display_name } expects a number in its canoni
 # squid/core/tags/domain/values.py:44
 tags-expects-true-false = { $display_name } expects true or false.
 
-# squid/bot/tags_view.py:389
+# squid/bot/tags_view.py:392
 tags-history-alias = Add restriction alias
 
-# squid/bot/tags_view.py:414
+# squid/bot/tags_view.py:417
 tags-history-proposal = Propose showcase tag
 
-# squid/bot/tags_view.py:234
+# squid/bot/tags_view.py:238
 tags-link-account-instructions = Link and consent an account in `/account` before proposing tags.
 
 # squid/core/tags/application/services.py:118
 tags-names-start-letter = query names must start with a letter and contain only lowercase letters, digits, or underscores
 
-# squid/bot/tags_view.py:159
+# squid/bot/tags_view.py:163
 tags-no-proposals-awaiting-review = No tag proposals are awaiting review.
 
-# squid/bot/tags_view.py:429
+# squid/bot/tags_view.py:432
 tags-public-catalogue-warning = This changes the public tag catalogue and cannot be undone here.
 
 # squid/core/tags/domain/values.py:31
@@ -8546,10 +8546,10 @@ tags-tag-name-length = Tag names must contain between 1 and 80 characters.
 # squid/core/tags/errors.py:11
 tags-tag-not-found-title = Tag not found
 
-# squid/bot/tags_view.py:224
+# squid/bot/tags_view.py:228
 tags-workspace-heading = Tags
 
-# squid/bot/tags_view.py:219
+# squid/bot/tags_view.py:223
 tags-workspace-help = Browse the tag library and propose new tags. To tag one of your builds, open the build and choose **Edit**.
 
 # squid/bot/chrome.py:299
