@@ -89,9 +89,14 @@ init-web:
 dev-api port="8000":
     uv run --locked python -m scripts.dev_api --port {{quote(port)}}
 
-# Open a live, local Discord counter preview.
-ui-preview:
-    uv run --locked python -m scripts.ui_preview
+# Run the catalogue against disposable PostgreSQL alongside the offline Discord preview.
+dev: init-web
+    uv run --locked python app.py --demo
+
+alias dev-bot := ui-preview
+# Preview an interactive Discord screen with sample data.
+ui-preview screen="BuildEditScreen" port="8003":
+    uv run --locked python -m scripts.ui_preview {{quote(screen)}} --port {{quote(port)}}
 
 # Render every Discord screen the selected tests open into ui-gallery/index.html.
 ui-gallery paths="tests/unit/bot" *flags:
