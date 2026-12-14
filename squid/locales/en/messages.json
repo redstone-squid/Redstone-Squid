@@ -14409,6 +14409,15 @@
       "squid/bot/submission/ui/drafts.py:477"
     ]
   },
+  "draft-hallway-review": {
+    "fingerprint": "c437f434fc14ef9242a3994cbc907a5937832bc165db7e8b6654cc5046b718c1",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/submission/ui/drafts.py:472"
+    ]
+  },
   "draft-hallway-seal-unknown": {
     "fingerprint": "d9a867e81fe72293ddc0f73ef861e2c99369372dcb4e9adf5cb5e3783f4da14f",
     "attributes": [],
@@ -14509,12 +14518,12 @@
     ]
   },
   "draft-inference-review": {
-    "fingerprint": "cb4bec523a3944c97da673b88d7e10b1b3e1d163a6d5c0718917910ed10bd9b5",
+    "fingerprint": "a23dbe82add32463b258b3cac82be40df665f0badb11839ada36d344a47221e1",
     "attributes": [],
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/submission/ui/drafts.py:455"
+      "squid/bot/submission/ui/drafts.py:456"
     ]
   },
   "draft-options-clear": {

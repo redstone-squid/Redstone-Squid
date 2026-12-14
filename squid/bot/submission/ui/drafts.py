@@ -81,6 +81,7 @@ from squid.core.submissions.domain.finalization import (
 from squid.core.submissions.domain.intake import IntakeStatus
 from squid.core.submissions.domain.schematics import DraftSchematicState
 from squid.core.submissions.errors import DraftAccessDeniedError, DraftNotFoundError
+from squid.core.tags.official import OFFICIAL_TAGS
 from squid.runtime import BotApplication
 from squid_i18n import NUMBER, Text, md_tr
 from squid_reactivity.topics import Topic
@@ -454,7 +455,7 @@ class DraftWorkspace(sl.Reactive):
             self.notice = (
                 tr(
                     t"draft-inference-review = Schematic suggestions filled empty answers. "
-                    t"Review the dimensions, orientation, name, credits, and restrictions below."
+                    t"Review the filled answers below. Check that the schematic includes the whole build."
                 )
                 if values
                 else tr(t"draft-inference-no-values = No new answers could be inferred from this schematic.")
@@ -466,11 +467,20 @@ class DraftWorkspace(sl.Reactive):
                     filename=f"hallways-{result.upload_id}.json",
                 )
                 summaries = []
+                if any(item.field_id == "patterns" and item.status == "ambiguous" for item in result.detections):
+                    summaries.append(
+                        tr(
+                            t"draft-hallway-review = Check the possible patterns below. Only shared patterns can be filled."
+                        )
+                    )
                 for hall in door.candidates[:3]:
                     axis = "XYZ"[hall.axis]
                     sizes = ", ".join(f"{w} x {h}" for w, h in sorted(hall.opening_sizes))
-                    arrangements = ", ".join(
-                        sorted({pattern.arrangement.replace("_", " ") for pattern in hall.patterns})
+                    combinations = sorted({match.pattern_keys for match in hall.patterns})
+                    arrangements = " / ".join(
+                        " + ".join(tag.name for key in keys if (tag := OFFICIAL_TAGS.get(key)))
+                        for keys in combinations
+                        if keys
                     )
                     seal = {
                         "sealed": tr(t"draft-hallway-sealed = Sealed"),

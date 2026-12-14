@@ -4346,6 +4346,9 @@ draft-hallway-download = Hallway candidates and block coordinates
 # squid/bot/submission/ui/drafts.py:477
 draft-hallway-passage = An air path remains
 
+# squid/bot/submission/ui/drafts.py:472
+draft-hallway-review = Check the possible patterns below. Only shared patterns can be filled.
+
 # squid/bot/submission/ui/drafts.py:478
 draft-hallway-seal-unknown = Seal uncertain
 
@@ -4379,8 +4382,8 @@ draft-inference-no-values = No new answers could be inferred from this schematic
 # squid/bot/submission/ui/drafts.py:444
 draft-inference-not-ready = The schematic is not ready for inference. Check its status under Files, then try again after processing finishes.
 
-# squid/bot/submission/ui/drafts.py:455
-draft-inference-review = Schematic suggestions filled empty answers. Review the dimensions, orientation, name, credits, and restrictions below.
+# squid/bot/submission/ui/drafts.py:456
+draft-inference-review = Schematic suggestions filled empty answers. Review the filled answers below. Check that the schematic includes the whole build.
 
 # squid/bot/submission/ui/sections.py:322
 draft-options-clear = Clear search
