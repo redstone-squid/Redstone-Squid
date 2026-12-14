@@ -75,7 +75,9 @@
 
 <span class={shell}>
   {#if href !== undefined}
-    <a {href} class={cn(body, interactive)}>{@render label()}</a>
+    <a {href} class={cn(body, interactive, "hover:underline focus-visible:underline")}
+      >{@render label()}</a
+    >
   {:else if onclick}
     <button
       type="button"

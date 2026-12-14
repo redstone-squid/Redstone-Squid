@@ -265,11 +265,7 @@
         <Text as="span" size="sm" tone="muted">{m.recordRefreshPending()}</Text>
       {/if}
       {#each record.tag_links ?? [] as tag (tag.key)}
-        <Chip
-          size="xs"
-          href={officialTagRoute(tag)?.href()}
-          class="[&_a:focus-visible]:underline [&_a:hover]:underline">{tag.name}</Chip
-        >
+        <Chip size="xs" href={officialTagRoute(tag)?.href()}>{tag.name}</Chip>
       {/each}
       {#if record.contenders}
         <Text as="span" size="sm"

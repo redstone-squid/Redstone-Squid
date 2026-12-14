@@ -451,11 +451,7 @@
         <Layout as="ul" pattern="cluster" gap="xs" aria-label={m.buildTags()}>
           {#each build.tags as tag (tag.key)}
             <li>
-              <Chip
-                size="xs"
-                href={tagLinks.find((link) => link.key === tag.key)?.href}
-                class="[&_a:focus-visible]:underline [&_a:hover]:underline"
-              >
+              <Chip size="xs" href={tagLinks.find((link) => link.key === tag.key)?.href}>
                 {tag.value === null || typeof tag.value === "boolean"
                   ? tag.name
                   : m.buildTagValue({
