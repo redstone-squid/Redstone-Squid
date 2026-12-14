@@ -10,15 +10,9 @@ from squid.core.builds.application.durations import TimeUnit
 from squid.core.builds.application.queries import PublicBuildCreator, PublicBuildPreview, PublicBuildSummary
 from squid.core.builds.domain.models import PublicBuildStatus
 from squid.core.catalogue.domain.titles import CatalogueName
-from squid.core.records.domain import BuildKind
-from squid.core.records.domain.models import DOOR_TIMING_METHODS, EXTENDER_TIMING_METHODS, TimingMethod
+from squid.core.records.domain.models import TimingMethod, timing_methods
 from squid_i18n import DATETIME, NUMBER, tr
 
-_TIMING_METHODS: dict[str, tuple[TimingMethod, ...]] = {
-    BuildKind.DOOR: DOOR_TIMING_METHODS,
-    BuildKind.ENTRANCE: DOOR_TIMING_METHODS,
-    BuildKind.EXTENDER: EXTENDER_TIMING_METHODS,
-}
 _TIMING_NAMES = {
     TimingMethod.OPENING_VISIBLE: "visible_opening_time",
     TimingMethod.CLOSING_VISIBLE: "visible_closing_time",
@@ -61,7 +55,7 @@ def snapshot_values(kind: str, snapshot: Mapping[str, object]) -> Iterator[tuple
     if type(volume := snapshot.get("volume")) is int:
         yield "volume", volume, MetricUnit.BLOCKS
     if isinstance(timing := snapshot.get("timing"), list):
-        for method, value in zip(_TIMING_METHODS.get(kind, ()), timing, strict=False):
+        for method, value in zip(timing_methods(kind), timing, strict=False):
             if type(value) is int:
                 yield _TIMING_NAMES.get(method, f"{method}_time"), value, MetricUnit.GAME_TICKS
     if isinstance(completion := snapshot.get("completion_at"), str):

@@ -1,21 +1,8 @@
 """Ranking rules shared by record computation and release history."""
 
-from squid.core.records.domain.models import (
-    DOOR_TIMING_METHODS,
-    EXTENDER_TIMING_METHODS,
-    BuildKind,
-    RecordCriterion,
-    TimingMethod,
-)
+from squid.core.records.domain.models import BuildKind, RecordCriterion, timing_methods
 
-
-def timing_methods(kind: BuildKind) -> tuple[TimingMethod, ...]:
-    """Return the timing slots in ranking order for a supported build kind."""
-    if kind in (BuildKind.DOOR, BuildKind.ENTRANCE):
-        return DOOR_TIMING_METHODS
-    if kind is BuildKind.EXTENDER:
-        return EXTENDER_TIMING_METHODS
-    return ()
+__all__ = ["record_criteria", "timing_methods"]
 
 
 def record_criteria(kind: BuildKind) -> tuple[RecordCriterion, ...]:

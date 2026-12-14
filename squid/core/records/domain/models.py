@@ -23,12 +23,7 @@ class RecordCriterion(StrEnum):
 
     def comparison_fields(self, kind: BuildKind) -> tuple[RecordFact, ...]:
         """Return the criterion's comparisons from primary metric to final tiebreaker."""
-        methods = {
-            BuildKind.DOOR: DOOR_TIMING_METHODS,
-            BuildKind.ENTRANCE: DOOR_TIMING_METHODS,
-            BuildKind.EXTENDER: EXTENDER_TIMING_METHODS,
-        }.get(kind, ())
-        timing = tuple(RecordFact(method) for method in methods)
+        timing = tuple(RecordFact(method) for method in timing_methods(kind))
         volume = (RecordFact.FIXED_VOLUME,)
         metrics = {
             RecordCriterion.FRONTIER: volume + timing,
@@ -134,6 +129,15 @@ EXTENDER_TIMING_METHODS: tuple[TimingMethod, ...] = (
     TimingMethod.RETRACTION_RESET,
     TimingMethod.EXTENSION_RESET,
 )
+
+
+def timing_methods(kind: str) -> tuple[TimingMethod, ...]:
+    """Return timing slots in ranking and snapshot order. Unknown kinds have no slots."""
+    if kind in (BuildKind.DOOR, BuildKind.ENTRANCE):
+        return DOOR_TIMING_METHODS
+    if kind == BuildKind.EXTENDER:
+        return EXTENDER_TIMING_METHODS
+    return ()
 
 
 @dataclass(frozen=True, slots=True)

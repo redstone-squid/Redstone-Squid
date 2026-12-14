@@ -70,6 +70,7 @@ class RecordCalculator:
         Without `history`, records skip reconstructing past holders, which costs more than ranking.
         """
         kind = snapshot.kind
+        methods = timing_methods(kind)
         ids = {candidate.build_id for candidate in category.candidates}
         sources = tuple(
             source
@@ -107,7 +108,7 @@ class RecordCalculator:
                 if not category.dimensions or (kind is BuildKind.DOOR and evidence is None):
                     continue
                 record = compute_frontier_record(
-                    category, version_id, self._formatter, evidence, timing_methods(kind), history=history
+                    category, version_id, self._formatter, evidence, methods, history=history
                 )
                 if record.resolution or include_empty:
                     records.append(record)
@@ -115,7 +116,7 @@ class RecordCalculator:
             resolution = (
                 evaluation.resolution
                 if query is not None and evaluation is not None
-                else resolve_record(criterion, category.candidates, timing_methods(kind))
+                else resolve_record(criterion, category.candidates, methods)
             )
             if not resolution and not include_empty:
                 continue
@@ -125,7 +126,7 @@ class RecordCalculator:
                 chronology = DoorHolderHistory.reconstruct(evidence.evaluation)
                 periods, history_complete = chronology.periods, chronology.complete
             elif history:
-                periods = reconstruct_history(criterion, timing_methods(kind), category.candidates)
+                periods = reconstruct_history(criterion, methods, category.candidates)
                 history_complete = all(candidate.completion_at is not None for candidate in category.candidates)
             records.append(
                 ComputedRecordResult(
