@@ -7,6 +7,7 @@
   import type { Snippet } from "svelte";
   import type { CatalogueName, FrontierPoint, RecordView, ReleaseRun } from "@/generated/types.gen";
   import { formatList } from "@/locales/format";
+  import { officialTagRoute } from "@/navigation/tags";
   import * as m from "@/locales/messages.gen";
   import {
     recordCriterionLabel,
@@ -20,6 +21,7 @@
   import Text from "@/ui/content/Text.svelte";
   import List from "@/ui/data/List.svelte";
   import StatGroup from "@/ui/data/StatGroup.svelte";
+  import Chip from "@/ui/feedback/Chip.svelte";
   import EmptyState from "@/ui/feedback/EmptyState.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import Tabs from "@/ui/navigation/Tabs.svelte";
@@ -262,6 +264,13 @@
       {#if record.refresh_pending === true}
         <Text as="span" size="sm" tone="muted">{m.recordRefreshPending()}</Text>
       {/if}
+      {#each record.tag_links ?? [] as tag (tag.key)}
+        <Chip
+          size="xs"
+          href={officialTagRoute(tag)?.href()}
+          class="[&_a:focus-visible]:underline [&_a:hover]:underline">{tag.name}</Chip
+        >
+      {/each}
       {#if record.contenders}
         <Text as="span" size="sm"
           ><Link href={contendersHref(record.contenders)}>{m.catalogueCategoryBuilds()}</Link></Text

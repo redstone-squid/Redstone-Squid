@@ -17,7 +17,8 @@
   import type { Snippet } from "svelte";
   import type { BuildDetail, CreditRole } from "@/generated/types.gen";
   import { timeUnit } from "@/locales/durations";
-  import { formatList, formatPartialDate } from "@/locales/format";
+  import { officialTagRoute } from "@/navigation/tags";
+  import { formatList, formatListParts, formatPartialDate } from "@/locales/format";
   import * as m from "@/locales/messages.gen";
   import { creditRoleLabel, recordFactLabel } from "@/locales/vocabulary.gen";
   import Button from "@/ui/actions/Button.svelte";
@@ -194,6 +195,20 @@
           },
         ]),
   ]);
+  const tagLinks = $derived(
+    (build.tag_links ?? []).map((tag) => ({ ...tag, href: officialTagRoute(tag)?.href() })),
+  );
+
+  function tagList(names: string[], kind: "pattern" | "restriction") {
+    return formatListParts(names).map(({ type, value }) => ({
+      text: value,
+      href:
+        type === "element"
+          ? tagLinks.find((tag) => tag.kind === kind && tag.name === value)?.href
+          : undefined,
+    }));
+  }
+
   const specifications = $derived([
     ...("door_dimensions" in details
       ? [{ term: m.buildDoorSize(), value: buildSize(details.door_dimensions), numeric: true }]
@@ -208,7 +223,7 @@
       ? [{ term: m.buildOrientation(), value: details.orientation }]
       : []),
     ...("patterns" in details && details.patterns.length > 0
-      ? [{ term: m.buildPatterns(), value: formatList(details.patterns) }]
+      ? [{ term: m.buildPatterns(), value: tagList(details.patterns, "pattern") }]
       : []),
     ...(build.completed != null && build.completed !== ""
       ? [{ term: m.buildCompleted(), value: completed(build.completed, build.completion_evidence) }]
@@ -244,7 +259,9 @@
         values: build.restrictions.miscellaneous_restrictions,
       },
     ].flatMap(({ term, values }) =>
-      values !== undefined && values.length > 0 ? [{ term, value: formatList(values) }] : [],
+      values !== undefined && values.length > 0
+        ? [{ term, value: tagList(values, "restriction") }]
+        : [],
     ),
   ]);
   const records = $derived(build.records ?? []);
@@ -434,7 +451,11 @@
         <Layout as="ul" pattern="cluster" gap="xs" aria-label={m.buildTags()}>
           {#each build.tags as tag (tag.key)}
             <li>
-              <Chip size="xs">
+              <Chip
+                size="xs"
+                href={tagLinks.find((link) => link.key === tag.key)?.href}
+                class="[&_a:focus-visible]:underline [&_a:hover]:underline"
+              >
                 {tag.value === null || typeof tag.value === "boolean"
                   ? tag.name
                   : m.buildTagValue({

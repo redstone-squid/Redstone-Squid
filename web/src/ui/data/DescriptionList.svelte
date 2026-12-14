@@ -1,9 +1,11 @@
 <script lang="ts">
   import { cn } from "@/ui/cn";
+  import Link from "@/ui/content/Link.svelte";
   import Timestamp from "@/ui/content/Timestamp.svelte";
   import type { TimeText } from "@/ui/content/types";
 
-  type Item = { term: string; value: string | TimeText; numeric?: boolean; href?: string };
+  type Parts = { text: string; href?: string }[];
+  type Item = { term: string; value: string | TimeText | Parts; numeric?: boolean; href?: string };
 
   /**
    * Labelled values, such as a build's specifications. `stacked` puts each term above its
@@ -48,7 +50,15 @@
     <div class="min-w-0">
       <dt class="text-fg-muted">{item.term}</dt>
       <dd class={cn("mt-0.5 wrap-break-word text-fg", item.numeric === true && "tabular-nums")}>
-        {#if item.href !== undefined}<a href={item.href}>{@render value(item.value)}</a
+        {#if Array.isArray(item.value)}
+          {#each item.value as part (part)}
+            {#if part.href}<Link
+                variant="subtle"
+                class="text-fg focus-visible:underline"
+                href={part.href}>{part.text}</Link
+              >{:else}{part.text}{/if}
+          {/each}
+        {:else if item.href !== undefined}<a href={item.href}>{@render value(item.value)}</a
           >{:else}{@render value(item.value)}{/if}
       </dd>
     </div>
