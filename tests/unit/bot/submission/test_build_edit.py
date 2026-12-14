@@ -1,33 +1,16 @@
 """Editing a saved build through the build form's sections, staged until the user applies them."""
 
-from typing import Any, cast
-from unittest.mock import AsyncMock, Mock
+from typing import Any
 
 import squid_ui as sl
 from squid.bot.submission.ui.build_edit import BuildEditScreen
-from squid.core.builds.application import BuildService
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.credits import name_credits
-from squid.core.builds.models import Build, Door
+from squid.core.builds.models import Door
 from squid_reactivity import transaction
 from squid_ui.testing import texts
-from tests.support.build_edit_runner import BuildEditRecorder, build_edit_actor, edit_workspace
-from tests.support.discord import FakeClient
-from tests.support.services import bot_application
-
-
-def editor(build: Build, *, showcase_only: bool = False) -> BuildEditScreen:
-    return BuildEditScreen(
-        build,
-        FakeClient.serving(
-            bot_application(builds=cast(BuildService, AsyncMock(spec=BuildService)), edits=BuildEditRecorder())
-        ),
-        edit_workspace(build, showcase_only=showcase_only),
-        actor=build_edit_actor,
-        authorize=AsyncMock(return_value=True),
-        render_build=Mock(return_value=sl.paragraph("Preview")),
-        refresh_posts=AsyncMock(),
-    )
+from tests.support.build_edit_runner import edit_workspace
+from tests.support.build_editor import BuildEditor
 
 
 def rendered(screen: BuildEditScreen) -> str:
@@ -42,7 +25,7 @@ def _door(**values: Any) -> Door:
 
 async def test_changes_stay_staged_and_undo_steps_back_through_them() -> None:
     build = _door(description="1.20")
-    workspace = editor(build).workspace
+    workspace = edit_workspace(build)
     assert workspace.answers["description"] == "1.20"
 
     with transaction() as tx:
@@ -64,7 +47,7 @@ async def test_changes_stay_staged_and_undo_steps_back_through_them() -> None:
 
 
 async def test_an_invalid_value_stages_nothing_and_says_why() -> None:
-    workspace = editor(_door()).workspace
+    workspace = edit_workspace(_door())
 
     with transaction() as tx:
         await workspace.save_values(tx, {"display_name": "x" * 500})
@@ -74,7 +57,7 @@ async def test_an_invalid_value_stages_nothing_and_says_why() -> None:
 
 
 async def test_review_lists_only_changed_fields_including_cleared_ones() -> None:
-    screen = editor(_door(description="1.20", creators_ign=["Alice"], completion_time="2024"))
+    screen = BuildEditor(_door(description="1.20", creators_ign=["Alice"], completion_time="2024")).screen
     await screen.projection.reload()
     assert screen.workspace.prefill({"description": None}) is None
     screen.confirming = True
