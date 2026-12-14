@@ -34,7 +34,7 @@ from squid.core.actors import Actor
 from squid.core.builds.application.edit_answers import BuildAnswers
 from squid.core.builds.application.edit_values import BuildState
 from squid.core.builds.application.edits import BUILD_EDIT, build_target
-from squid.core.builds.domain import BuildStatus, UnresolvedTags
+from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.compatibility import BuildEditions
 from squid.core.builds.domain.edit_policy import BuildEditDecision, decide_build_edit
 from squid.core.builds.errors import BuildEditValidationError, InvalidBuildError
@@ -70,6 +70,10 @@ class BuildEditWorkspace(sl.Reactive):
     submitter may change once their build is no longer pending.
     """
 
+    can_nominate_accounts: bool = sl.state()
+    reported_versions: tuple[str, ...] = sl.state()
+    saved: BuildAnswers = sl.state()
+    saved_state: BuildState = sl.state()
     staged: Mapping[str, JSONValue] = sl.state({})
     """Edited answers keyed by field ID; a field the build has no value for holds None or []."""
     notice: sl.TextLike = sl.state("")
@@ -99,7 +103,6 @@ class BuildEditWorkspace(sl.Reactive):
         self.category = build.category.value.lower()
         self._load_options = load_options
         self.option_sets = dict(option_sets)
-        self.saved = BuildAnswers({}, UnresolvedTags())
         self.reset(build)
 
     def reset(self, build: Build) -> None:
