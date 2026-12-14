@@ -2,21 +2,22 @@
 
 from enum import StrEnum
 
-ENTRANCE_MOVEMENTS = (
-    "normal_opening_time",
-    "visible_opening_time",
-    "normal_closing_time",
-    "visible_closing_time",
-)
+_OPENING = "normal_opening_time"
+_CLOSING = "normal_closing_time"
+_VISIBLE_OPENING = "visible_opening_time"
+_VISIBLE_CLOSING = "visible_closing_time"
+
+# Cards and comparisons show full durations first.
+ENTRANCE_MOVEMENTS = (_OPENING, _CLOSING, _VISIBLE_OPENING, _VISIBLE_CLOSING)
 ENTRANCE_RESETS = ("opening_reset_time", "closing_reset_time")
+ENTRANCE_TIMINGS = (*ENTRANCE_MOVEMENTS, *ENTRANCE_RESETS)
 EXTENDER_TIMINGS = ("extension_time", "retraction_time", "extension_reset_time", "retraction_reset_time")
 
-# Build cards and comparisons show both full durations before the visible ones.
-ENTRANCE_TIMINGS = (*sorted(ENTRANCE_MOVEMENTS, key=lambda name: name.startswith("visible_")), *ENTRANCE_RESETS)
+# Search groups each direction's full and visible fields together.
 TIMING_FIELDS = {
-    name: name.removeprefix("normal_") for name in (*ENTRANCE_MOVEMENTS, *ENTRANCE_RESETS, *EXTENDER_TIMINGS)
+    name: name.removeprefix("normal_")
+    for name in (_OPENING, _VISIBLE_OPENING, _CLOSING, _VISIBLE_CLOSING, *ENTRANCE_RESETS, *EXTENDER_TIMINGS)
 }
-"""Build attributes and their public form and search field names."""
 
 
 class TimingConvention(StrEnum):
