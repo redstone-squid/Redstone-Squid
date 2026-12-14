@@ -31,6 +31,10 @@ For processes outside Compose, use `localhost` for the database host.
 - [API responses and catalogue pages](../docs/new-build-attribute.md#expose-a-field-in-the-catalogue)
 - [Translations](../docs/i18n.md) and [failed background jobs](../docs/error-reports.md#debug-a-failed-background-job)
 
+For API or translation changes, run `just init-web` once, then `just generate-api`
+or `just generate-i18n`. Use `just generate` for both. `just check-contracts`
+checks the generated files without editing them.
+
 ## Check the result
 
 Run `just test tests/unit/bot -k build_editor` for a focused example.

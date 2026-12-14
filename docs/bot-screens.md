@@ -18,9 +18,11 @@ Sketch what the reader sees from top to bottom. In a draft, show the missing
 answer and the control that fixes it together. Check the rows with a full page,
 the longest labels and the actions each person can use.
 
-1. Run `just ui-preview BuildEditScreen` and open [the preview](http://127.0.0.1:8003).
-   Try **Unsaved changes** and **Concurrent save**. Switch to **ImpactScreen**
-   for a record picker. **Pin for comparison** keeps a copy in this tab.
+1. Run `just dev-bot` and open [the preview](http://127.0.0.1:8003).
+   Try **Concurrent save** or switch to **ImpactScreen** for a slow, empty or
+   failed record lookup. Expand **Inspect render** to see component state,
+   reactive dependencies and the Discord payload. Editing a screen restarts
+   it with fresh data. **Pin for comparison** keeps the old render in this tab.
 2. To add a screen, register a factory in [SCREENS](../scripts/ui_scenarios.py).
    Give each session fresh data. The [build editor fixture](../tests/support/build_editor.py)
    also drives the tests. The preview supports buttons, menus and ordinary form
