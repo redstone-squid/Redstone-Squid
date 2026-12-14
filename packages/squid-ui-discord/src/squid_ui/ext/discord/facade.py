@@ -237,12 +237,23 @@ class Scope[OwnerT = Any, ClientT: discord.Client = discord.Client]:
             options["expiry"] = expiry
         return options
 
+    def _track(self, root: MessageRoot) -> None:
+        existing = root._lifetime.scope_owner()
+        if existing is None:
+            self._lifetime.adopt(root._lifetime)
+        elif existing is not self:
+            message = "presentation belongs to another scope"
+            raise ValueError(message)
+
     async def close(self, *, reason: CloseReason = CloseReason.SCOPE_CLOSED) -> None:
         """Finish roots and sessions opened by this scope, then unregister it."""
         if self.closed:
             return
         self._lifetime.closing = True
-        await self._runtime._close_scope(self, reason=reason)
+        try:
+            await self._lifetime.close_children(reason=reason)
+        finally:
+            self._lifetime.detach()
 
 
 __all__ = ["Scope"]
@@ -331,10 +342,10 @@ class _Opening[ClientT: discord.Client]:
         if parent is not None:
             if parent_session is None:
                 return Rejected(SessionRejected((), RejectionReason.SESSION_FINISHED))
-            scope.runtime._track(scope, parent)
+            scope._track(parent)
         root = scope.runtime.mount(content, access=access, **scope._root_options(policy, localization))
         self.root = root
-        scope.runtime._track(scope, root)
+        scope._track(root)
         if isinstance(content, Screen):
             content._screen_bind(root)
         if session_spec is None:

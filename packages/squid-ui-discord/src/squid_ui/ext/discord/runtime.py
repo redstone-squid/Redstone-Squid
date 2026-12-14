@@ -202,6 +202,13 @@ class DiscordUIRuntime[ClientT: discord.Client]:
         """
         return Lifetime.runtime_for(source)
 
+    def _live_scope[OwnerT](self, owner: OwnerT) -> Scope[OwnerT, ClientT] | None:
+        for node in self._lifetime.children:
+            scope = node.scope
+            if scope is not None and scope.owner is owner and not scope.closed:
+                return cast(Scope[OwnerT, ClientT], scope)
+        return None
+
     @overload
     def scope(self, owner: None) -> Never: ...
 
@@ -209,16 +216,12 @@ class DiscordUIRuntime[ClientT: discord.Client]:
     def scope[OwnerT](self, owner: OwnerT) -> Scope[OwnerT, ClientT]: ...
 
     def scope[OwnerT](self, owner: OwnerT | None) -> Scope[OwnerT, ClientT]:
-        """Return the one live scope registered for ``owner`` by exact identity."""
+        """Return the scope for this exact owner, registering one if needed."""
         if owner is None:
             message = "None cannot own a Discord UI scope"
             raise TypeError(message)
-        for node in self._lifetime.children:
-            scope = node.scope
-            if scope is None:
-                continue
-            if scope.owner is owner and not scope.closed:
-                return cast(Scope[OwnerT, ClientT], scope)
+        if (existing := self._live_scope(owner)) is not None:
+            return existing
         scope = Scope(self, owner)
         self._lifetime.adopt(scope._lifetime)
         return scope
@@ -230,12 +233,8 @@ class DiscordUIRuntime[ClientT: discord.Client]:
 
     def scope_for[OwnerT](self, owner: OwnerT) -> Scope[OwnerT, ClientT]:
         """Return an owner's registered live scope, raising if it is missing or closed."""
-        for node in self._lifetime.children:
-            scope = node.scope
-            if scope is None:
-                continue
-            if scope.owner is owner and not scope.closed:
-                return cast(Scope[OwnerT, ClientT], scope)
+        if (existing := self._live_scope(owner)) is not None:
+            return existing
         message = f"{type(owner).__name__} has no live UI scope; register it before dispatch"
         raise RuntimeError(message)
 
@@ -252,15 +251,6 @@ class DiscordUIRuntime[ClientT: discord.Client]:
                     raise ValueError(message)
                 return cast(Scope[Any, ClientT], scope)
         return self.app
-
-    def _track[OwnerT](self, scope: Scope[OwnerT, Any], message_root: MessageRoot) -> None:
-        existing = message_root._lifetime.scope_owner()
-        if existing is not None:
-            if existing is not scope:
-                message = "presentation belongs to another scope"
-                raise ValueError(message)
-            return
-        scope._lifetime.adopt(message_root._lifetime)
 
     async def _handle_component_error(self, event: ActionEvent, error: Exception, source: str) -> None:
         """Present and observe a rolled-back component failure through the installed policy."""
@@ -284,12 +274,6 @@ class DiscordUIRuntime[ClientT: discord.Client]:
         finally:
             if policy.observe is not None:
                 await policy.observe(req, error, delivery)
-
-    async def _close_scope[OwnerT](self, scope: Scope[OwnerT, Any], *, reason: CloseReason) -> None:
-        try:
-            await scope._lifetime.close_children(reason=reason)
-        finally:
-            scope._lifetime.detach()
 
 
 def install[ClientT: discord.Client](
