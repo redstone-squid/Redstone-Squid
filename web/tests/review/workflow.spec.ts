@@ -34,7 +34,9 @@ test("release range editor keeps end choices in order and in the selected editio
   page,
 }) => {
   await page.goto("/design-system/submissions/draft-editor?scenario=edit");
-  await page.getByRole("button", { name: m.draftCompatibilityAdd("en") }).click();
+  const add = page.getByRole("button", { name: m.draftCompatibilityAdd("en") });
+  await expect(page.locator("astro-island").filter({ has: add })).not.toHaveAttribute("ssr");
+  await add.click();
   await page.getByRole("radio", { name: m.draftCompatibilityBetween("en") }).check();
   const first = page.getByRole("combobox", { name: m.draftCompatibilityFirst("en") });
   await first.fill("1.21.4");
