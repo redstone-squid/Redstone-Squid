@@ -82,6 +82,7 @@ check-all: init-web lint typecheck i18n-check check-contracts test-all
 dev-web: init-web
     bun run --cwd web dev:fixtures
 
+# Install the locked catalogue dependencies.
 init-web:
     bun install --cwd web --frozen-lockfile
 
@@ -93,12 +94,18 @@ dev-api port="8000":
 dev: init-web
     uv run --locked python app.py --demo
 
-alias dev-bot := ui-preview
+alias ui-preview := dev-bot
 # Preview an interactive Discord screen with sample data.
-ui-preview screen="BuildEditScreen" port="8003":
+dev-bot screen="BuildEditScreen" port="8003":
     uv run --locked python -m scripts.ui_preview {{quote(screen)}} --port {{quote(port)}}
 
 # Render every Discord screen the selected tests open into ui-gallery/index.html.
+[unix]
+[positional-arguments]
+ui-gallery paths="tests/unit/bot" *flags:
+    uv run --locked pytest -p tests.support.ui_gallery --ui-gallery=ui-gallery --no-cov -q "$@"
+
+[windows]
 ui-gallery paths="tests/unit/bot" *flags:
     uv run --locked pytest -p tests.support.ui_gallery --ui-gallery=ui-gallery --no-cov -q {{paths}} {{flags}}
 
@@ -136,6 +143,7 @@ export-openapi:
 export-vocabulary:
     uv run --locked python -m scripts.export_contracts vocabulary
 
+# Check API contracts, generated TypeScript and web messages without writing files.
 check-contracts:
     uv run --locked python -m scripts.export_contracts --check
     bun run --cwd web sdk:check
@@ -178,6 +186,7 @@ test-integration:
 fuzz-api:
     uv run --locked pytest tests/integration/api/test_draft_properties.py --no-cov
 
+# Run all Python suites, including deployment and fuzz tests.
 test-all: test test-integration
     uv run --locked pytest tests/deployment tests/fuzz
 
