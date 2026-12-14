@@ -284,8 +284,8 @@ class SearchProjectionRepository:
                 "embedding_model": case((same_text, SearchDocument.embedding_model), else_=None),
                 "refreshed_at": func.now(),
             },
-        ).returning(SearchDocument.id)
-        document_id = (await self._session.execute(statement)).scalar_one()
+        ).returning(SearchDocument.id, SearchDocument.embedding.is_(None))
+        document_id, needs_embedding = (await self._session.execute(statement)).one()
         await self._session.execute(delete(SearchValue).where(SearchValue.document_id == document_id))
         if indexed.values:
             await self._session.execute(
@@ -311,7 +311,8 @@ class SearchProjectionRepository:
             await self._session.execute(
                 insert(SearchTerm).values([{"term": term} for term in sorted(indexed.terms)]).on_conflict_do_nothing()
             )
-        if projection.embedded and indexed.embedding_text:
+        # Retain matching record vectors, but only spend embedding calls on builds.
+        if projection.resource_kind == "build" and needs_embedding and indexed.embedding_text:
             embedding_statement = insert(SearchEmbeddingQueueItem).values(
                 document_id=document_id,
                 source_hash=indexed.embedding_hash,

@@ -38,7 +38,11 @@ class PostgresSearchEmbeddingQueue:
         self._queue = ClaimedRowQueue(SEARCH_EMBEDDING_QUEUE_SPEC)
 
     async def claim(self, *, limit: int) -> Sequence[SearchEmbeddingJob]:
-        rows = await self._queue.claim(limit=limit, session=self._active_session())
+        # A previous release may still enqueue records during a rolling deploy.
+        builds = select(SearchDocument.id).where(SearchDocument.resource_kind == "build")
+        rows = await self._queue.claim(
+            limit=limit, where=(SearchEmbeddingQueueItem.document_id.in_(builds),), session=self._active_session()
+        )
         if not rows:
             return ()
         # Read text from the document after claiming its queue row. If the document

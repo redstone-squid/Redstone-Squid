@@ -5,6 +5,7 @@ from dataclasses import replace
 from typing import Protocol
 
 from squid.core.errors import ErrorCode, ValidationError
+from squid.core.observability import add_counter
 from squid.core.pagination import MAX_PAGE_OFFSET, PageAnchor
 from squid.core.records.application.metrics import RecordHolderSummary
 from squid.core.records.application.ports import PublicBuildSummaryReader
@@ -121,6 +122,7 @@ class SearchService:
                     issues=(SimpleIssue(field="/query/sort", code=FieldErrorCode.UNKNOWN_OPTION),),
                     public_context={"allowed": allowed},
                 )
+        add_counter("squid.search.requests", attributes={"mode": request.mode.value, "scope": request.scope.value})
         query_embedding = None
         if (
             request.mode is SearchMode.SEMANTIC
