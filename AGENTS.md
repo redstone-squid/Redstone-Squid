@@ -1,7 +1,7 @@
 # Redstone Squid
 
 Discord bot for Minecraft redstone build submissions, records, voting, and moderation.
-Uses Python 3.14+ and discord.py.
+The application uses Python 3.15+ and discord.py. The workspace packages support Python 3.14+.
 
 This codebase is yours: what it's for and how it's built are your call, and you'll keep building on it.
 

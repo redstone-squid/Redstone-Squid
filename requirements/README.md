@@ -1,1 +1,3 @@
-This directory is prepared for anyway who wants to contribute, but doesn't use uv. All dependencies are listed and synced automatically.
+These files are exports of `uv.lock`. Run `just compile` after changing dependencies.
+The base export omits the local workspace packages. Use [the development setup](../.github/CONTRIBUTING.md)
+to install the whole project.

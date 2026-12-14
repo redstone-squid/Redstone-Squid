@@ -1,58 +1,55 @@
 # Contributing
 
-Thanks for your interest in the project. There are two distinct things you can contribute to
-in this repository:
+For substantial bot changes, contact `papetoast` on Discord. For larger Squid UI
+changes, open an issue to discuss the design. Please follow the
+[code of conduct](CODE_OF_CONDUCT.md).
 
-- **The Redstone Squid bot** — the Discord application for Minecraft redstone records.
-  Contact `papetoast` on Discord before starting anything substantial; we are happy to onboard you.
-- **The Squid UI framework** — the six publishable packages under `packages/`. Issues and pull
-  requests are welcome directly; for larger changes, open an issue first so the design can be
-  agreed before the work.
+## Start locally
 
-Please follow the [code of conduct](CODE_OF_CONDUCT.md) in all interactions.
+Install [uv](https://docs.astral.sh/uv/) and [just](https://github.com/casey/just).
+Run `just init` to sync the locked Python 3.15 environment and install Git hooks.
+The workspace packages also support Python 3.14.
 
-## Development setup
+| Command | Open | Extra tools |
+| --- | --- | --- |
+| `just dev-bot` | [Discord build editor](http://127.0.0.1:8003) | None |
+| `just dev-web` | [Fixture catalogue](http://127.0.0.1:4322/builds) or [component stories](http://127.0.0.1:4322/design-system) | Bun and Node 24 |
+| `just dev-api` | [Two searchable doors](http://127.0.0.1:8000/v1/builds) | Docker |
+| `just dev` | Catalogue connected to the sample Python API, plus the independent Discord preview | Bun, Node 24 and Docker |
 
-The Squid application targets Python 3.15+ and uses [uv](https://docs.astral.sh/uv/) with a locked
-workspace, plus [just](https://github.com/casey/just) for common tasks:
+These commands need no secrets. The API migrates a temporary PostgreSQL database
+on startup. Wait for [readiness](http://127.0.0.1:8000/readyz) before opening the
+catalogue. Ctrl-C stops the processes and discards the sample database.
+Use `just run` only with a [configured bot, API and worker](../docs/public/docker.md).
+For processes outside Compose, use `localhost` for the database host.
 
-```console
-uv sync --locked          # or: just sync
-uv run prek install       # installs the pre-commit and pre-push hooks
-```
+## Make a change
 
-## Checks
+- [Discord commands and screens](../docs/bot-screens.md)
+- [Build attributes](../docs/new-build-attribute.md), [edits](../docs/edits.md) and [migrations](../docs/new-migration.md)
+- [Record criteria](../docs/record-computation.md#add-a-criterion)
+- [API responses and catalogue pages](../docs/new-build-attribute.md#expose-a-field-in-the-catalogue)
+- [Translations](../docs/i18n.md) and [failed background jobs](../docs/error-reports.md#debug-a-failed-background-job)
 
-- **Tests**: `uv run pytest` for the full suite. During development, run the smallest set that
-  covers your change (`uv run pytest packages/squid-ui/tests --no-cov`, for example). Framework
-  changes should pass `uv run pytest --no-cov packages tests/architecture`, which is exactly what
-  the release workflow runs.
-- **Types**: `just typecheck`. A clean tree reports zero errors, so any error it prints belongs
-  to your change. To run CI's second checker, use `uv run --locked --no-editable basedpyright --level=error`.
-- **Formatting and linting**: ruff, enforced by the pre-commit hooks; `just lint` runs both.
-- **Screen layout**: `just ui-gallery` runs the bot's UI tests and writes every distinct Discord
-  screen they render to `ui-gallery/index.html`, grouped by screen. Compare it before and after
-  a layout change. Add `--ui-gallery-screenshots` for PNGs (needs Chrome or Chromium), or pass other
-  test paths: `just ui-gallery tests/unit/bot/test_account_panel.py`.
+## Check the result
 
-The workspace packages still support Python 3.14+. The root development environment
-runs on Python 3.15; use `uv sync --locked --all-packages` before checking the whole workspace.
+Run `just test tests/unit/bot -k build_editor` for a focused example.
+[Testing](../tests/README.md) lists the offline and Docker suites.
+`just check` selects checks from staged, unstaged and untracked changes. Use
+`just check --list` to see the commands or `just check origin/master` to include
+commits. This selection follows directories and can miss callers in other packages.
 
-Run `just fuzz-parsers` for the parser properties and `just fuzz-api` for draft edits against PostgreSQL.
+`just lint` reports Python issues. `just fix` edits files. `just typecheck` runs Pyrefly.
+`just check-all` runs the full local Python and web checks, including Docker and
+bundle budgets. CI also runs BasedPyright and browser checks.
 
-## Framework ground rules
+## Framework changes
 
-- Names in each package's `__all__` are the supported public surface and are snapshot-tested in
-  `packages/*/tests/test_public_api.py`. Adding a public name means adding it there, documenting
-  it, and updating the relevant public guide under `docs/public/` or the package README.
-- Import boundaries between the packages are enforced by `tests/architecture/test_boundaries.py`;
-  portable packages must not acquire transport or storage imports.
-- All six distributions release in lockstep at one version. User-visible changes belong in
-  `CHANGELOG.md` under the unreleased heading.
+Keep the [package boundaries](../tests/architecture/test_boundaries.py) intact.
+Update public exports, their snapshots and the relevant guide together.
+The [distributions](../scripts/squid_ui_release.py) share one version.
+Run `just test packages tests/architecture` before a framework release.
 
-## Commits and pull requests
-
-Write concise, imperative, component-scoped commit subjects (`builds: parse tick units in time
-strings`), with a body explaining the problem and impact for non-trivial changes. Keep each
-commit small and independently valid. Pull requests need the sign-off of a maintainer before
-merging.
+Keep commits small. Use an imperative subject such as `builds: parse tick units
+in time strings`. Explain non-obvious tradeoffs in the body. A maintainer signs
+off before merge.

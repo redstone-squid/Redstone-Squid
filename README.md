@@ -1,69 +1,34 @@
-If you want to contribute to this bot PLEASE contact papetoast on discord. I will be happy to onboard you.
-
-Read this in other languages: [🇮🇸](./docs/readme/README-is.md)
-
 # Redstone Squid
 
-(Click [here](https://discordapp.com/oauth2/authorize?client_id=528946065668308992&scope=bot&permissions=8) to invite the main instance to your server.)
+Find Minecraft redstone builds, submit a design for review, or see which builds
+hold a record. In Discord, try `/build browse`, `/build submit` or `/records`.
 
-Redstone Squid is a Discord bot for browsing Minecraft redstone builds,
-submitting designs for review, and tracking records.
+[Invite the bot](https://discord.com/oauth2/authorize?client_id=528946065668308992&scope=bot&permissions=8)
+· [Using the bot](docs/public/use-the-bot.md)
+· [REST API](docs/public/rest-api.md)
+· [Íslenska](docs/readme/README-is.md)
 
-- [Use the bot](docs/public/use-the-bot.md) to find builds and submit your own.
-- [Run your own instance](docs/public/docker.md) with Docker Compose.
-- [Use the REST API](docs/public/rest-api.md) to query the catalogue and submit edits.
-- [Build with Squid UI](docs/public/squid-ui.md), the Python framework behind
-  the bot's interactive screens.
+Server admins can choose where records are posted with `/server-settings`.
+[Self-hosting with Docker](docs/public/docker.md) gives you a separate catalogue.
 
-Setting up your own version of this bot is **NOT RECOMMENDED** as there is already an instance running which you can invite to your discord server. If you create your own instance, it will have a separate database to the already running instance.
+## Try a change locally
 
+Install [uv](https://docs.astral.sh/uv/) and [just](https://github.com/casey/just).
+From the checkout, open the Discord build editor with sample data.
 
-### Setting Up Channels
-
-Before the bot can post any records to your server, you must tell it here to post each category. Multiple categories can be set to a single channel. Use `/settings` to set them up.
-
-## Contributing
-
-See the [contributing guide](.github/CONTRIBUTING.md) for development setup,
-the [deployment notes](docs/deployment.md) for operating a production instance,
-and the [code of conduct](.github/CODE_OF_CONDUCT.md).
-
-### Installing Packages
-
-In the root directory of the repository you can use the following command to install all the required packages. You can remove `requirements/dev.txt` if you just want to run the bot and not help develop it.
-```bash
-pip install -r requirements/base.txt requirements/dev.txt
+```sh
+just init
+just dev-bot
 ```
 
-Alternatively, if you use `uv`, you can run `uv sync`. The requirements folder and `uv.lock` are kept in sync.
+Open [the preview](http://127.0.0.1:8003), select **Unsaved changes** and press
+**Review changes**. You can try the save without a Discord token, database or `.env`.
 
-### Configuration
+Working on the website? With Bun and Node installed, run `just dev-web` and open
+[the catalogue](http://127.0.0.1:4322/builds).
 
-Copy the example environment file and replace its required placeholders:
+See [Contributing](.github/CONTRIBUTING.md) for the API, tests and common changes,
+[Squid UI](docs/public/squid-ui.md) for the Python framework, and
+[Deployment](docs/deployment.md) for production.
 
-```console
-cp .env.example .env
-```
-
-### Running the Application
-
-For local development, the supervisor starts the API, Discord bot, and database worker as separate child processes and
-stops the other two if any process exits:
-
-```console
-python app.py
-```
-
-Production uses separate service units so each process can be restarted and checked independently:
-
-```console
-docker compose up --build
-```
-
-###  Adding The Bot To Servers
-
-You can add the bot to your server by going to `https://discordapp.com/oauth2/authorize?client_id=<REPLACE WITH YOUR BOT'S ID>&scope=bot`.
-
-## License
-
-Redstone Squid is available under the [MIT License](LICENSE).
+[MIT license](LICENSE) · [Code of conduct](.github/CODE_OF_CONDUCT.md)
