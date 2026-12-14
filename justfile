@@ -1,12 +1,5 @@
 set windows-shell := ["powershell.exe", "-NoLogo", "-Command"]
 
-# Cross platform shebang:
-shebang := if os() == 'windows' {
-  'powershell.exe'
-} else {
-  '/bin/sh'
-}
-
 python_dir := if os_family() == "windows" { "./.venv/Scripts" } else { "./.venv/bin" }
 python := python_dir + if os_family() == "windows" { "/python.exe" } else { "/python3" }
 
@@ -38,22 +31,13 @@ status:
 logs service:
     python3 deploy/release.py logs {{quote(service)}}
 
-run: stop
-    #!{{shebang}}
-    {{python}} app.py
+# Run the configured bot, API and worker together. Ctrl-C stops this checkout.
+run:
+    uv run --locked python app.py
 
-[unix]
-stop:
-    #!{{shebang}}
-    pkill -f app.py || true
-
-[windows]
-stop:
-    #!{{shebang}}
-    $process = Get-CimInstance win32_process -Filter "CommandLine like '%app.py%'"
-    if ($process) { Stop-Process -Id $process.ProcessId -ErrorAction SilentlyContinue }
-
+# Install Python dependencies and Git hooks.
 init: sync
+    uv run --locked prek install
 
 alias s := sync
 sync:
@@ -67,9 +51,16 @@ compile:
     uv export --locked --no-dev --no-emit-workspace --output-file requirements/base.txt
     uv export --locked --only-dev --output-file requirements/dev.txt
 
+# Check Python lint and formatting without rewriting files.
 lint:
-    {{python}} -m ruff check --extend-select I --fix --exit-zero
-    {{python}} -m ruff format
+    uv run --locked ruff check
+    uv run --locked ruff format --check
+
+# Apply safe Python fixes and formatting.
+fix:
+    uv run --locked ruff check --fix-only
+    uv run --locked ruff format
+    uv run --locked ruff check
 
 typecheck:
     uv run --locked pyrefly check --config pyproject.toml
@@ -124,18 +115,26 @@ db-check:
 db-revision name:
     uv run alembic revision --autogenerate -m "{{name}}"
 
-# Unit, architecture, e2e and package tests run across all cores; integration tests stay serial.
-test:
-    uv run --locked pytest -n auto
+# Run the offline suite in parallel, or pass paths and pytest options for a focused run.
+[unix]
+[positional-arguments]
+test *args:
+    uv run --locked pytest {{if args == "" { "-n auto" } else { '"$@"' }}}
 
+[windows]
+test *args:
+    uv run --locked pytest {{if args == "" { "-n auto" } else { args }}}
+
+# Run both PostgreSQL suites with Docker.
 test-integration:
     uv run --locked pytest tests/integration -n 2 --dist=loadfile
+    uv run --locked pytest packages/squid-storage/tests -m storage_postgres --storage-postgres
 
 fuzz-api:
     uv run --locked pytest tests/integration/api/test_draft_properties.py --no-cov
 
-test-all:
-    uv run --locked pytest tests packages
+test-all: test test-integration
+    uv run --locked pytest tests/deployment tests/fuzz
 
 framework-dist output="dist":
     uv run --locked python -m scripts.build_squid_ui_dist "{{output}}"
