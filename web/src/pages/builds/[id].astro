@@ -5,6 +5,7 @@ import CollectionAction from "@/layouts/CollectionAction.astro";
 import { addToCollectionRoute } from "@/navigation/accounts";
 import BuildMedia from "@/features/catalogue/BuildMedia.svelte";
 import BuildVersions from "@/features/catalogue/BuildVersions.svelte";
+import FavouriteToggle from "@/features/catalogue/FavouriteToggle.svelte";
 import { buildName, buildShareImage } from "@/features/catalogue/presentation";
 import {
   buildsDecideVersionResults,
@@ -116,11 +117,17 @@ const schematic = primary
   canonicalPath={route.path}
   image={buildShareImage(build)}
 >
-  <BuildDetail
-    {build}
-    {collectionHref}
-    favourite={favourite ?? { signInHref: signInHref(Astro.locals.requestedPath) }}
-  >
+  <BuildDetail {build} {collectionHref}>
+    {favourite === null ? (
+      <FavouriteToggle
+        slot="favourite"
+        buildId={id}
+        favourite={{ signInHref: signInHref(Astro.locals.requestedPath) }}
+        apiBaseUrl={api}
+      />
+    ) : (
+      <FavouriteToggle slot="favourite" client:idle buildId={id} {favourite} apiBaseUrl={api} />
+    )}
     <CollectionAction
       slot="collections"
       target={{ kind: "build", id }}

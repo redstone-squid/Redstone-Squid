@@ -168,6 +168,14 @@ const budgets: EntryBudget[] = [
     ...interactiveBudget,
   },
   {
+    // The favourite star on build pages, hydrated when the page is idle. It shares the API
+    // client with the collection picker.
+    entries: [],
+    deferredEntries: ["src/features/catalogue/FavouriteToggle.svelte"],
+    label: "Favourite star",
+    ...interactiveBudget,
+  },
+  {
     // A collection's owner editing it; readers hydrate only the copy-link button. Only owners
     // in edit mode load it, at once, so it gets more room up front than reading pages.
     entries: ["src/features/catalogue/CollectionPage.svelte"],

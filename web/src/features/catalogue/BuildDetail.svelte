@@ -12,7 +12,6 @@
   import Shapes from "@lucide/svelte/icons/shapes";
   import GitBranchPlus from "@lucide/svelte/icons/git-branch-plus";
   import Pencil from "@lucide/svelte/icons/pencil";
-  import Star from "@lucide/svelte/icons/star";
   import Trophy from "@lucide/svelte/icons/trophy";
   import { groupBy } from "es-toolkit";
   import type { Snippet } from "svelte";
@@ -54,8 +53,8 @@
   /**
    * A build's page: its media, headline timings and size, the records it holds and held,
    * the releases it works in, its specifications, credits, downloads, and the server that
-   * sponsors it. The page supplies the media gallery, version forms and collection picker.
-   * The favourite star posts to this page or links to sign-in for anonymous visitors.
+   * sponsors it. The page supplies the favourite star, media gallery, version forms and
+   * collection picker.
    *
    * A submission page shows the build under review with a status `notice` above the title,
    * `records` in place of the records it holds, and its review as `children` right after them,
@@ -63,7 +62,7 @@
    */
   type Props = {
     build: BuildDetail;
-    favourite?: boolean | { signInHref: string };
+    favourite?: Snippet;
     collectionHref?: string;
     collections?: Snippet;
     media?: Snippet;
@@ -314,29 +313,7 @@
       {/if}
     {/snippet}
     {#snippet actions()}
-      {#if build.status === "approved" && typeof favourite === "object"}
-        <Button
-          href={favourite.signInHref}
-          variant="quiet"
-          icon={Star}
-          iconOnly
-          label={m.favouritesAdd()}
-        />
-      {:else if build.status === "approved" && favourite !== undefined}
-        <form method="post">
-          <input type="hidden" name="build_id" value={build.id} />
-          <Button
-            type="submit"
-            name="favourite"
-            value={favourite === true ? "remove" : "add"}
-            variant="quiet"
-            icon={Star}
-            iconOnly
-            iconClass={favourite === true ? "fill-favourite text-favourite" : undefined}
-            label={favourite === true ? m.favouritesAdded() : m.favouritesAdd()}
-          />
-        </form>
-      {/if}
+      {#if build.status === "approved"}{@render favourite?.()}{/if}
       {#if build.viewer && build.viewer.edit_mode !== "unavailable"}
         <form method="post" action={buildEditRoute({ id: build.id }).href()}>
           <Button type="submit" icon={Pencil}>
