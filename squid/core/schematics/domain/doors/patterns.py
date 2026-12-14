@@ -15,11 +15,14 @@ depths as possible placements. Material checks happen after placement.
 from collections import defaultdict
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
+from math import prod
 
 from squid.core.builds.domain.door_patterns import Cell, Opening, Phase, arrangements, door_compositions
 from squid.core.builds.domain.hallway_patterns import HallwayPatterns, HallwaySlice
 from squid.core.schematics.domain.doors.hallway import AXES, Hallway, PassageAxis, Point, World
 from squid.core.schematics.domain.values import Vector3
+from squid.core.tags.domain import TagSemanticKind
+from squid.core.tags.official import OFFICIAL_TAGS
 
 
 @dataclass(frozen=True, slots=True)
@@ -38,6 +41,35 @@ class PatternMatch:
     blocks: tuple[Vector3, ...]
     hallway_patterns: tuple[str, ...] = ()
     modifiers: tuple[str, ...] = ()
+
+    @property
+    def pattern_keys(self) -> tuple[str, ...]:
+        """Translate a placement into official patterns. Facing alone gives no reference front."""
+        keys = {*self.compositions, *self.modifiers, *self.hallway_patterns}
+        match self.arrangement:
+            case "flat":
+                # Regular is implicit alongside a named composition or modifier.
+                if (
+                    not keys
+                    and self.blocks
+                    and len(self.blocks) == prod(max(axis) - min(axis) + 1 for axis in zip(*self.blocks, strict=True))
+                ):
+                    keys.add("regular")
+            case "layered":
+                pass
+            case "stepped_funnel":
+                keys.add("funnel")
+            case "vertical_bar":
+                keys.update(("vertical", "bar"))
+            case other:
+                keys.add(other)
+        return tuple(
+            sorted(
+                key
+                for key in keys
+                if (tag := OFFICIAL_TAGS.get(key)) and tag.kind is TagSemanticKind.PATTERN and not tag.archived
+            )
+        )
 
 
 def material_of(state: str) -> str:

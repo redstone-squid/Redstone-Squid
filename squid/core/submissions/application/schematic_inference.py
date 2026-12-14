@@ -53,9 +53,10 @@ class SchematicSubmissionInference:
         self._forms = forms
         self._versions = versions
 
-    def detect(self, analysis: SchematicAnalysis) -> tuple[SchematicDetection, ...]:
+    def detect(self, analysis: SchematicAnalysis) -> tuple[tuple[SchematicDetection, ...], list[str]]:
         """Suggest a measurement only when every hallway interpretation agrees.
 
+        Return detections and the pattern keys common to every placement.
         Measure the opening across the passage. Depth is the span of a matched
         closed arrangement, which may be much shorter than the captured tunnel.
         Missing patterns leave depth unknown. A vertical axis alone cannot
@@ -63,6 +64,7 @@ class SchematicSubmissionInference:
         """
         fields = (
             "category",
+            "patterns",
             "opening_width",
             "opening_height",
             "opening_depth",
@@ -74,10 +76,11 @@ class SchematicSubmissionInference:
         )
         detections = {field: SchematicDetection(field) for field in fields}
         if analysis.door is None or not analysis.door.candidates:
-            return tuple(detections.values())
+            return tuple(detections.values()), []
         values: dict[str, set[int | str | None]] = {
             field: set() for field in ("opening_width", "opening_height", "opening_depth", "door_orientation")
         }
+        patterns: set[tuple[str, ...]] = set()
         for hall in analysis.door.candidates:
             for width, height in hall.opening_sizes:
                 values["opening_width"].add(width)
@@ -85,9 +88,23 @@ class SchematicSubmissionInference:
             values["door_orientation"].add("door" if hall.axis != 1 else None)
             if not hall.patterns:
                 values["opening_depth"].add(None)
+                patterns.add(())
             for match in hall.patterns:
+                patterns.add(match.pattern_keys)
                 distances = [pos[hall.axis] for pos in match.blocks]
                 values["opening_depth"].add(max(distances) - min(distances) + 1)
+        agreed = sorted(set.intersection(*(set(keys) for keys in patterns)))
+        if len(patterns) > 1:
+            detections["patterns"] = SchematicDetection(
+                "patterns",
+                "ambiguous",
+                [list(keys) for keys in sorted(patterns)],
+                "Possible pattern combinations differ. Review the hallway matches.",
+            )
+        elif agreed:
+            detections["patterns"] = SchematicDetection(
+                "patterns", "detected", agreed, "Every matching placement has the same patterns."
+            )
         for field, options in values.items():
             if len(options) == 1 and None not in options:
                 detections[field] = SchematicDetection(
@@ -95,7 +112,7 @@ class SchematicSubmissionInference:
                 )
             elif len(options) > 1:
                 detections[field] = SchematicDetection(field, "ambiguous", reason="Hallway interpretations differ.")
-        return tuple(detections.values())
+        return tuple(detections.values()), agreed
 
     async def suggest(
         self,
@@ -166,11 +183,25 @@ class SchematicSubmissionInference:
                                 "version_compatibility", key, "The version the schematic was saved in."
                             )
                         )
+        detections, patterns = self.detect(analysis)
+        if draft.snapshot.category == "door":
+            candidates.extend(
+                SchematicFieldSuggestion(item.field_id, item.value, item.reason)
+                for item in detections
+                if item.status == "detected" and item.field_id != "patterns"
+            )
+            if patterns:
+                options = await self._forms.options("approved_patterns", draft.snapshot.category, locale=None)
+                if set(patterns) <= {choice.value for choice in options.options}:
+                    candidates.append(
+                        SchematicFieldSuggestion(
+                            "patterns", patterns, "All candidate hallway interpretations share these patterns."
+                        )
+                    )
         if supported := ComponentEvidence.measure(metrics).supported:
             options = await self._forms.options("approved_restrictions", draft.snapshot.category, locale=None)
             approved = {choice.value for choice in options.options}
-            keys: list[JSONValue] = [key for key in supported if key in approved]
-            if keys:
+            if keys := [key for key in supported if key in approved]:
                 candidates.append(
                     SchematicFieldSuggestion(
                         "restrictions",
@@ -178,13 +209,6 @@ class SchematicSubmissionInference:
                         "Based on the uploaded block and entity inventory. Confirm the selection includes the whole build.",
                     )
                 )
-        detections = self.detect(analysis)
-        if draft.snapshot.category == "door":
-            candidates.extend(
-                SchematicFieldSuggestion(item.field_id, item.value, item.reason)
-                for item in detections
-                if item.status == "detected"
-            )
         suggestions: list[SchematicFieldSuggestion] = []
         if manifest is not None:
             for candidate in candidates:
