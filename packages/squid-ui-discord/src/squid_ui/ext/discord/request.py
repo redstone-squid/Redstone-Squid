@@ -700,7 +700,11 @@ async def _resolve_request[ContextT](
                     message = "the request already belongs to a different UI scope"
                     raise ValueError(message)
                 found._scope = selected
-            if root is not None and found.root is None:
+            if root is not None and found.root is not root:
+                if found.root is not None:
+                    # Handling a child result uses the parent's screen and locale.
+                    # Keep the original request on the child and share its reply ledger.
+                    return replace(found, root=root, localization=root.localization)
                 found.root = root
                 found.localization = root.localization
             return found

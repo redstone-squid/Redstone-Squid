@@ -144,21 +144,10 @@ class _EventOrigin:
     @classmethod
     async def of(cls, root: AnyMessageRoot, responder: ActionResponder) -> _EventOrigin:
         interaction = responder.interaction
-        context: object
         try:
-            request = await _resolve_request(interaction, root=root)
+            context = await _resolve_request(interaction, root=root)
         except DiscordUIRuntimeMissing:
             context = None
-        else:
-            # A child result uses the current child interaction but the parent's scope.
-            # Keep the interaction's original memoized request bound to the child.
-            context = (
-                request
-                if request.root is root
-                else replace(
-                    request, root=root, _scope=request.runtime.scope_of_root(root), localization=root.localization
-                )
-            )
         actor = Actor(str(interaction.user.id), getattr(interaction.user, "display_name", None))
         return cls(actor, responder, root.localization.locale, context)
 
