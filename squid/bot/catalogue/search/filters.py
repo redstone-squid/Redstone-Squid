@@ -5,7 +5,6 @@ for each field. The batch applies after the last value is entered.
 """
 
 from collections.abc import Awaitable, Callable, Mapping
-from dataclasses import dataclass
 from functools import partial
 from typing import Any, cast, override
 
@@ -20,6 +19,7 @@ from squid.bot.routes import AppNode, AppRequest
 from squid.bot.ui import tr
 from squid.core.search.application.fields import FieldRegistry
 from squid.core.search.application.parser import SearchQueryParser
+from squid.core.search.domain import SearchMode
 from squid.core.search.domain.fields import FieldDefinition, FieldType
 from squid.core.search.domain.query import (
     BooleanExpression,
@@ -53,12 +53,6 @@ _CLAUSES_PER_PAGE = 2
 _PICKER_PAGE_SIZE = 10
 
 
-@dataclass(frozen=True, slots=True)
-class SearchSelection:
-    query: CatalogueQuery
-    sort: str
-
-
 OPERATORS = {
     ComparisonOperator.EQUAL: "",
     ComparisonOperator.LESS_THAN: "<",
@@ -68,9 +62,21 @@ OPERATORS = {
 }
 
 
-class GuidedSearch(sl.Component[ComponentsV2Target, AppRequest]):
+class CatalogueSearch(sl.Reactive):
+    """The search shown in the catalogue summary and its open filter panel."""
+
     query: CatalogueQuery = sl.state(CatalogueQuery())
     sort: str = sl.state("")
+    mode: SearchMode = sl.state(SearchMode.LEXICAL)
+    creators: Mapping[str, str] = sl.state(factory=dict, opaque=True)
+
+    def apply(self, query: CatalogueQuery, sort: str, creators: Mapping[str, str] | None = None) -> None:
+        self.query = query
+        self.sort = sort
+        self.creators = creators or {}
+
+
+class GuidedSearch(sl.Component[ComponentsV2Target, AppRequest]):
     filter_open: bool = sl.state(False)
     filter_picker: sp.SearchPicker[Suggestion] | None = sl.state(None, opaque=True)
     """The field list, or the named values of `selected` once a field is chosen."""
@@ -82,50 +88,44 @@ class GuidedSearch(sl.Component[ComponentsV2Target, AppRequest]):
 
     def __init__(
         self,
-        client: RedstoneSquid,
+        search: CatalogueSearch,
         *,
         parser: SearchQueryParser,
-        query: CatalogueQuery,
-        sort: str,
-        on_apply: Callable[[SearchSelection], Awaitable[None]],
+        on_apply: Callable[[CatalogueQuery, str], Awaitable[None]],
         actions: Callable[[], tuple[sl.semantic.Action[AppRequest], ...]] | None = None,
-        creators: Mapping[str, str] | None = None,
     ) -> None:
-        self._client = client
-        self.creators = creators
+        self.search = search
         self.scope = parser.scope
-        self.query = query
-        self.sort = sort
         self.on_apply = on_apply
         self.actions = actions
         self.parser = parser
 
     @property
     def clauses(self) -> tuple[QueryExpression, ...]:
-        expression = self.query.parsed.expression
+        expression = self.search.query.parsed.expression
         return tuple(item for _, item in query_leaves(expression)) if expression is not None else ()
 
-    def _set_expression(self, expression: QueryExpression | None) -> None:
-        self.query = self.query.with_expression(self.parser, expression)
+    async def _apply_expression(self, expression: QueryExpression | None) -> None:
+        await self.on_apply(self.search.query.with_expression(self.parser, expression), self.search.sort)
 
-    def _replace(self, index: int, replacement: QueryExpression | None) -> None:
-        expression = self.query.parsed.expression
+    async def _replace(self, index: int, replacement: QueryExpression | None) -> None:
+        expression = self.search.query.parsed.expression
         assert expression is not None
         path, _ = query_leaves(expression)[index]
-        self._set_expression(replace_clause(expression, path, replacement))
+        await self._apply_expression(replace_clause(expression, path, replacement))
 
-    def _append(self, *additions: QueryExpression) -> None:
-        expression = self.query.parsed.expression
+    async def _append(self, *additions: QueryExpression) -> None:
+        expression = self.search.query.parsed.expression
         clauses = additions if expression is None else (expression, *additions)
-        self._set_expression(combine_clauses(BooleanOperator.AND, *clauses))
+        await self._apply_expression(combine_clauses(BooleanOperator.AND, *clauses))
 
     @override
     def render(self) -> tuple[AppNode, ...]:
         nodes: list[AppNode] = [self._controls()]
         clauses = self.clauses
-        root = self.query.parsed.expression
+        root = self.search.query.parsed.expression
         if isinstance(root, BooleanExpression | NotExpression):
-            nodes.append(sl.paragraph(self.query.parsed.normalized))
+            nodes.append(sl.paragraph(self.search.query.parsed.normalized))
         if clauses:
             nodes.append(
                 sl.paginated(
@@ -145,7 +145,7 @@ class GuidedSearch(sl.Component[ComponentsV2Target, AppRequest]):
         return sl.actions(
             sl.form_trigger(
                 tr(t"guided-search-edit-query = Type a query"),
-                self._query_form(self.query.text),
+                self._query_form(self.search.query.text),
                 key="advanced",
                 on_submit=self._advanced,
             ),
@@ -235,7 +235,7 @@ class GuidedSearch(sl.Component[ComponentsV2Target, AppRequest]):
             form = self._field_form(operand.field, operand, negated=negated)
         else:
             form = self._text_form(operand, negated=negated)
-        root = self.query.parsed.expression
+        root = self.search.query.parsed.expression
         assert root is not None
         path, _ = query_leaves(root)[index]
         parent = root
@@ -260,7 +260,7 @@ class GuidedSearch(sl.Component[ComponentsV2Target, AppRequest]):
                 )
         return sl.actions(
             sl.form_trigger(
-                filter_label(item, self.creators),
+                filter_label(item, self.search.creators),
                 form,
                 key=f"edit-{index}",
                 on_submit=partial(self._edit_clause, index),
@@ -278,10 +278,9 @@ class GuidedSearch(sl.Component[ComponentsV2Target, AppRequest]):
     async def _switch_selection(
         self, path: tuple[int, ...], replacement: QueryExpression, _event: sd.PressEvent[RedstoneSquid]
     ) -> None:
-        root = self.query.parsed.expression
+        root = self.search.query.parsed.expression
         assert root is not None
-        self._set_expression(replace_clause(root, path, replacement))
-        await self._refresh()
+        await self._apply_expression(replace_clause(root, path, replacement))
 
     def _query_form(self, query: str) -> sl.forms.FormSpec[AppRequest]:
         return sl.forms.FormSpec[AppRequest](
@@ -299,10 +298,10 @@ class GuidedSearch(sl.Component[ComponentsV2Target, AppRequest]):
         )
 
     async def _advanced(self, event: sd.SubmitEvent[RedstoneSquid]) -> None:
-        self.query = CatalogueQuery.from_text(self.parser, str(event.values.get("query") or ""))
+        query = CatalogueQuery.from_text(self.parser, str(event.values.get("query") or ""))
         event.reveal(sl.element_ref(sl.semantic.FormTrigger, "edit-0"))
         self._close_filter()
-        await self._refresh()
+        await self.on_apply(query, self.search.sort)
 
     def _field_form(
         self,
@@ -421,8 +420,7 @@ class GuidedSearch(sl.Component[ComponentsV2Target, AppRequest]):
             replacement = self._field_expression(item.field, event)
         else:
             replacement = TextExpression(str(event.values["value"]), phrase=True)
-        self._replace(index, NotExpression(replacement) if event.values.get("negated") else replacement)
-        await self._refresh()
+        await self._replace(index, NotExpression(replacement) if event.values.get("negated") else replacement)
 
     def close_panels(self) -> None:
         self._close_filter()
@@ -559,9 +557,8 @@ class GuidedSearch(sl.Component[ComponentsV2Target, AppRequest]):
         # Keep the sort panel open with nothing marked, so another order is one choice away.
         if self.sort_picker is not None:
             self.sort_picker.picked = ()
-        if items and items[0].value != self.sort:
-            self.sort = items[0].value
-            await self._refresh()
+        if items and items[0].value != self.search.sort:
+            await self.on_apply(self.search.query, items[0].value)
 
     async def _add(self, field: FieldDefinition, event: sd.SubmitEvent[RedstoneSquid]) -> None:
         value = self._field_expression(field, event)
@@ -586,17 +583,12 @@ class GuidedSearch(sl.Component[ComponentsV2Target, AppRequest]):
             await self._change_field(request_event)
         elif self.filter_picker is not None:
             self.filter_picker.picked = ()
-        self._append(*additions)
+        await self._append(*additions)
         first_value = len(self.clauses) - len(query_leaves(addition))
         event.reveal(sl.element_ref(sl.semantic.FormTrigger, f"edit-{first_value}"))
-        await self._refresh()
 
     async def _remove(self, index: int, _event: sd.PressEvent[RedstoneSquid]) -> None:
-        self._replace(index, None)
-        await self._refresh()
-
-    async def _refresh(self) -> None:
-        await self.on_apply(SearchSelection(self.query, self.sort))
+        await self._replace(index, None)
 
 
 def _menu_values(field: FieldDefinition, scope: SearchScope) -> tuple[tuple[str, sl.TextLike], ...]:

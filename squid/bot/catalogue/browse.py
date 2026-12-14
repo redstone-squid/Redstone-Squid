@@ -23,7 +23,7 @@ from squid.bot.catalogue.records import RecordsScreen
 from squid.bot.catalogue.rows import build_row
 from squid.bot.catalogue.schematics.tools import SchematicTools
 from squid.bot.catalogue.search.clauses import CatalogueQuery
-from squid.bot.catalogue.search.filters import GuidedSearch, SearchSelection
+from squid.bot.catalogue.search.filters import CatalogueSearch, GuidedSearch
 from squid.bot.catalogue.search.help import baseline_search_hint, search_help
 from squid.bot.catalogue.search.labels import filter_label
 from squid.bot.catalogue.search.results import SearchFocus, SearchScreen
@@ -496,11 +496,6 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
 
     _results: SearchScreen | None = sl.state(None, opaque=True)
     _show_search_help: bool = sl.state(False)
-    _query: CatalogueQuery = sl.state(CatalogueQuery())
-    # Reloaded by each search rather than restored, like the results they describe.
-    _creator_names: Mapping[str, str] = sl.state(factory=dict, opaque=True)
-    _sort: str = sl.state("")
-    _search_mode: SearchMode = sl.state(SearchMode.LEXICAL)
     _search_fields: FieldRegistry = sl.state(DEFAULT_FIELD_REGISTRY, opaque=True)
     _build_search: _TabSearch = sl.state(_TabSearch())
     _record_search: _TabSearch = sl.state(_TabSearch(query=CatalogueQuery(RecordQuery(None, ""))))
@@ -528,7 +523,8 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
         self._help_panels: dict[SearchScope, sp.Tabs[ComponentsV2Target, AppRequest]] = {}
         self._client = client
         self._mode = "records" if initial_records else "builds"
-        self._query = self._record_search.query if self._mode == "records" else self._build_search.query
+        self._search = CatalogueSearch()
+        self._search.query = self._record_search.query if self._mode == "records" else self._build_search.query
         self._records = {
             version: record_browser(client, self._open_holder, version_scope=version)
             for version in RecordVersionShortcut
@@ -652,8 +648,8 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
         if self._actor_account_id is not None:
             await self._client.application_for(await self._actor()).accounts.save_catalogue_preference(
                 scope=self._search_scope,
-                filters=self._query.preference_filters(self._search_parser),
-                sort=self._sort,
+                filters=self._search.query.preference_filters(self._search_parser),
+                sort=self._search.sort,
             )
 
     @classmethod
@@ -679,7 +675,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
             fields = registry.return_value
         assert fields is not None
         screen._search_fields = fields
-        screen._search_mode = mode
+        screen._search.mode = mode
         await screen._run_search(
             CatalogueQuery.from_text(screen._search_parser, query, typed=typed), sort, registry=screen._search_fields
         )
@@ -757,7 +753,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
     def _record_browser(self) -> sp.Browser[PublicRecordSummary, ComponentsV2Target, AppRequest] | None:
         if self._mode != "records":
             return None
-        expression = self._query.parsed.expression
+        expression = self._search.query.parsed.expression
         version = (
             expression.value
             if isinstance(expression, FieldExpression) and isinstance(expression.value, RecordVersionShortcut)
@@ -769,9 +765,9 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
         browse_url = None
         if self._client.notification_site_url and self._mode != "tools" and self._selected is None:
             path = "/builds"
-            query_text = self._query.text
+            query_text = self._search.query.text
             if self._mode == "records":
-                query_text = self._query.effective_query(self._search_parser).normalized
+                query_text = self._search.query.effective_query(self._search_parser).normalized
             if query_text:
                 query = urlencode({"scope": self._mode, "q": query_text})
                 path = f"/search?{query}"
@@ -799,10 +795,10 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
             ),
             self._mode == "builds"
             and self._selected is None
-            and self._search_mode is SearchMode.LEXICAL
-            and 0 < len(self._query.text.strip()) <= 400
+            and self._search.mode is SearchMode.LEXICAL
+            and 0 < len(self._search.query.text.strip()) <= 400
             and follow_control(
-                SubscriptionTarget(SubscriptionKind.BUILD_SEARCH, search_query=self._query.text.strip())
+                SubscriptionTarget(SubscriptionKind.BUILD_SEARCH, search_query=self._search.query.text.strip())
             ),
             browse_url is not None
             and len(browse_url) <= 512
@@ -815,7 +811,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
         if mode == self._mode:
             return
         if self._mode != "tools":
-            active = _TabSearch(self._query, self._sort, self._search_mode)
+            active = _TabSearch(self._search.query, self._search.sort, self._search.mode)
             if self._mode == "builds" and active != self._build_search:
                 self._build_search = active
                 self._record_search = replace(
@@ -840,7 +836,8 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
             expanded = self._guided is not None
             self._guided = None
             saved = self._record_search if mode == "records" else self._build_search
-            self._query, self._sort, self._search_mode = saved.query, saved.sort, saved.mode
+            self._search.apply(saved.query, saved.sort)
+            self._search.mode = saved.mode
             if saved.query.parsed.expression is not None or saved.sort:
                 await self._run_search(saved.query, saved.sort)
             if expanded:
@@ -853,13 +850,13 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
 
     def _find_nodes(self) -> list[AppNode]:
         nodes: list[AppNode] = []
-        query = _query_summary(self._query, records=self._mode == "records", creators=self._creator_names)
-        sort = self._search_fields.sort_label(self._sort)
+        query = _query_summary(self._search.query, records=self._mode == "records", creators=self._search.creators)
+        sort = self._search_fields.sort_label(self._search.sort)
         nodes.append(
             sl.cluster(
                 sl.paragraph(
                     query
-                    if self._mode == "records" and (not self._sort)
+                    if self._mode == "records" and (not self._search.sort)
                     else tr(t"browse-query-summary = {query} · {sort}")
                 ),
                 sl.action_row(
@@ -877,7 +874,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
         if self._guided is not None:
             nodes.append(self._guided)
         if self._mode == "records":
-            titles = self._query.record_titles
+            titles = self._search.query.record_titles
             nodes.extend(
                 (
                     sl.actions(
@@ -911,7 +908,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
                     ),
                 )
             )
-            versions = self._query.record_versions
+            versions = self._search.query.record_versions
             nodes.append(
                 sl.actions(
                     *(
@@ -942,7 +939,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
                 tr(t"guided-search-reset = Reset"),
                 self._reset_search,
                 key="reset",
-                available=bool(self._query.text or self._sort),
+                available=bool(self._search.query.text or self._search.sort),
             ),
         )
 
@@ -950,9 +947,12 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
         self._show_search_help = not self._show_search_help
         self._prepare_search_help()
 
-    async def _apply_search_example(self, query: str, _event: sl.PressEvent[AppRequest]) -> None:
-        await self._run_search(CatalogueQuery.from_text(self._search_parser, query, typed=False), "")
+    async def _apply_search(self, query: CatalogueQuery, sort: str) -> None:
+        await self._run_search(query, sort)
         await self._save_preferences()
+
+    async def _apply_search_example(self, query: str, _event: sl.PressEvent[AppRequest]) -> None:
+        await self._apply_search(CatalogueQuery.from_text(self._search_parser, query, typed=False), "")
         if self._guided is not None:
             self._guided.close_panels()
 
@@ -1019,19 +1019,12 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
         await self._open_search_editor()
 
     async def _open_search_editor(self) -> None:
-        async def selected(selection: SearchSelection) -> None:
-            await self._run_search(selection.query, selection.sort)
-            await self._save_preferences()
-
         self._search_fields = await self._client.current_application().search.fields()
         self._guided = GuidedSearch(
-            self._client,
+            self._search,
             parser=self._search_parser,
-            query=self._query,
-            sort=self._sort,
-            on_apply=selected,
+            on_apply=self._apply_search,
             actions=self._search_actions,
-            creators=self._creator_names,
         )
 
     @property
@@ -1045,39 +1038,38 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
     async def _toggle_record_category(
         self, category: RecordCriterion | None, _event: sl.PressEvent[AppRequest]
     ) -> None:
-        await self._apply_record_filter(self._query.toggle_record_title(self._search_parser, category))
+        await self._apply_record_filter(self._search.query.toggle_record_title(self._search_parser, category))
 
     async def _select_record_version(self, version: RecordVersionShortcut, _event: sl.PressEvent[AppRequest]) -> None:
-        await self._apply_record_filter(self._query.select_record_version(self._search_parser, version))
+        await self._apply_record_filter(self._search.query.select_record_version(self._search_parser, version))
 
     async def _apply_record_filter(self, query: CatalogueQuery | None) -> None:
         if query is None:
             return
-        if query.parsed.expression is not None or self._sort:
-            if query != self._query:
-                await self._run_search(query, self._sort)
+        if query.parsed.expression is not None or self._search.sort:
+            if query != self._search.query:
+                await self._run_search(query, self._search.sort)
         else:
-            self._query = query
+            self._search.apply(query, "")
             self._results = None
             self._selected = None
-            if self._guided is not None:
-                self._guided.query = query
         await self._save_preferences()
 
     async def _reset_search(self, _event: sl.ActionEventView) -> None:
-        self._query = CatalogueQuery.from_text(self._search_parser, "", typed=False)
-        self._sort = ""
+        self._search.apply(CatalogueQuery.from_text(self._search_parser, "", typed=False), "")
         self._results = None
         self._selected = None
         if self._guided is not None:
             self._guided.close_panels()
-            self._guided.query = self._query
-            self._guided.sort = self._sort
         await self._save_preferences()
 
     async def _run_search(self, query: CatalogueQuery, sort: str, *, registry: FieldRegistry | None = None) -> None:
         expression = query.parsed.expression
-        focus = self._search_focus() if sort != self._sort and expression == self._query.parsed.expression else None
+        focus = (
+            self._search_focus()
+            if sort != self._search.sort and expression == self._search.query.parsed.expression
+            else None
+        )
         if (
             self._mode == "records"
             and not sort
@@ -1091,7 +1083,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
         request = SearchRequest(
             query.text,
             scope=self._search_scope,
-            mode=self._search_mode,
+            mode=self._search.mode,
             sort=SearchSort.parse(sort or None),
             page_size=CATALOGUE_PAGE_SIZE,
             visible_statuses=frozenset(status.name.lower() for status in self._statuses),
@@ -1104,7 +1096,6 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
         async with task_group() as tasks:
             names = tasks.start_soon(self._load_creator_names, expression)
             page = await self._client.current_application().search.search(request, registry=registry)
-        self._creator_names = names.return_value
         results = SearchScreen(
             self._client,
             request,
@@ -1118,7 +1109,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
         self._results = results
         # A holder opened from a record still has that record to return to.
         keep_selected = focus is not None and (focus.record_id is not None or not restored)
-        self._accept_search(query, sort, keep_selected=keep_selected)
+        self._accept_search(query, sort, names.return_value, keep_selected=keep_selected)
 
     async def _load_creator_names(self, expression: QueryExpression | None) -> dict[str, str]:
         """Name each creator a query filters by ID, so its summary does not show the ID."""
@@ -1155,12 +1146,15 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
             build = self._browser.opened if self._mode == "builds" else None
         return SearchFocus(SearchResultAnchor("build", str(build.id))) if build is not None else None
 
-    def _accept_search(self, query: CatalogueQuery, sort: str, *, keep_selected: bool = False) -> None:
-        self._query = query
-        self._sort = sort
-        if self._guided is not None:
-            self._guided.query = query
-            self._guided.sort = sort
+    def _accept_search(
+        self,
+        query: CatalogueQuery,
+        sort: str,
+        creators: Mapping[str, str] | None = None,
+        *,
+        keep_selected: bool = False,
+    ) -> None:
+        self._search.apply(query, sort, creators)
         if not keep_selected:
             self._selected = None
         # A new search shows its results, so help gives way to them.

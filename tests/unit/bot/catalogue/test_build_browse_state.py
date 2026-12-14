@@ -38,7 +38,7 @@ from squid.core.search.application.results import BuildSearchHit, RecordSearchHi
 from squid.core.search.domain import BuildQuery, RecordQuery, SearchMode, SearchScope
 from squid_reactivity.topics import LocalTopicBus
 from squid_ui.ext.discord.target_types import ComponentsV2Target
-from squid_ui.ext.discord.testing import StagedUI, stage
+from squid_ui.ext.discord.testing import stage
 from tests.support.catalogue import catalogue_name
 from tests.support.discord import FakeClient
 from tests.support.grants import grants
@@ -140,17 +140,6 @@ def _screen(
     )
 
 
-async def submit_search(ui: StagedUI[BuildBrowseScreen], query: str, sort: str = "") -> None:
-    if ui.component._guided is not None:
-        await ui.press("guided-search")
-    ui.component._sort = sort
-    await ui.press("guided-search")
-    assert ui.component._guided is not None
-    form = await ui.press("advanced", expect="form")
-    await form.submit({"query": query})
-    assert ui.component._guided.query.text == query
-
-
 async def test_public_detail_rechecks_visibility_before_rendering() -> None:
     async with stage(_screen(status=BuildStatus.PENDING, personal=False)) as ui:
         assert "Build #7" not in ui.texts()
@@ -159,7 +148,9 @@ async def test_public_detail_rechecks_visibility_before_rendering() -> None:
 
 @pytest.mark.parametrize("records", [False, True], ids=["build", "record"])
 async def test_search_opens_full_build_and_preserves_results(records: bool) -> None:
-    screen = _screen(initial_id=None, schematics_available=True)
+    accounts = AsyncMock(spec=AccountService)
+    accounts.get_public_profile.return_value.name = "Alice"
+    screen = _screen(initial_id=None, schematics_available=True, accounts=accounts)
     hit = (
         RecordSearchHit("record:10", catalogue_name("Fastest door", "Java"), 7, "Door", RecordCriterion.FASTEST)
         if records
@@ -168,8 +159,10 @@ async def test_search_opens_full_build_and_preserves_results(records: bool) -> N
     service = cast(AsyncMock, screen._client.current_application().search)
     service.search.return_value = SearchPage(hits=(hit,), total=1, next=None, prev=None)
     async with stage(screen) as ui:
-        await submit_search(ui, "door", "")
-        results = screen._results
+        await ui.press("guided-search")
+        form = await ui.press("advanced", expect="form")
+        await form.submit({"query": "creator:9d10eb8e-3bd0-44d6-a207-a6a4dc564e58"})
+        assert ui.control("edit-0").payload["label"] == "Creator is Alice"
         # Choosing a result opens the full build in one step.
         await ui.select("search.open", [f"{hit.resource_kind}:{hit.source_id}"])
 
@@ -191,7 +184,6 @@ async def test_search_opens_full_build_and_preserves_results(records: bool) -> N
         ui.assert_within_limits()
 
         await ui.press("search.back")
-        assert screen._results is results
         assert ui.is_visible("search.open")
         assert service.search.await_count == 1
 
@@ -231,22 +223,19 @@ async def test_records_open_holders_and_preserve_the_selected_record() -> None:
 
 @pytest.mark.parametrize("records", [False, True])
 async def test_query_expression_is_submitted_from_the_guided_search(records: bool) -> None:
-    screen = _screen(initial_id=None)
-    if records:
-        screen._mode = "records"
+    screen = _screen(initial_id=None, initial_records=records)
     async with stage(screen) as ui:
         typed = "  door   KIND:door  "
-        await submit_search(ui, typed, "-created_at")
+        await ui.press("guided-search")
+        form = await ui.press("advanced", expect="form")
+        await form.submit({"query": typed})
         request = cast(AsyncMock, screen._client.current_application().search).search.call_args.args[0]
         assert request.mode is SearchMode.LEXICAL
         assert request.scope is (SearchScope.RECORDS if records else SearchScope.BUILDS)
         assert isinstance(request.parsed_query, RecordQuery if records else BuildQuery)
-        if records:
-            assert request.parsed_query.normalized.endswith("AND version_scope:all_time")
-        else:
-            assert request.parsed_query is screen._query.parsed
+        normalized = "door AND kind:door" + (" AND version_scope:all_time" if records else "")
+        assert request.parsed_query.normalized == normalized
         assert request.query == typed
-        assert screen._query.parsed.normalized == "door AND kind:door"
         await ui.press("guided-search")
         assert ui.has_text(typed)
         await ui.press("guided-search")
