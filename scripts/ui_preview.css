@@ -1,0 +1,133 @@
+:root {
+  color-scheme: dark;
+  color: #e6e8ed;
+  background: #191a1f;
+  font:
+    15px/1.5 system-ui,
+    sans-serif;
+}
+body {
+  margin: 0;
+}
+header,
+#settings,
+footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+}
+header {
+  background: #23252c;
+  padding: 18px 4vw;
+  border-bottom: 1px solid #41434f;
+}
+h1 {
+  margin: 0 auto 6px 0;
+  font-size: 19px;
+}
+h2 {
+  font-size: 15px;
+  font-weight: 550;
+  margin: 0;
+}
+label {
+  display: grid;
+  gap: 4px;
+  font-weight: 550;
+}
+#settings label,
+small,
+article > div > p,
+details {
+  font-size: 13px;
+  color: #b6bbca;
+}
+button,
+select,
+input,
+textarea {
+  border-radius: 6px;
+  border: 1px solid #555769;
+  background: #2f323d;
+  color: #eceef7;
+  font: inherit;
+  font-weight: 500;
+  padding: 8px 12px;
+}
+button:not(:disabled),
+select:not(:disabled),
+summary {
+  cursor: pointer;
+}
+button:hover:not(:disabled) {
+  filter: brightness(1.2);
+}
+button[type="submit"],
+#pin {
+  background: #4855cc;
+  border-color: #727eff;
+}
+[role="status"] {
+  color: #ffc686;
+  text-align: center;
+  white-space: pre-wrap;
+}
+main {
+  display: grid;
+  padding: 16px 3vw;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr));
+  justify-items: center;
+  gap: 24px;
+}
+article {
+  min-width: 0;
+  width: min(100%, 720px);
+}
+article > div {
+  display: grid;
+  gap: 10px;
+  margin: 10px 0;
+}
+article > div > p {
+  margin: 0;
+}
+.squid-view,
+.squid-panel,
+select {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.squid-select[multiple] {
+  min-height: 84px;
+}
+pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+dialog {
+  width: min(440px, 85vw);
+  border: 1px solid #41434f;
+  border-radius: 12px;
+  padding: 24px;
+  background: #262830;
+}
+dialog::backdrop {
+  background: #08090bd9;
+}
+dialog h2 {
+  font-size: 18px;
+}
+#fields {
+  display: grid;
+  gap: 16px;
+  margin: 24px 0;
+}
+textarea {
+  min-height: 100px;
+  resize: vertical;
+}
+footer {
+  justify-content: end;
+}

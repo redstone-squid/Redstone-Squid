@@ -1,193 +1,229 @@
-"""Serve an interactive local preview of a staged Discord screen."""
+"""Drive a real staged Discord screen in a browser, with one disposable runtime per tab."""
 
-import asyncio
-import secrets
-from collections.abc import AsyncIterator, Callable
-from contextlib import asynccontextmanager, suppress
+import argparse
+import logging
+from contextlib import suppress
+from dataclasses import replace
 from pathlib import Path
-from typing import Any, cast, override
+from typing import Any, cast
 
-import anyio
-from aiohttp import web
-from anyio.abc import TaskStatus
-from bs4 import BeautifulSoup
+from aiohttp import WSMsgType, web
 
-import squid_ui as sl
 import squid_ui.ext.discord as sd
-from squid.bot.showcase.catalogue import CataloguePreview
-from squid.bot.showcase.review import Reviewer, ReviewerPanel, ReviewRoom
+from scripts.ui_scenarios import SCREENS, PreviewScreen
+from squid.core.i18n import DEFAULT_LOCALE, SUPPORTED_LOCALES, localization_for
+from squid_i18n import Localization, localization_scope
 from squid_ui.ext.discord import scene
+from squid_ui.ext.discord.limits import LIMITS
 from squid_ui.ext.discord.preview import PREVIEW_CSS, DiscordPreviewRenderer
-from squid_ui.ext.discord.testing import StagedUI, stage
+from squid_ui.ext.discord.testing import InteractionHarness, StagedForm, StagedUI, payload_texts, stage
 from squid_ui.planning.result import PlanResult
 
-
-class Counter(sd.Screen):
-    count: int = sl.state(0)
-
-    @override
-    def render(self) -> sl.LayoutNode:
-        return sl.section(
-            sl.paragraph(str(self.count)),
-            sl.actions(sl.action("Add", self.add, key="add"), key="counter-actions", overflow="menu"),
-            title=sl.heading("Counter"),
-        )
-
-    async def add(self, _event: sl.PressEvent) -> None:
-        self.count += 1
-
-
-def reviewer_panel() -> ReviewerPanel:
-    room = ReviewRoom()
-    alice = Reviewer(1, "Alice")
-    room.seats = (alice, Reviewer(2, "Bob"))
-    return ReviewerPanel(room, alice, simulated=True)
-
-
-type PreviewScreen = sd.Screen[None, Any, Any]
-
-SCREENS: dict[str, Callable[[], PreviewScreen]] = {
-    "counter": Counter,
-    "catalogue": CataloguePreview,
-    "review": reviewer_panel,
-}
+PAGE = """<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Discord preview · Redstone Squid</title>
+<link rel="stylesheet" href="/preview.css">
+<header>
+  <h1>Discord preview</h1>
+  <form id="settings">
+    <label>Screen<select name="screen"></select></label>
+    <label>Scenario<select name="scenario"></select></label>
+    <label>Language<select name="locale"></select></label>
+    <button>Restart</button>
+  </form>
+  <button id="pin" disabled>Pin for comparison</button>
+</header>
+<p role="status">Connecting…</p>
+<main>
+  <article id="before" hidden><h2></h2><div inert></div></article>
+  <article id="live"><h2></h2><div></div></article>
+</main>
+<dialog aria-labelledby="title"><form>
+  <h2 id="title"></h2><div id="fields"></div>
+  <footer><button type="button">Cancel</button><button type="submit">Submit</button></footer>
+</form></dialog>
+<script src="/preview.js"></script>
+</html>"""
 
 
 class PreviewSession:
-    def __init__(self, ui: StagedUI[PreviewScreen]) -> None:
+    def __init__(self, ui: StagedUI[PreviewScreen], feedback: list[str]) -> None:
         self.ui = ui
-        self.lock = asyncio.Lock()
-        self.last_access = anyio.current_time()
+        self.form: StagedForm | None = None
+        self.feedback = feedback
 
-    def display(self) -> tuple[str, set[str]]:
-        plan = self.ui.root.plan
-        if self.ui.root.finished or plan is None:
-            raise web.HTTPGone(text="Preview ended. Reload to start again.")
-        if not isinstance(plan.scene.body, scene.ComponentsV2):
-            msg = "Preview requires a Components V2 screen"
-            raise TypeError(msg)
-        v2 = cast(PlanResult[scene.ComponentsV2], plan)
-        markup = DiscordPreviewRenderer().draw(v2.scene, plan=v2)
-        fragment = BeautifulSoup(markup, "html.parser")
-        actions = set()
-        for control in fragment.select("button, select"):
-            key = control.get("data-squid-action")
-            if (
-                control.name == "button"
-                and isinstance(key, str)
-                and key in plan.bindings
-                and key not in plan.form_bindings
-                and not control.has_attr("disabled")
-            ):
-                actions.add(key)
-            else:
-                control["disabled"] = ""
-        return str(fragment), actions
-
-
-@asynccontextmanager
-async def preview_app(
-    factory: Callable[[], PreviewScreen] | None = None, *, idle_seconds: float = 600
-) -> AsyncIterator[web.Application]:
-    screens = SCREENS if factory is None else {"custom": factory}
-    sessions: dict[str, PreviewSession] = {}
-    closing = anyio.Event()
-    script = Path(__file__).with_suffix(".js").read_text()
-
-    async def own_session(
-        token: str, factory: Callable[[], PreviewScreen], *, task_status: TaskStatus[PreviewSession]
-    ) -> None:
-        async with stage(factory()) as ui:
-            session = sessions[token] = PreviewSession(ui)
-            try:
-                task_status.started(session)
-                while not closing.is_set():
-                    async with session.lock:
-                        remaining = session.last_access + idle_seconds - anyio.current_time()
-                        if remaining <= 0:
-                            break
-                    with anyio.move_on_after(remaining):
-                        await closing.wait()
-            finally:
-                del sessions[token]
-
-    async with anyio.create_task_group() as group:
-
-        async def index(request: web.Request) -> web.Response:
-            screen = request.query.get("screen", next(iter(screens)))
-            if screen not in screens:
-                raise web.HTTPNotFound(text="Unknown preview screen.")
-            links = " · ".join(
-                f'<a href="/?screen={name}">{name.title()}</a>' if name != screen else name.title() for name in screens
-            )
-            token = secrets.token_urlsafe(24)
-            session = await group.start(own_session, token, screens[screen])
-            fragment, _ = session.display()
-            page = (
-                '<!doctype html><meta charset="utf-8"><title>Discord preview</title>'
-                f"<style>{PREVIEW_CSS} nav {{font: 1rem system-ui; padding: .75rem 0}}</style>"
-                f'<nav aria-label="Preview screens">{links}</nav><main data-session="{token}" '
-                f'data-generation="{session.ui.root.generation}">{fragment}</main>'
-                '<p role="status"></p><script src="/preview.js"></script>'
-            )
-            return web.Response(text=page, content_type="text/html", headers={"Cache-Control": "no-store"})
-
-        async def action(request: web.Request) -> web.Response:
-            token = request.match_info["token"]
-            session = sessions.get(token)
-            if session is None:
-                raise web.HTTPGone(text="Preview ended. Reload to start again.")
-            if request.content_type != "application/json":
-                raise web.HTTPUnsupportedMediaType()
-            try:
-                data = await request.json()
-            except (ValueError, UnicodeError) as error:
-                raise web.HTTPBadRequest() from error
-            if (
-                not isinstance(data, dict)
-                or type(data.get("generation")) is not int
-                or not isinstance(data.get("action"), str)
-            ):
-                raise web.HTTPBadRequest()
-            async with session.lock:
-                if token not in sessions:
-                    raise web.HTTPGone(text="Preview ended. Reload to start again.")
-                session.last_access = anyio.current_time()
-                fragment, actions = session.display()
-                if data["generation"] == session.ui.root.generation:
-                    if data["action"] not in actions:
-                        raise web.HTTPBadRequest(text="This action is unavailable.")
-                    await session.ui.press(data["action"])
-                    fragment, _ = session.display()
-                return web.Response(
-                    text=fragment, content_type="text/html", headers={"X-Generation": str(session.ui.root.generation)}
-                )
-
-        async def javascript(request: web.Request) -> web.Response:
-            return web.Response(text=script, content_type="application/javascript")
-
-        app = web.Application()
-        app.add_routes(
-            [web.get("/", index), web.get("/preview.js", javascript), web.post("/preview/{token}/actions", action)]
+    def current(self) -> StagedUI[PreviewScreen]:
+        # A section picker, for example, opens a separate private Discord message.
+        # Focus the most recent child until it closes, then resume its parent.
+        children = [root for root in self.ui.root._lifetime.roots() if not root.finished]
+        if not children:
+            return self.ui
+        root = children[-1]
+        return StagedUI(
+            replace(self.ui.result, root=root, component=root.component),
+            client=self.ui.interaction.client,
+            user_id=self.ui.interaction.user.id,
+            interaction=self.ui.interaction,
         )
-        try:
-            yield app
-        finally:
-            closing.set()
+
+    def frame(self, ui: StagedUI[PreviewScreen]) -> dict[str, Any]:
+        root = ui.root
+        if root.finished or root.plan is None:
+            return {"closed": True}
+        plan = cast(PlanResult[scene.ComponentsV2], root.plan)
+        actions = set(root.snapshot().handler_keys)
+        # Pattern search needs the bot's live contextual search service.
+        actions.discard("search-patterns")
+        return {
+            "id": root.id,
+            "generation": root.generation,
+            "name": type(ui.component).__name__,
+            "child": root is not self.ui.root,
+            "html": DiscordPreviewRenderer().draw(plan.scene, plan=plan),
+            "actions": sorted(actions),
+            "budget": {axis: [plan.cost.get(axis), limit] for axis, limit in LIMITS.capacities.items()},
+            "events": [f"{event.path} · {event.message}" for event in plan.report.events],
+            "payload": [view.to_components() for view in root.delivered_views],
+        }
+
+    async def dispatch(self, data: dict[str, Any]) -> None:
+        ui = self.current()
+        if data.get("id") != ui.root.id or data.get("generation") != ui.root.generation:
+            self.feedback.append("The message changed. Try again.")
+            return
+        if data.get("dismiss") and ui is not self.ui:
+            await ui.root.finish()
+            return
+        form, self.form = self.form, None
+        if form and data.get("submit") == form.modal.custom_id:
+            interaction = await form.submit(data["fields"])
+        else:
+            action = data["action"]
+            if action == "search-patterns" or not ui.is_enabled(action):
+                self.feedback.append("This action is unavailable in the preview.")
+                return
+            if "values" in data:
+                interaction = await ui.select(action, data["values"])
+            else:
+                interaction = await ui.press(action)
+        self.capture(interaction, ui)
+
+    def capture(self, interaction: InteractionHarness, ui: StagedUI[PreviewScreen]) -> None:
+        # A regular callback can open a modal dynamically, as the build editor does.
+        if interaction.modals:
+            self.form = StagedForm(
+                interaction.modals[-1].args[0],
+                client=interaction.client,
+                user_id=interaction.user.id,
+                check=ui.assert_within_limits,
+            )
+        if self.current().root is not ui.root:
+            return
+        for call in interaction.sends:
+            if content := call.kwargs.get("content"):
+                self.feedback.append(str(content))
+            if view := call.kwargs.get("view"):
+                self.feedback.extend(payload_texts(view))
+
+    async def serve(self, socket: web.WebSocketResponse) -> None:
+        previous = None
+        while not socket.closed:
+            ui = self.current()
+            version = (ui.root.id, ui.root.generation, ui.root.finished)
+            if version != previous:
+                await socket.send_json(
+                    {
+                        **self.frame(ui),
+                        "notice": "\n".join(self.feedback),
+                        "modal": self.form.modal.to_dict() if self.form else None,
+                    }
+                )
+                previous = version
+                self.feedback.clear()
+                if ui.root.finished:
+                    return
+            try:
+                message = await socket.receive(timeout=0.5)
+            except TimeoutError:
+                # A resource may have loaded and redrawn the screen without a click.
+                continue
+            if message.type != WSMsgType.TEXT:
+                break
+            previous = None
+            try:
+                await self.dispatch(message.json())
+            except Exception as error:
+                logging.exception("Discord preview interaction failed")
+                self.feedback.append(f"{type(error).__name__} · {error}")
 
 
-async def main() -> None:
-    async with preview_app() as app:
-        runner = web.AppRunner(app)
-        await runner.setup()
+def preview_app(default_screen: str) -> web.Application:
+    async def connect(request: web.Request) -> web.WebSocketResponse:
+        if request.headers.get("Origin") != f"http://{request.host}":
+            raise web.HTTPForbidden()
+        screen = request.query.get("screen", default_screen)
+        if screen not in SCREENS:
+            raise web.HTTPNotFound()
+        scenarios = SCREENS[screen]
+        scenario = request.query.get("scenario", next(iter(scenarios)))
+        locale = request.query.get("locale", DEFAULT_LOCALE)
+        if scenario not in scenarios or locale not in SUPPORTED_LOCALES:
+            raise web.HTTPBadRequest()
+        socket = web.WebSocketResponse(heartbeat=30)
+        await socket.prepare(request)
+        await socket.send_json(
+            {
+                "choices": {"screen": list(SCREENS), "scenario": list(scenarios), "locale": sorted(SUPPORTED_LOCALES)},
+                "selected": {"screen": screen, "scenario": scenario, "locale": locale},
+            }
+        )
+        localization = localization_for(locale)
+        feedback: list[str] = []
+
+        async def resolve(_source: object) -> Localization:
+            return localization
+
+        async def observe(_request: object, error: Exception, _result: object) -> None:
+            feedback.append(f"{type(error).__name__} · {error}")
+
+        config = sd.Config(localization=resolve, errors=sd.ErrorPolicy(observe=observe))
         try:
-            await web.TCPSite(runner, "127.0.0.1", 8000).start()
-            print("Discord preview at http://127.0.0.1:8000", flush=True)
-            await anyio.sleep_forever()
-        finally:
-            await runner.cleanup()
+            with localization_scope(localization):
+                async with stage(scenarios[scenario](), config=config) as ui:
+                    with suppress(ConnectionResetError):
+                        await PreviewSession(ui, feedback).serve(socket)
+        except Exception as error:
+            logging.exception("Discord preview failed")
+            while isinstance(error, ExceptionGroup) and len(error.exceptions) == 1:
+                error = error.exceptions[0]
+            with suppress(ConnectionResetError):
+                await socket.send_json({"error": f"{type(error).__name__} · {error}"})
+        return socket
+
+    async def index(request: web.Request) -> web.Response:
+        return web.Response(text=PAGE, content_type="text/html")
+
+    async def javascript(request: web.Request) -> web.Response:
+        return web.Response(text=Path(__file__).with_suffix(".js").read_text(), content_type="application/javascript")
+
+    async def css(request: web.Request) -> web.Response:
+        return web.Response(text=PREVIEW_CSS + Path(__file__).with_suffix(".css").read_text(), content_type="text/css")
+
+    app = web.Application()
+    app.add_routes(
+        [
+            web.get("/", index),
+            web.get("/preview.js", javascript),
+            web.get("/preview.css", css),
+            web.get("/session", connect),
+        ]
+    )
+    return app
 
 
 if __name__ == "__main__":
-    with suppress(KeyboardInterrupt):
-        anyio.run(main)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("screen", choices=list(SCREENS), default="BuildEditScreen", nargs="?")
+    parser.add_argument("--port", type=int, default=8003)
+    args = parser.parse_args()
+    web.run_app(preview_app(args.screen), host="127.0.0.1", port=args.port, shutdown_timeout=2)
