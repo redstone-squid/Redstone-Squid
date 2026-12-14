@@ -101,6 +101,9 @@ def index_document(projection: SearchProjection, registry: FieldRegistry = DEFAU
     weighted: list[tuple[tuple[str, ...], FreeTextWeight]] = []
     embedded: dict[str, None] = {}
     vocabulary: set[str] = set()
+    shared_restrictions = projection.resource_kind == "record" and any(
+        item.field == "category_tag_id" for item in projection.values
+    )
     for item in projection.values:
         ordinal = ordinals[item.field]
         ordinals[item.field] += 1
@@ -114,16 +117,19 @@ def index_document(projection: SearchProjection, registry: FieldRegistry = DEFAU
         else:
             value_terms = terms(value)
             vocabulary.update(value_terms)
-            values.append(
-                IndexedValue(
-                    item.field,
-                    ordinal,
-                    item.holder_build_id,
-                    text=value,
-                    normalized=" ".join(value_terms),
-                    term_vector=tsvector_literal(((value_terms, None),)),
+            # The tag document stores exact spellings. Keep their weighted positions
+            # here so bare queries, phrases and existing vector hashes stay unchanged.
+            if not (shared_restrictions and item.field == "restriction"):
+                values.append(
+                    IndexedValue(
+                        item.field,
+                        ordinal,
+                        item.holder_build_id,
+                        text=value,
+                        normalized=" ".join(value_terms),
+                        term_vector=tsvector_literal(((value_terms, None),)),
+                    )
                 )
-            )
             definition = registry.stored(item.field)
             if definition is not None and definition.free_text is not None and value_terms:
                 weighted.append((value_terms, definition.free_text))

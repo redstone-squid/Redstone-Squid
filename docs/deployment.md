@@ -35,6 +35,25 @@ Set `compatible_with_parent = True` in a new migration only after checking that
 the previous release can still read and write the upgraded schema. Rollback
 readiness requires every intervening upgrade to declare compatibility.
 
+## Search storage rollout
+
+Deploy `a8af5c8f7` first so the serving and rollback readers can use shared
+restriction names without `search_values.id`. Then deploy the new writer.
+Recreate Tempo with the updated configuration to apply seven-day retention.
+After the writer switches, run the following from the checkout. The script
+compares tag spellings before deleting redundant copies in small transactions.
+It can be interrupted and rerun.
+
+```sh
+docker compose exec -T db sh -c 'psql -X -U "$POSTGRES_USER" -d "$POSTGRES_DB"' \
+  < scripts/migrations/compact_record_restrictions.sql
+```
+
+After the hourly activity purge and autovacuum, compare live rows and allocated
+space with `pg_stat_user_tables` and `pg_total_relation_size`. PostgreSQL can
+reuse freed pages. Reserve a table rewrite for a maintenance window if the
+filesystem actually needs the space.
+
 ## Recovery
 
 - **Bad release** — Run `just rollback`, then `just status`. Migrations stay

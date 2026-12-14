@@ -17,7 +17,9 @@ from squid.core.search.infrastructure.projection import (
     RecordHolderProjectionSource,
     RecordProjectionSource,
     SearchProjectionRepository,
+    TagProjectionSource,
     build_record_projection,
+    build_tag_projection,
 )
 from tests.support.catalogue import catalogue_name
 from tests.support.database import TEST_WORKER
@@ -199,6 +201,13 @@ async def test_record_category_order_across_openings(
     async with migrated_session_factory.begin() as session:
         store = SearchProjectionRepository(session)
         await _builds(store, holder)
+        tag = build_tag_projection(
+            TagProjectionSource(
+                1, "no-clocks", "No Clocks", "restriction", "approved", "official", "none", None, ("Clockless",)
+            )
+        )
+        assert tag is not None
+        await store.replace(tag)
         for index, (size, extra) in enumerate((("10x10", False), ("3x3", True), ("3x4", False), ("3x3", False)), 1):
             title = f"Smallest {size} No Clocks{' Contained' if extra else ''} Door"
             category = CategoryIdentity(DoorShape(size, "Door"), (1, 2) if extra else (1,))
@@ -209,7 +218,11 @@ async def test_record_category_order_across_openings(
                 category_id=await stored_category(session, category),
                 category=category,
                 catalogue_name=catalogue_name(title),
-                category_values=(FieldValue("restriction", "No Clocks"),),
+                category_values=(
+                    FieldValue("category_tag_id", Decimal(1)),
+                    FieldValue("restriction", "No Clocks"),
+                    FieldValue("restriction", "Clockless"),
+                ),
             )
             await store.replace(build_record_projection(source, (holder,)))
 
@@ -218,6 +231,7 @@ async def test_record_category_order_across_openings(
     )
     for query, expected in (
         ('restriction:"No Clocks"', [4, 3, 1, 2]),
+        ("restriction:clockless", [4, 3, 1, 2]),
         ("No Clocks", [4, 3, 1, 2]),
         ("3x3 No Clocks", [4, 2, 3, 1]),
     ):

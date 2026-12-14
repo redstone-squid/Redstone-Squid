@@ -228,9 +228,8 @@ class SearchProjectionRepository:
     async def replace(self, projection: SearchProjection) -> int:
         """Save a document and its values unless its content is unchanged; return its database ID.
 
-        A changed embedding text clears the old vector, and builds and records then queue
-        a new embedding. An embedding job for the same text is left alone, so refreshing
-        a document does not reset its claim or retries. The caller owns the transaction.
+        Changed embedding text clears the old vector. Only builds queue a replacement.
+        A refresh with the same text preserves any pending claim and retries.
         """
         existing = (
             await self._session.execute(
