@@ -50,7 +50,6 @@
    */
   type Props = {
     collection: CollectionDetail;
-    etag: string | null;
     owned: boolean;
     editing: boolean;
     confirmingDelete: boolean;
@@ -69,7 +68,8 @@
 
   // The props seed the page; once hydrated, each write's response replaces them.
   let collection = $derived(props.collection);
-  let etag = $derived(props.etag);
+  // Proxies can rewrite the response ETag when compressing the collection.
+  const etag = $derived(`"collection-${collection.id}-r${collection.revision}"`);
   let failure = $derived(props.failure);
   let removed = $derived(props.removed);
   let sessionEnded = $state(false);
@@ -89,7 +89,6 @@
     if (api === null) throw new ApiError(503);
     const result = await api.mutate(call, { idempotencyKey: crypto.randomUUID(), etag });
     collection = result.data;
-    etag = result.etag;
     return result.data;
   }
 
@@ -316,7 +315,7 @@
       {m.collectionDeleteConsequence()}
       {#snippet actions()}
         <form method="post">
-          <input type="hidden" name="etag" value={etag ?? ""} />
+          <input type="hidden" name="etag" value={etag} />
           <Layout pattern="cluster">
             <Button type="submit" name="action" value="delete" variant="danger"
               >{m.collectionDelete()}</Button
@@ -337,7 +336,7 @@
         {#snippet actions()}
           <form method="post">
             <input type="hidden" name="action" value="restore" />
-            <input type="hidden" name="etag" value={etag ?? ""} />
+            <input type="hidden" name="etag" value={etag} />
             <input type="hidden" name="kind" value={removed?.target.kind ?? ""} />
             <input type="hidden" name="target" value={removed?.target.id ?? ""} />
             <input type="hidden" name="note" value={removed?.note ?? ""} />

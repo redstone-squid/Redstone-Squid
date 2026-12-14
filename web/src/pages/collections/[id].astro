@@ -15,7 +15,6 @@ if (page instanceof Response) return page;
 if (page.failure) Astro.response.status = page.failure.status;
 const props = {
   collection: page.collection,
-  etag: page.etag,
   owned: page.owned,
   editing: page.editing,
   confirmingDelete: page.confirmingDelete,

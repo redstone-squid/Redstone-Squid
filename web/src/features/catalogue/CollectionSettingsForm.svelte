@@ -17,7 +17,7 @@
     action?: string;
     submitLabel: string;
     values?: { title: string; description: string | null; visibility: CollectionVisibility };
-    etag?: string | null;
+    etag?: string;
     hiddenProfile?: boolean;
   };
   let { action, submitLabel, values, etag, hiddenProfile = false }: Props = $props();

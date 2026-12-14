@@ -72,15 +72,6 @@ function readTarget(kind: string, id: string): Target | null {
   return kind === "build" || kind === "record" || kind === "tag" ? { kind, id: number } : null;
 }
 
-async function readCollection(context: Context, id: string) {
-  const response = collectionsGet({
-    client: context.locals.api,
-    path: { collection_id: id },
-  });
-  const collection = await load(response);
-  return { collection, etag: (await response).response?.headers.get("ETag") ?? null };
-}
-
 /**
  * The entry removed by the last form, offered back with its note at its old place. The page
  * renders it straight from the POST, since a note can be too long for the address.
@@ -186,11 +177,12 @@ export async function loadCollection(context: Context, id: string) {
     }
   } else if (edit === "1" || confirm === "delete") requireSession(context);
 
-  const { collection, etag } = await readCollection(context, id);
+  const collection = await load(
+    collectionsGet({ client: context.locals.api, path: { collection_id: id } }),
+  );
   const { owned } = collection;
   return {
     collection,
-    etag,
     owned,
     editing: owned && (edit === "1" || failure !== null || removed !== null),
     confirmingDelete: owned && confirm === "delete",

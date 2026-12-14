@@ -40,7 +40,6 @@ const collection: CollectionDetail = {
 };
 const page = {
   collection,
-  etag: null,
   owned: false,
   editing: false,
   confirmingDelete: false,
@@ -66,7 +65,6 @@ it("limits moves at each end and keeps the original note editable", () => {
     collection: { ...collection, owned: true },
     owned: true,
     editing: true,
-    etag: '"3"',
   });
   expect(screen.getByRole("button", { name: m.collectionMoveUp({ title: "Red" }) })).toBeDisabled();
   expect(screen.getByRole("button", { name: m.collectionMoveDown({ title: "Red" }) })).toHaveValue(

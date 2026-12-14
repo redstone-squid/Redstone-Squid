@@ -38,7 +38,7 @@
   type Props = {
     entry: CollectionItem;
     edit?: {
-      etag: string | null;
+      etag: string;
       up?: string;
       down?: string;
       next: string | null;
@@ -136,7 +136,7 @@
     <Layout pattern="stack" gap="xs">
       <form method="post">
         <input type="hidden" name="action" value="note" />
-        <input type="hidden" name="etag" value={edit.etag ?? ""} />
+        <input type="hidden" name="etag" value={edit.etag} />
         <input type="hidden" name="entry_id" value={entry.id} />
         <Layout pattern="stack" gap="xs">
           <TextareaField
@@ -150,7 +150,7 @@
         </Layout>
       </form>
       <form method="post">
-        <input type="hidden" name="etag" value={edit.etag ?? ""} />
+        <input type="hidden" name="etag" value={edit.etag} />
         <input type="hidden" name="entry_id" value={entry.id} />
         <input type="hidden" name="kind" value={target?.kind ?? ""} />
         <input type="hidden" name="target" value={target?.id ?? ""} />
