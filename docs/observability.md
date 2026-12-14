@@ -1,41 +1,55 @@
 # Service health and tracing
 
-The API serves `/livez` and `/readyz` on port 8000 by default. The bot and worker
-serve the same endpoints inside their containers on ports 8001 and 8002.
-Readiness checks include the database and schema. The API can fall back to
-local rate limiting while Redis is unavailable.
+## Is the service ready?
 
-Use `just logs api` for the serving API and the [deployment journal](deployment.md)
-for migrations. Docker's `local` logging driver rotates logs per container. For retention across
-container replacements, configure log forwarding to your backend. The optional
-OpenTelemetry collector handles traces and metrics.
+Check `/livez` for the process and `/readyz` for the database and schema. In
+Compose the API listens on port 8000, the bot on 8001 and the worker on 8002.
+The API can fall back to local rate limiting during a Redis outage.
 
-With the edge overlay, `SQUID_OBSERVABILITY_ENABLED=true` also enables Astro
-request traces. Astro sends them to the same collector, using the `-web`
-service name suffix. Compose samples 20% of root traces by default. Set
+Worker readiness also checks the scheduler, the age and retry count of pending
+record refreshes, and progress on active rebuilds. A claimed rebuild retries
+after 15 minutes without a checkpoint or four hours of running.
+
+## Trace a request
+
+Start the `observability` profile and set `SQUID_OBSERVABILITY_ENABLED=true`.
+Grafana listens on `127.0.0.1:3000`. Set `GRAFANA_ADMIN_PASSWORD` or change the
+admin password at first login. Use an SSH tunnel or an authenticated reverse
+proxy for remote access.
+
+In Grafana Explore, select Tempo and substitute the API response's `Request-Id`
+in `{ span.squid.request_id = "my-request.id_01" }`. Tempo keeps sampled traces
+for 7 days. Prometheus keeps metrics for 30 days.
+Compose samples 20% of root traces by default. Set
 `SQUID_OBSERVABILITY_SAMPLE_RATIO` to adjust it. Tempo span metrics and service
-graphs reflect the sample. Start the collector
-with the `observability` profile. To check propagation, open an API-backed
-catalogue page and look for the same trace ID in the web and API spans.
-Queue workers trace each claimed job, not each poll, and database or HTTP calls
-outside a request or job are not traced.
-The `observability` profile also runs Tempo (traces, 7 days), Prometheus
-(metrics, 30 days) and Grafana with both as data sources. Grafana listens on
-`127.0.0.1:3000`; reach it through an SSH tunnel or a reverse proxy with its own
-authentication. Set `GRAFANA_ADMIN_PASSWORD`, or change the `admin` password at
-first login. To find a sampled API request by the `Request-Id` a caller received,
-open Tempo in Grafana Explore and run
-`{ span.squid.request_id = "my-request.id_01" }` with the actual ID.
+graphs reflect the sample.
 
-Worker readiness checks dependencies and the critical scheduler loops. Record
-refresh health uses the pending queue age, retry count, and active rebuild
-progress age. A claimed rebuild retries if it goes 15 minutes without a
-checkpoint or runs for four hours.
+- With the edge overlay, an API-backed catalogue page shares a trace ID across
+  Astro (service suffix `-web`) and the API. On 10% of sampled page loads,
+  linked browser spans report time to first byte, DOM completion and the first
+  error category. They omit cookies, URLs, messages and stacks.
+- Workers trace each claimed job. Database and HTTP calls outside a request or
+  job have no trace. For exceptions, check [stored reports](error-reports.md).
+- Use `just logs api` for API logs and the [deployment journal](deployment.md)
+  for migrations. Docker rotates logs per container. Forward them separately
+  if they need to survive container replacement.
 
-On 10% of catalogue page loads that have a sampled server trace, the browser
-reports time to first byte, time to DOM completion, and the category of its
-first uncaught JavaScript error or unhandled promise rejection, if one occurs.
-The site sends these reports without cookies, URLs, error messages, or stacks.
-The same-origin endpoint caps report size and volume per web process and exports
-browser spans with a link to the page span. The web trace sampler also applies
-to these spans.
+## Why is a record missing from search?
+
+Discord checks [index coverage](../squid/core/search/infrastructure/coverage.py)
+on short or empty record pages. “Records are still being indexed” means some
+record is pending or missing. It can be unrelated to the query.
+
+Check two [worker metrics](../squid/worker/queue_health.py) with telemetry enabled.
+
+- `squid.search.missing_current_records` counts current all-time and release
+  results without a search document.
+- `squid.search.oldest_pending_record_age` measures seconds since the oldest
+  pending request. If it keeps rising, [inspect the worker](error-reports.md#debug-a-failed-background-job).
+  In November 2026 a migration queued about 579,000 requests, only 45,000 of
+  which needed work. See `57b752189` and `8134e5d52`.
+
+If both are zero, check the [matching fields](plans/completed/search-index-redesign.md)
+and sort order. Each [ranking branch](../squid/core/search/infrastructure/repository.py)
+contributes at most 200 candidates. Explicit sorts and filter-only queries
+page through every match.

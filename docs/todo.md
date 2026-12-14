@@ -12,18 +12,7 @@
   - Store control-volume and per-layer expressions.
   - Store valid expandable domains.
   - Compare piecewise expressions and persist record-breaking ranges and co-holders.
-- [x] Implement the remaining record classes.
-  - `FIRST`
-  - `FASTEST SMALLEST`
-  - `SMALLEST FASTEST`
 - [ ] Add calculators and typed categories for entrances and utilities.
-- [x] Add piston-extender create/update submission persistence.
-- [x] Keep door and extender timings on the build and drop the `*_timing_variants` tables.
-- [x] Record optional extender reset times. See `docs/plans/build-timings.md`.
-- [x] Implement the fixed-size Door Rules title formatter.
-  - Includes trapdoor rewrites, animated restrictions, named layouts, canonical aliases, and conflict diagnostics.
-- [x] Add algebraic and minimal expandable-size title forms.
-- [x] Add an animated restriction tag kind.
 - [ ] Decide which general eligibility rules remain moderation responsibilities and which need structured evidence.
 - [ ] Offer a non-rectangular opening shape in the door size filter.
   - Patterns such as "Circle" change the hallway but carry no metadata saying so, so the filter cannot tell them apart yet.
@@ -31,12 +20,9 @@
 
 ## Search
 
-- [x] Connect a semantic candidate provider to the search backend, and process `search_embedding_queue` to embed
-  projected documents.
-  - See `docs/plans/completed/search-index-redesign.md`.
+- [ ] Show when [ranking limits](observability.md#why-is-a-record-missing-from-search)
+  cap a Discord record search. The results footer already uses `+` for other scopes.
 - [ ] Consider dynamic `tag:<name>` search fields so new projected filters do not require a field-registry code change.
-- [x] Add live PostgreSQL integration coverage for exact, full-text, close-spelling, and RRF behavior.
-- [x] Add autocomplete for field names, tag values, and record titles.
 - [ ] Replace raw showcase qualifiers with parameterized tags.
   - Store metric kind, value, unit, display order, and evidence.
   - Consider Pareto-frontier calculation for builds with multiple showcase metrics.
@@ -46,28 +32,10 @@
 - [ ] Persist failed computation attempts for auditing instead of only rolling back and retrying.
 - [ ] Improve co-holder history from a linear predecessor chain to an explicit set-based transition model.
 - [ ] Add moderation tooling for missing completion dates, timing evidence, volume evidence, and version support.
-- [x] Add a friendly category selector for `/records lookup` instead of requiring a canonical base key and numeric IDs.
-  - Staff pick an existing record by title or enter an opening and choose restrictions by name.
 - [ ] Let record follows filter door sizes by range and shape, as listings do.
   - Follows still store exact `door_sizes` such as `3x3`; migrate them to `DoorOpeningFilter` bounds.
   - Decide how a range follow reads in its Discord filter summary.
 - [ ] Add integration tests for record recomputation triggers, queue retries, advisory locking, and atomic activation.
-
-## Observability
-
-- [x] Add a Discord command and API endpoint to retrieve a logged error by its reference/correlation ID.
-  - `squid/core/diagnostics/` stores every captured failure in `error_reports` with the traceback, the redacted
-    context, and the log lines the process emitted under the same correlation ID. `/error <reference>`,
-    `GET /v1/diagnostics/errors/{reference}`, and `squid errors show` all resolve it, gated on
-    `diagnostics.error.read`.
-  - The two paths no longer track separate reference schemes: `correlation_reference()` shortens to 12
-    characters, which is already the width of the untraced fallback, and lookup accepts either width.
-- [ ] Integrate Sentry (or wire up a real log/trace backend) instead of the current no-op `debug` exporter in
-  `deploy/otel-collector.yaml`.
-- [x] Let the worker and API processes use the human-readable log formatter in dev mode like the bot does.
-  `development_mode` moved from `BotProcessConfig` to the shared `_ProcessSettings` base, and
-  `configure_service_worker_logging`/`configure_api_logging` now take a `dev_mode` flag threaded from
-  `resolved_config.development_mode`, matching `configure_bot_logging`.
 
 ## Schematic rendering
 
@@ -83,15 +51,10 @@
 
 ## Creator identity
 
-- [ ] Give creator profiles a first-party surface outside the REST API. `GET /v1/accounts/{account_id}`
-      is already unauthenticated, but nothing in `squid/bot/` ever calls
-      `get_creator_profile`, so a public creator identity is unreachable from Discord.
-  - Treating "who holds this creator credit" as staff-only information was a mistake: the profile is public data,
-    and `accounts.public_account_id` exists to be shown.
-  - Blocks naming the creator who holds a contested alias in the consent-verification UX: it only helps if the
-    reader has somewhere to look the name up.
-- [ ] Decide what account deletion does with indexed Discord messages. `messages` keeps their authors after the
-      account is gone; see `docs/account-deletion.md`.
+- [ ] Show the public creator profile in Discord. Link contested aliases to
+  the current holder using `GET /v1/accounts/{account_id}` and the public ID.
+- [ ] Decide what happens to indexed Discord messages when the author
+  [deletes their account](account-deletion.md).
 
 ## Website
 
@@ -113,13 +76,8 @@
 
 - [ ] Remove legacy smallest-door tables, columns, functions, and triggers after the new projections have run in production.
 - [ ] Remove compatibility reads from legacy description and timing fields after backfill verification.
-- [x] Freeze managed function and trigger SQL for migration replay. Older revisions use `pre_schema_audit_entities/`; newer revisions embed their definitions.
-- [ ] Migrate primary keys from sequential integers to UUIDv7 and add human-readable slugs. This is an unowned,
-      repository-wide backlog item, not part of an active implementation plan; assign an owner and migration plan
-      before scheduling it. Once external users hold IDs and URLs, the work stops being only a schema change and
-      becomes a data-compatibility project.
-  - UUIDv7 keeps index locality while removing the enumerable, guessable IDs currently exposed through the REST API.
-  - Slugs give stable, shareable URLs that survive re-keying; `permission_roles.slug` is the pattern to follow.
+- [ ] Plan a migration to UUIDv7 primary keys and shareable slugs. Account
+  for IDs and URLs already in use before re-keying. See `permission_roles.slug`.
 
 ### Build description fields
 
