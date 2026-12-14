@@ -46,7 +46,7 @@ from squid_ui.runtime.definition import Component
 
 if TYPE_CHECKING:
     from squid_ui.ext.discord.facade import Scope
-    from squid_ui.ext.discord.messages.root import MessageRoot
+    from squid_ui.ext.discord.messages.root import AnyMessageRoot, MessageRoot
     from squid_ui.ext.discord.runtime import DiscordUIRuntime
     from squid_ui.ext.discord.sessions import Session
 
@@ -648,18 +648,18 @@ async def _request_for_binding[ContextT](source: RequestOrigin[ContextT], bindin
 
 @overload
 async def _resolve_request[OwnerT, ClientT: discord.Client, ContextT](
-    source: RequestOrigin[ContextT], *, scope: Scope[OwnerT, ClientT], root: MessageRoot | None = None
+    source: RequestOrigin[ContextT], *, scope: Scope[OwnerT, ClientT], root: AnyMessageRoot | None = None
 ) -> Request[OwnerT, ClientT]: ...
 
 
 @overload
 async def _resolve_request[ContextT](
-    source: RequestOrigin[ContextT], *, scope: None = None, root: MessageRoot | None = None
+    source: RequestOrigin[ContextT], *, scope: None = None, root: AnyMessageRoot | None = None
 ) -> Request[Any, Any]: ...
 
 
 async def _resolve_request[ContextT](
-    source: RequestOrigin[ContextT], *, scope: Scope[Any, Any] | None = None, root: MessageRoot | None = None
+    source: RequestOrigin[ContextT], *, scope: Scope[Any, Any] | None = None, root: AnyMessageRoot | None = None
 ) -> Request[Any, Any]:
     """Share source normalization and memoization between inferred and bound resolution."""
     localization: Localization | None = None if root is None else root.localization

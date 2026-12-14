@@ -38,7 +38,6 @@ from squid_ui.ext.discord.response import Presented, ResponseSpec, Sent
 from squid_ui.ext.discord.sessions import SessionManager
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.factories import paragraph
-from squid_ui.interactions import ActionEvent
 from squid_ui.profiling import NoOpProfiler, OperationKind, TraceResult, TraceStatus
 from squid_ui.routing import InvalidAddress, MountedRouter
 from squid_ui.runtime.definition import Component
@@ -251,10 +250,6 @@ class DiscordUIRuntime[ClientT: discord.Client]:
                     raise ValueError(message)
                 return cast(Scope[Any, ClientT], scope)
         return self.app
-
-    async def _handle_component_error(self, event: ActionEvent, error: Exception, source: str) -> None:
-        """Present and observe a rolled-back component failure through the installed policy."""
-        await self.handle_request_error(await request(event), error, source)
 
     async def handle_request_error(self, req: Request[Any, Any], error: Exception, source: str) -> None:
         """Present and observe a callback failure through the installed error policy."""

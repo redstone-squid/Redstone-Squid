@@ -12,7 +12,7 @@ from collections.abc import Awaitable, Callable, Generator, Mapping, Sequence
 from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
 from dataclasses import field as dataclass_field
-from typing import TYPE_CHECKING, Any, Unpack, cast, overload
+from typing import Any, Unpack, cast, overload
 
 import discord
 from squid_reactivity.subscriptions import Subscriptions
@@ -24,10 +24,9 @@ from squid_ui.errors import LayoutSearchExhaustedError, UnsolvableLayoutError
 from squid_ui.ext.discord import delivery as deliver
 from squid_ui.ext.discord._shutdown import Shutdown
 from squid_ui.ext.discord.access import AccessPolicy
-from squid_ui.ext.discord.actions import ActionResponder
 from squid_ui.ext.discord.adapter import require_discord_py_target
 from squid_ui.ext.discord.capabilities import DiscordAdapterCapability
-from squid_ui.ext.discord.lifetime import CloseReason, Lifetime
+from squid_ui.ext.discord.lifetime import CloseReason, DiscordUIRuntimeMissing, Lifetime
 from squid_ui.ext.discord.messages.attachments import files_for
 from squid_ui.ext.discord.messages.candidates import _Candidate, _SubmitBinding
 from squid_ui.ext.discord.messages.contracts import (
@@ -43,7 +42,6 @@ from squid_ui.ext.discord.messages.contracts import (
 )
 from squid_ui.ext.discord.messages.dispatch import (
     _Actions,
-    _EventOrigin,
     _PressDispatch,
     _ScreenResultDispatch,
     _SubmitDispatch,
@@ -51,6 +49,7 @@ from squid_ui.ext.discord.messages.dispatch import (
 from squid_ui.ext.discord.messages.presenter import _DiscordBinding, _Presenter
 from squid_ui.ext.discord.messages.reconciliation import _Send
 from squid_ui.ext.discord.messages.wiring import AnyMountedView, _SelectionValues
+from squid_ui.ext.discord.request import Request, _resolve_request
 from squid_ui.ext.discord.target_types import ComponentsV2Target, DiscordPy27Adapter, DiscordPyAdapter, DiscordTarget
 from squid_ui.interactions import ActionEvent, ActionMode
 from squid_ui.interactions.forms import FormSpec, SubmitHandler
@@ -72,9 +71,6 @@ from squid_ui.profiling import (
 from squid_ui.runtime.definition import Component
 from squid_ui.runtime.histories import History
 from squid_ui.runtime.owner import ComponentRuntime
-
-if TYPE_CHECKING:
-    from squid_ui.ext.discord.request import Request
 
 logger = logging.getLogger(__name__)
 
@@ -856,18 +852,13 @@ class MessageRoot[
             # scoped Request would revive closed authority and mask the original error.
             logger.error("component error after closure in %s", source, exc_info=error)
             return
-        # Runtime constructs message roots, so this callback must import it after initialization.
-        from squid_ui.ext.discord.runtime import DiscordUIRuntime, DiscordUIRuntimeMissing
-
         try:
-            host = DiscordUIRuntime.of(interaction)
+            request = await _resolve_request(interaction, root=self)
         except DiscordUIRuntimeMissing:
-            host = None
-        if host is not None:
-            origin = await _EventOrigin.of(self, ActionResponder(interaction, self))
-            await host._handle_component_error(origin.press(None), error, source)
-            return
-        if self.on_error is not None:
+            request = None
+        if request is not None:
+            await request.runtime.handle_request_error(request, error, source)
+        elif self.on_error is not None:
             await self.on_error(interaction, error, source)
-            return
-        logger.error("unhandled component error in %s", source, exc_info=error)
+        else:
+            logger.error("unhandled component error in %s", source, exc_info=error)
