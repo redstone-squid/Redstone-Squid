@@ -11,12 +11,12 @@ from decimal import Decimal
 from re import fullmatch
 from typing import cast
 
-from sqlalchemy import Text, and_, false, func, not_, null, or_, select, true
+from sqlalchemy import Numeric, Text, and_, false, func, not_, null, or_, select, true
 from sqlalchemy import cast as sql_cast
 from sqlalchemy.dialects.postgresql import TSQUERY
 from sqlalchemy.orm import aliased
 from sqlalchemy.sql.elements import ColumnElement, SQLColumnExpression
-from sqlalchemy.sql.selectable import ScalarSelect, Select
+from sqlalchemy.sql.selectable import ScalarSelect, Select, Subquery
 
 from squid.core.records.infrastructure.reads import RecordVersionAlias
 from squid.core.search.application.query_analysis import TAG_HIERARCHY_FIELDS
@@ -118,7 +118,10 @@ class _Compiler:
         if self._on_record and expression.field.holder_scoped:
             return self._holder_measurement(expression)
         if isinstance(expression, PresenceExpression):
-            present = _values(expression.field.storage).exists()
+            storage = expression.field.storage
+            present = _values(storage).exists()
+            if storage == "restriction":
+                present = or_(present, _record_restriction())
             return present if expression.is_set else not_(present)
         return self._field(expression, negated=negated)
 
@@ -172,6 +175,8 @@ class _Compiler:
                 return _values(storage, SearchValue.term_vector.bool_op("@@")(query)).exists()
             name = normalize_text(str(stored_value))
             direct = _values(storage, SearchValue.normalized_text == name).exists()
+            if storage == "restriction":
+                direct = or_(direct, _record_restriction(name))
             if not self._on_record and storage in TAG_HIERARCHY_FIELDS:
                 return or_(direct, matches_tag_subtype(storage, name))
             return direct
@@ -220,6 +225,38 @@ def _values(storage: str, *conditions: ColumnElement[bool]) -> Select[int]:
             *conditions,
         )
         .correlate(SearchDocument)
+    )
+
+
+def restriction_names() -> Subquery:
+    """The indexed spelling and aliases of each approved, official restriction."""
+    tag = aliased(SearchDocument)
+    name = aliased(SearchValue)
+    return (
+        select(
+            sql_cast(tag.document_data["tag_id"].astext, Numeric).label("tag_id"),
+            name.text_value,
+            name.normalized_text,
+        )
+        .join(name, name.document_id == tag.id)
+        .where(
+            tag.resource_kind == "metadata",
+            tag.document_data["authority"].astext == "official",
+            tag.document_data["semantic_kind"].astext == "restriction",
+            name.field_name == "restriction",
+        )
+        .subquery()
+    )
+
+
+def _record_restriction(name: str | None = None) -> ColumnElement[bool]:
+    names = restriction_names()
+    tags = select(names.c.tag_id)
+    if name is not None:
+        tags = tags.where(names.c.normalized_text == name)
+    return and_(
+        SearchDocument.resource_kind == "record",
+        _values("category_tag_id", SearchValue.numeric_value.in_(tags)).exists(),
     )
 
 

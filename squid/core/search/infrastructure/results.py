@@ -44,6 +44,7 @@ from squid.core.search.infrastructure.compiler import (
     compile_query,
     matches_tag_subtype,
     matching_holder,
+    restriction_names,
 )
 from squid.core.search.infrastructure.hits import document_hit, public_identity
 from squid.core.search.models import SearchDocument, SearchValue
@@ -318,6 +319,21 @@ class ResultPager:
         for document_id, name, holder_id, *typed_values in rows:
             value = next(value for value in typed_values if value is not None)
             values[document_id].append(FieldValue(name, value, holder_id))
+        # Older projections carry their own spellings. Expand shared names only
+        # for the records on this page that need them.
+        record_ids = [
+            i for i, kind in kinds.items() if kind == "record" and not any(v.field == "restriction" for v in values[i])
+        ]
+        if record_ids:
+            names = restriction_names()
+            spellings = await self.session.execute(
+                select(SearchValue.document_id, names.c.text_value)
+                .join(names, names.c.tag_id == SearchValue.numeric_value)
+                .where(SearchValue.field_name == "category_tag_id", SearchValue.document_id.in_(record_ids))
+                .order_by(SearchValue.ordinal, names.c.text_value)
+            )
+            for document_id, spelling in spellings:
+                values[document_id].append(FieldValue("restriction", spelling))
         inherited: dict[int, tuple[FieldValue, ...]] = {}
         build_ids = [document_id for document_id, kind in kinds.items() if kind == "build"]
         if build_ids and (keywords := tag_keywords(self.query)):

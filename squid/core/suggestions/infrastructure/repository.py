@@ -19,6 +19,7 @@ from squid.core.builds.models import Build, BuildCredit
 from squid.core.catalogue.domain.titles import FormattedTitle
 from squid.core.records.infrastructure.reads import RecordDefinition, TimelineTitle
 from squid.core.search.domain.scope import SearchScope
+from squid.core.search.infrastructure.compiler import restriction_names
 from squid.core.search.infrastructure.repository import visible_documents
 from squid.core.search.models import SearchDocument, SearchValue
 from squid.core.suggestions.application.queries import DocumentEntry, TagEntry
@@ -125,7 +126,7 @@ class PostgresSuggestionRepository:
             # short numeric string against a long title badly.
             exact = SearchDocument.source_key == terms
             title_prefix = (
-                select(SearchValue.id)
+                select(SearchValue.document_id)
                 .where(
                     SearchValue.document_id == SearchDocument.id,
                     SearchValue.field_name == "title",
@@ -281,7 +282,27 @@ class PostgresSuggestionRepository:
         normalized = prefix.strip().casefold()
         if normalized:
             statement = statement.where(func.lower(SearchValue.text_value).startswith(normalized, autoescape=True))
-        statement = statement.distinct().order_by(SearchValue.text_value).limit(limit)
+        if field_name == "restriction" and scope is SearchScope.RECORDS:
+            names = restriction_names()
+            # Check one live use per tag instead of expanding every matching record.
+            used = (
+                select(SearchValue.document_id)
+                .join(SearchDocument)
+                .where(
+                    visible_documents(scope),
+                    SearchValue.field_name == "category_tag_id",
+                    SearchValue.numeric_value == names.c.tag_id,
+                )
+                .correlate(names)
+                .exists()
+            )
+            shared = select(names.c.text_value).where(used)
+            if normalized:
+                shared = shared.where(func.lower(names.c.text_value).startswith(normalized, autoescape=True))
+            candidates = statement.union(shared).subquery()
+            statement = select(candidates.c.text_value).order_by(candidates.c.text_value).limit(limit)
+        else:
+            statement = statement.distinct().order_by(SearchValue.text_value).limit(limit)
         session = self._active_session()
         return [value for value in (await session.scalars(statement)).all() if value is not None]
 
