@@ -977,7 +977,3 @@ def _changed_at() -> ScalarSelect[Instant]:
         .correlate(TimelineCurrent)
         .scalar_subquery()
     )
-
-
-def _as_datetime(value: Instant | None) -> datetime | None:
-    return value.to_stdlib() if value is not None else None

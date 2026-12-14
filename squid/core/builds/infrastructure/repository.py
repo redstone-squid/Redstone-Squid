@@ -6,7 +6,6 @@ from collections import defaultdict
 from collections.abc import Callable, Sequence
 from contextlib import AbstractAsyncContextManager
 from dataclasses import replace
-from decimal import Decimal
 from itertools import batched
 from typing import Any, cast
 
@@ -59,7 +58,6 @@ from squid.core.messages.models import Message
 from squid.core.settings.infrastructure.repository import ensure_server_settings
 from squid.core.submissions.domain.build_edit import DraftFileEdit
 from squid.core.submissions.infrastructure.edit_files import BuildFileEditor
-from squid.core.tags.domain import TagValueType
 from squid.core.tags.infrastructure.loading import assignment_display_options, definition_display_options
 from squid.core.tags.models import (
     TagAssignment,
@@ -693,23 +691,6 @@ class PostgresBuildRepository:
             )
         for name, value in zip(("submission_status", "revision", "edited_time"), updated, strict=True):
             set_committed_value(build, name, value)
-
-
-def _split_tag_value(
-    assignment: TagAssignment,
-) -> tuple[Decimal | None, str | None, bool | None]:
-    value_type = assignment.definition.value_type
-    value = assignment.value
-    if value_type is TagValueType.NONE and value is None:
-        return None, None, None
-    if value_type is TagValueType.NUMERIC and isinstance(value, Decimal):
-        return value, None, None
-    if value_type is TagValueType.TEXT and isinstance(value, str):
-        return None, value, None
-    if value_type is TagValueType.BOOLEAN and isinstance(value, bool):
-        return None, None, value
-    msg = f"Tag {assignment.definition.stable_key} expects a {value_type.value} value."
-    raise InvalidBuildError(msg, context={"tag_id": assignment.definition.id})
 
 
 def _normalize_display_name(value: str | None) -> str | None:
