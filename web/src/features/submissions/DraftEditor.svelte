@@ -411,9 +411,15 @@
     }
   }
 
-  function describe(suggestion: SchematicFieldSuggestion) {
+  function describe(suggestion: SchematicFieldSuggestion, review = false) {
     const field = form.field(suggestion.field_id);
-    if (!field || !visible(field) || isEqual(form.value(field, values), suggestion.value))
+    if (!field || !visible(field)) return null;
+    const current = form.value(field, values);
+    if (
+      !review &&
+      (isEqual(current, suggestion.value) ||
+        (field.control === "multi_choice" && readStrings(current).length > 0))
+    )
       return null;
     const value = form.display(field, suggestion.value);
     return value === null ? null : { label: field.label, value };

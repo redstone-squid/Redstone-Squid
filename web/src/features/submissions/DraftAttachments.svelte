@@ -23,6 +23,7 @@
     DraftMediaListResponse,
     DraftSchematicResponse,
     SchematicFieldSuggestion,
+    SchematicSubmissionSuggestions,
   } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
   import Button from "@/ui/actions/Button.svelte";
@@ -44,7 +45,7 @@
     editable?: boolean;
     schematics: DraftSchematicResponse[];
     media: DraftMediaListResponse;
-    describe: (suggestion: SchematicFieldSuggestion) => Suggestion | null;
+    describe: (suggestion: SchematicFieldSuggestion, review?: boolean) => Suggestion | null;
     onapply: (suggestions: SchematicFieldSuggestion[]) => void;
   };
   let {
@@ -61,7 +62,7 @@
   const path = { draft_id: draftId };
   let schematics = $state(initialSchematics);
   let media = $state(initialMedia);
-  let suggestions = $state<SchematicFieldSuggestion[]>([]);
+  let analysis = $state<SchematicSubmissionSuggestions>();
   let error = $state("");
   /** Files this page is uploading or failed to upload, by upload id. */
   const local = new SvelteMap<
@@ -168,11 +169,27 @@
     schematics.find((item) => item.primary && item.state === "ready" && !item.discarded),
   );
   const offered = $derived(
-    suggestions.flatMap((suggestion) => {
+    (analysis?.suggestions ?? []).flatMap((suggestion) => {
       const shown = describe(suggestion);
       return shown ? [{ suggestion, shown }] : [];
     }),
   );
+
+  const alternatives = $derived.by(() => {
+    const patterns = analysis?.detections?.find(
+      (item) => item.field_id === "patterns" && item.status === "ambiguous",
+    );
+    if (!Array.isArray(patterns?.value)) return [];
+    return patterns.value.flatMap((value) => {
+      if (!Array.isArray(value)) return [];
+      if (value.length === 0) return [m.draftPatternUnknown()];
+      const shown = describe(
+        { field_id: "patterns", value, evidence: patterns.reason ?? "" },
+        true,
+      );
+      return shown ? [shown.value] : [];
+    });
+  });
 
   async function refresh(): Promise<void> {
     const [nextSchematics, nextMedia] = await Promise.all([
@@ -193,10 +210,8 @@
   // Ask for the main schematic's measurements whenever a different one becomes ready.
   $effect(() => {
     const id = primary?.id;
-    if (id === undefined) {
-      suggestions = [];
-      return;
-    }
+    analysis = undefined;
+    if (id === undefined) return;
     const controller = new AbortController();
     submissionSchematicSuggestions({
       client: api.client,
@@ -204,7 +219,9 @@
       signal: controller.signal,
     })
       .then(unwrap)
-      .then((result) => (suggestions = result.suggestions ?? []))
+      .then((result) => {
+        if (!controller.signal.aborted) analysis = result;
+      })
       .catch(() => undefined);
     return () => controller.abort();
   });
@@ -357,9 +374,21 @@
   />
   {#if offered.length > 0}
     <Notice title={m.draftSuggestionsTitle()} actions={editable ? applyAll : undefined}>
+      {#if offered.some(({ suggestion }) => suggestion.field_id === "restrictions")}
+        <p>{m.draftRestrictionInventory()}</p>
+      {/if}
       <DescriptionList
         items={offered.map(({ shown }) => ({ term: shown.label, value: shown.value }))}
       />
+    </Notice>
+  {/if}
+  {#if alternatives.length > 1}
+    <Notice title={m.draftPatternReview()} role="status">
+      <ul class="list-inside list-disc">
+        {#each alternatives as combination, index (index)}
+          <li>{combination}</li>
+        {/each}
+      </ul>
     </Notice>
   {/if}
   <MediaUploader

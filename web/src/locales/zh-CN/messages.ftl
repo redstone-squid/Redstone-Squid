@@ -2061,6 +2061,9 @@ draft-file-summary = { $ready } 个文件已就绪{ $failed ->
     [0] {""}
    *[other] ，{ $failed } 个失败
 }
+draft-pattern-review = 请确认哪种图案组合符合你的门
+draft-pattern-unknown = 没有匹配的图案
+draft-restriction-inventory = 采用这些限制条件前，请确认原理图包含整个装置。
 draft-suggestions-title = 根据你的原理图测量
 draft-suggestions-apply = 使用这些值
 draft-submit-title = 提交

@@ -2150,6 +2150,9 @@ draft-file-summary = { $ready ->
     [one] , { $failed } failed
    *[other] , { $failed } failed
 }
+draft-pattern-review = Check which pattern combination fits your door
+draft-pattern-unknown = No matching pattern
+draft-restriction-inventory = Check that the schematic includes the whole build before using these restrictions.
 draft-suggestions-title = Measured from your schematic
 draft-suggestions-apply = Use these values
 draft-submit-title = Submit

@@ -17885,6 +17885,46 @@ export function draftFileSummary(
   }
 }
 
+/** Check which pattern combination fits your door */
+export function draftPatternReview(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Check which pattern combination fits your door";
+    case "zh-CN":
+      return "请确认哪种图案组合符合你的门";
+    case "en-XA":
+      return "[" + "Çĥéçķ ŵĥîçĥ þåţţéŕñ çöɱƀîñåţîöñ ƒîţš ýöûŕ đööŕ" + "···················]";
+  }
+}
+
+/** No matching pattern */
+export function draftPatternUnknown(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "No matching pattern";
+    case "zh-CN":
+      return "没有匹配的图案";
+    case "en-XA":
+      return "[" + "Ñö ɱåţçĥîñĝ þåţţéŕñ" + "········]";
+  }
+}
+
+/** Check that the schematic includes the whole build before using these restrictions. */
+export function draftRestrictionInventory(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Check that the schematic includes the whole build before using these restrictions.";
+    case "zh-CN":
+      return "采用这些限制条件前，请确认原理图包含整个装置。";
+    case "en-XA":
+      return (
+        "[" +
+        "Çĥéçķ ţĥåţ ţĥé šçĥéɱåţîç îñçļûđéš ţĥé ŵĥöļé ƀûîļđ ƀéƒöŕé ûšîñĝ ţĥéšé ŕéšţŕîçţîöñš." +
+        "·································]"
+      );
+  }
+}
+
 /** Measured from your schematic */
 export function draftSuggestionsTitle(locale: Locale = getLocale()): string {
   switch (locale) {
