@@ -13604,6 +13604,14 @@ export type RecordsExportData = {
          */
         closing_time_max?: number | null;
         /**
+         * Inclusive bound in blocks.
+         */
+        length_min?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
+        length_max?: number | null;
+        /**
          * Inclusive duration bound in game ticks (20 per second).
          */
         extension_time_min?: number | null;
@@ -13619,14 +13627,6 @@ export type RecordsExportData = {
          * Inclusive duration bound in game ticks (20 per second).
          */
         retraction_time_max?: number | null;
-        /**
-         * Inclusive bound in blocks.
-         */
-        length_min?: number | null;
-        /**
-         * Inclusive bound in blocks.
-         */
-        length_max?: number | null;
         criterion?: Array<RecordCriterion> | null;
         status?: Array<RecordStatus> | null;
         /**
@@ -13833,6 +13833,14 @@ export type RecordsListData = {
          */
         closing_time_max?: number | null;
         /**
+         * Inclusive bound in blocks.
+         */
+        length_min?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
+        length_max?: number | null;
+        /**
          * Inclusive duration bound in game ticks (20 per second).
          */
         extension_time_min?: number | null;
@@ -13848,14 +13856,6 @@ export type RecordsListData = {
          * Inclusive duration bound in game ticks (20 per second).
          */
         retraction_time_max?: number | null;
-        /**
-         * Inclusive bound in blocks.
-         */
-        length_min?: number | null;
-        /**
-         * Inclusive bound in blocks.
-         */
-        length_max?: number | null;
         criterion?: Array<RecordCriterion> | null;
         q?: string;
         status?: Array<RecordStatus> | null;
@@ -14008,6 +14008,14 @@ export type RecordsChoicesData = {
          */
         closing_time_max?: number | null;
         /**
+         * Inclusive bound in blocks.
+         */
+        length_min?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
+        length_max?: number | null;
+        /**
          * Inclusive duration bound in game ticks (20 per second).
          */
         extension_time_min?: number | null;
@@ -14023,14 +14031,6 @@ export type RecordsChoicesData = {
          * Inclusive duration bound in game ticks (20 per second).
          */
         retraction_time_max?: number | null;
-        /**
-         * Inclusive bound in blocks.
-         */
-        length_min?: number | null;
-        /**
-         * Inclusive bound in blocks.
-         */
-        length_max?: number | null;
         criterion?: Array<RecordCriterion> | null;
     };
     url: '/v1/records/choices';
@@ -14156,6 +14156,14 @@ export type RecordsChangesData = {
          */
         closing_time_max?: number | null;
         /**
+         * Inclusive bound in blocks.
+         */
+        length_min?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
+        length_max?: number | null;
+        /**
          * Inclusive duration bound in game ticks (20 per second).
          */
         extension_time_min?: number | null;
@@ -14171,14 +14179,6 @@ export type RecordsChangesData = {
          * Inclusive duration bound in game ticks (20 per second).
          */
         retraction_time_max?: number | null;
-        /**
-         * Inclusive bound in blocks.
-         */
-        length_min?: number | null;
-        /**
-         * Inclusive bound in blocks.
-         */
-        length_max?: number | null;
         criterion?: Array<RecordCriterion> | null;
         /**
          * Maximum number of changes to return.

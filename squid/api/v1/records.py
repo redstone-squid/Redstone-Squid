@@ -38,7 +38,7 @@ from squid.api.pagination import (
 )
 from squid.api.security import requires
 from squid.api.v1.browser_views import BrowserViews, RecordView
-from squid.api.v1.catalogue_parameters import BlockBound, TickBound, VolumeBound
+from squid.api.v1.catalogue_parameters import Measurements, measurement_bounds
 from squid.api.v1.schemas.builds import DoorOpening, door_opening_filter
 from squid.core.builds.domain import DoorOrientationLiteral, ExtenderDirectionLiteral
 from squid.core.door_ranges.application.analysis import DoorRangeQuery, DoorRangeResult
@@ -128,24 +128,8 @@ def record_filters(
         ),
     ] = None,
     tag_match: FromQuery[MatchMode] = MatchMode.ALL,
-    width_min: BlockBound = None,
-    width_max: BlockBound = None,
-    height_min: BlockBound = None,
-    height_max: BlockBound = None,
-    depth_min: BlockBound = None,
-    depth_max: BlockBound = None,
-    volume_min: VolumeBound = None,
-    volume_max: VolumeBound = None,
-    opening_time_min: TickBound = None,
-    opening_time_max: TickBound = None,
-    closing_time_min: TickBound = None,
-    closing_time_max: TickBound = None,
-    extension_time_min: TickBound = None,
-    extension_time_max: TickBound = None,
-    retraction_time_min: TickBound = None,
-    retraction_time_max: TickBound = None,
-    length_min: BlockBound = None,
-    length_max: BlockBound = None,
+    *,
+    measurements: Measurements,
 ) -> RecordListFilters:
     return RecordListFilters(
         version_scope=version_scope,
@@ -163,21 +147,7 @@ def record_filters(
         creator_name_ids=tuple(dict.fromkeys(creator_name_id or ())),
         creator_match=creator_match,
         tag_match=tag_match,
-        measurements=tuple(
-            (name, low, high)
-            for name, low, high in (
-                ("width", width_min, width_max),
-                ("height", height_min, height_max),
-                ("depth", depth_min, depth_max),
-                ("volume", volume_min, volume_max),
-                ("opening_time", opening_time_min, opening_time_max),
-                ("closing_time", closing_time_min, closing_time_max),
-                ("extension_time", extension_time_min, extension_time_max),
-                ("retraction_time", retraction_time_min, retraction_time_max),
-                ("length", length_min, length_max),
-            )
-            if low is not None or high is not None
-        ),
+        measurements=measurements,
         version=version,
     )
 
@@ -683,6 +653,7 @@ router = Router(
         "category_filters": Provide(record_category_filters, sync_to_thread=False),
         "filters": Provide(record_filters, sync_to_thread=False),
         "door_opening": Provide(door_opening_filter, sync_to_thread=False),
+        "measurements": Provide(measurement_bounds, sync_to_thread=False),
     },
     path="/records",
     tags=["records"],

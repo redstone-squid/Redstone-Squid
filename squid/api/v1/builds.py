@@ -49,7 +49,7 @@ from squid.api.revisions import (
 )
 from squid.api.security import Caller, requires
 from squid.api.v1.browser_views import BrowserViews
-from squid.api.v1.catalogue_parameters import BlockBound, TickBound, VolumeBound
+from squid.api.v1.catalogue_parameters import Measurements, measurement_bounds
 from squid.api.v1.schemas.builds import (
     BuildChanges,
     BuildDetail,
@@ -256,24 +256,8 @@ def build_filters(
     pattern_match: FromQuery[SetMatchMode] = SetMatchMode.ANY,
     restriction_slug: FromQuery[list[str] | None] = None,
     restriction_match: FromQuery[SetMatchMode] = SetMatchMode.ALL,
-    width_min: BlockBound = None,
-    width_max: BlockBound = None,
-    height_min: BlockBound = None,
-    height_max: BlockBound = None,
-    depth_min: BlockBound = None,
-    depth_max: BlockBound = None,
-    volume_min: VolumeBound = None,
-    volume_max: VolumeBound = None,
-    opening_time_min: TickBound = None,
-    opening_time_max: TickBound = None,
-    closing_time_min: TickBound = None,
-    closing_time_max: TickBound = None,
-    length_min: BlockBound = None,
-    length_max: BlockBound = None,
-    extension_time_min: TickBound = None,
-    extension_time_max: TickBound = None,
-    retraction_time_min: TickBound = None,
-    retraction_time_max: TickBound = None,
+    *,
+    measurements: Measurements,
 ) -> BuildListFilters:
     return BuildListFilters(
         tuple(dict.fromkeys(category or ())),
@@ -293,21 +277,7 @@ def build_filters(
         pattern_match=pattern_match,
         restriction_slugs=tuple(dict.fromkeys(restriction_slug or ())),
         restriction_match=restriction_match,
-        measurements=tuple(
-            (name, low, high)
-            for name, low, high in (
-                ("width", width_min, width_max),
-                ("height", height_min, height_max),
-                ("depth", depth_min, depth_max),
-                ("volume", volume_min, volume_max),
-                ("opening_time", opening_time_min, opening_time_max),
-                ("closing_time", closing_time_min, closing_time_max),
-                ("length", length_min, length_max),
-                ("extension_time", extension_time_min, extension_time_max),
-                ("retraction_time", retraction_time_min, retraction_time_max),
-            )
-            if low is not None or high is not None
-        ),
+        measurements=measurements,
         version_match=version_match,
         tag_match=tag_match,
     )
@@ -796,6 +766,7 @@ router = Router(
         "permissions": Provide(get_permissions, sync_to_thread=False),
         "filters": Provide(build_filters, sync_to_thread=False),
         "door_opening": Provide(door_opening_filter, sync_to_thread=False),
+        "measurements": Provide(measurement_bounds, sync_to_thread=False),
     },
     path="/builds",
     tags=["builds"],
