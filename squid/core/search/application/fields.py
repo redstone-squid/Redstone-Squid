@@ -7,6 +7,7 @@ from decimal import Decimal, DecimalException
 from difflib import get_close_matches
 from enum import StrEnum
 
+from squid.core.builds.domain.timing import TIMING_FIELDS
 from squid.core.errors import InvalidStateError, ValidationError
 from squid.core.i18n import tr
 from squid.core.records.domain.models import BuildKind, RecordCriterion, RecordVersionShortcut
@@ -449,21 +450,7 @@ DEFAULT_FIELD_REGISTRY = FieldRegistry(
             group=FieldGroup.DATE,
             examples=("updated_at>=2025-01-01",),
         ),
-        *(
-            _timing(name, sortable=name == "opening_time")
-            for name in (
-                "opening_time",
-                "visible_opening_time",
-                "closing_time",
-                "visible_closing_time",
-                "opening_reset_time",
-                "closing_reset_time",
-                "extension_time",
-                "retraction_time",
-                "extension_reset_time",
-                "retraction_reset_time",
-            )
-        ),
+        *(_timing(name, sortable=name == "opening_time") for name in TIMING_FIELDS.values()),
     )
 )
 

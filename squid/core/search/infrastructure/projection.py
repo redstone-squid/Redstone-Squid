@@ -27,7 +27,6 @@ from sqlalchemy.orm import selectinload
 from squid.core.accounts.infrastructure.attribution import attributed_credits, public_account_ids
 from squid.core.accounts.models import CreatorAlias
 from squid.core.builds.domain import BuildStatus
-from squid.core.builds.domain.timing import TimingConvention
 from squid.core.builds.domain.titles import format_build_category
 from squid.core.builds.errors import InvalidBuildError
 from squid.core.builds.models import (
@@ -77,16 +76,6 @@ from squid_i18n import localization_scope
 
 logger = logging.getLogger(__name__)
 PROJECTION_MAX_ATTEMPTS = 5
-
-_BUILD_TIMINGS = (
-    ("normal_opening_time", "opening_time"),
-    ("visible_opening_time", "visible_opening_time"),
-    ("normal_closing_time", "closing_time"),
-    ("visible_closing_time", "visible_closing_time"),
-    ("extension_time", "extension_time"),
-    ("retraction_time", "retraction_time"),
-)
-"""Build timing columns and the search fields they fill."""
 
 SEARCH_PROJECTION_QUEUE_SPEC = QueueSpec(
     name="search_projections",
@@ -494,12 +483,7 @@ class SearchProjectionLoader:
                 values.append(FieldValue("extender_length", Decimal(build.extension_length)))
             if build.extender_type:
                 values.append(FieldValue("type", build.extender_type))
-        for column, name in _BUILD_TIMINGS:
-            value = getattr(build, column, None)
-            if column not in {"extension_time", "retraction_time"}:
-                value = TimingConvention.convert_ticks(value, build.timing_convention)
-            if value is not None:
-                values.append(FieldValue(name, Decimal(value)))
+        values.extend(FieldValue(name, Decimal(ticks)) for name, ticks, _ in build.timings(newest=True))
         if build.completion_at is not None:
             values.append(FieldValue("completion_at", build.completion_at))
         values.append(FieldValue("created_at", build.submission_time))
