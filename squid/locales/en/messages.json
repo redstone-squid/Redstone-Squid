@@ -7035,24 +7035,6 @@
       "squid/bot/submission/build_card.py:90"
     ]
   },
-  "build-card-field-closing": {
-    "fingerprint": "0cafb38897b4f66fca7b39917b2d0b261c9135f3b7ca73bab04387e0a605335c",
-    "attributes": [],
-    "has_value": true,
-    "arguments": [],
-    "locations": [
-      "squid/bot/submission/build_card.py:69"
-    ]
-  },
-  "build-card-field-closing-reset": {
-    "fingerprint": "40ddb4de0d684b380eb2b96a79dc63f3737955e8804789a2df1b8763ca8d46b3",
-    "attributes": [],
-    "has_value": true,
-    "arguments": [],
-    "locations": [
-      "squid/bot/submission/build_card.py:73"
-    ]
-  },
   "build-card-field-command": {
     "fingerprint": "1d2c584322a5042367a011f28bdaa522a7a68ecff545d8ce0cdf058a76a65629",
     "attributes": [],
@@ -7116,15 +7098,6 @@
       "squid/bot/submission/build_card.py:89"
     ]
   },
-  "build-card-field-extension": {
-    "fingerprint": "bc09a2909f8e0e4b6ae4824261e20cb4c827d95d8921c8fe6480e43d519474e6",
-    "attributes": [],
-    "has_value": true,
-    "arguments": [],
-    "locations": [
-      "squid/bot/submission/build_card.py:74"
-    ]
-  },
   "build-card-field-images": {
     "fingerprint": "f8c794f7a7bf74bbd40d6abbaefd25f172963c946cd047586a7ac20dc6a05dad",
     "attributes": [],
@@ -7134,24 +7107,6 @@
       "squid/bot/submission/build_card.py:86"
     ]
   },
-  "build-card-field-opening": {
-    "fingerprint": "bd15d72ac6fc6a8c423c0dc7748f45840aeefeea6d4ca9ffe220c95772af6156",
-    "attributes": [],
-    "has_value": true,
-    "arguments": [],
-    "locations": [
-      "squid/bot/submission/build_card.py:68"
-    ]
-  },
-  "build-card-field-opening-reset": {
-    "fingerprint": "cc3598e13eb12de37a78c204b55edcbbe6307fcee36b4e563384925a9f08e277",
-    "attributes": [],
-    "has_value": true,
-    "arguments": [],
-    "locations": [
-      "squid/bot/submission/build_card.py:72"
-    ]
-  },
   "build-card-field-reported-dimensions": {
     "fingerprint": "2a16dce2b303c9c30ede281f2bc8c4c354c9131859072c97da14ce6a29baf2fe",
     "attributes": [],
@@ -7159,15 +7114,6 @@
     "arguments": [],
     "locations": [
       "squid/bot/submission/build_card.py:66"
-    ]
-  },
-  "build-card-field-retraction": {
-    "fingerprint": "18598dfd520eef592be0fbd3623d18c30b07bfdc8fec7954ce9953e2bb9f7bb7",
-    "attributes": [],
-    "has_value": true,
-    "arguments": [],
-    "locations": [
-      "squid/bot/submission/build_card.py:75"
     ]
   },
   "build-card-field-sample-dimensions": {
@@ -7249,24 +7195,6 @@
     "arguments": [],
     "locations": [
       "squid/bot/submission/build_card.py:85"
-    ]
-  },
-  "build-card-field-visible-closing": {
-    "fingerprint": "d51f0c3135c29c6c06fdebbc8bbcf70e252b3ead95dfba26a848ca2a3880d75e",
-    "attributes": [],
-    "has_value": true,
-    "arguments": [],
-    "locations": [
-      "squid/bot/submission/build_card.py:71"
-    ]
-  },
-  "build-card-field-visible-opening": {
-    "fingerprint": "241074cce7f53ad2a9cd5c93eaea516b4868fbf4d4ede2c7b5832c7f6ee81e05",
-    "attributes": [],
-    "has_value": true,
-    "arguments": [],
-    "locations": [
-      "squid/bot/submission/build_card.py:70"
     ]
   },
   "build-card-field-volume": {

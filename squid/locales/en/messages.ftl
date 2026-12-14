@@ -2096,12 +2096,6 @@ build-card-extra-source = and { $extra } more
 # squid/bot/submission/build_card.py:90
 build-card-field-attachment-issues = ⚠ Attachment issues
 
-# squid/bot/submission/build_card.py:69
-build-card-field-closing = Closing Time
-
-# squid/bot/submission/build_card.py:73
-build-card-field-closing-reset = Closing Reset Time
-
 # squid/bot/submission/build_card.py:82
 build-card-field-command = Command
 
@@ -2123,23 +2117,11 @@ build-card-field-dimensions = Build dimensions
 # squid/bot/submission/build_card.py:89
 build-card-field-duplicate = ⚠ Possible duplicate
 
-# squid/bot/submission/build_card.py:74
-build-card-field-extension = Extension Time
-
 # squid/bot/submission/build_card.py:86
 build-card-field-images = Images
 
-# squid/bot/submission/build_card.py:68
-build-card-field-opening = Opening Time
-
-# squid/bot/submission/build_card.py:72
-build-card-field-opening-reset = Opening Reset Time
-
 # squid/bot/submission/build_card.py:66
 build-card-field-reported-dimensions = Reported dimensions
-
-# squid/bot/submission/build_card.py:75
-build-card-field-retraction = Retraction Time
 
 # squid/bot/submission/build_card.py:64
 build-card-field-sample-dimensions = Sample dimensions
@@ -2167,12 +2149,6 @@ build-card-field-versions = Versions
 
 # squid/bot/submission/build_card.py:85
 build-card-field-videos = Videos
-
-# squid/bot/submission/build_card.py:71
-build-card-field-visible-closing = Visible Closing Time
-
-# squid/bot/submission/build_card.py:70
-build-card-field-visible-opening = Visible Opening Time
 
 # squid/bot/submission/build_card.py:63
 build-card-field-volume = Volume

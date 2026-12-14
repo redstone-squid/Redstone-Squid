@@ -31,11 +31,12 @@ from squid.core.builds.application.durations import TimeUnit
 from squid.core.builds.application.ports import BuildSchematicSummary, BuildSchematicSummaryProvider
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.models import AttachmentFailureInfo, SchematicDuplicateInfo
-from squid.core.builds.models import Build, Door, Entrance, Extender
+from squid.core.builds.models import Build, Door
 from squid.core.i18n import tr
 from squid.core.media.application.build_media import PublishedBuildMedia
 from squid.core.observability import add_counter
 from squid.core.tags.domain import TagModerationStatus, TagSemanticKind
+from squid.core.vocabulary import TIMING_LABELS
 from squid_i18n import Text, md_tr
 from squid_ui.ext.discord.limits import V2Limits
 from squid_ui.ext.discord.target_types import ComponentsV2Target
@@ -65,14 +66,7 @@ _FIELD_LABELS = {
     "Sample volume": tr(t"build-card-field-sample-volume = Sample volume"),
     "Reported dimensions": tr(t"build-card-field-reported-dimensions = Reported dimensions"),
     "Configuration volumes": tr(t"build-card-field-configuration-volumes = Configuration volumes"),
-    "Opening Time": tr(t"build-card-field-opening = Opening Time"),
-    "Closing Time": tr(t"build-card-field-closing = Closing Time"),
-    "Visible Opening Time": tr(t"build-card-field-visible-opening = Visible Opening Time"),
-    "Visible Closing Time": tr(t"build-card-field-visible-closing = Visible Closing Time"),
-    "Opening Reset Time": tr(t"build-card-field-opening-reset = Opening Reset Time"),
-    "Closing Reset Time": tr(t"build-card-field-closing-reset = Closing Reset Time"),
-    "Extension Time": tr(t"build-card-field-extension = Extension Time"),
-    "Retraction Time": tr(t"build-card-field-retraction = Retraction Time"),
+    **TIMING_LABELS,
     "Versions": tr(t"build-card-field-versions = Versions"),
     "Creators": tr(t"build-card-field-creators = Creators"),
     "Date Of Completion": tr(t"build-card-field-completion = Date Of Completion"),
@@ -306,14 +300,7 @@ def build_card(
                 "Sample volume",
                 "Reported dimensions",
                 "Configuration volumes",
-                "Opening Time",
-                "Closing Time",
-                "Visible Opening Time",
-                "Visible Closing Time",
-                "Opening Reset Time",
-                "Closing Reset Time",
-                "Extension Time",
-                "Retraction Time",
+                *TIMING_LABELS,
             },
         ),
         _field_section(tr(t"build-card-compatibility = Compatibility"), fields, fallbacks, {"Versions"}),
@@ -561,29 +548,10 @@ def build_metadata_fields(build: Build) -> dict[str, str]:
         if volumes:
             fields["Configuration volumes"] = "\n".join(volumes)
         fields["Expandable Size"] = expansion_summary(build.parameterization).resolve()
-    timings: dict[str, tuple[int | None, bool]] = {}
-    if isinstance(build, Entrance):
-        timings = {
-            "Opening Time": (build.normal_opening_time, build.normal_opening_time_approximate),
-            "Closing Time": (build.normal_closing_time, build.normal_closing_time_approximate),
-            "Visible Opening Time": (build.visible_opening_time, build.visible_opening_time_approximate),
-            "Visible Closing Time": (build.visible_closing_time, build.visible_closing_time_approximate),
-            "Opening Reset Time": (build.opening_reset_time, build.opening_reset_time_approximate),
-            "Closing Reset Time": (build.closing_reset_time, build.closing_reset_time_approximate),
-        }
-    elif isinstance(build, Extender):
-        timings = {
-            "Extension Time": (build.extension_time, False),
-            "Retraction Time": (build.retraction_time, False),
-            "Extension Reset Time": (build.extension_reset_time, False),
-            "Retraction Reset Time": (build.retraction_reset_time, False),
-        }
-    unit = TimeUnit.for_timings(ticks for ticks, _ in timings.values())
-    fields |= {
-        name: f"{'≈' if approximate else ''}{unit.text(ticks).resolve()}"
-        for name, (ticks, approximate) in timings.items()
-        if ticks is not None
-    }
+    timings = tuple(build.timings())
+    unit = TimeUnit.for_timings(ticks for _, ticks, _ in timings)
+    for name, ticks, approximate in timings:
+        fields[name] = f"{'≈' if approximate else ''}{unit.text(ticks).resolve()}"
 
     if build.credits:
         fields["Creators"] = ", ".join(

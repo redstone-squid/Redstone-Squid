@@ -124,6 +124,19 @@ RECORD_STATES: Mapping[str, Text] = {
     "retired": tr(t"vocabulary-record-state-retired = Retired"),
 }
 
+TIMING_LABELS: Mapping[str, Text] = {
+    "opening_time": RECORD_FACTS[RecordFact.OPENING],
+    "visible_opening_time": RECORD_FACTS[RecordFact.OPENING_VISIBLE],
+    "closing_time": RECORD_FACTS[RecordFact.CLOSING],
+    "visible_closing_time": RECORD_FACTS[RecordFact.CLOSING_VISIBLE],
+    "opening_reset_time": RECORD_FACTS[RecordFact.OPENING_RESET],
+    "closing_reset_time": RECORD_FACTS[RecordFact.CLOSING_RESET],
+    "extension_time": RECORD_FACTS[RecordFact.EXTENSION],
+    "retraction_time": RECORD_FACTS[RecordFact.RETRACTION],
+    "extension_reset_time": RECORD_FACTS[RecordFact.EXTENSION_RESET],
+    "retraction_reset_time": RECORD_FACTS[RecordFact.RETRACTION_RESET],
+}
+
 # Built-in search fields by query name. Fields added by data tags are named by their tag.
 SEARCH_FIELDS: Mapping[str, Text] = {
     "title": tr(t"vocabulary-search-field-title = Title"),
@@ -156,16 +169,7 @@ SEARCH_FIELDS: Mapping[str, Text] = {
     "completion_at": RECORD_FACTS[RecordFact.COMPLETION_AT],
     "created_at": tr(t"vocabulary-search-field-created-at = Submitted"),
     "updated_at": tr(t"vocabulary-search-field-updated-at = Updated"),
-    "opening_time": RECORD_FACTS[RecordFact.OPENING],
-    "visible_opening_time": RECORD_FACTS[RecordFact.OPENING_VISIBLE],
-    "closing_time": RECORD_FACTS[RecordFact.CLOSING],
-    "visible_closing_time": RECORD_FACTS[RecordFact.CLOSING_VISIBLE],
-    "opening_reset_time": RECORD_FACTS[RecordFact.OPENING_RESET],
-    "closing_reset_time": RECORD_FACTS[RecordFact.CLOSING_RESET],
-    "extension_time": RECORD_FACTS[RecordFact.EXTENSION],
-    "retraction_time": RECORD_FACTS[RecordFact.RETRACTION],
-    "extension_reset_time": RECORD_FACTS[RecordFact.EXTENSION_RESET],
-    "retraction_reset_time": RECORD_FACTS[RecordFact.RETRACTION_RESET],
+    **TIMING_LABELS,
 }
 
 SEARCH_FIELD_DESCRIPTIONS: Mapping[str, Text] = {
