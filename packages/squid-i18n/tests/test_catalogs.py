@@ -74,9 +74,9 @@ def test_catalog_check_rejects_missing_generated_files(tmp_path: Path, filename:
 
 def test_markdown_declarations_and_imported_aliases_extract_without_execution() -> None:
     found = extract(
-        "from squid_i18n import tr as translated_markdown\n"
-        'tr(t"ready = **Ready**")\n'
-        'translated_markdown(t"hello = Hello {name}")'
+        "from squid_i18n import (\n    md_tr as translated,\n)\n"
+        'translated(t"ready = **Ready**")\n'
+        'translated(t"hello = Hello {name}")'
     )
 
     assert [item.declaration.identifier for item in found] == ["ready", "hello"]

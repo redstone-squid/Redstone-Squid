@@ -6,6 +6,8 @@ then uses English. Supplied entries must compile and may only read captured valu
 """
 
 import ast as python
+import re
+import unicodedata
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
@@ -44,17 +46,21 @@ SOURCE_REVISIONS = TypeAdapter(dict[str, str])
 
 def extract(source: str, filename: str = "<source>") -> list[LocatedDeclaration]:
     """Read literal tr(...) calls, including imported aliases, without executing them."""
+    # Even aliases name the original function in the import. Python normalizes
+    # identifiers before exposing them in the AST.
+    if not re.search(r"\b(?:md_)?tr\b", unicodedata.normalize("NFKC", source)):
+        return []
     tree = python.parse(source, filename)
     names = {"tr", "md_tr"}
+    calls: list[python.Call] = []
     for node in python.walk(tree):
         if isinstance(node, python.ImportFrom):
             names.update(alias.asname or alias.name for alias in node.names if alias.name in {"tr", "md_tr"})
+        elif isinstance(node, python.Call):
+            calls.append(node)
     found: list[LocatedDeclaration] = []
-    for node in python.walk(tree):
-        if not isinstance(node, python.Call):
-            continue
-        name = node.func.id if isinstance(node.func, python.Name) else None
-        if name not in names:
+    for node in calls:
+        if not isinstance(node.func, python.Name) or node.func.id not in names:
             continue
         location = f"{filename}:{node.lineno}"
         if len(node.args) != 1 or any(keyword.arg not in {"key", "markdown"} for keyword in node.keywords):
