@@ -5,6 +5,7 @@ import tomllib
 from pathlib import Path
 
 from fluent.syntax import ast
+from pydantic import ValidationError
 
 from squid_i18n.catalogs import CATALOG_MANIFEST, SOURCE_REVISIONS, artifacts, collect, validate
 from squid_i18n.compiler import parse_resource
@@ -35,7 +36,10 @@ def catalog_matches(english: Path, source: str, metadata: str) -> bool:
     # Extraction writes source locations as top-level Fluent comments.
     stored_source = "\n".join(line for line in source_path.read_text().splitlines() if not line.startswith("#"))
     expected_source = "\n".join(line for line in source.splitlines() if not line.startswith("#"))
-    stored_metadata = CATALOG_MANIFEST.validate_json(metadata_path.read_bytes(), strict=True)
+    try:
+        stored_metadata = CATALOG_MANIFEST.validate_json(metadata_path.read_bytes(), strict=True)
+    except ValidationError:
+        return False
     expected_metadata = CATALOG_MANIFEST.validate_json(metadata, strict=True)
     for manifest in (stored_metadata, expected_metadata):
         for key, entry in manifest.items():
@@ -43,8 +47,9 @@ def catalog_matches(english: Path, source: str, metadata: str) -> bool:
     return stored_source == expected_source and stored_metadata == expected_metadata
 
 
-def run(command: str, root: Path, locale: str | None = None) -> list[str]:
+def run(command: str, root: Path, locale: str | None = None, *, fix: bool = False) -> list[str]:
     reports: list[str] = []
+    refresh = command in {"extract", "update", "init"}
     for source_root, locales in distributions(root):
         found = collect(source_root.rglob("*.py"))
         if not found and not locales.exists():
@@ -52,13 +57,13 @@ def run(command: str, root: Path, locale: str | None = None) -> list[str]:
         english = locales / "en"
         supplemental = tuple(path.read_text() for path in sorted(english.glob("*.ftl")) if path.name != "messages.ftl")
         source, metadata = artifacts(found, supplemental)
-        if command in {"extract", "update", "init"}:
+        if refresh or not catalog_matches(english, source, metadata):
+            if not refresh and not fix:
+                msg = f"{english}: generated catalog is stale. Run squid-i18n check --fix"
+                raise CatalogError(msg)
             english.mkdir(parents=True, exist_ok=True)
             (english / "messages.ftl").write_text(source)
             (english / "messages.json").write_text(metadata)
-        elif not catalog_matches(english, source, metadata):
-            msg = f"{english}: generated catalog is stale; run squid-i18n extract"
-            raise CatalogError(msg)
         revisions = {key: entry.fingerprint for key, entry in CATALOG_MANIFEST.validate_json(metadata).items()}
         if command == "init":
             if locale is None or locale == "en":
@@ -106,9 +111,12 @@ def main() -> None:
     parser.add_argument("command", choices=("extract", "check", "update", "init", "review"))
     parser.add_argument("--root", type=Path, default=Path("."))
     parser.add_argument("--locale")
+    parser.add_argument("--fix", action="store_true", help="Regenerate stale English catalogs during check")
     args = parser.parse_args()
+    if args.fix and args.command != "check":
+        parser.error("--fix requires check")
     try:
-        for report in run(args.command, args.root, args.locale):
+        for report in run(args.command, args.root, args.locale, fix=args.fix):
             print(report)
     except (CatalogError, ValueError) as error:
         parser.exit(1, f"{error}\n")

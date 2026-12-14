@@ -54,11 +54,8 @@ jobs:
           uv run --locked prek run end-of-file-fixer trailing-whitespace --all-files ||
             uv run --locked prek run end-of-file-fixer trailing-whitespace --all-files
 
-      # Formatting can shift the source locations recorded in generated catalogs.
       - name: Refresh Fluent catalogs
-        run: |
-          uv run --locked squid-i18n extract
-          uv run --locked squid-i18n check
+        run: uv run --locked squid-i18n check --fix
 
       - name: Commit automatic fixes
         if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository

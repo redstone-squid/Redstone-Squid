@@ -61,15 +61,22 @@ def test_catalog_updates_preserve_translation_comments_and_require_review(tmp_pa
     assert translation.read_text() == translated
 
 
-@pytest.mark.parametrize("filename", ["messages.ftl", "messages.json"])
-def test_catalog_check_rejects_missing_generated_files(tmp_path: Path, filename: str) -> None:
+def test_catalog_fix_ignores_location_changes(tmp_path: Path) -> None:
     source = tmp_path / "squid" / "messages.py"
     source.parent.mkdir()
     source.write_text('tr(t"hello = Hello")')
-    run("extract", tmp_path)
-    (tmp_path / "squid/locales/en" / filename).unlink()
+    english = tmp_path / "squid/locales/en"
+    generated = [english / "messages.ftl", english / "messages.json"]
     with pytest.raises(CatalogError, match="generated catalog is stale"):
         run("check", tmp_path)
+    run("check", tmp_path, fix=True)
+    before = [path.read_text() for path in generated]
+
+    source.write_text('\ntr(t"hello = Hello")')
+    run("check", tmp_path, fix=True)
+    assert [path.read_text() for path in generated] == before
+    run("extract", tmp_path)
+    assert all("messages.py:2" in path.read_text() for path in generated)
 
 
 def test_markdown_declarations_and_imported_aliases_extract_without_execution() -> None:
