@@ -30,7 +30,7 @@ from sqlalchemy import cast as sql_cast
 from sqlalchemy.dialects.postgresql import ARRAY, JSONPATH
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute, aliased
-from sqlalchemy.sql.selectable import ScalarSelect, Subquery
+from sqlalchemy.sql.selectable import ScalarSelect
 from whenever import Instant
 
 from squid.core.accounts.models import CreatorAlias
@@ -262,18 +262,18 @@ class PostgresRecordQueries:
         title_id = TimelineCurrent.title_id
         match sort:
             case RecordListSort.CATALOGUE | RecordListSort.TITLE:
-                # Read only the ordering columns from the wording history.
-                eligible = current.with_only_columns(title_id)
+                # Look up the latest wording directly. Repeating the filtered listing inside
+                # an aggregate can make PostgreSQL rescan it for every matching title.
                 latest = (
-                    select(RecordDefinition.record_id, func.max(RecordDefinition.id).label("id"))
-                    .where(RecordDefinition.record_id.in_(eligible.correlate(None)))
-                    .group_by(RecordDefinition.record_id)
-                    .subquery()
+                    select(RecordDefinition.inline_name)
+                    .where(RecordDefinition.record_id == title_id)
+                    .order_by(RecordDefinition.id.desc())
+                    .limit(1)
+                    .correlate(TimelineCurrent)
+                    .lateral()
                 )
-                listing = listing.outerjoin(latest, latest.c.record_id == title_id).outerjoin(
-                    RecordDefinition, RecordDefinition.id == latest.c.id
-                )
-                name = func.lower(RecordDefinition.inline_name, type_=String)
+                listing = listing.outerjoin(latest, true())
+                name = func.lower(latest.c.inline_name, type_=String)
                 key = RecordCategory.catalogue_order + name if sort is RecordListSort.CATALOGUE else name
             case RecordListSort.RECENTLY_CHANGED:
                 key = _changed_at()
@@ -308,11 +308,21 @@ class PostgresRecordQueries:
         current = await self._current(filters)
         if filters.query:
             current = current.where(await self._search_match(filters.query))
-        series = _series_ids()
-        current = current.join(series, series.c.category_id == RecordCategory.id)
         listing, order = self._ordered_listing(current, sort)
+        member = aliased(RecordCategory)
+        series = (
+            select(member.id.label("series_id"))
+            .where(*(getattr(member, key) == getattr(RecordCategory, key) for key in RecordCategory.SERIES_COLUMNS))
+            .order_by(member.id)
+            .limit(1)
+            .correlate(RecordCategory)
+            .lateral()
+        )
+        listing = listing.join(series, true())
         if group_by is not None:
-            return await self._grouped_page(listing, order, group_by, series, selector.offset or 0, page_size)
+            return await self._grouped_page(
+                listing, order, group_by, series.c.series_id, selector.offset or 0, page_size
+            )
         total = await session.scalar(select(func.count()).select_from(current.subquery())) or 0
         page = await order.page(
             session, listing.add_columns(series.c.series_id), selector, page_size=page_size, total=total
@@ -328,7 +338,7 @@ class PostgresRecordQueries:
         listing: Select[int, int, Version],
         order: KeysetOrder,
         group_by: RecordGrouping,
-        series: Subquery,
+        series_id: ColumnElement[int],
         offset: int,
         page_size: int,
     ) -> RecordPage[ListedResult]:
@@ -338,7 +348,7 @@ class PostgresRecordQueries:
         stable and each page within one group of `page_size` records.
         """
         session = self._active_session()
-        group = RecordCategory.id if group_by is RecordGrouping.CATEGORY else series.c.series_id
+        group = RecordCategory.id if group_by is RecordGrouping.CATEGORY else series_id
         criteria = case(
             {criterion.value: rank for rank, criterion in enumerate(RecordCriterion)}, value=TimelineCurrent.criterion
         )
@@ -346,25 +356,22 @@ class PostgresRecordQueries:
             TimelineCurrent.title_id,
             TimelineCurrent.outcome_id,
             Version.id.label("version_id"),
-            series.c.series_id,
+            series_id,
             group.label("group_id"),
             (func.max if order.descending else func.min)(order.key).over(partition_by=group).label("group_key"),
             RecordCategory.catalogue_order.label("size"),
             criteria.label("criterion"),
         ).subquery()
         group_key = members.c.group_key.desc() if order.descending else members.c.group_key.asc()
+        # Rank ties at the first row of each group. Both windows can use the same sort.
+        group_order = (group_key.nulls_last(), members.c.group_id)
         position = func.row_number().over(
-            order_by=(
-                group_key.nulls_last(),
-                members.c.group_id,
-                members.c.size,
-                members.c.criterion,
-                members.c.title_id,
-            )
+            order_by=(*group_order, members.c.size, members.c.criterion, members.c.title_id)
         )
-        positioned = select(members, (position - 1).label("position")).subquery()
         starts = select(
-            positioned, func.min(positioned.c.position).over(partition_by=positioned.c.group_id).label("start")
+            members,
+            (position - 1).label("position"),
+            (func.rank().over(order_by=group_order) - 1).label("start"),
         ).subquery()
         # A group bigger than a page would leave the next page empty, so pages are numbered
         # by the page-sized stretches that groups start in.
@@ -382,8 +389,12 @@ class PostgresRecordQueries:
             func.max(paged.c.page).over().label("last_page"),
         ).subquery()
         index = offset // page_size
-        rows = (await session.execute(select(ranked).where(ranked.c.page == index).order_by(ranked.c.position))).all()
-        summary = rows[0] if rows else (await session.execute(select(ranked).limit(1))).first()
+        # Keep the first row for totals even when the requested page is past the end.
+        statement = select(ranked).where(or_(ranked.c.page == index, ranked.c.position == 0))
+        rows = (await session.execute(statement.order_by(ranked.c.position))).all()
+        summary = rows[0] if rows else None
+        if index:
+            rows = rows[1:]
         total, last_page = (summary.total, summary.last_page) if summary is not None else (0, -1)
         pages = min(last_page + 1, MAX_PAGE_OFFSET // page_size + 1)
         releases = {
@@ -956,14 +967,6 @@ def _holder_has_tag(tag_id: int) -> ColumnElement[bool]:
         .correlate(TimelineCurrent)
         .exists()
     )
-
-
-def _series_ids() -> Subquery:
-    """Each category's series, named by its lowest category ID whatever a listing filters."""
-    return select(
-        RecordCategory.id.label("category_id"),
-        func.min(RecordCategory.id).over(partition_by=RecordCategory.series()).label("series_id"),
-    ).subquery()
 
 
 def _changed_at() -> ScalarSelect[Instant]:

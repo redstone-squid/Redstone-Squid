@@ -10871,6 +10871,13 @@ CREATE INDEX public_account_redirects_target_idx ON public.public_account_redire
 
 
 --
+-- Name: record_categories_series_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX record_categories_series_idx ON public.record_categories USING btree (build_kind, edition, orientation, type_ids, type_names, restriction_ids, restriction_values, id);
+
+
+--
 -- Name: record_category_memberships_builds_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -11382,10 +11389,10 @@ CREATE INDEX title_definition_tags_lookup_idx ON public.title_definition_tags US
 
 
 --
--- Name: title_definitions_title_idx; Type: INDEX; Schema: public; Owner: -
+-- Name: title_definitions_latest_idx; Type: INDEX; Schema: public; Owner: -
 --
 
-CREATE INDEX title_definitions_title_idx ON public.title_definitions USING btree (title_id);
+CREATE INDEX title_definitions_latest_idx ON public.title_definitions USING btree (title_id, id);
 
 
 --

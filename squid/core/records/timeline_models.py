@@ -5,7 +5,7 @@ A null `releases` holds the all-time scope.
 
 from collections.abc import Sequence
 from datetime import datetime
-from typing import Any
+from typing import ClassVar
 from typing import cast as type_cast
 from uuid import UUID
 
@@ -30,7 +30,7 @@ from sqlalchemy import (
     text,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, INT4MULTIRANGE, JSONB, TSTZRANGE, ExcludeConstraint, Range
-from sqlalchemy.orm import InstrumentedAttribute, Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.sql.elements import ColumnElement, SQLColumnExpression
 from whenever import Instant
 
@@ -58,6 +58,16 @@ class RecordCategory(Base, kw_only=True):
     """
 
     __tablename__ = "record_categories"
+    # Categories that differ only in door size or extender length form one series.
+    SERIES_COLUMNS: ClassVar[tuple[str, ...]] = (
+        "build_kind",
+        "edition",
+        "orientation",
+        "type_ids",
+        "type_names",
+        "restriction_ids",
+        "restriction_values",
+    )
     __table_args__ = (
         UniqueConstraint(
             "build_kind",
@@ -71,6 +81,11 @@ class RecordCategory(Base, kw_only=True):
             "restriction_values",
             postgresql_nulls_not_distinct=True,
             name="record_categories_identity",
+        ),
+        Index(
+            "record_categories_series_idx",
+            *SERIES_COLUMNS,
+            "id",
         ),
         {"comment": "One record category identity, stored as columns."},
     )
@@ -165,19 +180,6 @@ class RecordCategory(Base, kw_only=True):
             cls.type_ids.contained_by(allowed),
             cls.restriction_ids.contained_by(allowed),
             func.cardinality(cls.type_names) == 0,
-        )
-
-    @classmethod
-    def series(cls) -> tuple[InstrumentedAttribute[Any], ...]:
-        """The columns shared by categories that differ only in door size or extender length."""
-        return (
-            cls.build_kind,
-            cls.edition,
-            cls.orientation,
-            cls.type_ids,
-            cls.type_names,
-            cls.restriction_ids,
-            cls.restriction_values,
         )
 
 

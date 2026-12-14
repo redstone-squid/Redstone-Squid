@@ -29,5 +29,7 @@ ALTER TABLE ONLY public.record_categories
 ALTER TABLE ONLY public.record_categories
     ADD CONSTRAINT record_categories_pkey PRIMARY KEY (id);
 
+CREATE INDEX record_categories_series_idx ON public.record_categories USING btree (build_kind, edition, orientation, type_ids, type_names, restriction_ids, restriction_values, id);
+
 CREATE TRIGGER touch_record_listing_revision AFTER INSERT OR DELETE OR UPDATE OR TRUNCATE ON public.record_categories FOR EACH STATEMENT EXECUTE FUNCTION public.touch_record_listing_revision();
 

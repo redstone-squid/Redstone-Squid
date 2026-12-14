@@ -115,7 +115,7 @@ class RecordDefinition(Base, kw_only=True):
             name="title_definitions_materialization_source_check",
         ),
         UniqueConstraint("rules_revision_id", "title_id", name="title_definitions_identity_key"),
-        Index("title_definitions_title_idx", "title_id"),
+        Index("title_definitions_latest_idx", "title_id", "id"),
         {"comment": "The wording of one stable record title under a rules revision."},
     )
 

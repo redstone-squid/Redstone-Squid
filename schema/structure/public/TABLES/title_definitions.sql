@@ -20,7 +20,7 @@ ALTER TABLE ONLY public.title_definitions
 ALTER TABLE ONLY public.title_definitions
     ADD CONSTRAINT title_definitions_pkey PRIMARY KEY (id);
 
-CREATE INDEX title_definitions_title_idx ON public.title_definitions USING btree (title_id);
+CREATE INDEX title_definitions_latest_idx ON public.title_definitions USING btree (title_id, id);
 
 ALTER TABLE ONLY public.title_definitions
     ADD CONSTRAINT title_definitions_rules_revision_id_fkey FOREIGN KEY (rules_revision_id) REFERENCES public.rules_revisions(id) ON DELETE RESTRICT;
