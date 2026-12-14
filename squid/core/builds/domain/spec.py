@@ -19,7 +19,7 @@ from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.domain.models import BuildCategory, DoorOrientationLiteral, MediaTypeLiteral
 from squid.core.builds.domain.release_claims import BuildCompatibility
 from squid.core.builds.domain.tags import RestrictionField, UnresolvedTags
-from squid.core.builds.domain.timing import TimingConvention
+from squid.core.builds.domain.timing import ENTRANCE_TIMINGS, TimingConvention
 from squid.core.builds.errors import InvalidBuildError
 from squid.core.errors import JSONValue, ValidationError
 
@@ -29,15 +29,6 @@ type Dimensions = tuple[int | None, int | None, int | None]
 UNKNOWN_DIMENSIONS: Dimensions = (None, None, None)
 MAX_REPORTED_VOLUME = (1 << 53) - 1
 """Largest whole volume all form clients can represent exactly."""
-
-ENTRANCE_TIMINGS = (
-    "normal_opening_time",
-    "normal_closing_time",
-    "visible_opening_time",
-    "visible_closing_time",
-    "opening_reset_time",
-    "closing_reset_time",
-)
 
 
 @dataclass(frozen=True, slots=True)

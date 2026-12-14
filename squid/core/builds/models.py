@@ -8,7 +8,7 @@ and doors. Door adds orientation and parameterization.
 import typing
 import uuid
 from annotationlib import Format, get_annotations
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from copy import deepcopy
 from dataclasses import asdict, field, fields
 from typing import Any, Final, Literal, cast, get_args, override
@@ -61,7 +61,13 @@ from squid.core.builds.domain.models import PublicBuildPreview, freeze_fields, f
 from squid.core.builds.domain.release_claims import BuildCompatibility
 from squid.core.builds.domain.spec import BuildSpec, DoorSpec, EntranceSpec, ExtenderSpec, MediaLink
 from squid.core.builds.domain.tags import RESTRICTION_FIELDS
-from squid.core.builds.domain.timing import TimingConvention
+from squid.core.builds.domain.timing import (
+    ENTRANCE_MOVEMENTS,
+    ENTRANCE_TIMINGS,
+    EXTENDER_TIMINGS,
+    TIMING_FIELDS,
+    TimingConvention,
+)
 from squid.core.builds.errors import InvalidBuildError
 from squid.core.builds.persistence_types import DoorParameterizationJSON
 from squid.core.catalogue.domain.baseline import display_baseline
@@ -460,6 +466,24 @@ class Build(Base, kw_only=True):
             value=cls.timing_convention,
             else_=0,
         )
+
+    def timings(self, *, newest: bool = False) -> Iterator[tuple[str, int, bool]]:
+        """Yield each known timing's public field, game ticks and approximation flag.
+
+        Only entrance movement changes with the timing convention. Reset times
+        and extender timings always use the reported value.
+        """
+        if isinstance(self, Entrance):
+            for name in ENTRANCE_TIMINGS:
+                ticks = getattr(self, name)
+                if newest and name in ENTRANCE_MOVEMENTS:
+                    ticks = TimingConvention.convert_ticks(ticks, self.timing_convention)
+                if ticks is not None:
+                    yield TIMING_FIELDS[name], ticks, getattr(self, f"{name}_approximate")
+        elif isinstance(self, Extender):
+            for name in EXTENDER_TIMINGS:
+                if (ticks := getattr(self, name)) is not None:
+                    yield TIMING_FIELDS[name], ticks, False
 
     @property
     def catalogue_name(self) -> CatalogueName:

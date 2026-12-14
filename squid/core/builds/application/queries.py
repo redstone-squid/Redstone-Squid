@@ -20,8 +20,7 @@ from squid.core.builds.domain.models import (
 from squid.core.builds.domain.models import PublicBuildPreview as PublicBuildPreview
 from squid.core.builds.domain.models import PublicBuildStatus as PublicBuildStatus
 from squid.core.builds.domain.release_claims import BuildCompatibility
-from squid.core.builds.domain.spec import ENTRANCE_TIMINGS
-from squid.core.builds.domain.timing import TimingConvention
+from squid.core.builds.domain.timing import ENTRANCE_TIMINGS, EXTENDER_TIMINGS, TimingConvention
 from squid.core.builds.errors import BuildNotFoundError
 from squid.core.builds.history import BuildPublication, HistoryActor, PublicBuildRevision
 from squid.core.builds.models import Build, BuildLink, Entrance
@@ -368,13 +367,7 @@ class MeasurementChange:
 
 _BUILD_MEASUREMENTS = ("width", "height", "depth", "reported_volume")
 _ENTRANCE_MEASUREMENTS = ("door_width", "door_height", "door_depth", *ENTRANCE_TIMINGS)
-_EXTENDER_MEASUREMENTS = (
-    "extension_length",
-    "extension_time",
-    "retraction_time",
-    "extension_reset_time",
-    "retraction_reset_time",
-)
+_EXTENDER_MEASUREMENTS = ("extension_length", *EXTENDER_TIMINGS)
 
 
 def measurement_fields(category: BuildCategory) -> tuple[str, ...]:

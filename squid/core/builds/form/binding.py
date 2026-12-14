@@ -27,8 +27,8 @@ from squid.core.builds.domain.completion import CompletionDate
 from squid.core.builds.domain.credits import name_credits, read_credits
 from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.domain.release_claims import BuildCompatibility
-from squid.core.builds.domain.spec import ENTRANCE_TIMINGS, LINK_KINDS
-from squid.core.builds.domain.timing import TimingConvention
+from squid.core.builds.domain.spec import LINK_KINDS
+from squid.core.builds.domain.timing import ENTRANCE_TIMINGS, TIMING_FIELDS, TimingConvention
 from squid.core.builds.form.manifest import (
     COMPLETION_DATE_REVISION,
     CURRENT_SUBMISSION_SCHEMA_REVISION,
@@ -73,19 +73,7 @@ SPEC_FIELDS: Mapping[str, tuple[str, ...]] = {
 }
 """The answers behind each spec field, other than `details`."""
 
-_NUMBERS = {
-    "normal_opening_time": "opening_time",
-    "visible_opening_time": "visible_opening_time",
-    "normal_closing_time": "closing_time",
-    "visible_closing_time": "visible_closing_time",
-    "opening_reset_time": "opening_reset_time",
-    "closing_reset_time": "closing_reset_time",
-    "extension_length": "extension_length",
-    "extension_time": "extension_time",
-    "retraction_time": "retraction_time",
-    "extension_reset_time": "extension_reset_time",
-    "retraction_reset_time": "retraction_reset_time",
-}
+_NUMBERS = {**TIMING_FIELDS, "extension_length": "extension_length"}
 _APPROXIMATION_FIELDS = {f"{name}_approximate": f"{_NUMBERS[name]}_approximate" for name in ENTRANCE_TIMINGS}
 DETAIL_FIELDS: Mapping[str, tuple[str, ...]] = {
     "door_dimensions": ("opening_width", "opening_height", "opening_depth"),
