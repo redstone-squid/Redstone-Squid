@@ -43,10 +43,12 @@
 </script>
 
 <div class={cn("@container min-w-0", className)}>
-  <div class="flex items-center justify-between gap-x-3 py-2 @4xl:gap-x-4">
+  <!-- The pinned slot sits as close to the actions as they sit to each other; only the home
+       link keeps its distance from the rest. -->
+  <div class="flex items-center justify-between gap-x-1 py-2">
     <a
       href={home.href}
-      class="inline-flex shrink-0 items-center gap-2 rounded-sm font-bold whitespace-nowrap no-underline pointer-coarse:min-h-control"
+      class="me-2 inline-flex shrink-0 items-center gap-2 rounded-sm font-bold whitespace-nowrap no-underline @4xl:me-3 pointer-coarse:min-h-control"
     >
       {#if children}{@render children()}{:else if home.logo !== undefined}<img
           class="size-8"
