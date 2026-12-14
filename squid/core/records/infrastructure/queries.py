@@ -92,6 +92,7 @@ from squid.core.records.timeline_models import (
 from squid.core.search.domain import SearchRequest, SearchScope
 from squid.core.search.infrastructure.repository import PostgresSearchBackend
 from squid.core.tags.domain import TagModerationStatus, TagSemanticKind
+from squid.core.tags.domain.models import TagLink
 from squid.core.tags.models import TagAssignment, TagDefinition, TagRelation, TagSlug
 from squid.core.versions.domain import Edition
 from squid.core.versions.models import Version
@@ -201,11 +202,11 @@ class PostgresRecordQueries:
     async def list_title_criteria(self, title_id: int) -> tuple[RecordCriterionTab, ...]:
         return await title_criteria(self._active_session(), title_id)
 
-    async def tag_slugs(self, tag_ids: Collection[int]) -> Mapping[int, str]:
-        rows = await self._active_session().execute(
-            select(TagDefinition.id, TagDefinition.slug).where(TagDefinition.id.in_(tag_ids))
-        )
-        return {tag_id: slug for tag_id, slug in rows}
+    async def category_tags(self, tag_ids: Collection[int]) -> tuple[Mapping[int, str], tuple[TagLink, ...]]:
+        rows = await self._active_session().scalars(select(TagDefinition).where(TagDefinition.id.in_(tag_ids)))
+        tags = {tag.id: tag for tag in rows}
+        links = tuple(link for tag_id in tag_ids if (tag := tags.get(tag_id)) and (link := tag.page_link))
+        return {tag.id: tag.slug for tag in tags.values()}, links
 
     async def refresh_pending(self, kind: BuildKind) -> bool:
         return bool(

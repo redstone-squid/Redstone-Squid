@@ -24,6 +24,7 @@ from squid.core.records.domain.categories import CategorySearch
 from squid.core.records.domain.frontier import FrontierResolution
 from squid.core.records.domain.models import RecordRelease
 from squid.core.records.domain.regions.openings import DoorWinningRegion
+from squid.core.tags.domain.models import TagLink
 from squid.core.versions.domain import Edition, ReleaseRange
 
 
@@ -390,6 +391,7 @@ class PublicRecordDetail:
     edition: Edition
     release: RecordRelease | None
     holder_builds: tuple[PublicBuildSummary, ...]
+    tag_links: tuple[TagLink, ...] = ()
     tied_builds: tuple[PublicBuildSummary, ...] = ()
     contender_builds: tuple[PublicBuildSummary, ...] = ()
     gaps: tuple[CandidateGap, ...] = ()

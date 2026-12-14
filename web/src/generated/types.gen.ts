@@ -356,6 +356,7 @@ export type BuildDetail = {
     restrictions: {
         [key: string]: Array<string>;
     };
+    tag_links?: Array<TagLink>;
     unofficial_tags?: Array<string>;
     description: string | null;
     completed?: string | null;
@@ -426,6 +427,7 @@ export type BuildEditReview = {
     restrictions: {
         [key: string]: Array<string>;
     };
+    tag_links?: Array<TagLink>;
     unofficial_tags?: Array<string>;
     description: string | null;
     completed?: string | null;
@@ -4378,6 +4380,7 @@ export type RecordView = {
     edition: 'Java' | 'Bedrock';
     release: RecordRelease | null;
     holder_builds: Array<PublicBuildSummary>;
+    tag_links?: Array<TagLink>;
     tied_builds?: Array<PublicBuildSummary>;
     contender_builds?: Array<PublicBuildSummary>;
     gaps?: Array<CandidateGap>;
@@ -5619,6 +5622,16 @@ export type TagFamily = {
      * Plain text introducing the family. Each tier carries its own description.
      */
     description: string;
+};
+
+/**
+ * TagLink
+ */
+export type TagLink = {
+    key: string;
+    name: string;
+    kind: TagSemanticKind;
+    slug: string;
 };
 
 /**

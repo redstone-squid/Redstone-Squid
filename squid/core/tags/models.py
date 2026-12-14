@@ -54,6 +54,7 @@ from squid.core.tags.domain import (
     TagValue,
     TagValueType,
 )
+from squid.core.tags.domain.models import TagLink
 from squid.core.versions.domain import Edition
 
 
@@ -241,6 +242,18 @@ class TagDefinition(SlugMixin, AuditTimestampsMixin, Revisioned, Base, kw_only=T
         init=False,
         repr=False,
     )
+
+    @property
+    def page_link(self) -> TagLink | None:
+        if (
+            self.authority != TagAuthority.OFFICIAL
+            or self.semantic_kind == TagSemanticKind.SHOWCASE
+            or self.withdrawn
+            or self.moderation_status != TagModerationStatus.APPROVED
+            or not self.slug
+        ):
+            return None
+        return TagLink(self.stable_key, self.display_name, self.semantic_kind, self.slug)
 
     @property
     def broader_ids(self) -> list[int]:

@@ -29,6 +29,7 @@ from squid.core.builds.models import Build, Door, Entrance, Extender
 from squid.core.media.application.build_media import PublishedMediaItem
 from squid.core.records.domain.build_records import BuildRecords, RecordFamily
 from squid.core.records.domain.categories import CategorySearch
+from squid.core.tags.domain.models import TagLink
 
 
 class BuildStatusFilter(StrEnum):
@@ -337,6 +338,7 @@ class BuildDetail(PublicBuildSummary):
 
     details: BuildDetails
     restrictions: dict[str, list[str]]
+    tag_links: tuple[TagLink, ...] = ()
     unofficial_tags: tuple[str, ...] = ()
     """Restriction, pattern and tag names on the build that match no official tag yet."""
     description: str | None
@@ -383,6 +385,7 @@ class BuildDetail(PublicBuildSummary):
             submitted_at=summary.created_at,
             records=titles.families,
             restrictions=build.display_restrictions,
+            tag_links=tuple(link for tag in build.display_tags if (link := tag.definition.page_link)),
             unofficial_tags=UnresolvedTags.read(build.extra_info).names(),
             description=build.description,
             completed=build.completion_time,

@@ -33,6 +33,7 @@ from squid.core.records.domain.build_records import BuildRecords
 from squid.core.records.domain.categories import CategoryIdentity, ScopedCategory
 from squid.core.records.domain.frontier import FrontierResolution
 from squid.core.records.domain.models import RecomputeTarget
+from squid.core.tags.domain.models import TagLink
 from squid.core.unit_of_work import ReadUnitOfWork, UnitOfWork
 from squid.core.versions.domain import Edition
 
@@ -193,8 +194,8 @@ class RecordQueryRepository(Protocol):
 
     async def list_title_criteria(self, title_id: int) -> tuple[RecordCriterionTab, ...]: ...
 
-    async def tag_slugs(self, tag_ids: Collection[int]) -> Mapping[int, str]:
-        """The current slug of each tag; unknown IDs are left out."""
+    async def category_tags(self, tag_ids: Collection[int]) -> tuple[Mapping[int, str], tuple[TagLink, ...]]:
+        """Current filter slugs and public links in category order."""
         ...
 
     async def refresh_pending(self, kind: BuildKind) -> bool:

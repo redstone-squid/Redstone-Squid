@@ -1,5 +1,6 @@
 """Domain values for unified build tags."""
 
+from dataclasses import dataclass
 from decimal import Decimal
 from enum import StrEnum
 
@@ -17,6 +18,14 @@ class TagSemanticKind(StrEnum):
     RESTRICTION = "restriction"
     PATTERN = "pattern"
     SHOWCASE = "showcase"
+
+
+@dataclass(frozen=True, slots=True)
+class TagLink:
+    key: str
+    name: str
+    kind: TagSemanticKind
+    slug: str
 
 
 class PatternGroup(StrEnum):

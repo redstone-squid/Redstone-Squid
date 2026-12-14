@@ -39,6 +39,7 @@ from squid.core.records.domain import (
 from squid.core.records.domain.build_records import BuildRecords
 from squid.core.records.domain.categories import CategoryIdentity, CategorySearch
 from squid.core.records.domain.regions.openings import DoorWinningRegion
+from squid.core.tags.domain.models import TagLink
 from squid.core.unit_of_work import UnitOfWorkFactory
 from squid.core.versions.domain import Edition
 
@@ -82,7 +83,8 @@ class PublicRecordQueryService:
             searches = []
             for edition in sorted(candidate.editions):
                 scoped = candidate.for_edition(edition)
-                if search := await _category_search(uow, category_identity(scoped, edition, scoped.restrictions)):
+                search, _ = await _category_search(uow, category_identity(scoped, edition, scoped.restrictions))
+                if search:
                     searches.append(search)
         return tuple(searches)
 
@@ -207,7 +209,7 @@ class PublicRecordQueryService:
                 return None
             runs = await uow.record_queries.list_release_runs(record_id) if current else ()
             criteria = await uow.record_queries.list_title_criteria(record_id)
-            contenders = await _category_search(uow, result.category)
+            contenders, tag_links = await _category_search(uow, result.category)
             pending = await uow.record_queries.refresh_pending(result.build_kind)
             ranges = await _RegisteredRanges.load(uow) if result.build_kind is BuildKind.DOOR else _RegisteredRanges()
             regions: tuple[DoorWinningRegion, ...] = ()
@@ -257,6 +259,7 @@ class PublicRecordQueryService:
         region_builds = tuple(by_id[build_id] for build_id in region_ids if build_id in by_id)
         return replace(
             PublicRecordDetail.from_result(result, by_id, runs),
+            tag_links=tag_links,
             criteria=criteria,
             contenders=contenders and replace(contenders, version_id=result.version_id),
             changed_at=result.changed_at,
@@ -266,9 +269,11 @@ class PublicRecordQueryService:
         )
 
 
-async def _category_search(uow: PublicRecordUnitOfWork, identity: CategoryIdentity) -> CategorySearch | None:
-    slugs = await uow.record_queries.tag_slugs((*identity.shape.type_ids, *identity.restriction_ids))
-    return identity.search(slugs)
+async def _category_search(
+    uow: PublicRecordUnitOfWork, identity: CategoryIdentity
+) -> tuple[CategorySearch | None, tuple[TagLink, ...]]:
+    slugs, links = await uow.record_queries.category_tags((*identity.shape.type_ids, *identity.restriction_ids))
+    return identity.search(slugs), links
 
 
 @dataclass(frozen=True, slots=True)

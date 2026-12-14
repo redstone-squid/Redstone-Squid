@@ -131,7 +131,7 @@ async def test_contender_search_lists_each_category_membership(
     async with factory() as uow:
         for category, members in memberships:
             identity = category.identity
-            slugs = await uow.record_queries.tag_slugs((*identity.shape.type_ids, *identity.restriction_ids))
+            slugs, _ = await uow.record_queries.category_tags((*identity.shape.type_ids, *identity.restriction_ids))
             search = identity.search(slugs)
             assert search is not None, identity
             page = await uow.build_queries.list_page(

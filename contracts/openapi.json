@@ -60089,6 +60089,13 @@
             },
             "type": "object"
           },
+          "tag_links": {
+            "items": {
+              "$ref": "#/components/schemas/TagLink"
+            },
+            "type": "array",
+            "default": []
+          },
           "unofficial_tags": {
             "items": {
               "type": "string"
@@ -60545,6 +60552,13 @@
               "type": "array"
             },
             "type": "object"
+          },
+          "tag_links": {
+            "items": {
+              "$ref": "#/components/schemas/TagLink"
+            },
+            "type": "array",
+            "default": []
           },
           "unofficial_tags": {
             "items": {
@@ -75210,6 +75224,13 @@
             },
             "type": "array"
           },
+          "tag_links": {
+            "items": {
+              "$ref": "#/components/schemas/TagLink"
+            },
+            "type": "array",
+            "default": []
+          },
           "tied_builds": {
             "items": {
               "$ref": "#/components/schemas/PublicBuildSummary"
@@ -79774,6 +79795,30 @@
           "name"
         ],
         "title": "TagFamily"
+      },
+      "TagLink": {
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/TagSemanticKind"
+          },
+          "slug": {
+            "type": "string"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "kind",
+          "name",
+          "slug"
+        ],
+        "title": "TagLink"
       },
       "TagListSort": {
         "type": "string",
