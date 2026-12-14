@@ -1,5 +1,4 @@
 CREATE TABLE public.search_values (
-    id bigint NOT NULL,
     document_id bigint NOT NULL,
     field_name text NOT NULL,
     ordinal smallint DEFAULT 0 NOT NULL,
@@ -22,10 +21,7 @@ word and phrase matches scoped to the field. Record holder values carry the
 holder''s build ID, so a clause can be matched against a single holder.';
 
 ALTER TABLE ONLY public.search_values
-    ADD CONSTRAINT search_values_identity_key UNIQUE (document_id, field_name, ordinal);
-
-ALTER TABLE ONLY public.search_values
-    ADD CONSTRAINT search_values_pkey PRIMARY KEY (id);
+    ADD CONSTRAINT search_values_pkey PRIMARY KEY (document_id, field_name, ordinal);
 
 CREATE INDEX search_values_boolean_idx ON public.search_values USING btree (field_name, boolean_value) WHERE (boolean_value IS NOT NULL);
 

@@ -110,7 +110,6 @@ class SearchValue(Base, kw_only=True):
             "(text_value IS NULL) = (normalized_text IS NULL) AND (text_value IS NULL) = (term_vector IS NULL)",
             name="search_values_text_forms_check",
         ),
-        UniqueConstraint("document_id", "field_name", "ordinal", name="search_values_identity_key"),
         Index(
             "search_values_holder_idx",
             "document_id",
@@ -164,14 +163,13 @@ class SearchValue(Base, kw_only=True):
         ),
     )
 
-    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True, init=False)
     document_id: Mapped[int] = mapped_column(
         BigInteger,
         ForeignKey("search_documents.id", name="search_values_document_id_fkey", ondelete="CASCADE"),
-        nullable=False,
+        primary_key=True,
     )
-    field_name: Mapped[str] = mapped_column(Text, nullable=False)
-    ordinal: Mapped[int] = mapped_column(SmallInteger, nullable=False, server_default=text("0"))
+    field_name: Mapped[str] = mapped_column(Text, primary_key=True)
+    ordinal: Mapped[int] = mapped_column(SmallInteger, primary_key=True, server_default=text("0"))
     holder_build_id: Mapped[int | None] = mapped_column(BigInteger, default=None)
     text_value: Mapped[str | None] = mapped_column(Text, default=None)
     normalized_text: Mapped[str | None] = mapped_column(Text, default=None)
