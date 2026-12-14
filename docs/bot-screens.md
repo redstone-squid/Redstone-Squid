@@ -1,12 +1,38 @@
-# Bot screen conventions
+# Discord commands and screens
 
-Start with the task the reader opened the message to do. For example, someone finishing a
-draft needs to see which required answer is missing and how to edit it. Sketch the message
-top to bottom, then compare the sketch with the rendered state in `ui-gallery/index.html`.
-Run `just ui-gallery tests/unit/bot/submission/test_build_edit.py` for the build editor, or
-substitute the test file for your screen. In the gallery, choose **Follow a test in render order**
-to trace an interaction across messages. Check which person sees each instruction, what they can
-press, and where the result appears. The trace includes dispatched controls and modal labels. A test that sets state directly can skip steps a user would take.
+## Add a command
+
+Follow [SettingsCog](../squid/bot/settings/cog.py). Declare the command with
+`@sd.command`, give its name, description and options [translation IDs](i18n.md),
+and choose who can see the reply. Keep permission checks and business rules in
+core. A hidden command can still be invoked.
+
+Register the cog in `setup`. For a new extension, add its module to
+[`EXTENSIONS`](../squid/bot/app.py). Mount [addressable destinations](#addressable-destinations)
+in setup and unmount them in teardown. Run `just test tests/unit/bot/test_extension_loading.py`
+to check registration and command metadata.
+
+## Build and preview a screen
+
+Sketch what the reader sees from top to bottom. In a draft, show the missing
+answer and the control that fixes it together. Check the rows with a full page,
+the longest labels and the actions each person can use.
+
+1. Run `just ui-preview BuildEditScreen` and open [the preview](http://127.0.0.1:8003).
+   Try **Unsaved changes** and **Concurrent save**. Switch to **ImpactScreen**
+   for a record picker. **Pin for comparison** keeps a copy in this tab.
+2. To add a screen, register a factory in [SCREENS](../scripts/ui_scenarios.py).
+   Give each session fresh data. The [build editor fixture](../tests/support/build_editor.py)
+   also drives the tests. The preview supports buttons, menus and ordinary form
+   inputs. Live pattern search and Discord entity pickers need the Discord client.
+3. For static snapshots, run the command below and open `ui-gallery/index.html`.
+   Choose **Follow a test in render order** to see actions and redraws.
+   The recorder observes staged messages. Calling `screen.render()` directly
+   bypasses it. A run with no captures keeps the last gallery.
+
+```sh
+just ui-gallery tests/unit/bot/test_components_v2_ui.py -k build_editor
+```
 
 ## Catalogue names
 
@@ -39,77 +65,35 @@ Use `actions(..., overflow="wrap")` for more than one row or
 - Put a note about the main action, such as "Publishing is final", just above that last row.
 - Previous and Next keep their left-to-right order, because they mirror the direction they move.
 
-## Hidden and greyed-out controls
+## Availability and paging
 
-- Grey out a control the reader can enable on this screen: Submit before the required fields are
-  filled, or an action on selected items before anything is selected. The greyed button tells the
-  reader what the screen can do next.
-- Hide a control nothing on the screen can enable: actions on an empty list, Undo with nothing to
-  undo, or Redo before anything has been undone.
-- Keep paging controls in place, greyed out, at either end of a list, so they do not move under
-  the reader's pointer. Leave them out when there is only one page.
-- Never show a toggle that is greyed out with a made-up state. If it needs a selection to mean
-  anything, hide it until something is selected.
-
-## Settings and editors
-
-- Settings screens, such as notifications or server settings, have no Undo or Redo: changing a
-  setting back reverses it. They render `EditController.refresh_controls()` so the reader can
-  reload after a failed refresh.
-- Editors that change several fields before saving, such as the build editor or the poll wizard,
-  keep Undo and Redo.
-- Show each value once. When a toggle shows a setting's state, do not repeat it in the summary.
-
-## Paging labels
-
-Browsers say Previous and Next. Pass `chronology=sl.sources.Chronology.NEWEST_FIRST` (or
-`OLDEST_FIRST`) only for lists sorted by time; they then say Newer and Older, pointing the way each
-step really goes. Check the query's sort order before declaring it.
+- Disable Submit while a required answer is missing. Hide actions the reader
+  cannot use here, including Undo with no history and toggles with no selection.
+- Editors keep Undo and Redo for staged changes. Settings save immediately.
+  Offer `EditController.refresh_controls()` if a refresh fails. Show each value once.
+- Keep Previous and Next in place at either end of the list and hide both for
+  a single page. Set `chronology=sl.sources.Chronology.NEWEST_FIRST` or
+  `OLDEST_FIRST` only when the query sorts by time. The labels become Newer and Older.
 
 ## Keeping screens within Discord limits
 
-Test the crowded states, not just the first render: full result pages, detailed cards,
-all permission-dependent actions, every tab, and the messages shown after form submission.
-`stage()` checks message limits after presentation and interactions, and raises layout
-failures even when the application's error policy reports them successfully.
+`stage()` checks limits after presentation and each interaction. Inspect the
+preview's budget and payload when a crowded screen fails.
 
-Choose overflow behavior where you compose the screen:
-
-- Put help or detailed content in a separate view when it competes with a browser for space.
-  Preserve the browser state so returning does not repeat the query.
-- Use `sl.fallback(primary, compact)` for equivalent authored representations. The planner
-  selects the compact form under pressure. Keep necessary information and actions reachable;
-  a fallback is a complete replacement, not permission to silently discard content.
-- Return `Document(..., key="screen")` for standalone content that can span message pages.
-  Navigation consumes budget too. Shared root pages can contain local pagers with independent
-  positions. Layouts still using a legacy fitter cannot combine root and local pages.
-- Set `ResponseSpec(max_messages=2)` when a screen's parts should all stay visible and no
-  single message holds them. The screen is continued in a follow-up message, preferably
-  between top-level nodes, otherwise inside stacks, components, and fixed-group lists; it
-  stays one message while it fits. Spreading comes before shortening or omitting content.
-  Call `.keep_with_next()` on a node to keep it in the same message as the node after it,
-  such as a Back button and the content it closes. Prefer this to paging for short
-  interactive sessions, and keep the default of 1 for durable sessions, which restore only
-  the first message.
-
-Search help demonstrates a structured reference with a compact text alternative. Test that
-both representations preserve the content, that the preferred form wins when it fits, and
-that exhausting every alternative produces a useful failure. Layout error reports include
-screen and action identities plus budget metadata without copying rendered content.
-
-For multiple simultaneously visible pagers, use `sl.paginated` and let the joint
-allocator account for their worst-page costs. Keep screen-wide actions in the
-outer region's header or footer; keep item actions inside an unbreakable group
-with their item. Legacy keyed
-`Document` root pagination retains its existing restriction on local pagers;
-a tree of regions supplies the joint alternative.
+| Need | Use |
+| --- | --- |
+| Two equivalent layouts | `sl.fallback(primary, compact)`. Keep every necessary action reachable. |
+| Page a long document | `Document(..., key="screen")`. Allow room for navigation. |
+| Several independent pagers | `sl.paginated` regions. Keep item actions with their item and screen actions outside the list. Legacy fitters cannot mix root and local pages. |
+| Show both parts at once | `ResponseSpec(max_messages=2)` allows a follow-up when needed. Durable sessions restore only the first message. |
+| Keep a heading with its content | Call `.keep_with_next()` on the heading. |
 
 ## Addressable destinations
 
 Declare screen openings and persistent actions on a module-local `router = AppRoutes()`.
-Both use `@router.route(path)`, receive an `AppRequest`, and return either a
+Both use `@router.route(path)`, receive an `AppRequest`, and return a
 `Screen`, a `Response`, or `None` after handling the request themselves.
-Screen classmethods inherit their screen's response policy; standalone actions can
+Screen classmethods inherit their screen’s response policy. Standalone actions can
 supply `policy=ResponseSpec(...)` on the decorator. Screens can set an instance's
 `session_key` to override the key derived from their session policy.
 
@@ -122,9 +106,9 @@ async def open_detail(cls, request: AppRequest, build_id: int) -> Self: ...
 Names in `{braces}` are path parameters. Other parameters have defaults and appear
 in the query string when changed. A named optional fragment parameter, such as
 `@router.route("/account", fragment="tab")`, produces `/account#credits`. Integers
-are positive IDs; booleans, UUIDs, string Literals, and optional forms are supported. Optional parameters default to `None`.
+are positive IDs. Routes also accept booleans, UUIDs and string literals. Optional parameters default to `None`.
 
-The decorated attribute is a typed endpoint handle:
+Use the decorated method to open the screen directly or construct a link.
 
 ```python
 await BuildBrowseScreen.open_detail(request, build_id=12)
@@ -134,25 +118,15 @@ router = request.client.ui_router
 await router.dispatch(request, address)
 ```
 
-Direct calls and address dispatch use the same middleware for authorization guards,
-tracing, acknowledgement, and delivery. Handlers still check current permissions and
-reload their resources; addresses carry no permission grants. `ScreenUnavailable`
-produces a localized reply under the endpoint's policy.
+Direct calls and address dispatch share middleware. Reload the resource and
+check permissions on every request. Raise `ScreenUnavailable` for a localized
+reply when the destination is unavailable.
 
-Persistent buttons carry `ui:` followed by the canonical address, with a hard
-100-character limit checked during construction. The Discord adapter strips the
-prefix and invokes the same endpoint. There is no forwarding navigation route or
-second screen registry. Session-bound callbacks keep their separate mount namespace.
-Old colon-form IDs are not accepted by the application adapter.
+Persistent button IDs have a 100-character limit including `ui:`. In extension
+setup call `bot.ui_router.mount(__name__, *endpoints)`. In teardown call
+`bot.ui_router.unmount(__name__)`. These registrations also serve `/open`.
 
-At the end of extension setup, call `bot.ui_router.mount(__name__, *endpoints)`.
-In teardown, call `bot.ui_router.unmount(__name__)`. Persistent buttons and `/open`
-resolve addresses against the extensions currently loaded on that bot.
-
-An item can implement `sl.Focusable[Target]` to expose public locations through
-`focus_targets()` and reveal one with `focus(target)`. This capability is independent
-of `Renderable` and does not move keyboard focus. The account opener calls `focus(tab)`;
-the workspace selects a tab immediately or remembers it until loading. Later renders
-preserve the user's selection, and another explicit focus call can change it. Unavailable
-targets raise `ValueError`, which the account opener translates into `ScreenUnavailable`.
-Focus changes presentation without firing action callbacks; the host delivers the render.
+Implement `sl.Focusable[Target]` to expose locations inside a screen.
+For example, the account opener calls `focus(tab)` before delivery. The
+workspace can remember the tab until loading finishes. It raises `ValueError`
+for unavailable targets, which the opener translates to `ScreenUnavailable`.

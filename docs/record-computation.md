@@ -19,6 +19,23 @@ when read, so moving one republishes nothing. Members belong to a category even
 if a missing measurement prevents them from competing. A title retires when no
 scope has competitors.
 
+## Add a criterion
+
+For example, *fastest smallest* compares volume first, then speed. Swapping
+those comparisons gives a different record, *smallest fastest*.
+
+1. Add the value and comparison order to [RecordCriterion](../squid/core/records/domain/models.py).
+   Choose which build kinds offer it in [record_criteria](../squid/core/records/domain/rules.py).
+2. Implement the comparison in [resolve_record](../squid/core/records/domain/resolution.py).
+   Decide what missing measurements mean and how to break ties. Run
+   `just test tests/unit/records/domain/test_resolution.py`.
+3. Check database constraints on stored criteria and [migrate](new-migration.md)
+   them if needed. Bump [RANKING_VERSION](../squid/core/records/infrastructure/settings.py)
+   when existing inputs can yield different results. Activation queues a rebuild.
+4. Add the [translated label](../squid/core/vocabulary.py). Run `just generate`
+   to update the API and website. Check publication with Docker using
+   `just test tests/integration/records/test_public_listing.py`.
+
 ## Door records across openings
 
 An **opening** is the doorway's width, height, and depth in blocks. A flat 3×3

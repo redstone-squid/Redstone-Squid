@@ -1,12 +1,13 @@
 # Maintenance scripts
 
-The scripts in `migrations/` are used to provide additional information accompanying the migrations. For example, to backfill data when a new column is added to a table. These scripts are meant to be run manually before or after the migration is applied (whether before or after depends on the migration itself, see the top docstring of the script). These scripts are only guaranteed to work at the commit they are created in. They may not work in future commits.
+For local development see [Contributing](../.github/CONTRIBUTING.md) and
+[Discord previews](../docs/bot-screens.md). Run `just` to list the recipes.
 
-`setup-claude-web-env.sh` bootstraps `just`, `uv`, project dependencies, and `prek` hooks in a Linux agent sandbox. It assumes the checkout is at `/home/user/Redstone-Squid`; override that with `REPO_DIR` when needed.
-
-`setup-codex-cloud-env.sh` prepares a new Codex Cloud environment. Configure it as the setup script with `bash scripts/setup-codex-cloud-env.sh`. Configure `codex-cloud-maintenance.sh` with `bash scripts/codex-cloud-maintenance.sh` as the maintenance script to refresh the locked dependencies when a cached environment resumes.
-
-`just dependency-report` exports a CycloneDX 1.5 software bill of materials from `uv.lock`. `just gha-analysis` analyzes GitHub Actions workflows with `zizmor` and requires an authenticated `gh` CLI. `just visualize-dependencies` writes an SVG dependency graph to `docs/dependencies.svg`.
+| Environment | Setup |
+| --- | --- |
+| Codex Cloud | `bash scripts/setup-codex-cloud-env.sh` on creation, `bash scripts/codex-cloud-maintenance.sh` on resume |
+| Claude web | `bash scripts/setup-claude-web-env.sh` with `REPO_DIR` set to the checkout |
+| Android | [Termux](#termux) |
 
 ## Historical build-log imports
 
@@ -113,17 +114,6 @@ For historical files, set `ATTACHMENT_REVIEW_ARCHIVE` to the directory containin
 `-f deploy/compose.attachment-review.yml` alongside the deployment's usual Compose files.
 The bot user needs read access to the manifest and files and traversal access to
 their directories. Only those two archive entries are mounted, both read-only.
-
-### Live Discord preview
-
-Run `just ui-preview` and open <http://127.0.0.1:8000>. Use the navigation
-to switch between the counter, catalogue, and review screens. In **Catalogue**,
-switch from published results to the build card. In **Review**, approve the
-sample as Alice, undo the decision, or inspect the panel's state.
-
-Each page load starts a fresh screen with disposable data. The preview supports
-callback buttons and links. Idle previews expire after ten minutes. Ctrl-C stops
-the server. Use `just ui-gallery` for static snapshots.
 
 ## Build media card refresh
 
