@@ -16,7 +16,8 @@ from squid.core.pagination import Page, PageSelector
 from squid.core.records.application.candidates import CandidateBuild
 from squid.core.records.application.doors.lines import DoorLineAnalysis
 from squid.core.records.application.doors.live import DoorRecordCategory
-from squid.core.records.application.ports import RecordUnitOfWork
+from squid.core.records.application.ports import DoorCandidateReader, RecordSettingsRepository
+from squid.core.unit_of_work import UnitOfWork
 
 
 @dataclass(frozen=True, slots=True)
@@ -79,6 +80,12 @@ class RangePublicationRepository(Protocol):
         ...
 
 
-class RangePublicationUnitOfWork(RecordUnitOfWork, Protocol):
+class RangePublicationUnitOfWork(UnitOfWork, Protocol):
+    @property
+    def record_settings(self) -> RecordSettingsRepository: ...
+
+    @property
+    def record_candidates(self) -> DoorCandidateReader: ...
+
     @property
     def door_ranges(self) -> RangePublicationRepository: ...

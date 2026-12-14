@@ -33,7 +33,7 @@ from squid.core.records.domain.build_records import BuildRecords
 from squid.core.records.domain.categories import CategoryIdentity, ScopedCategory
 from squid.core.records.domain.frontier import FrontierResolution
 from squid.core.records.domain.models import RecomputeTarget
-from squid.core.unit_of_work import UnitOfWork
+from squid.core.unit_of_work import ReadUnitOfWork, UnitOfWork
 from squid.core.versions.domain import Edition
 
 
@@ -274,9 +274,9 @@ class DoorRangeRegistry(Protocol):
         ...
 
 
-class PublicRecordUnitOfWork(UnitOfWork, Protocol):
+class PublicRecordUnitOfWork(ReadUnitOfWork, Protocol):
     @property
-    def record_settings(self) -> RecordSettingsRepository: ...
+    def record_settings(self) -> RecordVersionReader: ...
 
     @property
     def record_candidates(self) -> RecordCandidateRepository: ...
@@ -300,9 +300,6 @@ class RecordUnitOfWork(UnitOfWork, Protocol):
 
     @property
     def record_publication(self) -> RecordPublicationRepository: ...
-
-    @property
-    def record_queries(self) -> RecordQueryRepository: ...
 
     @property
     def record_diagnostics(self) -> RecordDiagnosticsRepository: ...
