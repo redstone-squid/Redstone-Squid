@@ -1,25 +1,17 @@
-"""Committed record state shared by application test scopes."""
+"""Record recomputation fixtures. Uncommitted batches and queue changes are discarded."""
 
-from collections.abc import Sequence
-from typing import Protocol, override
+from collections.abc import Mapping, Sequence
 
-from squid.core.door_ranges.application.analysis import DoorRangeQuery
+from squid.core.pagination import Page, PageSelector
 from squid.core.records.application.candidates import CandidateBuild
-from squid.core.records.application.doors.live import DoorRecordQuery
-from squid.core.records.application.doors.region_publications import (
-    DoorRegionPublication,
-    DoorRegionReader,
-    PointPublication,
-)
-from squid.core.records.application.ports import (
-    DoorRangeRegistry,
-    RecordDiagnosticsRepository,
-    RecordPublicationRepository,
-    RecordQueryRepository,
-    RecordQueue,
-    RecordSettingsRepository,
-)
-from squid.core.records.domain import BuildKind
+from squid.core.records.application.computation.batch import ComputationBatch, RebuildSummary
+from squid.core.records.application.computation.snapshots import PriorPublication
+from squid.core.records.application.inspection import RecomputeItem
+from squid.core.records.application.ports import RecomputeLease, RecordDiagnosticsRepository
+from squid.core.records.application.read_models import RecordReleaseAlias
+from squid.core.records.domain import BuildKind, FormattedTitle, RecordCriterion
+from squid.core.records.domain.categories import CategoryIdentity, ScopedCategory
+from squid.core.records.domain.models import RecomputeTarget
 from tests.support.unit_of_work import PublishingFakeUnitOfWork
 
 
@@ -68,78 +60,104 @@ class FakeCandidates:
         )
 
 
-class FakeDoorRangeRegistry(DoorRangeRegistry):
-    def __init__(self, queries: Sequence[tuple[int, DoorRangeQuery]] = ()) -> None:
-        self.queries = tuple(queries)
+class FakeRuns:
+    """Capture publication and queue changes in the same transaction.
 
-    @override
-    async def list_registered(self) -> Sequence[tuple[int, DoorRangeQuery]]:
-        return self.queries
+    RecordScope copies this state and publishes it on commit, so a failed
+    publication leaves batches unchanged. `queued` holds leases to hand out;
+    queue methods record calls without enforcing claim-token ownership.
+    """
 
+    def __init__(self) -> None:
+        self.batches: list[ComputationBatch] = []
+        self.requested: dict[BuildKind, list[CategoryIdentity]] = {}
+        self.categories_by_record: dict[int, ScopedCategory] = {}
+        self.requested_titles: dict[CategoryIdentity, dict[RecordCriterion, FormattedTitle]] = {}
+        self.record_requests: list[int] = []
+        self.queued: tuple[RecomputeLease, ...] = ()
+        self.completed: tuple[BuildKind, ...] = ()
+        self.failed: tuple[BuildKind | None, str] | None = None
 
-class FakeDoorRegionReader(DoorRegionReader):
-    def __init__(self, publications: Sequence[DoorRegionPublication] = ()) -> None:
-        self.publications = {publication.query.key: publication for publication in publications}
+    async def active_rules_revision_id(self) -> int:
+        return 7
 
-    @override
-    async def registered(self) -> tuple[DoorRecordQuery, ...]:
-        return tuple(publication.query for publication in self.publications.values())
+    async def catalogue_releases(self, kind: BuildKind) -> dict[int, str]:
+        return {}
 
-    @override
-    async def current(self, query: DoorRecordQuery) -> DoorRegionPublication | None:
-        return self.publications.get(query.key)
+    async def set_version_alias(self, edition: str, name: str, version_id: int) -> RecordReleaseAlias:
+        raise NotImplementedError
 
-    @override
-    async def history(self, query: DoorRecordQuery, opening: tuple[int, int, int]) -> tuple[PointPublication, ...]:
-        return ()
+    async def active_current_version_id(self, edition: str = "Java") -> int | None:
+        return None
 
+    async def refresh_current_version(self) -> None:
+        pass
 
-class RecordStore(
-    RecordSettingsRepository,
-    RecordQueue,
-    RecordPublicationRepository,
-    RecordQueryRepository,
-    RecordDiagnosticsRepository,
-    Protocol,
-):
-    """One in-memory store that stands in for every record repository."""
+    async def input_generation(self, kind: BuildKind) -> int:
+        return 1
 
+    async def prior_publication(self, kind: BuildKind, build_ids: frozenset[int]) -> PriorPublication:
+        return PriorPublication()
 
-class RecordQueryScope(PublishingFakeUnitOfWork[RecordStore]):
-    def __init__(
+    async def pending_builds(self, kind: BuildKind) -> frozenset[int]:
+        return frozenset()
+
+    async def record_categories(self, record_ids: frozenset[int]) -> frozenset[ScopedCategory]:
+        return frozenset(self.categories_by_record[i] for i in record_ids if i in self.categories_by_record)
+
+    async def publish(self, batch: ComputationBatch) -> RebuildSummary:
+        self.batches.append(batch)
+        return RebuildSummary(run_ids=(len(self.batches),), records=len(batch.records))
+
+    async def list_requested_categories(self, kind: BuildKind) -> Sequence[CategoryIdentity]:
+        return tuple(self.requested.get(kind, ()))
+
+    async def save_requested_category(
         self,
-        state: RecordStore,
-        ranges: Sequence[tuple[int, DoorRangeQuery]] = (),
-        regions: Sequence[DoorRegionPublication] = (),
-        candidates: Sequence[CandidateBuild] = (),
-    ) -> None:
-        super().__init__(state)
-        self.record_candidates = FakeCandidates(candidates)
-        self.door_ranges: DoorRangeRegistry = FakeDoorRangeRegistry(ranges)
-        self.record_regions: DoorRegionReader = FakeDoorRegionReader(regions)
+        rules_revision_id: int,
+        category: CategoryIdentity,
+        titles: Mapping[RecordCriterion, FormattedTitle],
+    ) -> int:
+        assert rules_revision_id == 7
+        self.requested.setdefault(category.kind, []).append(category)
+        self.requested_titles[category] = dict(titles)
+        return len(titles)
 
-    @property
-    def record_settings(self) -> RecordStore:
-        return self.state
+    async def request_record(self, record_id: int) -> bool:
+        self.record_requests.append(record_id)
+        return True
 
-    @property
-    def record_queue(self) -> RecordStore:
-        return self.state
+    async def request_full(self, kinds: Sequence[BuildKind], *, target: RecomputeTarget) -> None:
+        self.queued += tuple(
+            RecomputeLease(kind=kind, full=True, backstop=target is RecomputeTarget.BACKSTOP) for kind in kinds
+        )
 
-    @property
-    def record_publication(self) -> RecordStore:
-        return self.state
+    async def claim(self, *, limit: int) -> RecomputeLease:
+        if not self.queued:
+            return RecomputeLease(kind=None)
+        lease, *rest = self.queued
+        self.queued = tuple(rest)
+        return lease
 
-    @property
-    def record_queries(self) -> RecordStore:
-        return self.state
+    async def complete(self, lease: RecomputeLease) -> None:
+        assert lease.kind is not None
+        self.completed += (lease.kind,)
 
-    @property
-    def record_diagnostics(self) -> RecordStore:
-        return self.state
+    async def fail(self, lease: RecomputeLease, error: str) -> None:
+        self.failed = (lease.kind, error)
+
+    async def list_items(self, *, selector: PageSelector, page_size: int) -> Page[RecomputeItem]:
+        return Page((), 0, None, None)
 
 
-class RecordScope(RecordQueryScope):
-    def __init__(self, candidates: FakeCandidates, runs: RecordStore) -> None:
+class RecordScope(PublishingFakeUnitOfWork[FakeRuns]):
+    def __init__(self, candidates: FakeCandidates, runs: FakeRuns) -> None:
         super().__init__(runs)
         self.record_candidates = candidates
+        self.record_settings = self.state
+        self.record_publication = self.state
+        self.record_queue = self.state
+
+    @property
+    def record_diagnostics(self) -> RecordDiagnosticsRepository:
+        raise AssertionError("Recomputation must not read staff diagnostics")
