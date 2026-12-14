@@ -12,12 +12,14 @@ OpenTelemetry collector handles traces and metrics.
 
 With the edge overlay, `SQUID_OBSERVABILITY_ENABLED=true` also enables Astro
 request traces. Astro sends them to the same collector, using the `-web`
-service name suffix and the configured sampling ratio. Start the collector
+service name suffix. Compose samples 20% of root traces by default. Set
+`SQUID_OBSERVABILITY_SAMPLE_RATIO` to adjust it. Tempo span metrics and service
+graphs reflect the sample. Start the collector
 with the `observability` profile. To check propagation, open an API-backed
 catalogue page and look for the same trace ID in the web and API spans.
 Queue workers trace each claimed job, not each poll, and database or HTTP calls
 outside a request or job are not traced.
-The `observability` profile also runs Tempo (traces, 14 days), Prometheus
+The `observability` profile also runs Tempo (traces, 7 days), Prometheus
 (metrics, 30 days) and Grafana with both as data sources. Grafana listens on
 `127.0.0.1:3000`; reach it through an SSH tunnel or a reverse proxy with its own
 authentication. Set `GRAFANA_ADMIN_PASSWORD`, or change the `admin` password at

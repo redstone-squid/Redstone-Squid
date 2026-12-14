@@ -1,4 +1,4 @@
-# Single-binary Tempo with local storage. Blocks are kept for the default 14 days.
+# Single-binary Tempo with local storage.
 stream_over_http_enabled: true
 
 server:
@@ -33,6 +33,8 @@ storage:
 
 overrides:
   defaults:
+    compaction:
+      block_retention: 168h
     metrics_generator:
       processors: [span-metrics, service-graphs]
 

@@ -30,7 +30,7 @@ services:
       OTEL_LOGS_EXPORTER: none
       OTEL_METRICS_EXPORTER: none
       OTEL_TRACES_SAMPLER: parentbased_traceidratio
-      OTEL_TRACES_SAMPLER_ARG: ${SQUID_OBSERVABILITY_SAMPLE_RATIO:-1.0}
+      OTEL_TRACES_SAMPLER_ARG: ${SQUID_OBSERVABILITY_SAMPLE_RATIO:-0.2}
       API_BASE_URL: ${API_BASE_URL:-${SITE_URL:?SITE_URL must be the public catalogue origin}}
       # Page requests go straight to the API container. Through Caddy, the website would be an
       # untrusted client, and Caddy would replace the X-Forwarded-For chain naming the visitor.
