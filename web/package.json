@@ -14,7 +14,7 @@
     "lint": "eslint . --max-warnings=0 && bun run lint:css && knip",
     "lint:css": "stylelint \"src/**/*.{css,svelte,astro}\"",
     "sdk:generate": "openapi-ts -f openapi-ts.config.ts",
-    "sdk:check": "bun run sdk:generate && git diff --exit-code -- src/generated",
+    "sdk:check": "bun scripts/check-sdk.ts",
     "test": "vitest run --coverage",
     "test:watch": "vitest",
     "test:e2e": "playwright test",

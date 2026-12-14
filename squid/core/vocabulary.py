@@ -1,6 +1,6 @@
 """Display names for domain values, shared by the bot and the website.
 
-Each value has exactly one translated label here. `scripts/export_vocabulary.py` writes every
+Each value has exactly one translated label here. `scripts/export_contracts.py` writes every
 label in every locale to `contracts/vocabulary.json`, which the website compiles into typed
 functions, so adding an enum member means adding its label here.
 """

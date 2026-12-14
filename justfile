@@ -88,13 +88,29 @@ schema-docs:
 dependency-report output="dependency-report.json":
     uv export --locked --format cyclonedx1.5 --output-file "{{output}}"
 
-# Refresh the API contract consumed by the public catalogue's generated client.
-export-openapi:
-    uv run --locked python -m scripts.export_openapi
+# Rebuild both catalogue contracts and their TypeScript consumers.
+generate: generate-i18n generate-api
 
-# Refresh the domain value labels the public catalogue compiles into its messages.
+# Refresh OpenAPI and the catalogue SDK.
+generate-api: export-openapi
+    bun run --cwd web sdk:generate
+
+# Refresh changed Fluent catalogs, domain labels and web messages.
+generate-i18n:
+    uv run --locked squid-i18n check --fix
+    just export-vocabulary
+    bun run --cwd web i18n:generate
+
+export-openapi:
+    uv run --locked python -m scripts.export_contracts openapi
+
 export-vocabulary:
-    uv run --locked python -m scripts.export_vocabulary
+    uv run --locked python -m scripts.export_contracts vocabulary
+
+check-contracts:
+    uv run --locked python -m scripts.export_contracts --check
+    bun run --cwd web sdk:check
+    bun run --cwd web i18n:check
 
 gha-analysis:
     uvx zizmor --gh-token $(gh auth token) --persona=pedantic .

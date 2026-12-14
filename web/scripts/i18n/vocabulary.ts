@@ -1,7 +1,7 @@
 import { functionName } from "./compile";
 import { pseudoText } from "./pseudo";
 
-/** `{locale: {group: {value: label}}}`, as written by scripts/export_vocabulary.py. */
+/** `{locale: {group: {value: label}}}`, as written by scripts/export_contracts.py. */
 export type Vocabulary = Record<string, Record<string, Record<string, string>>>;
 
 // Each contract group's values are this OpenAPI type, so TypeScript rejects a missing label.

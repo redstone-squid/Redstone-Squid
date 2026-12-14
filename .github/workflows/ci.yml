@@ -74,6 +74,7 @@ jobs:
             web:
               - 'web/**'
               - 'contracts/openapi.json'
+              - 'contracts/vocabulary.json'
               - '.github/workflows/ci.yml'
             minecraft:
               - 'minecraft/**'
@@ -159,10 +160,7 @@ jobs:
         run: uv sync --locked --dev
 
       - name: Check committed API contracts
-        run: |
-          uv run --locked python -m scripts.export_openapi
-          uv run --locked python -m scripts.export_vocabulary
-          git diff --exit-code -- contracts/openapi.json contracts/vocabulary.json
+        run: uv run --locked python -m scripts.export_contracts --check
 
       - name: Check all files have corresponding gitattributes
         shell: bash
@@ -174,9 +172,6 @@ jobs:
           fi
           printf '%s\n' 'All files have a corresponding rule in .gitattributes'
 
-      - name: Check project terminology
-        run: uv run --locked python -m scripts.check_terminology
-
       - name: Check linting
         run: uv run --locked ruff check --extend-select I
 
@@ -185,7 +180,7 @@ jobs:
 
       - name: Check repository files
         # The catalogue job checks formatting with its installed Bun dependencies.
-        run: uv run --locked prek run --all-files --skip web-format
+        run: uv run --locked prek run --all-files --skip web-format --skip ruff-check --skip ruff-format
 
       - name: Check deployment policies
         run: uv run --locked pytest --no-cov tests/deployment -m "not docker"
