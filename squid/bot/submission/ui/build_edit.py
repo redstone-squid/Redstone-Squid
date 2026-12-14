@@ -17,7 +17,6 @@ proposals instead.
 """
 
 from collections.abc import Awaitable, Callable, Iterable, Mapping
-from copy import deepcopy
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, override
 from uuid import UUID
@@ -522,7 +521,7 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
         await self.open_child(event, ImpactScreen(load), on_result=self._child_closed)
 
     async def _preview(self, event: sd.PressEvent) -> None:
-        preview = deepcopy(self.build)
+        preview = self.build.copy_for_edit()
         staged = self.workspace.edited().spec
         preview.apply_spec(staged)
         if staged.compatibility != self.build.compatibility:
