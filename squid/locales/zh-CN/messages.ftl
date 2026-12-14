@@ -715,16 +715,10 @@ bot-submission-records-lookup-record-category = 查找纪录类别
 bot-submission-records-rebuild-records = 重建所有纪录
 bot-submission-records-records = 纪录工具
 bot-submission-records-title-issues = 未获承认的标题
-bot-submission-schematics-and-more-not-listed = -。.. 和{ $count }更多没有列出。
 bot-submission-schematics-data-version = **数据版本**:{ $version }.
 bot-submission-schematics-declared-author = **申报作者**:{ $author }.
-bot-submission-schematics-inconclusive = 未确定
-bot-submission-schematics-no = 无
 bot-submission-schematics-no-preview = **无预览**:{ $reason }
-bot-submission-schematics-none-observed = 无观测
-bot-submission-schematics-passed = 通过了
 bot-submission-schematics-signs = **标志**:{ $text }
-bot-submission-schematics-tick-gt-after-input = 勾选{ $tick }(输入后为{ $duration }gt)
 bot-submission-search-open-this-build-directly = 直接打开此作品。
 bot-submission-search-view-build-base-title =
     { "*" }*建设**.
@@ -2300,17 +2294,7 @@ schematic-convert-original = 保留原始版本
 schematic-convert-release = 选择转换释放
 schematic-convert-selected = 转换释放:{ $label }
 schematic-download-label = 下载图表
-schematic-inputs-heading = **本图中发现的输入**:
-schematic-moderator-evidence-disclaimer = 这不会改变公开或正式记录的时间
 schematic-simulated-piston-evidence = **模拟活塞活性**:{ $ticks }gt(仅限调解证据)
-schematic-simulated-timing-evidence =
-    ### 模拟时间证据
-    { "*" }*输入**: ({ $x },{ $y },{ $z }) ({ $source }).
-    { "*" }*最后活塞运动**:{ $movement }
-    { "*" }*解决**:{ $settled }
-    { "*" }*证据**:{ $changes }块变化;{ $pistons }活塞事件;{ $redstone }红石事件
-    { "*" }*廉洁检查**:{ $status }
-schematic-simulation-input-unresolved = ### 模拟输入未解决
 schematic-video-action = 播放视频
 schematic-video-crashed = 渲染过程意外停止了。请管理员使用此视频号码检查工人日志。
 schematic-video-expired = 存储的视频已过期。 请求新渲染。

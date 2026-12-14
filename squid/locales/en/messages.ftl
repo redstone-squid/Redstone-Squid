@@ -1474,35 +1474,17 @@ bot-submission-records-records = Record tools
 # squid/bot/catalogue/records.py:215
 bot-submission-records-title-issues = Unrecognised titles
 
-# squid/bot/catalogue/schematics/presentation.py:113
-bot-submission-schematics-and-more-not-listed = -# …and { $count } more not listed.
-
 # squid/bot/catalogue/schematics/presentation.py:57
 bot-submission-schematics-data-version = **Data version**: { $version }
 
 # squid/bot/catalogue/schematics/presentation.py:60
 bot-submission-schematics-declared-author = **Declared author**: { $author }
 
-# squid/bot/catalogue/schematics/presentation.py:138
-bot-submission-schematics-inconclusive = inconclusive
-
-# squid/bot/catalogue/schematics/presentation.py:131
-bot-submission-schematics-no = no
-
 # squid/bot/catalogue/schematics/presentation.py:74
 bot-submission-schematics-no-preview = **No preview**: { $reason }
 
-# squid/bot/catalogue/schematics/presentation.py:130
-bot-submission-schematics-none-observed = none observed
-
-# squid/bot/catalogue/schematics/presentation.py:136
-bot-submission-schematics-passed = passed
-
 # squid/bot/catalogue/schematics/presentation.py:71
 bot-submission-schematics-signs = **Signs**: { $text }
-
-# squid/bot/catalogue/schematics/presentation.py:126
-bot-submission-schematics-tick-gt-after-input = tick { $tick } ({ $duration } gt after input)
 
 # squid/bot/submission/cog.py:247
 bot-submission-search-open-this-build-directly = Open this build directly.
@@ -7201,26 +7183,8 @@ schematic-convert-selected = Conversion release: { $label }
 # squid/bot/catalogue/schematics/presentation.py:25
 schematic-download-label = Download schematic
 
-# squid/bot/catalogue/schematics/presentation.py:108
-schematic-inputs-heading = **Inputs found in this schematic**:
-
-# squid/bot/catalogue/schematics/presentation.py:151
-schematic-moderator-evidence-disclaimer = -# Moderator evidence only. This does not alter the human-declared or official record timing.
-
 # squid/bot/catalogue/schematics/presentation.py:64
 schematic-simulated-piston-evidence = **Simulated piston activity**: { $ticks } gt (moderator evidence only)
-
-# squid/bot/catalogue/schematics/presentation.py:140
-schematic-simulated-timing-evidence =
-    ### Simulated timing evidence
-    { "*" }*Input**: ({ $x }, { $y }, { $z }) ({ $source })
-    { "*" }*Last piston movement**: { $movement }
-    { "*" }*Settled**: { $settled }
-    { "*" }*Evidence**: { $changes } block changes; { $pistons } piston events; { $redstone } redstone events
-    { "*" }*Integrity checks**: { $status }
-
-# squid/bot/catalogue/schematics/presentation.py:104
-schematic-simulation-input-unresolved = ### Simulation input not resolved
 
 # squid/bot/catalogue/schematics/tools.py:130
 schematic-video-action = Render video

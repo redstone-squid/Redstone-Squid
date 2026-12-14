@@ -4941,21 +4941,6 @@
       "squid/bot/catalogue/records.py:215"
     ]
   },
-  "bot-submission-schematics-and-more-not-listed": {
-    "fingerprint": "37f41f68079bcf4084e8fab232e1a44a3e7c8e4e76a98cccad6e27a4c7929f2d",
-    "attributes": [],
-    "has_value": true,
-    "arguments": [
-      {
-        "name": "count",
-        "function": null,
-        "options": []
-      }
-    ],
-    "locations": [
-      "squid/bot/catalogue/schematics/presentation.py:113"
-    ]
-  },
   "bot-submission-schematics-data-version": {
     "fingerprint": "b7c65fda88196b3cdb02a16b2b5173970009064b160f2492cd68b7892134d0ad",
     "attributes": [],
@@ -4986,24 +4971,6 @@
       "squid/bot/catalogue/schematics/presentation.py:60"
     ]
   },
-  "bot-submission-schematics-inconclusive": {
-    "fingerprint": "9cc804c89ff8d33414d87de0e2456a3c2b579c058acae0bdbb4f6c9c12663394",
-    "attributes": [],
-    "has_value": true,
-    "arguments": [],
-    "locations": [
-      "squid/bot/catalogue/schematics/presentation.py:138"
-    ]
-  },
-  "bot-submission-schematics-no": {
-    "fingerprint": "c91a4013f521e7e08d06c119709e2d13f6afcae6c4e6a77eaf4110adc262c1b4",
-    "attributes": [],
-    "has_value": true,
-    "arguments": [],
-    "locations": [
-      "squid/bot/catalogue/schematics/presentation.py:131"
-    ]
-  },
   "bot-submission-schematics-no-preview": {
     "fingerprint": "12e0705f7865138f94d7a01dcda07de2cf9fcf8dd661ffaf210e31229fd7414d",
     "attributes": [],
@@ -5019,24 +4986,6 @@
       "squid/bot/catalogue/schematics/presentation.py:74"
     ]
   },
-  "bot-submission-schematics-none-observed": {
-    "fingerprint": "75b2c123a7e9a26f5ef8cce837980c48cb6ab3068dd5459bd60ed2fa40a6bf41",
-    "attributes": [],
-    "has_value": true,
-    "arguments": [],
-    "locations": [
-      "squid/bot/catalogue/schematics/presentation.py:130"
-    ]
-  },
-  "bot-submission-schematics-passed": {
-    "fingerprint": "9e165f52955647078c2f69397ca6557b37507800f6f9f63944a2ee47b1bb97ae",
-    "attributes": [],
-    "has_value": true,
-    "arguments": [],
-    "locations": [
-      "squid/bot/catalogue/schematics/presentation.py:136"
-    ]
-  },
   "bot-submission-schematics-signs": {
     "fingerprint": "07093d20a9f9dc87eadd4961a3be9f0d50ef782a96619de44577b90254fc5662",
     "attributes": [],
@@ -5050,26 +4999,6 @@
     ],
     "locations": [
       "squid/bot/catalogue/schematics/presentation.py:71"
-    ]
-  },
-  "bot-submission-schematics-tick-gt-after-input": {
-    "fingerprint": "29c2981ee9c461b41dec4aca9e91684d3073281f1766bb68cde5476016b0b8dd",
-    "attributes": [],
-    "has_value": true,
-    "arguments": [
-      {
-        "name": "tick",
-        "function": null,
-        "options": []
-      },
-      {
-        "name": "duration",
-        "function": null,
-        "options": []
-      }
-    ],
-    "locations": [
-      "squid/bot/catalogue/schematics/presentation.py:126"
     ]
   },
   "bot-submission-search-open-this-build-directly": {
@@ -24021,24 +23950,6 @@
       "squid/bot/catalogue/schematics/presentation.py:25"
     ]
   },
-  "schematic-inputs-heading": {
-    "fingerprint": "2e793c3c14c660befe7c8e565e1c024e0c34f2d819f6ce03cc9116255ef1c916",
-    "attributes": [],
-    "has_value": true,
-    "arguments": [],
-    "locations": [
-      "squid/bot/catalogue/schematics/presentation.py:108"
-    ]
-  },
-  "schematic-moderator-evidence-disclaimer": {
-    "fingerprint": "a8c65a2659a5de67b7e671c3c0bbcae42aa4605f621a72f6eb5d0fce976d2e06",
-    "attributes": [],
-    "has_value": true,
-    "arguments": [],
-    "locations": [
-      "squid/bot/catalogue/schematics/presentation.py:151"
-    ]
-  },
   "schematic-simulated-piston-evidence": {
     "fingerprint": "522706197328d40549a295aef398634bda7f41546b3ea619d7c5391eda7c7851",
     "attributes": [],
@@ -24052,75 +23963,6 @@
     ],
     "locations": [
       "squid/bot/catalogue/schematics/presentation.py:64"
-    ]
-  },
-  "schematic-simulated-timing-evidence": {
-    "fingerprint": "cd4fceadfd9f1795e3e64e26518d3c60004b68159acf6a5981708e8236df48e6",
-    "attributes": [],
-    "has_value": true,
-    "arguments": [
-      {
-        "name": "x",
-        "function": null,
-        "options": []
-      },
-      {
-        "name": "y",
-        "function": null,
-        "options": []
-      },
-      {
-        "name": "z",
-        "function": null,
-        "options": []
-      },
-      {
-        "name": "source",
-        "function": null,
-        "options": []
-      },
-      {
-        "name": "movement",
-        "function": null,
-        "options": []
-      },
-      {
-        "name": "settled",
-        "function": null,
-        "options": []
-      },
-      {
-        "name": "changes",
-        "function": null,
-        "options": []
-      },
-      {
-        "name": "pistons",
-        "function": null,
-        "options": []
-      },
-      {
-        "name": "redstone",
-        "function": null,
-        "options": []
-      },
-      {
-        "name": "status",
-        "function": null,
-        "options": []
-      }
-    ],
-    "locations": [
-      "squid/bot/catalogue/schematics/presentation.py:140"
-    ]
-  },
-  "schematic-simulation-input-unresolved": {
-    "fingerprint": "acd61b67400723ac1771650654b26b12b9ad676a8e6f3f9be8369e3eea2b1245",
-    "attributes": [],
-    "has_value": true,
-    "arguments": [],
-    "locations": [
-      "squid/bot/catalogue/schematics/presentation.py:104"
     ]
   },
   "schematic-video-action": {
