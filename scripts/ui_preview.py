@@ -19,6 +19,7 @@ from squid import PROJECT_ROOT
 from squid.core.i18n import DEFAULT_LOCALE, SUPPORTED_LOCALES, localization_for
 from squid_i18n import Localization, localization_scope
 from squid_ui.ext.discord import scene
+from squid_ui.ext.discord.devtools.presentation import component_state, dump, dump_lines, reactivity
 from squid_ui.ext.discord.limits import LIMITS
 from squid_ui.ext.discord.preview import PREVIEW_CSS, DiscordPreviewRenderer
 from squid_ui.ext.discord.testing import InteractionHarness, StagedForm, StagedUI, payload_texts, stage
@@ -71,8 +72,8 @@ class PreviewSession:
             interaction=self.ui.interaction,
         )
 
-    def frame(self, ui: StagedUI[PreviewScreen]) -> dict[str, Any]:
-        root = ui.root
+    @staticmethod
+    def frame(root: sd.MessageRoot, *, child: bool = False) -> dict[str, Any]:
         if root.finished or root.plan is None:
             return {"closed": True}
         plan = cast(PlanResult[scene.ComponentsV2], root.plan)
@@ -82,10 +83,12 @@ class PreviewSession:
         return {
             "id": root.id,
             "generation": root.generation,
-            "name": type(ui.component).__name__,
-            "child": root is not self.ui.root,
+            "name": type(root.component).__name__,
+            "child": child,
             "html": DiscordPreviewRenderer().draw(plan.scene, plan=plan),
             "actions": sorted(actions),
+            "reactivity": dump_lines(reactivity(root)),
+            "state": dump(component_state(root)),
             "budget": {axis: [plan.cost.get(axis), limit] for axis, limit in LIMITS.capacities.items()},
             "events": [f"{event.path} · {event.message}" for event in plan.report.events],
             "payload": [view.to_components() for view in root.delivered_views],
@@ -138,7 +141,7 @@ class PreviewSession:
             if version != previous:
                 await socket.send_json(
                     {
-                        **self.frame(ui),
+                        **self.frame(ui.root, child=ui.root is not self.ui.root),
                         "notice": "\n".join(self.feedback),
                         "modal": self.form.modal.to_dict() if self.form else None,
                     }
@@ -195,9 +198,22 @@ def preview_app(default_screen: str, sockets: WeakSet[web.WebSocketResponse]) ->
         config = sd.Config(localization=resolve, errors=sd.ErrorPolicy(observe=observe))
         try:
             with localization_scope(localization):
-                async with stage(scenarios[scenario](), config=config) as ui:
-                    with suppress(ConnectionResetError):
-                        await PreviewSession(ui, feedback).serve(socket)
+                component = scenarios[scenario]()
+
+                async def show_loading() -> None:
+                    # stage() returns after visible resources settle. Discord has already
+                    # delivered the loading message by then, so show it on slow opens.
+                    await anyio.sleep(0.2)
+                    flow = component._screen_flow
+                    if not flow.opened and flow.root is not None and flow.root.plan is not None:
+                        with suppress(ConnectionResetError):
+                            await socket.send_json(PreviewSession.frame(flow.root))
+
+                async with anyio.create_task_group() as tasks:
+                    tasks.start_soon(show_loading)
+                    async with stage(component, config=config) as ui:
+                        with suppress(ConnectionResetError):
+                            await PreviewSession(ui, feedback).serve(socket)
         except Exception as error:
             logging.exception("Discord preview failed")
             while isinstance(error, ExceptionGroup) and len(error.exceptions) == 1:

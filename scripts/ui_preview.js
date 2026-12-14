@@ -168,9 +168,11 @@ function render() {
   const report = document.createElement("pre");
   report.textContent = [
     ...events,
-    ...actions,
-    JSON.stringify(payload, null, 2),
-  ].join("\n");
+    "Actions\n" + actions.join("\n"),
+    "Reactivity\n" + frame.reactivity,
+    "Component state\n" + frame.state,
+    "Discord payload\n" + JSON.stringify(payload, null, 2),
+  ].join("\n\n");
   inspect.open = Boolean(inspecting);
   inspect.append(heading, report);
   live.append(metrics, inspect);

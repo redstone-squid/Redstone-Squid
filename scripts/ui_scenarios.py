@@ -2,7 +2,9 @@
 
 from collections.abc import Callable
 from datetime import UTC, datetime
-from typing import Any, override
+from typing import Any, Literal, override
+
+import anyio
 
 import squid_ui as sl
 import squid_ui.ext.discord as sd
@@ -18,7 +20,8 @@ from tests.support.catalogue import catalogue_name
 
 
 class SampleRecords(RecordPreviews):
-    def __init__(self) -> None:
+    def __init__(self, mode: Literal["ready", "empty", "delayed", "failed"] = "ready") -> None:
+        self.mode = mode
         self.records = (
             PreviewRecord(
                 None, "Java", catalogue_name("Smallest 2x2 door"), RecordCriterion.SMALLEST, None, "holds", (), ()
@@ -30,7 +33,13 @@ class SampleRecords(RecordPreviews):
 
     @override
     async def proposal(self, proposal: BuildProposal | None = None) -> RecordPreview:
-        return RecordPreview(1, datetime.now(UTC), (), self.records, compared=True)
+        if self.mode == "delayed":
+            await anyio.sleep(3)
+        if self.mode == "failed":
+            message = "Record comparison timed out."
+            raise TimeoutError(message)
+        records = () if self.mode == "empty" else self.records
+        return RecordPreview(1, datetime.now(UTC), (), records, compared=True)
 
 
 def editor(*, submitter: bool = False, staged: bool = False, conflict: bool = False) -> BuildEditScreen:
@@ -78,7 +87,12 @@ SCREENS: dict[str, dict[str, Callable[[], PreviewScreen]]] = {
         "Concurrent save": lambda: editor(conflict=True),
         "Submitter · tags only": lambda: editor(submitter=True),
     },
-    "ImpactScreen": {"Two records": lambda: ImpactScreen(SampleRecords().proposal)},
+    "ImpactScreen": {
+        "Two records": lambda: ImpactScreen(SampleRecords().proposal),
+        "No matches": lambda: ImpactScreen(SampleRecords("empty").proposal),
+        "Loading · 3 seconds": lambda: ImpactScreen(SampleRecords("delayed").proposal),
+        "Comparison failed": lambda: ImpactScreen(SampleRecords("failed").proposal),
+    },
     "catalogue": {"Sample catalogue": CataloguePreview},
     "review": {"Alice": reviewer_panel},
     "counter": {"Zero": Counter},
