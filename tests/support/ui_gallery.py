@@ -335,6 +335,8 @@ def pytest_sessionfinish(session: pytest.Session) -> None:
         return
     recorder, uninstall = installed
     uninstall()
+    if not recorder.renders:
+        return
     recorder.write(
         Path(cast(str, config.getoption("--ui-gallery"))),
         screenshots=bool(config.getoption("--ui-gallery-screenshots")),
@@ -343,5 +345,11 @@ def pytest_sessionfinish(session: pytest.Session) -> None:
 
 def pytest_terminal_summary(terminalreporter: Any, config: pytest.Config) -> None:
     if (installed := config.stash.get(_recorder_key, None)) is not None:
+        if not installed[0].renders:
+            terminalreporter.write_line(
+                "No screens captured. Gallery unchanged. Select a test that presents a screen with stage().",
+                yellow=True,
+            )
+            return
         index = Path(cast(str, config.getoption("--ui-gallery"))) / "index.html"
         terminalreporter.write_line(f"UI gallery: {len(installed[0].renders)} distinct renders in {index}")
