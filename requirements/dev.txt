@@ -126,10 +126,6 @@ asgiref==3.13.0 \
     --hash=sha256:034cc8cbf72d00553b4be256703ac545120b4e50af13b49dec99da899aeeecb4 \
     --hash=sha256:f9596a2434512686473d50f96ff6207fbba49ae1a785dfac614df4aeb085674d
     # via opentelemetry-instrumentation-asgi
-async-lru==2.4.0 \
-    --hash=sha256:1b46a96419ef91fe11431d58db98d792c9b4250001427191a40faf1031934212 \
-    --hash=sha256:b0b0077d9b7596615b3c12d0aad4f6aeccaaa0ac75ceae472608ede89e764c08
-    # via redstone-squid
 asyncio-dgram==3.0.0 \
     --hash=sha256:a4113061e6a7fbeee928d49c56cb61b68ca4a2fbee37f7e97280bbc72323ba8e \
     --hash=sha256:bd0937807a44451d799573b32400702187fd0bba6136f7cf306e9327c0c20f3e
@@ -194,10 +190,6 @@ babel==2.19.0 \
 basedpyright==1.39.9 \
     --hash=sha256:32cbea5fc8273e89df3db20daea56cb7286e419ccdfdc479c64759d2dc071901 \
     --hash=sha256:6b0837b9eba972c71895167ab9b127e6afdbc17abc92312e3f8d15ca82a5611c
-beartype==0.23.1 \
-    --hash=sha256:4461b4dc57e3fdd6c8a8464b22cf118002eea107c33e9fef651c69068ab3cce3 \
-    --hash=sha256:8b805f246b32931c74f2b321ea0939fe5bb2ff43c12a3eff19cc4c854b832e1d
-    # via redstone-squid
 beautifulsoup4==4.15.0 \
     --hash=sha256:288e3ca7d54b06f2ac191970bc275c1939cb46d450b255bf6718b04aa37ab4f7 \
     --hash=sha256:d6f88de62e1d4e38ecb1077eb9724cd0eff29d2a08ca16a401e9b9e93f117cf9
