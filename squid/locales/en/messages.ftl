@@ -7640,7 +7640,7 @@ search-reference-version-scope = `version_scope:` { $scopes }
 # squid/core/search/application/fields.py:485
 search-search-numbers-finite = Search numbers must be finite
 
-# squid/core/search/application/services.py:119
+# squid/core/search/application/services.py:120
 search-search-results-sorted = Search results cannot be sorted by { $field_name }.
 
 # squid/core/search/application/fields.py:105

@@ -25615,7 +25615,7 @@
       }
     ],
     "locations": [
-      "squid/core/search/application/services.py:119"
+      "squid/core/search/application/services.py:120"
     ]
   },
   "search-sort-ascending": {
