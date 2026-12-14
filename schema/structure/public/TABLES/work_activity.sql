@@ -21,6 +21,8 @@ ALTER TABLE ONLY public.work_activity
 
 CREATE INDEX work_activity_claim_idx ON public.work_activity USING btree (acquired_claim) WHERE (acquired_claim IS NOT NULL);
 
+CREATE INDEX work_activity_expiry_idx ON public.work_activity USING btree (occurred_at, id);
+
 CREATE INDEX work_activity_invocation_idx ON public.work_activity USING btree (invocation_id);
 
 CREATE INDEX work_activity_item_idx ON public.work_activity USING btree (relation, item, id);

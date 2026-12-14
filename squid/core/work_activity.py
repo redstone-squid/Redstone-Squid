@@ -7,7 +7,7 @@ from whenever import Instant, TimeDelta
 from squid.core.actors import Actor
 from squid.core.unit_of_work import UnitOfWork, UnitOfWorkFactory
 
-WORK_ACTIVITY_RETENTION = TimeDelta(hours=30 * 24)
+WORK_ACTIVITY_RETENTION = TimeDelta(hours=14 * 24)
 
 
 class WorkActivityRepository(Protocol):

@@ -11480,6 +11480,13 @@ CREATE INDEX work_activity_claim_idx ON public.work_activity USING btree (acquir
 
 
 --
+-- Name: work_activity_expiry_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX work_activity_expiry_idx ON public.work_activity USING btree (occurred_at, id);
+
+
+--
 -- Name: work_activity_invocation_idx; Type: INDEX; Schema: public; Owner: -
 --
 

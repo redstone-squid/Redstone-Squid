@@ -23,6 +23,7 @@ class WorkActivity(Base, kw_only=True):
 
     __tablename__ = "work_activity"
     __table_args__ = (
+        Index("work_activity_expiry_idx", "occurred_at", "id"),
         Index("work_activity_item_idx", "relation", "item", "id"),
         Index("work_activity_claim_idx", "acquired_claim", postgresql_where=text("acquired_claim IS NOT NULL")),
         Index("work_activity_invocation_idx", "invocation_id"),
@@ -72,12 +73,10 @@ class PostgresWorkActivityRepository:
 
     async def delete_before(self, cutoff: Instant, *, limit: int) -> int:
         """Delete up to `limit` rows that occurred before `cutoff`, oldest first."""
-        # IDs grow with time, so scanning the primary key from the start finds the expired rows first
-        # and stops at the first batch boundary without an index on occurred_at.
         expired = (
             select(WorkActivity.id)
             .where(WorkActivity.occurred_at < cutoff)
-            .order_by(WorkActivity.id)
+            .order_by(WorkActivity.occurred_at, WorkActivity.id)
             .limit(limit)
             .scalar_subquery()
         )
