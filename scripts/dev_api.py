@@ -158,7 +158,11 @@ def main() -> None:
                     "session_pepper": secrets.token_hex(),
                     "idempotency_active_key_id": "dev",
                     "idempotency_keys": {"dev": base64.b64encode(secrets.token_bytes(32)).decode()},
-                    "cors_origins": ("http://127.0.0.1:4321", "http://localhost:4321"),
+                    "cors_origins": (
+                        "http://127.0.0.1:4321",
+                        "http://localhost:4321",
+                        f"http://127.0.0.1:{int(os.getenv('DEV_WEB_PORT', '4322'))}",
+                    ),
                 },
             }
         )

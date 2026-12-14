@@ -65,6 +65,17 @@ fix:
 typecheck:
     uv run --locked pyrefly check --config pyproject.toml
 
+# Browse sample builds with Astro and the fixture API. Requires Bun and Node.
+dev-web: init-web
+    bun run --cwd web dev:fixtures
+
+init-web:
+    bun install --cwd web --frozen-lockfile
+
+# Start a sample API with a disposable database. Requires Docker.
+dev-api port="8000":
+    uv run --locked python -m scripts.dev_api --port {{quote(port)}}
+
 # Open a live, local Discord counter preview.
 ui-preview:
     uv run --locked python -m scripts.ui_preview

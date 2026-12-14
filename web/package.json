@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "ASTRO_TELEMETRY_DISABLED=1 astro dev",
+    "dev:fixtures": "bun scripts/dev.ts",
     "build": "bun run i18n:check && ASTRO_TELEMETRY_DISABLED=1 astro build",
     "start": "ASTRO_TELEMETRY_DISABLED=1 bun dist/server/entry.mjs",
     "preview": "ASTRO_TELEMETRY_DISABLED=1 astro preview",

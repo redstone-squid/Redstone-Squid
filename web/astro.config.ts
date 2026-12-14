@@ -83,6 +83,8 @@ export default defineConfig({
     },
   },
   vite: {
+    // The sample API only accepts the configured browser origin.
+    server: { strictPort: process.env.DEV_WEB_PORT !== undefined },
     plugins: [
       tailwindcss(),
       {

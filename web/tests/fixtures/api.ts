@@ -1537,7 +1537,7 @@ async function handleIncoming(incoming: IncomingMessage, outgoing: ServerRespons
 const server = createServer((incoming, outgoing) => {
   void handleIncoming(incoming, outgoing);
 });
-server.listen(port, "0.0.0.0");
+server.listen(port, process.env.FIXTURE_API_HOST ?? "0.0.0.0");
 
 console.info(JSON.stringify({ event: "fixture_api_started", port, frozen_date: frozenDate }));
 
