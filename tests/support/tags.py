@@ -22,16 +22,16 @@ def official_tag(
     """An approved official tag whose key is spelled from its name.
 
     Args:
-        role: "pattern", or a restriction type such as "component".
+        role: "pattern", "showcase", or a restriction type such as "component".
     """
-    pattern = role == "pattern"
+    kind = TagSemanticKind(role) if role in {"pattern", "showcase"} else TagSemanticKind.RESTRICTION
     definition = TagDefinition(
         id=next(_ids) if id is None else id,
         stable_key="_".join(name.casefold().replace("-", " ").split()),
         display_name=name,
         authority=TagAuthority.OFFICIAL,
-        semantic_kind=TagSemanticKind.PATTERN if pattern else TagSemanticKind.RESTRICTION,
-        restriction_type=None if pattern else role,
+        semantic_kind=kind,
+        restriction_type=role if kind is TagSemanticKind.RESTRICTION else None,
         value_type=TagValueType.NONE,
         title_rank=rank,
         moderation_status=TagModerationStatus.APPROVED,
@@ -48,6 +48,6 @@ def assign_tags(build: Build, *definitions: TagDefinition) -> Build:
         build.tags.append(TagAssignment(definition))
         if definition.semantic_kind is TagSemanticKind.PATTERN:
             build.patterns.append(definition.display_name)
-        else:
+        elif definition.semantic_kind is TagSemanticKind.RESTRICTION:
             getattr(build, RESTRICTION_FIELD_BY_TYPE[definition.restriction_type or ""]).append(definition.display_name)
     return build

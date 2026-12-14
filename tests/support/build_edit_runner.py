@@ -1,10 +1,12 @@
 """Small in-memory build editor for transport tests; database tests exercise the handler."""
 
 from typing import override
+from unittest.mock import AsyncMock
 
 from squid.bot.submission.ui.build_edit import BuildEditWorkspace
 from squid.core.actors import Actor, UserActor
 from squid.core.builds.application.edit_values import BuildState
+from squid.core.builds.application.tags import BuildTagResolver, replace_showcase_tags
 from squid.core.builds.form import ChoiceOption, build_edit_manifest
 from squid.core.builds.models import Build, Door
 from squid.core.edits.application import EditRunner
@@ -17,6 +19,7 @@ from squid.core.edits.domain import (
     require_revision,
 )
 from tests.support.acting import ActorBound
+from tests.support.tags import official_tag
 
 
 async def build_edit_actor() -> Actor:
@@ -39,7 +42,15 @@ class BuildEditRecorder(ActorBound, EditRunner):
         require_revision(expected, self.build.revision)
         state = BuildState.of(self.build)
         before = state.values()
-        edited = state.edited(command.values.unpack())
+        changes = command.values.unpack()
+        changes.pop("comment", None)
+        edited = state.edited(changes)
+        if edited.showcase_tags != state.showcase_tags:
+            resolver = AsyncMock(spec=BuildTagResolver)
+            resolver.showcase_definitions.return_value = [
+                official_tag(option.label, "showcase") for option in EDIT_OPTIONS["approved_showcase_tags"]
+            ]
+            await replace_showcase_tags(self.build, edited.showcase_tags, resolver)
         self.build.apply_spec(edited.spec)
         self.build.ai_generated = not edited.verified
         after = BuildState.of(self.build).values()
@@ -71,5 +82,10 @@ async def _no_more_options(source: str) -> tuple[ChoiceOption, ...]:
 def edit_workspace(build: Build, *, showcase_only: bool = False) -> BuildEditWorkspace:
     """A saved-build workspace over the checked-in edit form and `EDIT_OPTIONS`."""
     return BuildEditWorkspace(
-        build, build_edit_manifest(), EDIT_OPTIONS, load_options=_no_more_options, showcase_only=showcase_only
+        build,
+        build_edit_manifest(),
+        EDIT_OPTIONS,
+        load_options=_no_more_options,
+        showcase_only=showcase_only,
+        is_moderator=not showcase_only,
     )
