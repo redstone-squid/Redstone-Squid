@@ -65,6 +65,19 @@ fix:
 typecheck:
     uv run --locked pyrefly check --config pyproject.toml
 
+# Check local changes or compare the working tree with a revision.
+check base="HEAD":
+    uv run --locked python -m scripts.check_changes {{quote(base)}}
+
+# Run the full Python and catalogue checks locally. Requires Docker, Node and Bun.
+check-all: init-web lint typecheck i18n-check check-contracts test-all
+    bun run --cwd web format:check
+    bun run --cwd web lint
+    bun run --cwd web check
+    bun run --cwd web test
+    bun run --cwd web build
+    bun run --cwd web check:bundle
+
 # Browse sample builds with Astro and the fixture API. Requires Bun and Node.
 dev-web: init-web
     bun run --cwd web dev:fixtures
