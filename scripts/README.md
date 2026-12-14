@@ -115,6 +115,12 @@ For historical files, set `ATTACHMENT_REVIEW_ARCHIVE` to the directory containin
 The bot user needs read access to the manifest and files and traversal access to
 their directories. Only those two archive entries are mounted, both read-only.
 
+## Missing reset times in build search
+
+After upgrading the worker, run `psql -X -f scripts/refresh_build_reset_times.sql`
+to count indexed builds missing reset times. Add `-v execute=on` to queue them.
+Existing requests, including failed attempts, are left alone.
+
 ## Build media card refresh
 
 Run `psql -X -v cutoff=<UTC-media-fix-deployment-time> -f scripts/refresh_build_media_cards.sql` against the
