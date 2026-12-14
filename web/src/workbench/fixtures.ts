@@ -3,6 +3,7 @@ import { omit, pick } from "es-toolkit";
 import * as m from "@/locales/messages.gen";
 import type {
   BuildDetail,
+  BuildTitle,
   CandidateGap,
   CreatorStats,
   CreditedNameSummary,
@@ -14,6 +15,7 @@ import type {
   RecordCriterion,
   RecordHolderPeriod,
   RecordHolderSummary,
+  RecordFamily,
   RecordMetric,
 } from "@/generated/types.gen";
 
@@ -452,6 +454,78 @@ export function recordDetailScenarios() {
   };
 }
 
+const nineteenOnward = {
+  first: { edition: "Java" as const, major: 1, minor: 19, patch: 0 },
+  last: { edition: "Java" as const, major: 1, minor: 21, patch: 7 },
+  through_newest: true,
+};
+
+const nineteenToTwenty = {
+  ...nineteenOnward,
+  last: { edition: "Java" as const, major: 1, minor: 20, patch: 4 },
+  through_newest: false,
+};
+const release1204 = { version_id: 4, major: 1, minor: 20, patch: 4 };
+const irisTitle = (
+  record_id: number,
+  restrictions: string[],
+  scope: Partial<BuildTitle>,
+): BuildTitle => ({
+  record_id,
+  catalogue_name: fixtureName(m.storySmallestIris()),
+  family: fixtureName(m.storySmallestIris()),
+  restrictions,
+  edition: "Java",
+  criterion: "smallest",
+  since: "2025-11-02T00:00:00Z",
+  headline: true,
+  ...scope,
+});
+
+/**
+ * The records the door holds: one fastest record held now, and a family of smallest records
+ * held now, in older releases and formerly, each narrowed by different restrictions.
+ */
+const buildRecordFamilies = (): RecordFamily[] => [
+  {
+    name: fixtureName(m.storyFastestFlushDoor()),
+    criterion: "fastest",
+    edition: "Java",
+    titles: [
+      {
+        record_id: 901,
+        catalogue_name: fixtureName(m.storyFastestFlushDoor()),
+        family: fixtureName(m.storyFastestFlushDoor()),
+        edition: "Java",
+        criterion: "fastest",
+        all_time: true,
+        aliases: ["up_to_date"],
+        releases: [nineteenOnward],
+        since: "2026-01-12T00:00:00Z",
+        headline: true,
+      },
+    ],
+  },
+  {
+    name: fixtureName(m.storySmallestIris()),
+    criterion: "smallest",
+    edition: "Java",
+    titles: [
+      irisTitle(902, [m.storyNoSlime(), m.storyNoObservers()], {
+        all_time: true,
+        aliases: ["up_to_date"],
+        releases: [nineteenOnward],
+      }),
+      irisTitle(903, [m.storyNoSlime()], { releases: [nineteenToTwenty], release: release1204 }),
+      irisTitle(904, [m.storyNoObservers()], {
+        releases: [nineteenToTwenty],
+        release: release1204,
+      }),
+      irisTitle(905, [], { until: "2026-01-05T00:00:00Z" }),
+    ],
+  },
+];
+
 const credit = (name: string, creditId: string, nameId: number): PublicBuildCredit => ({
   name,
   kind: "name",
@@ -481,10 +555,13 @@ export function creatorFixtures() {
       { year: 2026, count: 2 },
       { year: 2024, count: 1 },
     ],
-    records_held: [
-      { id: 901, catalogue_name: fixtureName(m.storyFastestFlushDoor()), edition: "Java" },
-      { id: 902, catalogue_name: fixtureName(m.storySmallestIris()), edition: "Java" },
-    ],
+    records: buildRecordFamilies().map((family) => ({
+      ...family,
+      titles: family.titles
+        .filter((title) => title.releases !== undefined)
+        .map((title) => ({ ...title, build_id: copper.id })),
+    })),
+    record_holders: [holderOf(copper)],
     record_builds: 2,
     collaborators: [{ name: "红石猫", account_id: null, shared_builds: 1 }],
   };
@@ -507,7 +584,8 @@ export function creatorFixtures() {
       build_count: 0,
       builds_by_year: [],
       record_builds: 0,
-      records_held: [],
+      records: [],
+      record_holders: [],
       collaborators: [],
     },
     unlinked_credits: [],
@@ -620,35 +698,7 @@ export function buildDetailScenarios(): Record<"door" | "extender", BuildDetail>
         schematics: ["https://downloads.fixture.invalid/copper-bolt.litematic"],
       },
       approved_at: "2026-01-14T00:00:00Z",
-      records_held: [
-        {
-          record_id: 901,
-          catalogue_name: fixtureName(m.storyFastestFlushDoor()),
-          edition: "Java",
-          criterion: "fastest",
-          all_time: true,
-          aliases: ["up_to_date"],
-          releases: [
-            {
-              first: { edition: "Java", major: 1, minor: 19, patch: 0 },
-              last: { edition: "Java", major: 1, minor: 21, patch: 7 },
-              through_newest: true,
-            },
-          ],
-          since: "2026-01-12T00:00:00Z",
-          headline: true,
-        },
-      ],
-      records_former: [
-        {
-          record_id: 902,
-          catalogue_name: fixtureName(m.storySmallestIris()),
-          edition: "Java",
-          criterion: "smallest",
-          since: "2025-11-02T00:00:00Z",
-          until: "2026-01-05T00:00:00Z",
-        },
-      ],
+      records: buildRecordFamilies(),
       sponsor: {
         installation_id: "story-sponsor",
         display_name: m.storyCoppercraft(),

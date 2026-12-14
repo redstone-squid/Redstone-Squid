@@ -198,7 +198,7 @@
       </form>
     </Section>
   {/if}
-  {#if summary.stats.records_held.length > 0}
+  {#if summary.stats.records.length > 0}
     <CreatorRecords stats={summary.stats} />
   {/if}
   <CreatorBuilds

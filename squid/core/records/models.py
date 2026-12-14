@@ -201,6 +201,24 @@ class RecordDefinition(Base, kw_only=True):
         name = identity.display_name(self.source_name, criterion) if identity else self.source_name
         return name.without_criterion(criterion) if omit_criterion else name
 
+    def family_for_category(self, category: CategoryIdentity, criterion: str) -> tuple[CatalogueName, tuple[str, ...]]:
+        """The record's name without its restrictions, and the restriction terms, as `category` shows them.
+
+        Definitions without title parts cannot tell restrictions apart, so their whole name is the family.
+        """
+        if not self.title_parts:
+            return self.name_for_category(category, criterion), ()
+        title = FormattedTitle.from_parts(self.title_parts)
+        ids = set(category.restriction_ids)
+        terms = title.restriction_terms(ids, set())
+        baseline = display_baseline.get()
+        labels = (
+            baseline.restriction_labels(terms, kind=category.kind, ids=ids)
+            if baseline
+            else tuple(term.label() for term in terms)
+        )
+        return title.without_restrictions(ids, set()).render(), labels
+
     @property
     def criterion(self) -> RecordCriterion:
         return RecordCriterion(self.title.base_title)

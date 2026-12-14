@@ -95,7 +95,7 @@ const notice = done === undefined ? null : notices[done]();
 const creators = formatList(build.creators.map((creator) => creator.name));
 const description = [
   creators && m.buildShareAttribution({ creators }),
-  (build.records_held?.length ?? 0) > 0 && m.buildHoldsRecord(),
+  build.holds_record === true && m.buildHoldsRecord(),
 ]
   .filter(Boolean)
   .join(" · ");

@@ -717,6 +717,18 @@ export function storyOnABuildPage(locale: Locale = getLocale()): string {
   }
 }
 
+/** On a creator page */
+export function storyOnACreatorPage(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "On a creator page";
+    case "zh-CN":
+      return "在创作者页面上";
+    case "en-XA":
+      return "[" + "Öñ å çŕéåţöŕ þåĝé" + "·······]";
+  }
+}
+
 /** Extender awaiting review */
 export function storyPendingExtender(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -729,18 +741,30 @@ export function storyPendingExtender(locale: Locale = getLocale()): string {
   }
 }
 
-/** A record as one row: for the records a build or creator holds. */
+/** A record summary as one row, as in search results. */
 export function storyRecordrowDescription(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "A record as one row: for the records a build or creator holds.";
+      return "A record summary as one row, as in search results.";
     case "zh-CN":
-      return "单行纪录：用于作品或创作者保持的纪录。";
+      return "单行纪录摘要，用于搜索结果等。";
+    case "en-XA":
+      return "[" + "Å ŕéçöŕđ šûɱɱåŕý åš öñé ŕöŵ, åš îñ šéåŕçĥ ŕéšûļţš." + "····················]";
+  }
+}
+
+/** Records by family: a family of one record is one row; larger ones list each record by its restrictions, under when it was held. */
+export function storyRecordfamiliesDescription(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Records by family: a family of one record is one row; larger ones list each record by its restrictions, under when it was held.";
+    case "zh-CN":
+      return "按系列列出纪录：只有一条纪录的系列占一行；多条的按限制条件列出，并按保持时间分组。";
     case "en-XA":
       return (
         "[" +
-        "Å ŕéçöŕđ åš öñé ŕöŵ: ƒöŕ ţĥé ŕéçöŕđš å ƀûîļđ öŕ çŕéåţöŕ ĥöļđš." +
-        "·························]"
+        "Ŕéçöŕđš ƀý ƒåɱîļý: å ƒåɱîļý öƒ öñé ŕéçöŕđ îš öñé ŕöŵ; ļåŕĝéŕ öñéš ļîšţ éåçĥ ŕéçöŕđ ƀý îţš ŕéšţŕîçţîöñš, ûñđéŕ ŵĥéñ îţ ŵåš ĥéļđ." +
+        "···················································]"
       );
   }
 }
@@ -801,18 +825,6 @@ export function storyThumbnails(locale: Locale = getLocale()): string {
   }
 }
 
-/** Title only */
-export function storyTitleOnly(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Title only";
-    case "zh-CN":
-      return "仅标题";
-    case "en-XA":
-      return "[" + "Ţîţļé öñļý" + "····]";
-  }
-}
-
 /** With creators */
 export function storyWithCreators(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -867,7 +879,6 @@ export {
   storyCopperBolt55,
   storyEmpty,
   storyFailedToLoad,
-  storyFirstIris,
   storyNoPreview,
   storyRecordHolder,
 } from "./messages.gen";

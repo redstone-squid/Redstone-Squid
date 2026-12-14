@@ -12,7 +12,8 @@ const props = {
   stats: {
     build_count: 0,
     builds_by_year: [],
-    records_held: [],
+    records: [],
+    record_holders: [],
     record_builds: 0,
     collaborators: [],
   },

@@ -368,9 +368,7 @@ export type BuildDetail = {
     last_edited?: BuildLastEdit | null;
     history_count?: number;
     vote_session_id?: number | null;
-    records_held?: Array<BuildTitle>;
-    records_former?: Array<BuildTitle>;
-    records_tied?: Array<BuildTitle>;
+    records?: Array<RecordFamily>;
     record_categories?: Array<CategorySearch>;
     submitted_at: string | null;
     schematics?: BuildSchematicOverview | null;
@@ -440,9 +438,7 @@ export type BuildEditReview = {
     last_edited?: BuildLastEdit | null;
     history_count?: number;
     vote_session_id?: number | null;
-    records_held?: Array<BuildTitle>;
-    records_former?: Array<BuildTitle>;
-    records_tied?: Array<BuildTitle>;
+    records?: Array<RecordFamily>;
     record_categories?: Array<CategorySearch>;
     submitted_at: string | null;
     schematics?: BuildSchematicOverview | null;
@@ -628,6 +624,8 @@ export type BuildTitle = {
     catalogue_name: CatalogueName;
     criterion: RecordCriterion;
     edition: 'Java' | 'Bedrock';
+    family: CatalogueName;
+    restrictions?: Array<string>;
     all_time?: boolean;
     aliases?: Array<string>;
     releases?: Array<ReleaseRange>;
@@ -636,6 +634,7 @@ export type BuildTitle = {
     retired?: boolean;
     release?: RecordRelease | null;
     headline?: boolean;
+    build_id?: number | null;
 };
 
 /**
@@ -1092,22 +1091,14 @@ export type CreatorCollaborator = {
 };
 
 /**
- * CreatorRecord
- */
-export type CreatorRecord = {
-    id: number;
-    catalogue_name: CatalogueName;
-    edition: 'Java' | 'Bedrock';
-};
-
-/**
  * CreatorStats
  */
 export type CreatorStats = {
     build_count: number;
     builds_by_year: Array<CreatorYear>;
     record_builds: number;
-    records_held: Array<CreatorRecord>;
+    records: Array<RecordFamily>;
+    record_holders: Array<RecordHolderSummary>;
     collaborators: Array<CreatorCollaborator>;
 };
 
@@ -4101,6 +4092,16 @@ export type RecordEditionReleases = {
  * A fact a record comparison reads, as gaps name it; timing facts share TimingMethod values.
  */
 export type RecordFact = 'completion_at' | 'fixed_volume' | 'opening' | 'opening_visible' | 'closing' | 'closing_visible' | 'opening_reset' | 'closing_reset' | 'retraction' | 'extension' | 'retraction_reset' | 'extension_reset';
+
+/**
+ * RecordFamily
+ */
+export type RecordFamily = {
+    name: CatalogueName;
+    criterion: RecordCriterion;
+    edition: 'Java' | 'Bedrock';
+    titles: Array<BuildTitle>;
+};
 
 /**
  * RecordFilterInput

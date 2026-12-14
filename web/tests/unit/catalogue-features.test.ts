@@ -10,6 +10,7 @@ import RecordShowcase from "@/features/catalogue/RecordShowcase.svelte";
 import { buildName, buildShareImage, recordDestination } from "@/features/catalogue/presentation";
 import type { PublicRecordSummary } from "@/generated/types.gen";
 import * as m from "@/locales/messages.gen";
+import { formatList } from "@/locales/format";
 import {
   buildDetailScenarios,
   buildFixtures,
@@ -702,36 +703,24 @@ describe("build category links", () => {
 });
 
 describe("build records", () => {
-  it("lists each title once with the scopes the build holds it in", () => {
+  it("names a lone record in full and lists a family's records by restrictions", () => {
     const { door } = buildDetailScenarios();
     render(BuildDetailPage, { build: door });
     const records = screen.getByRole("region", { name: m.buildRecords() });
     expect(
       within(records).getByRole("link", { name: m.storyFastestFlushDoor() }),
     ).toBeInTheDocument();
-    expect(within(records).getByText("All time · Current version · 1.19.0+")).toBeInTheDocument();
-  });
-
-  it("links a title held only at some releases to the newest of them", () => {
-    const { door } = buildDetailScenarios();
-    const [title] = door.records_held ?? [];
-    if (!title) throw new Error("The door fixture holds no record.");
-    render(BuildDetailPage, {
-      build: {
-        ...door,
-        records_held: [
-          {
-            ...title,
-            all_time: false,
-            release: { version_id: 7, major: 1, minor: 21, patch: 7 },
-          },
-        ],
-      },
-    });
-    const records = screen.getByRole("region", { name: m.buildRecords() });
+    expect(within(records).getByText(m.recordFamilyNow())).toBeInTheDocument();
     expect(
-      within(records).getByRole("link", { name: m.storyFastestFlushDoor() }).getAttribute("href"),
-    ).toMatch(/\?version=7$/);
+      within(records).getByRole("link", {
+        name: formatList([m.storyNoSlime(), m.storyNoObservers()]),
+      }),
+    ).toBeInTheDocument();
+    // A record held only in older releases links to the newest of them.
+    expect(
+      within(records).getByRole("link", { name: m.storyNoSlime() }).getAttribute("href"),
+    ).toMatch(/\?version=4$/);
+    expect(within(records).getByText(m.recordFormer())).toBeInTheDocument();
   });
 });
 

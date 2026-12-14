@@ -786,7 +786,8 @@ async function routeRequest(request: Request): Promise<Response> {
   const stats = {
     build_count: 1,
     builds_by_year: [{ year: 2026, count: 1 }],
-    records_held: [],
+    records: [],
+    record_holders: [],
     record_builds: 0,
     collaborators: [],
   };
@@ -898,12 +899,35 @@ async function routeRequest(request: Request): Promise<Response> {
         { year: 2024, count: 5 },
         { year: 2026, count: 1 },
       ],
-      // Eight records: more than the page shows before its "more" disclosure.
-      records_held: Array.from({ length: 8 }, (_, index) => ({
-        id: records[0].record_id + index,
-        catalogue_name: records[0].catalogue_name,
-        edition: records[0].edition,
-      })),
+      // Nine families: more than the page shows before its "more" disclosure.
+      records: Array.from({ length: 9 }, (_, index) => {
+        const name = fixtureName(`Smallest ${String(index + 2)}×${String(index + 2)} door`);
+        return {
+          name,
+          criterion: "smallest" as const,
+          edition: records[0].edition,
+          titles: [
+            {
+              record_id: records[0].record_id + index,
+              catalogue_name: name,
+              family: name,
+              criterion: "smallest" as const,
+              edition: records[0].edition,
+              all_time: true,
+              headline: true,
+              build_id: builds[0].id,
+            },
+          ],
+        };
+      }),
+      record_holders: [
+        {
+          build_id: builds[0].id,
+          catalogue_name: builds[0].catalogue_name,
+          creators: builds[0].creators,
+          preview: builds[0].preview,
+        },
+      ],
       record_builds: 3,
       collaborators: [
         { name: "CircuitSage", account_id: null, shared_builds: 3 },

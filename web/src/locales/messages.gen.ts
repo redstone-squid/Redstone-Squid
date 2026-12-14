@@ -11447,18 +11447,6 @@ export function buildRecords(locale: Locale = getLocale()): string {
   }
 }
 
-/** More records */
-export function buildRecordsMore(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "More records";
-    case "zh-CN":
-      return "更多纪录";
-    case "en-XA":
-      return "[" + "Ṁöŕé ŕéçöŕđš" + "·····]";
-  }
-}
-
 /** Records in this category */
 export function buildCategoryRecords(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -12904,18 +12892,6 @@ export function catalogueRelatedRecords(locale: Locale = getLocale()): string {
   }
 }
 
-/** past records */
-export function catalogueRelatedPast(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "past records";
-    case "zh-CN":
-      return "过往纪录";
-    case "en-XA":
-      return "[" + "þåšţ ŕéçöŕđš" + "·····]";
-  }
-}
-
 /** Build’s records */
 export function buildRelated(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -13905,6 +13881,30 @@ export function recordFormer(locale: Locale = getLocale()): string {
       return "曾保持此纪录";
     case "en-XA":
       return "[" + "Þŕéṽîöûšļý ĥéļđ" + "······]";
+  }
+}
+
+/** Now */
+export function recordFamilyNow(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Now";
+    case "zh-CN":
+      return "当前";
+    case "en-XA":
+      return "[" + "Ñöŵ" + "··]";
+  }
+}
+
+/** Any restrictions */
+export function recordFamilyUnrestricted(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Any restrictions";
+    case "zh-CN":
+      return "不限条件";
+    case "en-XA":
+      return "[" + "Åñý ŕéšţŕîçţîöñš" + "·······]";
   }
 }
 

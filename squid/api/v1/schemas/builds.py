@@ -27,7 +27,7 @@ from squid.core.builds.domain.expansion_evaluation import ExpansionReview, Point
 from squid.core.builds.history import BuildLastEdit, HistoryActor
 from squid.core.builds.models import Build, Door, Entrance, Extender
 from squid.core.media.application.build_media import PublishedMediaItem
-from squid.core.records.domain.build_records import BuildRecords, BuildTitle
+from squid.core.records.domain.build_records import BuildRecords, RecordFamily
 from squid.core.records.domain.categories import CategorySearch
 
 
@@ -353,9 +353,8 @@ class BuildDetail(PublicBuildSummary):
     last_edited: BuildLastEdit | None = None
     history_count: int = 0
     vote_session_id: int | None = None
-    records_held: tuple[BuildTitle, ...] = ()
-    records_former: tuple[BuildTitle, ...] = ()
-    records_tied: tuple[BuildTitle, ...] = ()
+    records: tuple[RecordFamily, ...] = ()
+    """The records the build holds or held, by family. Titles a listed one implies are left out."""
     record_categories: tuple[CategorySearch, ...] = ()
     """The record category the build competes in with all its restrictions, per edition."""
     submitted_at: datetime | None
@@ -382,9 +381,7 @@ class BuildDetail(PublicBuildSummary):
             details=_details(build),
             compatibility_evidence=CompatibilityRun.group(build.compatibility_evidence, build.release_catalogue),
             submitted_at=summary.created_at,
-            records_held=titles.held,
-            records_former=titles.former,
-            records_tied=titles.tied,
+            records=titles.families,
             restrictions=build.display_restrictions,
             unofficial_tags=UnresolvedTags.read(build.extra_info).names(),
             description=build.description,

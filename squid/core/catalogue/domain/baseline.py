@@ -1,12 +1,19 @@
 """Viewer-specific wording for catalogue headings."""
 
 import re
-from collections.abc import Collection
+from collections.abc import Collection, Sequence
 from contextvars import ContextVar
 from dataclasses import dataclass
 from functools import cached_property
 
-from squid.core.catalogue.domain.titles import CatalogueName, FormalHeading, FormattedTitle, criterion_term
+from squid.core.catalogue.domain.titles import (
+    CatalogueName,
+    FormalHeading,
+    FormattedTitle,
+    TitleSection,
+    TitleToken,
+    criterion_term,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -89,6 +96,19 @@ class TitleBaseline:
         for option in reversed(missing):
             name = option.display(name, present=False, criterion=criterion)
         return name
+
+    def restriction_labels(self, terms: Sequence[TitleToken], *, kind: str, ids: Collection[int]) -> tuple[str, ...]:
+        """Word a record category's restriction `terms` as `render` words its title.
+
+        Restrictions this baseline assumes go unsaid, and those it assumes but the category
+        lacks read as their opposite.
+        """
+        options = [option for option in self.restrictions if option.applies(kind)]
+        assumed = {option.id for option in options}
+        opposites = [
+            TitleToken(option.opposite, TitleSection.WIRING).label() for option in options if option.id not in ids
+        ]
+        return (*opposites, *(term.label() for term in terms if term.tag_id not in assumed))
 
 
 @dataclass(frozen=True)

@@ -345,7 +345,7 @@
           {
             label: m.creatorRelatedRecordBuilds({ count: stats.record_builds }),
             count: String(stats.record_builds),
-            href: stats.records_held.length > 0 ? "#records" : undefined,
+            href: stats.records.length > 0 ? "#records" : undefined,
             icon: Trophy,
           },
         ],

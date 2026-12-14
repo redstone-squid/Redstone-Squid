@@ -28,12 +28,7 @@ import { durationText, TICKS_PER_SECOND, timeUnit, type TimeUnit } from "@/local
 import type { TimeText } from "@/ui/content/types";
 import { editionSummary, compatibilityEdition } from "@/locales/releases";
 import * as m from "@/locales/messages.gen";
-import {
-  buildKindLabel,
-  buildStatusLabel,
-  recordFactLabel,
-  versionScopeLabel,
-} from "@/locales/vocabulary.gen";
+import { buildKindLabel, buildStatusLabel, recordFactLabel } from "@/locales/vocabulary.gen";
 import { doorOpeningName } from "./door-opening";
 import {
   recordDetailRoute,
@@ -127,20 +122,6 @@ export const editionLabel = compatibilityEdition;
 /** A release's number without its edition, such as 1.21.5. */
 export const releaseNumber = (release: Omit<MinecraftVersion, "edition">): string =>
   release.label ?? `${release.major}.${release.minor}.${release.patch}`;
-
-/** The scopes a build holds a title in, such as "All time · Current version · 1.19.0–1.21.4". */
-export const titleScopesText = (title: {
-  all_time?: boolean;
-  aliases?: string[];
-  releases?: ReleaseRange[];
-}): string =>
-  [
-    ...(title.all_time === true ? [versionScopeLabel("all_time")] : []),
-    ...(title.aliases ?? []).map((alias) =>
-      alias === "up_to_date" ? versionScopeLabel(alias) : alias,
-    ),
-    ...(title.releases ?? []).map((range) => releaseRangeText(range)),
-  ].join(" · ");
 
 /**
  * Consecutive releases as one span. A span reaching the newest release reads as open-ended

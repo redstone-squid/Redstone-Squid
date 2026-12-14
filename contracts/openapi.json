@@ -60190,23 +60190,9 @@
               }
             ]
           },
-          "records_held": {
+          "records": {
             "items": {
-              "$ref": "#/components/schemas/BuildTitle"
-            },
-            "type": "array",
-            "default": []
-          },
-          "records_former": {
-            "items": {
-              "$ref": "#/components/schemas/BuildTitle"
-            },
-            "type": "array",
-            "default": []
-          },
-          "records_tied": {
-            "items": {
-              "$ref": "#/components/schemas/BuildTitle"
+              "$ref": "#/components/schemas/RecordFamily"
             },
             "type": "array",
             "default": []
@@ -60661,23 +60647,9 @@
               }
             ]
           },
-          "records_held": {
+          "records": {
             "items": {
-              "$ref": "#/components/schemas/BuildTitle"
-            },
-            "type": "array",
-            "default": []
-          },
-          "records_former": {
-            "items": {
-              "$ref": "#/components/schemas/BuildTitle"
-            },
-            "type": "array",
-            "default": []
-          },
-          "records_tied": {
-            "items": {
-              "$ref": "#/components/schemas/BuildTitle"
+              "$ref": "#/components/schemas/RecordFamily"
             },
             "type": "array",
             "default": []
@@ -61537,6 +61509,16 @@
               "Bedrock"
             ]
           },
+          "family": {
+            "$ref": "#/components/schemas/CatalogueName"
+          },
+          "restrictions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "default": []
+          },
           "all_time": {
             "type": "boolean",
             "default": false
@@ -61594,6 +61576,16 @@
           "headline": {
             "type": "boolean",
             "default": false
+          },
+          "build_id": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -61601,6 +61593,7 @@
           "catalogue_name",
           "criterion",
           "edition",
+          "family",
           "record_id"
         ],
         "title": "BuildTitle"
@@ -63103,30 +63096,6 @@
         ],
         "title": "CreatorCollaborator"
       },
-      "CreatorRecord": {
-        "properties": {
-          "id": {
-            "type": "integer"
-          },
-          "catalogue_name": {
-            "$ref": "#/components/schemas/CatalogueName"
-          },
-          "edition": {
-            "type": "string",
-            "enum": [
-              "Java",
-              "Bedrock"
-            ]
-          }
-        },
-        "type": "object",
-        "required": [
-          "catalogue_name",
-          "edition",
-          "id"
-        ],
-        "title": "CreatorRecord"
-      },
       "CreatorStats": {
         "properties": {
           "build_count": {
@@ -63141,9 +63110,15 @@
           "record_builds": {
             "type": "integer"
           },
-          "records_held": {
+          "records": {
             "items": {
-              "$ref": "#/components/schemas/CreatorRecord"
+              "$ref": "#/components/schemas/RecordFamily"
+            },
+            "type": "array"
+          },
+          "record_holders": {
+            "items": {
+              "$ref": "#/components/schemas/RecordHolderSummary"
             },
             "type": "array"
           },
@@ -63160,7 +63135,8 @@
           "builds_by_year",
           "collaborators",
           "record_builds",
-          "records_held"
+          "record_holders",
+          "records"
         ],
         "title": "CreatorStats"
       },
@@ -74345,6 +74321,37 @@
         ],
         "title": "RecordFact",
         "description": "A fact a record comparison reads, as gaps name it; timing facts share TimingMethod values."
+      },
+      "RecordFamily": {
+        "properties": {
+          "name": {
+            "$ref": "#/components/schemas/CatalogueName"
+          },
+          "criterion": {
+            "$ref": "#/components/schemas/RecordCriterion"
+          },
+          "edition": {
+            "type": "string",
+            "enum": [
+              "Java",
+              "Bedrock"
+            ]
+          },
+          "titles": {
+            "items": {
+              "$ref": "#/components/schemas/BuildTitle"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object",
+        "required": [
+          "criterion",
+          "edition",
+          "name",
+          "titles"
+        ],
+        "title": "RecordFamily"
       },
       "RecordFilterInput": {
         "properties": {

@@ -36,7 +36,7 @@ def test_portfolio_tracks_strict_improvements_within_each_edition_and_reconciles
         replace(later, id=5, opening_time=1, details_need_verification=True),
         replace(later, id=6, opening_time=7, version_ranges=(ReleaseRange(bedrock, bedrock),)),
     )
-    title = BuildTitle(7, base.catalogue_name, RecordCriterion.FASTEST, "Java")
+    title = BuildTitle(7, base.catalogue_name, RecordCriterion.FASTEST, "Java", base.catalogue_name)
     former = replace(title, record_id=8)
     portfolio = Portfolio.of(
         CreatorBuilds(tuple(b.id for b in builds), (), ()),

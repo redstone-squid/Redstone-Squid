@@ -13,10 +13,9 @@ from squid.core.builds.application.queries import (
 )
 from squid.core.builds.domain import BuildListFilters, BuildStatus
 from squid.core.catalogue.application.portfolio import Portfolio
-from squid.core.catalogue.domain.titles import CatalogueName
-from squid.core.records.domain.build_records import BuildRecords
+from squid.core.records.application.metrics import RecordHolderSummary
+from squid.core.records.domain.build_records import BuildRecords, RecordFamily
 from squid.core.unit_of_work import ReadUnitOfWork, UnitOfWorkFactory
-from squid.core.versions.domain import Edition
 
 
 @dataclass(frozen=True, slots=True)
@@ -29,37 +28,34 @@ class CatalogueStats:
 
 
 @dataclass(frozen=True, slots=True)
-class CreatorRecord:
-    id: int
-    catalogue_name: CatalogueName
-    edition: Edition
-
-
-@dataclass(frozen=True, slots=True)
 class CreatorStats:
     build_count: int
     builds_by_year: tuple[CreatorYear, ...]
     record_builds: int
     """Builds that hold a record now."""
-    records_held: tuple[CreatorRecord, ...]
-    """Headline records the builds hold now, each once; the rest follow from these."""
+    records: tuple[RecordFamily, ...]
+    """The headline records the builds hold, each once, by family; each title names its build."""
+    record_holders: tuple[RecordHolderSummary, ...]
+    """The builds holding `records`."""
     collaborators: tuple[CreatorCollaborator, ...]
     """The people sharing the most builds, most first, then by name."""
 
     @classmethod
-    def of(cls, builds: CreatorBuilds, titles: Collection[BuildRecords]) -> CreatorStats:
-        """Summarize a creator's builds and the headline records they hold."""
-        held = {
-            title.record_id: CreatorRecord(title.record_id, title.catalogue_name, title.edition)
-            for records in titles
-            for title in records.held
-            if title.headline
-        }
+    def of(
+        cls, builds: CreatorBuilds, titles: Collection[BuildRecords], holders: Sequence[PublicBuildSummary]
+    ) -> CreatorStats:
+        """Summarize a creator's builds and the headline records they hold.
+
+        `holders` are the summaries of the builds holding a headline title.
+        """
+        # A record several of the builds share is listed once, under one of them.
+        held = {title.record_id: title for records in titles for title in records.held if title.headline}
         return cls(
             len(builds.build_ids),
             builds.builds_by_year,
             sum(bool(records.held) for records in titles),
-            tuple(sorted(held.values(), key=lambda record: (record.catalogue_name.inline, record.id))),
+            RecordFamily.group(held.values()),
+            tuple(RecordHolderSummary.from_build(build) for build in holders),
             builds.collaborators,
         )
 
@@ -109,7 +105,10 @@ class CatalogueStatsService:
         async with self._uow_factory() as uow:
             builds = await uow.build_queries.creator_builds(filters)
             titles = await uow.record_queries.build_titles(builds.build_ids)
-        return CreatorStats.of(builds, titles.values())
+            holders = await uow.build_queries.get_public_summaries(
+                sorted({t.build_id for r in titles.values() for t in r.held if t.headline and t.build_id is not None})
+            )
+        return CreatorStats.of(builds, titles.values(), holders)
 
     async def specialists(self, filters: BuildListFilters) -> tuple[Specialist, ...]:
         async with self._uow_factory() as uow:

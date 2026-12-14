@@ -306,6 +306,12 @@ class FormattedTitle:
             tuple(filter(keep, self.title_tokens)), tuple(filter(keep, self.subtitle_tokens)), self.diagnostics
         )
 
+    def restriction_terms(self, ids: set[int], labels: set[str]) -> tuple[TitleToken, ...]:
+        """The terms `without_restrictions` drops, in title order."""
+        kept = self.without_restrictions(ids, labels)
+        kept_tokens = {*kept.title_tokens, *kept.subtitle_tokens}
+        return tuple(token for token in (*self.title_tokens, *self.subtitle_tokens) if token not in kept_tokens)
+
     def without_size(self) -> FormattedTitle:
         """Drop the door opening and extender length, leaving the name its other sizes share."""
 

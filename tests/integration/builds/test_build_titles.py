@@ -67,8 +67,9 @@ async def test_summaries_details_and_creator_stats_show_titles_of_approved_build
     stats = await statistics.creator_stats(BuildListFilters())
     assert (stats.build_count, stats.record_builds, (await statistics.stats()).record_builds) == (1, 1, 1)
     # An unrestricted door's records are all headlines.
-    assert {record.id for record in stats.records_held} == {title.record_id for title in titles.held if title.headline}
-    assert all(title.headline for title in titles.held)
+    assert all(title.headline and not title.restrictions for title in titles.held)
+    assert {t.record_id for family in stats.records for t in family.titles} == {t.record_id for t in titles.held}
+    assert [holder.build_id for holder in stats.record_holders] == [door_id]
 
     # Withdrawing a build keeps its published outcomes but hides its titles.
     async with build_edit_session(sessions) as session:

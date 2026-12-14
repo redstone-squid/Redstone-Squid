@@ -496,6 +496,8 @@ async def build_titles(session: AsyncSession, build_ids: Collection[int]) -> dic
         if (named := titles.get(title_id)) is None:
             continue
         title, definition = named
+        identity = title.category.identity
+        family, restrictions = definition.family_for_category(identity, title.base_title)
         current = result.all_time or bool(result.releases)
         since, until = (None, None) if tied else result.dates(current=current)
         newest = max(
@@ -506,9 +508,11 @@ async def build_titles(session: AsyncSession, build_ids: Collection[int]) -> dic
         found[build_id]["tied" if tied else "held" if current else "former"].append(
             BuildTitle(
                 title.id,
-                definition.name_for_category(title.category.identity, title.base_title),
+                definition.name_for_category(identity, title.base_title),
                 RecordCriterion(title.base_title),
                 type_cast(Edition, title.edition),
+                family,
+                restrictions,
                 all_time=result.all_time,
                 aliases=tuple(name for id_ in sorted(result.releases) for name in aliases.get(id_, ())),
                 releases=snapshot.catalogue.ranges(str(releases[id_]) for id_ in result.releases if id_ in releases),
@@ -517,8 +521,26 @@ async def build_titles(session: AsyncSession, build_ids: Collection[int]) -> dic
                 retired=not title.fingerprint,
                 release=None if newest is None else RecordRelease.from_version(newest, releases[newest]),
                 headline=(build_id, title_id) in headline_keys,
+                build_id=build_id,
             )
         )
+    # Only held titles have stored headlines. A former title is one unless a broader title the
+    # build holds or held implies it.
+    for groups in found.values():
+        categories = [
+            (t.criterion, titles[t.record_id][0].category.identity) for t in (*groups["held"], *groups["former"])
+        ]
+        groups["former"] = [
+            replace(
+                former,
+                headline=not any(
+                    criterion == former.criterion
+                    and category.is_broader_than(titles[former.record_id][0].category.identity)
+                    for criterion, category in categories
+                ),
+            )
+            for former in groups["former"]
+        ]
     return {
         build_id: BuildRecords(
             *(

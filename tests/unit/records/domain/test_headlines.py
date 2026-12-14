@@ -1,4 +1,6 @@
-from squid.core.records.domain.build_records import headline_titles
+from squid.core.catalogue.domain.titles import CatalogueName, FormalHeading
+from squid.core.records.domain import RecordCriterion, RecordRelease
+from squid.core.records.domain.build_records import BuildTitle, RecordFamily, headline_titles
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 
 
@@ -19,3 +21,31 @@ def test_headlines_are_the_records_no_broader_record_implies() -> None:
         2,
         3,
     }
+
+
+def test_families_list_headlines_held_now_first() -> None:
+    def name(text: str) -> CatalogueName:
+        return CatalogueName(FormalHeading(text, None), text)
+
+    def title(id_: int, family: str, *restrictions: str, **scope: object) -> BuildTitle:
+        full = name(" ".join((family, *restrictions)))
+        return BuildTitle(id_, full, RecordCriterion.SMALLEST, "Java", name(family), restrictions, **scope)  # type: ignore[arg-type]
+
+    old = RecordRelease(1, 1, 16, 4)
+    families = RecordFamily.group(
+        [
+            title(1, "Smallest 5x5 Door", release=old, headline=True),
+            title(2, "Smallest 5x5 Door", "No Slime", "Contained", all_time=True, headline=True),
+            title(3, "Smallest 5x5 Door", "No Slime", all_time=True, headline=True),
+            title(4, "Smallest 5x5 Door", "No Slime", "No Clocks", all_time=True),
+            title(5, "Smallest 3x3 Door", "Contained", headline=True),
+            title(6, "Smallest 4x4 Door", "Contained", release=old, headline=True),
+        ]
+    )
+
+    # Non-headline titles are left out. Held now leads, then older releases, then former.
+    assert [(f.name.inline, [t.record_id for t in f.titles]) for f in families] == [
+        ("Smallest 5x5 Door", [3, 2, 1]),
+        ("Smallest 4x4 Door", [6]),
+        ("Smallest 3x3 Door", [5]),
+    ]

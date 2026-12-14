@@ -18,6 +18,7 @@
   import RecordCard from "@/features/catalogue/RecordCard.svelte";
   import RecordDetail from "@/features/catalogue/RecordDetail.svelte";
   import RecordList from "@/features/catalogue/RecordList.svelte";
+  import RecordFamilies from "@/features/catalogue/RecordFamilies.svelte";
   import RecordRow from "@/features/catalogue/RecordRow.svelte";
   import RecordSeriesCards from "@/features/catalogue/RecordSeriesCards.svelte";
   import RecordTable from "@/features/catalogue/RecordTable.svelte";
@@ -314,35 +315,18 @@
       <RecordRow record={records.shared} />
     </List>
   </Variant>
+</Story>
+
+<Story
+  name="RecordFamilies"
+  source="features/catalogue/RecordFamilies.svelte"
+  description={m.storyRecordfamiliesDescription()}
+>
   <Variant label={m.storyOnABuildPage()}>
-    <List>
-      {#each buildPages.door.records_held ?? [] as record (record.record_id)}
-        <RecordRow {record} />
-      {/each}
-      {#each buildPages.door.records_former ?? [] as record (record.record_id)}
-        <RecordRow {record} former />
-      {/each}
-      <RecordRow
-        record={{
-          record_id: 907,
-          edition: "Java",
-          catalogue_name: {
-            formal: { first_line: m.storyFirstIris(), second_line: null },
-            inline: m.storyFirstIris(),
-          },
-          since: "2025-03-01T00:00:00Z",
-          until: "2025-04-01T00:00:00Z",
-        }}
-        former
-      />
-    </List>
+    <RecordFamilies families={buildPages.door.records ?? []} />
   </Variant>
-  <Variant label={m.storyTitleOnly()}>
-    <List>
-      {#each creator.stats.records_held as record (record.id)}
-        <RecordRow record={{ ...record, record_id: record.id }} />
-      {/each}
-    </List>
+  <Variant label={m.storyOnACreatorPage()}>
+    <RecordFamilies families={creator.stats.records} holders={creator.stats.record_holders} />
   </Variant>
 </Story>
 
