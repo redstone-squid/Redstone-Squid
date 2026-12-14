@@ -271,6 +271,12 @@ class BuildService:
             )
         ):
             return False
+        # Prepare on a detached copy, as direct edits do. Mutating the locked row
+        # can flush new assignments before save binds their tag definitions, or
+        # leave a rejected patch pending in the caller's transaction.
+        build = await self.get(target.build_id)
+        if build is None or build.revision != target.revision:
+            return False
         before = BuildState.of(build)
         try:
             patch = dict(target.patch)
