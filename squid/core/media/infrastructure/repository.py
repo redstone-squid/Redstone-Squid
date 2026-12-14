@@ -147,24 +147,25 @@ class PostgresMediaJobRepository(MediaJobRepository):
             {"build_id": build_id, "upload_id": upload_id, "medium": medium},
         )
 
-    async def claim_retained_preview(self) -> RetainedPreviewClaim | None:
-        row = (
+    async def claim_retained_previews(self) -> list[RetainedPreviewClaim]:
+        rows = (
             await self._active_session().execute(
                 text("""
-                    WITH pending AS MATERIALIZED (
+                    -- A correlated retention probe scans the builds once per pending artifact.
+                    WITH retained AS MATERIALIZED (
+                        SELECT artifact_id FROM build_retained_media WHERE submission_status = 1
+                    ), pending AS (
                         SELECT a.id FROM media_artifacts a
                         LEFT JOIN retained_media_previews p ON p.artifact_id = a.id
                         WHERE a.role = 'output' AND a.content_type IN :content_types
+                            AND a.id IN (SELECT artifact_id FROM retained)
                             AND (p.medium_content IS NULL OR p.preview_version < :version)
                             AND coalesce(p.attempts, 0) < 3
                             AND (p.retry_at IS NULL OR p.retry_at <= now())
                     ), claim AS (
                         INSERT INTO retained_media_previews (artifact_id, attempts, retry_at)
                         SELECT id, 1, now() + interval '10 minutes' FROM pending
-                        -- Probe retention for pending artifacts only; expanding the view scans every build.
-                        WHERE (SELECT true FROM build_retained_media m
-                               WHERE m.artifact_id = pending.id AND m.submission_status = 1 LIMIT 1)
-                        ORDER BY id DESC LIMIT 1
+                        ORDER BY id DESC LIMIT 8
                         ON CONFLICT (artifact_id) DO UPDATE SET
                             attempts = retained_media_previews.attempts + 1,
                             retry_at = now() + interval '10 minutes'
@@ -179,11 +180,12 @@ class PostgresMediaJobRepository(MediaJobRepository):
                         coalesce(t.sha256, a.sha256), claim.attempts
                     FROM claim JOIN media_artifacts a ON a.id = claim.artifact_id
                     LEFT JOIN media_artifacts t ON t.upload_id = a.upload_id AND t.role = 'video_thumbnail'
+                    ORDER BY a.id DESC
                 """).bindparams(bindparam("content_types", expanding=True)),
                 {"content_types": sorted(IMAGE_CONTENT_TYPES | VIDEO_CONTENT_TYPES), "version": PREVIEW_VERSION},
             )
-        ).one_or_none()
-        return RetainedPreviewClaim(*row) if row is not None else None
+        ).all()
+        return [RetainedPreviewClaim(*row) for row in rows]
 
     async def store_retained_previews(self, claim: RetainedPreviewClaim, square: bytes, medium: bytes) -> None:
         await self._active_session().execute(

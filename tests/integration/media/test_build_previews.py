@@ -149,18 +149,17 @@ async def test_link_and_retained_previews_reach_the_same_gallery(
         (("image", "https://example.com/linked.png"), ("video", "https://youtu.be/8j1c4iGM3yI")),
     )
 
-    assert await transact(factory, lambda uow: uow.media_jobs.claim_retained_preview(), commit=True) is None
+    assert await transact(factory, lambda uow: uow.media_jobs.claim_retained_previews(), commit=True) == []
     assert (await media.gallery(build))[0].thumbnail_url is None
 
     await _approve(factory, build.id)
 
-    claim = await transact(factory, lambda uow: uow.media_jobs.claim_retained_preview(), commit=True)
-    assert claim is not None
+    (claim,) = await transact(factory, lambda uow: uow.media_jobs.claim_retained_previews(), commit=True)
     assert claim.sha256 == digest
     await transact(
         factory, lambda uow: uow.media_jobs.store_retained_previews(claim, b"square", b"medium"), commit=True
     )
-    assert await transact(factory, lambda uow: uow.media_jobs.claim_retained_preview(), commit=True) is None
+    assert await transact(factory, lambda uow: uow.media_jobs.claim_retained_previews(), commit=True) == []
 
     linked = await transact(factory, lambda uow: uow.image_mirrors.claim_thumbnail(), commit=True)
     assert linked is not None
@@ -204,8 +203,7 @@ async def test_video_only_builds_are_previewed_by_their_thumbnail(
     )
     await _approve(factory, build.id)
 
-    claim = await transact(factory, lambda uow: uow.media_jobs.claim_retained_preview(), commit=True)
-    assert claim is not None
+    (claim,) = await transact(factory, lambda uow: uow.media_jobs.claim_retained_previews(), commit=True)
     assert claim.sha256 == sha256(b"thumbnail").hexdigest()
     loaded = await transact(factory, lambda uow: uow.builds.get(build.id))
     assert loaded is not None
