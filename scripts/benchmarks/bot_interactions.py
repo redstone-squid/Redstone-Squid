@@ -15,10 +15,10 @@ from squid.core.builds.models import Door
 from squid.core.pagination import Page
 from squid.core.reports.domain import ReportKind
 from squid_ui.ext.discord.testing import stage
+from tests.support.build_editor import BuildEditor
 from tests.unit.bot.catalogue.test_build_browse_state import _screen as catalogue
 from tests.unit.bot.catalogue.test_report_inbox import _group, _report
 from tests.unit.bot.catalogue.test_report_inbox import _screen as inbox
-from tests.unit.bot.submission.test_build_edit import _door, editor
 
 
 @contextmanager
@@ -39,7 +39,8 @@ async def opened(screen, samples: dict[str, list[float]], label: str) -> AsyncIt
 async def run() -> None:
     samples: dict[str, list[float]] = defaultdict(list)
     for _ in range(12):
-        screen = editor(_door(version_spec="1.20"))
+        door = Door(id=1, submission_status=BuildStatus.APPROVED, submitter_account_id=1, version_spec="1.20")
+        screen = BuildEditor(door).screen
         await screen.projection.reload()
         async with opened(screen, samples, "open editor") as ui:
             with timed(samples, "open location form"):
