@@ -1919,7 +1919,7 @@ submission-records-ties-description = It matches the record on every measure but
 story-build-of-the-week = Build of the week
 
 records-across-openings = Across door sizes
-records-region-count = { NUMBER($count) } opening regions
+records-region-this-record = This record
 records-region-unbounded = { $variable } ≥ 0
 records-region-bounded = 0 ≤ { $variable } ≤ { NUMBER($maximum) }
 records-region-ranged = { $opening } for { $bounds }

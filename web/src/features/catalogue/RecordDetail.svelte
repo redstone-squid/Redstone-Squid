@@ -372,7 +372,7 @@
     </Section>
   {/if}
   {#if record.opening_regions}
-    <OpeningRegions regions={record.opening_regions} />
+    <OpeningRegions regions={record.opening_regions} current={record.contenders?.opening} />
   {/if}
   {#if runs.length > 0}
     <Section title={m.recordByRelease()}>

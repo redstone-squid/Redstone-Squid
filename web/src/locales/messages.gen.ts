@@ -14817,15 +14817,15 @@ export function recordsAcrossOpenings(locale: Locale = getLocale()): string {
   }
 }
 
-/** { NUMBER($count) } opening regions */
-export function recordsRegionCount(args: { count: number }, locale: Locale = getLocale()): string {
+/** This record */
+export function recordsRegionThisRecord(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return formatNumber(locale, args.count) + " opening regions";
+      return "This record";
     case "zh-CN":
-      return formatNumber(locale, args.count) + " 个开口范围";
+      return "本纪录";
     case "en-XA":
-      return "[" + formatNumber(locale, args.count) + " öþéñîñĝ ŕéĝîöñš" + "·······]";
+      return "[" + "Ţĥîš ŕéçöŕđ" + "·····]";
   }
 }
 

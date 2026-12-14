@@ -1840,7 +1840,7 @@ submission-records-ties-description = 各项指标与现有纪录相同，但完
 story-build-of-the-week = 本周作品
 
 records-across-openings = 不同门洞尺寸
-records-region-count = { NUMBER($count) } 个开口范围
+records-region-this-record = 本纪录
 records-region-unbounded = { $variable } ≥ 0
 records-region-bounded = 0 ≤ { $variable } ≤ { NUMBER($maximum) }
 records-region-ranged = { $opening }，其中 { $bounds }

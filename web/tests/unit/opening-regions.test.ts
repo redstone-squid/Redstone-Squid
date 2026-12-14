@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/svelte";
+import { render, screen, within } from "@testing-library/svelte";
 import { describe, expect, it } from "vitest";
 import OpeningRegions from "@/features/catalogue/OpeningRegions.svelte";
 import type { DoorWinningRegion, PublicBuildSummary } from "@/generated/types.gen";
@@ -86,12 +86,8 @@ describe("opening regions", () => {
     expect(screen.getByText(m.recordsRegionNoHolder())).toBeVisible();
   });
 
-  it("folds long partitions behind their count", async () => {
-    const region = {
-      domain: { origin: [3, 3, 2] as [number, number, number] },
-      resolution: {},
-      configurations: [],
-    };
+  it("shows every size and marks this record's", () => {
+    const region = { resolution: {}, configurations: [] };
     render(OpeningRegions, {
       regions: {
         regions: [1, 2, 3, 4].map((width) => ({
@@ -100,10 +96,13 @@ describe("opening regions", () => {
         })),
         builds: [],
       },
+      current: "4x3x2",
     });
 
-    expect(screen.getByText("1 × 3 × 2")).not.toBeVisible();
-    await fireEvent.click(screen.getByText(m.recordsRegionCount({ count: 4 })));
     expect(screen.getByText("1 × 3 × 2")).toBeVisible();
+    const here = screen.getByText("4 × 3 × 2").closest("li");
+    if (here === null) throw new Error("Missing this record's size");
+    expect(within(here).getByText(m.recordsRegionThisRecord())).toBeVisible();
+    expect(screen.getAllByText(m.recordsRegionThisRecord())).toHaveLength(1);
   });
 });

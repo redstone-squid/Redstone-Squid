@@ -2,7 +2,6 @@
   import type { OpeningRegions } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
   import Text from "@/ui/content/Text.svelte";
-  import Disclosure from "@/ui/data/Disclosure.svelte";
   import List from "@/ui/data/List.svelte";
   import ListItem from "@/ui/data/ListItem.svelte";
   import Section from "@/ui/patterns/Section.svelte";
@@ -10,20 +9,23 @@
   import RecordHolder from "./RecordHolder.svelte";
 
   /**
-   * Who holds a smallest door record's category at each opening size. A few regions show
-   * inline; longer partitions fold behind a count so the record stays the focus.
+   * Who holds a smallest door record's category at each opening size, every size shown. The
+   * size `current` names, as `5x5x1`, is marked as this record's.
    */
-  let { regions }: { regions: OpeningRegions } = $props();
-  const INLINE_REGIONS = 3;
+  let { regions, current }: { regions: OpeningRegions; current?: string | null } = $props();
   const builds = $derived(new Map(regions.builds.map((build) => [build.id, build])));
 </script>
 
-{#snippet regionList()}
+{#snippet thisRecord()}{m.recordsRegionThisRecord()}{/snippet}
+
+<Section title={m.recordsAcrossOpenings()}>
   <List>
     {#each regions.regions as region, index (index)}
       {@const { opening, limits } = describeRegion(region)}
       {@const holders = (region.resolution.holder_ids ?? []).flatMap((id) => builds.get(id) ?? [])}
-      <ListItem title={opening} density="compact">
+      {@const here =
+        (region.domain.steps ?? []).length === 0 && region.domain.origin.join("x") === current}
+      <ListItem title={opening} density="compact" meta={here ? thisRecord : undefined}>
         {#if holders.length > 0}
           <RecordHolder {holders} />
         {:else}
@@ -35,14 +37,4 @@
       </ListItem>
     {/each}
   </List>
-{/snippet}
-
-<Section title={m.recordsAcrossOpenings()}>
-  {#if regions.regions.length > INLINE_REGIONS}
-    <Disclosure summary={m.recordsRegionCount({ count: regions.regions.length })}>
-      {@render regionList()}
-    </Disclosure>
-  {:else}
-    {@render regionList()}
-  {/if}
 </Section>
