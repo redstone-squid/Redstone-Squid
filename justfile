@@ -69,6 +69,20 @@ typecheck:
 check base="HEAD":
     uv run --locked python -m scripts.check_changes {{quote(base)}}
 
+# Show Python maintenance candidates and the last test profile.
+health base="HEAD":
+    uv run --locked python -m scripts.health {{quote(base)}}
+
+# Compare test call time and unique coverage within a selection.
+[unix]
+[positional-arguments]
+profile +args:
+    uv run --locked pytest -p scripts.pytest_profile --no-cov "$@"
+
+[windows]
+profile +args:
+    uv run --locked pytest -p scripts.pytest_profile --no-cov {{args}}
+
 # Run the full Python and catalogue checks locally. Requires Docker, Node and Bun.
 check-all: init-web lint typecheck i18n-check check-contracts test-all
     bun run --cwd web format:check

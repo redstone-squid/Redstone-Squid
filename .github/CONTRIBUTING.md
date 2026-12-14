@@ -47,6 +47,11 @@ commits. This selection follows directories and can miss callers in other packag
 `just check-all` runs the full local Python and web checks, including Docker and
 bundle budgets. CI also runs BasedPyright and browser checks.
 
+For a cleanup, `just health` lists frequently edited Python files with complex
+functions, identical bodies and possible unused code. Pass a revision to compare
+type ignores. `just profile tests/unit/records` adds a local sample of slow tests
+and the lines only they covered. Different assertions can cover the same lines.
+
 ## Framework changes
 
 Keep the [package boundaries](../tests/architecture/test_boundaries.py) intact.
