@@ -48,8 +48,8 @@ upgrade *packages:
     uv sync {{ if packages == "" { "--upgrade" } else { prepend("--upgrade-package ", packages) } }}
 
 compile:
-    uv export --locked --no-dev --no-emit-workspace --output-file requirements/base.txt
-    uv export --locked --only-dev --output-file requirements/dev.txt
+    uv export --locked --no-dev --no-emit-workspace -o requirements/base.txt --quiet
+    uv export --locked --only-dev -o requirements/dev.txt --quiet
 
 # Check Python lint and formatting without rewriting files.
 lint:
