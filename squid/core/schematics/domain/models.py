@@ -178,7 +178,7 @@ class SchematicMetrics:
     declared_author: str | None = None
     signs: tuple[SchematicSign, ...] = ()
     block_counts: dict[str, int] | None = None
-    """Non-air blocks per block state; they sum to block_count."""
+    """Non-air counts by block ID or state. Counts sum to block_count."""
 
     def blocks_by_name(self) -> tuple[tuple[str, int], ...] | None:
         """Total block_counts by block name, ignoring states, most common first.

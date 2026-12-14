@@ -24,7 +24,7 @@ class Options:
         values = (
             (ChoiceOption("source-java", "Java 1.21.0"),)
             if source == "approved_source_versions"
-            else (ChoiceOption("no-slime", "Slimeless"), ChoiceOption("no-observers", "Observerless"))
+            else (ChoiceOption("no_slime_blocks", "No Slime Blocks"), ChoiceOption("no_observers", "No Observers"))
         )
         return FormOptionSet(source, category, 1, values)
 
@@ -60,7 +60,7 @@ async def test_suggestions_preserve_player_answers_and_leave_semantic_fields_unk
     assert values["capture_width"] == 3
     assert values["display_name"] == "My door"
     assert values["source_version"] == "source-java"
-    assert values["restrictions"] == ["no-slime"]
+    assert values["restrictions"] == ["no_slime_blocks"]
     assert isinstance(values["credits"], list)
     assert values["credits"][0] == {
         "name": "Alice",

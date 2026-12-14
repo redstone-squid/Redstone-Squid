@@ -9,6 +9,7 @@ from squid.core.builds.form import GROUPED_CONTROLS_REVISION, match_choice
 from squid.core.builds.form.fields import is_empty
 from squid.core.builds.form.manifest import RELEASE_CLAIMS_REVISION
 from squid.core.errors import JSONValue
+from squid.core.schematics.domain.components import ComponentEvidence
 from squid.core.schematics.domain.doors.detection import DoorDetection
 from squid.core.schematics.domain.models import SchematicAnalysis, SchematicMetrics
 from squid.core.submissions.application.drafts import StoredDraft
@@ -165,25 +166,16 @@ class SchematicSubmissionInference:
                                 "version_compatibility", key, "The version the schematic was saved in."
                             )
                         )
-        if metrics.block_counts is not None and metrics.block_count > 0:
-            names = {state.partition("[")[0] for state, count in metrics.block_counts.items() if count > 0}
-            absent = [
-                label
-                for block, label in (
-                    ("minecraft:slime_block", "Slimeless"),
-                    ("minecraft:honey_block", "Honeyless"),
-                    ("minecraft:observer", "Observerless"),
-                )
-                if block not in names
-            ]
+        if supported := ComponentEvidence.measure(metrics).supported:
             options = await self._forms.options("approved_restrictions", draft.snapshot.category, locale=None)
-            keys: list[JSONValue] = [
-                key for label in absent if (key := match_choice(label, options.options)) is not None
-            ]
+            approved = {choice.value for choice in options.options}
+            keys: list[JSONValue] = [key for key in supported if key in approved]
             if keys:
                 candidates.append(
                     SchematicFieldSuggestion(
-                        "restrictions", keys, "Components absent from the uploaded selection's block inventory."
+                        "restrictions",
+                        keys,
+                        "Based on the uploaded block and entity inventory. Confirm the selection includes the whole build.",
                     )
                 )
         detections = self.detect(analysis)

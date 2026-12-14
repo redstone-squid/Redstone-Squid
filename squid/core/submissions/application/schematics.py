@@ -17,6 +17,7 @@ from squid.core.actors import Actor, WorkerActor
 from squid.core.artifacts import ArtifactStore
 from squid.core.errors import DataIntegrityError, InvalidStateError, NotFoundError, ValidationError
 from squid.core.schematics.application import IngestedSchematic, IngestRequest
+from squid.core.schematics.domain.components import ComponentEvidence
 from squid.core.schematics.domain.models import SCHEMATIC_FILE_SCHEMA_MAX_BYTES, SchematicAnalysis, SchematicMetrics
 from squid.core.schematics.errors import InvalidSchematicError, SchematicTooLargeError, SchematicWorkerCrashedError
 from squid.core.submissions.application.artifact_readiness import DraftSchematicSnapshot
@@ -67,15 +68,9 @@ class DraftEvidence:
                     if key in keys and (tag := OFFICIAL_TAGS.get(key))
                 )
         if measurements:
-            blocks = dict(measurements.blocks_by_name() or ())
-            for restriction, block in (
-                ("no_observers", "observer"),
-                ("no_honey_blocks", "honey_block"),
-                ("no_slime_blocks", "slime_block"),
-                ("no_note_blocks", "note_block"),
-            ):
-                if restriction in keys and blocks.get(f"minecraft:{block}") and (tag := OFFICIAL_TAGS.get(restriction)):
-                    conflicts.append((tag.name, f"minecraft:{block}"))
+            for key, block in ComponentEvidence.measure(measurements).conflicts.items():
+                if key in keys and (tag := OFFICIAL_TAGS.get(key)):
+                    conflicts.append((tag.name, block))
         return cls(measurements, matches, tuple(conflicts))
 
 
