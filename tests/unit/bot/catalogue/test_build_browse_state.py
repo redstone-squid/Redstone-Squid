@@ -27,7 +27,7 @@ from squid.core.permissions.domain.catalogue import (
     BUILD_SUBMISSION_VIEW_PENDING,
 )
 from squid.core.records.application import PublicRecordQueryService
-from squid.core.records.application.read_models import PublicRecordSummary
+from squid.core.records.application.read_models import PublicRecordSummary, RecordPage
 from squid.core.records.application.results import RecordStatus
 from squid.core.records.domain import BuildKind, RecordCriterion
 from squid.core.records.domain.models import RecordRelease
@@ -102,6 +102,9 @@ def _screen(
     default_search = AsyncMock(spec=SearchService)
     default_search.fields.return_value = DEFAULT_FIELD_REGISTRY
     default_search.search.return_value = SearchPage(hits=(), total=0, next=None, prev=None)
+    if records is None:
+        records = AsyncMock(spec=PublicRecordQueryService)
+        records.list_page.return_value = RecordPage(items=(), total=0, next=None, prev=None)
     schematics = Mock(
         spec=SchematicService, available=schematics_available, videos=Mock(enabled=True) if video_enabled else None
     )
@@ -119,7 +122,7 @@ def _screen(
             build_queries=queries,
             search=search or default_search,
             schematics=schematics,
-            public_records=records or AsyncMock(spec=PublicRecordQueryService),
+            public_records=records,
             accounts=accounts or AsyncMock(spec=AccountService),
         )
     )
@@ -150,7 +153,7 @@ async def test_public_detail_rechecks_visibility_before_rendering() -> None:
 async def test_search_opens_full_build_and_preserves_results(records: bool) -> None:
     accounts = AsyncMock(spec=AccountService)
     accounts.get_public_profile.return_value.name = "Alice"
-    screen = _screen(initial_id=None, schematics_available=True, accounts=accounts)
+    screen = _screen(initial_id=None, initial_records=records, schematics_available=True, accounts=accounts)
     hit = (
         RecordSearchHit("record:10", catalogue_name("Fastest door", "Java"), 7, "Door", RecordCriterion.FASTEST)
         if records
@@ -197,7 +200,7 @@ async def test_only_the_submitter_or_an_editor_gets_edit(submitter_account_id: i
 
 async def test_records_open_holders_and_preserve_the_selected_record() -> None:
     records = AsyncMock(spec=PublicRecordQueryService)
-    records.list_page.return_value = Page(
+    records.list_page.return_value = RecordPage(
         items=(_summary(1, catalogue_name("Smallest 2x2 door"), holders=(7, 9)),),
         total=1,
         next=None,

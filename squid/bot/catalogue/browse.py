@@ -489,7 +489,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
     _results: SearchScreen | None = sl.state(None, opaque=True)
     _show_search_help: bool = sl.state(False)
     _search_fields: FieldRegistry = sl.state(DEFAULT_FIELD_REGISTRY, opaque=True)
-    _tab_entry: tuple[CatalogueQuery, str, SearchMode] = sl.state()
+    _query_on_entry: CatalogueQuery = sl.state()
     _guided: GuidedSearch | None = sl.state(None, opaque=True)
     _mode: Literal["builds", "records", "tools"] = sl.state("builds")
     _selected: sp.Browser[Build, ComponentsV2Target, AppRequest] | None = sl.state(None, opaque=True)
@@ -518,7 +518,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
             SearchScope.BUILDS: CatalogueSearch(CatalogueQuery()),
             SearchScope.RECORDS: CatalogueSearch(CatalogueQuery(RecordQuery(None, ""))),
         }
-        self._tab_entry = self._search.selection
+        self._query_on_entry = self._search.query
         self._records = {
             version: record_browser(client, self._open_holder, version_scope=version)
             for version in RecordVersionShortcut
@@ -630,7 +630,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
                 query = CatalogueQuery.from_text(parser, "", typed=False)
             field = parser.registry.resolve(preference.sort.removeprefix("-"))
             self._searches[scope].apply(query, preference.sort if field is not None and field.supports_sort else "")
-        self._tab_entry = self._search.selection
+        self._query_on_entry = self._search.query
         if self._search.query.text or self._search.sort:
             await self._run_search(self._search.query, self._search.sort, registry=self._search_fields)
 
@@ -800,8 +800,8 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
     async def _switch(self, mode: Literal["builds", "records", "tools"], event: sl.ActionEventView) -> None:
         if mode == self._mode:
             return
-        # Merely visiting a tab must leave the other tab's saved preferences intact.
-        if self._mode != "tools" and self._search.selection != self._tab_entry:
+        # Visiting or sorting a tab must leave the other tab's saved filters intact.
+        if self._mode != "tools" and self._search.query != self._query_on_entry:
             scope = SearchScope.RECORDS if self._mode == "builds" else SearchScope.BUILDS
             other = self._searches[scope]
             parser = SearchQueryParser(self._search_fields, scope=scope)
@@ -813,7 +813,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
             self._prepare_search_help()
             expanded = self._guided is not None
             self._guided = None
-            self._tab_entry = self._search.selection
+            self._query_on_entry = self._search.query
             if self._search.query.parsed.expression is not None or self._search.sort:
                 await self._run_search(self._search.query, self._search.sort)
             if expanded:

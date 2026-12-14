@@ -73,10 +73,6 @@ class CatalogueSearch(sl.Reactive):
     def __init__(self, query: CatalogueQuery) -> None:
         self.query = query
 
-    @property
-    def selection(self) -> tuple[CatalogueQuery, str, SearchMode]:
-        return self.query, self.sort, self.mode
-
     def apply(self, query: CatalogueQuery, sort: str, creators: Mapping[str, str] | None = None) -> None:
         self.query = query
         self.sort = sort
