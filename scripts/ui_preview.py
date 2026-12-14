@@ -2,15 +2,20 @@
 
 import argparse
 import logging
+import os
+import sys
 from contextlib import suppress
 from dataclasses import replace
 from pathlib import Path
 from typing import Any, cast
+from weakref import WeakSet
 
-from aiohttp import WSMsgType, web
+import anyio
+from aiohttp import WSCloseCode, WSMsgType, web
 
 import squid_ui.ext.discord as sd
 from scripts.ui_scenarios import SCREENS, PreviewScreen
+from squid import PROJECT_ROOT
 from squid.core.i18n import DEFAULT_LOCALE, SUPPORTED_LOCALES, localization_for
 from squid_i18n import Localization, localization_scope
 from squid_ui.ext.discord import scene
@@ -157,7 +162,7 @@ class PreviewSession:
                 self.feedback.append(f"{type(error).__name__} · {error}")
 
 
-def preview_app(default_screen: str) -> web.Application:
+def preview_app(default_screen: str, sockets: WeakSet[web.WebSocketResponse]) -> web.Application:
     async def connect(request: web.Request) -> web.WebSocketResponse:
         if request.headers.get("Origin") != f"http://{request.host}":
             raise web.HTTPForbidden()
@@ -171,6 +176,7 @@ def preview_app(default_screen: str) -> web.Application:
             raise web.HTTPBadRequest()
         socket = web.WebSocketResponse(heartbeat=30)
         await socket.prepare(request)
+        sockets.add(socket)
         await socket.send_json(
             {
                 "choices": {"screen": list(SCREENS), "scenario": list(scenarios), "locale": sorted(SUPPORTED_LOCALES)},
@@ -221,9 +227,61 @@ def preview_app(default_screen: str) -> web.Application:
     return app
 
 
+def source_times() -> dict[Path, int]:
+    patterns = (
+        "squid/bot/**/*.py",
+        "squid/locales/**/*.ftl",
+        "packages/*/src/**/*.py",
+        "packages/*/src/**/*.ftl",
+        "tests/support/*.py",
+        "scripts/ui_*.*",
+    )
+    times: dict[Path, int] = {}
+    for pattern in patterns:
+        for path in PROJECT_ROOT.glob(pattern):
+            # Editors may replace a file between globbing and stat.
+            with suppress(FileNotFoundError):
+                times[path] = path.stat().st_mtime_ns
+    return times
+
+
+async def run(screen: str, port: int) -> None:
+    sockets: WeakSet[web.WebSocketResponse] = WeakSet()
+    runner = web.AppRunner(preview_app(screen, sockets), handle_signals=True, shutdown_timeout=2)
+    await runner.setup()
+    try:
+        site = web.TCPSite(runner, "127.0.0.1", port)
+        await site.start()
+        print(f"Discord preview at {site.name} · watching for changes", flush=True)
+        loaded = checked = source_times()
+        while True:
+            await anyio.sleep(0.75)
+            current = await anyio.to_thread.run_sync(source_times)
+            if current == checked:
+                continue
+            checked = current
+            # Keep the last working preview open during an incomplete edit.
+            try:
+                for path, modified in current.items():
+                    if path.suffix == ".py" and loaded.get(path) != modified:
+                        compile(path.read_bytes(), path, "exec")
+            except (OSError, SyntaxError) as error:
+                print(error, flush=True)
+                continue
+            break
+        await site.stop()
+        for socket in list(sockets):
+            await socket.close(code=WSCloseCode.SERVICE_RESTART)
+    finally:
+        await runner.cleanup()
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("screen", choices=list(SCREENS), default="BuildEditScreen", nargs="?")
     parser.add_argument("--port", type=int, default=8003)
     args = parser.parse_args()
-    web.run_app(preview_app(args.screen), host="127.0.0.1", port=args.port, shutdown_timeout=2)
+    with suppress(KeyboardInterrupt, web.GracefulExit):
+        anyio.run(run, args.screen, args.port)
+        # Keep the process owned by the demo supervisor, including across reloads.
+        os.execv(sys.executable, sys.orig_argv)

@@ -199,8 +199,26 @@ socket.onmessage = ({ data }) => {
   render();
   if (frame.modal && !dialog.open) showModal(frame.modal);
 };
-socket.onclose = () => {
+socket.onclose = async ({ code }) => {
   live.inert = true;
+  if (code === 1012) {
+    dialog.close();
+    feedback.textContent = "Source changed. Restarting preview…";
+    for (let attempt = 0; attempt < 60; attempt++) {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      try {
+        const response = await fetch("/", {
+          method: "HEAD",
+          cache: "no-store",
+        });
+        if (response.ok) return location.reload();
+      } catch {
+        // The new process is still importing the bot.
+      }
+    }
+    feedback.textContent = "Restart failed. Check the preview terminal.";
+    return;
+  }
   if (!feedback.textContent || feedback.textContent === "Connecting…")
     feedback.textContent = "Preview disconnected. Restart to reconnect.";
 };
