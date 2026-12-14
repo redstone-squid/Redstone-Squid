@@ -276,22 +276,19 @@ class BuildDraftEditor:
                 await uow.submission_drafts.finish_edit(draft_id, result, Instant.now())
                 await uow.commit()
                 return result
+            # Editing an unofficial name also rebuilds the corresponding list of approved names.
             options = {
-                key: (await self.forms.options(key, current.snapshot.category, locale=locale)).options
-                for field, key in (("restrictions", "approved_restrictions"), ("patterns", "approved_patterns"))
-                if answers.get(field) != saved.answers.get(field)
+                catalogue: (await self.forms.options(catalogue, current.snapshot.category, locale=locale)).options
+                for field, proposals, catalogue in (
+                    ("restrictions", "restriction_proposals", "approved_restrictions"),
+                    ("patterns", "pattern_proposals", "approved_patterns"),
+                )
+                if any(answers.get(key) != source.answers.get(key) for key in (field, proposals))
             }
-            for field, catalogue in (("restrictions", "approved_restrictions"), ("patterns", "approved_patterns")):
-                keys = answers.get(field)
-                if (
-                    keys != source.answers.get(field)
-                    and isinstance(keys, list)
-                    and any(key not in {choice.value for choice in options[catalogue]} for key in keys)
-                ):
-                    message = "The selected catalogue option is no longer available."
-                    raise ValidationError(message)
+            # Compare against the answers the editor actually saw. A reload can reorder tags.
+            original = BuildAnswers(source.answers, saved.unresolved)
             state = BuildState.of(build)
-            edited = saved.edited(state, answers, options)
+            edited = original.edited(state, answers, options)
             changeset = state.diff(edited)
             if comment:
                 changeset["comment"] = comment

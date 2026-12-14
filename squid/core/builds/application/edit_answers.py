@@ -30,7 +30,7 @@ from squid.core.builds.form import CURRENT_SUBMISSION_SCHEMA_REVISION, ChoiceOpt
 from squid.core.builds.form.binding import DETAIL_FIELDS, SPEC_FIELDS, answers_from_spec, spec_from_answers
 from squid.core.builds.form.manifest import UNOFFICIAL_TAG_EDIT_REVISION
 from squid.core.builds.models import Build
-from squid.core.errors import JSONValue
+from squid.core.errors import JSONValue, ValidationError
 from squid.core.tags.domain import TagSemanticKind
 
 type CatalogueOptions = Mapping[str, Sequence[ChoiceOption]]
@@ -190,7 +190,10 @@ def _strings(value: JSONValue | None) -> tuple[str, ...]:
 def _names(keys: JSONValue, options: CatalogueOptions, source: str) -> tuple[str, ...]:
     labels = {choice.value: choice.label for choice in options.get(source, ())}
     items = keys if isinstance(keys, list) else []
-    return tuple(labels[key] for key in items if isinstance(key, str) and key in labels)
+    if any(not isinstance(key, str) or key not in labels for key in items):
+        message = "The selected catalogue option is no longer available."
+        raise ValidationError(message)
+    return tuple(labels[key] for key in items if isinstance(key, str))
 
 
 __all__ = ["BuildAnswers", "CatalogueOptions"]
