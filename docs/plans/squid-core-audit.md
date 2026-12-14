@@ -1,5 +1,7 @@
 # Core package audit
 
+Historical findings at `a4ebdbefc`. See the [audit summary](squid-package-audit.md) for fixes.
+
 Paths below start in `squid/core/` unless otherwise indicated. The findings cover application and domain code, including repositories owned by individual domains.
 
 ## Fix the failures first
@@ -16,21 +18,8 @@ Paths below start in `squid/core/` unless otherwise indicated. The findings cove
 - **Form choices synchronously depend on server discovery.** `submissions/infrastructure/suggestion_options.py:options` builds compatibility choices by awaiting each configured unversioned server in sequence. A cold read can wait up to two seconds per address, including when a server fails to advertise a usable release. The cache and approved-release lookup bound repeat work. Decide whether forms need a live server probe on the read path or can use a periodically refreshed snapshot. The current module also chooses user-facing English labels while receiving a locale argument.
 - **The Sheets integration has no in-repository application caller.** `google/interface.py` constructs and caches a gspread client. Repository-wide usage search reaches its README, bot process credential configuration, configuration tests and dependencies. No bot, worker or API operation obtains that client. Confirm whether anyone imports it outside the repository before deciding whether to remove or separately package it.
 
-## Coverage and stopping point
-
-The inventory covered 589 Python sources in 56 immediate core directories or standalone modules outside persistence, plus the reference assets, inference prompt and Sheets README. All Python sources were parsed for import direction, unused module candidates and identical method bodies. These are structural sweeps. Selected caller traces and one executable export check supplied the deeper evidence above.
-
-- Catalogue and authoring covered builds, catalogue, collections, door ranges, edits, records, schematics, search, submissions, suggestions, tags and versions.
-- Identity and community covered accounts, auth, CLI auth, community, Google, Minecraft auth, permissions, reports, settings and voting.
-- Delivery and lifecycle covered artifacts, diagnostics, events, idempotency, media, messages, notifications, posts, reactions, starboard and sync.
-- Shared modules included actors, cache, catalogue exports, concurrency, errors, exports, filters, i18n, locks, observability, option revisions, pagination, replay, review queues, scores, sentinel, sponsors, units of work, validation, vocabulary, work activity and worker context.
-
-Follow-up traced apparent orphan modules through scripts, subprocess entry points, deployment and tests. The rules-review script, official-tag sync, range subprocess and threaded schematic adapter have identifiable consumers. A further pass checked voting filters against review queue totals, suggestion cache keys against locale normalization, and export file cleanup on exceptions. These checks yielded no additional material finding.
-
-## Independent follow-up
+## Vote counts and media limits
 
 - **A final poll count can close after a temporary member lookup failure.** A readable vote card can contain a reaction whose weight depends on guild roles. If the member lookup raises, `BallotRecounter._apply` logs it, leaves the ballot unresolved, and preserves the reaction. `count_cards` reports only unreadable *cards*, so it can return an empty failure list. `VoteService._count_and_close` then closes the poll, leaving an observed vote uncounted. Distinguish an unavailable lookup from confirmed ineligibility and ambiguous user choices. Carry transient failures through the existing retry and staff-review transition. Cover final closure with a readable card and a failing member adapter. [Recount](../../squid/core/voting/application/recount.py) · [Final transition](../../squid/core/voting/application/services.py) · [Existing ordinary-recount test](../../tests/unit/voting/application/test_recount.py)
 - **Recounts resolve the same identity once per reaction.** For every user on every alias on every reachable card, `count_cards` calls `DiscordVoterLookup.voter_account_id` before grouping reactions by voter. Each call opens an account unit of work. Someone reacting on multiple mirrored cards incurs repeated database lookups during an eight-minute final-count deadline. Collect unique Discord IDs and resolve them in batches. Measure lookups against distinct users on a poll mirrored into multiple guilds. [Account lookup](../../squid/core/accounts/application/services.py)
 - **Media policy can differ between admitting a file and applying it to an edit.** The worker and job service can share a caller-supplied `MediaLimits`, but draft readiness constructs its own default in bootstrap and the edit-file repository calls `assess_media(..., MediaLimits())` directly. Today's default values agree. An installation or test changing only the job-service policy can accept media that finalization rejects, or assess a smaller allowance inconsistently. Pass the same policy through admission, readiness, and edit application, then exercise a non-default limit across the complete draft path. [Job wiring](../../squid/bootstrap/__init__.py) · [Readiness wiring](../../squid/bootstrap/submissions.py) · [Edit attachment assessment](../../squid/core/submissions/infrastructure/edit_files.py)
-
-A reviewer from the API and persistence sweep independently checked the populated record-export mismatch and traced search hydration, ranked export pagination, record choice invalidation, media aggregate accounting, and final vote recount. A second check compared the recount result with its poll transition and tests, the search holder reads with their visibility filters, and each media-policy constructor with the service that consumes it. It surfaced no further distinct issue.
