@@ -15,14 +15,18 @@
    it untouched produce different [edits](edits.md).
 4. With Docker running, check inserts and updates with
    `just test tests/integration/builds/test_build_round_trip.py`.
-   Review the search projection and record rules if the field affects either.
+
+For timings, [define the field](../squid/core/builds/domain/timing.py) and
+[its label](../squid/core/vocabulary.py). Search and Discord cards read
+`Build.timings()`. Only entrance movement uses timing conventions. Record
+[ranking order](../squid/core/records/domain/models.py) also determines how
+to read older holder snapshots.
 
 ## Expose a field in the catalogue
 
-For `GET /v1/builds`, follow [list_builds](../squid/api/v1/builds.py) to
-[PublicBuildSummary](../squid/core/builds/application/queries.py). Search and
-vote responses also use this summary. If only a detail page needs the field,
-add it to [BuildDetail](../squid/api/v1/schemas/builds.py) instead.
+Build listings, search and votes use [PublicBuildSummary](../squid/core/builds/application/queries.py).
+Put detail-only fields on [BuildDetail](../squid/api/v1/schemas/builds.py).
+Build and record lists and exports share [measurement bounds](../squid/api/v1/catalogue_parameters.py).
 
 Run `just init-web` once and `just generate-api` when the response changes.
 Commit the OpenAPI and SDK changes together. Follow the generated `buildsList`
