@@ -221,27 +221,34 @@ async def test_records_open_holders_and_preserve_the_selected_record() -> None:
         ui.assert_within_limits()
 
 
-@pytest.mark.parametrize("records", [False, True])
-async def test_query_expression_is_submitted_from_the_guided_search(records: bool) -> None:
-    screen = _screen(initial_id=None, initial_records=records)
-    async with stage(screen) as ui:
+async def test_guided_search_keeps_typed_text_across_tabs() -> None:
+    service = AsyncMock(spec=SearchService)
+    service.fields.return_value = DEFAULT_FIELD_REGISTRY
+    service.search.return_value = SearchPage(hits=(), total=0, next=None, prev=None)
+    async with stage(_screen(initial_id=None, search=service)) as ui:
         typed = "  door   KIND:door  "
         await ui.press("guided-search")
         form = await ui.press("advanced", expect="form")
         await form.submit({"query": typed})
-        request = cast(AsyncMock, screen._client.current_application().search).search.call_args.args[0]
-        assert request.mode is SearchMode.LEXICAL
-        assert request.scope is (SearchScope.RECORDS if records else SearchScope.BUILDS)
-        assert isinstance(request.parsed_query, RecordQuery if records else BuildQuery)
-        normalized = "door AND kind:door" + (" AND version_scope:all_time" if records else "")
-        assert request.parsed_query.normalized == normalized
-        assert request.query == typed
-        await ui.press("guided-search")
+        builds = service.search.call_args.args[0]
+        assert builds.mode is SearchMode.LEXICAL
+        assert builds.scope is SearchScope.BUILDS
+        assert isinstance(builds.parsed_query, BuildQuery)
+        assert builds.parsed_query.normalized == "door AND kind:door"
+        assert builds.query == typed
         assert ui.has_text(typed)
-        await ui.press("guided-search")
+
+        await ui.press("all-records")
+        records = service.search.call_args.args[0]
+        assert records.scope is SearchScope.RECORDS
+        assert isinstance(records.parsed_query, RecordQuery)
+        assert records.parsed_query.normalized == "door AND kind:door AND version_scope:all_time"
+        assert records.query == typed
+        assert ui.has_text("## Records")
+
+        await ui.press("all-builds")
+        assert ui.has_text("## Search results")
         form = await ui.press("advanced", expect="form")
         query_input = next(item for item in form.modal.walk_children() if isinstance(item, discord.ui.TextInput))
         assert query_input.default == typed
-        assert ("## Records" if records else "## Search results") in ui.texts()
-        assert not ui.has_text("Search by meaning")
         ui.assert_within_limits()

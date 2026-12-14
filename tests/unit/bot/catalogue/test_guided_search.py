@@ -23,8 +23,7 @@ pytestmark = pytest.mark.usefixtures("discord_screen_context")
 
 def editor(query: str = "") -> GuidedSearch:
     parser = SearchQueryParser(scope=SearchScope.BUILDS)
-    search = CatalogueSearch()
-    search.query = CatalogueQuery.from_text(parser, query)
+    search = CatalogueSearch(CatalogueQuery.from_text(parser, query))
     return GuidedSearch(search, parser=parser, on_apply=AsyncMock(side_effect=search.apply))
 
 

@@ -65,10 +65,17 @@ OPERATORS = {
 class CatalogueSearch(sl.Reactive):
     """The search shown in the catalogue summary and its open filter panel."""
 
-    query: CatalogueQuery = sl.state(CatalogueQuery())
+    query: CatalogueQuery = sl.state()
     sort: str = sl.state("")
     mode: SearchMode = sl.state(SearchMode.LEXICAL)
     creators: Mapping[str, str] = sl.state(factory=dict, opaque=True)
+
+    def __init__(self, query: CatalogueQuery) -> None:
+        self.query = query
+
+    @property
+    def selection(self) -> tuple[CatalogueQuery, str, SearchMode]:
+        return self.query, self.sort, self.mode
 
     def apply(self, query: CatalogueQuery, sort: str, creators: Mapping[str, str] | None = None) -> None:
         self.query = query
@@ -113,11 +120,6 @@ class GuidedSearch(sl.Component[ComponentsV2Target, AppRequest]):
         assert expression is not None
         path, _ = query_leaves(expression)[index]
         await self._apply_expression(replace_clause(expression, path, replacement))
-
-    async def _append(self, *additions: QueryExpression) -> None:
-        expression = self.search.query.parsed.expression
-        clauses = additions if expression is None else (expression, *additions)
-        await self._apply_expression(combine_clauses(BooleanOperator.AND, *clauses))
 
     @override
     def render(self) -> tuple[AppNode, ...]:
@@ -583,7 +585,9 @@ class GuidedSearch(sl.Component[ComponentsV2Target, AppRequest]):
             await self._change_field(request_event)
         elif self.filter_picker is not None:
             self.filter_picker.picked = ()
-        await self._append(*additions)
+        expression = self.search.query.parsed.expression
+        clauses = additions if expression is None else (expression, *additions)
+        await self._apply_expression(combine_clauses(BooleanOperator.AND, *clauses))
         first_value = len(self.clauses) - len(query_leaves(addition))
         event.reveal(sl.element_ref(sl.semantic.FormTrigger, f"edit-{first_value}"))
 

@@ -1,7 +1,6 @@
 """Canonical build catalogue, review, and schematic workspace."""
 
 from collections.abc import Awaitable, Callable, Mapping, Sequence
-from dataclasses import dataclass, replace
 from functools import partial
 from typing import Any, Literal, Self, cast, override
 from urllib.parse import urlencode
@@ -474,13 +473,6 @@ class _BuildDetail(sl.Component[ComponentsV2Target, AppRequest]):
         await self._refresh_posts(self._build_id)
 
 
-@dataclass(frozen=True, slots=True)
-class _TabSearch:
-    query: CatalogueQuery = CatalogueQuery()
-    sort: str = ""
-    mode: SearchMode = SearchMode.LEXICAL
-
-
 class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
     """A live build workspace that ends when replaced or timed out."""
 
@@ -497,8 +489,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
     _results: SearchScreen | None = sl.state(None, opaque=True)
     _show_search_help: bool = sl.state(False)
     _search_fields: FieldRegistry = sl.state(DEFAULT_FIELD_REGISTRY, opaque=True)
-    _build_search: _TabSearch = sl.state(_TabSearch())
-    _record_search: _TabSearch = sl.state(_TabSearch(query=CatalogueQuery(RecordQuery(None, ""))))
+    _tab_entry: tuple[CatalogueQuery, str, SearchMode] = sl.state()
     _guided: GuidedSearch | None = sl.state(None, opaque=True)
     _mode: Literal["builds", "records", "tools"] = sl.state("builds")
     _selected: sp.Browser[Build, ComponentsV2Target, AppRequest] | None = sl.state(None, opaque=True)
@@ -523,8 +514,11 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
         self._help_panels: dict[SearchScope, sp.Tabs[ComponentsV2Target, AppRequest]] = {}
         self._client = client
         self._mode = "records" if initial_records else "builds"
-        self._search = CatalogueSearch()
-        self._search.query = self._record_search.query if self._mode == "records" else self._build_search.query
+        self._searches = {
+            SearchScope.BUILDS: CatalogueSearch(CatalogueQuery()),
+            SearchScope.RECORDS: CatalogueSearch(CatalogueQuery(RecordQuery(None, ""))),
+        }
+        self._tab_entry = self._search.selection
         self._records = {
             version: record_browser(client, self._open_holder, version_scope=version)
             for version in RecordVersionShortcut
@@ -635,14 +629,10 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
                 # A field may have been retired since this preference was saved.
                 query = CatalogueQuery.from_text(parser, "", typed=False)
             field = parser.registry.resolve(preference.sort.removeprefix("-"))
-            tab = _TabSearch(query, preference.sort if field is not None and field.supports_sort else "")
-            if scope is SearchScope.RECORDS:
-                self._record_search = tab
-            else:
-                self._build_search = tab
-        active = self._record_search if self._mode == "records" else self._build_search
-        if active.query.text or active.sort:
-            await self._run_search(active.query, active.sort, registry=self._search_fields)
+            self._searches[scope].apply(query, preference.sort if field is not None and field.supports_sort else "")
+        self._tab_entry = self._search.selection
+        if self._search.query.text or self._search.sort:
+            await self._run_search(self._search.query, self._search.sort, registry=self._search_fields)
 
     async def _save_preferences(self) -> None:
         if self._actor_account_id is not None:
@@ -810,24 +800,12 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
     async def _switch(self, mode: Literal["builds", "records", "tools"], event: sl.ActionEventView) -> None:
         if mode == self._mode:
             return
-        if self._mode != "tools":
-            active = _TabSearch(self._search.query, self._search.sort, self._search.mode)
-            if self._mode == "builds" and active != self._build_search:
-                self._build_search = active
-                self._record_search = replace(
-                    self._record_search,
-                    query=self._record_search.query.with_shared_from(
-                        SearchQueryParser(self._search_fields, scope=SearchScope.RECORDS), active.query
-                    ),
-                )
-            elif self._mode == "records" and active != self._record_search:
-                self._record_search = active
-                self._build_search = replace(
-                    self._build_search,
-                    query=self._build_search.query.with_shared_from(
-                        SearchQueryParser(self._search_fields, scope=SearchScope.BUILDS), active.query
-                    ),
-                )
+        # Merely visiting a tab must leave the other tab's saved preferences intact.
+        if self._mode != "tools" and self._search.selection != self._tab_entry:
+            scope = SearchScope.RECORDS if self._mode == "builds" else SearchScope.BUILDS
+            other = self._searches[scope]
+            parser = SearchQueryParser(self._search_fields, scope=scope)
+            other.apply(other.query.with_shared_from(parser, self._search.query), other.sort)
         self._results = None
         self._mode = mode
         self._selected = None
@@ -835,11 +813,9 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
             self._prepare_search_help()
             expanded = self._guided is not None
             self._guided = None
-            saved = self._record_search if mode == "records" else self._build_search
-            self._search.apply(saved.query, saved.sort)
-            self._search.mode = saved.mode
-            if saved.query.parsed.expression is not None or saved.sort:
-                await self._run_search(saved.query, saved.sort)
+            self._tab_entry = self._search.selection
+            if self._search.query.parsed.expression is not None or self._search.sort:
+                await self._run_search(self._search.query, self._search.sort)
             if expanded:
                 await self._open_search_editor()
         await self._browser.return_to_overview(event)
@@ -1026,6 +1002,10 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
             on_apply=self._apply_search,
             actions=self._search_actions,
         )
+
+    @property
+    def _search(self) -> CatalogueSearch:
+        return self._searches[self._search_scope]
 
     @property
     def _search_scope(self) -> SearchScope:
