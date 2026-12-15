@@ -106,8 +106,6 @@ class _ComputedNode(_ReactiveSource):
     def read(self) -> Any:
         try:
             cache = self._validated_cache()
-        except AtomicResourcePending:
-            raise
         except Exception:
             self._record_failed_inputs()
             raise
