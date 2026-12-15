@@ -44,8 +44,6 @@ CREATE INDEX search_documents_scope_idx ON public.search_documents USING btree (
 
 CREATE INDEX search_documents_search_vector_idx ON public.search_documents USING gin (search_vector);
 
-CREATE INDEX search_documents_title_trgm_idx ON public.search_documents USING gin (normalized_title public.gin_trgm_ops);
-
 CREATE TRIGGER search_documents_enqueue_dependents_delete AFTER DELETE ON public.search_documents REFERENCING OLD TABLE AS old_rows FOR EACH STATEMENT EXECUTE FUNCTION public.enqueue_dependent_record_search();
 
 CREATE TRIGGER search_documents_enqueue_dependents_insert AFTER INSERT ON public.search_documents REFERENCING NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION public.enqueue_dependent_record_search();

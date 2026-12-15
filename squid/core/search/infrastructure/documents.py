@@ -13,17 +13,18 @@ PostgreSQL indexes exactly the terms that queries and the explainer look for.
 import hashlib
 import json
 from collections import defaultdict
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from decimal import Decimal
+from itertools import chain
 
 from whenever import Instant
 
 from squid.core.search.application.fields import DEFAULT_FIELD_REGISTRY, FieldRegistry
 from squid.core.search.domain import FieldValue, FreeTextWeight
-from squid.core.search.domain.text import terms
+from squid.core.search.domain.text import TextAnalysis, is_cjk, terms
 
-PROJECTION_FORMAT = 1
+PROJECTION_FORMAT = 2
 """Bump when the stored form of a document changes, so every document is rewritten."""
 
 _MAX_POSITION = 16383
@@ -54,7 +55,7 @@ class SearchProjection:
                 "description": self.description,
                 "status": self.status,
                 "document_data": self.document_data,
-                "values": [(value.field, value.value, value.holder_build_id) for value in self.values],
+                "values": [(v.field, v.value, v.holder_build_id, v.locale) for v in self.values],
             }
         )
 
@@ -70,6 +71,8 @@ class IndexedValue:
     holder_build_id: int | None
     text: str | None = None
     normalized: str | None = None
+    locale: str | None = None
+    unit_sequence: str | None = None
     term_vector: str | None = None
     numeric: Decimal | None = None
     timestamp: Instant | None = None
@@ -98,7 +101,7 @@ def index_document(projection: SearchProjection, registry: FieldRegistry = DEFAU
     """Derive the stored rows and vectors of a projection."""
     values: list[IndexedValue] = []
     ordinals: dict[str, int] = defaultdict(int)
-    weighted: list[tuple[tuple[str, ...], FreeTextWeight]] = []
+    weighted: list[tuple[TextAnalysis, FreeTextWeight]] = []
     embedded: dict[str, None] = {}
     vocabulary: set[str] = set()
     shared_restrictions = projection.resource_kind == "record" and any(
@@ -115,8 +118,8 @@ def index_document(projection: SearchProjection, registry: FieldRegistry = DEFAU
         elif isinstance(value, Instant):
             values.append(IndexedValue(item.field, ordinal, item.holder_build_id, timestamp=value))
         else:
-            value_terms = terms(value)
-            vocabulary.update(value_terms)
+            analysis = TextAnalysis.from_value(value)
+            vocabulary.update(term for term in analysis.terms if not is_cjk(term))
             # The tag document stores exact spellings. Keep their weighted positions
             # here so bare queries, phrases and existing vector hashes stay unchanged.
             if not (shared_restrictions and item.field == "restriction"):
@@ -126,13 +129,15 @@ def index_document(projection: SearchProjection, registry: FieldRegistry = DEFAU
                         ordinal,
                         item.holder_build_id,
                         text=value,
-                        normalized=" ".join(value_terms),
-                        term_vector=tsvector_literal(((value_terms, None),)),
+                        normalized=" ".join(analysis.terms),
+                        locale=item.locale,
+                        unit_sequence=analysis.unit_sequence,
+                        term_vector=tsvector_literal(((analysis, None),)),
                     )
                 )
             definition = registry.stored(item.field)
-            if definition is not None and definition.free_text is not None and value_terms:
-                weighted.append((value_terms, definition.free_text))
+            if definition is not None and definition.free_text is not None and analysis.terms:
+                weighted.append((analysis, definition.free_text))
                 if item.holder_build_id is None:
                     embedded[value] = None
     heading = terms(" ".join(part for part in (projection.title, projection.subtitle) if part))
@@ -149,20 +154,20 @@ def index_document(projection: SearchProjection, registry: FieldRegistry = DEFAU
     )
 
 
-def tsvector_literal(values: Iterable[tuple[Sequence[str], FreeTextWeight | None]]) -> str:
+def tsvector_literal(values: Iterable[tuple[TextAnalysis, FreeTextWeight | None]]) -> str:
     """Write terms as a tsvector, one value after another.
 
     A one-position gap separates values, so a phrase never matches across two
-    values. Terms are letters and digits only, so quoting needs no escapes.
+    values. Adjacent CJK pairs share the position of their first character.
     """
     positions: dict[str, list[str]] = defaultdict(list)
-    cursor = 0
-    for value_terms, weight in values:
-        for offset, term in enumerate(value_terms, start=1):
+    cursor = 1
+    for analysis, weight in values:
+        for offset, term in chain(enumerate(analysis.terms), analysis.pairs):
             entries = positions[term]
             if len(entries) < _MAX_POSITIONS_PER_TERM:
                 entries.append(f"{min(cursor + offset, _MAX_POSITION)}{weight or ''}")
-        cursor += len(value_terms) + 1
+        cursor += len(analysis.terms) + 1
     return " ".join(f"'{term}':{','.join(entries)}" for term, entries in positions.items())
 
 

@@ -3,8 +3,8 @@
 from dataclasses import replace
 from decimal import Decimal
 
-from squid.core.search.domain import FieldValue, FreeTextWeight
-from squid.core.search.infrastructure.documents import SearchProjection, index_document, tsvector_literal
+from squid.core.search.domain import FieldValue
+from squid.core.search.infrastructure.documents import SearchProjection, index_document
 
 _RECORD = SearchProjection(
     resource_kind="record",
@@ -30,10 +30,16 @@ def test_bare_text_weights_category_fields_above_holder_fields() -> None:
     assert "'furnaces':12D" in vector
 
 
-def test_values_are_separated_so_phrases_stay_inside_one_value() -> None:
-    assert tsvector_literal(((("glass", "door"), None), (("door", "frame"), FreeTextWeight.A))) == (
-        "'glass':1 'door':2,4A 'frame':5A"
+def test_pairs_share_positions_and_stay_inside_one_run_and_value() -> None:
+    indexed = index_document(
+        replace(_RECORD, values=(FieldValue("title", "3x3无缝 活塞门", locale="zh-CN"), FieldValue("title", "门框")))
     )
+    assert indexed.search_vector == (
+        "'3x3':1A '无':2A '缝':3A '活':4A '塞':5A '门':6A,8A '无缝':2A '活塞':4A '塞门':5A '框':9A '门框':8A"
+    )
+    assert indexed.values[0].locale == "zh-CN"
+    assert indexed.values[0].unit_sequence == " 3x3 无 缝  活 塞 门 "
+    assert indexed.terms == {"3x3"}
 
 
 def test_text_values_keep_their_original_and_normalized_forms() -> None:

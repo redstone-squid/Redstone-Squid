@@ -9,6 +9,8 @@ CREATE TABLE public.search_values (
     numeric_value numeric,
     timestamp_value timestamp with time zone,
     boolean_value boolean,
+    locale text,
+    unit_sequence text,
     CONSTRAINT search_values_one_value_check CHECK ((num_nonnulls(text_value, numeric_value, timestamp_value, boolean_value) = 1)),
     CONSTRAINT search_values_text_forms_check CHECK ((((text_value IS NULL) = (normalized_text IS NULL)) AND ((text_value IS NULL) = (term_vector IS NULL))))
 );

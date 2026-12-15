@@ -58,6 +58,7 @@ from squid.core.records.infrastructure.reads import (
 from squid.core.search.application.results import RecordDocumentKey
 from squid.core.search.domain import ACCOUNT_ID_STORAGE, FieldValue, SearchScope
 from squid.core.search.domain.fields import tag_name_fields
+from squid.core.search.domain.text import grams
 from squid.core.search.infrastructure.documents import SearchProjection, index_document
 from squid.core.search.models import (
     SearchDocument,
@@ -287,6 +288,8 @@ class SearchProjectionRepository:
                         "holder_build_id": value.holder_build_id,
                         "text_value": value.text,
                         "normalized_text": value.normalized,
+                        "locale": value.locale,
+                        "unit_sequence": value.unit_sequence,
                         "term_vector": value.term_vector,
                         "numeric_value": value.numeric,
                         "timestamp_value": value.timestamp,
@@ -296,9 +299,8 @@ class SearchProjectionRepository:
                 ],
             )
         if indexed.terms:
-            await self._session.execute(
-                insert(SearchTerm).values([{"term": term} for term in sorted(indexed.terms)]).on_conflict_do_nothing()
-            )
+            terms = [{"term": term, "grams": list(grams(term))} for term in sorted(indexed.terms)]
+            await self._session.execute(insert(SearchTerm).values(terms).on_conflict_do_nothing())
         # Retain matching record vectors, but only spend embedding calls on builds.
         if projection.resource_kind == "build" and needs_embedding and indexed.embedding_text:
             embedding_statement = insert(SearchEmbeddingQueueItem).values(

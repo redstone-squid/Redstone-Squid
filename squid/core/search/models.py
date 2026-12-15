@@ -40,12 +40,6 @@ class SearchDocument(Base, kw_only=True):
     __table_args__ = (
         UniqueConstraint("resource_kind", "source_key", name="search_documents_resource_key"),
         Index("search_documents_search_vector_idx", "search_vector", postgresql_using="gin"),
-        Index(
-            "search_documents_title_trgm_idx",
-            "normalized_title",
-            postgresql_using="gin",
-            postgresql_ops={"normalized_title": "gin_trgm_ops"},
-        ),
         Index("search_documents_scope_idx", "resource_kind", "status"),
         Index(
             "search_documents_embedding_hnsw_idx",
@@ -177,6 +171,8 @@ class SearchValue(Base, kw_only=True):
     numeric_value: Mapped[Decimal | None] = mapped_column(Numeric, default=None)
     timestamp_value: Mapped[Instant | None] = mapped_column(InstantUTC(), default=None)
     boolean_value: Mapped[bool | None] = mapped_column(Boolean, default=None)
+    locale: Mapped[str | None] = mapped_column(Text, default=None)
+    unit_sequence: Mapped[str | None] = mapped_column(Text, default=None)
 
 
 class SearchTerm(Base, kw_only=True):
@@ -187,8 +183,13 @@ class SearchTerm(Base, kw_only=True):
     """
 
     __tablename__ = "search_terms"
+    __table_args__ = (
+        Index("search_terms_grams_idx", "grams", postgresql_using="gin"),
+        Index("search_terms_prefix_idx", "term", postgresql_ops={"term": "text_pattern_ops"}),
+    )
 
     term: Mapped[str] = mapped_column(Text, primary_key=True)
+    grams: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=False, default_factory=list)
 
 
 class SearchProjectionQueueItem(QueueColumns, DeadLetterColumns, Base, kw_only=True):
