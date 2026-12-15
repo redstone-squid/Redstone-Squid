@@ -110,10 +110,10 @@ def _plain(value: scene.SlackText, role: str) -> PlainTextObject:
     return PlainTextObject(text=value.content, emoji=value.emoji)
 
 
-def _generated_action_id(prefix: str, value: str) -> str:
-    """Derive a stable action id for controls with no callback identity."""
+def _generated_action_id(prefix: str, value: str, index: int) -> str:
+    """Distinguish repeated destinations within a block without changing callback IDs."""
     digest = hashlib.blake2s(value.encode(), digest_size=12).hexdigest()
-    return f"squid:{prefix}:{digest}"
+    return f"squid:{prefix}:{digest}:{index}"
 
 
 class _Drawer:
@@ -150,7 +150,10 @@ class _Drawer:
             case scene.SlackImage():
                 return self._image(value)
             case scene.SlackActions(elements=elements, block_id=block_id):
-                return ActionsBlock(elements=[self.interactive(element) for element in elements], block_id=block_id)
+                return ActionsBlock(
+                    elements=[self.element(element, index) for index, element in enumerate(elements)],
+                    block_id=block_id,
+                )
             case scene.SlackInput():
                 return self._input(value)
             case scene.SlackTable(rows=rows):
@@ -199,19 +202,13 @@ class _Drawer:
             ),
             title=None if value.title is None else _text(value.title),
             body=None if value.description is None else _text(value.description),
-            actions=[self.button(button) for button in value.actions] or None,
+            actions=[self.button(button, index) for index, button in enumerate(value.actions)] or None,
         )
 
-    def interactive(self, value: scene.SlackButton | scene.SlackSelect) -> ButtonElement | InputInteractiveElement:
-        """Draw an element legal inside an actions block."""
+    def element(self, value: scene.SlackElement, index: int = 0) -> ButtonElement | InputInteractiveElement:
+        """Draw an action or a section accessory."""
         if isinstance(value, scene.SlackButton):
-            return self.button(value)
-        return self.select(value)
-
-    def element(self, value: scene.SlackElement) -> ButtonElement | InputInteractiveElement:
-        """Draw an element legal in a section accessory."""
-        if isinstance(value, scene.SlackButton):
-            return self.button(value)
+            return self.button(value, index)
         return self.input_element(value)
 
     def input_element(self, value: scene.SlackInputElement) -> InputInteractiveElement:
@@ -286,16 +283,16 @@ class _Drawer:
             initial_option=None if not initial else initial[0],
         )
 
-    def button(self, value: scene.SlackButton) -> ButtonElement:
+    def button(self, value: scene.SlackButton, index: int) -> ButtonElement:
         """Draw one button and resolve its external destination if present."""
         action_id = _action_id(value)
         url: str | None = None
         if action_id is None and value.url is not None:
-            action_id = _generated_action_id("url", value.url)
+            action_id = _generated_action_id("url", value.url, index)
             url = value.url
         elif action_id is None:
             assert value.asset is not None
-            action_id = _generated_action_id("asset", value.asset.key)
+            action_id = _generated_action_id("asset", value.asset.key, index)
             url = self.resolve_asset(value.asset)
         style = None if value.style is scene.SlackButtonStyle.DEFAULT else value.style.value
         return ButtonElement(
@@ -480,12 +477,8 @@ def _audit[BodyT: scene.SlackBody](surface: SlackSurface[BodyT], body: BodyT) ->
         raise DrawInvariantError(message)
 
 
-class MessageRenderer(Renderer[scene.SlackMessage, MessagePayload]):
-    """Draw planned Slack messages into validated SDK blocks.
-
-    asset_resolver takes precedence over StoredAsset references in the optional plan.
-    The returned payload contains text and blocks; the host chooses where to send it.
-    """
+class _SlackRenderer[BodyT: scene.SlackBody, OutputT](Renderer[BodyT, OutputT]):
+    """Resolve download destinations on any surface, preferring the injected resolver."""
 
     def __init__(
         self,
@@ -495,6 +488,14 @@ class MessageRenderer(Renderer[scene.SlackMessage, MessagePayload]):
     ) -> None:
         self.adapter = adapter
         self.asset_resolver = asset_resolver
+
+
+class MessageRenderer(_SlackRenderer[scene.SlackMessage, MessagePayload]):
+    """Draw planned Slack messages into validated SDK blocks.
+
+    asset_resolver takes precedence over StoredAsset references in the optional plan.
+    The returned payload contains text and blocks; the host chooses where to send it.
+    """
 
     @override
     def draw(
@@ -519,11 +520,8 @@ class MessageRenderer(Renderer[scene.SlackMessage, MessagePayload]):
         return MessagePayload(body.text, blocks)
 
 
-class ModalRenderer(Renderer[scene.SlackModalView, View]):
+class ModalRenderer(_SlackRenderer[scene.SlackModalView, View]):
     """Draw planned Slack modal scenes into SDK views."""
-
-    def __init__(self, *, adapter: SlackSdkProfile = SLACK_SDK_343_ADAPTER) -> None:
-        self.adapter = adapter
 
     @override
     def draw(
@@ -541,7 +539,7 @@ class ModalRenderer(Renderer[scene.SlackModalView, View]):
             profile=self.adapter,
         )
         _audit(ModalSurface(), body)
-        drawer = _Drawer(assets=document.assets, plan=plan, asset_resolver=None)
+        drawer = _Drawer(assets=document.assets, plan=plan, asset_resolver=self.asset_resolver)
         result = View(
             type="modal",
             callback_id=body.callback_id,
@@ -555,11 +553,8 @@ class ModalRenderer(Renderer[scene.SlackModalView, View]):
         return result
 
 
-class HomeRenderer(Renderer[scene.SlackHomeView, View]):
+class HomeRenderer(_SlackRenderer[scene.SlackHomeView, View]):
     """Draw planned Slack App Home scenes into SDK views."""
-
-    def __init__(self, *, adapter: SlackSdkProfile = SLACK_SDK_343_ADAPTER) -> None:
-        self.adapter = adapter
 
     @override
     def draw(
@@ -577,7 +572,7 @@ class HomeRenderer(Renderer[scene.SlackHomeView, View]):
             profile=self.adapter,
         )
         _audit(HomeSurface(), body)
-        drawer = _Drawer(assets=document.assets, plan=plan, asset_resolver=None)
+        drawer = _Drawer(assets=document.assets, plan=plan, asset_resolver=self.asset_resolver)
         result = View(
             type="home",
             callback_id=body.callback_id,
