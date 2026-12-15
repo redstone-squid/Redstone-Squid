@@ -94,7 +94,7 @@ const { done, confirm } = myBuildsRoute.read(Astro.url);
     {attention.length > 0 && (
       <Section title={m.draftsAttention()} description={m.draftsAttentionDescription()}>
         <DraftList
-          client:load
+          client:idle
           drafts={attention}
           {categories}
           label={m.draftsAttention()}
@@ -105,7 +105,7 @@ const { done, confirm } = myBuildsRoute.read(Astro.url);
     {open.length > 0 && (
       <Section title={m.draftsContinue()}>
         <DraftList
-          client:load
+          client:idle
           drafts={open}
           {categories}
           label={m.draftsContinue()}

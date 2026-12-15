@@ -126,6 +126,20 @@ const budgets: EntryBudget[] = [
     initialKiB: 232,
     completeKiB: 264,
   },
+  {
+    // Deleting a draft from My builds asks in a dialog that submits a form. The list hydrates
+    // when idle; until then Delete links to the confirmation without JavaScript.
+    entries: [],
+    deferredEntries: ["src/features/submissions/DraftList.svelte"],
+    label: "My builds: draft list",
+    ...interactiveBudget,
+  },
+  {
+    // A draft that failed to load: copying the help message and deleting the draft.
+    entries: ["src/ui/patterns/ConfirmForm.svelte", "src/ui/actions/CopyButton.svelte"],
+    label: "Draft that failed to open",
+    ...interactiveBudget,
+  },
   ...[
     "AccountSettings",
     "AppsAndDevices",
