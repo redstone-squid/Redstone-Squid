@@ -3,7 +3,7 @@
 import math
 import uuid
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import Never, override
 
@@ -61,16 +61,31 @@ def thaw_value(value: ReplicatedValue) -> object:
     return value
 
 
+def _same_value(left: object, right: object) -> bool:
+    # Python equates True, 1 and 1.0, but each produces a different JSON value.
+    if left is right:
+        return True
+    if isinstance(left, Mapping) and isinstance(right, Mapping):
+        return len(left) == len(right) and all(
+            key in right and _same_value(item, right[key]) for key, item in left.items()
+        )
+    if isinstance(left, tuple) and isinstance(right, tuple):
+        return len(left) == len(right) and all(_same_value(a, b) for a, b in zip(left, right, strict=True))
+    return type(left) is type(right) and left == right
+
+
 def _value_hash(value: object) -> int:
     # A mapping's iteration order is not part of snapshot equality.
     if isinstance(value, Mapping):
         return hash(frozenset((key, _value_hash(item)) for key, item in value.items()))
     if isinstance(value, tuple):
         return hash(tuple(_value_hash(item) for item in value))
+    if isinstance(value, int | float):
+        return hash((type(value), value))
     return hash(value)
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, eq=False)
 class ReplicatedItem:
     """One stable logical item in a movable replicated list."""
 
@@ -82,11 +97,17 @@ class ReplicatedItem:
         object.__setattr__(self, "value", freeze_value(value))
 
     @override
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, ReplicatedItem):
+            return NotImplemented
+        return self.item_id == other.item_id and _same_value(self.value, other.value)
+
+    @override
     def __hash__(self) -> int:
         return hash((self.item_id, _value_hash(self.value)))
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, eq=False)
 class ReplicatedTreeNode:
     """One immutable logical node in a replicated tree snapshot."""
 
@@ -104,8 +125,19 @@ class ReplicatedTreeNode:
     ) -> None:
         object.__setattr__(self, "node_id", node_id)
         object.__setattr__(self, "parent_id", parent_id)
-        object.__setattr__(self, "children", children)
+        object.__setattr__(self, "children", tuple(children))
         object.__setattr__(self, "metadata", _freeze_entries(metadata))
+
+    @override
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, ReplicatedTreeNode):
+            return NotImplemented
+        return (
+            self.node_id == other.node_id
+            and self.parent_id == other.parent_id
+            and self.children == other.children
+            and _same_value(self.metadata, other.metadata)
+        )
 
     @override
     def __hash__(self) -> int:
@@ -120,6 +152,7 @@ class ReplicatedTreeSnapshot:
     nodes: Mapping[uuid.UUID, ReplicatedTreeNode]
 
     def __post_init__(self) -> None:
+        object.__setattr__(self, "roots", tuple(self.roots))
         object.__setattr__(self, "nodes", MappingProxyType(dict(self.nodes)))
 
     @override
@@ -144,7 +177,7 @@ def _freeze_entries(entries: Mapping[str, object]) -> Mapping[str, ReplicatedVal
     return MappingProxyType({key: freeze_value(value) for key, value in sorted(entries.items())})
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, eq=False)
 class ReplicatedSnapshot:
     """Immutable containers indexed by path, in deterministic path order.
 
@@ -158,6 +191,7 @@ class ReplicatedSnapshot:
     movable_lists: Mapping[str, tuple[ReplicatedItem, ...]]
     maps: Mapping[str, Mapping[str, ReplicatedValue]]
     trees: Mapping[str, ReplicatedTreeSnapshot]
+    _hash: int | None = field(init=False, repr=False, compare=False)
 
     def __init__(
         self,
@@ -172,18 +206,37 @@ class ReplicatedSnapshot:
         sequences = {path: tuple(freeze_value(item) for item in items) for path, items in lists.items()}
         registers = {path: _freeze_entries(items) for path, items in maps.items()}
         object.__setattr__(self, "counters", _index(counters))
-        object.__setattr__(self, "sets", _index(sets))
+        object.__setattr__(self, "sets", _index({path: frozenset(items) for path, items in sets.items()}))
         object.__setattr__(self, "texts", _index(texts))
         object.__setattr__(self, "lists", _index(sequences))
-        object.__setattr__(self, "movable_lists", _index(movable_lists))
+        object.__setattr__(self, "movable_lists", _index({path: tuple(items) for path, items in movable_lists.items()}))
         object.__setattr__(self, "maps", _index(registers))
         object.__setattr__(self, "trees", _index(trees))
+        object.__setattr__(self, "_hash", None)
+
+    @override
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, ReplicatedSnapshot):
+            return NotImplemented
+        return self is other or (
+            _same_value(self.counters, other.counters)
+            and self.sets == other.sets
+            and self.texts == other.texts
+            and _same_value(self.lists, other.lists)
+            and self.movable_lists == other.movable_lists
+            and _same_value(self.maps, other.maps)
+            and self.trees == other.trees
+        )
 
     @override
     def __hash__(self) -> int:
-        return _value_hash(
-            (self.counters, self.sets, self.texts, self.lists, self.movable_lists, self.maps, self.trees)
-        )
+        cached = self._hash
+        if cached is None:
+            cached = _value_hash(
+                (self.counters, self.sets, self.texts, self.lists, self.movable_lists, self.maps, self.trees)
+            )
+            object.__setattr__(self, "_hash", cached)
+        return cached
 
     def counter(self, path: str) -> int:
         return self.counters.get(path, 0)
