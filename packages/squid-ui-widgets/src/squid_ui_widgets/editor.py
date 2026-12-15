@@ -310,16 +310,25 @@ class Editor[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
         """Find one section slot by validated key."""
         return next((slot for slot in state.sections if slot.key == key), None)
 
+    def _check_sections(self, draft: EditorState | EditorValues) -> None:
+        keys = tuple(slot.key for slot in draft.sections) if isinstance(draft, EditorState) else tuple(draft)
+        if len(keys) != len(self.sections) or set(keys) != self._sections.keys():
+            message = f"Editor expects exactly the sections {tuple(self._sections)!r}, got {keys!r}"
+            raise ValueError(message)
+
     def values(self, state: EditorState) -> EditorValues:
         """Project all current section states to their public values."""
+        self._check_sections(state)
         return MappingProxyType({slot.key: self._sections[slot.key].current(slot) for slot in state.sections})
 
     def restore_values(self, state: EditorState, values: EditorValues) -> EditorState:
-        """Restore a draft while keeping navigation and the last committed values.
+        """Restore a complete draft from values(), preserving the last commit.
 
-        Only changed sections reload their nested state. Unchanged sections keep
-        their selection, page and other local state.
+        Every section key must be present. Only changed sections reload their
+        nested state, so other sections keep their selection and page.
         """
+        self._check_sections(values)
+        self._check_sections(state)
         sections = []
         for slot in state.sections:
             section = self._sections[slot.key]
@@ -452,6 +461,8 @@ class Editor[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
         self, state: EditorState, controls: MachineControls[RenderTargetT, ContextT]
     ) -> DocumentLike[RenderTargetT, ContextT]:
         """Render the section overview or active nested workspace."""
+        if state.editing is not None:
+            self._check_sections(state)
         view = EditorControls(self, self._resolve_workspace(state), controls)
         return self.layout(view) if self.layout is not None else view.render()
 
