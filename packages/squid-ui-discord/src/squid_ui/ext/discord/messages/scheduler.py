@@ -133,7 +133,8 @@ class MessageRootScheduler(Scheduler):
         if message_root.scheduler is not self:
             message = "a watched mount must use this scheduler as its scheduler"
             raise ValueError(message)
-        self._watched.add(message_root)
+        watched = self._watched
+        watched.add(message_root)
         active = True
         message_root_ref = weakref.ref(message_root)
 
@@ -143,7 +144,7 @@ class MessageRootScheduler(Scheduler):
                 return
             active = False
             if (current := message_root_ref()) is not None:
-                self._watched.discard(current)
+                watched.discard(current)
                 current._presenter.delivery.clear_expiry()
 
         return unwatch
@@ -237,13 +238,7 @@ class MessageRootScheduler(Scheduler):
             message = "Provide at least one address"
             raise ValueError(message)
 
-        def collected(_reference: weakref.ReferenceType[AnyMessageRoot]) -> None:
-            try:
-                subscriptions.close()
-            except Exception:
-                logger.exception("failed to unfollow an abandoned mount")
-
-        message_root_ref = weakref.ref(message_root, collected)
+        message_root_ref = weakref.ref(message_root)
 
         def refresh(topic: DependencyAddress) -> None:
             if (current := message_root_ref()) is not None:
@@ -256,17 +251,23 @@ class MessageRootScheduler(Scheduler):
         async def finish(finished: AnyMessageRoot) -> None:
             subscriptions.close()
 
+        # The mount owns the registration. A retained unfollow token must
+        # not keep the mount alive through one of its own component cells.
+        message_root.on_finish(finish)
+        finish_ref = weakref.ref(finish)
+        subscriptions_ref = weakref.ref(subscriptions)
+
         def unfollow() -> None:
             # Drop this registration now, even on a long-lived root. A finish
             # already in progress has its own snapshot and close is idempotent.
-            if (current := message_root_ref()) is not None:
+            if (current := message_root_ref()) is not None and (registered := finish_ref()) is not None:
                 for index, hook in enumerate(current._hooks.finish):
-                    if hook is finish:
+                    if hook is registered:
                         del current._hooks.finish[index]
                         break
-            subscriptions.close()
+            if (active := subscriptions_ref()) is not None:
+                active.close()
 
-        message_root.on_finish(finish)
         return unfollow
 
     async def run(self) -> None:
