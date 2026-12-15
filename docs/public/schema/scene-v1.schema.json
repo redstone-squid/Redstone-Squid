@@ -2557,6 +2557,17 @@
           ],
           "default": null,
           "title": "Minimum"
+        },
+        "placeholder": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SlackText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [
@@ -2565,7 +2576,8 @@
         "initial_value",
         "decimal_allowed",
         "minimum",
-        "maximum"
+        "maximum",
+        "placeholder"
       ],
       "type": "object"
     },
@@ -5033,6 +5045,17 @@
           ],
           "default": null,
           "title": "Minimum"
+        },
+        "placeholder": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SlackText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [
@@ -5041,7 +5064,8 @@
         "initial_value",
         "decimal_allowed",
         "minimum",
-        "maximum"
+        "maximum",
+        "placeholder"
       ],
       "type": "object"
     },

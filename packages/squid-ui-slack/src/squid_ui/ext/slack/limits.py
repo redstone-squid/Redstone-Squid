@@ -34,6 +34,7 @@ class SlackComponentLimits:
     select_options: int = 100
     choice_options: int = 10
     placeholder: int = 150
+    text_input_length: int = 3000
     table_rows: int = 100
     table_columns: int = 20
     table_text: int = 10000

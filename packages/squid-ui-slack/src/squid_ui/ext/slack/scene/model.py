@@ -6,6 +6,7 @@ no callbacks or file bytes. The Slack renderer converts them to API request obje
 Planning and schema validation check most target limits, rather than these constructors.
 """
 
+import math
 from dataclasses import dataclass, replace
 from enum import StrEnum
 from typing import Annotated, ClassVar
@@ -159,11 +160,27 @@ class SlackTextInput(SceneNode):
 class SlackNumberInput(SceneNode):
     """A numeric input used inside a Slack modal."""
 
+    DISPLAY_FIELDS: ClassVar[tuple[str, ...]] = ("placeholder",)
+
     action_id: Annotated[str, Field(max_length=255)]
     initial_value: str | None = None
     decimal_allowed: Annotated[bool, Field(strict=True)] = False
     minimum: str | None = None
     maximum: str | None = None
+    placeholder: SlackText | None = None
+
+    @property
+    def valid_initial_value(self) -> bool:
+        """Whether the initial answer can be edited in a number input."""
+        if self.initial_value is None:
+            return True
+        try:
+            if self.decimal_allowed:
+                return math.isfinite(float(self.initial_value))
+            int(self.initial_value)
+        except ValueError:
+            return False
+        return True
 
 
 @dataclass(frozen=True, slots=True)

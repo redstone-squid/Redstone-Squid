@@ -7,6 +7,8 @@ renderers refuse to draw one. The audit reports problems and repairs nothing.
 
 from collections.abc import Iterable
 from dataclasses import dataclass
+from datetime import date, time
+from decimal import Decimal, InvalidOperation
 from html import escape
 
 from squid_ui.content.assets import http_url
@@ -126,8 +128,9 @@ class BlockAudit:
                     if value.route is not None
                     else value.action_id
                 )
-            case scene.SlackTextInput() | scene.SlackDatePicker() | scene.SlackTimePicker():
+            case scene.SlackTextInput() | scene.SlackNumberInput() | scene.SlackDatePicker() | scene.SlackTimePicker():
                 self.plain("input.placeholder", value.placeholder, components.placeholder)
+                self.input_value(value)
                 identifier = value.action_id
             case scene.SlackCheckboxes() | scene.SlackRadioButtons():
                 if not value.options:
@@ -140,10 +143,48 @@ class BlockAudit:
                 )
                 self.choices(value.options, selected)
                 identifier = value.action_id
-            case scene.SlackNumberInput():
-                identifier = value.action_id
         if identifier is not None:
             self.length("action.id", identifier, components.action_id, required=True)
+
+    def input_value(
+        self, value: scene.SlackTextInput | scene.SlackNumberInput | scene.SlackDatePicker | scene.SlackTimePicker
+    ) -> None:
+        match value:
+            case scene.SlackTextInput():
+                limit = self.limits.components.text_input_length
+                minimum = 0 if value.minimum_length is None else value.minimum_length
+                maximum = limit if value.maximum_length is None else value.maximum_length
+                if minimum < 0 or maximum < max(1, minimum):
+                    self.shape("Slack text input length bounds are inconsistent")
+                self.count("input.min_length", minimum, limit)
+                self.count("input.max_length", maximum, limit)
+            case scene.SlackNumberInput():
+                if not value.valid_initial_value:
+                    self.shape("Slack number input has an invalid initial value")
+                try:
+                    lower = None if value.minimum is None else Decimal(value.minimum)
+                    upper = None if value.maximum is None else Decimal(value.maximum)
+                except InvalidOperation:
+                    self.shape("Slack number input bounds must be numbers")
+                    return
+                if any(bound is not None and not bound.is_finite() for bound in (lower, upper)):
+                    self.shape("Slack number input bounds must be finite")
+                elif lower is not None and upper is not None and lower > upper:
+                    self.shape("Slack number input minimum exceeds maximum")
+            case scene.SlackDatePicker(initial_date=day) if day is not None:
+                try:
+                    valid = date.fromisoformat(day).isoformat() == day
+                except ValueError:
+                    valid = False
+                if not valid:
+                    self.shape("Slack date picker needs an initial date in YYYY-MM-DD format")
+            case scene.SlackTimePicker(initial_time=clock) if clock is not None:
+                try:
+                    valid = time.fromisoformat(clock).strftime("%H:%M") == clock
+                except ValueError:
+                    valid = False
+                if not valid:
+                    self.shape("Slack time picker needs an initial time in HH:MM format")
 
     def block(self, value: scene.SlackBlock) -> None:
         components = self.limits.components

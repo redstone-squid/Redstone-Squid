@@ -90,39 +90,38 @@ class SlackFormRenderer:
             raise LayoutInvariantError(message)
         placeholder = None if placeholder_value is None else self.plain(placeholder_value)
         initial = None if prefill is None else str(prefill)
-        if isinstance(field, forms.TextAreaField):
-            return scene.SlackTextInput(
-                field.key,
-                initial,
-                placeholder,
-                multiline=True,
-                minimum_length=field.minimum,
-                maximum_length=field.maximum,
-            )
         if isinstance(field, forms.TextField | forms.DurationField | forms.DateTimeField | forms.ZonedDateTimeField):
-            minimum = field.minimum if isinstance(field, forms.TextField) else None
-            maximum = field.maximum if isinstance(field, forms.TextField) else None
             return scene.SlackTextInput(
                 field.key,
                 initial,
                 placeholder,
-                minimum_length=minimum,
-                maximum_length=maximum,
+                multiline=isinstance(field, forms.TextAreaField),
+                minimum_length=field.minimum if isinstance(field, forms.TextField) else None,
+                maximum_length=field.maximum if isinstance(field, forms.TextField) else None,
             )
-        if isinstance(field, forms.IntField | forms.FloatField):
-            return scene.SlackNumberInput(
+        if isinstance(field, forms.IntField | forms.FloatField) or (
+            isinstance(field, forms.ScaleField)
+            and field.maximum - field.minimum + 1 > self.limits.components.select_options
+        ):
+            number = scene.SlackNumberInput(
                 field.key,
-                initial,
+                initial or None,
                 decimal_allowed=isinstance(field, forms.FloatField),
                 minimum=None if field.minimum is None else str(field.minimum),
                 maximum=None if field.maximum is None else str(field.maximum),
+                placeholder=placeholder,
             )
+            if not number.valid_initial_value:
+                return scene.SlackTextInput(field.key, initial, placeholder)
+            return number
         if isinstance(field, forms.DateField | forms.TimeField):
             # Keep attempted answers editable when a native picker cannot represent them.
             try:
                 if isinstance(field, forms.DateField):
                     day = date.fromisoformat(initial).isoformat() if initial else None
                     return scene.SlackDatePicker(field.key, day, placeholder)
+                if any(bound and (bound.second or bound.microsecond) for bound in (field.minimum, field.maximum)):
+                    return scene.SlackTextInput(field.key, initial, placeholder)
                 if not initial:
                     return scene.SlackTimePicker(field.key, None, placeholder)
                 clock = time.fromisoformat(initial)
@@ -136,10 +135,6 @@ class SlackFormRenderer:
             selected = ("true",) if bool(prefill) else ()
             return scene.SlackCheckboxes(field.key, (option,), selected)
         if isinstance(field, forms.ScaleField):
-            if field.maximum - field.minimum + 1 > self.limits.components.select_options:
-                return scene.SlackNumberInput(
-                    field.key, initial, minimum=str(field.minimum), maximum=str(field.maximum)
-                )
             options = tuple(scene.SlackOption(self.plain(field.label_for(value)), str(value)) for value in field.points)
             selected = tuple(option.value for option in options if option.value == initial)
             return self._choice_element(field, options, selected)

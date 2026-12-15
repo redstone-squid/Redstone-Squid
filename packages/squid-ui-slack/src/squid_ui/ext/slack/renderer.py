@@ -238,6 +238,7 @@ class _Drawer:
             action_id=value.action_id,
             initial_value=value.initial_value,
             is_decimal_allowed=value.decimal_allowed,
+            placeholder=None if value.placeholder is None else _plain(value.placeholder),
             min_value=value.minimum,
             max_value=value.maximum,
         )
