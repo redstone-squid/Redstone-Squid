@@ -51,8 +51,8 @@ def tally[ContextT = object](
 ) -> Stack[RenderTarget, ContextT]:
     """Show one count per option, such as votes for each build in a poll.
 
-    Interactive tallies preselect the reader's votes and allow up to ``maximum``
-    picks. On targets that allow clearing, a withdrawal sends an empty selection.
+    Interactive tallies preselect the reader's votes. Mounted pickers preserve
+    votes on other pages when clearing a page. Routed tallies must fit one menu.
     Pass ``total`` to measure shares of voters instead of shares of votes.
     """
     require_key(key, name="tally.key")
@@ -89,7 +89,7 @@ def tally[ContextT = object](
     if on_vote is not None:
         control: LayoutNode[RenderTarget, ContextT] = choices(
             *entries, key=key, selection=selected, minimum=0, maximum=maximum, on_change=on_vote
-        )
+        ).windowed()
     else:
         assert route_id is not None
         control = routed_choices(*entries, route_id=route_id, key=key, selected=selected, minimum=0, maximum=maximum)
