@@ -15,8 +15,8 @@ from squid_ui.routing.pattern import Converter as Converter
 from squid_ui.routing.pattern import RoutePattern
 
 MAX_ROUTE_ID_LENGTH = 100
+# RoutePattern supplies the string converter for the chosen separator.
 CONVERTERS: dict[str, Converter] = {
-    "str": Converter("str", "[^:]+", str, str),
     "int": Converter("int", r"\d+", int, str),
 }
 
@@ -29,7 +29,7 @@ class Route(RoutePattern):
         default_factory=lambda: CONVERTERS, kw_only=True, repr=False, hash=False
     )
 
-    def id(self, **params: object) -> str:
+    def id(self, /, **params: object) -> str:
         """Build a canonical ID, rejecting values that do not fit the transport."""
         route_id = self.build(**params)
         if len(route_id) > MAX_ROUTE_ID_LENGTH:

@@ -32,75 +32,51 @@ class _Param:
 type _Segment = _Literal | _Param
 
 
-def _split(fmt: str, separator: str) -> list[str]:
-    """Split on the separator, ignoring one inside a replacement field.
-
-    `{build_id:int}` carries a colon of its own, so a plain `str.split` would cut a
-    parameter in half.
-    """
-    pieces: list[str] = []
-    current: list[str] = []
-    depth = 0
-    index = 0
-    while index < len(fmt):
-        char = fmt[index]
-        pair = fmt[index : index + 2]
-        if depth == 0 and pair in ("{{", "}}"):
-            current.append(pair)
-            index += 2
-            continue
-        if char == "{":
-            depth += 1
-        elif char == "}" and depth:
-            depth -= 1
-        elif char == separator and depth == 0:
-            pieces.append("".join(current))
-            current.clear()
-            index += 1
-            continue
-        current.append(char)
-        index += 1
-    pieces.append("".join(current))
-    return pieces
-
-
-def _segment(
+def _segments(
     fmt: str,
-    index: int,
-    raw: str,
-    seen: list[str],
+    separator: str,
     converters: Mapping[str, Converter],
     parameters: Mapping[str, Converter],
-) -> _Segment:
-    """Read one segment as either a literal or a single parameter."""
-    if not raw:
-        message = f"route {fmt!r}: segment {index} is empty"
-        raise ValueError(message)
-    parsed = list(Formatter().parse(raw))
-    match parsed:
-        case [(literal, None, _, _)]:
-            return _Literal(literal)
-        case [("", name, spec, conversion)] if name is not None:
-            if not name.isidentifier():
-                message = f"route {fmt!r}: {name!r} is not a usable parameter name"
+) -> tuple[_Segment, ...]:
+    """Split literal text only. Separators inside fields belong to the formatter."""
+    segments: list[_Segment] = [_Literal("")]
+    seen: set[str] = set()
+    for text, name, spec, conversion in Formatter().parse(fmt):
+        # Escaped braces come back as separate fragments of the same literal.
+        head, *rest = text.split(separator)
+        if head:
+            last = segments[-1]
+            if isinstance(last, _Param):
+                message = f"route {fmt!r}: parameter {last.name!r} must occupy a whole segment"
                 raise ValueError(message)
-            if name in seen:
-                message = f"route {fmt!r}: parameter {name!r} appears more than once"
-                raise ValueError(message)
-            if conversion:
-                message = f"route {fmt!r}: parameter {name!r} may not carry a conversion"
-                raise ValueError(message)
-            converter = parameters.get(name) if name in parameters and not spec else converters.get(spec or "str")
-            if converter is None:
-                message = f"route {fmt!r}: parameter {name!r} names unknown converter {spec!r}"
-                raise ValueError(message)
-            return _Param(name, converter)
-        case _:
-            message = (
-                f"route {fmt!r}: segment {index} ({raw!r}) must be a literal or one {{parameter}}, not a mix. "
-                "Whole segments let the router reject overlapping routes."
-            )
+            segments[-1] = _Literal(last.text + head)
+        segments.extend(map(_Literal, rest))
+        if name is None:
+            continue
+        if segments[-1] != _Literal(""):
+            message = f"route {fmt!r}: parameter {name!r} must occupy a whole segment"
             raise ValueError(message)
+        if not name.isidentifier():
+            message = f"route {fmt!r}: {name!r} is not a usable parameter name"
+            raise ValueError(message)
+        if name in seen:
+            message = f"route {fmt!r}: parameter {name!r} appears more than once"
+            raise ValueError(message)
+        if conversion:
+            message = f"route {fmt!r}: parameter {name!r} may not carry a conversion"
+            raise ValueError(message)
+        converter = parameters.get(name) if name in parameters and not spec else converters.get(spec or "str")
+        if converter is None:
+            message = f"route {fmt!r}: parameter {name!r} names unknown converter {spec!r}"
+            raise ValueError(message)
+        segments[-1] = _Param(name, converter)
+        seen.add(name)
+
+    for index, segment in enumerate(segments, start=1):
+        if isinstance(segment, _Literal) and not segment.text:
+            message = f"route {fmt!r}: segment {index} is empty"
+            raise ValueError(message)
+    return tuple(segments)
 
 
 def _intersect(left: _Segment, right: _Segment) -> bool:
@@ -122,10 +98,9 @@ def _intersect(left: _Segment, right: _Segment) -> bool:
 class RoutePattern:
     """Compile whole-segment parameters for matching and reverse generation.
 
-    Adapters choose a separator and converters. Unknown parameter intersections are
-    rejected conservatively: a table never depends on registration order to resolve
-    an ambiguous address. Query strings, fragments, and transport limits live above
-    this layer.
+    Double braces for literal braces. Each field occupies an entire segment.
+    Adapters choose the separator and converters. Tables reject potentially
+    overlapping routes so dispatch never depends on registration order.
     """
 
     format: str
@@ -144,8 +119,6 @@ class RoutePattern:
     A router alternates these into one template: named groups from different routes would
     collide, and the parameters are read back by re-matching the individual route anyway.
     """
-    template: str = field(init=False, repr=False)
-    """`format` with the converter specs stripped, because `"{x:int}".format(x=5)` raises."""
     _alias_routes: tuple[RoutePattern, ...] = field(init=False, repr=False)
 
     def __post_init__(self) -> None:
@@ -159,15 +132,9 @@ class RoutePattern:
             "str": Converter("str", f"[^{re.escape(self.separator)}]+", str, str),
             **self.converter_types,
         }
-        names: list[str] = []
-        segments: list[_Segment] = []
-        for index, raw in enumerate(_split(self.format, self.separator), start=1):
-            segment = _segment(self.format, index, raw, names, converters, self.parameter_converters)
-            if isinstance(segment, _Param):
-                names.append(segment.name)
-            segments.append(segment)
-        object.__setattr__(self, "segments", tuple(segments))
-        object.__setattr__(self, "params", tuple(names))
+        segments = _segments(self.format, self.separator, converters, self.parameter_converters)
+        object.__setattr__(self, "segments", segments)
+        object.__setattr__(self, "params", tuple(s.name for s in segments if isinstance(s, _Param)))
         object.__setattr__(self, "converters", tuple(s.converter for s in segments if isinstance(s, _Param)))
         separator = re.escape(self.separator)
         object.__setattr__(
@@ -187,14 +154,6 @@ class RoutePattern:
                 re.escape(s.text) if isinstance(s, _Literal) else f"(?:{s.converter.pattern})" for s in segments
             ),
         )
-        object.__setattr__(
-            self,
-            "template",
-            self.separator.join(
-                s.text.replace("{", "{{").replace("}", "}}") if isinstance(s, _Literal) else f"{{{s.name}}}"
-                for s in segments
-            ),
-        )
         alias_routes = tuple(
             RoutePattern(
                 alias,
@@ -204,14 +163,14 @@ class RoutePattern:
             )
             for alias in self.aliases
         )
-        canonical_signature = {
-            name: converter.name for name, converter in zip(self.params, self.converters, strict=True)
-        }
+        object.__setattr__(self, "_alias_routes", alias_routes)
+        if not alias_routes:
+            return
+
+        canonical_signature = {s.name: s.converter.name for s in segments if isinstance(s, _Param)}
         variants = (self, *alias_routes)
         for alias in alias_routes:
-            alias_signature = {
-                name: converter.name for name, converter in zip(alias.params, alias.converters, strict=True)
-            }
+            alias_signature = {s.name: s.converter.name for s in alias.segments if isinstance(s, _Param)}
             if alias_signature != canonical_signature:
                 message = (
                     f"route {self.format!r}: alias {alias.format!r} must carry the same parameters and converters; "
@@ -226,24 +185,19 @@ class RoutePattern:
                         "one id could decode through both"
                     )
                     raise ValueError(message)
-        object.__setattr__(self, "_alias_routes", alias_routes)
-        if alias_routes:
-            object.__setattr__(
-                self,
-                "anonymous",
-                "|".join(f"(?:{route.anonymous})" for route in variants),
-            )
+        object.__setattr__(self, "anonymous", "|".join(f"(?:{route.anonymous})" for route in variants))
 
-    def build(self, **params: object) -> str:
+    def build(self, /, **params: object) -> str:
         """Build a canonical ID from exactly the declared parameter names.
 
         Converter output must match the route's pattern, which rejects empty segments,
         separators, and unsupported representations. Adapters may additionally validate
         Python input types and impose length limits.
         """
-        missing = set(self.params) - set(params)
-        unknown = set(params) - set(self.params)
-        if missing or unknown:
+        expected = set(self.params)
+        if params.keys() != expected:
+            missing = expected - params.keys()
+            unknown = params.keys() - expected
             detail = ", ".join(
                 part
                 for part in (
@@ -254,10 +208,9 @@ class RoutePattern:
             )
             message = f"route {self.format!r} takes {list(self.params)}: {detail}"
             raise ValueError(message)
-        rendered = {
-            name: converter.build(params[name]) for name, converter in zip(self.params, self.converters, strict=True)
-        }
-        route_id = self.template.format(**rendered)
+        route_id = self.separator.join(
+            s.text if isinstance(s, _Literal) else s.converter.build(params[s.name]) for s in self.segments
+        )
         if not self.pattern.fullmatch(route_id):
             message = f"route {self.format!r} cannot match the id it built from {params!r}: {route_id!r}"
             raise ValueError(message)
@@ -267,10 +220,9 @@ class RoutePattern:
         """The parameters ``route_id`` carries, or None when it belongs to another route."""
         found = self.pattern.fullmatch(route_id)
         if found is not None:
-            raw = found.groupdict()
             try:
                 return {
-                    name: converter.parse(raw[name])
+                    name: converter.parse(found[name])
                     for name, converter in zip(self.params, self.converters, strict=True)
                 }
             except ValueError:

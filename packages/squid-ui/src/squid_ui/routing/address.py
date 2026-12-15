@@ -216,7 +216,7 @@ class AddressRoute:
             self._validate(name, value)
         return dict(bound.arguments)
 
-    def build(self, *args: object, **kwargs: object) -> str:
+    def build(self, /, *args: object, **kwargs: object) -> str:
         """Build an address, omitting default query values and absent fragments."""
         values = self.arguments(args, kwargs)
         path = "/" + self.pattern.build(**{name: values[name] for name in self.pattern.params})

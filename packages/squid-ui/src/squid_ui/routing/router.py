@@ -56,10 +56,10 @@ class Endpoint[Context, **P]:
     def __set_name__(self, owner: type[Any], name: str) -> None:
         self.owner = owner
 
-    def address(self, *args: P.args, **kwargs: P.kwargs) -> str:
+    def address(self, /, *args: P.args, **kwargs: P.kwargs) -> str:
         return self.address_route.build(*args, **kwargs)
 
-    def custom_id(self, *args: P.args, **kwargs: P.kwargs) -> str:
+    def custom_id(self, /, *args: P.args, **kwargs: P.kwargs) -> str:
         """Encode the canonical address for a persistent control."""
         custom_id = "ui:" + self.address(*args, **kwargs)
         if len(custom_id) > 100:
