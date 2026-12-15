@@ -2772,6 +2772,7 @@ ui-page-jump-number = 页码
 ui-page-jump-range = 请输入 1 至 { $pages } 之间的页码。
 ui-page-jump-unavailable = 此分页控件已无法使用。
 ui-tally-option = { $label } — { NUMBER($count) }
+ui-tally-voters = { NUMBER($count) } 位投票者
 verify-creator-page-hidden = 这个创造者隐藏了他们的页面。
 versions-add-permission-denied = 您不再允许添加版本。
 versions-breaking-release = 需要新的兼容性证据

@@ -116,6 +116,17 @@ def _tally_option(label: ui.TextLike, count: int) -> ui.TextLike:
     return md_tr(t"ui-tally-option = {label} — {NUMBER(count)}")
 
 
+def _tally_voters(count: int) -> ui.TextLike:
+    return tr(
+        t"""
+        ui-tally-voters = {{ {NUMBER(count)} ->
+            [one] {NUMBER(count)} voter
+           *[other] {NUMBER(count)} voters
+        }}
+        """
+    )
+
+
 def _agreement_participant(mark: str, display: ui.TextLike) -> ui.TextLike:
     return tr(t"widgets-agreement-participant = {mark} {display}")
 
@@ -231,6 +242,7 @@ CHROME = ui.chrome.Chrome(
     page_jump_number=tr(t"ui-page-jump-number = Page number"),
     page_jump_range=_page_jump_range,
     tally_option=_tally_option,
+    tally_voters=_tally_voters,
     and_n_more=lambda count: md_tr(t"bot-ui-and-more = …and {count} more."),
     not_yours=tr(t"ui-list-controls-not-owned = These list controls belong to someone else."),
     session_ended=tr(t"bot-ui-this-session-has-ended = This session has ended."),

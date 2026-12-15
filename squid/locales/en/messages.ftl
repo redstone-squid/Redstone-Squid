@@ -5833,6 +5833,12 @@ ui-page-jump-unavailable = This pager is no longer available.
 
 ui-tally-option = { $label } — { NUMBER($count) }
 
+ui-tally-voters =
+    { NUMBER($count) ->
+        [one] { NUMBER($count) } voter
+       *[other] { NUMBER($count) } voters
+    }
+
 variation-created = Draft created. Reopen it with /build drafts.
 
 variation-describe = Describe your changes

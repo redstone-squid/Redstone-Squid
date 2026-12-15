@@ -135,6 +135,11 @@ def _default_tally_option(label: TextLike, count: int) -> TextLike:
     return md(t"{label} — {count}")
 
 
+def _default_tally_voters(count: int) -> TextLike:
+    unit = "voter" if count == 1 else "voters"
+    return md(t"{count} {unit}")
+
+
 def _default_agreement_participant(mark: str, display: TextLike) -> TextLike:
     return md(t"{mark} {display}")
 
@@ -298,6 +303,7 @@ class Chrome:
     page_jump_number: TextLike = "Page number"
     page_jump_range: Callable[[int], TextLike] = _default_page_jump_range
     tally_option: Callable[[TextLike, int], TextLike] = _default_tally_option
+    tally_voters: Callable[[int], TextLike] = _default_tally_voters
 
     agreement_participant: Callable[[str, TextLike], TextLike] = _default_agreement_participant
     collection_too_few: Callable[[int], TextLike] = _default_collection_too_few
