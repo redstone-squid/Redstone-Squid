@@ -7,6 +7,7 @@ import weakref
 from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass
+from functools import partial
 from typing import Any, override
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
@@ -271,6 +272,8 @@ class _ReplicationParticipant:
             self.document.engine.apply(prepared.backend)
             self.document._snapshot = None
             self.document._advance_version()
+            if prepared.outbound is not None:
+                self.document._queue_update(prepared.outbound)
         # A nested import can still roll back until the outer transaction commits.
         if self.remote_update_id is not None:
             self.document._remember_update(self.remote_update_id)
@@ -281,12 +284,7 @@ class _ReplicationParticipant:
     def finalize(self, prepared: _PreparedChange | None) -> None:
         if self.document.closed or prepared is None:
             return
-        # A failing snapshot listener cannot prevent transport of committed edits.
-        try:
-            self.document._notify()
-        finally:
-            if prepared.outbound is not None and not self.document.closed:
-                self.document._publish_update(prepared.outbound)
+        self.document._notify()
 
 
 class ReplicatedDocument(VersionSource):
@@ -309,6 +307,8 @@ class ReplicatedDocument(VersionSource):
         self._snapshot: ReplicatedSnapshot | None = None
         self._listeners: set[Callable[[ReplicatedSnapshot], None]] = set()
         self._update_listeners: set[Callable[[ReplicationUpdate], None]] = set()
+        self._notifications: deque[Callable[[], None]] = deque()
+        self._notifying = False
         self._pending_updates: deque[ReplicationUpdate] = deque(maxlen=_PENDING_UPDATE_LIMIT)
         self._seen_updates: deque[str] = deque(maxlen=_DEDUP_LIMIT)
         self._seen_update_ids: set[str] = set()
@@ -555,6 +555,7 @@ class ReplicatedDocument(VersionSource):
         self._listeners.clear()
         self._clear_version_subscribers()
         self._update_listeners.clear()
+        self._notifications.clear()
         self._pending_updates.clear()
         self._seen_updates.clear()
         self._seen_update_ids.clear()
@@ -571,16 +572,34 @@ class ReplicatedDocument(VersionSource):
             raise RuntimeError(message)
         return participant.branch
 
-    def _notify(self) -> None:
-        self._publish_version()
-        for callback in tuple(self._listeners):
-            callback(self.snapshot())
-
-    def _publish_update(self, update: ReplicationUpdate) -> None:
+    def _queue_update(self, update: ReplicationUpdate) -> None:
+        # Publish in apply order. A subscriber or another participant's
+        # finalizer may commit a dependent edit before our own finalizer runs.
         self._outbound_sequence += 1
         self._pending_updates.append(update)
-        for callback in tuple(self._update_listeners):
-            callback(update)
+        self._notifications.extend(partial(callback, update) for callback in self._update_listeners)
+
+    def _notify(self) -> None:
+        self._notifications.append(self._publish_version)
+        if self._listeners:
+            snapshot = self.snapshot()
+            self._notifications.extend(partial(callback, snapshot) for callback in self._listeners)
+        if self._notifying:
+            return
+
+        self._notifying = True
+        failures: list[Exception] = []
+        try:
+            while self._notifications:
+                try:
+                    self._notifications.popleft()()
+                except Exception as error:
+                    failures.append(error)
+        finally:
+            self._notifying = False
+        if failures:
+            message = "replication listeners failed"
+            raise ExceptionGroup(message, failures)
 
     def _remember_update(self, update_id: str) -> None:
         if update_id in self._seen_update_ids:
