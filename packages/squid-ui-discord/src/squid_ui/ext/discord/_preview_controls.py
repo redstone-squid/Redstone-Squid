@@ -2,8 +2,10 @@
 
 import htpy as h
 
+from squid_ui.chrome import default as default_chrome
 from squid_ui.content.assets import http_url
 from squid_ui.content.entity import EntityKind, EntityRef
+from squid_ui.content.text import source_text
 from squid_ui.ext.discord import scene
 
 
@@ -54,15 +56,19 @@ def select(node: scene.Select | scene.RoutedSelect | scene.EntitySelect) -> h.El
     else:
         has_defaults = any(option.default for option in node.options)
         options = [
-            h.option(value=option.value, selected=option.default)[
+            h.option(value=option.value, selected=option.default, title=option.description)[
                 (option.emoji.name + " ") if option.emoji else "", option.label
             ]
             for option in node.options
         ]
+    multiple = node.max_values > 1
+    clearable = not multiple and node.min_values == 0
     prompt = None
-    if node.placeholder is not None:
-        prompt = h.option(value="", disabled=True, selected=not has_defaults)[node.placeholder]
-    elif not has_defaults and node.max_values == 1:
+    if node.placeholder is not None or clearable:
+        prompt = h.option(value="", disabled=not clearable, selected=not multiple and not has_defaults)[
+            node.placeholder or source_text(default_chrome.unanswered)
+        ]
+    elif not has_defaults and not multiple:
         # Without a placeholder the browser would select the first real option.
         prompt = h.option(value="", disabled=True, selected=True, hidden=True)
     return h.select(
@@ -70,7 +76,8 @@ def select(node: scene.Select | scene.RoutedSelect | scene.EntitySelect) -> h.El
         **_binding(node),
         data_squid_min=node.min_values,
         data_squid_max=node.max_values,
-        multiple=node.max_values > 1,
+        aria_label=node.placeholder or (node.route_id if isinstance(node, scene.RoutedSelect) else node.action),
+        multiple=multiple,
         disabled=node.disabled,
     )[prompt, options]
 
