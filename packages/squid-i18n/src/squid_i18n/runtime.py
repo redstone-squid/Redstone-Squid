@@ -5,7 +5,7 @@ import re
 import sys
 from collections.abc import Sequence
 from datetime import UTC, date, datetime
-from decimal import Decimal, localcontext
+from decimal import Context, Decimal, localcontext
 from functools import lru_cache, wraps
 from typing import Self, override
 from zoneinfo import ZoneInfo
@@ -28,6 +28,9 @@ from squid_i18n.expressions import (
 )
 
 logger = logging.getLogger(__name__)
+
+# A caller's arithmetic policy must not change the same message's wording.
+_NUMBER_CONTEXT = Context(prec=MAX_FRACTION_DIGITS + 4)
 
 # Keys whose translation failed, so a broken message on a busy page is reported once per process.
 _failed_translations: set[tuple[str, str]] = set()
@@ -265,15 +268,17 @@ def render_message(message: text._Translation, localization: text.Localization) 
         raise ResolutionError(msg)
     key = declaration.identifier + ("." + message.selected_attribute if message.selected_attribute else "")
     locale = localization.locale or "en"
-    candidates = (
-        ((locale, localization.resources), ("en", localization.source_resources))
-        if locale != "en"
-        else (("en", localization.source_resources or localization.resources),)
-    )
-    for candidate, resources in candidates:
+    source_catalog = localization.source_resources
+    if locale == "en" and not source_catalog:
+        source_catalog = localization.resources
+    candidates = (("en", source_catalog),)
+    if localization.resources and (locale != "en" or localization.resources != source_catalog):
+        candidates = ((locale, localization.resources), *candidates)
+    for index, (candidate, resources) in enumerate(candidates):
+        fallback = index == len(candidates) - 1
         try:
             compiled = compile_catalog(candidate, resources)
-            if candidate == "en" and key not in compiled.message_functions:
+            if fallback and key not in compiled.message_functions:
                 source = _compile_source(declaration.source)
                 if source is None or any(name in compiled.message_functions for name in source.message_functions):
                     # An attribute may reference the catalog's version of the message.
@@ -288,8 +293,7 @@ def render_message(message: text._Translation, localization: text.Localization) 
             args = _arguments(message, localization)
             # Babel quantizes the whole result. Allow the requested fraction,
             # two digits of percent scaling and a possible rounding carry.
-            with localcontext() as context:
-                context.prec = max(context.prec, MAX_FRACTION_DIGITS + 4)
+            with localcontext(_NUMBER_CONTEXT) as context:
                 for value in args.values():
                     if isinstance(value, int | float | Decimal):
                         context.prec = max(context.prec, Decimal(str(value)).adjusted() + MAX_FRACTION_DIGITS + 4)
@@ -303,7 +307,7 @@ def render_message(message: text._Translation, localization: text.Localization) 
                 return text._Document(nodes)
         except CatalogError, TypeError, ValueError, ArithmeticError:
             pass
-        if candidate != "en" and (key, candidate) not in _failed_translations:
+        if not fallback and (key, candidate) not in _failed_translations:
             _failed_translations.add((key, candidate))
             logger.warning("Fluent translation of %s in %s failed; falling back to English", key, candidate)
     msg = f"Cannot resolve source Fluent message {key}"
