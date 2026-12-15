@@ -103,6 +103,7 @@ class PreparedReplicationInverse:
     payload: object
     token: ReplicationChangeToken
     version: object
+    history_revision: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -163,7 +164,7 @@ class ReplicationChangeToken(RetainsHistory):
         inverse = document.engine.plan_inverse(self.backend_token)
         if isinstance(inverse, ConflictDetail):
             return inverse
-        return PreparedReplicationInverse(inverse, self, document.version())
+        return PreparedReplicationInverse(inverse, self, document.version(), document._history_revision)
 
     def stage_inverse(self, inverse: PreparedReplicationInverse) -> None:
         """Stage this token's inverse before other edits to the same document."""
@@ -174,18 +175,12 @@ class ReplicationChangeToken(RetainsHistory):
         if inverse.token is not self:
             detail = ConflictDetail(document.identity, id(inverse.token), id(self))
             raise ReactiveConflictError(detail, "replicated inverse belongs to another change")
-        if self.token_epoch != document.token_epoch:
-            detail = ConflictDetail(
-                f"replicated:{document.document_id}:expired",
-                self.token_epoch,
-                document.token_epoch,
-            )
-            raise ReactiveConflictError(detail, "replicated inverse expired before it could be staged")
+        document._check_history(inverse.history_revision)
         current = document.version()
         if current != inverse.version or transaction_participant(document) is not None:
             detail = ConflictDetail(document.identity, hash(inverse.version), hash(current))
             raise ReactiveConflictError(detail, "replicated document changed after inverse planning")
-        document._branch().stage_inverse(inverse.payload)
+        document._branch(history_revision=inverse.history_revision).stage_inverse(inverse.payload)
 
     @override
     def retain(self) -> ReplicationHistoryLease:
@@ -194,6 +189,9 @@ class ReplicationChangeToken(RetainsHistory):
         if document is None or document.closed:
             message = "replicated history token no longer has a live document"
             raise ReplicaClosedError(message)
+        if self.token_epoch != document.token_epoch:
+            message = "cannot retain an expired replicated history token"
+            raise ValueError(message)
         retention = document.engine.retain_token(self.backend_token)
         return ReplicationHistoryLease(weakref.ref(document), retention)
 
@@ -232,17 +230,21 @@ class _ReplicationParticipant:
         self,
         document: ReplicatedDocument,
         *,
+        history_revision: int | None = None,
         remote_payload: bytes | None = None,
         remote_update_id: str | None = None,
     ) -> None:
         self.document = document
         self.branch = document.engine.branch() if remote_payload is None else None
+        self.history_revision = history_revision
         self.remote_payload = remote_payload
         self.remote_update_id = remote_update_id
 
     def prepare(self, view: TransactionView) -> _PreparedChange | None:
         document = self.document
         document._ensure_open()
+        if self.history_revision is not None:
+            document._check_history(self.history_revision)
         engine = document.engine
         if self.remote_payload is not None:
             prepared = engine.prepare_remote(self.remote_payload)
@@ -320,6 +322,7 @@ class ReplicatedDocument(VersionSource):
         self._seen_updates: deque[str] = deque(maxlen=_DEDUP_LIMIT)
         self._seen_update_ids: set[str] = set()
         self._token_epoch = 0
+        self._history_revision = 0
         self._outbound_sequence = 0
         self._acknowledged_sequence = 0
 
@@ -541,6 +544,8 @@ class ReplicatedDocument(VersionSource):
             message = "replicated history cannot be compacted inside a transaction that edits the document"
             raise TypeError(message)
         self.engine.compact()
+        # Leased tokens survive, but staged native updates need a fresh plan.
+        self._history_revision += 1
         self._snapshot = None
 
     def checkpoint(self) -> bytes:
@@ -554,6 +559,12 @@ class ReplicatedDocument(VersionSource):
         """Expire retained inverse authority before backend compaction discards its metadata."""
         self._ensure_open()
         self._token_epoch += 1
+        self._history_revision += 1
+
+    def _check_history(self, expected: int) -> None:
+        if expected != self._history_revision:
+            detail = ConflictDetail(f"{self.identity}:expired", expected, self._history_revision)
+            raise ReactiveConflictError(detail, "replicated history changed after inverse planning")
 
     def close(self) -> None:
         """Reject future document operations and clear subscriptions and transport buffers."""
@@ -568,9 +579,9 @@ class ReplicatedDocument(VersionSource):
         self._seen_update_ids.clear()
         self._acknowledged_sequence = self._outbound_sequence
 
-    def _branch(self) -> ReplicaBranch[Any]:
+    def _branch(self, *, history_revision: int | None = None) -> ReplicaBranch[Any]:
         self._ensure_open()
-        participant = enlist(self, lambda: _ReplicationParticipant(self))
+        participant = enlist(self, lambda: _ReplicationParticipant(self, history_revision=history_revision))
         if participant is None:
             message = "replicated mutations require a Squid transaction"
             raise RuntimeError(message)

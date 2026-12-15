@@ -1760,8 +1760,17 @@ class LoroEngine:
         try:
             token_before = self.module.Frontiers.decode(token.before)
             before_vv = self.doc.frontiers_to_vv(token_before)
+            after_vv = self.doc.frontiers_to_vv(self.module.Frontiers.decode(token.after))
         except BaseException as error:
             if type(error) is BaseException:
                 return True
             raise
-        return before_vv is None or not before_vv.includes_vv(self.doc.shallow_since_vv)
+        # A document can include the starting frontier without having
+        # received the action itself, especially on the first write.
+        return (
+            before_vv is None
+            or after_vv is None
+            or not self.doc.oplog_vv.includes_vv(after_vv)
+            or not after_vv.includes_vv(before_vv)
+            or not before_vv.includes_vv(self.doc.shallow_since_vv)
+        )

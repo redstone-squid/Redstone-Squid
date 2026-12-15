@@ -3,7 +3,7 @@
 import json
 from collections.abc import Collection, Iterable, Iterator
 from dataclasses import dataclass
-from typing import Any, Literal, cast
+from typing import Any, Literal, TypeGuard, cast
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
@@ -282,8 +282,16 @@ class ReferenceEngine:
         """Decode a schema-checked action token without applying it."""
         return self._decode_envelope(token, kind="history-token")
 
+    def _owns_token(self, token: object) -> TypeGuard[tuple[ReferenceOperation, ...]]:
+        return (
+            isinstance(token, tuple)
+            and bool(token)
+            and all(isinstance(op, ReferenceOperation) and self._operations.get(op.identity) == op for op in token)
+            and len({op.identity for op in token}) == len(token)
+        )
+
     def plan_inverse(self, token: object) -> object | ConflictDetail:
-        if not isinstance(token, tuple) or not all(isinstance(item, ReferenceOperation) for item in token):
+        if not self._owns_token(token):
             return ConflictDetail("replicated:reference:token", 0, 0)
         inverse: list[ReferenceOperation] = []
         for operation in reversed(token):
@@ -306,6 +314,9 @@ class ReferenceEngine:
         return self.encode_update(prepared.operations)
 
     def retain_token(self, token: object) -> object:
+        if not self._owns_token(token):
+            message = "cannot retain a reference action absent from this document"
+            raise ValueError(message)
         retention = object()
         self._retentions.add(retention)
         return retention
