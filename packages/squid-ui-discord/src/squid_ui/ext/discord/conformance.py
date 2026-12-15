@@ -122,6 +122,9 @@ def conform_modal(
             child.content = trim(child.content, limits.modal_text)
         if text_input is not None:
             _conform_text_input(text_input, limits, interventions)
+        elif isinstance(component, discord.ui.FileUpload):
+            if problem := limits.file_upload_problem(component.min_values, component.max_values):
+                interventions.append(problem)
         elif isinstance(component, BaseSelect):
             _conform_select(component, limits, interventions)
         elif isinstance(component, discord.ui.RadioGroup | discord.ui.CheckboxGroup):
@@ -175,7 +178,10 @@ def _conform_modal_options(
     options = component.options
     bounds = (component.min_values, component.max_values) if isinstance(component, discord.ui.CheckboxGroup) else (1, 1)
     if problem := limits.selection_problem(
-        *bounds, sum(option.default for option in options), len(options), group=True
+        *bounds,
+        sum(option.default for option in options),
+        len(options),
+        kind="radio" if isinstance(component, discord.ui.RadioGroup) else "checkboxes",
     ):
         _note(notes, problem)
     if len(options) > limits.modal_group_options:
@@ -212,6 +218,8 @@ def _conform_text_input(text_input: discord.ui.TextInput, limits: ComponentLimit
     if text_input.max_length is not None and text_input.max_length > cap:
         _note(notes, f"text input max_length {text_input.max_length} > {cap}")
         text_input.max_length = cap
+    if problem := limits.text_input_problem(text_input.min_length, text_input.max_length):
+        _note(notes, problem)
     effective = text_input.max_length if text_input.max_length is not None else cap
     if text_input.default is not None and len(text_input.default) > effective:
         _note(notes, f"text input default {len(text_input.default)} > {effective}")

@@ -61,22 +61,22 @@ def _control_problems(components: list[ComponentPayload], limits: ComponentLimit
                     problems.append(f"{name} is {used} chars (limit {cap})")
             case 3 | 5 | 6 | 7 | 8 | 21 | 22:
                 options = component.get("options", [])
-                group = component["type"] in {21, 22}
-                if group:
+                kind = "radio" if component["type"] == 21 else "checkboxes" if component["type"] == 22 else "select"
+                if kind != "select":
                     if len(options) > limits.modal_group_options:
                         problems.append(f"{len(options)} modal options exceed {limits.modal_group_options}")
                 else:
                     for name, used, cap in limits.select_overflows(component.get("placeholder"), len(options)):
                         problems.append(f"{name} is {used} (limit {cap})")
-                static = group or component["type"] == 3
+                static = kind != "select" or component["type"] == 3
                 if problem := limits.selection_problem(
                     component.get("min_values"),
-                    1 if component["type"] == 21 else component.get("max_values"),
+                    1 if kind == "radio" else component.get("max_values"),
                     sum(bool(option.get("default")) for option in options)
                     if static
                     else len(component.get("default_values", [])),
                     len(options) if static else None,
-                    group=group,
+                    kind=kind,
                 ):
                     problems.append(problem)
                 for option in options:
@@ -87,15 +87,16 @@ def _control_problems(components: list[ComponentPayload], limits: ComponentLimit
             case 4:
                 _check_string(problems, component, "placeholder", limits.text_input_placeholder, "text input")
                 max_length = component.get("max_length")
-                cap = limits.text_input_value
-                if max_length is not None:
-                    if max_length > cap:
-                        problems.append(f"text input max_length {max_length} (limit {cap})")
-                    cap = min(max_length, cap)
+                if problem := limits.text_input_problem(component.get("min_length"), max_length):
+                    problems.append(problem)
+                cap = limits.text_input_value if max_length is None else min(max_length, limits.text_input_value)
                 _check_string(problems, component, "value", cap, "text input")
             case 18:
                 _check_string(problems, component, "label", limits.label_text, "label")
                 _check_string(problems, component, "description", limits.label_description, "label")
+            case 19:
+                if problem := limits.file_upload_problem(component.get("min_values"), component.get("max_values")):
+                    problems.append(problem)
     return problems
 
 

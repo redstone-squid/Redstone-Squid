@@ -165,13 +165,8 @@ class _Planner:
             if maximum is not None and maximum > limits.text_input_value:
                 self.interventions.append(f"{path} max_length {maximum} > {limits.text_input_value}")
                 maximum = limits.text_input_value
-            if minimum is not None and not 0 <= minimum <= (
-                maximum if maximum is not None else limits.text_input_value
-            ):
-                msg = f"{path} has incompatible text length bounds"
-                raise LayoutInvariantError(msg)
-            if maximum is not None and maximum < 1:
-                msg = f"{path} max_length must be positive"
+            if problem := limits.text_input_problem(minimum, maximum):
+                msg = f"{path} has {problem}"
                 raise LayoutInvariantError(msg)
             return TextControl(
                 paragraph=isinstance(field, TextAreaField),
@@ -247,7 +242,7 @@ class _Planner:
                 else 1
             )
             if problem := limits.selection_problem(
-                minimum, maximum, sum(option.default for option in options), len(options), group=kind != "select"
+                minimum, maximum, sum(option.default for option in options), len(options), kind=kind
             ):
                 msg = f"{path} has {problem}"
                 raise LayoutInvariantError(msg)
@@ -271,8 +266,8 @@ class _Planner:
                 field.maximum,
             )
         if isinstance(field, FileField):
-            if not 0 <= field.minimum <= field.maximum <= 10 or field.maximum < 1:
-                msg = f"Discord file field {field.key!r} needs 0-10 files with a positive maximum"
+            if problem := limits.file_upload_problem(field.minimum, field.maximum):
+                msg = f"{path} has {problem}"
                 raise LayoutInvariantError(msg)
             return FileControl(max(int(field.requires_input), field.minimum), field.maximum)
         msg = f"Discord has no adapter for form field {field.key!r} ({type(field).__name__})"

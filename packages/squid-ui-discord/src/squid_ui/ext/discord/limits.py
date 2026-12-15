@@ -14,7 +14,7 @@ API references for checking the defaults:
 from abc import ABC, abstractmethod
 from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass, fields, is_dataclass, replace
-from typing import Self, override
+from typing import Literal, Self, override
 
 from squid_ui.target_types import Axis as Axis
 
@@ -53,6 +53,7 @@ class ComponentLimits:
     modal_title: int = 45
     modal_components: int = 5
     modal_group_options: int = 10
+    modal_files: int = 10
     modal_text: int = 4000
     label_text: int = 45
     label_description: int = 100
@@ -86,6 +87,20 @@ class ComponentLimits:
         if count > self.select_options:
             yield "select.options", count, self.select_options
 
+    def text_input_problem(self, minimum: int | None, maximum: int | None) -> str | None:
+        minimum = 0 if minimum is None else minimum
+        maximum = self.text_input_value if maximum is None else maximum
+        if not 0 <= minimum <= maximum <= self.text_input_value or maximum < 1:
+            return f"incompatible text length bounds {minimum}-{maximum} for capacity {self.text_input_value}"
+        return None
+
+    def file_upload_problem(self, minimum: int | None, maximum: int | None) -> str | None:
+        minimum = 0 if minimum is None else minimum
+        maximum = 1 if maximum is None else maximum
+        if not 0 <= minimum <= maximum <= self.modal_files or maximum < 1:
+            return f"incompatible upload bounds {minimum}-{maximum} for capacity {self.modal_files}"
+        return None
+
     def selection_problem(
         self,
         minimum: int | None,
@@ -93,7 +108,7 @@ class ComponentLimits:
         defaults: int,
         options: int | None = None,
         *,
-        group: bool = False,
+        kind: Literal["select", "radio", "checkboxes"] = "select",
     ) -> str | None:
         """Check static and entity selects, radio groups and checkbox groups.
 
@@ -101,8 +116,10 @@ class ComponentLimits:
         """
         minimum = 0 if minimum is None else minimum
         maximum = 1 if maximum is None else maximum
-        capacity = self.modal_group_options if group else self.select_options
+        capacity = self.select_options if kind == "select" else self.modal_group_options
         if options is not None:
+            if kind == "radio" and options < 2:
+                return "radio groups need at least two options"
             capacity = min(capacity, options)
         if not 0 <= minimum <= maximum <= capacity or maximum < 1:
             return f"incompatible selection bounds {minimum}-{maximum} for capacity {capacity}"

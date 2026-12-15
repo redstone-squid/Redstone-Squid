@@ -231,7 +231,11 @@ async def test_staged_form_populates_labelled_inputs_once(kind: str, value: obje
             item = discord.ui.TextInput(custom_id="field")
         case "radio":
             item = discord.ui.RadioGroup(
-                custom_id="field", options=[discord.RadioGroupOption(label="One", value="one")]
+                custom_id="field",
+                options=[
+                    discord.RadioGroupOption(label="One", value="one"),
+                    discord.RadioGroupOption(label="Two", value="two"),
+                ],
             )
         case "checkbox":
             item = discord.ui.Checkbox(custom_id="field")
