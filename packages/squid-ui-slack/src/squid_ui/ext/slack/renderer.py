@@ -12,7 +12,7 @@ not public reachability, and does not upload asset bytes.
 from collections.abc import Sequence
 from dataclasses import dataclass
 from html import escape
-from typing import Any, TypedDict, override
+from typing import TypedDict, override
 
 from slack_sdk.errors import SlackObjectFormationError
 from slack_sdk.models.blocks import (
@@ -109,19 +109,17 @@ def _plain(value: scene.SlackText) -> PlainTextObject:
     return PlainTextObject(text=value.content, emoji=value.emoji)
 
 
-class _Drawer:
+class _Drawer[BodyT: scene.SlackBody]:
     """Mechanically translate one validated Slack scene into SDK objects."""
 
     def __init__(
         self,
-        *,
-        assets: Sequence[scene.Asset],
-        # The drawer reads only `plan.resources`, which every body type shares, so naming one
-        # body here would constrain callers without describing anything this class does.
-        plan: PlanResult[Any] | None,
+        document: scene.Scene[BodyT],
+        plan: PlanResult[BodyT] | None,
         asset_resolver: AssetResolver | None,
     ) -> None:
-        self.assets = scene.Asset.index_by_key(assets)
+        self.assets = scene.Asset.index_by_key(document.assets)
+        self.asset_url_limit = min(document.body.asset_url_limit, SLACK_COMPONENT_LIMITS.url)
         self._downloads: dict[str, tuple[str, str]] = {}
         self.plan = plan
         self.asset_resolver = asset_resolver
@@ -401,8 +399,8 @@ class _Drawer:
                     message = f"Slack asset {reference.key!r} does not match the supplied plan"
                     raise DrawInvariantError(message)
                 resolved = resource.source.reference
-        if resolved is not None and len(resolved) > SLACK_COMPONENT_LIMITS.url:
-            message = f"Slack asset {reference.key!r} URL exceeds {SLACK_COMPONENT_LIMITS.url} characters"
+        if resolved is not None and len(resolved) > self.asset_url_limit:
+            message = f"Slack asset {reference.key!r} URL exceeds {self.asset_url_limit} characters"
             raise DrawInvariantError(message)
         if resolved is None or http_url(resolved, https_only=True) is None:
             message = f"Slack asset {reference.key!r} requires a public HTTPS URL from StoredAsset or asset_resolver"
@@ -506,11 +504,12 @@ class MessageRenderer(_SlackRenderer[scene.SlackMessage, MessagePayload]):
         )
         surface = MessageSurface()
         _audit(surface, body)
-        drawer = _Drawer(assets=document.assets, plan=plan, asset_resolver=self.asset_resolver)
+        drawer = _Drawer(document, plan, self.asset_resolver)
         blocks = drawer.blocks(body.blocks)
         for block in blocks:
             _validate_sdk(block)
-        return MessagePayload(drawer.fallback_text(body.text, surface.limits.fallback_text), blocks)
+        limit = min(surface.limits.fallback_text, body.fallback_text_limit)
+        return MessagePayload(drawer.fallback_text(body.text, limit), blocks)
 
 
 class ModalRenderer(_SlackRenderer[scene.SlackModalView, View]):
@@ -532,7 +531,7 @@ class ModalRenderer(_SlackRenderer[scene.SlackModalView, View]):
             profile=self.adapter,
         )
         _audit(ModalSurface(), body)
-        drawer = _Drawer(assets=document.assets, plan=plan, asset_resolver=self.asset_resolver)
+        drawer = _Drawer(document, plan, self.asset_resolver)
         result = View(
             type="modal",
             callback_id=body.callback_id,
@@ -565,7 +564,7 @@ class HomeRenderer(_SlackRenderer[scene.SlackHomeView, View]):
             profile=self.adapter,
         )
         _audit(HomeSurface(), body)
-        drawer = _Drawer(assets=document.assets, plan=plan, asset_resolver=self.asset_resolver)
+        drawer = _Drawer(document, plan, self.asset_resolver)
         result = View(
             type="home",
             callback_id=body.callback_id,

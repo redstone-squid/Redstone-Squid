@@ -2254,6 +2254,12 @@
     "SlackHomeView": {
       "additionalProperties": false,
       "properties": {
+        "asset_url_limit": {
+          "default": 3000,
+          "minimum": 0,
+          "title": "Asset Url Limit",
+          "type": "integer"
+        },
         "blocks": {
           "default": [],
           "items": {
@@ -2297,7 +2303,8 @@
         "kind",
         "blocks",
         "callback_id",
-        "private_metadata"
+        "private_metadata",
+        "asset_url_limit"
       ],
       "type": "object"
     },
@@ -2409,6 +2416,12 @@
     "SlackMessage": {
       "additionalProperties": false,
       "properties": {
+        "asset_url_limit": {
+          "default": 3000,
+          "minimum": 0,
+          "title": "Asset Url Limit",
+          "type": "integer"
+        },
         "blocks": {
           "default": [],
           "items": {
@@ -2417,6 +2430,12 @@
           "maxItems": 50,
           "title": "Blocks",
           "type": "array"
+        },
+        "fallback_text_limit": {
+          "default": 40000,
+          "minimum": 0,
+          "title": "Fallback Text Limit",
+          "type": "integer"
         },
         "kind": {
           "const": "slack_message"
@@ -2430,13 +2449,21 @@
       "required": [
         "kind",
         "text",
-        "blocks"
+        "blocks",
+        "asset_url_limit",
+        "fallback_text_limit"
       ],
       "type": "object"
     },
     "SlackModalView": {
       "additionalProperties": false,
       "properties": {
+        "asset_url_limit": {
+          "default": 3000,
+          "minimum": 0,
+          "title": "Asset Url Limit",
+          "type": "integer"
+        },
         "blocks": {
           "default": [],
           "items": {
@@ -2484,7 +2511,8 @@
         "submit",
         "close",
         "blocks",
-        "private_metadata"
+        "private_metadata",
+        "asset_url_limit"
       ],
       "type": "object"
     },
@@ -4738,6 +4766,12 @@
     "slack_home": {
       "additionalProperties": false,
       "properties": {
+        "asset_url_limit": {
+          "default": 3000,
+          "minimum": 0,
+          "title": "Asset Url Limit",
+          "type": "integer"
+        },
         "blocks": {
           "default": [],
           "items": {
@@ -4781,7 +4815,8 @@
         "kind",
         "blocks",
         "callback_id",
-        "private_metadata"
+        "private_metadata",
+        "asset_url_limit"
       ],
       "type": "object"
     },
@@ -4893,6 +4928,12 @@
     "slack_message": {
       "additionalProperties": false,
       "properties": {
+        "asset_url_limit": {
+          "default": 3000,
+          "minimum": 0,
+          "title": "Asset Url Limit",
+          "type": "integer"
+        },
         "blocks": {
           "default": [],
           "items": {
@@ -4901,6 +4942,12 @@
           "maxItems": 50,
           "title": "Blocks",
           "type": "array"
+        },
+        "fallback_text_limit": {
+          "default": 40000,
+          "minimum": 0,
+          "title": "Fallback Text Limit",
+          "type": "integer"
         },
         "kind": {
           "const": "slack_message"
@@ -4914,13 +4961,21 @@
       "required": [
         "kind",
         "text",
-        "blocks"
+        "blocks",
+        "asset_url_limit",
+        "fallback_text_limit"
       ],
       "type": "object"
     },
     "slack_modal": {
       "additionalProperties": false,
       "properties": {
+        "asset_url_limit": {
+          "default": 3000,
+          "minimum": 0,
+          "title": "Asset Url Limit",
+          "type": "integer"
+        },
         "blocks": {
           "default": [],
           "items": {
@@ -4968,7 +5023,8 @@
         "submit",
         "close",
         "blocks",
-        "private_metadata"
+        "private_metadata",
+        "asset_url_limit"
       ],
       "type": "object"
     },

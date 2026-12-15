@@ -124,12 +124,17 @@ class MessageSurface(SlackSurface[scene.SlackMessage]):
         context: PlanningContext,
         form: FormBinding[Any] | None,
     ) -> scene.SlackMessage:
-        return scene.SlackMessage("\n".join(texts), blocks)
+        return scene.SlackMessage(
+            "\n".join(texts),
+            blocks,
+            asset_url_limit=self.limits.components.url,
+            fallback_text_limit=self.limits.fallback_text,
+        )
 
     @override
     def frame_audit(self, body: scene.SlackMessage) -> BlockAudit:
         audit = SlackSurface.frame_audit(self, body)
-        audit.length("fallback.text", body.text, self.limits.fallback_text)
+        audit.length("fallback.text", body.text, min(self.limits.fallback_text, body.fallback_text_limit))
         return audit
 
 
@@ -155,7 +160,7 @@ class HomeSurface(SlackSurface[scene.SlackHomeView]):
         context: PlanningContext,
         form: FormBinding[Any] | None,
     ) -> scene.SlackHomeView:
-        return scene.SlackHomeView(blocks)
+        return scene.SlackHomeView(blocks, asset_url_limit=self.limits.components.url)
 
 
 @dataclass(frozen=True, slots=True)
@@ -210,6 +215,7 @@ class ModalSurface(SlackSurface[scene.SlackModalView]):
             renderer.plain(form.label),
             renderer.plain(context.chrome.cancel),
             blocks,
+            asset_url_limit=self.limits.components.url,
         )
 
     @override

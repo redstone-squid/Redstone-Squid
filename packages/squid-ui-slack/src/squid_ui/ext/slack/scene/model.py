@@ -14,6 +14,7 @@ from typing import Annotated, ClassVar
 from pydantic import Field
 
 from squid_ui.content.entity import ConversationType
+from squid_ui.ext.slack.limits import SLACK_COMPONENT_LIMITS, SLACK_MESSAGE_LIMITS
 from squid_ui.scene.model import ActionMode, Asset, Body, SceneNode
 
 
@@ -383,6 +384,11 @@ type SlackBlock = (
 )
 
 
+# Asset destinations are supplied at draw time, after the planner's limits
+# have gone out of scope. Preserve the relevant caps across the scene codec.
+_LengthLimit = Annotated[int, Field(ge=0, strict=True)]
+
+
 @dataclass(frozen=True, slots=True)
 class SlackMessage(Body):
     """A Block Kit message plus its screen-reader fallback text."""
@@ -393,6 +399,8 @@ class SlackMessage(Body):
 
     text: Annotated[str, Field(max_length=40000)]
     blocks: Annotated[tuple[SlackBlock, ...], Field(max_length=50)] = ()
+    asset_url_limit: _LengthLimit = SLACK_COMPONENT_LIMITS.url
+    fallback_text_limit: _LengthLimit = SLACK_MESSAGE_LIMITS.fallback_text
 
 
 @dataclass(frozen=True, slots=True)
@@ -409,6 +417,7 @@ class SlackModalView(Body):
     close: SlackText
     blocks: Annotated[tuple[SlackBlock, ...], Field(max_length=100)] = ()
     private_metadata: Annotated[str, Field(max_length=3000)] | None = None
+    asset_url_limit: _LengthLimit = SLACK_COMPONENT_LIMITS.url
 
 
 @dataclass(frozen=True, slots=True)
@@ -422,6 +431,7 @@ class SlackHomeView(Body):
     blocks: Annotated[tuple[SlackBlock, ...], Field(max_length=100)] = ()
     callback_id: Annotated[str, Field(max_length=255)] | None = None
     private_metadata: Annotated[str, Field(max_length=3000)] | None = None
+    asset_url_limit: _LengthLimit = SLACK_COMPONENT_LIMITS.url
 
 
 type SlackBody = SlackMessage | SlackModalView | SlackHomeView
