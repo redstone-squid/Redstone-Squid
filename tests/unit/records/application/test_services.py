@@ -281,7 +281,7 @@ async def test_public_record_query_preserves_holder_order(public_records: MagicM
     public_records.record_queries.get_title_result.return_value = _result(41, 42)
     public_records.record_queries.list_release_runs.return_value = ()
     public_records.record_queries.list_title_criteria.return_value = ()
-    public_records.record_queries.tag_slugs.return_value = {}
+    public_records.record_queries.category_tags.return_value = {}, ()
     public_records.record_queries.refresh_pending.return_value = False
     public_records.door_ranges = create_autospec(DoorRangeRegistry, instance=True)
     public_records.door_ranges.list_registered.return_value = ()
