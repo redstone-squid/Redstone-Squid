@@ -56,12 +56,7 @@
     assumed: { tone: "neutral", label: m.buildVersionsStatusAssumed },
     fails: { tone: "danger", label: m.buildVersionsStatusFails },
   } as const satisfies Record<Status, { tone: string; label: () => string }>;
-  const status = (run: CompatibilityRun): Status =>
-    !run.compatible
-      ? "fails"
-      : run.evidence.every((part) => part.origin === "assumed")
-        ? "assumed"
-        : "works";
+  const status = (run: CompatibilityRun): Status => run.result;
 
   function source(part: CompatibilityEvidence): string {
     const origins: Record<string, () => string> = {

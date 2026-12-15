@@ -63285,13 +63285,23 @@
         ],
         "title": "CompatibilityReportResult"
       },
+      "CompatibilityResult": {
+        "type": "string",
+        "enum": [
+          "works",
+          "assumed",
+          "fails"
+        ],
+        "title": "CompatibilityResult",
+        "description": "How a build fares in a release: tested working, assumed to work from an earlier release, or tested failing."
+      },
       "CompatibilityRun": {
         "properties": {
           "releases": {
             "$ref": "#/components/schemas/ReleaseRange"
           },
-          "compatible": {
-            "type": "boolean"
+          "result": {
+            "$ref": "#/components/schemas/CompatibilityResult"
           },
           "evidence": {
             "items": {
@@ -63312,9 +63322,9 @@
         },
         "type": "object",
         "required": [
-          "compatible",
           "evidence",
-          "releases"
+          "releases",
+          "result"
         ],
         "title": "CompatibilityRun"
       },

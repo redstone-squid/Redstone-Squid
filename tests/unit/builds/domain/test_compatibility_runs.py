@@ -1,32 +1,37 @@
 from datetime import UTC, datetime
 
-from squid.core.builds.domain.compatibility import CompatibilityEvidence, CompatibilityRun, VersionCompatibility
+from squid.core.builds.domain.compatibility import (
+    CompatibilityEvidence,
+    CompatibilityResult,
+    CompatibilityRun,
+    VersionCompatibility,
+)
 from squid.core.versions.domain import MinecraftVersion, ReleaseCatalogue
 
 CATALOGUE = ReleaseCatalogue(MinecraftVersion("Java", 1, 21, patch) for patch in range(6))
 
 
-def test_runs_join_releases_with_the_same_result_whatever_the_evidence() -> None:
+def test_runs_join_releases_with_the_same_result_and_keep_assumptions_apart() -> None:
     evidence = [
         VersionCompatibility("Java 1.21.0", "attested"),
+        VersionCompatibility("Java 1.21.1", "submission_date"),
+        VersionCompatibility("Java 1.21.3", "assumed", "Java 1.21.0"),
         VersionCompatibility("Java 1.21.2", "assumed", "Java 1.21.0"),
-        VersionCompatibility("Java 1.21.1", "assumed", "Java 1.21.0"),
-        VersionCompatibility("Java 1.21.3", "submission_date"),
         VersionCompatibility("Java 1.21.4", "incompatible"),
         VersionCompatibility("Java 1.21.5", "assumed", "Java 1.21.0"),
     ]
 
     runs = CompatibilityRun.group(evidence, CATALOGUE)
 
-    assert [(str(run.releases), run.compatible) for run in runs] == [
-        ("Java 1.21.0 \u2013 1.21.3", True),
-        ("Java 1.21.4", False),
-        ("Java 1.21.5", True),
+    assert [(str(run.releases), run.result) for run in runs] == [
+        ("Java 1.21.0 \u2013 1.21.1", CompatibilityResult.WORKS),
+        ("Java 1.21.2 \u2013 1.21.3", CompatibilityResult.ASSUMED),
+        ("Java 1.21.4", CompatibilityResult.FAILS),
+        ("Java 1.21.5", CompatibilityResult.ASSUMED),
     ]
     assert [(str(part.releases), part.origin) for part in runs[0].evidence] == [
         ("Java 1.21.0", "attested"),
-        ("Java 1.21.1 \u2013 1.21.2", "assumed"),
-        ("Java 1.21.3", "submission_date"),
+        ("Java 1.21.1", "submission_date"),
     ]
 
 

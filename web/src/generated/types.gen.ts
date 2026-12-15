@@ -1050,11 +1050,18 @@ export type CompatibilityReportResult = {
 };
 
 /**
+ * CompatibilityResult
+ *
+ * How a build fares in a release: tested working, assumed to work from an earlier release, or tested failing.
+ */
+export type CompatibilityResult = 'works' | 'assumed' | 'fails';
+
+/**
  * CompatibilityRun
  */
 export type CompatibilityRun = {
     releases: ReleaseRange;
-    compatible: boolean;
+    result: CompatibilityResult;
     evidence: Array<CompatibilityEvidence>;
     only_on?: string | null;
 };

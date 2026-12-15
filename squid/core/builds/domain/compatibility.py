@@ -87,16 +87,29 @@ class CompatibilityEvidence:
         return tuple(sorted(grouped, key=lambda each: each.releases.first.sort_key))
 
 
+class CompatibilityResult(StrEnum):
+    """How a build fares in a release: tested working, assumed to work from an earlier release, or tested failing."""
+
+    WORKS = "works"
+    ASSUMED = "assumed"
+    FAILS = "fails"
+
+    @classmethod
+    def of(cls, origin: str) -> CompatibilityResult:
+        return {"assumed": cls.ASSUMED, "incompatible": cls.FAILS}.get(origin, cls.WORKS)
+
+
 @dataclass(frozen=True, slots=True)
 class CompatibilityRun:
-    """Consecutive releases where a build has the same result, whatever the evidence for each.
+    """Consecutive releases where a build has the same result, which may rest on several kinds of evidence.
 
+    Assumed releases form their own runs, so a run never mixes what was tested with what was not.
     `only_on` names the server a server-only result holds on; such results form their own runs,
     since they say nothing about the plain game.
     """
 
     releases: ReleaseRange
-    compatible: bool
+    result: CompatibilityResult
     evidence: tuple[CompatibilityEvidence, ...]
     only_on: str | None = None
 
@@ -105,14 +118,14 @@ class CompatibilityRun:
         cls, evidence: Iterable[VersionCompatibility], catalogue: ReleaseCatalogue
     ) -> tuple[CompatibilityRun, ...]:
         """Group evidence by result into runs of consecutive releases, in release order."""
-        results: defaultdict[tuple[bool, str | None], list[VersionCompatibility]] = defaultdict(list)
+        results: defaultdict[tuple[CompatibilityResult, str | None], list[VersionCompatibility]] = defaultdict(list)
         for item in evidence:
-            results[item.origin != "incompatible", item.server_key if item.server_only else None].append(item)
+            results[CompatibilityResult.of(item.origin), item.server_key if item.server_only else None].append(item)
         runs = []
-        for (compatible, only_on), items in results.items():
+        for (result, only_on), items in results.items():
             parts = CompatibilityEvidence.group(items, catalogue)
             runs.extend(
-                cls(releases, compatible, tuple(part for part in parts if releases.covers(part.releases)), only_on)
+                cls(releases, result, tuple(part for part in parts if releases.covers(part.releases)), only_on)
                 for releases in catalogue.ranges(item.version for item in items)
             )
         return tuple(sorted(runs, key=lambda run: run.releases.first.sort_key))

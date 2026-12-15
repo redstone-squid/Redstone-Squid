@@ -101,7 +101,7 @@ async function editor() {
         media: build.media.filter((item) => item.upload_id != null),
         schematics,
         testedReleases: (build.compatibility_evidence ?? []).flatMap((run) =>
-          run.compatible && run.only_on == null
+          run.result === "works" && run.only_on == null
             ? run.evidence
                 .filter((part) => part.origin === "attested" && !part.server_only)
                 .map((part) => ({

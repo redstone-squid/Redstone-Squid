@@ -156,10 +156,9 @@ const detail: BuildDetail = {
     {
       releases: {
         first: { edition: "Java", major: 1, minor: 21, patch: 0 },
-        last: { edition: "Java", major: 1, minor: 21, patch: 1 },
-        through_newest: true,
+        last: { edition: "Java", major: 1, minor: 21, patch: 0 },
       },
-      compatible: true,
+      result: "works",
       evidence: [
         {
           releases: {
@@ -168,6 +167,16 @@ const detail: BuildDetail = {
           },
           origin: "submission_date",
         },
+      ],
+    },
+    {
+      releases: {
+        first: { edition: "Java", major: 1, minor: 21, patch: 1 },
+        last: { edition: "Java", major: 1, minor: 21, patch: 1 },
+        through_newest: true,
+      },
+      result: "assumed",
+      evidence: [
         {
           releases: {
             first: { edition: "Java", major: 1, minor: 21, patch: 1 },
