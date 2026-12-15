@@ -5,7 +5,7 @@ from html import escape
 
 from squid_i18n import tree
 from squid_i18n.text import unix_seconds
-from squid_ui.authoring.presentations import FidelityEffect, Omission, SemanticRef
+from squid_ui.authoring.presentations import FidelityEffect, SemanticRef
 from squid_ui.authoring.semantic import TimeStyle
 from squid_ui.content.assets import Asset
 from squid_ui.content.entity import ConversationType, EntityType
@@ -499,10 +499,6 @@ class SlackCompositionRules[RenderTargetT, BodyT: scene.SlackBody]:
             scopes[part.offer.occurrence.identity] = ResourceCost({SlackAxis.BLOCKS: len(prepared_blocks) - before})
 
         visit(candidate)
-        if not prepared_blocks and any(isinstance(effect, Omission) for effect in effects):
-            violations.append(
-                UnsupportedCapability(candidate.offer.occurrence.identity, "empty Slack surface after omissions")
-            )
         cost = ResourceCost({SlackAxis.BLOCKS: len(prepared_blocks)})
         violations.extend(
             CapacityExceeded(candidate.offer.occurrence.identity, axis, used, capacity)

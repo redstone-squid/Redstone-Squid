@@ -209,8 +209,16 @@ class BlockAudit:
                 for card in cards:
                     self.block(card)
             case scene.SlackAlert(title=title, text=text):
-                content = title.content if text is None else f"{title.content}\n{text.content}"
-                self.length("alert.text", content, components.alert_text, required=True)
+                if text is not None and (
+                    title.kind is not text.kind
+                    or (
+                        title.emoji != text.emoji
+                        if title.kind is scene.SlackTextKind.PLAIN
+                        else title.verbatim != text.verbatim
+                    )
+                ):
+                    self.shape("Slack alert title and text must use the same formatting")
+                self.length("alert.text", value.message.content, components.alert_text, required=True)
             case scene.SlackDivider():
                 pass
 

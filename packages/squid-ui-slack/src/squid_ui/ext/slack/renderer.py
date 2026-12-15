@@ -161,7 +161,7 @@ class _Drawer:
             case scene.SlackCarousel(cards=cards):
                 return CarouselBlock(elements=[self.card(card) for card in cards])
             case scene.SlackAlert():
-                return self._alert(value)
+                return AlertBlock(text=_text(value.message), level=value.style.value)
 
     def _section(self, value: scene.SlackSection) -> Block:
         return SectionBlock(
@@ -185,10 +185,6 @@ class _Drawer:
             optional=value.optional,
             hint=None if value.hint is None else _plain(value.hint),
         )
-
-    def _alert(self, value: scene.SlackAlert) -> Block:
-        content = value.title.content if value.text is None else f"{value.title.content}\n{value.text.content}"
-        return AlertBlock(text=MarkdownTextObject(text=content), level=value.style.value)
 
     def card(self, value: scene.SlackCard) -> CardBlock:
         """Draw a card shared by standalone and carousel positions."""
@@ -471,14 +467,6 @@ def _audit[BodyT: scene.SlackBody](surface: SlackSurface[BodyT], body: BodyT) ->
     """Refuse to draw a body that breaks Slack's hard limits for its surface."""
     if problems := surface.audit(body):
         raise DrawInvariantError(problems[0].message)
-    # Truncation evaluates empty candidates, but only populated bodies can be sent.
-    if not body.blocks and not (isinstance(body, scene.SlackMessage) and body.text):
-        message = (
-            "Slack message requires fallback text or blocks"
-            if isinstance(body, scene.SlackMessage)
-            else f"Slack {surface.name} needs at least one block"
-        )
-        raise DrawInvariantError(message)
 
 
 class _SlackRenderer[BodyT: scene.SlackBody, OutputT](Renderer[BodyT, OutputT]):

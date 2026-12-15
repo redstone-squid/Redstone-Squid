@@ -6,7 +6,7 @@ no callbacks or file bytes. The Slack renderer converts them to API request obje
 Planning and schema validation check most target limits, rather than these constructors.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import StrEnum
 from typing import Annotated, ClassVar
 
@@ -340,13 +340,19 @@ class SlackAlertStyle(StrEnum):
 
 @dataclass(frozen=True, slots=True)
 class SlackAlert(SceneNode):
-    """A modal alert block."""
+    """A modal alert rendered as one text object. Both lines must use the same formatting."""
 
     DISPLAY_FIELDS: ClassVar[tuple[str, ...]] = ("title", "text")
 
     title: SlackText
     text: SlackText | None = None
     style: SlackAlertStyle = SlackAlertStyle.INFO
+
+    @property
+    def message(self) -> SlackText:
+        if self.text is None:
+            return self.title
+        return replace(self.title, content=f"{self.title.content}\n{self.text.content}")
 
 
 type SlackBlock = (

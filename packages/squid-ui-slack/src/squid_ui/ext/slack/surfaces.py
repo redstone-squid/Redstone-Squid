@@ -65,6 +65,13 @@ class SlackSurface[BodyT: scene.SlackBody](ABC):
         """Check surface fields and forbidden blocks, leaving each block to its own offer."""
         limits = self.limits
         audit = BlockAudit(limits)
+        # Reject empty candidates while the planner can still choose a different offer.
+        if not body.blocks and not (isinstance(body, scene.SlackMessage) and body.text):
+            audit.shape(
+                "Slack message requires fallback text or blocks"
+                if isinstance(body, scene.SlackMessage)
+                else f"Slack {self.name} needs at least one block"
+            )
         if any(isinstance(block, self.excluded_blocks) for block in body.blocks):
             audit.shape(f"Slack {self.name} cannot contain {self.excluded_names} blocks")
         if isinstance(body, scene.SlackHomeView | scene.SlackModalView):
