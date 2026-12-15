@@ -12,6 +12,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from enum import Enum
+from types import TracebackType
 from typing import Any, Literal, Protocol, Self, overload
 
 from squid_reactivity import ReactiveConflictError, ReactiveWriteError, Signal
@@ -186,6 +187,12 @@ class HistoryResult:
     transaction_id: TransactionId | None = None
     conflict: ConflictDetail | None = None
     error: Exception | None = None
+    _traceback: TracebackType | None = field(init=False, default=None, repr=False, compare=False)
+
+    def __post_init__(self) -> None:
+        if self.error is not None:
+            # An uncertain outcome may be returned repeatedly until reconciled.
+            object.__setattr__(self, "_traceback", self.error.__traceback__)
 
     @property
     def applied(self) -> bool:
@@ -194,7 +201,7 @@ class HistoryResult:
     def unwrap(self) -> HistoryEntry | None:
         """Return the applied entry or raise the error that prevented the reversal."""
         if self.error is not None:
-            raise self.error
+            raise self.error.with_traceback(self._traceback)
         if self.status is HistoryResultStatus.EMPTY:
             return None
         if not self.applied:
@@ -228,16 +235,22 @@ class HistoryRequest:
     """One undo or redo bound to the displayed stack, safe to run under a save lock."""
 
     direction: Literal["undo", "redo"]
-    label: TextLike | None
-    available: bool
     _history: History = field(repr=False)
-    _revision: int
     _enabled: Callable[[], bool] | None = field(repr=False)
+    label: TextLike | None = field(init=False)
+    available: bool = field(init=False)
+    _revision: int = field(init=False)
 
     def __post_init__(self) -> None:
         if self.direction not in ("undo", "redo"):
             message = f"unknown history direction: {self.direction!r}"
             raise ValueError(message)
+        stack = self._history
+        stack._signal.track()
+        entry = stack._select(stack._redoable if self.direction == "redo" else stack._undoable, None)
+        object.__setattr__(self, "label", entry.label if entry is not None else None)
+        object.__setattr__(self, "_revision", stack._signal.version)
+        object.__setattr__(self, "available", stack._eligible(entry, self._enabled))
 
     async def run(self) -> HistoryResult:
         """Check the displayed revision after any earlier reversal has settled."""
@@ -417,23 +430,19 @@ class History:
         self, direction: Literal["undo", "redo"], *, enabled: Callable[[], bool] | None = None
     ) -> HistoryRequest:
         """Bind the next edit without exposing a mutable stack entry."""
-        self._signal.track()
-        entry = self._select(self._redoable if direction == "redo" else self._undoable, None)
-        return HistoryRequest(
-            direction,
-            entry.label if entry is not None else None,
-            self._eligible(entry, enabled),
-            self,
-            self._signal.version,
-            enabled,
-        )
+        return HistoryRequest(direction, self, enabled)
 
     def _eligible(self, entry: HistoryEntry | None, enabled: Callable[[], bool] | None) -> bool:
         if self._reversing or entry is None or entry.state is HistoryEntryState.NEEDS_RECONCILIATION:
             return False
+        # Both eligibility callbacks can change the stack, even under the
+        # operation lock. Never apply or advertise a superseded entry.
+        revision = self._signal.version
         if enabled is not None and not enabled():
             return False
-        return not isinstance(entry.reversal, _ProjectedEdit) or entry.reversal.projection.active
+        if isinstance(entry.reversal, _ProjectedEdit) and not entry.reversal.projection.active:
+            return False
+        return revision == self._signal.version
 
     async def undo(self, transaction_id: TransactionId | None = None) -> HistoryResult:
         """Reverse the latest action or select one by its original action ID."""
