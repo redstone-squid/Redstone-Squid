@@ -16,7 +16,7 @@ import anyio
 import discord
 from squid_reactivity.transactions import TransactionCommit
 from squid_ui.authoring.semantic import Document, Status
-from squid_ui.content.text import TextLike, resolve_text
+from squid_ui.content.text import TextLike, discord_text, resolve_text
 from squid_ui.errors import LayoutInvariantError, LayoutSearchExhaustedError, UnsolvableLayoutError
 from squid_ui.ext.discord import delivery as deliver
 from squid_ui.ext.discord.capabilities import DiscordAdapterCapability
@@ -147,8 +147,9 @@ class _Presenter[RenderTargetT: DiscordTarget]:
         if commit.patches:
             self.publication.mark_behind()
 
-    def chrome_text(self, text: TextLike) -> str:
-        return resolve_text(text, self.root.localization).content
+    def chrome_text(self, text: TextLike, *, plain: bool = False) -> str:
+        document = resolve_text(text, self.root.localization)
+        return document.plain() if plain else discord_text(document)
 
     async def _apply_expiry_arm(self, profile: OperationRecorder) -> PresentationStatus | None:
         policy = self.delivery.take_expiry()
@@ -384,7 +385,7 @@ class _Presenter[RenderTargetT: DiscordTarget]:
         async def renew_marker(event: PressEvent) -> None:
             return None
 
-        label = root.chrome.continue_session if policy.label is None else self.chrome_text(policy.label)
+        label = root.chrome.continue_session if policy.label is None else policy.label
         document = Document(
             (
                 Status(root.chrome.session_expiring),

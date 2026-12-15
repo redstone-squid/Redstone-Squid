@@ -6,12 +6,10 @@ same wording contract as mounted controls.
 """
 
 from collections.abc import Callable
-from dataclasses import dataclass, fields, replace
-from functools import wraps
+from dataclasses import dataclass
 from math import ceil
-from typing import Any, cast
 
-from squid_ui.content.text import Localization, TextLike, md, resolve_text
+from squid_ui.content.text import Localization, TextLike, md
 from squid_ui.context_keys import ContextKey
 
 
@@ -320,30 +318,9 @@ current = ContextKey[Chrome]("chrome")
 localization = ContextKey[Localization]("localization")
 
 
-def localize_chrome(chrome: Chrome, localization: Localization) -> Chrome:
-    """Resolve fixed labels now and wrap dynamic labels with the same localization.
-
-    Callbacks still run when their counts, ranges, or selected labels are known.
-    """
-
-    def localized[**P](callback: Callable[P, TextLike]) -> Callable[P, str]:
-        @wraps(callback)
-        def resolve(*args: P.args, **kwargs: P.kwargs) -> str:
-            return resolve_text(callback(*args, **kwargs), localization).content
-
-        return resolve
-
-    wording: dict[str, Any] = {}
-    for field in fields(Chrome):
-        value = cast(TextLike | Callable[..., TextLike], getattr(chrome, field.name))
-        wording[field.name] = localized(value) if callable(value) else resolve_text(value, localization).content
-    return replace(chrome, **wording)
-
-
 __all__ = [
     "Chrome",
     "current",
     "default",
     "localization",
-    "localize_chrome",
 ]

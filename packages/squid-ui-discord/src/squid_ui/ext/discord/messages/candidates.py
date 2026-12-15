@@ -317,7 +317,7 @@ class _BusyPaint:
             if self._closed or self._shown or presenter.root.finished:
                 return
             pending = self._busy.pending
-            label = presenter.chrome_text(presenter.root.chrome.working if pending is None else pending)
+            label = presenter.chrome_text(presenter.root.chrome.working if pending is None else pending, plain=True)
             update = presenter.delivery.update_from(self._interaction, resumed=self._resumed)
             wrote = await presenter.repaint(self._key, label, update)
             if wrote is None:

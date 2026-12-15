@@ -205,7 +205,7 @@ class MessageRoot[
         self._born = self.clock()  # Diagnostics only; the presenter keeps the idle clock.
         self._presentation_values = tuple((var, var.get()) for var in config.presentation_variables)
         self.palette = config.palette
-        self.chrome = chrome.localize_chrome(config.chrome, config.localization)
+        self.chrome = config.chrome
         self.nav = config.nav if config.nav is not None else nav.auto
         self.runtime = ComponentRuntime(
             component,
@@ -492,8 +492,6 @@ class MessageRoot[
 
     def localize(self, localization: Localization) -> None:
         """Change the locale used by the next render of this live message root."""
-        self.chrome = chrome.localize_chrome(self.config.chrome, localization)
-        self.runtime.set_context(chrome.current, self.chrome)
         self.runtime.set_context(chrome.localization, localization)
 
     def use_palette(self, palette: Palette) -> None:

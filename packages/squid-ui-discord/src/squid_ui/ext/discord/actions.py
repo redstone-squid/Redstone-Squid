@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, Any, override
 import discord
 from squid_reactivity.operations import Cancelled
 from squid_reactivity.transactions import Transaction, TransactionCommit, TransactionContext
-from squid_ui.content.text import TextLike, resolve_text
+from squid_ui.content.text import TextLike, discord_text, resolve_text, strong
 from squid_ui.ext.discord import delivery as deliver
 from squid_ui.ext.discord.acknowledgement import defer_once
 from squid_ui.ext.discord.form_planning import DiscordFormPlan
@@ -52,7 +52,7 @@ class ActionResponder:
         await defer_once(self.interaction)
 
     async def notice(self, text: TextLike, *, visibility: Visibility = Visibility.PRIVATE) -> None:
-        resolved = resolve_text(text, self.message_root.localization).content
+        resolved = discord_text(resolve_text(text, self.message_root.localization))
         await deliver.respond_text(self.interaction, resolved, ephemeral=visibility is Visibility.PRIVATE)
 
     async def send_modal(self, modal: discord.ui.Modal) -> None:
@@ -155,19 +155,18 @@ class ActionResponder:
         ``spec`` must carry the handler and mode that the reopened form submits to.
         """
         lines: list[str] = []
+        root = self.message_root
         labels = {field.key: field.label or field.key for field in spec.items if isinstance(field, FormField)}
         for error in errors:
+            message = error.message
             if isinstance(error, FieldError):
-                field_labels = [
-                    resolve_text(labels.get(field.key, field.key), self.message_root.localization).content
-                    for field in error.fields
-                ]
-                field_label = ", ".join(field_labels)
-                message = resolve_text(error.message, self.message_root.localization).content
-                lines.append(f"**{field_label}:** {message}")
-            else:
-                lines.append(resolve_text(error.message, self.message_root.localization).content)
+                field_label = ", ".join(
+                    resolve_text(labels.get(field.key, field.key), root.localization).plain() for field in error.fields
+                )
+                message = strong(f"{field_label}:") + " " + message
+            lines.append(discord_text(resolve_text(message, root.localization)))
         retry = _RetryButton(
+            root=root,
             owner_id=actor_id,
             modal=partial(
                 self._form_modal,
@@ -279,14 +278,15 @@ def _responder(event: ActionEvent) -> ActionResponder:
 
 
 class _RetryButton(discord.ui.Button[discord.ui.LayoutView]):
-    def __init__(self, *, owner_id: int, modal: Callable[[], discord.ui.Modal]) -> None:
-        super().__init__(label="Try again")
+    def __init__(self, *, root: AnyMessageRoot, owner_id: int, modal: Callable[[], discord.ui.Modal]) -> None:
+        super().__init__(label=resolve_text(root.chrome.retry, root.localization).plain())
+        self.denied = discord_text(resolve_text(root.chrome.not_yours, root.localization))
         self.owner_id = owner_id
         self.modal = modal
 
     @override
     async def callback(self, interaction: discord.Interaction) -> None:
         if interaction.user.id != self.owner_id:
-            await deliver.respond_text(interaction, "This form attempt belongs to another member.", ephemeral=True)
+            await deliver.respond_text(interaction, self.denied, ephemeral=True)
             return
         await interaction.response.send_modal(self.modal())
