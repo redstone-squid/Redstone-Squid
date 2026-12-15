@@ -124,6 +124,6 @@ class SessionSpec:
     def key(self, open_context: OpenContext) -> SessionKey:
         """Derive this screen's session key from an opener."""
         if not isinstance(self.name, str) or not self.name:
-            message = "SessionSpec.key requires a resolved non-empty name"
+            message = "A session key requires a resolved non-empty name"
             raise ValueError(message)
         return SessionKey(self.name, self.scope.resolve(open_context))

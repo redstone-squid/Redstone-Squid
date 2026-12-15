@@ -53,18 +53,18 @@ def tally[ContextT = object](
     an empty ``selected``.
     """
     if not options:
-        message = "widgets.tally() needs at least one option"
+        message = "Provide at least one option"
         raise ValueError(message)
     keys = {option.key for option in options}
     if len(keys) != len(options):
-        message = "tally option keys must be unique"
+        message = "Option keys must be unique"
         raise ValueError(message)
     if on_vote is not None and route_id is not None:
-        message = "widgets.tally() takes on_vote or route_id, not both"
+        message = "Specify at most one of on_vote or route_id"
         raise ValueError(message)
     resolved_total = sum(option.count for option in options) if total is None else total
     if resolved_total < 0 or any(option.count > resolved_total for option in options):
-        message = "tally total must be non-negative and at least every option count"
+        message = "total must be non-negative and at least every option count"
         raise ValueError(message)
 
     bars: tuple[LayoutNode, ...] = (

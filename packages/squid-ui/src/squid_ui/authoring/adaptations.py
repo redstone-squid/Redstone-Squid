@@ -109,7 +109,7 @@ class Adaptable[RenderTargetT = RenderTarget, ContextT = object](Renderable[Rend
         paged = Paged(self, key, chars, min_fill, widows, page_owner(page, on_change), footer, page_size, controls)
         if chars is None:
             if min or stretch:
-                message = "paged() needs chars to budget min or stretch"
+                message = "Set chars when specifying min or stretch"
                 raise ValueError(message)
             return paged
         return Budgeted(paged, CharacterBudget(min, chars, stretch))

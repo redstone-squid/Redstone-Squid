@@ -43,7 +43,7 @@ class ReactiveLayoutView(discord.ui.LayoutView, Reactive):
 
 async def _mount(view: ReactiveView | ReactiveLayoutView, interaction: discord.Interaction, ephemeral: bool) -> None:
     if view._mounted or view.is_finished() or view.is_dispatching():
-        msg = "mount requires a fresh view"
+        msg = "Use a fresh view that has never been mounted or dispatched"
         raise RuntimeError(msg)
     view._mounted = True
     dirty = asyncio.Event()

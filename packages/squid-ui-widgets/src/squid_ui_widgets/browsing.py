@@ -209,7 +209,7 @@ class BrowseSession[ItemT](Reactive):
 
     def last(self) -> None:
         if self.total_pages is None:
-            message = "last requires an exact page count"
+            message = "Jumping to the last page requires an exact page count"
             raise ValueError(message)
         self.go_to_page(max(1, self.total_pages))
 
@@ -219,7 +219,7 @@ class BrowseSession[ItemT](Reactive):
     def go_to_page(self, page: int, *, size: int | None = None) -> None:
         """Request a one-based page, optionally changing the group size in the same fetch."""
         if page < 1 or not self.numbered:
-            message = "go_to_page requires numbered pagination and a positive page"
+            message = "Page navigation requires numbered pagination and a positive page"
             raise ValueError(message)
         size = self.page_size if size is None else size
         self._check_size(size)

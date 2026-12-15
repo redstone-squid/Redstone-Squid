@@ -102,10 +102,7 @@ def render_item[ProfileT: DiscordPyAdapter = DiscordPy27Adapter](
     layout = payload.layout
     children = layout.children
     if len(children) != 1:
-        message = (
-            "render_item() requires a node that resolves to exactly one Discord item; "
-            "use contribute() for a multi-item region"
-        )
+        message = "The node must resolve to exactly one Discord item. Use contribute() for a multi-item region."
         raise MessageModeError(message)
     item = children[0]
     layout.remove_item(item)

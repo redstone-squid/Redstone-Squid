@@ -210,7 +210,7 @@ def measure(
         # A bare classic view is controls and nothing else: it says nothing about the
         # content or embeds the same message may also carry.
         return measure_classic(MessagePayload.classic(view=host), attachments=attachments)
-    message = f"measure expects a MessagePayload, LayoutView, or View, not {type(host).__name__}"
+    message = f"Expected a MessagePayload, LayoutView, or View, got {type(host).__name__}"
     raise TypeError(message)
 
 
@@ -250,7 +250,7 @@ def measure_classic(
     set explicit control rows to avoid its automatic-placement limitation.
     """
     if host.mode is not MessageMode.CLASSIC:
-        message = f"measure_classic expects a classic payload, not {host.mode.value}"
+        message = f"Expected a classic payload, got {host.mode.value}"
         raise TypeError(message)
     view = host.view if isinstance(host.view, discord.ui.View) else None
 

@@ -234,7 +234,7 @@ class MessageRootScheduler(Scheduler):
             message = "a followed mount must use this scheduler as its scheduler"
             raise ValueError(message)
         if not addresses:
-            message = "follow requires at least one address"
+            message = "Provide at least one address"
             raise ValueError(message)
 
         unsubscribers: list[Callable[[], None]] = []

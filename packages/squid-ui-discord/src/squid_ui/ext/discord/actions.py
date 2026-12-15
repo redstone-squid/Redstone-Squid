@@ -198,7 +198,7 @@ class ActionResponder:
         transaction, so cleanup errors cannot roll back a successful action.
         """
         if not self._action_active:
-            message = "event.finish_on_success() is only available during its action handler"
+            message = "An event's close request is only available during its action handler"
             raise RuntimeError(message)
         self._finish_requested = True
 
@@ -210,7 +210,7 @@ class ActionResponder:
     ) -> PostCommitOperation[ValueT]:
         """Register a host-owned operation to run once this action succeeds."""
         if not self._action_active:
-            message = "event.on_success() is only available during its action handler"
+            message = "Register success callbacks during the event's action handler"
             raise RuntimeError(message)
         if self._transaction is None or self._transaction.context is not self._transaction_context:
             message = "after-commit work requires a dispatcher-owned transaction, not a nested dispatch"

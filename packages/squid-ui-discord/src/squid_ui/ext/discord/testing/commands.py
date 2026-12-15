@@ -37,7 +37,7 @@ async def invoke(
     """Invoke a real outward Squid command wrapper with a gateway-free native source."""
     callback = getattr(command, "callback", command)
     if not callable(callback):
-        message = "invoke() needs a command or async command callback"
+        message = "Expected a command or async command callback"
         raise TypeError(message)
     selected_client = client or _client_for(owner)
     if source == "interaction":
@@ -47,7 +47,7 @@ async def invoke(
     positional = (harness.source, *args) if owner is None else (owner, harness.source, *args)
     result = callback(*positional, **kwargs)
     if not inspect.isawaitable(result):
-        message = "invoke() command callback did not return an awaitable"
+        message = "The command callback must return an awaitable"
         raise TypeError(message)
     await result
     return harness
@@ -61,5 +61,5 @@ def _client_for(owner: object | None) -> discord.Client:
             return candidate.client
     if isinstance(owner, discord.Client):
         return owner
-    message = "invoke() needs owner UI authority or an explicit installed client"
+    message = "Provide an owner with UI authority or an explicit installed client"
     raise TypeError(message)

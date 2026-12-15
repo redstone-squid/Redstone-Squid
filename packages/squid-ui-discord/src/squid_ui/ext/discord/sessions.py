@@ -716,7 +716,7 @@ class SessionManager:
         changing the successful admission result.
         """
         if not isinstance(message_root, MessageRoot):
-            message = "SessionManager.open requires a MessageRoot; use MessageRootDefaults.mount"
+            message = "Expected a MessageRoot. Use MessageRootDefaults.mount to create one."
             raise TypeError(message)
 
         async with self._lock_for(key) if key is not None else nullcontext():

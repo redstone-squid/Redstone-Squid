@@ -1204,7 +1204,7 @@ def fallback(primary: AnyLayoutNode, /, *alternates: AnyLayoutNode) -> FallbackC
     and behavior checked against it, use `presentations.alternatives` instead.
     """
     if not alternates:
-        message = "ui.fallback() needs at least one alternate"
+        message = "Provide at least one alternate"
         raise ValueError(message)
     return FallbackContent(primary, alternates)
 

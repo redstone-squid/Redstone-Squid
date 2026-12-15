@@ -383,7 +383,7 @@ _SNAPSHOT_WIRE = TypeAdapter(RuntimeSnapshot)
 def snapshot_json(snapshot: RuntimeSnapshot, *, indent: int | None = None) -> str:
     """Serialize a runtime snapshot without consulting live profiler state."""
     if not isinstance(snapshot, RuntimeSnapshot):
-        message = "snapshot_json expects RuntimeSnapshot"
+        message = "snapshot must be a RuntimeSnapshot"
         raise TypeError(message)
     separators = None if indent is not None else (",", ":")
     return json.dumps(_SNAPSHOT_WIRE.dump_python(snapshot, mode="json"), indent=indent, separators=separators)

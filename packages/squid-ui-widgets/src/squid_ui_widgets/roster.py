@@ -183,10 +183,10 @@ def roster[ContextT = object](
     to localize the counts and labels.
     """
     if on_join is not None and routes is not None:
-        message = "roster takes on_join or routes, not both"
+        message = "Specify at most one of on_join or routes"
         raise ValueError(message)
     if routes is not None and set(routes) != {group.slot.key for group in placement.groups}:
-        message = "roster routes must contain exactly one route for every slot"
+        message = "routes must contain exactly one route for every slot"
         raise ValueError(message)
 
     def join(slot: RosterSlot, *, full: bool) -> ui.semantic.ActionRow[ContextT] | None:

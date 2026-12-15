@@ -81,7 +81,7 @@ def command[EventT: ActionEventView[Any]](
     whether the same command appears as buttons or a menu.
     """
     if not callable(handler):
-        msg = "command requires a callback"
+        msg = "handler must be callable"
         raise TypeError(msg)
     if record is not None:
         if mode is ActionMode.PARALLEL_READ:

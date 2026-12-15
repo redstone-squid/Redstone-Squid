@@ -260,7 +260,7 @@ def contribute(
     do not run the host view's checks and do not refresh its timeout.
     """
     if to.mode is not MessageMode.CLASSIC:
-        message = f"classic.contribute needs a classic host payload, not {to.mode.value}"
+        message = f"Expected a classic host payload, got {to.mode.value}"
         raise MessageModeError(message)
     limits = target.limits
     trailing_embeds = tuple(followed_by)

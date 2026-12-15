@@ -112,7 +112,7 @@ def change_interaction(source: SemanticRef | str, *, attribute: str) -> Interact
 def losses(*effects: FidelityEffect) -> Fidelity:
     """Declare the specific changes a presentation may make."""
     if not effects:
-        msg = "losses() needs specific effects; use equivalent() for preservation"
+        msg = "Specify at least one effect. Use equivalent() to preserve the presentation."
         raise LayoutInvariantError(msg)
     return Fidelity(effects)
 

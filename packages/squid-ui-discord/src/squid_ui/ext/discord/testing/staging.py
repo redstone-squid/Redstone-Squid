@@ -318,7 +318,7 @@ class StagedUI[ComponentT: Component[ComponentsV2Target, Request[Any, Any]]]:
         elif selector is not None and key is None:
             key, generation, message_id = self._selected_button(selector)
         else:
-            message = "press requires exactly one of key or selector"
+            message = "Specify exactly one of key or selector"
             raise TypeError(message)
         interaction = self._press_source(message_id, user_id)
         await self.root.dispatch(key, cast(discord.Interaction, interaction.source), generation=generation)

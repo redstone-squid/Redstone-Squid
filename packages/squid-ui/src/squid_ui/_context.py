@@ -18,7 +18,7 @@ def _name(factory: Factory) -> str:
 class _Contributions(dict[ExtensionPoint[Any], tuple[object, ...]]):
     def add(self, point: object, *values: object) -> None:
         if not isinstance(point, ExtensionPoint):
-            msg = "contribute() requires an ExtensionPoint"
+            msg = "point must be an ExtensionPoint"
             raise TypeError(msg)
         self[point] = (*self.get(point, ()), *values)
 
@@ -146,7 +146,7 @@ def contribute[T](point: ExtensionPoint[T], value: T) -> None:
     """Add a value from a plugin factory to its installing component."""
     frame = _current.get()
     if not isinstance(frame, _Installation) or not frame.path:
-        msg = "contribute() requires an active plugin factory"
+        msg = "Register contributions inside a plugin factory"
         raise RuntimeError(msg)
     frame.contributions[frame.path[-1]].add(point, value)
 
@@ -191,7 +191,7 @@ def use[T](
             raise RuntimeError(msg)
         return cast(T, frame.resolve(source))
     if not isinstance(frame, RenderContext) or frame.bindings is None:
-        msg = "use() requires an active render or plugin factory"
+        msg = "Resolve dependencies during rendering or inside a plugin factory"
         raise RuntimeError(msg)
     if isinstance(source, ContextKey):
         if source in frame.bindings:
@@ -221,9 +221,9 @@ def provide[T](key: ContextKey[T], value: T) -> None:
     """Share a borrowed value with descendants for this render."""
     frame = _current.get()
     if not isinstance(frame, RenderContext) or frame.bindings is None or not frame.writable:
-        msg = "provide() requires a stateful component's render"
+        msg = "Bind context values while rendering a stateful component"
         raise RuntimeError(msg)
     if not isinstance(key, ContextKey):
-        msg = "provide() requires a ContextKey"
+        msg = "key must be a ContextKey"
         raise TypeError(msg)
     frame.bindings[key] = value

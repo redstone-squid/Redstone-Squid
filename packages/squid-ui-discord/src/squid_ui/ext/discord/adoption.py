@@ -155,7 +155,7 @@ def adopt(
         adopted.render()
         return adopted
     if not isinstance(view, discord.ui.View):
-        message = f"adopt() takes a discord.ui.View, not {type(view).__name__}"
+        message = f"Expected a discord.ui.View, got {type(view).__name__}"
         raise AdoptionError(message)
     if assets:
         message = "assets= is only supported when adopting a discord.ui.LayoutView"

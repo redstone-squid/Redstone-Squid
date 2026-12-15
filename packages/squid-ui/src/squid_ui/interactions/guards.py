@@ -333,7 +333,7 @@ class _Until:
 
     def __post_init__(self) -> None:
         if self.deadline.tzinfo is None or self.deadline.utcoffset() is None:
-            message = "until() needs an aware deadline; a naive one has no instant to compare against"
+            message = "deadline must be a timezone-aware datetime"
             raise ValueError(message)
 
     async def admit(self, event: ActionEvent, ledger: GuardLedger) -> GuardDecision:
@@ -405,7 +405,7 @@ def rate_limit(
 ) -> Guard:
     """Admit `count` presses per rolling `per_seconds` window."""
     if count < 1:
-        message = "rate_limit() needs a count of at least 1"
+        message = "count must be at least 1"
         raise ValueError(message)
     return _RateLimit(count, per_seconds, per, key)
 
