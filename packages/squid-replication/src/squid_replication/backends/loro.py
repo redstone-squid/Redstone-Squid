@@ -475,11 +475,11 @@ def _register_value(operation: LoroOperation, value: object, *, present: bool) -
 
 
 def _decode_register(value: object) -> tuple[str, bool, object] | None:
-    if not isinstance(value, dict):
+    if not isinstance(value, dict) or "value" not in value:
         return None
     authority = value.get("authority")
     present = value.get("present")
-    if value.get("$squid") != 1 or not isinstance(authority, str) or not isinstance(present, bool):
+    if value.get("$squid") != 1 or not _valid_uuid(authority) or not isinstance(present, bool):
         return None
     return authority, present, value.get("value")
 
@@ -494,11 +494,11 @@ def _item_value(operation: LoroOperation, item_id: str, value: object) -> dict[s
 
 
 def _decode_item(value: object) -> tuple[str, str, object] | None:
-    if not isinstance(value, dict) or value.get("$squid") != 1:
+    if not isinstance(value, dict) or "value" not in value or value.get("$squid") != 1:
         return None
     item_id = value.get("id")
     authority = value.get("authority")
-    if not isinstance(item_id, str) or not isinstance(authority, str):
+    if not _valid_uuid(item_id) or not _valid_uuid(authority):
         return None
     return item_id, authority, value.get("value")
 
@@ -973,15 +973,32 @@ def _snapshot(document: Any, root_types: Mapping[str, type]) -> ReplicatedSnapsh
             message = f"invalid Loro container kind for {root!r}"
             raise TypeError(message)
         if kind == "counter":
-            values = document.get_map(root).get_value().values()
-            if len(values) > _MAX_CONTAINER_ITEMS or any(not isinstance(value, str) for value in values):
-                message = f"counter {path!r} contains malformed or excessive peer totals"
+            peers = _map_contents(document.get_map(root).get_value())
+            if len(peers) > _MAX_CONTAINER_ITEMS:
+                message = f"counter {path!r} exceeds the peer limit"
+                raise ValueError(message)
+            total = 0
+            for peer, value in peers.items():
+                if (
+                    not 1 <= len(peer) <= 20
+                    or not peer.isascii()
+                    or not peer.isdecimal()
+                    or peer.startswith("0")
+                    or int(peer) >= 2**64
+                    or not isinstance(value, str)
+                    or str(amount := int(value)) != value
+                ):
+                    message = f"counter {path!r} contains a malformed peer total"
+                    raise TypeError(message)
+                total += amount
+            counters[path] = total
+        elif kind.endswith("-authority"):
+            authorities = _map_contents(document.get_map(root).get_value())
+            if len(authorities) > _MAX_CONTAINER_ITEMS or any(
+                not _valid_uuid(key) or not _valid_uuid(owner) for key, owner in authorities.items()
+            ):
+                message = f"{kind} {path!r} contains malformed or excessive ownership claims"
                 raise TypeError(message)
-            try:
-                counters[path] = sum(int(value) for value in values)
-            except ValueError as error:
-                message = f"counter {path!r} contains a malformed peer total"
-                raise TypeError(message) from error
         elif kind == "set":
             visible = _visible_additions(document.get_map(root).get_value())
             sets[path] = frozenset(visible.values())
@@ -1006,11 +1023,16 @@ def _snapshot(document: Any, root_types: Mapping[str, type]) -> ReplicatedSnapsh
                 message = f"movable list {path!r} exceeds the item limit"
                 raise ValueError(message)
             items: list[ReplicatedItem] = []
+            seen: set[str] = set()
             for item in value:
                 decoded = _decode_item(item)
                 if decoded is None:
                     message = f"movable list {path!r} contains a malformed item"
                     raise TypeError(message)
+                if decoded[0] in seen:
+                    message = f"movable list {path!r} contains duplicate item {decoded[0]}"
+                    raise ValueError(message)
+                seen.add(decoded[0])
                 items.append(ReplicatedItem(uuid.UUID(decoded[0]), decoded[2]))
             movable[path] = tuple(items)
         elif kind == "map":
@@ -1040,8 +1062,8 @@ def _tree_snapshot(tree: Any, path: str) -> ReplicatedTreeSnapshot:
     for item in tree.get_nodes(with_deleted=False):
         metadata = tree.get_meta(item.id).get_value()
         logical_id = metadata.get("$id")
-        if not isinstance(logical_id, str):
-            message = f"tree {path!r} contains a node without a logical identity"
+        if not _valid_uuid(logical_id):
+            message = f"tree {path!r} contains an invalid node identity"
             raise TypeError(message)
         node_metadata: dict[str, object] = {}
         for key, encoded in metadata.items():
