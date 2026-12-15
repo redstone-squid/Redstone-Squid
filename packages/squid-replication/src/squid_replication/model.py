@@ -26,14 +26,20 @@ def freeze_value(value: object, *, depth: int = 0) -> ReplicatedValue:
     if depth > _MAX_JSON_DEPTH:
         message = f"replicated values cannot exceed {_MAX_JSON_DEPTH} nested levels"
         raise ValueError(message)
-    if value is None or isinstance(value, bool | str):
+    if value is None or isinstance(value, bool):
         return value
+    # Match the primitive returned by the backend, even for an enum or a
+    # scalar subclass with its own formatting or equality.
+    if isinstance(value, str):
+        return str.__str__(value)
     if isinstance(value, int):
+        value = int.__int__(value)
         if not _MIN_INT64 <= value <= _MAX_INT64:
             message = "replicated value integers must fit a signed 64-bit value"
             raise ValueError(message)
         return value
     if isinstance(value, float):
+        value = float.__float__(value)
         if not math.isfinite(value):
             message = "replicated value floats must be finite"
             raise ValueError(message)
@@ -41,13 +47,7 @@ def freeze_value(value: object, *, depth: int = 0) -> ReplicatedValue:
     if isinstance(value, list | tuple):
         return tuple(freeze_value(item, depth=depth + 1) for item in value)
     if isinstance(value, Mapping):
-        frozen: dict[str, ReplicatedValue] = {}
-        for key, item in value.items():
-            if not isinstance(key, str):
-                message = "replicated object keys must be strings"
-                raise TypeError(message)
-            frozen[key] = freeze_value(item, depth=depth + 1)
-        return MappingProxyType(frozen)
+        return _freeze_entries(value, depth=depth + 1)
     message = f"unsupported replicated value {type(value).__name__}"
     raise TypeError(message)
 
@@ -170,11 +170,19 @@ _EMPTY_SET: frozenset[str] = frozenset()
 
 def _index[T](values: Mapping[str, T]) -> Mapping[str, T]:
     # Preserve deterministic iteration across replicas, independent of delivery order.
-    return MappingProxyType(dict(sorted(values.items()))) if values else _EMPTY
+    return MappingProxyType({str.__str__(path): value for path, value in sorted(values.items())}) if values else _EMPTY
 
 
-def _freeze_entries(entries: Mapping[str, object]) -> Mapping[str, ReplicatedValue]:
-    return MappingProxyType({key: freeze_value(value) for key, value in sorted(entries.items())})
+def _freeze_entries(entries: Mapping[str, object], *, depth: int = 0) -> Mapping[str, ReplicatedValue]:
+    # Index map and tree entries deterministically, retaining nested object order.
+    items = sorted(entries.items()) if depth == 0 else entries.items()
+    frozen: dict[str, ReplicatedValue] = {}
+    for key, item in items:
+        if not isinstance(key, str):
+            message = "replicated object keys must be strings"
+            raise TypeError(message)
+        frozen[str.__str__(key)] = freeze_value(item, depth=depth)
+    return MappingProxyType(frozen)
 
 
 @dataclass(frozen=True, slots=True, eq=False)
@@ -203,11 +211,13 @@ class ReplicatedSnapshot:
         maps: Mapping[str, Mapping[str, object]] = _EMPTY,
         trees: Mapping[str, ReplicatedTreeSnapshot] = _EMPTY,
     ) -> None:
+        counts = {path: value if isinstance(value, bool) else int.__int__(value) for path, value in counters.items()}
+        tags = {path: frozenset(map(str.__str__, items)) for path, items in sets.items()}
         sequences = {path: tuple(freeze_value(item) for item in items) for path, items in lists.items()}
         registers = {path: _freeze_entries(items) for path, items in maps.items()}
-        object.__setattr__(self, "counters", _index(counters))
-        object.__setattr__(self, "sets", _index({path: frozenset(items) for path, items in sets.items()}))
-        object.__setattr__(self, "texts", _index(texts))
+        object.__setattr__(self, "counters", _index(counts))
+        object.__setattr__(self, "sets", _index(tags))
+        object.__setattr__(self, "texts", _index({path: str.__str__(value) for path, value in texts.items()}))
         object.__setattr__(self, "lists", _index(sequences))
         object.__setattr__(self, "movable_lists", _index({path: tuple(items) for path, items in movable_lists.items()}))
         object.__setattr__(self, "maps", _index(registers))
