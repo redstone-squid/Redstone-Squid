@@ -64,6 +64,8 @@ class Select:
             problems.append("select needs an option")
         if not 0 <= self.min_values <= self.max_values <= len(self.options):
             problems.append("select cardinality")
+        if sum(option.default for option in self.options) > self.max_values:
+            problems.append("select default count")
         if any(not option.label or not option.value for option in self.options):
             problems.append("select option needs a label and a value")
         return tuple(problems)
