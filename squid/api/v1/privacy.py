@@ -10,8 +10,8 @@ from squid.api.contract import ANONYMOUS, contract, transport_only
 from squid.api.errors import responses
 from squid.api.i18n import locale_for_request
 from squid.api.v1.schemas.privacy import PrivacyNoticeDetail
-from squid.core.accounts.domain import PRIVACY_NOTICE, PRIVACY_NOTICE_TITLE, PRIVACY_NOTICE_VERSION
-from squid.core.i18n import localization_for
+from squid.core.accounts.domain import PRIVACY_NOTICE_TITLE, PRIVACY_NOTICE_VERSION
+from squid.core.i18n import localization_for, localized_document
 from squid_i18n import localization_scope
 
 
@@ -38,7 +38,7 @@ async def get_notice(request: Request) -> Response[PrivacyNoticeDetail]:
                 version=PRIVACY_NOTICE_VERSION,
                 locale=locale,
                 title=PRIVACY_NOTICE_TITLE.resolve(),
-                body=PRIVACY_NOTICE.resolve(),
+                body=localized_document("privacy", locale),
             ),
             headers=response_headers,
             status_code=200,

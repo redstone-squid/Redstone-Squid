@@ -1,20 +1,7 @@
 ---
 import { privacyRoute } from "@/navigation/site";
-import { privacyPolicyGet } from "@/generated/sdk.gen";
-import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
+import MarkdownPage from "@/layouts/MarkdownPage.astro";
 import * as m from "@/locales/messages.gen";
-import { load } from "@/server/api";
-import PageHeader from "@/ui/patterns/PageHeader.svelte";
-import Prose from "@/ui/content/Prose.svelte";
-const loaded = await load(privacyPolicyGet({ client: Astro.locals.api }));
-const title = m.privacyTitle();
 ---
 
-<CatalogueLayout {title} canonicalPath={privacyRoute.path}>
-  <PageHeader {title} />
-  <Prose>
-    {loaded.body.split(/\n\s*\n/).map((paragraph) => (
-      <p>{paragraph}</p>
-    ))}
-  </Prose>
-</CatalogueLayout>
+<MarkdownPage document="privacy" title={m.privacyTitle()} canonicalPath={privacyRoute.path} />

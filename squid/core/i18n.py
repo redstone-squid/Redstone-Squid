@@ -1,4 +1,4 @@
-"""Negotiate application locales and load immutable Fluent resource snapshots."""
+"""Negotiate application locales and load immutable Fluent resource and Markdown snapshots."""
 
 from collections.abc import Sequence
 from functools import cache, lru_cache
@@ -23,6 +23,20 @@ def locales_dir() -> Path:
 @cache
 def _resources(locale: str) -> tuple[str, ...]:
     return tuple(path.read_text() for path in sorted((locales_dir() / locale).glob("*.ftl")))
+
+
+@cache
+def localized_document(name: str, locale: str | None) -> str:
+    """Return the body of `locales/<locale>/<name>.md`, in English when the locale has no copy.
+
+    The website renders the same files, so their front matter is dropped here.
+    """
+    directory = locales_dir() / negotiate_locale(locale)
+    path = directory / f"{name}.md"
+    if not path.exists():
+        path = locales_dir() / DEFAULT_LOCALE / f"{name}.md"
+    _, _, body = path.read_text().removeprefix("---\n").partition("\n---\n")
+    return body.strip()
 
 
 def preload_localizations() -> None:

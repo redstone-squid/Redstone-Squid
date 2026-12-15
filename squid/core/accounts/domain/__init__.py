@@ -23,7 +23,6 @@ from squid.core.accounts.domain.models import (
     fold_creator_name,
 )
 from squid.core.accounts.domain.privacy import (
-    PRIVACY_NOTICE,
     PRIVACY_NOTICE_TITLE,
     PRIVACY_NOTICE_VERSION,
     PrivacyNoticeReceipt,
@@ -58,7 +57,6 @@ __all__ = [
     "MAX_PRONOUNS_LENGTH",
     "MERGE_CODE_BYTES",
     "MERGE_TICKET_TTL_SECONDS",
-    "PRIVACY_NOTICE",
     "PRIVACY_NOTICE_TITLE",
     "PRIVACY_NOTICE_VERSION",
     "PROFILE_LINK_SCHEMES",

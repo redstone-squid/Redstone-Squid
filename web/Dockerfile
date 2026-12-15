@@ -8,6 +8,7 @@ WORKDIR /app
 COPY web/package.json web/bun.lock ./
 RUN bun install --frozen-lockfile
 COPY contracts/vocabulary.json /contracts/vocabulary.json
+COPY squid/locales/ /squid/locales/
 COPY web/ .
 RUN bun run build
 

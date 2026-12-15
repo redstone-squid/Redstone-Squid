@@ -487,16 +487,6 @@ accounts-creator-name-not-found = 找不到作者名
 accounts-deletion-blocked = 您的账户有 提交正在审查中或者表决仍然开放。
 accounts-deletion-wait-for-review = 等那些评论和投票结束，然后删除你的账户。
 accounts-discord-identity-subjects = Discord身份主体必须是正经签名的64位整数，得到{ $subject }.
-accounts-discord-user-id-stored =
-    红石鱿鱼会保存你的 Discord 用户 ID。如果你关联了 Minecraft 账户，也会保存该账户的 UUID 和用户名，以便在两个平台上识别你。
-
-    已发布的作品保留投稿人填写的作者署名。你可以为单个作品申请署名，工作人员会审核署名申请和账户提名。验证用户名不会自动认领过去使用该名称的作品。
-
-    投稿后，作品会公开发布。作品的规格、媒体和作者署名会加入公共目录，用于和其他作品比较以计算纪录，并在审核后保留。我们会解析、清理和渲染你附上的原理图。每次投稿时，你可以自行决定是否公开提供下载，以及采用何种许可协议。
-
-    你的作者页面默认公开。你可以隐藏该页面或其中任何已关联的账户。隐藏页面后，已发布的署名仍可搜索。本声明也涵盖通知功能。每种通知渠道默认关闭，可由你自行开启。
-
-    自动收录默认关闭。开启后，红石鱿鱼会将你在参与此功能的 Discord 频道中发布的作品加入目录，并复制附件。关闭只会停止后续收录，已经收录的作品会保留。
 accounts-domain-consent-privacy-notice = 隐私通知
 accounts-domain-profiles-bio = 简介
 accounts-domain-profiles-display-name = 显示名称

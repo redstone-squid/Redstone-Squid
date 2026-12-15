@@ -1,9 +1,10 @@
-from squid.core.accounts.domain import PRIVACY_NOTICE, PRIVACY_NOTICE_VERSION
+from squid.core.accounts.domain import PRIVACY_NOTICE_VERSION
+from squid.core.i18n import localized_document
 
 
 def test_the_notice_names_everything_it_is_consent_to() -> None:
     """Check the notice covers each data use while allowing its surrounding wording to change."""
-    notice = PRIVACY_NOTICE.resolve().casefold()
+    notice = localized_document("privacy", "en").casefold()
 
     assert "discord user id" in notice  # what is stored
     assert "minecraft uuid" in notice
@@ -15,13 +16,6 @@ def test_the_notice_names_everything_it_is_consent_to() -> None:
     assert "creator page is public" in notice  # what is published about you
     assert "notifications are covered by this notice" in notice
     assert "off by default" in notice
-
-
-def test_the_notice_is_plain_text_in_paragraphs() -> None:
-    """It is rendered into a Discord card, an HTML page and a terminal alike."""
-    notice = PRIVACY_NOTICE.resolve()
-    assert "\n\n" in notice
-    assert "<" not in notice
 
 
 def test_the_version_is_an_iso_date() -> None:

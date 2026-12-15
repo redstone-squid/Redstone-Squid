@@ -14,4 +14,4 @@ class PrivacyNoticeDetail(BaseModel):
 
     title: str
     body: str
-    """Plain text with blank lines between paragraphs, suitable for web, Discord, and terminal display."""
+    """Markdown, the same text Discord and the website show."""

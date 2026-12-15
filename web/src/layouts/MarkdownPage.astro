@@ -7,17 +7,21 @@ import PageHeader from "@/ui/patterns/PageHeader.svelte";
 
 /**
  * A page whose text is `src/locales/<locale>/<document>.md`, so it can be edited as plain
- * Markdown. The front matter's `description` shows under the title. Locales without a copy,
- * such as the pseudo-locale, show English. Links in the Markdown are written per locale.
+ * Markdown. Documents the server also shows, such as the privacy notice, live in
+ * `squid/locales` instead. The front matter's `description` shows under the title. Locales
+ * without a copy, such as the pseudo-locale, show English. Links in the Markdown are written
+ * per locale.
  */
 type Props = { document: string; title: string; canonicalPath: string };
 const { document, title, canonicalPath } = Astro.props;
-const documents = import.meta.glob<MarkdownInstance<{ description: string }>>("../locales/*/*.md", {
-  eager: true,
-});
-const page =
-  documents[`../locales/${Astro.locals.locale}/${document}.md`] ??
-  documents[`../locales/${DEFAULT_LOCALE}/${document}.md`];
+const documents = import.meta.glob<MarkdownInstance<{ description: string }>>(
+  ["../locales/*/*.md", "../../../squid/locales/*/*.md"],
+  { eager: true },
+);
+const find = (locale: string) =>
+  documents[`../locales/${locale}/${document}.md`] ??
+  documents[`../../../squid/locales/${locale}/${document}.md`];
+const page = find(Astro.locals.locale) ?? find(DEFAULT_LOCALE);
 if (page === undefined) throw new Error(`Missing ${DEFAULT_LOCALE}/${document}.md`);
 const { description } = page.frontmatter;
 ---

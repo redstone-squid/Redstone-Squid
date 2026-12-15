@@ -1,5 +1,6 @@
 **
 !contracts/vocabulary.json
+!squid/locales/*/*.md
 !web/astro.config.ts
 !web/bun.lock
 !web/package.json

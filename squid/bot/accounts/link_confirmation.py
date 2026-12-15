@@ -7,12 +7,12 @@ import squid_ui as ui
 from squid.bot.catalogue.build_label import build_count
 from squid.bot.ui import tr
 from squid.core.accounts.domain import (
-    PRIVACY_NOTICE,
     PRIVACY_NOTICE_VERSION,
     LinkPreview,
     PrivacyNoticeReceipt,
 )
-from squid_i18n import md_tr
+from squid.core.i18n import localized_document
+from squid_i18n import current_localization, md, md_tr
 from squid_ui.ext.discord import (
     ActionEvent,
     AdmissionSpec,
@@ -155,7 +155,7 @@ class LinkConfirmation(Screen[PrivacyNoticeReceipt]):
         self.cancel(event)
 
     async def _privacy(self, event: PressEvent) -> None:
-        await event.notice(PRIVACY_NOTICE)
+        await event.notice(md(localized_document("privacy", current_localization().locale)))
 
 
 def _link_credit_value(preview: LinkPreview) -> ui.TextLike:
