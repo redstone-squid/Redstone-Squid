@@ -365,7 +365,10 @@ class DurableSessionRuntime:
                             raise MessageRootStateError(message)
                         consumed = True
                         assert isinstance(newcomer, DurableSession)
-                        self._bind(newcomer, token, expires_at=expires_at, roots=roots)
+                        active = self._bind(newcomer, token, expires_at=expires_at, roots=roots)
+                        if message_root.finished:
+                            # Shutdown may have fired its callbacks while the store committed.
+                            await self._finish_record(active)
 
             try:
                 return await self.sessions._open_coordinated(
@@ -377,6 +380,7 @@ class DurableSessionRuntime:
                     snapshot=snapshot,
                     remote_occupants=remote,
                     before_registration=persist,
+                    transaction=transaction,
                     session_type=DurableSession,
                     capacity=capacity,
                     quota=quota,

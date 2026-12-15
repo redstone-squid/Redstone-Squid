@@ -14,7 +14,7 @@ each message root's access policy still decides who may interact with it.
 import asyncio
 import logging
 from collections.abc import AsyncGenerator, Awaitable, Callable, Collection, Hashable, Iterator
-from contextlib import AbstractAsyncContextManager, AsyncExitStack, asynccontextmanager, nullcontext
+from contextlib import AbstractAsyncContextManager, asynccontextmanager, nullcontext
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from enum import Enum, StrEnum
@@ -26,7 +26,8 @@ import anyio
 
 from squid_reactivity.transactions import Transaction
 from squid_ui.content.text import TextLike
-from squid_ui.ext.discord.delivery import Abandoned, Delivered, MessageDestination
+from squid_ui.ext.discord._shutdown import cleanup_outside_action
+from squid_ui.ext.discord.delivery import Abandoned, Delivered, MessageDestination, SendResult
 from squid_ui.ext.discord.lifetime import CloseReason, Lifetime
 from squid_ui.ext.discord.messages.defaults import MessageRootDefaults
 from squid_ui.ext.discord.messages.root import MessageRoot
@@ -542,17 +543,43 @@ class Session:
                 yield Rejected((self.snapshot,), RejectionReason.SESSION_FINISHED)
                 return
             parent._lifetime.check_adoption(message_root._lifetime)
-            try:
-                result = await message_root.send(message_destination)
+            async with self._deliver(message_root, message_destination) as result:
                 if isinstance(result, Delivered) and not self._accepts_attachment(parent):
                     yield Rejected((self.snapshot,), RejectionReason.SESSION_FINISHED)
                 else:
                     yield result
-            finally:
-                if message_root.delivered and message_root not in self._attachments:
-                    # Cancellation must not interrupt the transfer to host-owned cleanup.
+
+    @asynccontextmanager
+    async def _deliver(self, root: MessageRoot, destination: MessageDestination) -> AsyncGenerator[SendResult]:
+        """Expose session facts during the first render and own delivery until registration."""
+        manager = self._manager
+        if manager._lifetime.closed:
+            message = "cannot deliver into a closed session manager"
+            raise RuntimeError(message)
+        owner = root._lifetime.parent
+        if manager.session_for(root) is not None or (owner is not None and owner.root is None and owner.scope is None):
+            message = "message root already belongs to a session"
+            raise ValueError(message)
+        if root.finished:
+            yield Abandoned()
+            return
+        claimed = owner is None and root is self.root
+        if claimed:
+            manager._lifetime.adopt(root._lifetime)
+        manager._index_root(self, root)
+        generation = root.generation
+        try:
+            yield await root.send(destination)
+        finally:
+            registered = self in manager._sessions if root is self.root else root in self._attachments
+            if not registered:
+                manager._unindex_root(self, root)
+                if root.generation != generation and not root.finished:
+                    # Cancellation and action rollback must not strand a delivered panel.
                     with anyio.CancelScope(shield=True):
-                        await message_root.finish(wait=False)
+                        await cleanup_outside_action(partial(root.finish, wait=False), root.config.execution_host)
+                elif claimed and not root.finished:
+                    root._lifetime.detach()
 
     async def join(
         self,
@@ -644,12 +671,6 @@ class Session:
         """Observe session shutdown without initiating it or owning its execution."""
         await self.root.wait()
 
-    def _activate(self) -> None:
-        if self.root._lifetime.parent is None:
-            self._manager._lifetime.adopt(self.root._lifetime)
-        self._manager._index_root(self, self.root)
-        self.root._on_finishing(self._message_root_finishing)
-
     def _attach_existing(self, message_root: MessageRoot, *, parent: MessageRoot, actor_id: int | None) -> None:
         """Register a delivered or recovered child and own it until shutdown completes."""
         if not self._accepts_attachment(parent):
@@ -679,7 +700,7 @@ class SessionManager:
         self._lifetime = Lifetime()
         self._by_key: dict[Hashable, list[Session]] = {}
         self._by_root: dict[MessageRoot, Session] = {}
-        self._sessions: list[Session] = []
+        self._sessions: dict[Session, None] = {}
         self._locks: dict[Hashable, asyncio.Lock] = {}
         self._waiting: dict[Hashable, int] = {}
 
@@ -804,9 +825,7 @@ class SessionManager:
             quota=quota,
             domain=domain,
         )
-        self._sessions.append(session)
-        self._by_key.setdefault(key, []).append(session)
-        session._activate()
+        self._register(session)
         for message_root, parent, message_root_actor_id in attachments:
             session._attach_existing(message_root, parent=parent, actor_id=message_root_actor_id)
         return session
@@ -907,43 +926,27 @@ class SessionManager:
         if actor_id is not None and newcomer._quota_reached(actor_id, excluding=victims):
             return Rejected(snapshots, RejectionReason.QUOTA_REACHED)
 
-        # Indexed before delivery, because delivery renders: a root component that draws
-        # session facts would otherwise find no session on its own first paint and never be
-        # asked to draw again. An abandoned delivery takes the entry back out.
-        self._index_root(newcomer, message_root)
-        try:
-            result = await message_root.send(message_destination)
+        async with newcomer._deliver(message_root, message_destination) as result:
             if isinstance(result, Abandoned):
                 return result
 
-            # The opener joins by opening, so a quota has to bind here too — otherwise it is
-            # evaded by opening a second session rather than joining one. Held from before the
-            # external commit through registration, so the count and the append are one step.
-            async with AsyncExitStack() as commit:
-                if actor_id is not None:
-                    await commit.enter_async_context(self._member_lock(actor_id))
-                    if newcomer._quota_reached(actor_id, excluding=victims):
-                        await message_root.finish()
-                        return Rejected(snapshots, RejectionReason.QUOTA_REACHED)
-
+            # Hold the same lock as join() from the authoritative quota check through
+            # external persistence and registration to avoid granting the last seat twice.
+            async with self._member_lock(actor_id) if actor_id is not None else nullcontext():
+                if message_root.finished or self._lifetime.closed:
+                    return Rejected(snapshots, RejectionReason.SESSION_FINISHED)
+                if actor_id is not None and newcomer._quota_reached(actor_id, excluding=victims):
+                    return Rejected(snapshots, RejectionReason.QUOTA_REACHED)
                 if before_registration is not None:
-                    try:
-                        await before_registration(newcomer, result, decision.victims)
-                    except BaseException:
-                        with anyio.CancelScope(shield=True):
-                            await newcomer.finish()
-                        raise
-
-                self._sessions.append(newcomer)
-                if key is not None:
-                    self._by_key.setdefault(key, []).append(newcomer)
-                newcomer._activate()
-        finally:
-            if newcomer not in self._sessions:
-                self._unindex_root(newcomer, message_root)
+                    await before_registration(newcomer, result, decision.victims)
+                    if message_root.finished or self._lifetime.closed:
+                        return Rejected(snapshots, RejectionReason.SESSION_FINISHED)
+                self._register(newcomer)
 
         host = message_root.config.execution_host
-        if victims and transaction is not None and host is not None:
+        if not victims:
+            return Opened(newcomer, result)
+        if transaction is not None and host is not None:
             # A panel cannot close inside an action's transaction, so an open from a button
             # press retires the sessions it replaces once that action commits. If the action
             # rolls back, the opener discards the newcomer and the replaced sessions stay open.
@@ -969,6 +972,16 @@ class SessionManager:
                 self._forget(session)
         return tuple(self._by_key.get(key, ()))
 
+    def _register(self, session: Session) -> None:
+        root = session.root
+        if root._lifetime.parent is None:
+            self._lifetime.adopt(root._lifetime)
+        self._index_root(session, root)
+        root._on_finishing(session._message_root_finishing)
+        self._sessions[session] = None
+        if session.key is not None:
+            self._by_key.setdefault(session.key, []).append(session)
+
     def _index_root(self, session: Session, message_root: MessageRoot) -> None:
         self._by_root[message_root] = session
 
@@ -977,8 +990,7 @@ class SessionManager:
             del self._by_root[message_root]
 
     def _forget(self, session: Session) -> None:
-        if session in self._sessions:
-            self._sessions.remove(session)
+        self._sessions.pop(session, None)
         if session.key is not None:
             occupants = self._by_key.get(session.key)
             if occupants is not None and session in occupants:
