@@ -9,7 +9,7 @@ requests into fetches and discards results overtaken by a newer request.
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, replace
 from enum import StrEnum
-from typing import Protocol, runtime_checkable
+from typing import Protocol, override, runtime_checkable
 
 from squid_ui.chrome import Chrome
 from squid_ui.content.text import TextLike
@@ -217,7 +217,7 @@ class Window[ItemT]:
     next: str | None = None
 
 
-class CursorSource[ItemT]:
+class CursorSource[ItemT](BatchSource[ItemT]):
     """Follow opaque tokens without counting the collection."""
 
     capabilities = SourceCapabilities(backward=True)
@@ -225,6 +225,7 @@ class CursorSource[ItemT]:
     async def read(self, cursor: str | None, limit: int) -> Window[ItemT]:
         raise NotImplementedError
 
+    @override
     async def fetch(self, position: Position, fetch_size: int) -> Batch[ItemT]:
         if fetch_size < 1:
             message = "fetch_size must be positive"
@@ -238,7 +239,7 @@ class CursorSource[ItemT]:
         )
 
 
-class OffsetSource[ItemT]:
+class OffsetSource[ItemT](BatchSource[ItemT]):
     """Implement read() to return complete slices with an exact count."""
 
     capabilities = SourceCapabilities(
@@ -248,6 +249,7 @@ class OffsetSource[ItemT]:
     async def read(self, offset: int, limit: int) -> Slice[ItemT]:
         raise NotImplementedError
 
+    @override
     async def fetch(self, position: Position, fetch_size: int) -> Batch[ItemT]:
         if fetch_size < 1:
             message = "fetch_size must be positive"
@@ -268,7 +270,7 @@ class OffsetSource[ItemT]:
         )
 
 
-class ListSource[ItemT]:
+class ListSource[ItemT](BatchSource[ItemT]):
     """Snapshot an iterable without copying its items.
 
     Windows ignore anchors and direction and clamp offsets to existing items.
@@ -291,6 +293,7 @@ class ListSource[ItemT]:
                 return Position(offset=index // size * size)
         return None
 
+    @override
     async def fetch(self, position: Position, fetch_size: int) -> Batch[ItemT]:
         return self.window(position, fetch_size)
 
