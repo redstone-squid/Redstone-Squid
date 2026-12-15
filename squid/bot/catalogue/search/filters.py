@@ -81,13 +81,13 @@ class CatalogueSearch(sl.Reactive):
 
 class GuidedSearch(sl.Component[ComponentsV2Target, AppRequest]):
     filter_open: bool = sl.state(False)
-    filter_picker: sp.SearchPicker[Suggestion] | None = sl.state(None, opaque=True)
+    filter_picker: sp.SearchPicker[Suggestion, AppRequest] | None = sl.state(None, opaque=True)
     """The field list, or the named values of `selected` once a field is chosen."""
     selected: FieldDefinition | None = sl.state(None)
     """The field whose value is being chosen in the Add filter panel."""
     pending_fields: tuple[FieldDefinition, ...] = sl.state(())
     pending_clauses: tuple[QueryExpression, ...] = sl.state(())
-    sort_picker: sp.SearchPicker[Suggestion] | None = sl.state(None, opaque=True)
+    sort_picker: sp.SearchPicker[Suggestion, AppRequest] | None = sl.state(None, opaque=True)
 
     def __init__(
         self,
@@ -435,14 +435,14 @@ class GuidedSearch(sl.Component[ComponentsV2Target, AppRequest]):
         self,
         event: sd.ActionEvent[RedstoneSquid],
         source: str,
-        on_pick: sp.SearchPickHandler[Suggestion],
+        on_pick: sp.SearchPickHandler[Suggestion, AppRequest],
         *,
         key: str,
         label: Callable[[Suggestion], sl.TextLike],
         search_label: sl.TextLike,
         context: Mapping[str, str] | None = None,
         maximum: int = 1,
-    ) -> sp.SearchPicker[Suggestion]:
+    ) -> sp.SearchPicker[Suggestion, AppRequest]:
         """Build an inline picker over a suggestion source; choosing an item calls `on_pick`."""
         request = event.context
         viewer = await request.client.actors.resolve(request)
@@ -464,6 +464,7 @@ class GuidedSearch(sl.Component[ComponentsV2Target, AppRequest]):
             label=label,
             description=lambda item: item.description,
             on_pick=on_pick,
+            retain=False,
             maximum=maximum,
             pagination=sl.pages.auto(size=_PICKER_PAGE_SIZE),
             initial_source=initial_source,
@@ -480,7 +481,7 @@ class GuidedSearch(sl.Component[ComponentsV2Target, AppRequest]):
         self.filter_picker = await self._fields_picker(event)
         self.filter_open = True
 
-    async def _fields_picker(self, event: sd.ActionEvent[RedstoneSquid]) -> sp.SearchPicker[Suggestion]:
+    async def _fields_picker(self, event: sd.ActionEvent[RedstoneSquid]) -> sp.SearchPicker[Suggestion, AppRequest]:
         return await self._picker(
             event,
             "search_fields",
@@ -506,17 +507,17 @@ class GuidedSearch(sl.Component[ComponentsV2Target, AppRequest]):
             context={"scope": self.scope},
         )
 
-    async def _fields_picked(self, event: sl.ActionEvent, items: tuple[Suggestion, ...]) -> None:
+    async def _fields_picked(self, event: sl.ActionEvent[AppRequest], items: tuple[Suggestion, ...]) -> None:
         fields = tuple(field for item in items if (field := self.parser.registry.resolve(item.value)) is not None)
         if fields:
-            await self._open_field(cast(sd.ActionEvent[RedstoneSquid], event), fields[0])
+            await self._open_field(event, fields[0])
             self.pending_fields = fields[1:]
 
     async def _open_field(self, event: sd.ActionEvent[RedstoneSquid], field: FieldDefinition) -> None:
         picker = None
         if field.name in VALUE_SOURCES:
 
-            async def chosen(action: sl.ActionEvent, values: tuple[Suggestion, ...]) -> None:
+            async def chosen(action: sl.ActionEvent[AppRequest], values: tuple[Suggestion, ...]) -> None:
                 if values:
                     await self._add_choices(field, tuple(value.value for value in values), action)
 
@@ -551,10 +552,7 @@ class GuidedSearch(sl.Component[ComponentsV2Target, AppRequest]):
         if group is not None:
             await self._apply_filter(field, group, event)
 
-    async def _sort_picked(self, _event: sl.ActionEvent, items: tuple[Suggestion, ...]) -> None:
-        # Keep the sort panel open with nothing marked, so another order is one choice away.
-        if self.sort_picker is not None:
-            self.sort_picker.picked = ()
+    async def _sort_picked(self, _event: sl.ActionEvent[AppRequest], items: tuple[Suggestion, ...]) -> None:
         if items and items[0].value != self.search.sort:
             await self.on_apply(self.search.query, items[0].value)
 
@@ -579,8 +577,6 @@ class GuidedSearch(sl.Component[ComponentsV2Target, AppRequest]):
             return
         if self.pending_clauses:
             await self._change_field(request_event)
-        elif self.filter_picker is not None:
-            self.filter_picker.picked = ()
         expression = self.search.query.parsed.expression
         clauses = additions if expression is None else (expression, *additions)
         await self._apply_expression(combine_clauses(BooleanOperator.AND, *clauses))

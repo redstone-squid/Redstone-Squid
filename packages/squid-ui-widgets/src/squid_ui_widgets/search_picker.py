@@ -1,6 +1,6 @@
 """Search-then-pick interaction for non-platform domain entities."""
 
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Callable, Sequence
 from functools import partial
 from typing import override
 
@@ -22,19 +22,21 @@ from squid_ui.factories import (
     paragraph,
     stack,
 )
-from squid_ui.interactions import ActionEvent, ChoiceEvent, SubmitEvent
+from squid_ui.interactions import ActionEvent, SubmitEvent
 from squid_ui.interactions.forms import FormSpec, TextField
 from squid_ui.runtime.definition import Component
 from squid_ui.sources import BatchSource
+from squid_ui.target_types import RenderTarget
 from squid_ui_widgets._content import require_key
 from squid_ui_widgets._source_page import DEFAULT_LOADING_COPY, LoadingCopy, SourceBindings
 from squid_ui_widgets.browsing import BrowseSession, BrowseSnapshot
+from squid_ui_widgets.selection import Selection, SelectionControls, SelectionHandler
 
 type SearchProvider[ItemT] = Callable[[str], BatchSource[ItemT]]
-type SearchPickHandler[ItemT] = Callable[[ActionEvent, tuple[ItemT, ...]], Awaitable[None]]
+type SearchPickHandler[ItemT, ContextT = object] = SelectionHandler[ItemT, ContextT]
 
 
-class SearchPicker[ItemT](Component):
+class SearchPicker[ItemT, ContextT = object](Component[RenderTarget, ContextT]):
     """Search a batch source and retain picked items across query changes.
 
     With maximum=1 a new pick replaces the previous one. Higher limits allow
@@ -42,11 +44,11 @@ class SearchPicker[ItemT](Component):
     Pick callbacks run after local state changes. The host owns durable persistence.
     Pass `initial_source` to show results before the first query. Clearing a query
     searches for the empty string. `hide_search_when_complete` skips the search
-    control when the unfiltered results fit in a single batch.
+    control when the unfiltered results fit in a single batch. With `retain=False`,
+    each submission calls `on_pick` without adding rows for past results.
     """
 
     query: str | None = state(None)
-    picked: tuple[ItemT, ...] = state(())
     _replacing: str | None = state(None)
     session: BrowseSession[ItemT] | None = state(None, opaque=True)
 
@@ -61,7 +63,8 @@ class SearchPicker[ItemT](Component):
         minimum: int = 0,
         maximum: int = 1,
         picked: Sequence[ItemT] = (),
-        on_pick: SearchPickHandler[ItemT],
+        on_pick: SearchPickHandler[ItemT, ContextT],
+        retain: bool = True,
         pagination: pages.Pagination | None = None,
         initial_source: BatchSource[ItemT] | None = None,
         copy: LoadingCopy = DEFAULT_LOADING_COPY,
@@ -71,24 +74,16 @@ class SearchPicker[ItemT](Component):
         hide_search_when_complete: bool = False,
     ) -> None:
         self.key = require_key(key, name="SearchPicker.key")
-        if minimum < 0 or maximum < 1 or minimum > maximum:
-            message = "SearchPicker bounds must satisfy 0 <= minimum <= maximum and maximum >= 1"
-            raise ValueError(message)
-        initial = tuple(picked)
-        identities = tuple(identity(item) for item in initial)
-        if len(initial) > maximum:
-            message = "SearchPicker.picked exceeds maximum"
-            raise ValueError(message)
-        if not all(identities) or len(set(identities)) != len(identities):
-            message = "SearchPicker.picked identities must be nonempty and unique"
-            raise ValueError(message)
+        if not retain and minimum > 1:
+            msg = "an independent search submission must allow a single result on the last page"
+            raise ValueError(msg)
+        self.selection = Selection(
+            identity=identity, picked=picked, minimum=minimum, maximum=maximum, on_change=self._changed, retain=retain
+        )
         self.search = search
         self.identity = identity
         self.label = label
         self.description = description
-        self.minimum = minimum
-        self.maximum = maximum
-        self.picked = initial
         self.on_pick = on_pick
         self.pagination = pagination or pages.auto()
         self.copy = copy
@@ -99,7 +94,15 @@ class SearchPicker[ItemT](Component):
         if initial_source is not None:
             self.session = BrowseSession(initial_source, identity=identity, pagination=self.pagination)
 
-    async def _searched(self, event: SubmitEvent) -> None:
+    @property
+    def picked(self) -> tuple[ItemT, ...]:
+        return self.selection.picked
+
+    async def _changed(self, event: ActionEvent[ContextT], items: tuple[ItemT, ...]) -> None:
+        self._replacing = None
+        await self.on_pick(event, items)
+
+    async def _searched(self, event: SubmitEvent[ContextT]) -> None:
         query = str(event.values.get("query") or "").strip()
         source = self.search(query)
         self.query = query
@@ -108,69 +111,35 @@ class SearchPicker[ItemT](Component):
         else:
             self.session.reset(source)
 
-    async def _selected(self, revision: int, replacing: str | None, event: ChoiceEvent) -> None:
-        """Add the selected visible results within configured bounds."""
-        if replacing != self._replacing or not 1 <= len(event.selected) <= self.maximum:
-            return
-        if self.session is None or self.session.revision != revision:
-            return
-        current = self.session.snapshot
-        if current is None:
-            return
-        visible = dict(zip(current.loaded.keys, current.loaded.batch.items, strict=True))
-        if any(key not in visible for key in event.selected):
-            return
-        identities = tuple(map(self.identity, self.picked))
-        additions = tuple(visible[key] for key in dict.fromkeys(event.selected) if key not in identities)
-        if replacing is not None:
-            if replacing not in identities or len(additions) != 1:
-                return
-            index = identities.index(replacing)
-            updated = (*self.picked[:index], *additions, *self.picked[index + 1 :])
-            self._replacing = None
-        else:
-            updated = additions if self.maximum == 1 else (*self.picked, *additions)
-        if not additions or len(updated) > self.maximum:
-            return
-        self.picked = updated
-        await self.on_pick(event, updated)
+    async def _edit(self, identity: str | None, _event: ActionEvent[ContextT]) -> None:
+        if identity is None or identity in self.selection.keys:
+            self._replacing = identity
 
-    async def _remove(self, identity: str, event: ActionEvent) -> None:
-        """Remove one picked identity without crossing the minimum."""
-        if len(self.picked) <= self.minimum:
-            return
-        updated = tuple(item for item in self.picked if self.identity(item) != identity)
-        if updated == self.picked:
-            return
-        self.picked = updated
-        await self.on_pick(event, updated)
-
-    async def _edit(self, identity: str | None, _event: ActionEvent) -> None:
-        self._replacing = identity
-
-    def _picked_nodes(self) -> tuple[LayoutNode, ...]:
+    def _picked_nodes(
+        self, controls: SelectionControls[ItemT, ContextT]
+    ) -> tuple[LayoutNode[RenderTarget, ContextT], ...]:
         """A fixed-size set must allow a swap without publishing a partial selection."""
         chrome = ui.use(ui.chrome.current, default=ui.chrome.default)
-        nodes: list[LayoutNode] = []
+        nodes: list[LayoutNode[RenderTarget, ContextT]] = []
         for item in self.picked:
             identity = self.identity(item)
             if self._replacing is not None:
                 if self._replacing != identity:
                     continue
                 control = action(chrome.cancel, partial(self._edit, None), key=f"{self.key}.cancel.{identity}")
-            elif self.minimum == self.maximum:
+            elif self.selection.minimum == self.selection.maximum:
                 control = (
                     action(chrome.edit, partial(self._edit, identity), key=f"{self.key}.edit.{identity}")
-                    if self.maximum > 1 and len(self.picked) == self.maximum
+                    if self.selection.maximum > 1 and len(self.picked) == self.selection.maximum
                     else None
                 )
             else:
                 control = action(
                     chrome.remove,
-                    partial(self._remove, identity),
+                    controls.remove(identity),
                     key=f"{self.key}.remove.{identity}",
                     tone=Tone.DANGER,
-                    available=len(self.picked) > self.minimum,
+                    available=len(self.picked) > self.selection.minimum,
                 )
             row = action_row(control, key=f"{self.key}.picked-row.{identity}")
             description = self.description(item) if self.description is not None else None
@@ -185,11 +154,17 @@ class SearchPicker[ItemT](Component):
         return (paginated(*nodes, key=f"{self.key}.picked"),) if len(nodes) > 1 else tuple(nodes)
 
     @override
-    def render(self) -> DocumentLike:
+    def render(self) -> DocumentLike[RenderTarget, ContextT]:
         """Render query input, retained picks, and result status."""
         chrome = ui.use(ui.chrome.current, default=ui.chrome.default)
-        picked = self._picked_nodes()
-        if self.maximum > 1 and len(self.picked) == self.maximum and self._replacing is None:
+        session = self.session
+        current = session.snapshot if session is not None else None
+        controls = self.selection.controls(
+            current.loaded.batch.items if current is not None else (),
+            revision=lambda: (self.session.revision if self.session is not None else None, self._replacing),
+        )
+        picked = self._picked_nodes(controls)
+        if self.selection.maximum > 1 and len(self.picked) == self.selection.maximum and self._replacing is None:
             return picked
         label = self.search_label or chrome.search
         field = (
@@ -197,15 +172,13 @@ class SearchPicker[ItemT](Component):
             if self.query
             else TextField(key="query", label=label)
         )
-        search_form = FormSpec(label, (field,))
+        search_form = FormSpec[ContextT](label, (field,))
         search_control = form_trigger(
             label,
             search_form,
             key=f"{self.key}.search",
             on_submit=self._searched,
         )
-        session = self.session
-        current = session.snapshot if session is not None else None
         if self.hide_search_when_complete and not self.query and current is not None:
             batch = current.loaded.batch
             if not batch.has_previous and not batch.has_next:
@@ -217,13 +190,17 @@ class SearchPicker[ItemT](Component):
 
         ui.provide(nav.current, session)
         bindings = SourceBindings(session, self.key, chrome, ui.use(nav.factory, default=nav.auto))
-        body = self._loaded_nodes(current, bindings) if current is not None else ()
+        body = self._loaded_nodes(current, bindings, controls) if current is not None else ()
         return stack(header, query, *picked, search_control, *body, *bindings.feedback(self.copy))
 
-    def _loaded_nodes(self, current: BrowseSnapshot[ItemT], bindings: SourceBindings[ItemT]) -> tuple[ChildLike, ...]:
+    def _loaded_nodes(
+        self,
+        current: BrowseSnapshot[ItemT],
+        bindings: SourceBindings[ItemT],
+        controls: SelectionControls[ItemT, ContextT],
+    ) -> tuple[ChildLike[RenderTarget, ContextT], ...]:
         """Render one result batch with navigation."""
         chrome = bindings.chrome
-        session = bindings.session
         batch = current.loaded.batch
         entries = tuple(
             choice(
@@ -237,9 +214,9 @@ class SearchPicker[ItemT](Component):
             choices(
                 *entries,
                 key=f"{self.key}.results",
-                on_change=partial(self._selected, session.revision, self._replacing),
+                on_change=controls.add if self._replacing is None else controls.replace(self._replacing),
                 minimum=1,
-                maximum=min(len(entries), max(1, self.maximum - len(self.picked))),
+                maximum=min(len(entries), max(1, self.selection.maximum - len(self.picked))),
             ).windowed(continuation=bindings.continuation(item_kind=Choice))
             if entries
             else note(chrome.no_results)

@@ -88,6 +88,34 @@ async def test_search_picker_accumulates_selections_across_menu_windows() -> Non
         assert ui.control("lookup.results").payload["options"][0]["value"] == "0"
 
 
+async def test_grid_and_picker_share_ordered_picks_and_swap_without_a_partial_commit() -> None:
+    changes: list[tuple[str, ...]] = []
+
+    async def picked(_event: sl.ActionEvent, entries: tuple[str, ...]) -> None:
+        changes.append(entries)
+
+    picker = sp.SearchPicker(
+        sl.sources.list_source,
+        identity=str,
+        label=str,
+        minimum=2,
+        maximum=2,
+        on_pick=picked,
+    )
+    revision = 1
+    grid = picker.selection.controls(("a", "b"), revision=lambda: revision)
+    await grid.toggle("a")(engine.press_event())
+    await grid.change(engine.choice_event("b", "a"))
+    await grid.remove("a")(engine.press_event())
+
+    window = picker.selection.controls(("c", "d"), revision=lambda: revision)
+    await window.replace("a")(engine.choice_event("d"))
+    revision += 1
+    await window.replace("b")(engine.choice_event("c"))
+    assert picker.picked == ("d", "b")
+    assert changes == [("a",), ("a", "b"), ("d", "b")]
+
+
 @pytest.mark.parametrize("maximum", [25, 40])
 async def test_every_picked_result_can_be_removed_after_a_full_menu_submission(maximum: int) -> None:
     entries = tuple(str(i) for i in range(60))

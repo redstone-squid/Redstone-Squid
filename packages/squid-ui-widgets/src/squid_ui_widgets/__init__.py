@@ -74,6 +74,7 @@ from squid_ui_widgets.roster import (
     roster,
 )
 from squid_ui_widgets.search_picker import SearchPicker, SearchPickHandler, SearchProvider
+from squid_ui_widgets.selection import Selection, SelectionControls, SelectionHandler
 from squid_ui_widgets.source_ranked import SourceRankedList
 from squid_ui_widgets.tabs import Tab, Tabs, TabsState
 from squid_ui_widgets.tally import TallyOption, tally
@@ -148,6 +149,9 @@ __all__ = [
     "SearchPickHandler",
     "SearchPicker",
     "SearchProvider",
+    "Selection",
+    "SelectionControls",
+    "SelectionHandler",
     "SourceRankedList",
     "StateMachine",
     "Tab",
