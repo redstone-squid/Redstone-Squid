@@ -9,13 +9,13 @@ from uuid import UUID
 import squid_ui as sl
 import squid_ui.ext.discord as sd
 import squid_ui_widgets as sp
-from squid.bot.accounts.identity import with_account
 from squid.bot.app import RedstoneSquid
 from squid.bot.catalogue import CATALOGUE_PAGE_SIZE, MAX_CATALOGUE_PAGE_SIZE
 from squid.bot.catalogue.build_detail import BuildAction, BuildView, build_actions, build_sections, build_shortcuts
 from squid.bot.catalogue.build_feedback import feedback_actions
 from squid.bot.catalogue.build_label import build_label, build_subtitle
 from squid.bot.catalogue.build_records import BuildRecordsScreen
+from squid.bot.catalogue.build_review import BuildReview
 from squid.bot.catalogue.discovery import similar_builds
 from squid.bot.catalogue.library import LibraryScreen
 from squid.bot.catalogue.record_browser import record_browser
@@ -27,25 +27,21 @@ from squid.bot.catalogue.search.filters import CatalogueSearch, GuidedSearch
 from squid.bot.catalogue.search.help import baseline_search_hint, search_help
 from squid.bot.catalogue.search.labels import filter_label
 from squid.bot.catalogue.search.results import SearchFocus, SearchScreen
-from squid.bot.edit_controller import BoundEdit, EditController
+from squid.bot.edit_controller import EditController
 from squid.bot.follows import follow_control
 from squid.bot.routes import AppNode, AppRequest, AppRoutes, ScreenUnavailable
 from squid.bot.submission.build_card import BuildCard, CardRenderer
-from squid.bot.submission.ui import controls as build_controls
-from squid.bot.submission.ui.impact import review_impact
 from squid.bot.submission.ui.lineage import BuildLineage
 from squid.bot.ui import tr, truncate_display_text
 from squid.bot.utils.permissions import Grants
 from squid.core.accounts.models import CataloguePreference
 from squid.core.actors import Actor
 from squid.core.builds.application import BuildListSort
-from squid.core.builds.application.edits import BUILD_STATUS_EDIT, build_target
 from squid.core.builds.application.queries import CatalogueBuildRow
-from squid.core.builds.domain import BuildStatus, Credit, CreditRole, EditAccess
+from squid.core.builds.domain import BuildStatus, Credit, CreditRole
 from squid.core.builds.models import Build
 from squid.core.catalogue.domain.baseline import display_baseline
 from squid.core.concurrency import task_group
-from squid.core.edits.domain import EditValues
 from squid.core.notifications.domain import SubscriptionKind, SubscriptionTarget
 from squid.core.pagination import PageCursor, PageSelector
 from squid.core.permissions.domain.catalogue import (
@@ -176,14 +172,9 @@ def _catalogue_actions(view: BuildView) -> Iterator[BuildAction]:
 class _BuildDetail(sl.Component[ComponentsV2Target, AppRequest]):
     """Show one build and refresh its card when the build topic changes.
 
-    Given only an ID, the build loads on first render; a `Build` is shown immediately.
-
-    Grants choose which review actions appear, and those actions recheck their node.
+    Given only an ID, load the build on first render. A supplied build appears immediately.
     """
 
-    _decision: sp.ComponentDriver[sp.DecisionState, ComponentsV2Target, AppRequest] | None = sl.state(None, opaque=True)
-    _review: BoundEdit | None = sl.state(None, opaque=True)
-    _pending_review: Literal["approve", "reject"] | None = sl.state(None)
     _more_actions: bool = sl.state(False)
 
     def __init__(
@@ -209,19 +200,19 @@ class _BuildDetail(sl.Component[ComponentsV2Target, AppRequest]):
         self._statuses = statuses
         self._build_id = build_id
         self._seed: Build | None = seed
-        self.controller = EditController(client, actor, self._refresh_review)
         self._client = client
         self._render_build = render_build
-        self.grants = grants
-        self._actor_account_id = actor_account_id
         self._refresh_posts = refresh_posts
 
+        self.review = partial(
+            BuildReview, EditController(client, actor, self._refresh_review), grants, actor_account_id
+        )
         self.contribute(build_shortcuts, _catalogue_actions)
         self.install(
             partial(BuildSchematics, build_id, client=client, grants=grants, personal=personal),
             partial(BuildLineage, self.projection, client=client, grants=grants),
+            self.review,
         )
-        self.contribute(build_actions, self._submission_actions)
         self.contribute(build_actions, feedback_actions)
         self.contribute(build_actions, self._web_link)
 
@@ -252,8 +243,9 @@ class _BuildDetail(sl.Component[ComponentsV2Target, AppRequest]):
         if projection.value is None:
             return (sl.note(tr(t"build-search-build-unavailable = That build is no longer available.")),)
         view = projection.value
-        if self._decision is not None:
-            return (view.card, self._decision)
+        review = sl.use(self.review)
+        if review.decision is not None:
+            return (view.card, review.decision)
         nodes: list[AppNode] = [view.card]
         if view.build.credits:
             nodes.append(credit_choices(view.build.credits, view.owners))
@@ -270,43 +262,12 @@ class _BuildDetail(sl.Component[ComponentsV2Target, AppRequest]):
             actions.extend(action for group in sl.use(build_actions) for action in group(view))
         if actions:
             nodes.append(sl.actions(*actions, key="build-actions", overflow=sl.semantic.ControlOverflow.WRAP))
-        nodes.extend(self.controller.controls())
+        nodes.extend(review.edits.controls())
         nodes.extend(content for section in sl.use(build_sections) if (content := section(view)) is not None)
         return nodes
 
     async def _toggle_actions(self, _event: sl.PressEvent[AppRequest]) -> None:
         self._more_actions = not self._more_actions
-
-    def _submission_actions(self, view: BuildView) -> Iterator[BuildAction]:
-        build = view.build
-        if (
-            build.edit_access(self._actor_account_id, may_edit_any=BUILD_SUBMISSION_EDIT in self.grants)
-            is not EditAccess.NONE
-        ):
-            yield sl.routed_action(
-                tr(t"bot-submission-build-browse-edit = Edit"),
-                build_controls.edit_build.custom_id(build_id=view.id),
-                key="edit",
-            )
-        if build.submission_status is BuildStatus.PENDING and BUILD_SUBMISSION_APPROVE in self.grants:
-            yield sl.routed_action(
-                tr(t"record-impact-action = Record impact"),
-                review_impact.custom_id(build_id=view.id),
-                key="impact",
-            )
-            yield sl.action(
-                tr(t"bot-submission-build-browse-approve = Approve"),
-                partial(self._request_approve, build.revision),
-                key="approve",
-                tone=sl.Tone.SUCCESS,
-            )
-        if build.submission_status is BuildStatus.PENDING and BUILD_SUBMISSION_REJECT in self.grants:
-            yield sl.action(
-                tr(t"bot-submission-build-browse-reject = Reject"),
-                partial(self._request_reject, build.revision),
-                key="reject",
-                tone=sl.Tone.DANGER,
-            )
 
     def _web_link(self, view: BuildView) -> Iterator[sl.semantic.Link]:
         if view.approved and self._client.notification_site_url:
@@ -315,72 +276,6 @@ class _BuildDetail(sl.Component[ComponentsV2Target, AppRequest]):
                 f"{self._client.notification_site_url}/builds/{view.id}",
                 key="view-web",
             )
-
-    def _review_prompt(self) -> AppNode:
-        build_id = self._build_id
-        if self._pending_review == "approve":
-            return sl.section(
-                sl.paragraph(tr(t"build-review-approve-effect = The build becomes visible in the public catalogue.")),
-                title=sl.heading(tr(t"build-review-approve-title = Approve build #{build_id!s}?")),
-                accent=sl.Tone.SUCCESS,
-            )
-        return sl.section(
-            sl.paragraph(tr(t"build-review-reject-effect = The build is rejected and leaves the catalogue.")),
-            title=sl.heading(tr(t"build-review-reject-title = Reject build #{build_id!s}?")),
-            accent=sl.Tone.DANGER,
-        )
-
-    async def _request_approve(self, revision: int, _event: sl.ActionEventView) -> None:
-        self._request_review("approve", revision)
-
-    async def _request_reject(self, revision: int, _event: sl.ActionEventView) -> None:
-        self._request_review("reject", revision)
-
-    def _request_review(self, action: Literal["approve", "reject"], revision: int) -> None:
-        self._review = self.controller.bind(BUILD_STATUS_EDIT, build_target(self._build_id), revision)
-        self._pending_review = action
-        confirm = (
-            sp.DecisionOption("confirm", tr(t"bot-submission-build-browse-approve = Approve"), sl.Tone.SUCCESS)
-            if action == "approve"
-            else sp.DecisionOption("confirm", tr(t"bot-submission-build-browse-reject = Reject"), sl.Tone.DANGER)
-        )
-        self._decision = sp.Decision[ComponentsV2Target, AppRequest](
-            self._review_prompt(),
-            (
-                confirm,
-                sp.DecisionOption("cancel", tr(t"bot-submission-build-browse-cancel = Cancel")),
-            ),
-            key="build-review",
-        ).build_component(on_decide=self._decide_review)
-
-    async def _decide_review(self, event: sp.TransitionEvent[sp.DecisionState], choice: str) -> None:
-        action = self._pending_review
-        review = self._review
-        self._pending_review = None
-        self._decision = None
-        if choice == "cancel" or action is None:
-            return
-        node = BUILD_SUBMISSION_APPROVE if action == "approve" else BUILD_SUBMISSION_REJECT
-        if not await self.grants.confirm(event.source, node):
-            return
-
-        async def apply_review(source: sd.ActionEvent, _account_id: int) -> None:
-            if not await self.grants.confirm(source, node):
-                return
-            assert review is not None
-            await review.save(
-                EditValues.of(
-                    {"submission_status": (BuildStatus.APPROVED if action == "approve" else BuildStatus.REJECTED).value}
-                ),
-                tr(t"build-review-state-updated = Build review state updated."),
-            )
-            await source.notice(tr(t"build-review-state-updated = Build review state updated."))
-
-        source = cast(sd.ActionEvent, event.source)
-        if self._actor_account_id is not None:
-            await apply_review(source, self._actor_account_id)
-        else:
-            await with_account(source, apply_review)
 
     async def _refresh_review(self) -> None:
         self.projection.invalidate()
