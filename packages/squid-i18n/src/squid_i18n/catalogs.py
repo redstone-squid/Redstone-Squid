@@ -111,26 +111,32 @@ def english_catalog(found: Iterable[LocatedDeclaration], supplemental: tuple[str
 class _Dependencies(Visitor):
     def __init__(self, key: str) -> None:
         self.key = key
-        self.variables: set[tuple[str, str | None]] = set()
-        self.references: set[str] = set()
+        self.conditional = False
+        self.variables: set[tuple[str, str | None, bool]] = set()
+        self.references: set[tuple[str, bool]] = set()
         self.terms: list[tuple[str, dict[str, str]]] = []
 
+    def visit_SelectExpression(self, node: ast.SelectExpression) -> None:
+        # A term may omit a selector to choose the default variant. Bindings
+        # inside other variants need not be present on that invocation.
+        previous = self.conditional
+        self.conditional = True
+        self.generic_visit(node)
+        self.conditional = previous
+
     def visit_VariableReference(self, node: ast.VariableReference) -> None:
-        self.variables.add((node.id.name, None))
+        self.variables.add((node.id.name, None, self.conditional))
 
     def visit_MessageReference(self, node: ast.MessageReference) -> None:
-        self.references.add(node.id.name + ("." + node.attribute.name if node.attribute else ""))
+        key = node.id.name + ("." + node.attribute.name if node.attribute else "")
+        self.references.add((key, self.conditional))
 
     def visit_TermReference(self, node: ast.TermReference) -> None:
         # Terms have their own argument scope with literal named arguments.
-        if node.arguments is not None:
-            self.visit(node.arguments)
-            key = "-" + node.id.name + ("." + node.attribute.name if node.attribute else "")
-            known = {
-                arg.name.name: "NUMBER" if isinstance(arg.value, ast.NumberLiteral) else "text"
-                for arg in node.arguments.named
-            }
-            self.terms.append((key, known))
+        key = "-" + node.id.name + ("." + node.attribute.name if node.attribute else "")
+        arguments = node.arguments.named if node.arguments is not None else ()
+        known = {arg.name.name: "NUMBER" if isinstance(arg.value, ast.NumberLiteral) else "text" for arg in arguments}
+        self.terms.append((key, known))
 
     def visit_FunctionReference(self, node: ast.FunctionReference) -> None:
         function = node.id.name
@@ -144,7 +150,7 @@ class _Dependencies(Visitor):
         while isinstance(operand, ast.Placeable):
             operand = operand.expression
         if isinstance(operand, ast.VariableReference):
-            self.variables.add((operand.id.name, function))
+            self.variables.add((operand.id.name, function, self.conditional))
         elif isinstance(operand, ast.FunctionReference) and operand.id.name == function:
             self.visit(operand)
         elif function != "NUMBER" or not isinstance(operand, ast.NumberLiteral):
@@ -194,21 +200,25 @@ def validate(locale: str, resources: tuple[str, ...], declarations: Iterable[Dec
     # Compilation already rejects reference cycles. Shared messages and
     # attributes only need their transitive variables computed once per catalog.
     @cache
-    def variables(key: str) -> set[tuple[str, str | None]]:
+    def variables(key: str) -> set[tuple[str, str | None, bool]]:
         if key not in dependencies:
             return set()
         dependency = dependencies[key]
         names = dependency.variables.copy()
-        for reference in dependency.references:
-            names.update(variables(reference))
+        for reference, conditional in dependency.references:
+            names.update((name, func, optional or conditional) for name, func, optional in variables(reference))
         return names
 
     def check_bindings(key: str, known: dict[str, str], allowed: set[str] | None = None) -> None:
         uses = variables(key)
-        if allowed is not None and (missing := {name for name, _ in uses} - allowed):
+        if allowed is None:
+            missing = {name for name, _, conditional in uses if not conditional} - known.keys()
+        else:
+            missing = {name for name, _, _ in uses} - allowed
+        if missing:
             msg = f"{key}: uncaptured arguments: {', '.join(sorted(missing))}"
             raise CatalogError(msg)
-        for name, function in uses:
+        for name, function, _ in uses:
             if function is not None and name in known and function != known[name]:
                 msg = f"{key}: {function} cannot format ${name} bound as {known[name]}"
                 raise CatalogError(msg)
