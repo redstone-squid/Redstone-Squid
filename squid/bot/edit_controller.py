@@ -44,7 +44,7 @@ class _SavedEdit:
             Revision(version.target, self.controller._heads[version.target]) for version in self.receipt.revisions
         )
         command = self.receipt.redo(expected) if self.redo else self.receipt.undo(expected)
-        result = await (await self.controller.application()).edits.execute(command)
+        result = await self.controller._write(command)
         self.controller._accept(result)
         return _SavedEdit(self.controller, self.receipt, not self.redo)
 
@@ -141,7 +141,7 @@ class EditController:
                 and not (isinstance(version, Revision) and version.value == known)
             ]
             try:
-                result = await (await self.application()).edits.execute(command)
+                result = await self._write(command)
             except EditCommitUncertainError:
                 self.forget(version.target.identity for version in command.expected)
                 await self.refresh()
@@ -164,6 +164,20 @@ class EditController:
             self._accept(result)
             await self.refresh()
             return result
+
+    async def _write(self, command: EditCommand) -> EditResult:
+        application = None
+        try:
+            application = await self.application()
+            return await application.edits.execute(command)
+        except asyncio.CancelledError:
+            # A write may have committed. For reversals, History also marks an
+            # interrupted attempt uncertain even if actor lookup was cancelled.
+            if application is not None or command.purpose != "edit":
+                self.forget(version.target.identity for version in command.expected)
+                self._refresh_failed = True
+                self._signal.notify()
+            raise
 
     async def undo(self) -> ui.runtime.HistoryEntry | None:
         return (await self._step("undo")).unwrap()
@@ -200,12 +214,16 @@ class EditController:
     async def refresh(self) -> None:
         try:
             await self._refresh()
+        except asyncio.CancelledError:
+            self._refresh_failed = True
+            raise
         except Exception:
             self._refresh_failed = True
             logger.warning("Committed edit retained; editor refresh failed", exc_info=True)
         else:
             self._refresh_failed = False
-        self._signal.notify()
+        finally:
+            self._signal.notify()
 
     def controls(self) -> tuple[ui.LayoutNode[ComponentsV2Target, Request], ...]:
         """Render Undo and Redo for editors, followed by `refresh_controls`."""
