@@ -12,9 +12,8 @@ from squid_ui.content.assets import Asset, InlineAsset
 from squid_ui.content.temporal import ZonedDateTime
 from squid_ui.content.text import Localization, Markup
 from squid_ui.errors import LayoutInvariantError, UnsolvableLayoutError
-from squid_ui.ext.discord import DISCORD_V2_DPY27
+from squid_ui.ext.discord import DISCORD_V2_DPY27, testing
 from squid_ui.ext.discord import scene as discord_scene
-from squid_ui.ext.discord import testing as sd
 from squid_ui.ext.discord.primitives import (
     Button,
     Code,
@@ -242,8 +241,8 @@ def test_a_ladder_selects_by_capability_before_budget_degradation() -> None:
             Variant((Text("plain"),)),
         )
     )
-    basic = sd.target_profile("test")
-    rich = sd.target_profile("rich", capabilities=frozenset({HtmlAdapterCapability.RENDER_HTML}))
+    basic = testing.target_profile("test")
+    rich = testing.target_profile("rich", capabilities=frozenset({HtmlAdapterCapability.RENDER_HTML}))
 
     basic_scene = plan(ladder, target=basic).scene
     rich_scene = plan(ladder, target=rich).scene
@@ -279,7 +278,7 @@ def test_capability_filtering_shortens_the_ladder_the_solver_steps() -> None:
         )
         for index in range(9)
     ]
-    document = plan(ladders, target=sd.target_profile("test")).scene
+    document = plan(ladders, target=testing.target_profile("test")).scene
     rendered = repr(document.expect_body(discord_scene.ComponentsV2).children)
 
     assert "n0.5" not in rendered  # the gated rung never reaches the solver
@@ -321,7 +320,7 @@ def test_unsupported_native_extension_uses_its_portable_fallback_without_buildin
         called = True
         return discord.ui.TextDisplay("native")
 
-    target = sd.target_profile("portable.test")
+    target = testing.target_profile("portable.test")
     result = plan(NativeItem(factory, fallback=Text("portable")), target=target)
 
     assert result.scene.expect_body(discord_scene.ComponentsV2).children == (

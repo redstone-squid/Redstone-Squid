@@ -6,8 +6,7 @@ import discord
 import pytest
 
 import squid_ui as sl
-from squid_ui.ext.discord import Everyone, MessageRoot
-from squid_ui.ext.discord import testing as sd
+from squid_ui.ext.discord import Everyone, MessageRoot, testing
 from squid_ui.ext.discord.testing import delivered_to, message_harness
 from squid_ui.selectors import query, select
 
@@ -69,7 +68,7 @@ async def test_hidden_prepared_slot_mounts_but_visibility_waits_for_successful_d
     assert "editor" in root.runtime.visible_components
 
     screen.shown = False
-    message.edit.error = sd.http_error(message="delivery refused")
+    message.edit.error = testing.http_error(message="delivery refused")
     with pytest.raises(discord.HTTPException):
         await root.refresh()
     assert events == ["load", "mount", "show:editor"]
@@ -112,11 +111,11 @@ async def test_generated_handlers_capture_the_final_selected_view() -> None:
     first_button = query(root.runtime.queries, select(sl.semantic.Action).label("Remember 1"))
     captured = first_button.capture()
     assert captured.count() == 1
-    await root.dispatch("controls.remember", sd.interaction_harness())
+    await root.dispatch("controls.remember", testing.interaction_harness())
     assert remembered == [1]
     root.presentation.request_cursor("results", sl.planning.PagePosition(page=1))
     await root.refresh()
-    await root.dispatch("controls.remember", sd.interaction_harness())
+    await root.dispatch("controls.remember", testing.interaction_harness())
     assert remembered == [1, 2]
     assert not first_button.exists()
     assert captured.count() == 1

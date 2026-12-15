@@ -35,8 +35,7 @@ from squid_ui.authoring.semantic import Paragraph
 from squid_ui.chrome import Chrome
 from squid_ui.content.assets import Asset, InlineAsset
 from squid_ui.content.text import Localization
-from squid_ui.ext.discord import Everyone, MessageRoot, Owner, RenewEphemeral, delivery
-from squid_ui.ext.discord import testing as sd
+from squid_ui.ext.discord import Everyone, MessageRoot, Owner, RenewEphemeral, delivery, testing
 from squid_ui.ext.discord.messages.contracts import MessageRootStatus
 from squid_ui.ext.discord.messages.scheduler import MessageRootScheduler
 from squid_ui.ext.discord.primitives import (
@@ -183,7 +182,7 @@ class _RefusingHandle:
         return False
 
     async def write(self, *args: Any, **kwargs: Any) -> None:
-        raise sd.http_error(message="edit refused")
+        raise testing.http_error(message="edit refused")
 
 
 def _refuse_handle(*args: Any, **kwargs: Any) -> _RefusingHandle:
@@ -658,7 +657,7 @@ class TestSend:
         panel.show_child = True
 
         with pytest.raises(discord.HTTPException):
-            await message_root.send(_Destination(raises=sd.http_error(message="edit refused")))
+            await message_root.send(_Destination(raises=testing.http_error(message="edit refused")))
 
         assert message_root.generation == 0
         assert message_root.snapshot().handler_keys == ()
@@ -706,7 +705,7 @@ class TestEditHandles:
         commit_render(message_root)
         interaction = interaction_harness()
         interaction.response.edit_message.error = (
-            sd.http_error(400, code=40060, message="Interaction has already been acknowledged.")
+            testing.http_error(400, code=40060, message="Interaction has already been acknowledged.")
             if remote
             else discord.InteractionResponded(interaction)
         )

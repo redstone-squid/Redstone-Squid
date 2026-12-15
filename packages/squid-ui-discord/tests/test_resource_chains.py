@@ -13,8 +13,7 @@ import squid_ui as sl
 import squid_ui.ext.discord
 from squid_reactivity import ReactiveCycleError
 from squid_reactivity.topics import LocalTopicBus, Topic
-from squid_ui.ext.discord import Everyone, MessageRoot
-from squid_ui.ext.discord import testing as sd
+from squid_ui.ext.discord import Everyone, MessageRoot, testing
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.ext.discord.testing import message_harness
 
@@ -53,7 +52,7 @@ class Chain(sl.Component[ComponentsV2Target]):
 
 def texts(view: discord.ui.LayoutView) -> str:
     """Join serialized display texts for whole-render assertions."""
-    return "\n".join(sd.payload_texts(view))
+    return "\n".join(testing.payload_texts(view))
 
 
 # --- Tracking -------------------------------------------------------------------------

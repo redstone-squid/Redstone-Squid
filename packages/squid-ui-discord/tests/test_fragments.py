@@ -6,8 +6,7 @@ import discord
 import pytest
 
 from squid_ui.errors import ExistingLayoutError
-from squid_ui.ext.discord import contribute, primitives
-from squid_ui.ext.discord import testing as sd
+from squid_ui.ext.discord import contribute, primitives, testing
 from squid_ui.ext.discord.fragments import StaleReservationError, fragment
 
 
@@ -17,8 +16,8 @@ def _text(content: str) -> list:
 
 class TestContribute:
     def test_places_the_fragment_then_the_trailing_items(self):
-        host = sd.layout_view(discord.ui.TextDisplay("header"))
-        controls = sd.action_row(discord.ui.Button(label="ok", custom_id="ok"))
+        host = testing.layout_view(discord.ui.TextDisplay("header"))
+        controls = testing.action_row(discord.ui.Button(label="ok", custom_id="ok"))
         contribute(_text("body"), to=host, followed_by=(controls,))
         kinds = [type(child).__name__ for child in host.children]
         assert kinds == ["TextDisplay", "TextDisplay", "ActionRow"]
@@ -27,16 +26,16 @@ class TestContribute:
 
 class TestPreflight:
     def test_duplicate_custom_ids_fail_before_mutation(self):
-        host = sd.layout_view(sd.action_row(discord.ui.Button(label="a", custom_id="dup")))
+        host = testing.layout_view(testing.action_row(discord.ui.Button(label="a", custom_id="dup")))
         before = list(host.children)
         with pytest.raises(ExistingLayoutError, match="already used"):
             contribute(
-                _text("body"), to=host, followed_by=(sd.action_row(discord.ui.Button(label="b", custom_id="dup")),)
+                _text("body"), to=host, followed_by=(testing.action_row(discord.ui.Button(label="b", custom_id="dup")),)
             )
         assert list(host.children) == before
 
     def test_a_changed_host_invalidates_the_plan(self):
-        host = sd.layout_view(discord.ui.TextDisplay("header"))
+        host = testing.layout_view(discord.ui.TextDisplay("header"))
         planned = fragment(_text("body"), alongside=host)
         host.add_item(discord.ui.TextDisplay("surprise"))
         with pytest.raises(StaleReservationError):
@@ -71,7 +70,7 @@ class TestPreflight:
 
 class TestAttachedFragment:
     def test_removal_is_identity_based(self):
-        host = sd.layout_view(discord.ui.TextDisplay("header"))
+        host = testing.layout_view(discord.ui.TextDisplay("header"))
         attached = contribute(_text("body"), to=host)
         # A host replacement carrying the same content must survive removal.
         host.add_item(discord.ui.TextDisplay("body"))

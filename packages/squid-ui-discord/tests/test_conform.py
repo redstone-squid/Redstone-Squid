@@ -6,8 +6,7 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from squid_ui.errors import LimitViolationError
-from squid_ui.ext.discord import conform
-from squid_ui.ext.discord import testing as sd
+from squid_ui.ext.discord import conform, testing
 from squid_ui.ext.discord.conformance import conform_modal
 from squid_ui.ext.discord.limits import LIMITS
 from squid_ui.ext.discord.testing import assert_within_limits
@@ -15,14 +14,14 @@ from squid_ui.ext.discord.testing import assert_within_limits
 
 class TestConformView:
     def test_strict_raises_on_violation(self):
-        view = sd.layout_view(discord.ui.TextDisplay("x" * (LIMITS.total_text + 1)))
+        view = testing.layout_view(discord.ui.TextDisplay("x" * (LIMITS.total_text + 1)))
         with pytest.raises(LimitViolationError):
             conform(view, strict=True)
 
     def test_total_text_budget_trims_later_nodes_first(self):
         first = discord.ui.TextDisplay("a" * 3000)
         second = discord.ui.TextDisplay("b" * 3000)
-        view = sd.layout_view(first, second)
+        view = testing.layout_view(first, second)
         assert conform(view)
         assert first.content == "a" * 3000
         assert len(first.content) + len(second.content) <= LIMITS.total_text
@@ -32,7 +31,7 @@ class TestConformView:
         # Values are cut without a marker; the index prefix keeps them distinct after the cut.
         select = discord.ui.Select()
         select.options = [discord.SelectOption(label="x", value=f"{index}:" + "v" * 150) for index in range(5)]
-        view = sd.layout_view(sd.action_row(select))
+        view = testing.layout_view(testing.action_row(select))
         conform(view)
         values = [o.value for o in select.options]
         assert len(set(values)) == len(values)
@@ -70,7 +69,7 @@ def views(draw) -> discord.ui.LayoutView:
     button_labels = draw(_labels)
     if button_labels:
         view.add_item(
-            sd.action_row(
+            testing.action_row(
                 *(discord.ui.Button(label=label or None, emoji=None if label else "x") for label in button_labels)
             )
         )
@@ -81,7 +80,7 @@ def views(draw) -> discord.ui.LayoutView:
             discord.SelectOption(label=label, value=f"{index}:{label}"[:150], description=description or None)
             for index, (label, description) in enumerate(option_specs)
         ]
-        view.add_item(sd.action_row(select))
+        view.add_item(testing.action_row(select))
     return view
 
 

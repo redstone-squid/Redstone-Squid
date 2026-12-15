@@ -15,7 +15,7 @@ import squid_ui as sl
 import squid_ui.ext.discord
 import squid_ui.ext.discord.preview
 from squid_ui.errors import LayoutInvariantError
-from squid_ui.ext.discord import testing as sd
+from squid_ui.ext.discord import testing
 from squid_ui.ext.discord.primitives import Panel, RoutedButton, Row
 from squid_ui.ext.discord.routing import Router
 from squid_ui.ext.discord.testing import interaction_harness
@@ -245,7 +245,7 @@ class TestDrawing:
     def test_a_routed_button_places_exactly_where_a_primitive_asks(self) -> None:
         document = Panel((Row((RoutedButton("Edit", EDIT_BUILD.id(build_id=3)),)),))
 
-        view = sd.static_view([document])
+        view = testing.static_view([document])
         buttons = [child for child in view.walk_children() if isinstance(child, discord.ui.Button)]
 
         assert [button.custom_id for button in buttons] == ["edit:build:3"]

@@ -4,8 +4,7 @@ import asyncio
 from typing import Any, override
 
 import squid_ui as sl
-from squid_ui.ext.discord import Everyone, MessageRoot
-from squid_ui.ext.discord import testing as sd
+from squid_ui.ext.discord import Everyone, MessageRoot, testing
 from squid_ui.ext.discord.delivery import DeliveryResult, handle_for
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.ext.discord.testing import message_harness
@@ -54,7 +53,7 @@ async def send(panel: sl.Component[ComponentsV2Target]) -> tuple[MessageRoot[Any
     sent: list[list[str]] = []
 
     async def destination(presentation: Any) -> DeliveryResult:
-        sent.append(sd.payload_texts(presentation.layout))
+        sent.append(testing.payload_texts(presentation.layout))
         return DeliveryResult(message, handle_for(message))
 
     root = MessageRoot(panel, access=Everyone(), timeout=None)
@@ -63,7 +62,7 @@ async def send(panel: sl.Component[ComponentsV2Target]) -> tuple[MessageRoot[Any
 
 
 def edited(message: Any) -> list[list[str]]:
-    return [sd.payload_texts(call.kwargs["view"]) for call in message.edit.await_args_list]
+    return [testing.payload_texts(call.kwargs["view"]) for call in message.edit.await_args_list]
 
 
 async def test_suspense_delivers_the_fallback_first_then_edits_in_the_loaded_child() -> None:
@@ -74,7 +73,7 @@ async def test_suspense_delivers_the_fallback_first_then_edits_in_the_loaded_chi
     sent: list[list[str]] = []
 
     async def destination(presentation: Any) -> DeliveryResult:
-        sent.append(sd.payload_texts(presentation.layout))
+        sent.append(testing.payload_texts(presentation.layout))
         gate.set()  # The load may only finish once the fallback is on screen.
         return DeliveryResult(message, handle_for(message))
 

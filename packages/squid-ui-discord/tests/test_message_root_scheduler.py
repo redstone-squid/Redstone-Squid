@@ -9,8 +9,7 @@ import anyio
 from squid_reactivity import Reactive, state, transaction
 from squid_reactivity.topics import CellAddress, LocalTopicBus, TopicName
 from squid_ui import Component
-from squid_ui.ext.discord import Everyone, MessageRoot, PauseUpdates, delivery
-from squid_ui.ext.discord import testing as sd
+from squid_ui.ext.discord import Everyone, MessageRoot, PauseUpdates, delivery, testing
 from squid_ui.ext.discord.messages.scheduler import MessageRootScheduler
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.ext.discord.testing import AsyncCallRecorder, delivered_to, interaction_harness, message_harness
@@ -85,7 +84,7 @@ async def test_expiry_sweep_flushes_pause_chrome_once_and_renewal_rearms_it() ->
     assert message_root in scheduler._watched
 
     scheduler._sweep_once()
-    await sd.drain(scheduler)
+    await testing.drain(scheduler)
 
     written = interaction.response.edit_message.await_args.kwargs["view"]
     assert "Live updates paused" in str(written.to_components())
@@ -122,5 +121,5 @@ async def test_follow_cell_refreshes_on_commit_without_a_bus() -> None:
     with transaction():
         selection.selected = 1
 
-    await sd.drain(scheduler)
+    await testing.drain(scheduler)
     assert refresh.await_count == 1

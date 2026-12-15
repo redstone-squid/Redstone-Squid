@@ -8,8 +8,7 @@ import pytest
 import squid_ui as sl
 from squid_reactivity import transaction
 from squid_reactivity.transactions import readonly_transaction
-from squid_ui.ext.discord import Everyone, MessageRoot
-from squid_ui.ext.discord import testing as sd
+from squid_ui.ext.discord import Everyone, MessageRoot, testing
 from squid_ui.ext.discord.messages.reconciliation import _MessageReconciliation
 from squid_ui.ext.discord.testing import stage
 from squid_ui.interactions import Actor, PressEvent
@@ -128,8 +127,8 @@ async def test_shared_instance_reveal_is_scoped_to_the_pressed_placement() -> No
 
 async def test_older_candidate_does_not_consume_a_newer_request_for_the_same_target() -> None:
     root = MessageRoot(Rows(), access=Everyone(), timeout=None)
-    message = sd.message_harness()
-    await root.send(sd.delivered_to(message))
+    message = testing.message_harness()
+    await root.send(testing.delivered_to(message))
     scope = root.runtime.placements.selected.get("$")
     assert scope is not None
     reference = sl.ElementRef[object](sl.semantic.Action, ("row-2",))

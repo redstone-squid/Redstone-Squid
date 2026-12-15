@@ -4,7 +4,7 @@ import discord
 import pytest
 
 from squid_ui import PressEvent
-from squid_ui.ext.discord import testing as sd
+from squid_ui.ext.discord import testing
 from squid_ui.ext.discord.limits import LIMITS, Axis
 from squid_ui.ext.discord.primitives import (
     Button,
@@ -41,4 +41,4 @@ def test_a_reserved_budget_survives_nesting():
     body = Panel(children=(Text("x" * (available + 1)),)).truncate()
     reservation = ResourceCost({Axis.DISPLAY_TEXT: LIMITS.total_text - available})
     view = render_message([body], reservation=reservation).view
-    assert 0 < sum(len(text) for text in sd.payload_texts(view)) <= available
+    assert 0 < sum(len(text) for text in testing.payload_texts(view)) <= available

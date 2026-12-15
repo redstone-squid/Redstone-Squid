@@ -3,8 +3,7 @@
 from typing import override
 
 from squid_ui import Component, chrome
-from squid_ui.ext.discord import Everyone, MessageRoot
-from squid_ui.ext.discord import testing as sd
+from squid_ui.ext.discord import Everyone, MessageRoot, testing
 from squid_ui.ext.discord.navigation import StackNavigator
 from squid_ui.ext.discord.primitives import Heading, Text
 from squid_ui.ext.discord.target_types import ComponentsV2Target
@@ -26,14 +25,14 @@ async def test_push_pop_and_controls_render_last():
     navigator = StackNavigator(Screen("root"))
     message_root = MessageRoot(navigator, access=Everyone(), timeout=None)
     view = commit_render(message_root)
-    assert "## root" in sd.payload_texts(view)
-    assert sd.payload_labels(view) == ["Back"]
+    assert "## root" in testing.payload_texts(view)
+    assert testing.payload_labels(view) == ["Back"]
 
     navigator.push(Screen("child"))
     interaction = interaction_harness()
     await message_root.refresh(interaction)
     pushed = interaction.response.edit_message.await_args.kwargs["view"]
-    assert "## child" in sd.payload_texts(pushed)
+    assert "## child" in testing.payload_texts(pushed)
 
     await message_root.dispatch("__nav_back", interaction_harness())
     assert navigator.current.name == "root"  # pyright: ignore[reportAttributeAccessIssue]  # pyrefly: ignore
@@ -45,7 +44,7 @@ async def test_home_appears_only_when_deep():
     navigator.push(Screen("a"))
     navigator.push(Screen("b"))
     view = commit_render(message_root)
-    assert "Home" in sd.payload_labels(view)
+    assert "Home" in testing.payload_labels(view)
 
     await message_root.dispatch("__nav_home", interaction_harness())
     assert navigator.depth == 1
@@ -71,7 +70,7 @@ async def test_child_state_changes_rerender_through_the_shared_root():
     child.count = 5
 
     assert message_root.pending
-    assert "count 5" in sd.payload_texts(commit_render(message_root))
+    assert "count 5" in testing.payload_texts(commit_render(message_root))
 
 
 async def test_close_finishes_the_root():

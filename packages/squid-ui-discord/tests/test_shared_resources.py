@@ -12,8 +12,7 @@ import pytest
 import squid_ui as sl
 from squid_reactivity import transaction
 from squid_reactivity.topics import CellAddress, LocalTopicBus
-from squid_ui.ext.discord import Everyone, MessageRoot
-from squid_ui.ext.discord import testing as sd
+from squid_ui.ext.discord import Everyone, MessageRoot, testing
 from squid_ui.ext.discord.messages.scheduler import MessageRootScheduler
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.ext.discord.testing import delivered_to, message_harness
@@ -113,10 +112,10 @@ async def test_a_message_root_reading_a_namespace_computed_follows_the_cells_beh
 
     with transaction():
         prefs.first = "Grace"
-    await sd.drain(scheduler)
+    await testing.drain(scheduler)
     await message_root.refresh()
 
-    assert sd.payload_texts(message.edit.await_args.kwargs["view"]) == ["Grace Lovelace"]
+    assert testing.payload_texts(message.edit.await_args.kwargs["view"]) == ["Grace Lovelace"]
 
 
 # --- Resource on a namespace ----------------------------------------------------------
@@ -154,9 +153,12 @@ async def test_an_out_of_band_reload_redraws_every_root(bus: LocalTopicBus) -> N
     message_roots = [await mounted(catalog, scheduler, message) for message in messages]
 
     await catalog.entries.reload()
-    await sd.drain(scheduler)
+    await testing.drain(scheduler)
 
-    assert [sd.payload_texts(message.edit.await_args.kwargs["view"]) for message in messages] == [["k1#2"], ["k1#2"]]
+    assert [testing.payload_texts(message.edit.await_args.kwargs["view"]) for message in messages] == [
+        ["k1#2"],
+        ["k1#2"],
+    ]
     assert all(message_root.followed for message_root in message_roots)
 
 
@@ -168,12 +170,15 @@ async def test_a_write_to_a_cell_the_loader_read_reloads_once_for_everyone(bus: 
 
     with transaction():
         catalog.key = "k2"
-    await sd.drain(scheduler)
-    await sd.drain(scheduler)
+    await testing.drain(scheduler)
+    await testing.drain(scheduler)
 
     assert catalog._loads == 2, "one reload served both mounts"
     assert all(message_root.followed for message_root in message_roots)
-    assert [sd.payload_texts(message.edit.await_args.kwargs["view"]) for message in messages] == [["k2#2"], ["k2#2"]]
+    assert [testing.payload_texts(message.edit.await_args.kwargs["view"]) for message in messages] == [
+        ["k2#2"],
+        ["k2#2"],
+    ]
 
 
 async def test_a_replace_publishes_when_its_action_commits(bus: LocalTopicBus) -> None:
@@ -184,9 +189,9 @@ async def test_a_replace_publishes_when_its_action_commits(bus: LocalTopicBus) -
 
     with transaction():
         catalog.entries.replace("installed")
-    await sd.drain(scheduler)
+    await testing.drain(scheduler)
 
-    assert sd.payload_texts(message.edit.await_args.kwargs["view"]) == ["installed"]
+    assert testing.payload_texts(message.edit.await_args.kwargs["view"]) == ["installed"]
     assert message_root.followed
 
 
@@ -202,7 +207,7 @@ async def test_a_rolled_back_replace_publishes_nothing(bus: LocalTopicBus) -> No
         catalog.entries.replace("installed")
         failure = "handler failed"
         raise RuntimeError(failure)
-    await sd.drain(scheduler)
+    await testing.drain(scheduler)
 
     assert catalog.entries.value == "k1#1"
     assert message.edit.await_count == edits

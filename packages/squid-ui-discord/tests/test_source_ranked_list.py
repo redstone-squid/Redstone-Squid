@@ -12,8 +12,7 @@ import pytest
 
 import squid_ui as sl
 import squid_ui_widgets as sp
-from squid_ui.ext.discord import Everyone, MessageRoot
-from squid_ui.ext.discord import testing as sd
+from squid_ui.ext.discord import Everyone, MessageRoot, testing
 from squid_ui.ext.discord.primitives import Button, Row
 from squid_ui.ext.discord.testing import delivered_to, interaction_harness, message_harness
 from squid_ui.planning.pagination.navigation import NavigationContext, page_jump_nav, page_select_nav
@@ -21,11 +20,11 @@ from squid_ui.sources import Batch, Position
 
 
 def _texts(view: discord.ui.View | discord.ui.LayoutView) -> list[str]:
-    return sd.payload_texts(view)
+    return testing.payload_texts(view)
 
 
 def _labels(view: discord.ui.View | discord.ui.LayoutView) -> list[str]:
-    return sd.payload_labels(view)
+    return testing.payload_labels(view)
 
 
 @dataclass(frozen=True)

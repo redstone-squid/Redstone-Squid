@@ -18,8 +18,7 @@ import squid_ui as sl
 from squid_reactivity import transaction
 from squid_reactivity.topics import CellAddress, LocalTopicBus
 from squid_ui import Component, PressEvent, Reactive, state
-from squid_ui.ext.discord import Everyone, MessageRoot
-from squid_ui.ext.discord import testing as sd
+from squid_ui.ext.discord import Everyone, MessageRoot, testing
 from squid_ui.ext.discord.messages.scheduler import MessageRootScheduler
 from squid_ui.ext.discord.primitives import Button, Row, Text
 from squid_ui.ext.discord.target_types import ComponentsV2Target
@@ -123,7 +122,7 @@ class Swapper(Component[ComponentsV2Target]):
 
 def _texts(view: discord.ui.LayoutView) -> str:
     """Join the rendered text fragments for whole-message assertions."""
-    return "\n".join(sd.payload_texts(view))
+    return "\n".join(testing.payload_texts(view))
 
 
 def address(workspace: Workspace, name: str) -> CellAddress:
@@ -151,7 +150,7 @@ async def test_two_mounts_react_once_each_to_one_commit(bus: LocalTopicBus | Non
     with transaction():
         workspace.selected = 3
         workspace.selected = 4
-    await sd.drain(scheduler)
+    await testing.drain(scheduler)
 
     assert refreshes == {message_roots[0].id: 1, message_roots[1].id: 1}
 
@@ -189,7 +188,7 @@ async def test_backdated_scheduled_refresh_skips_render_planning_and_drawing(mon
 
     with transaction():
         workspace.selected = 2
-    await sd.drain(scheduler)
+    await testing.drain(scheduler)
 
     assert component.renders == 1
     assert message_root._presenter.publication.issued == issued
@@ -231,7 +230,7 @@ async def test_equal_computed_value_switches_the_mounts_followed_branch() -> Non
 
     with transaction():
         values.use_b = True
-    await sd.drain(scheduler)
+    await testing.drain(scheduler)
 
     assert component.renders == 1
     assert message.edit.await_count == 0
@@ -240,7 +239,7 @@ async def test_equal_computed_value_switches_the_mounts_followed_branch() -> Non
 
     with transaction():
         values.b = 2
-    await sd.drain(scheduler)
+    await testing.drain(scheduler)
 
     assert component.renders == 2
     assert message.edit.await_count == 1
@@ -268,7 +267,7 @@ async def test_explicit_scheduler_request_resamples_opaque_component_inputs() ->
     component.value = "second"
 
     scheduler.schedule(message_root)
-    await sd.drain(scheduler)
+    await testing.drain(scheduler)
 
     assert component.renders == 2
     assert "second" in str(message.edit.await_args.kwargs["view"].to_components())
@@ -346,7 +345,7 @@ async def test_a_discarded_staged_render_keeps_the_visible_generations_follow() 
     message_root.refresh = refresh  # pyright: ignore[reportAttributeAccessIssue]  # a stub for the one `refresh(links=...)` call the scheduler makes  # pyrefly: ignore
     with transaction():
         workspace.selected = 3
-    await sd.drain(scheduler)
+    await testing.drain(scheduler)
     assert refreshes == 1
 
 
@@ -434,7 +433,7 @@ class TestSelfWrites:
         interaction = interaction_harness()
 
         await message_root.dispatch("pick", interaction)
-        await sd.drain(scheduler)
+        await testing.drain(scheduler)
 
         interaction.response.edit_message.assert_awaited_once()
         message.edit.assert_not_awaited()

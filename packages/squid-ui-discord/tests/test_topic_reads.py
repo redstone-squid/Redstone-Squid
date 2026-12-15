@@ -15,8 +15,7 @@ import squid_ui as sl
 from squid_reactivity.resources import PendingMode
 from squid_reactivity.topics import LocalTopicBus, Topic, TopicName
 from squid_ui import Component, resource, state
-from squid_ui.ext.discord import Everyone, MessageRoot
-from squid_ui.ext.discord import testing as sd
+from squid_ui.ext.discord import Everyone, MessageRoot, testing
 from squid_ui.ext.discord.messages.scheduler import MessageRootScheduler
 from squid_ui.ext.discord.primitives import Text
 from squid_ui.ext.discord.target_types import ComponentsV2Target
@@ -64,7 +63,7 @@ def counting_loader(values: list[str]):
 
 def texts(view: discord.ui.LayoutView) -> str:
     """Join the rendered text fragments for whole-message assertions."""
-    return "\n".join(sd.payload_texts(view))
+    return "\n".join(testing.payload_texts(view))
 
 
 async def mounted(
@@ -90,7 +89,7 @@ async def test_one_publish_refreshes_a_watching_message_root_exactly_once() -> N
     message_root.refresh = refresh  # pyright: ignore[reportAttributeAccessIssue]  # a stub for the one `refresh(links=...)` call the scheduler makes  # pyrefly: ignore
 
     bus.publish(BUILD)
-    await sd.drain(scheduler)
+    await testing.drain(scheduler)
 
     assert refreshes == 1
 
@@ -103,7 +102,7 @@ async def test_a_publish_reloads_the_resource_and_redraws_the_new_value() -> Non
     assert loads() == 1
 
     bus.publish(BUILD)
-    await sd.drain(scheduler)
+    await testing.drain(scheduler)
 
     assert loads() == 2
     assert "ready:second" in texts(message.edit.await_args.kwargs["view"])
@@ -116,7 +115,7 @@ async def test_an_unrelated_publish_does_not_reload() -> None:
     await mounted(Watcher(bus, load), bus, scheduler)
 
     bus.publish(OTHER)
-    await sd.drain(scheduler)
+    await testing.drain(scheduler)
 
     assert loads() == 1
 

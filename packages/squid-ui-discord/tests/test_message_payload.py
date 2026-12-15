@@ -14,8 +14,7 @@ import squid_ui.ext.discord
 import squid_ui.ext.discord.durability
 from squid_ui.content.assets import Asset, InlineAsset
 from squid_ui.errors import LimitViolationError
-from squid_ui.ext.discord import delivery
-from squid_ui.ext.discord import testing as sd
+from squid_ui.ext.discord import delivery, testing
 from squid_ui.ext.discord.durability import DurableAddress
 from squid_ui.ext.discord.limits import LIMITS
 from squid_ui.ext.discord.messages.payload import MessageMode, MessageModeError, MessagePayload
@@ -90,7 +89,7 @@ class TestTransitions:
     async def test_a_refused_write_leaves_the_recorded_mode_alone(self) -> None:
         message = message_harness(components_v2=False)
         handle = delivery.handle_for(message)
-        message.edit.error = sd.http_error()
+        message.edit.error = testing.http_error()
 
         with pytest.raises(discord.HTTPException):
             await handle.write(v2())
