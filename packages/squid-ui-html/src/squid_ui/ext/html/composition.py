@@ -56,6 +56,11 @@ from squid_ui.target_types import Axis
 _INLINE = frozenset(
     {
         "text",
+        "mention",
+        "emoji",
+        "discord_markup",
+        "timestamp",
+        "image",
         "inline",
         "sequence",
         "strong",

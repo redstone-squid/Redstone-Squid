@@ -1,6 +1,7 @@
 """Direct Slack realization rules; no HTML planning or HTML scene is involved."""
 
 from dataclasses import dataclass, replace
+from html import escape
 
 from squid_i18n import tree
 from squid_i18n.text import unix_seconds
@@ -67,21 +68,21 @@ _DATE_TOKENS = {
 }
 
 
+_PLAIN_LEAVES = frozenset({"text", "mention", "emoji", "discord_markup", "timestamp", "softbreak", "hardbreak"})
+
+
 def _plain(nodes: tuple[tree.Node, ...]) -> str | None:
     parts: list[str] = []
     for node in nodes:
-        match node.kind:
-            case "text":
-                parts.append(node.content)
-            case "inline" | "sequence":
-                child = _plain(node.children)
-                if child is None:
-                    return None
-                parts.append(child)
-            case "softbreak" | "hardbreak":
-                parts.append("\n")
-            case _:
+        if node.kind in _PLAIN_LEAVES:
+            parts.append(tree.plain(node))
+        elif node.kind in ("inline", "sequence"):
+            child = _plain(node.children)
+            if child is None:
                 return None
+            parts.append(child)
+        else:
+            return None
     return "".join(parts)
 
 
@@ -89,12 +90,11 @@ def _mrkdwn(nodes: tuple[tree.Node, ...]) -> str | None:
     """Encode supported inline structure without treating literal punctuation as markup."""
     parts: list[str] = []
     for node in nodes:
-        if node.kind == "text":
-            if any(marker in node.content for marker in ("*", "_", "~", "`")):
+        if node.kind in _PLAIN_LEAVES:
+            literal = tree.plain(node)
+            if any(marker in literal for marker in ("*", "_", "~", "`")):
                 return None
-            parts.append(node.content.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"))
-        elif node.kind in ("softbreak", "hardbreak"):
-            parts.append("\n")
+            parts.append(escape(literal, quote=False))
         elif node.kind == "code_inline":
             if "`" in node.content:
                 return None
@@ -320,7 +320,7 @@ class SlackCompositionRules[RenderTargetT, BodyT: scene.SlackBody]:
                     if prefix is None:
                         violations.append(UnsupportedCapability(identity, "Slack time label markup"))
                     else:
-                        display = time.display.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+                        display = escape(time.display, quote=False)
                         if time.timezone is None:
                             token = _DATE_TOKENS[time.style or TimeStyle.SHORT_DATETIME]
                             epoch = unix_seconds(time.instant)
