@@ -2,6 +2,7 @@
 
 import ast as python
 import re
+import tokenize
 import unicodedata
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -35,44 +36,50 @@ class _Calls(python.NodeVisitor):
     def __init__(self) -> None:
         # Keep bare names available through application re-exports.
         self.names = {name: name for name in _CONSTRUCTORS}
-        self.modules: set[str] = set()
         self.calls: list[tuple[python.Call, bool]] = []
 
     @override
     def visit_Import(self, node: python.Import | python.ImportFrom) -> None:
         for alias in node.names:
-            name = alias.asname or alias.name
-            self.names.pop(name, None)
-            self.modules.discard(name)
             if isinstance(node, python.Import):
-                module = alias.name
+                # "import package.module" binds package unless an alias is given.
+                name = alias.asname or alias.name.partition(".")[0]
+                module = alias.name if alias.asname else name
             else:
+                name = alias.asname or alias.name
                 if alias.name in _CONSTRUCTORS and (node.module in _MODULES or node.level or name == alias.name):
                     self.names[name] = alias.name
+                    continue
                 module = f"{node.module}.{alias.name}"
-            if module in _MODULES:
-                self.modules.add(name)
+            if module.partition(".")[0] in _MODULES:
+                self.names[name] = module
+            else:
+                self.names.pop(name, None)
 
     visit_ImportFrom = visit_Import
 
+    def _reference(self, value: python.expr) -> str | None:
+        """Resolve a name or attribute chain without evaluating the expression."""
+        if isinstance(value, python.Name):
+            return self.names.get(value.id)
+        if isinstance(value, python.Attribute) and (owner := self._reference(value.value)):
+            if owner in _MODULES and value.attr in _CONSTRUCTORS:
+                return value.attr
+            return f"{owner}.{value.attr}"
+        return None
+
     @override
     def visit_Call(self, node: python.Call) -> None:
-        function = node.func
-        if isinstance(function, python.Name) and function.id in self.names:
-            self.calls.append((node, self.names[function.id] == "md_tr"))
-        elif (
-            isinstance(function, python.Attribute)
-            and function.attr in _CONSTRUCTORS
-            and python.unparse(function.value) in self.modules
-        ):
-            self.calls.append((node, function.attr == "md_tr"))
+        name = self._reference(node.func)
+        if name in _CONSTRUCTORS:
+            self.calls.append((node, name == "md_tr"))
         self.generic_visit(node)
 
     @override
     def visit_FunctionDef(self, node: python.AST) -> None:
-        names, modules = self.names.copy(), self.modules.copy()
+        names = self.names.copy()
         self.generic_visit(node)
-        self.names, self.modules = names, modules
+        self.names = names
 
     visit_AsyncFunctionDef = visit_ClassDef = visit_FunctionDef
 
@@ -133,7 +140,8 @@ def extract(source: str, filename: str = "<source>") -> list[LocatedDeclaration]
 def collect(paths: Iterable[Path]) -> list[LocatedDeclaration]:
     found: list[LocatedDeclaration] = []
     for path in sorted(paths):
-        found.extend(extract(path.read_text(), str(path)))
+        with tokenize.open(path) as source:
+            found.extend(extract(source.read(), str(path)))
     return found
 
 
