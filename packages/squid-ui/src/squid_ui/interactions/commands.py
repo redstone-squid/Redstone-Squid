@@ -5,7 +5,7 @@ from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, Generic, Self, TypeVar, override
 
 from squid_ui.content.text import TextLike
-from squid_ui.interactions import ActionBinding, ActionEvent, ActionMode, BusySpec
+from squid_ui.interactions import ActionBinding, ActionEvent, ActionEventView, ActionMode, BusySpec
 from squid_ui.interactions.guards import Guard
 from squid_ui.interactions.handlers import _HandlerBinder, _HandlerComposition
 
@@ -49,7 +49,7 @@ type CommandLike[EventT] = Command[EventT] | Callable[[EventT], Awaitable[None]]
 
 
 @dataclass(frozen=True, slots=True)
-class _Recorded[EventT: ActionEvent[Any]](_HandlerComposition):
+class _Recorded[EventT: ActionEventView[Any]](_HandlerComposition):
     handler: Callable[[EventT], Awaitable[None]]
     history: History
     label: TextLike
@@ -65,7 +65,7 @@ class _Recorded[EventT: ActionEvent[Any]](_HandlerComposition):
         await self.handler(event)
 
 
-def command[EventT: ActionEvent[Any]](
+def command[EventT: ActionEventView[Any]](
     handler: Callable[[EventT], Awaitable[None]],
     *,
     mode: ActionMode = ActionMode.EXCLUSIVE,

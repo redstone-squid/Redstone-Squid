@@ -108,7 +108,7 @@ should decide when it can run. Accept `sl.CommandLike[EventT]` to also
 allow a plain callback. Forward the value intact to the control factory.
 
 ```python
-def toolbar(save: sl.CommandLike[sl.PressEvent]):
+def toolbar[ContextT](save: sl.CommandLike[sl.PressEvent[ContextT]]):
     return sl.action_row(sl.action("Save draft", save, key="save"), key="draft")
 
 def render(self):
@@ -116,9 +116,10 @@ def render(self):
 ```
 
 Actions, toggles, choices, ratings, entity pickers, navigation, details and
-items accept commands. A guard sees the incoming press or selection before
-the handler receives its typed event. Buttons for one choice set share a
-guard ledger. To record a successful change independently of its display
+items accept commands. On Discord a guard sees the incoming press or
+selection before the handler receives its typed event. Buttons for one
+choice set share a guard ledger. A confirmation expires if the binding
+changes before approval. For a history label independent of the display
 label, pass `record=self.history, label="Rename"` to `sl.command`.
 
 Put dispatch options on the command when using one. A `form_trigger` takes

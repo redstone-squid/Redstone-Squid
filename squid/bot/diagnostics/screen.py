@@ -320,13 +320,14 @@ class ErrorReportScreen(sd.Screen[int]):
         await self._load_recent()
 
     async def _confirm_clear(self, _event: sl.PressEvent) -> None:
-        self._clear_decision = sp.confirm(
-            sl.section(
-                sl.paragraph(
-                    tr(t"diagnostics-delete-warning = This permanently deletes reports that have not expired yet.")
-                ),
-                title=sl.heading(tr(t"diagnostics-view-clear-every-error-report = Clear every error report?")),
+        prompt: sl.LayoutNode[ComponentsV2Target, sd.Request] = sl.section(
+            sl.paragraph(
+                tr(t"diagnostics-delete-warning = This permanently deletes reports that have not expired yet.")
             ),
+            title=sl.heading(tr(t"diagnostics-view-clear-every-error-report = Clear every error report?")),
+        )
+        self._clear_decision = sp.confirm(
+            prompt,
             key="clear-errors",
             on_confirm=self._clear,
             on_cancel=self._cancel_clear,

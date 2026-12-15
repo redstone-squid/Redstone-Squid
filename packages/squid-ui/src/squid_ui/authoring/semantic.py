@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from enum import IntEnum, StrEnum
 from types import UnionType
-from typing import TYPE_CHECKING, Any, ClassVar, TypeAliasType, TypeIs, get_args, get_origin, overload
+from typing import TYPE_CHECKING, Any, ClassVar, Generic, TypeAliasType, TypeIs, get_args, get_origin, overload
 
 from squid_reactivity import capture_reads
 from squid_reactivity.transactions import read_only
@@ -55,6 +55,7 @@ from squid_ui.interactions.ownership import Controlled, Ownership, Uncontrolled
 from squid_ui.native import NativeNode
 from squid_ui.pages import FIRST_PAGE, Continuation, PageOwnership
 from squid_ui.palette import INHERIT, Accent, Palette, Role, Tone
+from squid_ui.target_types import ContextT as ActionContextT
 from squid_ui.target_types import Renderable, RenderTarget, Structure
 
 if TYPE_CHECKING:
@@ -637,10 +638,10 @@ class FormTrigger[ContextT = object](Adaptable[RenderTarget, ContextT]):
 
 
 @dataclass(frozen=True, slots=True)
-class Action[ContextT = object]:
+class Action(Generic[ActionContextT]):  # noqa: UP046 - a portable action also accepts a specific request.
     key: str
     label: TextLike
-    on_trigger: PressHandler[ContextT]
+    on_trigger: PressHandler[ActionContextT]
     tone: Tone | Role = Tone.NEUTRAL
     emphasis: Emphasis = Emphasis.NORMAL
     available: bool = True

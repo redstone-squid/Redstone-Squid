@@ -33,8 +33,9 @@ class Counter(sl.Component):
 
 `record=` captures the whole successful transaction. A failed action adds
 nothing. A new entry clears redo and evicts the oldest entry above the limit.
-For a modal, put `record=` on `sl.form_trigger`. Recording starts when the
-parsed submission runs. Opening the form leaves history alone.
+For a modal, `record=` on `sl.form_trigger` records the accepted submission.
+For a custom control, pass a [command](../packages/squid-ui/README.md#passing-interactions-to-components)
+such as `sl.command(self.rename, record=self.history, label="Rename")`.
 
 [`sl.history_actions`](../packages/squid-ui/src/squid_ui/factories/controls.py)
 disables unavailable buttons by default. Pass `hide_unavailable=True` to
