@@ -280,12 +280,12 @@ and in a small adapter between domain lookups and shared widgets.
   detail, paged choices, and structured collections. The profile link editor
   demonstrates a collection editor; submission sections demonstrate retaining
   selections across pages.
-- [The suggestion registry](../../../squid/core/suggestions/infrastructure/catalogue.py)
+- [The suggestion registry](../../../squid/bootstrap/suggestions.py)
   already provides `creator_profiles`, `record_titles`, `showcase_tag_ids`,
   `restriction_ids`, `permission_roles`, `permission_nodes`,
   `permission_patterns`, `starboard_names`, `version_ids`, `title_definitions`,
   `build_kinds`, `base_titles`, `version_scopes`, `search_fields`, and
-  `search_sorts`. Bootstrap supplies the optional role/starboard services.
+  `search_sorts`. Bootstrap supplies role and starboard lookups to the gateway.
   These sources cover many identifiers currently typed into forms.
 
 Two gaps need explicit treatment before adopting those sources broadly:
