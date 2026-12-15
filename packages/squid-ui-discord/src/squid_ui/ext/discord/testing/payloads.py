@@ -57,6 +57,8 @@ def _control_problems(components: list[ComponentPayload], limits: ComponentLimit
                 # discord.py omits an empty button ID during serialization.
                 if component.get("style") in {1, 2, 3, 4} and not isinstance(component.get("custom_id"), str):
                     problems.append("interactive button is missing its custom id")
+                if component.get("style") == 5 and (problem := limits.link_problem(component.get("url"))):
+                    problems.append(problem)
                 for name, used, cap in limits.button_overflows(component.get("label"), component.get("url")):
                     problems.append(f"{name} is {used} chars (limit {cap})")
             case 3 | 5 | 6 | 7 | 8 | 21 | 22:

@@ -80,6 +80,8 @@ def button_violations(
     errors: list[CandidateViolation] = [
         LocalCapacityExceeded(occurrence, *issue) for issue in component.button_overflows(control.label, url)
     ]
+    if isinstance(control, scene.Link) and (problem := component.link_problem(url)):
+        errors.append(ConstraintViolation(occurrence, problem))
     if isinstance(control, scene.RoutedButton) and len(control.route_id) > component.custom_id:
         errors.append(LocalCapacityExceeded(occurrence, "button.id", len(control.route_id), component.custom_id))
     if component.row_buttons < 1:

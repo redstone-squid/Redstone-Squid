@@ -16,6 +16,7 @@ from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass, fields, is_dataclass, replace
 from typing import Literal, Self, override
 
+from squid_ui.content.assets import http_url
 from squid_ui.target_types import Axis as Axis
 
 
@@ -72,8 +73,18 @@ class ComponentLimits:
             if not 1 <= len(value) <= self.custom_id:
                 yield f"custom id is {len(value)} chars (expected 1-{self.custom_id})"
             if value in seen:
-                yield f"duplicate custom id {value!r}"
+                yield f"custom id {value!r} appears twice"
             seen.add(value)
+
+    @staticmethod
+    def link_problem(url: object) -> str | None:
+        """Check web and Discord deep links on native buttons."""
+        if isinstance(url, str):
+            # Deep links use the same authority and path syntax as web links.
+            scheme, _, rest = url.partition(":")
+            if http_url(f"https:{rest}" if scheme.lower() == "discord" else url) is not None:
+                return None
+        return "link buttons require an absolute HTTP, HTTPS or Discord URL"
 
     def button_overflows(self, label: str | None, url: str | None) -> Iterator[tuple[str, int, int]]:
         if label and len(label) > self.button_label:

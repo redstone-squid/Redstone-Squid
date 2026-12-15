@@ -27,6 +27,7 @@ from squid_ui.ext.discord.acknowledgement import watch_acknowledgement
 from squid_ui.ext.discord.actions import ActionResponder, _responder
 from squid_ui.ext.discord.entities import CONVERSATION_TYPES, entity_ref
 from squid_ui.ext.discord.inspection import classic_rows
+from squid_ui.ext.discord.limits import ComponentLimits
 from squid_ui.ext.discord.primitives.nodes import (
     Button,
     EntitySelect,
@@ -218,10 +219,10 @@ class _AdoptedView(Component[Any, Any]):
         keys = self._key_map(children)
         nodes: list[Node] = []
         for row in classic_rows(self._view).values():
-            pending: list[Button | LinkButton] = []
+            pending: list[Button | LinkButton | PremiumButton] = []
             for index in row:
-                node = self._node(children[index], keys[index])
-                if isinstance(node, Button | LinkButton):
+                node = self._node(children[index], keys[index], index)
+                if isinstance(node, Button | LinkButton | PremiumButton):
                     pending.append(node)
                     continue
                 if pending:
@@ -293,7 +294,7 @@ class _AdoptedView(Component[Any, Any]):
                 spoiler=item.spoiler,
             )
         if isinstance(item, discord.ui.Button):
-            return self._layout_button(item, key, path)
+            return self._button(item, key, path)
         return self._unsupported(item, _layout_path(path), expected="Thumbnail or Button")
 
     def _layout_row(self, item: discord.ui.ActionRow, path: tuple[int, ...]) -> Node:
@@ -310,16 +311,19 @@ class _AdoptedView(Component[Any, Any]):
                 self._unsupported(child, _layout_path((*path, index)), expected="Button or one Select")
             child_path = (*path, index)
             key = self._key_for(child, child_path) if self._is_callback_button(child) else None
-            buttons.append(self._layout_button(child, key, child_path))
+            buttons.append(self._button(child, key, child_path))
         return Row(tuple(buttons))
 
-    def _layout_button(
+    def _button(
         self, item: discord.ui.Button[Any], key: str | None, path: tuple[int, ...]
     ) -> Button | LinkButton | PremiumButton:
         emoji = _portable_emoji(item.emoji)
         if item.sku_id is not None:
             return PremiumButton(item.sku_id)
-        if item.url is not None:
+        if item.style is discord.ButtonStyle.link:
+            if problem := ComponentLimits.link_problem(item.url):
+                raise AdoptionError(problem)
+            assert item.url is not None
             return LinkButton(label=item.label, url=item.url, emoji=emoji, disabled=item.disabled)
         if key is None:
             message = f"{_layout_path(path)}: callback button has no adoption key"
@@ -431,7 +435,7 @@ class _AdoptedView(Component[Any, Any]):
             self._index_control(found, item, (index,))
         return list(found)
 
-    def _node(self, item: Item, key: str) -> Node | Button | LinkButton:
+    def _node(self, item: Item, key: str, index: int) -> Node | Button | LinkButton | PremiumButton:
         if isinstance(item, discord.ui.DynamicItem):
             message = (
                 f"{type(item).__name__} is a DynamicItem, whose identity is its custom id; that is "
@@ -439,7 +443,7 @@ class _AdoptedView(Component[Any, Any]):
             )
             raise AdoptionError(message)
         if isinstance(item, discord.ui.Button):
-            return self._button(item, key)
+            return self._button(item, key, (index,))
         if isinstance(item, discord.ui.Select):
             return self._select(item, key)
         if isinstance(item, _ENTITY_SELECTS):
@@ -449,26 +453,6 @@ class _AdoptedView(Component[Any, Any]):
             "and everything else in a view is content the semantic layer should own"
         )
         raise AdoptionError(message)
-
-    def _button(self, item: discord.ui.Button[Any], key: str) -> Button | LinkButton:
-        label = item.label or ""
-        if item.sku_id is not None:
-            message = f"button {key!r} is a premium button, which has no portable node"
-            raise AdoptionError(message)
-        if item.url is not None:
-            return LinkButton(label=label, url=item.url)
-        style = _STYLES.get(item.style)
-        if style is None:
-            message = f"button {key!r} has style {item.style!r}, which has no portable equivalent"
-            raise AdoptionError(message)
-        return Button(
-            label=label,
-            on_click=self._press(key),
-            key=key,
-            style=style,
-            emoji=_portable_emoji(item.emoji),
-            disabled=item.disabled,
-        )
 
     def _select(self, item: discord.ui.Select[Any], key: str) -> SelectMenu:
         return SelectMenu(

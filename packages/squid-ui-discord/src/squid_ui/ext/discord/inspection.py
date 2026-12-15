@@ -464,6 +464,17 @@ def _audit_control(item: discord.ui.Button | BaseSelect, path: Path, limits: Com
 
     if isinstance(item, discord.ui.Button):
         url = item.url if item.style is discord.ButtonStyle.link else None
+        if item.style is discord.ButtonStyle.link:
+            if problem := limits.link_problem(url):
+                yield Violation(ViolationCode.LINK_URL, problem, repairable=False, path=path, item=item)
+        elif item.style is not discord.ButtonStyle.premium and item.custom_id is None:
+            yield Violation(
+                ViolationCode.BUTTON_SHAPE,
+                "interactive button is missing its custom id",
+                repairable=False,
+                path=path,
+                item=item,
+            )
         for issue in limits.button_overflows(item.label, url):
             yield overflow(*issue)
         if item.style is not discord.ButtonStyle.premium and not item.label and item.emoji is None:
@@ -663,18 +674,8 @@ def _audit_view(view: discord.ui.View, rows: dict[int, list[int]], limits: Class
         if not selects and len(items) > limits.components.row_buttons:
             problems.append(f"row {index} holds {len(items)} buttons; the limit is {limits.components.row_buttons}")
 
-    seen: set[str] = set()
+    problems.extend(limits.components.custom_id_problems(getattr(item, "custom_id", None) for item in children))
     for index, item in enumerate(children):
         if isinstance(item, discord.ui.Button | BaseSelect):
             problems.extend(issue.message for issue in _audit_control(item, (index,), limits.components))
-        custom_id = getattr(item, "custom_id", None)
-        if not isinstance(custom_id, str):
-            continue
-        if len(custom_id) > limits.components.custom_id:
-            problems.append(
-                f"custom id {custom_id!r} is {len(custom_id)} characters; the limit is {limits.components.custom_id}"
-            )
-        if custom_id in seen:
-            problems.append(f"custom id {custom_id!r} appears twice in one message")
-        seen.add(custom_id)
     return problems
