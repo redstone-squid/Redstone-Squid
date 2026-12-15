@@ -193,7 +193,7 @@ class ProfileEditor(sl.Component[ComponentsV2Target, sd.Request]):
 
     async def _profile_committed(
         self,
-        event: sp.TransitionEvent[sp.EditorState],
+        event: sp.TransitionEvent[sp.EditorState, sd.Request],
         values: sp.EditorValues,
         _changed: frozenset[str],
     ) -> None:

@@ -545,7 +545,7 @@ class AccountWorkspace(sd.Screen[None, Any, RedstoneSquid]):
             key="merge-account",
         ).build_component(on_decide=self._finish_merge)
 
-    async def _finish_merge(self, event: sp.TransitionEvent[sp.DecisionState], choice: str) -> None:
+    async def _finish_merge(self, event: sp.TransitionEvent[sp.DecisionState, AppRequest], choice: str) -> None:
         code = self._merge_code
         if code is None or choice == "cancel":
             self._merge_code = None

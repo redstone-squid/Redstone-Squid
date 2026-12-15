@@ -6,7 +6,7 @@ for each field. The batch applies after the last value is entered.
 
 from collections.abc import Awaitable, Callable, Mapping
 from functools import partial
-from typing import Any, cast, override
+from typing import Any, override
 
 import squid_ui as sl
 import squid_ui.ext.discord as sd
@@ -540,10 +540,12 @@ class GuidedSearch(sl.Component[ComponentsV2Target, AppRequest]):
         self.pending_fields = ()
         self.pending_clauses = ()
 
-    async def _choose_menu_value(self, field: FieldDefinition, event: sl.ChoiceEvent) -> None:
+    async def _choose_menu_value(self, field: FieldDefinition, event: sl.ChoiceEvent[AppRequest]) -> None:
         await self._add_choices(field, tuple(event.selected), event)
 
-    async def _add_choices(self, field: FieldDefinition, values: tuple[str, ...], event: sl.ActionEvent) -> None:
+    async def _add_choices(
+        self, field: FieldDefinition, values: tuple[str, ...], event: sl.ActionEvent[AppRequest]
+    ) -> None:
         clauses = []
         for raw in values:
             value = FieldRegistry.coerce(field, raw, scope=self.scope)
@@ -564,19 +566,20 @@ class GuidedSearch(sl.Component[ComponentsV2Target, AppRequest]):
     async def _add_presence(self, field: FieldDefinition, event: sd.SubmitEvent[RedstoneSquid]) -> None:
         await self._apply_filter(field, PresenceExpression(field, is_set=event.values["presence"] == "set"), event)
 
-    async def _apply_filter(self, field: FieldDefinition, addition: QueryExpression, event: sl.ActionEventView) -> None:
+    async def _apply_filter(
+        self, field: FieldDefinition, addition: QueryExpression, event: sl.ActionEvent[AppRequest]
+    ) -> None:
         if self.selected != field:
             return
-        request_event = cast(sd.ActionEvent[RedstoneSquid], event)
         additions = (*self.pending_clauses, addition)
         if self.pending_fields:
             next_field, *remaining = self.pending_fields
-            await self._open_field(request_event, next_field)
+            await self._open_field(event, next_field)
             self.pending_fields = tuple(remaining)
             self.pending_clauses = additions
             return
         if self.pending_clauses:
-            await self._change_field(request_event)
+            await self._change_field(event)
         expression = self.search.query.parsed.expression
         clauses = additions if expression is None else (expression, *additions)
         await self._apply_expression(combine_clauses(BooleanOperator.AND, *clauses))
