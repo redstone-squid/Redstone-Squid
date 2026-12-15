@@ -520,8 +520,9 @@ def _picker(realization: EntityRealization | SelectRealization, context: Plannin
         action, route, _ = _references(destination)
 
     children: list[scene.HtmlNode] = []
+    disabled = control.disabled or control.max_values == 0
     selected = any(option.default for option in options)
-    if options and control.max_values == 1 and (not control.min_values or not selected):
+    if options and control.max_values <= 1 and (not control.min_values or not selected):
         # Without a blank option the browser silently selects the first command.
         placeholder = control.placeholder or resolve_text(context.chrome.unanswered, context.localization).plain()
         children.append(_option("", placeholder, selected=not selected, disabled=control.min_values > 0))
@@ -535,7 +536,8 @@ def _picker(realization: EntityRealization | SelectRealization, context: Plannin
         attributes=_attributes(
             (attr.NAME, name),
             (attr.MULTIPLE, True if options and control.max_values > 1 else None),
-            (attr.DISABLED, control.disabled or None),
+            (attr.DISABLED, disabled or None),
+            (attr.REQUIRED, True if control.min_values and not disabled else None),
             (attr.SELECTION_MIN, control.min_values),
             (attr.SELECTION_MAX, control.max_values),
             (attr.ARIA_LABEL, control.placeholder or name),

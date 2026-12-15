@@ -268,7 +268,10 @@ class HtmlFormRenderer:
         multiple = False
         if isinstance(field, form_types.MultiChoiceField):
             maximum = len(field.options) if field.maximum is None else field.maximum
-            multiple = maximum > 1
+            if maximum == 0:
+                selected.clear()
+            # Preserve every submitted key when retrying an overfull selection.
+            multiple = maximum > 1 or len(selected) > 1
             attributes += _attributes(
                 (attr.MULTIPLE, multiple or None),
                 (attr.DISABLED, True if maximum == 0 else None),
