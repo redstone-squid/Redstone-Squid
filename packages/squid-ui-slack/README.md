@@ -1,10 +1,11 @@
 # squid-ui-slack
 
-Render [Squid UI](https://pypi.org/project/squid-ui/) messages, modals and App Home
+Render [Squid UI](https://github.com/redstone-squid/Redstone-Squid/blob/master/packages/squid-ui/README.md) messages, modals and App Home
 views as Slack Block Kit models. The package installs a supported Slack SDK.
+[Build the wheels](https://redstone-squid.github.io/Redstone-Squid/squid-ui/#install-from-source) first.
 
 ```console
-pip install squid-ui-slack==0.1.0a1
+python -m pip install --find-links dist squid-ui-slack==0.1.0a1
 ```
 
 Pass the payload to your application's synchronous Slack client.

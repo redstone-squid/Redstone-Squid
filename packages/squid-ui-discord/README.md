@@ -1,6 +1,6 @@
 # squid-ui-discord
 
-The discord.py adapter and application runtime for [`squid-ui`](https://pypi.org/project/squid-ui/).
+The discord.py adapter and application runtime for [`squid-ui`](https://github.com/redstone-squid/Redstone-Squid/blob/master/packages/squid-ui/README.md).
 It plans Documents for Discord, constructs discord.py message payloads from the
 resulting Scenes, and sends or edits messages. A live message root coordinates that
 cycle, dispatches interactions, and commits the presentation after delivery.
@@ -9,12 +9,12 @@ See [the rendering pipeline](https://redstone-squid.github.io/Redstone-Squid/squ
 for how these stages fit together. Sessions, routing, challenges, and optional durability
 support interfaces that need shared ownership or recovery after a restart.
 
-This is an alpha release. The Python API may change before 1.0.
+The API is in alpha. [Build the wheels](https://redstone-squid.github.io/Redstone-Squid/squid-ui/#install-from-source) first.
 
 ```console
-pip install squid-ui-discord==0.1.0a1
-pip install 'squid-ui-discord[durable]==0.1.0a1'
-pip install 'squid-ui-discord[postgres]==0.1.0a1'
+python -m pip install --find-links dist squid-ui-discord==0.1.0a1
+python -m pip install --find-links dist 'squid-ui-discord[durable]==0.1.0a1'
+python -m pip install --find-links dist 'squid-ui-discord[postgres]==0.1.0a1'
 ```
 
 Install one runtime on each Discord client, then enter application code through an owner scope and

@@ -10,4 +10,6 @@ planned = ui.planning.plan(ui.paragraph("Hello"), target=html.target())
 output = html.Renderer().draw(planned.scene, plan=planned)
 ```
 
-The host supplies browser event dispatch and transport.
+Use `html.Renderer(standalone=True)` for a complete page. The host handles browser
+events and transport. To draw a serialized scene without the plan, pass
+`asset_resolver=` to the renderer to supply HTTP(S) URLs for its assets.

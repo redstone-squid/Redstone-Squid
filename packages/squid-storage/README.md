@@ -4,11 +4,11 @@ Memory, SQLite, and PostgreSQL stores for durable UI sessions and typed, scoped 
 values. Session stores coordinate ownership across hosts. Scoped stores support expiry and
 versioned codecs, and can persist reactive models through `PersistentStatePool`.
 
-This is an alpha release. The Python API may change before 1.0.
+The API is in alpha. [Build the wheels](https://redstone-squid.github.io/Redstone-Squid/squid-ui/#install-from-source) first.
 
 ```console
-pip install squid-storage==0.1.0a1
-pip install 'squid-storage[postgres]==0.1.0a1'
+python -m pip install --find-links dist squid-storage==0.1.0a1
+python -m pip install --find-links dist 'squid-storage[postgres]==0.1.0a1'
 ```
 
 ```python

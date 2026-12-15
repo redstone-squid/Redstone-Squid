@@ -61,10 +61,11 @@ fragment = squid_ui.ext.html.Renderer().draw(planned.scene, plan=planned)
 HTML scenes; `squid_ui.ext.discord.preview.DiscordPreviewRenderer` is available when a tool specifically needs to inspect
 a planned Discord Components V2 scene in a browser.
 
-Install the package directly when you are writing a renderer or portable component library:
+[Build the wheels](https://redstone-squid.github.io/Redstone-Squid/squid-ui/#install-from-source),
+then install the core to write a renderer or portable component library.
 
 ```console
-pip install squid-ui==0.1.0a1
+python -m pip install --find-links dist squid-ui==0.1.0a1
 ```
 
 For component-owned subscriptions and background work, install `squid-ui[services]`.

@@ -4,7 +4,7 @@ Optional replicated-state integration for Squid actions. The package keeps backe
 private, exposes immutable Python snapshots, stages mutations as transaction participants, and
 routes decoded remote updates through the same runtime commit gate as local actions.
 
-This is an alpha release. The Python API may change before 1.0.
+The API is in alpha. [Build the wheels](https://redstone-squid.github.io/Redstone-Squid/squid-ui/#install-from-source) first.
 
 Use `ReferenceBackend` to exercise counters, tagged sets and undo in tests.
 For collaborative documents, install the `loro` extra. It also supports text, lists,
@@ -12,8 +12,8 @@ movable lists, maps and trees. The experimental `pycrdt` extra is a standalone
 text adapter for comparing backends.
 
 ```console
-pip install 'squid-replication[loro]==0.1.0a1'
-pip install 'squid-replication[pycrdt]==0.1.0a1'
+python -m pip install --find-links dist 'squid-replication[loro]==0.1.0a1'
+python -m pip install --find-links dist 'squid-replication[pycrdt]==0.1.0a1'
 ```
 
 ```python
