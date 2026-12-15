@@ -9,7 +9,7 @@ import anyio
 import pytest
 
 from squid_reactivity import Reactive, state, transaction
-from squid_storage import MemoryScopedStore, PersistentStatePool, Slot, json_codec
+from squid_storage import JsonSlotCodec, MemoryScopedStore, PersistentStatePool, Slot
 from tests.support.storage import StorageBackend
 
 
@@ -24,7 +24,7 @@ def make_preferences(key: str) -> Preferences:
 
 @pytest.fixture
 def slot() -> Slot[str, Mapping[str, object]]:
-    return Slot("preferences", json_codec())
+    return Slot("preferences", JsonSlotCodec())
 
 
 async def test_load_hydrates_and_reuses_the_canonical_handle(

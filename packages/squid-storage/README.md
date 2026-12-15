@@ -12,10 +12,10 @@ pip install 'squid-storage[postgres]==0.1.0a1'
 ```
 
 ```python
-from squid_storage import MemoryScopedStore, Slot, json_codec
+from squid_storage import JsonSlotCodec, MemoryScopedStore, Slot
 
 store = MemoryScopedStore()
-slot = Slot[str, dict[str, str]]("preferences", json_codec(), version=1)
+slot = Slot[str, dict[str, str]]("preferences", JsonSlotCodec(), version=1)
 
 await store.put(slot, "user:42", {"theme": "dark"})
 preferences = await store.get(slot, "user:42")

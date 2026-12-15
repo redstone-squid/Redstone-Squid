@@ -8,13 +8,13 @@ from pathlib import Path
 import anyio
 import pytest
 
-from squid_storage import Slot, SlotVersionError, SQLiteScopedStore, json_codec
+from squid_storage import JsonSlotCodec, Slot, SlotVersionError, SQLiteScopedStore
 from tests.support.storage import StorageBackend
 
 
 @pytest.fixture
 def slot() -> Slot[str, dict[str, int] | None]:
-    return Slot("preferences", json_codec(), ttl=timedelta(seconds=10))
+    return Slot("preferences", JsonSlotCodec(), ttl=timedelta(seconds=10))
 
 
 async def test_round_trip_expiry_and_reclamation(
@@ -45,8 +45,8 @@ async def test_touch_and_per_call_ttl(backend: StorageBackend, slot: Slot[str, d
 
 async def test_stored_none_is_a_row_and_newer_versions_are_refused(backend: StorageBackend) -> None:
     store = backend.scoped
-    old = Slot[str, object]("value", json_codec(), version=1)
-    current = Slot[str, object]("value", json_codec(), version=2)
+    old = Slot[str, object]("value", JsonSlotCodec(), version=1)
+    current = Slot[str, object]("value", JsonSlotCodec(), version=2)
     await store.put(old, "scope", None)
     assert await store.get(current, "scope") is None
     assert await store.delete(current, "scope")
@@ -57,8 +57,8 @@ async def test_stored_none_is_a_row_and_newer_versions_are_refused(backend: Stor
 
 async def test_scopes_and_slot_names_are_independent(backend: StorageBackend) -> None:
     store = backend.scoped
-    first = Slot[str, list[int]]("first", json_codec())
-    second = Slot[str, list[int]]("second", json_codec())
+    first = Slot[str, list[int]]("first", JsonSlotCodec())
+    second = Slot[str, list[int]]("second", JsonSlotCodec())
     value = [1]
     await store.put(first, "a", value)
     value.append(2)
@@ -77,16 +77,16 @@ async def test_scopes_and_slot_names_are_independent(backend: StorageBackend) ->
 
 
 async def test_decoder_migrates_using_the_stored_version(backend: StorageBackend) -> None:
-    old = Slot[str, dict[str, int]]("value", json_codec(), version=1)
+    old = Slot[str, dict[str, int]]("value", JsonSlotCodec(), version=1)
     migrated = Slot[str, dict[str, int]](
-        "value", json_codec(lambda raw, version: {"current": raw["old"] + version}), version=2
+        "value", JsonSlotCodec(lambda raw, version: {"current": raw["old"] + version}), version=2
     )
     await backend.scoped.put(old, "scope", {"old": 7})
     assert await backend.scoped.get(migrated, "scope") == {"current": 8}
 
 
 async def test_delete_reports_expired_rows(backend: StorageBackend) -> None:
-    slot = Slot[str, int]("value", json_codec(), ttl=timedelta(seconds=10))
+    slot = Slot[str, int]("value", JsonSlotCodec(), ttl=timedelta(seconds=10))
     await backend.scoped.put(slot, "scope", 1)
     await backend.advance(10.1)
     assert await backend.scoped.get(slot, "scope") is None
@@ -118,7 +118,7 @@ async def test_sqlite_touch_serializes_replacement(tmp_path: Path) -> None:
         return now
 
     store = SQLiteScopedStore(path, clock=clock)
-    slot = Slot[str, int]("value", json_codec(), ttl=timedelta(seconds=10))
+    slot = Slot[str, int]("value", JsonSlotCodec(), ttl=timedelta(seconds=10))
     await store.put(slot, "scope", 1)
     replace_during_touch = True
     assert await store.get(slot, "scope", touch=True) == 1
@@ -132,7 +132,7 @@ async def test_sqlite_touch_serializes_replacement(tmp_path: Path) -> None:
 
 async def test_sqlite_instances_initialize_one_file_concurrently(tmp_path: Path) -> None:
     stores = [SQLiteScopedStore(tmp_path / "shared.sqlite3") for _ in range(8)]
-    slot = Slot[str, int]("value", json_codec())
+    slot = Slot[str, int]("value", JsonSlotCodec())
     async with anyio.create_task_group() as tasks:
         for index, store in enumerate(stores):
             tasks.start_soon(store.put, slot, str(index), index)

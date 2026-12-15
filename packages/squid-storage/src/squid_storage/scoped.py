@@ -134,16 +134,10 @@ class JsonSlotCodec[ValueT]:
         return self.decoder(value, version)
 
 
-def json_codec[ValueT](decoder: Callable[[Any, int], ValueT] | None = None) -> JsonSlotCodec[ValueT]:
-    """Build a JSON slot codec, optionally applying a version-aware decoder."""
-    return JsonSlotCodec(decoder)
-
-
 __all__ = [
     "JsonSlotCodec",
     "ScopedStore",
     "Slot",
     "SlotCodec",
     "SlotVersionError",
-    "json_codec",
 ]

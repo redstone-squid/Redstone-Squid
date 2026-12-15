@@ -4,7 +4,7 @@ import anyio
 import pytest
 from asyncpg import Pool
 
-from squid_storage import AdmissionToken, ClaimToken, PostgresScopedStore, PostgresSessionStore, Slot, json_codec
+from squid_storage import AdmissionToken, ClaimToken, JsonSlotCodec, PostgresScopedStore, PostgresSessionStore, Slot
 
 pytestmark = pytest.mark.storage_postgres
 
@@ -59,7 +59,7 @@ async def test_postgres_scoped_instances_initialize_concurrently(postgres_pool: 
     pool = postgres_pool
     table = "scoped_initialization"
     stores = [PostgresScopedStore(pool, table_name=name) for name in (table, table.upper()) * 4]
-    slot = Slot[str, int]("value", json_codec())
+    slot = Slot[str, int]("value", JsonSlotCodec())
     async with anyio.create_task_group() as tasks:
         for index, store in enumerate(stores):
             tasks.start_soon(store.put, slot, str(index), index)

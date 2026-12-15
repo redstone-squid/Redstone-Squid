@@ -10,7 +10,7 @@ from squid_storage.backends.memory import MemoryScopedStore, MemorySessionStore
 from squid_storage.backends.postgres import PostgresScopedStore, PostgresSessionStore
 from squid_storage.backends.sqlite import SQLiteScopedStore, SQLiteSessionStore
 from squid_storage.persistent_state import PersistentStatePool
-from squid_storage.scoped import JsonSlotCodec, ScopedStore, Slot, SlotCodec, SlotVersionError, StorageError, json_codec
+from squid_storage.scoped import JsonSlotCodec, ScopedStore, Slot, SlotCodec, SlotVersionError, StorageError
 from squid_storage.sessions import AdmissionToken, ClaimToken, DurableSessionStore, SessionRecord
 from squid_storage.topics import PostgresTopicBridge, TopicBridgeSnapshot
 
@@ -34,5 +34,4 @@ __all__ = [
     "SlotVersionError",
     "StorageError",
     "TopicBridgeSnapshot",
-    "json_codec",
 ]
