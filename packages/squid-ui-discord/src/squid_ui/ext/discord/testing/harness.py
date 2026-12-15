@@ -106,12 +106,16 @@ class _MessageFlags:
 
 @dataclass(frozen=True, slots=True)
 class _InteractionResult:
+    type: discord.InteractionResponseType
     message_id: int | None
     ephemeral: bool
     resource: None = None
 
     def is_ephemeral(self) -> bool:
         return self.ephemeral
+
+    def is_thinking(self) -> bool:
+        return self.type is discord.InteractionResponseType.deferred_channel_message
 
 
 class _InteractionResponseHarness:
@@ -150,9 +154,11 @@ class _InteractionResponseHarness:
                 for endpoint in (interaction.original_response, interaction.edit_original_response):
                     if endpoint.result is interaction.message:
                         endpoint.result = reply
-                message_id = reply.id if self.type is discord.InteractionResponseType.channel_message else None
-                return _InteractionResult(message_id, reply.flags.ephemeral)
-            return _InteractionResult(None, ephemeral=False)
+                if self.type is discord.InteractionResponseType.deferred_channel_message:
+                    interaction._pending_reply = reply
+                    return _InteractionResult(self.type, None, reply.flags.ephemeral)
+                return _InteractionResult(self.type, reply.id, reply.flags.ephemeral)
+            return _InteractionResult(self.type, None, ephemeral=False)
 
         endpoint.callback = record
         return endpoint
@@ -161,45 +167,73 @@ class _InteractionResponseHarness:
 _REPLY_IDS = itertools.count(1_000)
 
 
-class _FollowupSend(AsyncCallRecorder):
-    """Discord.py always waits for application webhook sends."""
-
-    def __init__(self, interaction: InteractionHarness) -> None:
-        super().__init__()
+class _InteractionCall(AsyncCallRecorder):
+    def __init__(self, interaction: InteractionHarness, *, result: Any = None) -> None:
+        super().__init__(result=result)
         self._interaction = interaction
+
+
+class _FollowupSend(_InteractionCall):
+    """Discord.py always waits for application webhook sends."""
 
     @override
     async def __call__(self, *args: Any, **kwargs: Any) -> Any:
         result = await super().__call__(*args, **kwargs)
-        if result is None and self.callback is None:
+        pending = self._interaction._pending_reply
+        self._interaction._pending_reply = None
+        if isinstance(result, MessageHarness):
+            self._interaction._messages[result.id] = result
+        if result is not None or self.callback is not None:
+            return result
+        if pending is None:
             return self._interaction._reply(kwargs)
-        return result
+        # Discord still completes a thinking defer on the first direct
+        # follow-up. Its ID and visibility were fixed by the defer.
+        pending._apply_view(kwargs.get("view"))
+        return pending
 
 
-class _OriginalEdit(AsyncCallRecorder):
-    """Completing a deferred response can enable Components V2, preserving its visibility."""
+class _OriginalCall(_InteractionCall):
+    """A successful original edit or deletion consumes a pending deferral."""
 
     @override
     async def __call__(self, *args: Any, **kwargs: Any) -> Any:
         message = await super().__call__(*args, **kwargs)
-        view = kwargs.get("view")
-        if isinstance(message, MessageHarness) and view is not None and view.has_components_v2():
-            message.flags = _MessageFlags(components_v2=True, ephemeral=message.flags.ephemeral)
+        self._interaction._pending_reply = None
+        if isinstance(message, MessageHarness):
+            message._apply_view(kwargs.get("view"))
+        return message
+
+
+class _FollowupEdit(_InteractionCall):
+    """Return the edited webhook message with the same ID and visibility."""
+
+    @override
+    async def __call__(self, *args: Any, **kwargs: Any) -> Any:
+        result = await super().__call__(*args, **kwargs)
+        if result is not None or self.callback is not None:
+            return result
+        message_id = args[0] if args else kwargs["message_id"]
+        messages = self._interaction._messages
+        if message_id not in messages:
+            messages[message_id] = MessageHarness(message_id=message_id, components_v2=False)
+        message = messages[message_id]
+        message._apply_view(kwargs.get("view"))
         return message
 
 
 @dataclass(slots=True)
 class _FollowupHarness:
     send: AsyncCallRecorder
-    edit_message: AsyncCallRecorder = field(default_factory=AsyncCallRecorder)
+    edit_message: AsyncCallRecorder
     delete_message: AsyncCallRecorder = field(default_factory=AsyncCallRecorder)
 
 
 class MessageHarness:
     """A message-shaped source with recorded edit and delete calls.
 
-    Calls do not simulate server-side state changes or deletion. Configure endpoint errors
-    explicitly when testing a message that has become unavailable.
+    Interaction replies track visibility and Components V2 mode. Message content
+    and deletion are not simulated. Configure errors to test unavailable messages.
     """
 
     def __init__(
@@ -218,6 +252,10 @@ class MessageHarness:
         self.jump_url = f"https://discord.com/channels/{guild_id or '@me'}/{channel_id}/{message_id}"
         self.edit = AsyncCallRecorder(result=self)
         self.delete = AsyncCallRecorder()
+
+    def _apply_view(self, view: discord.ui.View | discord.ui.LayoutView | None) -> None:
+        if view is not None and view.has_components_v2():
+            self.flags = _MessageFlags(components_v2=True, ephemeral=self.flags.ephemeral)
 
     @property
     def source(self) -> Any:
@@ -271,25 +309,26 @@ class InteractionHarness:
         self.extras: dict[Any, Any] = {}
         self.command: Any = None
         self.response = _InteractionResponseHarness(self)
-        self.followup = _FollowupHarness(_FollowupSend(self))
+        self._pending_reply: MessageHarness | None = None
+        self._messages = {message_id: self.message_harness}
+        self.followup = _FollowupHarness(_FollowupSend(self), _FollowupEdit(self))
         self.original_response = AsyncCallRecorder(result=self.message)
-        self.edit_original_response = _OriginalEdit(result=self.message)
-        self.delete_original_response = AsyncCallRecorder()
+        self.edit_original_response = _OriginalCall(self, result=self.message)
+        self.delete_original_response = _OriginalCall(self)
         self.expires_at = datetime.now(UTC) + timedelta(minutes=15)
         self.expired = expired
 
     def _reply(self, fields: dict[str, Any], *, original: bool = False) -> MessageHarness:
-        source_id = self.message_harness.id
-        if original and self.message is None:
-            message_id = source_id
-        else:
-            message_id = next(candidate for candidate in _REPLY_IDS if candidate != source_id)
         view = fields.get("view")
-        return MessageHarness(
-            message_id=message_id,
-            ephemeral=bool(fields.get("ephemeral")),
-            components_v2=view is not None and view.has_components_v2(),
-        )
+        ephemeral = bool(fields.get("ephemeral"))
+        components_v2 = view is not None and view.has_components_v2()
+        if original and self.message is None:
+            self.message_harness.flags = _MessageFlags(components_v2, ephemeral)
+            return self.message_harness
+        message_id = next(candidate for candidate in _REPLY_IDS if candidate not in self._messages)
+        reply = MessageHarness(message_id=message_id, ephemeral=ephemeral, components_v2=components_v2)
+        self._messages[message_id] = reply
+        return reply
 
     @property
     def source(self) -> Any:
