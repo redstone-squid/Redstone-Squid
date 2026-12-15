@@ -356,7 +356,8 @@ class BatchLoader[ItemT]:
     must be stable, unique, nonempty strings.
 
     Use numbered=True to require complete groups from a jumpable window source.
-    If it clamps to an unaligned item, reload the group containing that item.
+    Reload the group containing the resolved item, or the last group when
+    an exact window source resolves the request just past its final item.
     """
 
     def __init__(
@@ -404,11 +405,21 @@ class BatchLoader[ItemT]:
         if token != self._request_token:
             return None
         if align:
-            offset = fetched.position.offset
-            if offset % self.fetch_size:
+            for retry in range(3):
+                total = fetched.item_count if capabilities.count is CountPrecision.EXACT else None
+                # Retry an aligned request only when its page disappeared.
+                if retry and (total is None or requested.offset < total):
+                    break
+                offset = fetched.position.offset
+                if offset and offset == total:
+                    offset -= 1
+                aligned = offset // self.fetch_size * self.fetch_size
+                if aligned == fetched.position.offset:
+                    break
                 capabilities.validate(fetched, self.fetch_size)
-                aligned = Position(offset=offset // self.fetch_size * self.fetch_size)
-                fetched = await self.source.fetch(aligned, self.fetch_size)
+                # As in OffsetSource, fall back to the first group under sustained shrinkage.
+                requested = Position(offset=aligned if retry < 2 else 0)
+                fetched = await self.source.fetch(requested, self.fetch_size)
                 if token != self._request_token:
                     return None
             capabilities = replace(capabilities, fixed_groups=True)
