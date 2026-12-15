@@ -202,10 +202,6 @@ class HistoryResult:
         return self.entry
 
 
-type UndoResult = HistoryResult
-type RedoResult = HistoryResult
-
-
 @dataclass(frozen=True, slots=True)
 class HistoryEntrySnapshot:
     """Safe diagnostic facts for one history entry."""
@@ -381,8 +377,8 @@ class History:
     def settle_reversal(self, transaction_id: TransactionId, *, inverse: ReversibleOperation | None) -> None:
         """Resolve an uncertain external reversal after the application checks its outcome.
 
-        Pass the committed inverse to finish moving the entry, or None after
-        proving no write occurred. No external operation is executed here.
+        Identify the entry by its original action ID. Pass the committed inverse
+        to finish moving it, or None after proving no write occurred.
         """
         for redo, stack in ((False, self._undoable), (True, self._redoable)):
             entry = self._select(stack, transaction_id)
@@ -393,7 +389,9 @@ class History:
                 entry.last_result = None
                 self._signal.notify()
             else:
-                self._applied(entry, inverse, redo=redo)
+                attempt = entry.last_result
+                assert attempt is not None and attempt.transaction_id is not None
+                self._applied(entry, inverse, redo=redo, transaction_id=attempt.transaction_id)
             return
         message = "only an uncertain retained reversal can be reconciled"
         raise HistoryError(message)
@@ -432,12 +430,12 @@ class History:
             return False
         return not isinstance(entry.reversal, _ProjectedEdit) or entry.reversal.projection.active
 
-    async def undo(self, transaction_id: TransactionId | None = None) -> UndoResult:
+    async def undo(self, transaction_id: TransactionId | None = None) -> HistoryResult:
         """Reverse the latest action or select one by its original action ID."""
         async with self._operation_lock:
             return await self._reverse(self._select(self._undoable, transaction_id), redo=False)
 
-    async def redo(self) -> RedoResult:
+    async def redo(self) -> HistoryResult:
         """Reverse what the latest undo actually changed."""
         async with self._operation_lock:
             return await self._reverse(self._select(self._redoable, None), redo=True)
@@ -519,9 +517,7 @@ class History:
         assert entry.last_result is not None
         return entry.last_result
 
-    def _applied(
-        self, entry: HistoryEntry, inverse: Reversal, *, redo: bool, transaction_id: TransactionId | None = None
-    ) -> None:
+    def _applied(self, entry: HistoryEntry, inverse: Reversal, *, redo: bool, transaction_id: TransactionId) -> None:
         source, destination = (self._redoable, self._undoable) if redo else (self._undoable, self._redoable)
         entry.state = HistoryEntryState.READY if redo else HistoryEntryState.UNDONE
         entry.last_result = HistoryResult(HistoryResultStatus.APPLIED, entry, transaction_id)
@@ -652,12 +648,14 @@ def history(*, limit: int = 20) -> HistoryField:
 
 def inspect_histories(owner: object) -> tuple[HistorySnapshot, ...]:
     """Snapshot declared histories, creating their per-instance stacks on first inspection."""
-    snapshots: list[HistorySnapshot] = []
+    declarations: dict[str, object] = {}
     for klass in reversed(type(owner).__mro__):
-        for name, descriptor in vars(klass).items():
-            if isinstance(descriptor, HistoryField):
-                snapshots.append(getattr(owner, name).snapshot(name))
-    return tuple(snapshots)
+        declarations.update(vars(klass))
+    return tuple(
+        stack.snapshot(name)
+        for name, field in declarations.items()
+        if isinstance(field, HistoryField) and isinstance(stack := getattr(owner, name), History)
+    )
 
 
 def _entry_snapshot(entry: HistoryEntry) -> HistoryEntrySnapshot:
@@ -681,10 +679,8 @@ __all__ = [
     "HistoryResult",
     "HistoryResultStatus",
     "HistorySnapshot",
-    "RedoResult",
     "Reversal",
     "ReversibleOperation",
-    "UndoResult",
     "history",
     "inspect_histories",
 ]

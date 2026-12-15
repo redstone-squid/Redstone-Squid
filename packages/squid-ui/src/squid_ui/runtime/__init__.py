@@ -22,10 +22,8 @@ from squid_ui.runtime.histories import (
     HistoryResult,
     HistoryResultStatus,
     HistorySnapshot,
-    RedoResult,
     Reversal,
     ReversibleOperation,
-    UndoResult,
     history,
     inspect_histories,
 )
@@ -55,7 +53,6 @@ __all__ = [
     "ManagedService",
     "PostCommitOperation",
     "PresentationState",
-    "RedoResult",
     "RenderCandidate",
     "Reversal",
     "ReversibleOperation",
@@ -65,7 +62,6 @@ __all__ = [
     "SessionUpdate",
     "StatelessComponent",
     "UIExecutionHost",
-    "UndoResult",
     "history",
     "inspect_histories",
 ]
