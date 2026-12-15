@@ -95,10 +95,13 @@ def expression_slot(expression: str) -> Slot:
     if isinstance(node, py_ast.NamedExpr):
         alias = _leaf(node)
         node = node.value
-    function = node.func.id if isinstance(node, py_ast.Call) and isinstance(node.func, py_ast.Name) else None
-    if function is None or function not in OPTION_NAMES:
+    if not isinstance(node, py_ast.Call):
         return Slot(alias or _leaf(node))
-    assert isinstance(node, py_ast.Call)
+    match node.func:
+        case py_ast.Name(id=function) | py_ast.Attribute(attr=function) if function in OPTION_NAMES:
+            pass
+        case _:
+            return Slot(alias or _leaf(node))
     if len(node.args) != 1:
         msg = "Formatting constructors require exactly one positional value"
         raise DeclarationError(msg)
