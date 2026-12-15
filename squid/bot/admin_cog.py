@@ -357,25 +357,6 @@ class Admin[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
             label=tr(t"admin-open-spreadsheet = Open spreadsheet"),
         )
 
-    @sd.prefix_command(name="db", hidden=True)
-    @commands.is_owner()
-    async def get_database_link(self, request: sd.Request[Self, BotT]) -> sd.CommandResult:
-        """Sends the database link"""
-        return link_node(
-            tr(t"admin-database = Database"),
-            "https://supabase.com/dashboard/project/jnushtruzgnnmmxabsxi/editor/29424?sort=submission_id%3Aasc",
-            label=tr(t"admin-open-database = Open database"),
-        )
-
-    # Not `error`: that name now belongs to the stored-error lookup group, which is the command
-    # someone reaches for while holding a reference a user reported.
-    @sd.prefix_command(name="raise-error", aliases=["e"], hidden=True, pending="Working…")
-    @commands.is_owner()
-    async def raise_error(self, request: sd.Request[Self, BotT]) -> sd.CommandResult:
-        """Raises an error for testing purposes."""
-        msg = "This is a test error."
-        raise ValueError(msg)
-
 
 async def setup(bot: squid.bot.app.RedstoneSquid):
     """Called by discord.py when the cog is added to the bot via bot.load_extension."""

@@ -18,8 +18,6 @@ access-cancel = 取消
 account-view-cancel = 取消
 account-workspace-cancel = 取消
 admin-build-spreadsheet = 构造电子表格
-admin-database = 数据库
-admin-open-database = 打开数据库
 admin-open-spreadsheet = 打开电子表格
 admin-synced-commands =
     { $scope ->

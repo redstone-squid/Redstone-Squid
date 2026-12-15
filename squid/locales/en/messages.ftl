@@ -961,14 +961,8 @@ accounts-verification-code-invalid = The verification code is invalid or expired
 # squid/bot/admin_cog.py:355
 admin-build-spreadsheet = Build spreadsheet
 
-# squid/bot/admin_cog.py:365
-admin-database = Database
-
 # squid/bot/admin_cog.py:99
 admin-message-queued = Message selected. Run /paste in the destination channel to move it.
-
-# squid/bot/admin_cog.py:367
-admin-open-database = Open database
 
 # squid/bot/admin_cog.py:357
 admin-open-spreadsheet = Open spreadsheet
@@ -1592,10 +1586,10 @@ bot-submission-ui-views-review-changes = Review changes
 # squid/bot/tags_view.py:282
 bot-tags-view-add-restriction-alias = Add restriction alias
 
-# squid/bot/tags_view.py:513
+# squid/bot/tags_view.py:515
 bot-tags-view-approve = Approve
 
-# squid/bot/tags_view.py:515
+# squid/bot/tags_view.py:517
 bot-tags-view-archive = Archive
 
 # squid/bot/tags_view.py:435
@@ -1624,7 +1618,7 @@ bot-tags-view-confirm-mapping = Map { $count } builds to this tag
 # squid/bot/tags_view.py:214
 bot-tags-view-confirm-tag-moderation = Confirm tag moderation
 
-# squid/bot/tags_view.py:522
+# squid/bot/tags_view.py:524
 bot-tags-view-display-name = Display name
 
 # squid/bot/tags_view.py:317
@@ -1654,7 +1648,7 @@ bot-tags-view-mapped = Mapped **{ $name }** to **{ $tag_name }** on { $mapped } 
 # squid/bot/tags_view.py:350
 bot-tags-view-mapped-partly = Mapped **{ $name }** to **{ $tag_name }** on { $mapped } builds. { $failed } could not take the tag, such as an edition conflict: { $builds }
 
-# squid/bot/tags_view.py:474
+# squid/bot/tags_view.py:476
 bot-tags-view-moderated =
     { $action ->
         [approve] Approved **{ $tag_name }**.
@@ -1674,7 +1668,7 @@ bot-tags-view-no-public-build-tags-are-available = No public build tags are avai
 # squid/bot/tags_view.py:183
 bot-tags-view-propose = Propose
 
-# squid/bot/tags_view.py:520
+# squid/bot/tags_view.py:522
 bot-tags-view-propose-showcase-tag = Propose showcase tag
 
 # squid/bot/tags_view.py:247
@@ -1686,13 +1680,13 @@ bot-tags-view-published-build-tags = Published build tags
 # squid/bot/tags_view.py:66
 bot-tags-view-query-field = Query field
 
-# squid/bot/tags_view.py:540
+# squid/bot/tags_view.py:542
 bot-tags-view-query-field-help = Used in search expressions. Leave empty to derive it from the name.
 
-# squid/bot/tags_view.py:539
+# squid/bot/tags_view.py:541
 bot-tags-view-query-field-override = Advanced: query field
 
-# squid/bot/tags_view.py:514
+# squid/bot/tags_view.py:516
 bot-tags-view-reject = Reject
 
 # squid/bot/tags_view.py:397
@@ -1716,7 +1710,7 @@ bot-tags-view-unofficial-empty = Every build tag name matches an official tag.
 # squid/bot/tags_view.py:303
 bot-tags-view-unofficial-help = Map this name to an official tag to give its { $count } builds that tag instead. Each build gets an edit in its history.
 
-# squid/bot/tags_view.py:493
+# squid/bot/tags_view.py:495
 bot-tags-view-unofficial-summary =
     { $kind ->
         [restriction] Restriction
@@ -1733,7 +1727,7 @@ bot-tags-view-unofficial-title = Names that match no official tag
 # squid/bot/tags_view.py:65
 bot-tags-view-value = Value
 
-# squid/bot/tags_view.py:524
+# squid/bot/tags_view.py:526
 bot-tags-view-value-type = Value type
 
 # squid/bot/chrome.py:272
@@ -1868,7 +1862,7 @@ bot-version-tracking-added = Added { $version }.
 # squid/bot/catalogue/records.py:456, squid/bot/version_tracking_cog.py:158
 bot-version-tracking-bedrock = Bedrock
 
-# squid/bot/catalogue/records.py:452, squid/bot/tags_view.py:530, squid/bot/tags_view.py:64, squid/bot/version_tracking_cog.py:154, squid/bot/version_tracking_cog.py:52
+# squid/bot/catalogue/records.py:452, squid/bot/tags_view.py:532, squid/bot/tags_view.py:64, squid/bot/version_tracking_cog.py:154, squid/bot/version_tracking_cog.py:52
 bot-version-tracking-edition = Edition
 
 # squid/bot/catalogue/records.py:455, squid/bot/version_tracking_cog.py:157
@@ -8435,7 +8429,7 @@ tags-account-consent-required = A linked, consented account is required.
 # squid/bot/tags_view.py:395
 tags-alias-already-exists = That alias is already on this restriction.
 
-# squid/bot/tags_view.py:532
+# squid/bot/tags_view.py:534
 tags-all-editions = All editions
 
 # squid/bot/tags_view.py:269, squid/bot/tags_view.py:379
