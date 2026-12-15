@@ -22,7 +22,7 @@ from squid_storage.backends._sql import (
     _encode_scope,
     _validate_table_name,
 )
-from squid_storage.scoped import Slot
+from squid_storage.scoped import Slot, SlotVersionError
 from squid_storage.sessions import (
     AdmissionToken,
     ClaimToken,
@@ -448,7 +448,7 @@ class SQLiteScopedStore(_SQLiteStore):
     async def get[S: Hashable, V](self, slot: Slot[S, V], scope: S, *, touch: bool = False) -> V | None:
         scope_key = _encode_scope(scope, self._scope_encoder)
         await self._initialize()
-        stored = await anyio.to_thread.run_sync(self._get, slot.name, scope_key, touch, abandon_on_cancel=not touch)
+        stored = await anyio.to_thread.run_sync(self._get, slot, scope_key, touch, abandon_on_cancel=not touch)
         return None if stored is None else slot.decode(*stored)
 
     async def put[S: Hashable, V](
@@ -463,7 +463,7 @@ class SQLiteScopedStore(_SQLiteStore):
         payload = slot.encode(value)
         ttl_seconds = slot.ttl_seconds(ttl)
         await self._initialize()
-        await anyio.to_thread.run_sync(self._put, slot.name, scope_key, payload, slot.version, ttl_seconds)
+        await anyio.to_thread.run_sync(self._put, slot, scope_key, payload, ttl_seconds)
 
     async def delete[S: Hashable, V](self, slot: Slot[S, V], scope: S) -> bool:
         scope_key = _encode_scope(scope, self._scope_encoder)
@@ -505,7 +505,7 @@ class SQLiteScopedStore(_SQLiteStore):
         else:
             _check_schema_version(str(row[0]), SCOPED_SCHEMA_VERSION, self.table_name)
 
-    def _get(self, slot_name: str, scope_key: str, touch: bool) -> tuple[str, int] | None:
+    def _get[S: Hashable, V](self, slot: Slot[S, V], scope_key: str, touch: bool) -> tuple[str, int] | None:
         with self._connection() as connection:
             if touch:
                 connection.execute("BEGIN IMMEDIATE")
@@ -516,25 +516,27 @@ class SQLiteScopedStore(_SQLiteStore):
                 WHERE slot_name = ? AND scope_key = ?
                   AND (expires_at IS NULL OR expires_at > ?)
                 """,
-                (slot_name, scope_key, self._clock()),
+                (slot.name, scope_key, self._clock()),
             ).fetchone()
             if row is None:
                 return None
             if touch and row[2] is not None:
+                slot.check_version(row[1])
                 expires_at = self._clock() + float(row[2])
                 connection.execute(
                     f"UPDATE {self.table_name} SET expires_at = ? WHERE slot_name = ? AND scope_key = ?",
-                    (expires_at, slot_name, scope_key),
+                    (expires_at, slot.name, scope_key),
                 )
                 connection.commit()
-        return str(row[0]), int(row[1])
+        return str(row[0]), row[1]
 
-    def _put(self, slot_name: str, scope_key: str, payload: str, version: int, ttl_seconds: float | None) -> None:
-        expires_at = None if ttl_seconds is None else self._clock() + ttl_seconds
+    def _put[S: Hashable, V](self, slot: Slot[S, V], scope_key: str, payload: str, ttl_seconds: float | None) -> None:
+        now = self._clock()
+        expires_at = None if ttl_seconds is None else now + ttl_seconds
         with self._connection() as connection, connection:
-            connection.execute(
+            result = connection.execute(
                 f"""
-                INSERT INTO {self.table_name}
+                INSERT INTO {self.table_name} AS live
                     (slot_name, scope_key, payload, version, ttl_seconds, expires_at)
                 VALUES (?, ?, ?, ?, ?, ?)
                 ON CONFLICT(slot_name, scope_key) DO UPDATE SET
@@ -542,9 +544,12 @@ class SQLiteScopedStore(_SQLiteStore):
                     version = excluded.version,
                     ttl_seconds = excluded.ttl_seconds,
                     expires_at = excluded.expires_at
+                WHERE live.version <= excluded.version OR live.expires_at <= ?
                 """,
-                (slot_name, scope_key, payload, version, ttl_seconds, expires_at),
+                (slot.name, scope_key, payload, slot.version, ttl_seconds, expires_at, now),
             )
+            if result.rowcount == 0:
+                raise SlotVersionError.newer(slot)
 
     def _drop(self, slot_name: str, scope_key: str) -> bool:
         with self._connection() as connection, connection:

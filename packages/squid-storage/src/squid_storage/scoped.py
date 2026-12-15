@@ -11,7 +11,7 @@ import math
 from collections.abc import Callable, Hashable
 from dataclasses import dataclass, field
 from datetime import timedelta
-from typing import Any, Protocol, runtime_checkable
+from typing import Any, Protocol, Self, runtime_checkable
 
 
 class StorageError(Exception):
@@ -19,7 +19,12 @@ class StorageError(Exception):
 
 
 class SlotVersionError(StorageError, ValueError):
-    """A stored slot value was written by a newer declaration than the reader supports."""
+    """The stored slot version is invalid or newer than this declaration."""
+
+    @classmethod
+    def newer(cls, slot: Slot[Any, Any], stored: int | None = None) -> Self:
+        detail = "" if stored is None else f" (stored version {stored})"
+        return cls(f"slot {slot.name!r} is newer than declared version {slot.version}{detail}")
 
 
 class SlotCodec[ValueT](Protocol):
@@ -63,13 +68,16 @@ class Slot[ScopeT: Hashable, ValueT]:
             raise TypeError(msg)
         return payload
 
-    def decode(self, payload: str, version: int) -> ValueT:
+    def check_version(self, version: int) -> None:
+        """Check compatibility before decoding, extending or replacing a live row."""
         if type(version) is not int or version < 1:
             msg = "stored slot version must be a positive integer"
             raise SlotVersionError(msg)
         if version > self.version:
-            msg = f"slot {self.name!r} contains version {version}, newer than declared version {self.version}"
-            raise SlotVersionError(msg)
+            raise SlotVersionError.newer(self, version)
+
+    def decode(self, payload: str, version: int) -> ValueT:
+        self.check_version(version)
         return self.codec.decode(payload, version)
 
     def ttl_seconds(self, override: timedelta | None = None) -> float | None:
@@ -85,7 +93,8 @@ class ScopedStore(Protocol):
     rows remain until deleted, overwritten, or purged.
 
     Put uses the slot's default TTL when its ttl argument is None and records the slot's
-    current version. Decode may migrate older versions; newer versions raise SlotVersionError.
+    current version. Decode may migrate older versions. Get and put reject newer live
+    versions with SlotVersionError without extending or replacing the row.
     Separate get and put calls do not provide atomic read-modify-write semantics.
     Delete reports whether a row existed, including an expired row; purge counts removed
     expired rows.

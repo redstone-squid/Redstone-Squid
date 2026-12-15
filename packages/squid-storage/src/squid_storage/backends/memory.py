@@ -208,6 +208,7 @@ class MemoryScopedStore:
             if value is None or self._expired(value.expires_at):
                 return None
             if touch and value.ttl_seconds is not None:
+                slot.check_version(value.version)
                 value.expires_at = self._clock() + value.ttl_seconds
         return slot.decode(value.payload, value.version)
 
@@ -221,9 +222,13 @@ class MemoryScopedStore:
     ) -> None:
         payload = slot.encode(value)
         ttl_seconds = slot.ttl_seconds(ttl)
-        expires_at = None if ttl_seconds is None else self._clock() + ttl_seconds
+        key = (slot.name, scope)
         async with self._lock:
-            self._values[(slot.name, scope)] = _MemoryValue(payload, slot.version, ttl_seconds, expires_at)
+            previous = self._values.get(key)
+            if previous is not None and not self._expired(previous.expires_at):
+                slot.check_version(previous.version)
+            expires_at = None if ttl_seconds is None else self._clock() + ttl_seconds
+            self._values[key] = _MemoryValue(payload, slot.version, ttl_seconds, expires_at)
 
     async def delete[S: Hashable, V](self, slot: Slot[S, V], scope: S) -> bool:
         async with self._lock:

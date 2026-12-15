@@ -16,7 +16,7 @@ from squid_storage.backends._sql import (
     _encode_scope,
     _validate_table_name,
 )
-from squid_storage.scoped import Slot
+from squid_storage.scoped import Slot, SlotVersionError
 from squid_storage.sessions import (
     AdmissionToken,
     ClaimToken,
@@ -436,6 +436,7 @@ class PostgresScopedStore(_PostgresStore):
                 return None
             ttl_seconds = row["ttl_seconds"]
             if touch and ttl_seconds is not None:
+                slot.check_version(row["version"])
                 await connection.execute(
                     f"""
                         UPDATE {self.table_name}
@@ -461,9 +462,9 @@ class PostgresScopedStore(_PostgresStore):
         ttl_seconds = slot.ttl_seconds(ttl)
         await self._initialize()
         async with self.pool.acquire() as connection, connection.transaction():
-            await connection.execute(
+            written = await connection.fetchval(
                 f"""
-                INSERT INTO {self.table_name}
+                INSERT INTO {self.table_name} AS live
                     (slot_name, scope_key, payload, version, ttl_seconds, expires_at)
                 VALUES (
                     $1, $2, $3, $4, $5,
@@ -475,6 +476,8 @@ class PostgresScopedStore(_PostgresStore):
                     version = excluded.version,
                     ttl_seconds = excluded.ttl_seconds,
                     expires_at = excluded.expires_at
+                WHERE live.version <= excluded.version OR live.expires_at <= clock_timestamp()
+                RETURNING TRUE
                 """,
                 slot.name,
                 scope_key,
@@ -482,6 +485,8 @@ class PostgresScopedStore(_PostgresStore):
                 slot.version,
                 ttl_seconds,
             )
+            if not written:
+                raise SlotVersionError.newer(slot)
 
     async def delete[S: Hashable, V](self, slot: Slot[S, V], scope: S) -> bool:
         scope_key = _encode_scope(scope, self._scope_encoder)
