@@ -370,7 +370,7 @@ class _Dispatch:
             if disposition is not _ControlDisposition.RUN:
                 await self.reject(disposition)
                 return
-            if binding.mode is ActionMode.REBASE:
+            if binding.mode is ActionMode.REBASE or self.approved is not None:
                 # Resolved inside the lock: outside it, "newest" is whatever happened to be
                 # committed before this action started waiting for its turn.
                 with self.profile.operation.span("generation"):
@@ -381,7 +381,7 @@ class _Dispatch:
                 binding = refreshed
             # Approval belongs to the challenged control. Reusing its key for a
             # different target must not transfer consent, even under REBASE.
-            if self.approved is not None and binding is not self.approved:
+            if self.approved is not None and binding != self.approved:
                 await self.reject(_ControlDisposition.STALE)
                 return
             # Serialize guards for locked action modes; immediate actions can still run.
@@ -695,20 +695,30 @@ class _PressDispatch(_Dispatch):
     @override
     def rebase(self, binding: ActionBinding) -> ActionBinding | None:
         publication = self.presenter.publication
-        # A picker can switch between native entities and encoded menu values.
-        if self.selection is None:
-            expected = scene.Button
-        elif isinstance(self.selection, list):
-            expected = scene.Select
-        else:
-            expected = scene.EntitySelect
-        if publication.control_type(self.control_key) is not expected:
-            return None
+        control = publication.control(self.control_key)
         current = publication.handlers.get(self.control_key)
-        if current is not None and isinstance(self.selection, list):
-            if self.grouped_press != isinstance(current.handler, RouteSelection):
+        if current is None or control is None or control.disabled:
+            return None
+        # The same key can now offer different options or a native entity picker.
+        # Check before admission so stale input cannot spend a guard.
+        match control, self.selection:
+            case scene.Select(), list() as values:
+                if not control.min_values <= len(values) <= control.max_values:
+                    return None
+                if not set(values).issubset(option.value for option in control.options):
+                    return None
+                if self.grouped_press != isinstance(current.handler, RouteSelection):
+                    return None
+                current = current.routed(tuple(values))
+            case scene.EntitySelect(), _EntityValues(refs=refs):
+                if not control.min_values <= len(refs) <= control.max_values:
+                    return None
+                if not all(control.entity_type.supports(ref.kind) for ref in refs):
+                    return None
+            case scene.Button(), None:
+                pass
+            case _:
                 return None
-            current = current.routed(tuple(self.selection))
         return current if current is not None and current.key == self.key and current.mode is binding.mode else None
 
     @override

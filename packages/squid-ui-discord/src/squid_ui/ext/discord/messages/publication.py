@@ -260,11 +260,11 @@ class _MessagePublication[RenderTargetT: DiscordTarget]:
             return {} if confirmed is None else confirmed.bindings
         return {} if self._adopted is None else self._adopted.planned.handlers
 
-    def control_type(self, key: str) -> type[scene.Button | scene.Select | scene.EntitySelect] | None:
+    def control(self, key: str) -> scene.Button | scene.Select | scene.EntitySelect | None:
         if self._adopted is not None and self.status is not MessageRootStatus.RENEWAL_ARMED:
             for message in self._adopted.planned.messages:
-                if key in message.control_types:
-                    return message.control_types[key]
+                if key in message.controls:
+                    return message.controls[key]
         return None
 
     @property

@@ -250,7 +250,7 @@ def control_key[RenderTargetT](
     """Resolve an authored control's identity independently of its live callback."""
     sources = occurrence.sources
     if occurrence.origin is None and isinstance(
-        occurrence.graph.units[occurrence.reference].value, sem.Navigation | sem.Items
+        occurrence.graph.units[occurrence.reference].value, sem.Navigation | sem.Items | sem.Choices
     ):
         sources = frozenset({occurrence.reference})
     if len(sources) == 1 and occurrence.origin is None:

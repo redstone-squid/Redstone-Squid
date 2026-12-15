@@ -65,7 +65,7 @@ class _MessagePlan[BodyT = scene.Body]:
 
     plan: PlanResult[BodyT]
     bindings: Mapping[str, ActionBinding]
-    control_types: Mapping[str, type[scene.Button | scene.Select | scene.EntitySelect]]
+    controls: Mapping[str, scene.Button | scene.Select | scene.EntitySelect]
     assets: tuple[Asset, ...]
     has_extension: bool
 
@@ -77,7 +77,7 @@ class _MessagePlan[BodyT = scene.Body]:
     def from_plan[PlanBodyT](plan: PlanResult[PlanBodyT]) -> _MessagePlan[PlanBodyT]:
         """Resolve only visible controls, rejecting scene references without bindings."""
         bindings: dict[str, ActionBinding] = {}
-        control_types: dict[str, type[scene.Button | scene.Select | scene.EntitySelect]] = {}
+        controls: dict[str, scene.Button | scene.Select | scene.EntitySelect] = {}
 
         has_extension = False
 
@@ -92,7 +92,7 @@ class _MessagePlan[BodyT = scene.Body]:
                         message = f"scene action {key!r} has no binding"
                         raise LayoutInvariantError(message)
                     bindings[key] = binding
-                    control_types[key] = type(node)
+                    controls[key] = node
                 case scene.Row(items=children) | scene.Panel(children=children):
                     for child in children:
                         collect(child)
@@ -110,7 +110,7 @@ class _MessagePlan[BodyT = scene.Body]:
             case _:
                 message = "a Discord message plan requires a classic or Components V2 scene"
                 raise LayoutInvariantError(message)
-        return _MessagePlan(plan, bindings, control_types, attachment_assets(plan), has_extension)
+        return _MessagePlan(plan, bindings, controls, attachment_assets(plan), has_extension)
 
     def shows[OtherBody](self, other: _MessagePlan[OtherBody]) -> bool:
         """Whether a message showing `other` already looks and responds like this one."""
