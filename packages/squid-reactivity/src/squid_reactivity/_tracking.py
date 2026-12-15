@@ -274,12 +274,14 @@ class _RecordingScope:
     current: Recording | None
 
 
-_RECORDING: ContextVar[_RecordingScope | None] = ContextVar("squid_reactivity_recording", default=None)
+_RECORDINGS: ContextVar[tuple[_RecordingScope, ...]] = ContextVar("squid_reactivity_recordings", default=())
 
 
 def _recording() -> Recording | None:
-    scope = _RECORDING.get()
-    return None if scope is None else scope.current
+    for scope in _RECORDINGS.get():
+        if scope.current is not None:
+            return scope.current
+    return None
 
 
 def _equal(left: object, right: object) -> bool:

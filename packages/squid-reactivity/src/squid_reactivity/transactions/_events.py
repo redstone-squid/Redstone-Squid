@@ -94,7 +94,8 @@ def observe_events(
     to attach the checked cell versions to each transaction result.
     """
     registration = _Observer(sink, redaction, include_validation)
-    with _EVENT_OBSERVERS.set((*_EVENT_OBSERVERS.get(), registration)):
+    active = (observer for observer in _EVENT_OBSERVERS.get() if observer.sink is not None)
+    with _EVENT_OBSERVERS.set((*active, registration)):
         try:
             yield sink
         finally:
@@ -109,7 +110,9 @@ def copy_event_observers(base: Context) -> Context:
     """
     context = base.copy()
     inherited = context.get(_EVENT_OBSERVERS, ())
-    registrations = {id(observer): observer for observer in (*inherited, *_EVENT_OBSERVERS.get())}
+    registrations = {
+        id(observer): observer for observer in (*inherited, *_EVENT_OBSERVERS.get()) if observer.sink is not None
+    }
     context.run(_EVENT_OBSERVERS.set, tuple(registrations.values()))
     return context
 

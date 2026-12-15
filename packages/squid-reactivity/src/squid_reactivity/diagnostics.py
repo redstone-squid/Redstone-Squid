@@ -18,7 +18,7 @@ from typing import Literal
 from squid_reactivity._access import ReactiveStateOwner
 from squid_reactivity._computed import _Computed, _ComputedNode
 from squid_reactivity._model import _descriptors, _state_fields
-from squid_reactivity._tracking import _RECORDING, Dependencies, _ReactiveSource, _RecordingScope
+from squid_reactivity._tracking import _RECORDINGS, Dependencies, _ReactiveSource, _RecordingScope
 from squid_reactivity.subscriptions import _QueuedConsumer
 from squid_reactivity.transactions._events import (
     EventLedger,
@@ -199,11 +199,16 @@ def record(
     """Record reactive work and dependency decisions in delivery order.
 
     Nested recordings each observe transaction and asynchronous events. Only the
-    innermost traces individual computations and listener decisions.
+    innermost active recording traces computations and listener decisions.
     """
     recording = Recording(limit)
     scope = _RecordingScope(recording)
-    with observe_events(recording, redaction=redaction, include_validation=include_validation), _RECORDING.set(scope):
+    # A child task can outlive the inner scope while the outer one is still recording.
+    parents = (parent for parent in _RECORDINGS.get() if parent.current is not None)
+    with (
+        observe_events(recording, redaction=redaction, include_validation=include_validation),
+        _RECORDINGS.set((scope, *parents)),
+    ):
         try:
             yield recording
         finally:
