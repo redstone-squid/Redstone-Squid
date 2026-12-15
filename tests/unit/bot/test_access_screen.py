@@ -35,8 +35,7 @@ from squid.core.permissions.models import PermissionRole
 from squid.runtime import BotApplication
 from squid_reactivity import transaction
 from squid_ui.ext.discord.testing import stage
-from squid_ui.interactions import Actor as UIActor
-from squid_ui.testing import RecordingResponder, submit_event
+from squid_ui.testing import RecordingResponder, press, submit_event
 from tests.support.acting import ActorBound
 from tests.support.discord import FakeClient
 from tests.support.edits import bound_revisions
@@ -103,7 +102,8 @@ async def test_selected_role_assignment_does_not_resolve_a_new_role_with_the_sam
         )
         assert not edits.commands
     with transaction():
-        await screen._confirm_change(sl.PressEvent(UIActor("1"), RecordingResponder(), context=cast(Any, None)))
+        assert screen._decision is not None
+        await press(screen._decision, "review.confirm")
     edits.admin.role.assert_not_called()
     (command,) = edits.commands
     assert command.kind == ASSIGNMENT_EDIT
@@ -155,5 +155,6 @@ async def test_revoked_grant_cannot_confirm_review() -> None:
         assert "## Review access change" in ui.texts()
         assert ui.has_text("Alex")
         screen.grants = grants(PERM_GRANT_GUILD, current=False)
-        await ui.press("confirm-change")
+        await ui.press("review.confirm")
+        assert not ui.has_text("Review access change")
     assert not edits.commands

@@ -108,7 +108,6 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
     _selected_pattern: tuple[str, int] | None = sl.state(None)
     _selected_role: tuple[PermissionRole, int] | None = sl.state(None)
     _revision: int = sl.state(default=0)
-    _review: AccessChange | None = sl.state(None)
     _recipients: tuple[sl.entity.EntityRef, ...] = sl.state(())
     _rank: int = sl.state(0)
     _role_tools: int | None = sl.state(None)
@@ -117,7 +116,6 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
     _target_chosen: bool = sl.state(True)
     _member_id: int | None = sl.state(None)
     _action: str | None = sl.state(None)
-    _pending_delete: tuple[str, int, int] | None = sl.state(default=None)
     _decision: sp.ComponentDriver[sp.DecisionState, ComponentsV2Target, sd.Request[Any, RedstoneSquid]] | None = (
         sl.state(default=None)
     )
@@ -479,7 +477,7 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
         await self._reset_selection()
 
     async def _reset_selection(self) -> None:
-        self._review = None
+        self._decision = None
         self._action = None
         self._selected_role = None
         self._selected_pattern = None
@@ -496,18 +494,40 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
 
     @override
     def render(self) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]], ...]:
-        review = self._review
-        if review is not None:
-            verb = {
-                "allow": tr(t"access-ui-allow-action = Allow action"),
-                "deny": tr(t"access-ui-deny-action = Deny action"),
-                "forbid": tr(t"access-ui-always-deny-action = Always deny action"),
-                "revoke": tr(t"access-ui-remove-rule = Remove rule"),
-                "assign": tr(t"access-ui-assign-role = Assign role"),
-                "unassign": tr(t"access-ui-remove-role = Remove role"),
-            }[review.operation]
-            where = self._guild_name if review.values.scope_guild_id is not None else "All servers"
-            return (
+        if self._decision is not None:
+            return (self._decision,)
+        return (*self._content, *self.edits.controls())
+
+    def _ask(
+        self,
+        decision: sp.Decision[ComponentsV2Target, sd.Request[Any, RedstoneSquid]],
+        confirm: Callable[[sd.ActionEvent[RedstoneSquid]], Awaitable[None]],
+    ) -> None:
+        async def decided(
+            event: sp.TransitionEvent[sp.DecisionState, sd.Request[Any, RedstoneSquid]], choice: str
+        ) -> None:
+            if self._decision is not pending:
+                await event.source.acknowledge()
+                return
+            self._decision = None
+            if choice == "confirm":
+                await confirm(event.source)
+
+        pending = decision.build_component(on_decide=decided)
+        self._decision = pending
+
+    def _review_change(self, review: AccessChange) -> None:
+        verb = {
+            "allow": tr(t"access-ui-allow-action = Allow action"),
+            "deny": tr(t"access-ui-deny-action = Deny action"),
+            "forbid": tr(t"access-ui-always-deny-action = Always deny action"),
+            "revoke": tr(t"access-ui-remove-rule = Remove rule"),
+            "assign": tr(t"access-ui-assign-role = Assign role"),
+            "unassign": tr(t"access-ui-remove-role = Remove role"),
+        }[review.operation]
+        where = self._guild_name if review.values.scope_guild_id is not None else "All servers"
+        decision = sp.Decision[ComponentsV2Target, sd.Request[Any, RedstoneSquid]](
+            (
                 sl.heading(tr(t"access-ui-review-access-change = Review access change")),
                 sl.fields(
                     sl.field(tr(t"access-ui-change = Change"), verb),
@@ -537,46 +557,29 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
                         t"access-ui-this-change-applies-in-the-selected-server = This change applies in the selected server."
                     )
                 ),
-                sl.actions(
-                    sl.action(verb, partial(self._confirm_change, expected=review), key="confirm-change"),
-                    sl.action(tr(t"access-ui-back = Back"), self._cancel_change, key="back"),
-                    key="review-actions",
-                    overflow="menu",
-                ),
-            )
-        if self._pending_delete is not None and self._decision is not None:
-            slug = self._pending_delete[0]
-            return (
-                sl.section(
-                    sl.paragraph(
-                        md_tr(
-                            t"access-view-delete-and-its-assignments = Delete **{slug}** and its assignments?",
-                        )
-                    ),
-                    title=sl.heading(tr(t"access-view-delete-internal-role = Delete internal role")),
-                ),
-                self._decision,
-            )
-        return (*self._content, *self.edits.controls())
+            ),
+            (
+                sp.DecisionOption("confirm", verb),
+                sp.DecisionOption("back", tr(t"access-ui-back = Back")),
+            ),
+            key="review",
+            layout=lambda controls: (
+                *controls.prompt,
+                sl.action_row(controls.choose("confirm"), controls.choose("back"), key="review-actions"),
+            ),
+        )
+        self._ask(decision, partial(self._confirm_change, review))
 
-    async def _cancel_change(self, event: sd.PressEvent) -> None:
-        self._review = None
-
-    async def _confirm_change(self, event: sd.PressEvent, *, expected: AccessChange | None = None) -> None:
-        review = self._review
-        if review is None or (expected is not None and review is not expected):
-            return
+    async def _confirm_change(self, review: AccessChange, event: sd.ActionEvent[RedstoneSquid]) -> None:
         rule = isinstance(review.values, GrantValues)
         grants = (
             (PERM_GRANT_GUILD, PERM_GRANT_GLOBAL) if rule else (ROLE_DEFINITION_MANAGE_GUILD, ROLE_DEFINITION_MANAGE)
         )
         if not await self.grants.confirm(event, *grants, denied=_DENIED):
-            self._review = None
             return
         guild = self._bot.get_guild(self._guild_id)
         role_id = review.values.discord_role_id
         if guild is None or (role_id is not None and guild.get_role(role_id) is None):
-            self._review = None
             await event.notice(
                 tr(
                     t"access-ui-the-server-or-discord-role-is-no-longer-available = The server or Discord role is no longer available."
@@ -587,10 +590,8 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
             try:
                 await guild.fetch_member(review.member_id)
             except discord.NotFound:
-                self._review = None
                 await event.notice(tr(t"access-ui-this-member-has-left-the-server = This member has left the server."))
                 return
-        self._review = None
         label = f"{review.operation.capitalize()} · {review.item} · {review.subject}"
         await self._save(GRANT_EDIT if rule else ASSIGNMENT_EDIT, review.values, review.revision, label)
         await event.notice(label)
@@ -1034,18 +1035,30 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
         )
 
     async def _delete_selected(self, role: PermissionRole, revision: int, _event: sd.PressEvent[RedstoneSquid]) -> None:
-        self._request_delete(role, revision)
-
-    def _request_delete(self, role: PermissionRole, revision: int) -> None:
-        self._pending_delete = (role.slug, role.id, revision)
-        self._decision = sp.Decision[ComponentsV2Target, sd.Request[Any, RedstoneSquid]](
-            tr(t"access-role-delete-warning = Deleting an internal role removes every assignment of it."),
+        slug = role.slug
+        decision = sp.Decision[ComponentsV2Target, sd.Request[Any, RedstoneSquid]](
+            (
+                sl.section(
+                    sl.paragraph(
+                        md_tr(t"access-view-delete-and-its-assignments = Delete **{slug}** and its assignments?")
+                    ),
+                    title=sl.heading(tr(t"access-view-delete-internal-role = Delete internal role")),
+                ),
+                sl.note(tr(t"access-role-delete-warning = Deleting an internal role removes every assignment of it.")),
+            ),
             (
                 sp.DecisionOption("confirm", tr(t"access-view-delete-role = Delete role"), sl.Tone.DANGER),
                 sp.DecisionOption("cancel", tr(t"access-cancel = Cancel")),
             ),
             key="delete-role",
-        ).build_component(on_decide=self._decide_delete)
+        )
+        self._ask(decision, partial(self._delete_role, slug, role.id, revision))
+
+    @requires_grant(ROLE_DEFINITION_MANAGE_GUILD, ROLE_DEFINITION_MANAGE, denied=_DENIED)
+    async def _delete_role(self, slug: str, identity: int, revision: int, event: sd.ActionEvent[RedstoneSquid]) -> None:
+        label = md_tr(t"access-view-deleted-internal-role = Deleted internal role **{slug}**.")
+        await self._save(ROLE_DELETE, RoleDeletionValues(role_id=identity), revision, label)
+        await event.notice(label)
 
     def _create_role_form(self) -> sl.forms.FormSpec[sd.Request[Any, Any]]:
         form = _CreateRoleForm().spec()
@@ -1214,13 +1227,15 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
             scope_guild_id=target.scope_guild_id,
             reason=str(event.values.get("reason") or "") or None,
         )
-        self._review = AccessChange(
-            values,
-            target.revision,
-            target.subject,
-            target.member_id,
-            pattern or str(event.values["pattern"]),
-            str(event.values["operation"]),
+        self._review_change(
+            AccessChange(
+                values,
+                target.revision,
+                target.subject,
+                target.member_id,
+                pattern or str(event.values["pattern"]),
+                str(event.values["operation"]),
+            )
         )
 
     @requires_grant(ROLE_DEFINITION_MANAGE_GUILD, ROLE_DEFINITION_MANAGE, denied=_DENIED)
@@ -1243,13 +1258,15 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
             scope_guild_id=target.scope_guild_id,
             reason=str(event.values.get("reason") or "") or None,
         )
-        self._review = AccessChange(
-            values,
-            target.revision,
-            target.subject,
-            target.member_id,
-            role.name,
-            str(event.values["operation"]),
+        self._review_change(
+            AccessChange(
+                values,
+                target.revision,
+                target.subject,
+                target.member_id,
+                role.name,
+                str(event.values["operation"]),
+            )
         )
 
     @requires_grant(ROLE_DEFINITION_MANAGE_GUILD, ROLE_DEFINITION_MANAGE, denied=_DENIED)
@@ -1292,21 +1309,6 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
             label,
         )
         await event.notice(label)
-
-    async def _decide_delete(self, event: sp.TransitionEvent[sp.DecisionState], choice: str) -> None:
-        pending = self._pending_delete
-        self._pending_delete = None
-        self._decision = None
-        if pending is None or choice == "cancel":
-            return
-        if not await self.grants.confirm(
-            event.source, ROLE_DEFINITION_MANAGE_GUILD, ROLE_DEFINITION_MANAGE, denied=_DENIED
-        ):
-            return
-        slug, identity, revision = pending
-        label = md_tr(t"access-view-deleted-internal-role = Deleted internal role **{slug}**.")
-        await self._save(ROLE_DELETE, RoleDeletionValues(role_id=identity), revision, label)
-        await event.source.notice(label)
 
 
 def _explanation(decision: Decision, role_only: bool) -> Text:

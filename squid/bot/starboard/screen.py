@@ -53,7 +53,6 @@ class StarboardScreen(sd.Screen):
     _snapshots: Mapping[int, StarboardSnapshot] = sl.state({})
     _browser: sp.Browser[StarboardConfig, ComponentsV2Target, sd.Request] | None = sl.state(default=None)
     _tabs: sp.ComponentDriver[sp.TabsState, ComponentsV2Target, sd.Request] | None = sl.state(default=None)
-    _deleting: StarboardSnapshot | None = sl.state(default=None)
     _decision: sp.ComponentDriver[sp.DecisionState, ComponentsV2Target, sd.Request] | None = sl.state(default=None)
 
     policy = sd.ResponseSpec(timeout=300, session=sd.SessionSpec("starboard", scope=sd.ScopeKind.USER_GUILD))
@@ -113,19 +112,8 @@ class StarboardScreen(sd.Screen):
 
     @override
     def render(self) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request], ...]:
-        if self._deleting is not None and self._decision is not None:
-            board_name = self._deleting.config().name
-            return (
-                sl.section(
-                    sl.paragraph(
-                        md_tr(
-                            t"starboard-delete-confirmation = Delete **{board_name}** and stop mirroring new entries?",
-                        )
-                    ),
-                    title=sl.heading(tr(t"bot-starboard-screen-delete-starboard = Delete starboard")),
-                ),
-                self._decision,
-            )
+        if self._decision is not None:
+            return (self._decision,)
         if self._tabs is None:
             return (sl.status(tr(t"bot-starboard-screen-loading-starboards = Loading starboards.")),)
         return (self._tabs, *self.edits.refresh_controls())
@@ -332,32 +320,41 @@ class StarboardScreen(sd.Screen):
 
     @requires_grant(STARBOARD_BOARD_DELETE)
     async def _request_delete(self, snapshot: StarboardSnapshot, event: sl.ActionEvent[Any]) -> None:
-        self._deleting = snapshot
-        self._decision = sp.Decision[ComponentsV2Target, sd.Request](
-            tr(t"starboard-delete-audit-retention = Deleting a starboard cannot be undone from this session."),
+        board_name = snapshot.config().name
+        delete = self.edits.bind(STARBOARD_DELETE, starboard_target(snapshot.id), snapshot.revision)
+        title = tr(t"bot-starboard-screen-delete-starboard = Delete starboard")
+
+        async def decided(event: sp.TransitionEvent[sp.DecisionState, sd.Request], choice: str) -> None:
+            if self._decision is not pending:
+                await event.source.acknowledge()
+                return
+            self._decision = None
+            if choice == "cancel" or not await self.grants.confirm(event.source, STARBOARD_BOARD_DELETE):
+                return
+            await delete.save(EditValues.of({}), title)
+            await event.source.notice(tr(t"bot-starboard-screen-starboard-deleted = Starboard deleted."))
+
+        pending = sp.Decision[ComponentsV2Target, sd.Request](
+            (
+                sl.paragraph(
+                    md_tr(t"starboard-delete-confirmation = Delete **{board_name}** and stop mirroring new entries?")
+                ),
+                sl.note(
+                    tr(t"starboard-delete-audit-retention = Deleting a starboard cannot be undone from this session.")
+                ),
+            ),
             (
                 sp.DecisionOption("confirm", tr(t"bot-starboard-screen-delete = Delete"), sl.Tone.DANGER),
                 sp.DecisionOption("cancel", tr(t"bot-starboard-screen-cancel = Cancel")),
             ),
             key="delete-starboard",
-        ).build_component(on_decide=self._delete)
-
-    async def _delete(self, event: sp.TransitionEvent[sp.DecisionState], choice: str) -> None:
-        snapshot = self._deleting
-        if snapshot is None or choice == "cancel":
-            self._deleting = None
-            self._decision = None
-            return
-        if not await self.grants.confirm(event.source, STARBOARD_BOARD_DELETE):
-            self._deleting = None
-            self._decision = None
-            return
-        await self.edits.bind(STARBOARD_DELETE, starboard_target(snapshot.id), snapshot.revision).save(
-            EditValues.of({}), tr(t"bot-starboard-screen-delete-starboard = Delete starboard")
-        )
-        self._deleting = None
-        self._decision = None
-        await event.source.notice(tr(t"bot-starboard-screen-starboard-deleted = Starboard deleted."))
+            layout=lambda controls: sl.section(
+                *controls.prompt,
+                sl.action_row(controls.choose("confirm"), controls.choose("cancel")),
+                title=sl.heading(title),
+            ),
+        ).build_component(on_decide=decided)
+        self._decision = pending
 
 
 def _board_detail(board: StarboardConfig) -> sl.semantic.Fields:
