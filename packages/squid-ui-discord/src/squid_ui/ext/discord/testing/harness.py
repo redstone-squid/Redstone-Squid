@@ -107,27 +107,34 @@ class _InteractionResult:
 
 
 class _InteractionResponseHarness:
-    def __init__(self, message_id: int) -> None:
+    def __init__(self, interaction: InteractionHarness) -> None:
+        self._interaction = interaction
         self._done = False
         self.type: discord.InteractionResponseType | None = None
-        self.edit_message = self._responds(discord.InteractionResponseType.message_update, message_id)
-        self.defer = self._responds(discord.InteractionResponseType.deferred_message_update, message_id)
-        self.send_message = self._responds(discord.InteractionResponseType.channel_message, message_id)
-        self.send_modal = self._responds(discord.InteractionResponseType.modal, message_id)
-        self.pong = self._responds(discord.InteractionResponseType.pong, message_id)
+        self.edit_message = self._responds(discord.InteractionResponseType.message_update)
+        self.defer = self._responds(discord.InteractionResponseType.deferred_message_update)
+        self.send_message = self._responds(discord.InteractionResponseType.channel_message)
+        self.send_modal = self._responds(discord.InteractionResponseType.modal)
+        self.pong = self._responds(discord.InteractionResponseType.pong)
 
     def is_done(self) -> bool:
         return self._done
 
-    def _responds(self, kind: discord.InteractionResponseType, message_id: int) -> AsyncCallRecorder:
+    def _responds(self, kind: discord.InteractionResponseType) -> AsyncCallRecorder:
         endpoint = AsyncCallRecorder()
 
         async def record(*_args: Any, **kwargs: Any) -> _InteractionResult:
+            if self._done:
+                raise discord.InteractionResponded(self._interaction.source)
             self._done = True
             # A "thinking" defer is a deferred channel message, the shape discord.py reports for it.
             thinking = kind is discord.InteractionResponseType.deferred_message_update and kwargs.get("thinking")
             self.type = discord.InteractionResponseType.deferred_channel_message if thinking else kind
-            response_message_id = message_id if kind is discord.InteractionResponseType.channel_message else None
+            response_message_id = (
+                self._interaction.message_harness.id
+                if kind is discord.InteractionResponseType.channel_message
+                else None
+            )
             return _InteractionResult(response_message_id, bool(kwargs.get("ephemeral", False)))
 
         endpoint.callback = record
@@ -148,7 +155,7 @@ class _FollowupSend(AsyncCallRecorder):
     async def __call__(self, *args: Any, **kwargs: Any) -> Any:
         result = await super().__call__(*args, **kwargs)
         if result is None and self.callback is None and kwargs.get("wait"):
-            return MessageHarness(message_id=next(_FOLLOW_UP_IDS))
+            return MessageHarness(message_id=next(_FOLLOW_UP_IDS), ephemeral=bool(kwargs.get("ephemeral")))
         return result
 
 
@@ -230,7 +237,7 @@ class InteractionHarness:
         self.guild_locale = "en-US"
         self.extras: dict[Any, Any] = {}
         self.command: Any = None
-        self.response = _InteractionResponseHarness(message_id)
+        self.response = _InteractionResponseHarness(self)
         self.followup = _FollowupHarness()
         self.original_response = AsyncCallRecorder(result=self.message)
         self.edit_original_response = AsyncCallRecorder(result=self.message)

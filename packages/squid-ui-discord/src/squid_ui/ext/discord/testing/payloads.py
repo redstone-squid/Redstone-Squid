@@ -1,7 +1,6 @@
 """Inspect serialized component payloads and check supported Discord limits."""
 
 from collections.abc import Iterator
-from dataclasses import replace
 from typing import Any
 
 import discord
@@ -43,10 +42,50 @@ def _check_string(problems: list[str], component: ComponentPayload, key: str, li
         problems.append(f"{where} {key} is {len(value)} chars (limit {limit})")
 
 
+def _control_problems(components: list[ComponentPayload], limits: ComponentLimits) -> list[str]:
+    problems: list[str] = []
+    for component in components:
+        _check_string(problems, component, "custom_id", limits.custom_id, "component")
+        match component.get("type"):
+            case 1:
+                items = component.get("components", [])
+                if any(item.get("type") in {3, 5, 6, 7, 8} for item in items):
+                    if len(items) != 1:
+                        problems.append("a select must occupy its own row")
+                elif len(items) > limits.row_buttons:
+                    problems.append(f"row holds {len(items)} buttons (limit {limits.row_buttons})")
+            case 2:
+                for name, used, cap in limits.button_overflows(component.get("label"), component.get("url")):
+                    problems.append(f"{name} is {used} chars (limit {cap})")
+            case 3 | 5 | 6 | 7 | 8 | 21 | 22:
+                options = component.get("options", [])
+                if component["type"] not in {21, 22}:
+                    for name, used, cap in limits.select_overflows(component.get("placeholder"), len(options)):
+                        problems.append(f"{name} is {used} (limit {cap})")
+                for option in options:
+                    for name, used, cap in limits.option_overflows(
+                        option.get("label", ""), option.get("value", ""), option.get("description")
+                    ):
+                        problems.append(f"{name} is {used} chars (limit {cap})")
+            case 4:
+                _check_string(problems, component, "placeholder", limits.text_input_placeholder, "text input")
+                max_length = component.get("max_length")
+                cap = limits.text_input_value
+                if max_length is not None:
+                    if max_length > cap:
+                        problems.append(f"text input max_length {max_length} (limit {cap})")
+                    cap = min(max_length, cap)
+                _check_string(problems, component, "value", cap, "text input")
+            case 18:
+                _check_string(problems, component, "label", limits.label_text, "label")
+                _check_string(problems, component, "description", limits.label_description, "label")
+    return problems
+
+
 def payload_problems(components: list[ComponentPayload], *, limits: V2Limits = LIMITS) -> list[str]:
     """Report the component counts and string lengths checked by this helper."""
-    problems: list[str] = []
     flattened = list(iter_component_payloads(components))
+    problems = _control_problems(flattened, limits.components)
 
     if len(flattened) > limits.total_components:
         problems.append(f"{len(flattened)} components (limit {limits.total_components})")
@@ -57,28 +96,6 @@ def payload_problems(components: list[ComponentPayload], *, limits: V2Limits = L
 
     for component in flattened:
         match component.get("type"):
-            case 2:
-                _check_string(problems, component, "label", limits.components.button_label, "button")
-                _check_string(problems, component, "custom_id", limits.components.custom_id, "button")
-            case 3:
-                _check_string(problems, component, "placeholder", limits.components.select_placeholder, "select")
-                options = component.get("options", [])
-                if len(options) > limits.components.select_options:
-                    problems.append(f"{len(options)} select options (limit {limits.components.select_options})")
-                for option in options:
-                    _check_string(problems, option, "label", limits.components.option_label, "option")
-                    _check_string(problems, option, "value", limits.components.option_value, "option")
-                    _check_string(problems, option, "description", limits.components.option_description, "option")
-            case 4:
-                _check_string(
-                    problems, component, "placeholder", limits.components.text_input_placeholder, "text input"
-                )
-                _check_string(problems, component, "value", limits.components.text_input_value, "text input")
-                max_length = component.get("max_length")
-                if max_length is not None and max_length > limits.components.text_input_value:
-                    problems.append(f"text input max_length {max_length} (limit {limits.components.text_input_value})")
-            case 5 | 6 | 7 | 8:
-                _check_string(problems, component, "placeholder", limits.components.select_placeholder, "select")
             case 9:
                 texts = component.get("components", [])
                 if len(texts) > limits.section_texts:
@@ -89,12 +106,8 @@ def payload_problems(components: list[ComponentPayload], *, limits: V2Limits = L
                     problems.append(f"{len(items)} gallery items (limit {limits.gallery_items})")
                 for item in items:
                     _check_string(problems, item, "description", limits.gallery_item_description, "gallery item")
-            case 18:
-                _check_string(problems, component, "label", limits.components.label_text, "label")
-                _check_string(problems, component, "description", limits.components.label_description, "label")
-            case _:
-                pass
-
+            case 11:
+                _check_string(problems, component, "description", limits.gallery_item_description, "thumbnail")
     return problems
 
 
@@ -107,9 +120,12 @@ def modal_problems(payload: dict[str, Any], *, limits: ComponentLimits = COMPONE
     components = payload.get("components", [])
     if len(components) > limits.modal_components:
         problems.append(f"modal holds {len(components)} components (limit {limits.modal_components})")
-    # A modal holds no gallery or section, so only the component half of the V2
-    # table can matter; carry the caller's over so an overridden cap still applies.
-    problems.extend(payload_problems(components, limits=replace(LIMITS, components=limits)))
+    _check_string(problems, payload, "custom_id", limits.custom_id, "modal")
+    flattened = list(iter_component_payloads(components))
+    problems.extend(_control_problems(flattened, limits))
+    for component in flattened:
+        if component.get("type") == 10:
+            _check_string(problems, component, "content", limits.modal_text, "modal display")
     return problems
 
 
