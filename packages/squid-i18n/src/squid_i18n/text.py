@@ -230,7 +230,7 @@ class Text:
     def has_comparable_bindings(self) -> bool:
         """Whether equality of two such texts implies equal resolution in the same catalog.
 
-        Translations can defer conversion of live values, including custom timezones.
+        Dates can depend on custom timezones and numeric subclasses can override formatting.
         """
 
         def stable(value: object) -> bool:
@@ -391,6 +391,13 @@ def _translate(template: Template | str, key: str | None, *, markdown: bool) -> 
             )
         if captured.conversion:
             value = Formatter().convert_field(value, captured.conversion)
+        elif type(value) is not str and not isinstance(value, Text | NumberExpression | DateTimeExpression):
+            # Capture live objects once, leaving only locale-aware formatting
+            # and nested translations for the reader's catalog.
+            if isinstance(value, TextValue):
+                value = value.as_text()
+            elif not isinstance(value, int | float | Decimal | date):
+                value = str(value)
         if slot.name in bindings and _binding_key(bindings[slot.name]) != _binding_key(value):
             msg = f"Conflicting captured values for {slot.name}"
             raise DeclarationError(msg)
