@@ -102,7 +102,9 @@ OPTION_NAMES = {
 DEVELOPER_OPTIONS = frozenset({"style", "currency", "timeZone"})
 
 
-def checked_options(function: str, options: Mapping[str, Option | None]) -> tuple[tuple[str, Option], ...]:
+def checked_options(
+    function: str, options: Mapping[str, Option | None], *, fluent: bool = False
+) -> tuple[tuple[str, Option], ...]:
     """Validate literal formatting options independently of the captured value."""
     if not options:
         return ()
@@ -122,18 +124,24 @@ def checked_options(function: str, options: Mapping[str, Option | None]) -> tupl
                 msg = f"Unknown time zone: {zone}"
                 raise DeclarationError(msg) from error
     else:
-        _check_number_options(options)
+        options = _number_options(options, fluent=fluent)
     return tuple((key, option) for key, option in options.items() if option is not None)
 
 
-def _check_number_options(options: Mapping[str, Option | None]) -> None:
+def _number_options(options: Mapping[str, Option | None], *, fluent: bool) -> Mapping[str, Option | None]:
     style = options.get("style", "decimal")
     if style not in ("decimal", "percent", "currency"):
         msg = f"Invalid numeric style: {style}"
         raise DeclarationError(msg)
     currency = options.get("currency")
-    if (style == "currency" or currency is not None) and (not isinstance(currency, str) or not currency.strip()):
-        msg = "Currency formatting requires a currency code"
+    if style == "currency":
+        if not isinstance(currency, str) or len(currency) != 3 or not currency.isascii() or not currency.isalpha():
+            msg = "Currency formatting requires a three-letter currency code"
+            raise DeclarationError(msg)
+        options = {**options, "currency": currency.upper()}
+    elif not fluent and (currency is not None or options.get("currencyDisplay") is not None):
+        # A Fluent resource inherits its numeric style from the Python binding.
+        msg = "Currency options require style='currency'"
         raise DeclarationError(msg)
     if options.get("currencyDisplay") not in (None, "symbol", "code", "name"):
         msg = "currencyDisplay must be symbol, code or name"
@@ -159,3 +167,4 @@ def _check_number_options(options: Mapping[str, Option | None]) -> None:
         if minimum is not None and maximum is not None and minimum > maximum:
             msg = f"minimum{kind}Digits exceeds maximum{kind}Digits"
             raise DeclarationError(msg)
+    return options

@@ -174,7 +174,7 @@ class _Dependencies(Visitor):
             else:
                 options[name] = argument.value.parse()["value"]
         try:
-            checked_options(function, options)
+            checked_options(function, options, fluent=True)
         except DeclarationError as error:
             msg = f"{self.key}: {error}"
             raise CatalogError(msg) from error
