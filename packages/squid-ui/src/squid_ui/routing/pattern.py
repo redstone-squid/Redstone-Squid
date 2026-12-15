@@ -208,30 +208,36 @@ class RoutePattern:
             )
             message = f"route {self.format!r} takes {list(self.params)}: {detail}"
             raise ValueError(message)
-        route_id = self.separator.join(
-            s.text if isinstance(s, _Literal) else s.converter.build(params[s.name]) for s in self.segments
-        )
-        if not self.pattern.fullmatch(route_id):
+        parts = tuple(s.text if isinstance(s, _Literal) else s.converter.build(params[s.name]) for s in self.segments)
+        route_id = self.separator.join(parts)
+        if any(not part or self.separator in part for part in parts) or not self.pattern.fullmatch(route_id):
             message = f"route {self.format!r} cannot match the id it built from {params!r}: {route_id!r}"
             raise ValueError(message)
         return route_id
 
     def match(self, route_id: str) -> dict[str, Any] | None:
         """The parameters ``route_id`` carries, or None when it belongs to another route."""
-        found = self.pattern.fullmatch(route_id)
-        if found is not None:
-            try:
-                return {
-                    name: converter.parse(found[name])
-                    for name, converter in zip(self.params, self.converters, strict=True)
-                }
-            except ValueError:
-                # A converter's pattern admitted something its parse rejects: not our id.
-                return None
-        for alias in self._alias_routes:
-            if (params := alias.match(route_id)) is not None:
+        for variant in (self, *self._alias_routes):
+            if (params := variant._match_format(route_id)) is not None:
                 return params
         return None
+
+    def _match_format(self, route_id: str) -> dict[str, Any] | None:
+        """Match just this format. A table indexes the aliases separately."""
+        found = self.pattern.fullmatch(route_id)
+        if found is None:
+            return None
+        params: dict[str, Any] = {}
+        try:
+            for name, converter in zip(self.params, self.converters, strict=True):
+                value = found[name]
+                if not value or self.separator in value:
+                    return None
+                params[name] = converter.parse(value)
+        except ValueError:
+            # A converter's pattern admitted something its parse rejects.
+            return None
+        return params
 
     def _overlaps_format(self, other: RoutePattern) -> bool:
         """Whether the canonical formats of two routes admit a common id."""
@@ -282,22 +288,27 @@ class RouteTable[Endpoint]:
             message = "Cannot compare routes with different separators"
             raise ValueError(message)
 
-        # Routes with aliases or a leading parameter can span several prefixes.
-        # Check them against every bucket and consult them on every lookup.
-        first = pattern.segments[0]
-        if isinstance(first, _Literal) and not pattern.aliases:
-            bucket = self._by_first.setdefault(first.text, [])
-            candidates = (bucket, self._fallback)
-        else:
-            bucket = self._fallback
-            candidates = (*self._by_first.values(), self._fallback)
-        for group in candidates:
-            for existing, _ in group:
-                if pattern.overlaps(existing):
-                    message = f"route {pattern.format!r} overlaps the already-registered {existing.format!r}"
-                    raise ValueError(message)
+        # Variants already exclude one another. Check all of them against the
+        # table before publishing any, so an alias conflict leaves it unchanged.
+        variants = (pattern, *pattern._alias_routes)
+        for variant in variants:
+            first = variant.segments[0]
+            candidates = (
+                (self._by_first.get(first.text, ()), self._fallback)
+                if isinstance(first, _Literal)
+                else (*self._by_first.values(), self._fallback)
+            )
+            for group in candidates:
+                for existing, _ in group:
+                    if variant._overlaps_format(existing):
+                        message = f"route {variant.format!r} overlaps the already-registered {existing.format!r}"
+                        raise ValueError(message)
+
         self._separator = pattern.separator
-        bucket.append((pattern, endpoint))
+        for variant in variants:
+            first = variant.segments[0]
+            bucket = self._by_first.setdefault(first.text, []) if isinstance(first, _Literal) else self._fallback
+            bucket.append((variant, endpoint))
 
     def match(self, value: str) -> tuple[Endpoint, dict[str, Any]] | None:
         if self._separator is None:
@@ -305,7 +316,7 @@ class RouteTable[Endpoint]:
         first = value.partition(self._separator)[0]
         for group in (self._by_first.get(first, ()), self._fallback):
             for pattern, endpoint in group:
-                arguments = pattern.match(value)
+                arguments = pattern._match_format(value)
                 if arguments is not None:
                     return endpoint, arguments
         return None
