@@ -3,7 +3,8 @@
 
   /**
    * A toggle in a row of `FilterButton`s that shows or hides those marked `folded`, for the
-   * filters most visits don't need. Put it just before them, so opening it never moves a pill.
+   * filters most visits don't need. Put it after them, at the end of the row, so it never sits
+   * between the pills it reveals.
    * It is a native `<details>`, so it works without JavaScript; `ontoggle` reports each change
    * once hydrated, such as to remember it.
    */

@@ -402,11 +402,6 @@
   )}
 </FilterButton>
 <!-- Most visits don't need creator, tags or measurements, so they fold away unless in use. -->
-<FilterMore
-  open={moreOpen}
-  labels={{ more: m.recordsFilterMore(), fewer: m.recordsFilterFewer() }}
-  ontoggle={remember}
-/>
 {#if creatorFilter}
   <FilterButton
     folded
@@ -476,6 +471,11 @@
     </FilterPanel>
   </FilterButton>
 {/each}
+<FilterMore
+  open={moreOpen}
+  labels={{ more: m.recordsFilterMore(), fewer: m.recordsFilterFewer() }}
+  ontoggle={remember}
+/>
 {#if hasFilters(filters) || (builds && url.searchParams.has("q"))}
   <Link href={go(builds ? { ...NO_FILTERS, q: null } : NO_FILTERS)} variant="standalone"
     >{builds ? m.buildsClearFilters() : m.recordsClearFilters()}</Link
