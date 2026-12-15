@@ -202,7 +202,9 @@ class HtmlFormRenderer:
                 form=scene.HtmlFormRef(form_key, field.key),
             )
         elif isinstance(field, form_types.ChoiceField | form_types.MultiChoiceField) or (
-            isinstance(field, form_types.ScaleField) and field.maximum - field.minimum < _MAX_SCALE_OPTIONS
+            isinstance(field, form_types.ScaleField)
+            and field.maximum - field.minimum < _MAX_SCALE_OPTIONS
+            and (prefill in (None, "") or any(str(point) == prefill for point in field.points))
         ):
             control = self._select(field, prefill, form_key, common)
         else:
@@ -226,9 +228,7 @@ class HtmlFormRenderer:
                 form_types.DateField | form_types.TimeField | form_types.DateTimeField | form_types.ZonedDateTimeField,
             ):
                 input_type, prefill, extra = _temporal_input(field, _scalar(prefill))
-                if input_type == "datetime-local" and isinstance(
-                    field, form_types.DateTimeField | form_types.ZonedDateTimeField
-                ):
+                if isinstance(field, form_types.DateTimeField | form_types.ZonedDateTimeField):
                     label_text += (scene.HtmlText(f" ({field.timezone})"),)
             elif isinstance(field, form_types.BoolField):
                 input_type = "checkbox"
