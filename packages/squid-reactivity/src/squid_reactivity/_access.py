@@ -46,12 +46,8 @@ class ReactiveStateOwner(SubscriptionSource, Protocol):
 
 
 _CURRENT_TRANSACTION: ContextVar[_TransactionEngine | None] = ContextVar("squid_reactivity_transaction", default=None)
-"""Transaction overlay used by field descriptors during staging.
-
-Access from another thread is rejected. Only its owning task may write.
-Child tasks inherit the same transaction object;
-closed overlays are ignored for reads and rejected for writes. Publication resets
-this slot before notifying consumers, so callbacks cannot join a finished overlay.
+"""Child tasks inherit the overlay. Only the owning task may write.
+Publication resets this slot before notifying consumers.
 """
 
 
@@ -76,24 +72,16 @@ def _current_transaction() -> _TransactionEngine | None:
 
 
 def _active() -> _TransactionEngine | None:
-    """Return the open transaction used for reads, ignoring a finished context.
-
-    A child task may retain a transaction after its context exits. Reads then
-    use committed state, while writes through that context are rejected.
-    """
+    """Return the open transaction for reads, falling back to committed state after close."""
     current = _current_transaction()
     return None if current is None or current.closed else current
 
 
 @contextmanager
 def block_writes(reason: str) -> Generator[None]:
-    """Temporarily reject writes through the current transaction.
+    """Temporarily reject writes through the current transaction, if any.
 
-    The transaction retains its staged work and resumes normal writes when the scope
-    exits. With no transaction, this context does nothing. Unlike read_only(), it does
-    not establish a general restriction on reactive writes outside transactions.
-
-    Undo integrations use this while running external inverses, before restoring fields
+    Undo uses this while running external inverses, before restoring fields
     whose values would otherwise overwrite additional staged changes.
     """
     current = _current_transaction()

@@ -33,15 +33,12 @@ def _name(function: Callable[..., object]) -> str:
 
 
 class Subscriptions:
-    """Update a consumer's subscriptions without missing changes during the transition.
+    """Update a consumer's subscriptions without missing changes.
 
-    stage() subscribes to new addresses while retaining the previous subscriptions.
-    commit() accepts the candidate set; discard() restores the previous set. Only one
-    candidate may be staged at a time. close() releases everything.
-
-    Topics carry their bus and cell addresses carry their source. A consumer that
-    recomputes after a notification stages the addresses its new result read, and
-    commits once that result has replaced the old one.
+    stage() adds the new addresses while retaining the old ones. Once the
+    consumer accepts the new result, commit() drops obsolete subscriptions.
+    discard() instead restores the old set. Only one set may be staged at
+    a time. close() releases everything.
     """
 
     def __init__(self, callback: Callable[[DependencyAddress], None]) -> None:
@@ -190,11 +187,7 @@ class _QueuedConsumer:
 
 
 class ChangeListener[ValueT](_QueuedConsumer):
-    """A running on_change() registration. Close it to stop the calls.
-
-    Models hold their listeners weakly, so a listener that nothing refers to stops
-    without being closed. Keep it for as long as you want the calls.
-    """
+    """Compare each read with the last successful value before calling back."""
 
     def __init__(self, read: Callable[[], ValueT], callback: Callable[[ValueT], None]) -> None:
         super().__init__()
@@ -230,11 +223,7 @@ class ChangeListener[ValueT](_QueuedConsumer):
 
 
 class Effect(_QueuedConsumer):
-    """A running effect() registration. Close it to stop the effect.
-
-    Models hold their effects weakly, so an effect that nothing refers to stops
-    without being closed. Keep it for as long as the effect should run.
-    """
+    """Run a function with cleanup between runs and on close."""
 
     def __init__(self, run: Callable[[], Callable[[], None] | None]) -> None:
         super().__init__()
@@ -294,60 +283,40 @@ class Effect(_QueuedConsumer):
 def on_change[ValueT](read: Callable[[], ValueT], callback: Callable[[ValueT], None]) -> ChangeListener[ValueT]:
     """Call `callback` with the new value whenever the result of `read` changes.
 
-    `read` runs once now, to learn what it depends on, and again after a change to
-    anything it read. It is read-only, like a computed function. `callback` runs only
-    when the new result differs from the last one, so a write that leaves the result
-    equal is not reported. It is not called for the initial value.
+    The read-only function `read` establishes the initial value without
+    calling `callback`. It runs again when its inputs change. Both functions
+    see committed state. A commit can trigger at most one callback after
+    subscriber notifications and result hooks. Rollback triggers none.
 
-    One transaction produces at most one call, and one that rolls back produces
-    none. The call is made after the commit has notified its other subscribers and
-    run its result callbacks. Both functions see committed state.
+    For example, ``on_change(lambda: cart.total, update_badge)`` reports a
+    change in total. Swapping two items of the same price leaves it silent.
 
-    Listeners run one after another, in the order they were first notified, and
-    never while the code that caused the change still has a transaction open.
-
-    `callback` may not assign reactive state directly; to write, it opens its own
-    transaction(...). Listeners affected by that transaction run after those
-    already waiting, so each sees a cause before its consequences. A listener
-    that reruns 100 times for one change is treated as a loop: an error naming
-    the callback is logged and its remaining runs for that change are skipped.
-    It stays subscribed and runs again after the next change.
-
-    An exception from either function is logged and does not reach the code that
-    made the change.
-
-    For example, ``on_change(lambda: cart.total, update_badge)`` calls
-    ``update_badge(total)`` after a commit changes the total, but not after one
-    that swaps two items of the same price.
+    To write, `callback` must open its own transaction. Affected listeners
+    join the queue behind those already waiting. The queue allows 100 runs
+    per listener per pass and logs any further attempts as a loop. The
+    listener stays subscribed. Errors during delivery are logged.
 
     Returns:
-        The listener. Keep a reference to it and close it to stop the calls.
+        The listener. Models hold it weakly, so keep a reference and close
+        it to stop the calls.
     """
     return ChangeListener(read, callback)
 
 
 def effect(run: Callable[[], Callable[[], None] | None]) -> Effect:
-    """Run `run` now, and again whenever reactive state it read has changed.
+    """Run `run` now and again when a value it read changes.
 
-    Each run records what it read, so an effect follows the branch it took. Unlike
-    a computed function or the `read` of on_change(), an effect may assign reactive
-    state. Each assignment publishes at once unless the effect opens a transaction.
+    Each run tracks its own reads. It may return a cleanup function to call
+    before the next run and on close. Use on_change() to act on a return value.
 
-    `run` returns None, or a function that cleans up after that run. The cleanup is
-    called before the next run and when the effect is closed. To act on a value a
-    function returns, use on_change() instead.
+    Effects and on_change() listeners share a queue in notification order.
+    If created or triggered inside a transaction, an effect waits for it to
+    finish, including subscriber notifications and result callbacks.
 
-    An effect never runs while the code that created or triggered it has a
-    transaction open; it runs when that transaction ends, after the commit has
-    notified its subscribers and run its result callbacks. Effects and on_change()
-    listeners share one queue and run in the order they were first notified.
-
-    An effect that assigns something it reads runs again, until a run changes
-    nothing. One that reruns 100 times for a single change is treated as a loop:
-    an error naming `run` is logged and its remaining runs for that change are
-    skipped. The effect stays active and runs again after the next change to what
-    it last read. An exception from `run` is logged; the effect reruns after the
-    next change to what it read before failing.
+    An effect can write directly or group assignments in a transaction.
+    Writing a value it reads can queue it again. The queue allows 100 runs
+    per effect per pass, then skips further attempts and logs the loop.
+    If a run raises, the effect logs the error and keeps watching what it read.
 
     For example, this keeps a stored total in step with two fields::
 
@@ -358,6 +327,7 @@ def effect(run: Callable[[], Callable[[], None] | None]) -> Effect:
         totals = effect(update_total)
 
     Returns:
-        The effect. Keep a reference to it and close it to stop it.
+        The effect. Models hold it weakly, so keep a reference and close
+        it to stop updates.
     """
     return Effect(run)

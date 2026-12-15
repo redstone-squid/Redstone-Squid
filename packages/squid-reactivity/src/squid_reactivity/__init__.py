@@ -20,11 +20,11 @@ Follow one effect through a change of inputs.
 
 Each reader records its direct inputs in Dependencies (_tracking).
 
-    Effect             -> selected             -> detailed, apples
-    subscriptions         _computed               _model, _cells
+    effect                -> selected                 -> detailed, apples
+    subscriptions.Effect     _computed._ComputedNode     _cells._Cell
 
-The effect follows these dependencies to find the addresses to subscribe
-to. Both fields can notify the effect directly.
+Each state() descriptor in _model gives its cell a notification address.
+The computed property has none, so the effect subscribes to both cells.
 
 The transaction stages the write to detailed. Commit publishes it and
 notifies subscribers. The thread's listener queue (_runtime) waits until

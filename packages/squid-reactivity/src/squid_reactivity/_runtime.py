@@ -68,15 +68,10 @@ class _ThreadState(local):
     def deliver(self) -> None:
         """Run queued listeners in the order they were first notified.
 
-        A listener that changes state queues the listeners it affects behind those already
-        waiting, so each one sees a cause before its consequences. Nothing runs while a
-        hold() block is open or while the calling code has a transaction open; that
-        transaction runs the queue when it finishes.
-
-        The queue can start inside whatever code made the last change: a computed function
-        initializing an object, or a task that inherited a finished transaction. Listeners
-        do not belong to that code, so they run without its transaction, read policy,
-        write restriction, or dependency capture.
+        The caller might be initializing a model inside a computed function
+        or running in a task that inherited a closed transaction. Listeners
+        run outside that caller's transaction, read policy, write restrictions
+        and dependency capture.
         """
         if self.holds or not self.listeners:
             return

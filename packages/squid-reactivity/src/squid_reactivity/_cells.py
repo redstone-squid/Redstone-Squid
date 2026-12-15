@@ -113,13 +113,10 @@ _MISSING: Final = _Missing.VALUE
 
 
 class _Cell[ValueT](_ReactiveSource):
-    """Store one field's value, version, identity, and optional notification address.
+    """Store one field's value, version and optional notification address.
 
-    Reads return the active transaction's pending value when present and otherwise
-    use committed storage. An unassigned cell contains _MISSING, distinct from None.
-    Addressed reads can become transaction preconditions and reactive dependencies.
-
-    VersionSource uses an unassigned cell to participate in transaction read checks.
+    _MISSING distinguishes an unassigned cell from a field set to None.
+    VersionSource leaves its cell unassigned and uses only its version.
     """
 
     __slots__ = ("__weakref__", "_address", "identity", "reversible", "revision", "value")
