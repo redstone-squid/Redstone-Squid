@@ -96,7 +96,7 @@ class ComponentDriver[StateT, RenderTargetT: RenderTarget = RenderTarget, Contex
         self.on_change = on_change
         self.handlers = dict(handlers or {})
         self.finish_actions = frozenset(finish_actions)
-        self._tracking: tuple[HistoryRecorder, TextLike] | None = None
+        self._tracking: ui.Recording | None = None
 
     def track[T](
         self,
@@ -120,7 +120,7 @@ class ComponentDriver[StateT, RenderTargetT: RenderTarget = RenderTarget, Contex
             self.machine_state = restore(self.machine_state, values)
 
         recorder = history.project(read=lambda: select(self.machine_state), restore=restore_values, enabled=enabled)
-        self._tracking = recorder, label
+        self._tracking = ui.Recording(recorder, label)
         return recorder
 
     @property
@@ -147,8 +147,7 @@ class ComponentDriver[StateT, RenderTargetT: RenderTarget = RenderTarget, Contex
         previous = self.machine_state
         current = self.machine.transition(previous, action_name, values=values, submitted=submitted)
         if self._tracking is not None:
-            recorder, label = self._tracking
-            recorder.record(event.transaction, label)
+            self._tracking.record(event.transaction)
         self.machine_state = current
         transition_event = TransitionEvent(event, action_name, previous, current, values, submitted)
         if self.on_change is not None:

@@ -16,10 +16,10 @@ Create an `ui.History()` directly to share a stack.
 | Selected local values | A recorder from `project` or `track` | Current values match the recorded result |
 | A saved edit | `history.accept_committed(...)` | Application checks authority and revisions |
 
-A stack and a projection both implement `ui.runtime.HistoryRecorder`.
-Pass one to `ui.action`, `ui.form_trigger` or a [command](../../packages/squid-ui/README.md#passing-interactions-to-components).
-A form records the accepted submission. Opening it or asking the user to
-retry leaves history alone. Reserve at most one entry per stack per action.
+Pass a stack or projection to `ui.action` or `ui.form_trigger` to use the
+control's label. For a [command](../../packages/squid-ui/README.md#passing-interactions-to-components),
+use `record=ui.Recording(recorder, "Rename")`. Forms record only accepted
+submissions. Reserve at most one entry per stack per action.
 
 ## Keep navigation out of history
 

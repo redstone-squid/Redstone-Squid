@@ -26,6 +26,12 @@ from squid_i18n import (
     tr,
 )
 
+
+def capture_label(value: TextLike) -> str | Text:
+    """Snapshot a label for later display, preserving plain strings and deferred translations."""
+    return str.__str__(value) if isinstance(value, str) else Text(value)
+
+
 __all__ = [
     "NEUTRAL",
     "Localization",
@@ -33,6 +39,7 @@ __all__ = [
     "Text",
     "TextLike",
     "TextValue",
+    "capture_label",
     "current_localization",
     "discord_markup",
     "discord_text",

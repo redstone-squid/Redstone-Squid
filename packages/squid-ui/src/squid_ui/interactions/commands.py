@@ -4,7 +4,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, Generic, Self, TypeVar, override
 
-from squid_ui.content.text import Text, TextLike
+from squid_ui.content.text import TextLike, capture_label
 from squid_ui.interactions import ActionBinding, ActionEvent, ActionEventView, ActionMode, BusySpec
 from squid_ui.interactions.guards import Guard
 from squid_ui.interactions.handlers import _HandlerBinder, _HandlerComposition
@@ -60,8 +60,7 @@ class Recording:
         # Relabeling a recorder must replace its earlier override.
         if isinstance(self.history, Recording):
             object.__setattr__(self, "history", self.history.history)
-        if not isinstance(self.label, str):
-            object.__setattr__(self, "label", Text(self.label))
+        object.__setattr__(self, "label", capture_label(self.label))
 
     def record(self, transaction: Transaction, label: TextLike = "") -> None:
         """Reserve the edit under the explicit label even if a control supplies its own."""

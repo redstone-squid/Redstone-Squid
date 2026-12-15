@@ -37,7 +37,7 @@ from squid_reactivity.transactions import (
     fresh_transaction,
     strong_read,
 )
-from squid_ui.content.text import TextLike, source_text
+from squid_ui.content.text import TextLike, capture_label, source_text
 from squid_ui.errors import SquidUiError
 
 
@@ -62,7 +62,7 @@ class _Projection[T]:
         with strong_read():
             if not self.active:
                 return
-            capture = _Capture(self, label, self.read(), self.history._cleared)
+            capture = _Capture(self, capture_label(label), self.read(), self.history._cleared)
         self.history._reserve(transaction, capture.committed)
         enlist(self.history, lambda: capture)
 
@@ -353,6 +353,8 @@ class History:
         commits do not create another normal history entry.
         """
 
+        label = capture_label(label)
+
         def committed(commit: TransactionCommit) -> None:
             plan = ReversalPlan.from_commit(commit)
             if plan.cells or plan.participants:
@@ -366,6 +368,7 @@ class History:
         Pass the active transaction that successfully saved the change. The operation owns
         authorization, concurrency checks, and its inverse receipt.
         """
+        label = capture_label(label)
         self._reserve(
             transaction,
             lambda commit: self._push(HistoryEntry(label, commit.context.transaction_id, operation)),
@@ -388,7 +391,7 @@ class History:
         for entry in (*self._undoable, *self._redoable):
             if entry.original_transaction_id == operation_id:
                 return entry
-        entry = HistoryEntry(label, operation_id, operation, targets=targets)
+        entry = HistoryEntry(capture_label(label), operation_id, operation, targets=targets)
         self._push(entry)
         return entry
 
