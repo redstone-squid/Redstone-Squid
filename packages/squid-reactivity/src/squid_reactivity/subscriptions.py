@@ -359,8 +359,8 @@ def on_change[ValueT](read: Callable[[], ValueT], callback: Callable[[ValueT], N
     see committed state. A commit can trigger at most one callback after
     subscriber notifications and result hooks. Rollback triggers none.
 
-    For example, ``on_change(lambda: cart.total, update_badge)`` reports a
-    change in total. Swapping two items of the same price leaves it silent.
+    Keep the handle with ``listener = on_change(lambda: cart.total, update_badge)``.
+    Swapping two items of the same price leaves the listener silent.
 
     To write, `callback` must open its own transaction. Affected listeners
     join the queue behind those already waiting. The queue allows 100 runs

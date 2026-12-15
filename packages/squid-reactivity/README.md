@@ -122,8 +122,8 @@ called for the starting value, and cannot assign a field directly: to write, it 
 
 Both follow the same rules:
 
-- Models hold them weakly. Keep the returned object for as long as it should run, and close
-  it when you are done.
+- Keep the returned handle. Models hold it weakly. Use `with` or `close()` to run effect
+  cleanup. Dropping the handle alone skips cleanup.
 - They run after the commit has told its other subscribers and run its `after_commit`
   callbacks, never while the code that made the change still has a transaction open.
 - They run one at a time, in the order they were notified. When one of them changes state,
@@ -139,19 +139,14 @@ Both follow the same rules:
 `effect` and `on_change` rerun as soon as the commit has been announced. A consumer that
 needs to choose when to recompute, such as a renderer that delivers its result later, uses the parts underneath.
 
-`observe_reads()`, used above, yields a `Dependencies` object and adds to it every field the
-block reads, directly or through computed values. Use it after the block has finished. It
-answers two questions:
+`observe_reads()` yields a `Dependencies` object that records direct reads and reads
+through computed values. After the block finishes, `dependencies.addresses()` returns
+a `tuple[DependencyAddress, ...]` containing the topics and cells to watch.
 
-- `dependencies.addresses() -> tuple[Any, ...]`: which fields should I listen to?
-- `dependencies.current() -> bool`: is what I computed still correct?
-
-A notification says that a field you read was written, not that your result is wrong. If
-the block read a computed `parity := count % 2`, changing `count` from 1 to 3 notifies you,
-but `parity` is the same and `current()` is still true. Check `current()` when you are
-notified, and skip the recomputation if nothing you read has a new value.
-
-To listen, give the resolved addresses (`Topic` or `CellAddress`) to `Subscriptions`:
+On notification, check `dependencies.current()`. If true, reuse the result. For example,
+changing a count from 1 to 3 preserves its parity. A computed value may also switch
+to a different input with the same value. Refresh subscriptions from `addresses()`
+after validation even when you reuse the result.
 
 ```python
 from squid_reactivity.subscriptions import Subscriptions
