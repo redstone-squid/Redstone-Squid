@@ -22,7 +22,7 @@ from squid_storage.backends._sql import (
     _encode_scope,
     _validate_table_name,
 )
-from squid_storage.scoped import Slot, SlotVersionError
+from squid_storage.scoped import Slot
 from squid_storage.sessions import (
     AdmissionToken,
     ClaimToken,
@@ -533,12 +533,25 @@ class SQLiteScopedStore(_SQLiteStore):
         return str(row[0]), row[1]
 
     def _put[S: Hashable, V](self, slot: Slot[S, V], scope_key: str, payload: str, ttl_seconds: float | None) -> None:
-        now = self._clock()
-        expires_at = None if ttl_seconds is None else now + ttl_seconds
         with self._connection() as connection, connection:
-            result = connection.execute(
+            connection.execute("BEGIN IMMEDIATE")
+            now = self._clock()
+            # SQLite's INTEGER affinity also allows fractional and text versions.
+            # Check live rows under the writer lock with the same rules as reads.
+            row = connection.execute(
                 f"""
-                INSERT INTO {self.table_name} AS live
+                SELECT version FROM {self.table_name}
+                WHERE slot_name = ? AND scope_key = ?
+                  AND (expires_at IS NULL OR expires_at > ?)
+                """,
+                (slot.name, scope_key, now),
+            ).fetchone()
+            if row is not None:
+                slot.check_version(row[0])
+            expires_at = None if ttl_seconds is None else now + ttl_seconds
+            connection.execute(
+                f"""
+                INSERT INTO {self.table_name}
                     (slot_name, scope_key, payload, version, ttl_seconds, expires_at)
                 VALUES (?, ?, ?, ?, ?, ?)
                 ON CONFLICT(slot_name, scope_key) DO UPDATE SET
@@ -546,12 +559,9 @@ class SQLiteScopedStore(_SQLiteStore):
                     version = excluded.version,
                     ttl_seconds = excluded.ttl_seconds,
                     expires_at = excluded.expires_at
-                WHERE live.version <= excluded.version OR live.expires_at <= ?
                 """,
-                (slot.name, scope_key, payload, slot.version, ttl_seconds, expires_at, now),
+                (slot.name, scope_key, payload, slot.version, ttl_seconds, expires_at),
             )
-            if result.rowcount == 0:
-                raise SlotVersionError.newer(slot)
 
     def _drop(self, slot_name: str, scope_key: str) -> bool:
         with self._connection() as connection, connection:

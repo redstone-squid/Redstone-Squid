@@ -420,15 +420,22 @@ class PostgresScopedStore(_PostgresStore):
     async def get[S: Hashable, V](self, slot: Slot[S, V], scope: S, *, touch: bool = False) -> V | None:
         scope_key = _encode_scope(scope, self._scope_encoder)
         await self._initialize()
-        query = f"""
-            SELECT payload, version, ttl_seconds IS NOT NULL AS expiring
-            FROM {self.table_name}
-            WHERE slot_name = $1 AND scope_key = $2
-              AND (expires_at IS NULL OR expires_at > clock_timestamp())
-            """
+        source = f"FROM {self.table_name} WHERE slot_name = $1 AND scope_key = $2"
+        live = "(expires_at IS NULL OR expires_at > clock_timestamp())"
         if touch:
+            # The row may expire while FOR UPDATE waits. Check the deadline
+            # after acquiring the lock, before checking the version or renewing.
             async with self.pool.acquire() as connection, connection.transaction():
-                row = await connection.fetchrow(f"{query} FOR UPDATE", slot.name, scope_key)
+                row = await connection.fetchrow(
+                    f"""
+                    WITH locked AS MATERIALIZED (
+                        SELECT payload, version, ttl_seconds, expires_at {source} FOR UPDATE
+                    )
+                    SELECT payload, version, ttl_seconds IS NOT NULL AS expiring FROM locked WHERE {live}
+                    """,
+                    slot.name,
+                    scope_key,
+                )
                 if row is not None and row["expiring"]:
                     slot.check_version(row["version"])
                     await connection.execute(
@@ -441,8 +448,8 @@ class PostgresScopedStore(_PostgresStore):
                         scope_key,
                     )
         else:
-            row = await self.pool.fetchrow(query, slot.name, scope_key)
-        return None if row is None else slot.decode(str(row["payload"]), int(row["version"]))
+            row = await self.pool.fetchrow(f"SELECT payload, version {source} AND {live}", slot.name, scope_key)
+        return None if row is None else slot.decode(row["payload"], row["version"])
 
     async def put[S: Hashable, V](
         self,
@@ -462,14 +469,13 @@ class PostgresScopedStore(_PostgresStore):
                 (slot_name, scope_key, payload, version, ttl_seconds, expires_at)
             VALUES (
                 $1, $2, $3, $4, $5,
-                CASE WHEN $5::double precision IS NULL THEN NULL
-                     ELSE clock_timestamp() + ($5 * INTERVAL '1 second') END
+                clock_timestamp() + ($5::double precision * INTERVAL '1 second')
             )
             ON CONFLICT(slot_name, scope_key) DO UPDATE SET
                 payload = excluded.payload,
                 version = excluded.version,
                 ttl_seconds = excluded.ttl_seconds,
-                expires_at = excluded.expires_at
+                expires_at = clock_timestamp() + (excluded.ttl_seconds * INTERVAL '1 second')
             WHERE live.version <= excluded.version OR live.expires_at <= clock_timestamp()
             RETURNING TRUE
             """,
