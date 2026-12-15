@@ -67,10 +67,9 @@ class ReplicaClosedError(ReplicationError, RuntimeError):
 
 
 class ReplicationResyncRequiredError(ReplicationError, RuntimeError):
-    """Outbound overflow left the pending buffer with an incomplete update history.
+    """The receiver needs earlier changes or the sender's outbound queue overflowed.
 
-    Resynchronize from the peer's version, or use a checkpoint if that history is no
-    longer available, then acknowledge the resync before draining again.
+    Export from the receiver's version or deliver a full checkpoint.
     """
 
 
@@ -400,6 +399,9 @@ class ReplicatedDocument(VersionSource):
 
         Recently seen update IDs are ignored. Imports that change backend state notify
         snapshot listeners but are not republished as local outbound updates.
+        If prerequisites are missing, ReplicationResyncRequiredError leaves the
+        envelope retryable. Deliver the missing changes before retrying.
+
         Call outside an active transaction to give the import its own remote action
         context. A nested import joins its caller's transaction and must be the
         only distinct update to this document in that transaction.

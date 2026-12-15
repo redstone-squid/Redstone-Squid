@@ -28,7 +28,11 @@ if TYPE_CHECKING:
     # `loro` is an optional backend imported lazily inside the engines, so its types are
     # only available to the checker.
     from loro import DiffBatch, LoroValue
-from squid_replication.document import ReplicationBackendIntegrityError, ReplicationCorruptUpdateError
+from squid_replication.document import (
+    ReplicationBackendIntegrityError,
+    ReplicationCorruptUpdateError,
+    ReplicationResyncRequiredError,
+)
 from squid_replication.model import (
     ReplicatedItem,
     ReplicatedSnapshot,
@@ -1222,7 +1226,7 @@ class LoroEngine:
         before = self.version()
         branch = self.doc.fork()
         try:
-            branch.import_(update)
+            status = branch.import_(update)
             _snapshot(branch)
         except (AssertionError, TypeError, ValueError) as error:
             message = "Loro update contains invalid replicated state"
@@ -1232,6 +1236,11 @@ class LoroEngine:
                 message = "Loro update bytes are corrupt or incompatible"
                 raise ReplicationCorruptUpdateError(message) from error
             raise
+        if status.pending is not None:
+            # A pending update would live only on this disposable fork. Refuse
+            # the whole envelope so its ID stays retryable after a resync.
+            message = "Loro update requires earlier changes from the sender"
+            raise ReplicationResyncRequiredError(message)
         return LoroDocumentPrepared(None, update, before, branch.oplog_frontiers.encode(), ())
 
     def _version_vector(self, version: bytes) -> Any:

@@ -54,9 +54,10 @@ released token beyond that boundary returns a typed conflict. `document.checkpoi
 transport envelope suitable for host-owned authenticated storage, and `document.version()` supplies the
 opaque value used by `export_since(version)` for incremental transfers.
 
-When `drain_updates()` raises `ReplicationResyncRequiredError`, capture a resync for the peer.
-Omit the version to send a full checkpoint. Acknowledge successful delivery with the same local
-receipt. Later commits stay queued, and a further overflow requires another resync.
+`ReplicationResyncRequiredError` means the sender's queue overflowed during `drain_updates()`
+or a Loro `import_update()` needs earlier changes. Retry the import after delivering the missing
+updates, or resync from the receiver's version. Omit the version for a full checkpoint.
+Acknowledge successful delivery on the sender. Later commits stay queued.
 
 ```python
 resync = document.prepare_resync(peer_version)
