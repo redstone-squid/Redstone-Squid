@@ -125,7 +125,9 @@ class BrowseSession[ItemT](Reactive):
 
     def replace(self, batch: Batch[ItemT]) -> None:
         """Seed an already fetched overview and supersede any in-flight request."""
-        self.capabilities.validate(batch, self.page_size)
+        # A window presentation still has to honor the source's grouping guarantees.
+        capabilities = self.capabilities if self.numbered else self.source.capabilities
+        capabilities.validate(batch, self.page_size)
         self._publish(BrowseSnapshot(LoadedBatch.from_batch(batch, self.identity)))
 
     def reset(self, source: BatchSource[ItemT]) -> None:
@@ -223,10 +225,15 @@ class BrowseSession[ItemT](Reactive):
 
     def refresh(self) -> None:
         current = self.snapshot
-        target = None
-        if current is not None:
-            target = current.anchor if self.displayed.sequence <= current.sequence else None
-            target = current.focus or target or self._anchor()
+        if current is None:
+            # Until the first batch arrives, the request owns the starting position.
+            if self._request is not None and self._request.movement in ("refresh", "seek"):
+                self.retry()
+            else:
+                self._start(_Request(None, "refresh"))
+            return
+        target = current.anchor if self.displayed.sequence <= current.sequence else None
+        target = current.focus or target or self._anchor()
         self._start(_Request(current, "refresh", target=target))
 
     def go_to_page(self, page: int, *, size: int | None = None) -> None:
