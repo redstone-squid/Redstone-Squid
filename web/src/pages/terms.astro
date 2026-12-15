@@ -1,6 +1,7 @@
 ---
-import PlaceholderPage from "@/layouts/PlaceholderPage.astro";
+import { termsRoute } from "@/navigation/site";
+import MarkdownPage from "@/layouts/MarkdownPage.astro";
 import * as m from "@/locales/messages.gen";
 ---
 
-<PlaceholderPage title={m.termsTitle} />
+<MarkdownPage document="terms" title={m.termsTitle()} canonicalPath={termsRoute.path} />

@@ -2,7 +2,7 @@
 import { searchRoute } from "@/features/catalogue/search-route";
 import { buildsRoute } from "@/features/catalogue/builds-route";
 import { myBuildsRoute } from "@/navigation/builds";
-import { aboutRoute, homeRoute } from "@/navigation/site";
+import { aboutRoute, homeRoute, privacyRoute, termsRoute } from "@/navigation/site";
 import { patternsRoute, restrictionsRoute, tagsRoute } from "@/navigation/tags";
 import HeaderSearch from "./HeaderSearch.astro";
 import Logo from "@/ui/favicon.svg";
@@ -128,6 +128,8 @@ const palette = {
           <a href={config.botInviteUrl} rel="noreferrer">
             {m.footerInvite()}
           </a>
+          <a href={termsRoute.href()}>{m.termsTitle()}</a>
+          <a href={privacyRoute.href()}>{m.privacyTitle()}</a>
         </nav>
       </Container>
     </footer>

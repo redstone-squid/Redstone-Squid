@@ -1,0 +1,38 @@
+---
+import type { MarkdownInstance } from "astro";
+import CatalogueLayout from "./CatalogueLayout.astro";
+import { DEFAULT_LOCALE } from "@/locales/locale";
+import Prose from "@/ui/content/Prose.svelte";
+import PageHeader from "@/ui/patterns/PageHeader.svelte";
+
+/**
+ * A page whose text is `src/locales/<locale>/<document>.md`, so it can be edited as plain
+ * Markdown. The front matter's `description` shows under the title. Locales without a copy,
+ * such as the pseudo-locale, show English. Links in the Markdown are written per locale.
+ */
+type Props = { document: string; title: string; canonicalPath: string };
+const { document, title, canonicalPath } = Astro.props;
+const documents = import.meta.glob<MarkdownInstance<{ description: string }>>("../locales/*/*.md", {
+  eager: true,
+});
+const page =
+  documents[`../locales/${Astro.locals.locale}/${document}.md`] ??
+  documents[`../locales/${DEFAULT_LOCALE}/${document}.md`];
+if (page === undefined) throw new Error(`Missing ${DEFAULT_LOCALE}/${document}.md`);
+const { description } = page.frontmatter;
+---
+
+<CatalogueLayout {title} {description} {canonicalPath}>
+  {Astro.slots.has("actions") ? (
+    <PageHeader {title} {description}>
+      <Fragment slot="actions">
+        <slot name="actions" />
+      </Fragment>
+    </PageHeader>
+  ) : (
+    <PageHeader {title} {description} />
+  )}
+  <Prose>
+    <page.Content />
+  </Prose>
+</CatalogueLayout>

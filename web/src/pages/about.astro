@@ -1,6 +1,18 @@
 ---
-import PlaceholderPage from "@/layouts/PlaceholderPage.astro";
+import { aboutRoute } from "@/navigation/site";
+import MarkdownPage from "@/layouts/MarkdownPage.astro";
 import * as m from "@/locales/messages.gen";
+import Button from "@/ui/actions/Button.svelte";
+const { config } = Astro.locals;
 ---
 
-<PlaceholderPage title={m.aboutTitle} />
+<MarkdownPage document="about" title={m.aboutTitle()} canonicalPath={aboutRoute.path}>
+  <Fragment slot="actions">
+    <Button href={config.discordCommunityUrl} rel="noreferrer">
+      {m.footerDiscord()}
+    </Button>
+    <Button href={config.botInviteUrl} rel="noreferrer">
+      {m.footerInvite()}
+    </Button>
+  </Fragment>
+</MarkdownPage>
