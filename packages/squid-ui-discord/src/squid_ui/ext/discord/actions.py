@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, Any, override
 import discord
 from squid_reactivity.operations import Cancelled
 from squid_reactivity.transactions import Transaction, TransactionCommit, TransactionContext
-from squid_ui.content.text import TextLike, discord_text, resolve_text, strong
+from squid_ui.content.text import TextLike, capture_label, discord_text, resolve_text, strong
 from squid_ui.ext.discord import delivery as deliver
 from squid_ui.ext.discord.acknowledgement import defer_once
 from squid_ui.ext.discord.conformance import conform
@@ -79,8 +79,13 @@ class ActionResponder:
         label: TextLike = "",
         record: HistoryRecorder | None = None,
     ) -> None:
-        """Present a portable form and route its submission back through this mount."""
+        """Present a form through this mount, using its title as the default edit label."""
         spec = FormSpec.of(form, on_submit=on_submit, mode=mode)
+        if record is not None:
+            if spec.mode is ActionMode.PARALLEL_READ:
+                message = "a parallel-read form submission cannot record history"
+                raise ValueError(message)
+            label = capture_label(label or spec.title)
         current = self.message_root.plan
         binding = None if current is None else current.form_bindings.get(key)
         modal = self._form_modal(

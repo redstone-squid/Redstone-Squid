@@ -178,7 +178,12 @@ class Button[ContextT = object](DiscordNode[DiscordTarget, ContextT]):
     guard: Guard | None = None
     busy: BusySpec | None = None
     record: HistoryRecorder | None = None
-    """Enter this press in history under `label` before `on_click` runs."""
+    """Record the press using the label or, for emoji-only buttons, the emoji name."""
+
+    def __post_init__(self) -> None:
+        if self.record is not None and self.mode is ActionMode.PARALLEL_READ:
+            message = "a parallel-read button cannot record history"
+            raise ValueError(message)
 
 
 @dataclass(frozen=True, slots=True)

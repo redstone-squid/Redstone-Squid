@@ -67,7 +67,7 @@ def navigation_candidate[RenderTargetT](
                 node.mode,
                 guard=node.guard,
                 busy=node.busy,
-                label=node.label or "",
+                label=node.label or (node.emoji.name if node.emoji is not None else ""),
                 record=node.record,
             )
             if isinstance(node, primitive.FormButton):
