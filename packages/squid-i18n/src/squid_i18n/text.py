@@ -20,7 +20,7 @@ from typing import Literal, LiteralString, Protocol, Self, override, runtime_che
 from squid_i18n import runtime, tree
 from squid_i18n.compiler import Declaration, compile_template
 from squid_i18n.errors import DeclarationError
-from squid_i18n.expressions import DEVELOPER_OPTIONS, DateTimeExpression, NumberExpression
+from squid_i18n.expressions import DEVELOPER_OPTIONS, DateTimeExpression, NumberExpression, capture_number
 
 _CUSTOM_EMOJI = re.compile(r"<(?P<animated>a?):(?P<name>\w+):(?P<id>\d+)>")
 
@@ -69,7 +69,7 @@ def _binding_key(value: object) -> tuple[object, ...]:
     if isinstance(value, NumberExpression | DateTimeExpression):
         return type(value), _binding_key(value.value), value.options
     if isinstance(value, datetime):
-        return type(value), value.replace(tzinfo=None), value.fold, value.tzinfo
+        return type(value), value.replace(tzinfo=None), value.fold, value.tzinfo, value.tzname()
     if isinstance(value, float):
         return type(value), value.hex()
     if isinstance(value, Decimal):
@@ -172,7 +172,7 @@ class Text:
         if isinstance(value, Text):
             parts = value._parts
         elif isinstance(value, str):
-            parts = (value,)
+            parts = (str.__str__(value),)
         elif isinstance(value, Template):
             captured: list[_Part] = []
             for string, slot in zip(value.strings, value.interpolations, strict=False):
@@ -228,13 +228,12 @@ class Text:
         return self._parts
 
     def has_comparable_bindings(self) -> bool:
-        """Whether equality of two such texts implies equal resolution in the same catalog.
-
-        Dates can depend on custom timezones and numeric subclasses can override formatting.
-        """
+        """Whether equal text resolves identically in the same catalog."""
 
         def stable(value: object) -> bool:
-            return type(value) in (str, int, bool, float, Decimal, date, type(None)) or (
+            if isinstance(value, NumberExpression | DateTimeExpression):
+                value = value.value
+            return type(value) in (str, int, bool, float, Decimal, date, datetime, type(None)) or (
                 type(value) is Text and value.has_comparable_bindings()
             )
 
@@ -396,7 +395,12 @@ def _translate(template: Template | str, key: str | None, *, markdown: bool) -> 
             # and nested translations for the reader's catalog.
             if isinstance(value, Template | datetime | TextValue):
                 value = _capture(value)
-            elif not isinstance(value, int | float | Decimal | date):
+            elif isinstance(value, int | float | Decimal):
+                value = capture_number(value)
+            elif isinstance(value, date):
+                if type(value) is not date:
+                    value = date.fromordinal(value.toordinal())
+            else:
                 value = str(value)
         if slot.name in bindings and _binding_key(bindings[slot.name]) != _binding_key(value):
             msg = f"Conflicting captured values for {slot.name}"

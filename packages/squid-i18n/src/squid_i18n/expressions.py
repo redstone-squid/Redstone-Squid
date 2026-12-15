@@ -3,7 +3,7 @@
 import math
 from collections.abc import Mapping
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from decimal import Decimal
 from typing import Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -30,6 +30,17 @@ class DateTimeExpression:
     options: tuple[tuple[str, Option], ...]
 
 
+def capture_number(value: Numeric) -> Numeric:
+    """Keep the numeric value independent of subclass formatting and equality."""
+    if type(value) in (int, float, Decimal, bool):
+        return value
+    if isinstance(value, int):
+        return int.__int__(value)
+    if isinstance(value, float):
+        return float.__float__(value)
+    return Decimal(value)
+
+
 def NUMBER(
     value: Numeric,
     /,
@@ -48,6 +59,7 @@ def NUMBER(
     if isinstance(value, bool) or not isinstance(value, int | float | Decimal):
         msg = "NUMBER requires an integer, float, or Decimal"
         raise DeclarationError(msg)
+    value = capture_number(value)
     if (isinstance(value, float) and not math.isfinite(value)) or (
         isinstance(value, Decimal) and not value.is_finite()
     ):
@@ -79,9 +91,21 @@ def DATETIME(
     if not isinstance(value, date):
         msg = "DATETIME requires a date or datetime"
         raise DeclarationError(msg)
-    if isinstance(value, datetime) and (value.tzinfo is None or value.utcoffset() is None):
-        msg = "DATETIME requires an aware datetime"
-        raise DeclarationError(msg)
+    if isinstance(value, datetime):
+        zone = value.tzinfo
+        offset = value.utcoffset()
+        if zone is None or offset is None:
+            msg = "DATETIME requires an aware datetime"
+            raise DeclarationError(msg)
+        # Custom tzinfo objects can be mutable or unhashable. Preserve the
+        # instant and the zone name in effect at capture, including DST folds.
+        if type(zone) not in (timezone, ZoneInfo):
+            name = value.tzname()
+            zone = timezone(offset, name) if name is not None else timezone(offset)
+        if type(value) is not datetime or zone is not value.tzinfo:
+            value = datetime.combine(value.date(), value.timetz(), tzinfo=zone)
+    elif type(value) is not date:
+        value = date.fromordinal(value.toordinal())
     if time_style is not None and not isinstance(value, datetime):
         msg = "A time style requires a datetime"
         raise DeclarationError(msg)
