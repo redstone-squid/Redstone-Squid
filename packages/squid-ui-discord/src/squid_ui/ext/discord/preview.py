@@ -145,10 +145,11 @@ class DiscordPreviewRenderer:
             tabindex=0 if node.spoiler else None,
         )[node.name]
 
-    def _separator(self, node: scene.Separator) -> h.VoidElement | None:
-        if not node.visible:
-            return None
-        return h.hr(class_=["squid-separator", {"squid-separator--large": node.large}])
+    def _separator(self, node: scene.Separator) -> h.VoidElement:
+        return h.hr(
+            class_=["squid-separator", {"squid-separator--large": node.large}],
+            aria_hidden=None if node.visible else "true",
+        )
 
     def _panel(self, node: scene.Panel, assets: AssetUrls) -> h.Element:
         return h.section(

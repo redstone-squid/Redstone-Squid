@@ -128,6 +128,10 @@ PREVIEW_CSS = """
     background: #3f4147;
 }
 
+.squid-separator[aria-hidden=true] {
+    visibility: hidden;
+}
+
 .squid-separator--large {
     margin: 12px 0;
 }

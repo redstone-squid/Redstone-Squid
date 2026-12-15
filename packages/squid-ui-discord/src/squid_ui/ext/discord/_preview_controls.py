@@ -47,22 +47,24 @@ def link(node: scene.Link) -> h.Element:
 
 
 def select(node: scene.Select | scene.RoutedSelect | scene.EntitySelect) -> h.Element:
-    prompt_selected = not isinstance(node, scene.EntitySelect) or not node.default_values
-    prompt = (
-        h.option(value="", disabled=True, selected=prompt_selected)[node.placeholder]
-        if node.placeholder is not None
-        else None
-    )
     if isinstance(node, scene.EntitySelect):
         # Discord fills entity pickers from the guild. Preview only the selected mentions.
+        has_defaults = bool(node.default_values)
         options = [h.option(value=str(ref.id), selected=True)[_mention(ref)] for ref in node.default_values]
     else:
+        has_defaults = any(option.default for option in node.options)
         options = [
             h.option(value=option.value, selected=option.default)[
                 (option.emoji.name + " ") if option.emoji else "", option.label
             ]
             for option in node.options
         ]
+    prompt = None
+    if node.placeholder is not None:
+        prompt = h.option(value="", disabled=True, selected=not has_defaults)[node.placeholder]
+    elif not has_defaults and node.max_values == 1:
+        # Without a placeholder the browser would select the first real option.
+        prompt = h.option(value="", disabled=True, selected=True, hidden=True)
     return h.select(
         class_="squid-select",
         **_binding(node),
