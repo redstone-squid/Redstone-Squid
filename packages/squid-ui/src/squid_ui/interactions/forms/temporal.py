@@ -90,6 +90,12 @@ class DateField[RequiredT: (Literal[True], Literal[False]) = Literal[True]](Form
     maximum: date | None = None
     placeholder: TextLike | None = "YYYY-MM-DD"
 
+    def __post_init__(self) -> None:
+        # datetime subclasses date, but comparisons and ISO input cannot mix the two.
+        if any(isinstance(value, DateTimeValue) for value in (self.minimum, self.maximum, self.default)):
+            message = "DateField needs calendar dates. Use datetime.date() to choose the date explicitly."
+            raise ValueError(message)
+
     @override
     def parse(self, raw: object) -> date | None:
         if self._optional(raw):
@@ -108,7 +114,9 @@ class DateField[RequiredT: (Literal[True], Literal[False]) = Literal[True]](Form
 
     @override
     def format(self, value: object) -> PrefillValue:
-        return value.isoformat() if isinstance(value, date) else _prefill(value)
+        if isinstance(value, date) and not isinstance(value, DateTimeValue):
+            return value.isoformat()
+        return _prefill(value)
 
 
 @dataclass(frozen=True, slots=True)
@@ -144,7 +152,7 @@ class TimeField[RequiredT: (Literal[True], Literal[False]) = Literal[True]](Form
 
     @override
     def format(self, value: object) -> PrefillValue:
-        return value.isoformat() if isinstance(value, TimeValue) else _prefill(value)
+        return value.isoformat() if isinstance(value, TimeValue) and value.tzinfo is None else _prefill(value)
 
 
 @dataclass(frozen=True, slots=True)
