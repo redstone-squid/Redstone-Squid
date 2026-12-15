@@ -33,8 +33,10 @@ logger = logging.getLogger(__name__)
 # A caller's arithmetic policy must not change the same message's wording.
 _NUMBER_CONTEXT = Context(prec=MAX_FRACTION_DIGITS + 4)
 
-# Keys whose translation failed, so a broken message on a busy page is reported once per process.
-_failed_translations: set[tuple[str, str]] = set()
+
+@lru_cache(maxsize=2048)
+def _warn_translation(key: str, locale: str) -> None:
+    logger.warning("Fluent translation of %s in %s failed; falling back to English", key, locale)
 
 
 class _Binding(str):
@@ -223,14 +225,26 @@ def _number(value: object, **options: Option) -> FluentNone | FluentNumber:
     return number
 
 
-@lru_cache(maxsize=64)
 def compile_catalog(locale: str, resources: tuple[str, ...]) -> CompiledFtl:
-    # Fluent reports junk and duplicate IDs across files, but silently
-    # overwrites duplicate attributes. Only reparse files that can have them.
-    for source in resources:
-        if re.search(r"(?m)^[ \t]*\.", source):
-            parse_resource(source)
-    return _compile(locale, resources)
+    result = _catalog(locale, resources)
+    if isinstance(result, str):
+        raise CatalogError(result)
+    return result
+
+
+@lru_cache(maxsize=64)
+def _catalog(locale: str, resources: tuple[str, ...]) -> CompiledFtl | str:
+    try:
+        # Fluent silently overwrites duplicate attributes. Only reparse
+        # files that can have them.
+        for source in resources:
+            if re.search(r"(?m)^[ \t]*\.", source):
+                parse_resource(source)
+        return _compile(locale, resources)
+    except CatalogError as error:
+        # Cache the diagnostic without retaining the traceback or recompiling
+        # a broken snapshot for every message on a page.
+        return str(error)
 
 
 @lru_cache(maxsize=2048)
@@ -350,8 +364,7 @@ def render_message(message: text._Translation, localization: text.Localization) 
                 return text._Document(nodes)
         except CatalogError, TypeError, ValueError, ArithmeticError:
             pass
-        if not fallback and (key, candidate) not in _failed_translations:
-            _failed_translations.add((key, candidate))
-            logger.warning("Fluent translation of %s in %s failed; falling back to English", key, candidate)
+        if not fallback:
+            _warn_translation(key, candidate)
     msg = f"Cannot resolve source Fluent message {key}"
     raise ResolutionError(msg)
