@@ -1109,7 +1109,9 @@ wcwidth==0.9.5 \
     --hash=sha256:f94b1c6d1252013826756c395279738d75386a7a06b3262900ac7c2719fafed4 \
     --hash=sha256:ff7b3f3d69c38a45840349ad8d33e61d7ebaf0f2cd74b659f8baf5660d807f39 \
     --hash=sha256:ff9601ca3d5c3de3748c029c0e1c9c66e72115d0b31922b6707b024be61bd947
-    # via mdformat-gfm
+    # via
+    #   mdformat-gfm
+    #   squid-ui
 whenever==0.11.0 \
     --hash=sha256:0a638c8727e9d77056e8b1c83fc520db9fef867415045eda478d118ec36f4c1c \
     --hash=sha256:210a84c085bae73e5d751e3835969602ff461caa390cbe33b4441d716c49ecac \
