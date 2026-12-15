@@ -1,5 +1,6 @@
 """Paged multi-selection with explicit staging and commit semantics."""
 
+from collections import defaultdict
 from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass, replace
 from typing import Any
@@ -87,7 +88,6 @@ class _PickerSelection:
 
     window: SelectionWindow
     selected: tuple[str, ...]
-    retained: tuple[str, ...]
     maximum: int
 
 
@@ -244,23 +244,30 @@ class MultiChoice:
                 break
         return tuple(errors)
 
+    def _staged_by_group(self, state: MultiChoiceState) -> dict[MachineKeySegment | None, list[str]]:
+        """Index all staged keys once. Unavailable picks belong to no editable group."""
+        groups: dict[MachineKeySegment | None, list[str]] = defaultdict(list)
+        for key in state.staged:
+            groups[self._group_for[key] if key in self._available else None].append(key)
+        return groups
+
     def _picker_selection(
-        self, state: MultiChoiceState, group_key: MachineKeySegment, visible: frozenset[str]
+        self,
+        state: MultiChoiceState,
+        groups: dict[MachineKeySegment | None, list[str]],
+        group_key: MachineKeySegment,
+        visible: frozenset[str],
     ) -> _PickerSelection:
         """Reserve capacity for picks a nonempty selection here would keep."""
-        rivals = self._rivals[group_key]
-        retained = state.staged
-        if self.maximum == 1 or rivals:
-            retained = tuple(
-                key
-                for key in state.staged
-                if key not in self._available or (self.maximum != 1 and self._group_for[key] not in rivals)
-            )
-        window = SelectionWindow(visible)
-        selected = tuple(key for key in state.staged if key in visible)
-        _, allowance = window.bounds(retained, 0, self.maximum)
+        selected = tuple(key for key in groups.get(group_key, ()) if key in visible)
+        if self.maximum == 1:
+            retained = len(groups.get(None, ()))
+        else:
+            cleared = sum(len(groups.get(rival, ())) for rival in self._rivals[group_key])
+            retained = len(state.staged) - cleared - len(selected)
         # Keep overfull selections editable so a reader can remove picks.
-        return _PickerSelection(window, selected, retained, max(allowance, len(selected)))
+        allowance = min(len(visible), self.maximum - retained)
+        return _PickerSelection(SelectionWindow(visible), selected, max(allowance, len(selected)))
 
     def transition(
         self,
@@ -323,10 +330,15 @@ class MultiChoice:
         window = options.window(scope.page if scope else dict(state.pages).get(group_key, 0))
         if scope is not None and not window.matches(scope):
             return state
-        selection = self._picker_selection(state, group_key, window.keys)
+        groups = self._staged_by_group(state)
+        selection = self._picker_selection(state, groups, group_key, window.keys)
         if not selection.maximum or len(values) > selection.maximum:
             return state
-        previous = selection.retained if values else state.staged
+        previous = state.staged
+        if values and self.maximum == 1:
+            previous = tuple(groups.get(None, ()))
+        elif values and (rivals := self._rivals[group_key]):
+            previous = tuple(key for group, picks in groups.items() if group not in rivals for key in picks)
         staged = selection.window.replace(previous, values)
         if staged is None:
             return state
@@ -386,10 +398,11 @@ class MultiChoice:
     def render(self, state: MultiChoiceState, controls: MachineControls) -> DocumentLike:
         """Render grouped windows, errors, and the commit control."""
         group_nodes = []
+        groups = self._staged_by_group(state)
         pages = dict(state.pages)
         for group in self.groups:
             window = self._options[group.key].window(pages.get(group.key, 0))
-            picks = self._picker_selection(state, group.key, window.keys)
+            picks = self._picker_selection(state, groups, group.key, window.keys)
             picker = (
                 controls.choices(
                     window.choices,
@@ -449,7 +462,7 @@ class MultiChoice:
                 key=f"{self.key}.correction",
                 overflow=ControlOverflow.WRAP,
             )
-            if any(key not in self._available for key in state.staged)
+            if None in groups
             else None,
             selection,
             build_actions(
