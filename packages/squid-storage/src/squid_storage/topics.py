@@ -45,8 +45,9 @@ def _fits_notify(value: str, limit: int) -> bool:
 class TopicBridgeSnapshot:
     """Diagnostic counters for this bridge instance.
 
-    Notified counts successful pg_notify calls, including calls in transactions that
-    may later roll back; it does not confirm delivery to another process.
+    Notified counts successful pg_notify calls, including ones later rolled back.
+    Undelivered counts queue drops and failed or cancelled background sends.
+    Neither counter confirms delivery to another process.
     """
 
     origin: str
@@ -257,6 +258,9 @@ class PostgresTopicBridge:
             self._pending.discard(payload)
             try:
                 await self.pool.execute("SELECT pg_notify($1, $2)", self.channel, payload)
+            except anyio.get_cancelled_exc_class():
+                self._undelivered += 1
+                raise
             except Exception:
                 self._undelivered += 1
                 logger.exception("topic bridge could not notify %r", self.channel)
