@@ -139,11 +139,13 @@ describe("catalogue", () => {
 
   it("shows one holder apart from contenders and tied builds, or says there is none", () => {
     const [fastest, smallest] = recordFixtures();
-    const [holder, tied, contender] = buildFixtures();
-    if (!fastest || !smallest || !holder || !tied || !contender)
+    const [, tied, contender] = buildFixtures();
+    if (!fastest || !smallest || !tied || !contender)
       throw new Error("The workbench needs two record and three build fixtures.");
+    const holder = { ...buildDetailScenarios().door, given_name: "Vault" };
     const { unmount } = render(RecordDetail, {
-      record: recordDetail(fastest, [{ ...holder, given_name: "Vault" }], {
+      record: recordDetail(fastest, [holder], {
+        holder,
         tied_builds: [tied],
         contender_builds: [contender],
         gaps: [{ build_id: contender.id, field: "opening_visible" }],
@@ -158,6 +160,8 @@ describe("catalogue", () => {
       name: `Vault${holder.catalogue_name.inline}`,
     });
     expect(within(featured).getByRole("link")).toHaveAttribute("href", `/builds/${holder.id}`);
+    // The holder's specifications show here, not only on its own page.
+    expect(screen.getByRole("region", { name: m.buildSpecifications() })).toBeVisible();
     const contenders = screen.getByRole("region", { name: m.recordContenders() });
     expect(
       within(contenders).getByText(m.buildMissingFacts({ facts: "Visible opening time" })),
@@ -207,15 +211,14 @@ describe("catalogue", () => {
   it("names the edition and the scope, and says when a release has no holder", () => {
     const [record] = recordFixtures();
     if (!record) throw new Error("The workbench needs a record fixture.");
-    const { unmount } = render(RecordDetail, {
-      record: recordDetail(record, [], { edition: "Bedrock" }),
-    });
-    expect(screen.getByText(m.recordsEditionBedrock())).toBeVisible();
-    unmount();
-
     const release = { version_id: 7, major: 1, minor: 21, patch: 7 };
-    render(RecordDetail, { record: recordDetail(record, [], { release }) });
-    expect(screen.getByText(m.recordsEditionJava())).toBeVisible();
+    render(RecordDetail, { record: recordDetail(record, [], { edition: "Bedrock", release }) });
+    expect(
+      screen.getByRole("link", {
+        name: m.recordsInEdition({ edition: m.recordsEditionBedrock() }),
+      }),
+    ).toBeVisible();
+    expect(screen.getByText("1.21.7")).toBeVisible();
     expect(screen.getByText(m.recordNoHoldersIn({ release: "1.21.7" }))).toBeVisible();
   });
 

@@ -920,6 +920,21 @@ export function recordsEditionBedrock(locale: Locale = getLocale()): string {
   }
 }
 
+/** { $edition } records */
+export function recordsInEdition(
+  args: { edition: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return formatValue(locale, args.edition) + " records";
+    case "zh-CN":
+      return formatValue(locale, args.edition) + "纪录";
+    case "en-XA":
+      return "[" + formatValue(locale, args.edition) + " ŕéçöŕđš" + "····]";
+  }
+}
+
 /** Edition and version */
 export function recordsScope(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -1024,20 +1039,6 @@ export function recordsReleasesBack(locale: Locale = getLocale()): string {
   }
 }
 
-/** Changed { DATETIME($date, dateStyle: "medium") } */
-export function recordChanged(args: { date: Date | string }, locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Changed " + formatDateTime(locale, args.date, { dateStyle: "medium" });
-    case "zh-CN":
-      return "更新于 " + formatDateTime(locale, args.date, { dateStyle: "medium" });
-    case "en-XA":
-      return (
-        "[" + "Çĥåñĝéđ " + formatDateTime(locale, args.date, { dateStyle: "medium" }) + "····]"
-      );
-  }
-}
-
 /** { $count } tied */
 export function recordTiedCount(
   args: { count: string | number },
@@ -1050,6 +1051,50 @@ export function recordTiedCount(
       return formatValue(locale, args.count) + " 个并列";
     case "en-XA":
       return "[" + formatValue(locale, args.count) + " ţîéđ" + "··]";
+  }
+}
+
+/** Updated */
+export function recordUpdated(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Updated";
+    case "zh-CN":
+      return "更新于";
+    case "en-XA":
+      return "[" + "Ûþđåţéđ" + "···]";
+  }
+}
+
+/** { DATETIME($date, dateStyle: "medium") }, update pending */
+export function recordUpdatedPending(
+  args: { date: Date | string },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return formatDateTime(locale, args.date, { dateStyle: "medium" }) + ", update pending";
+    case "zh-CN":
+      return formatDateTime(locale, args.date, { dateStyle: "medium" }) + "，等待更新";
+    case "en-XA":
+      return (
+        "[" +
+        formatDateTime(locale, args.date, { dateStyle: "medium" }) +
+        ", ûþđåţé þéñđîñĝ" +
+        "·······]"
+      );
+  }
+}
+
+/** Category tags */
+export function recordCategoryTags(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Category tags";
+    case "zh-CN":
+      return "类别标签";
+    case "en-XA":
+      return "[" + "Çåţéĝöŕý ţåĝš" + "······]";
   }
 }
 
@@ -12877,34 +12922,15 @@ export function buildRelated(locale: Locale = getLocale()): string {
   }
 }
 
-/** Record’s challengers and past holders */
+/** Related to this record */
 export function recordRelated(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Record’s challengers and past holders";
+      return "Related to this record";
     case "zh-CN":
-      return "纪录的挑战者与过往保持者";
+      return "与此纪录相关";
     case "en-XA":
-      return "[" + "Ŕéçöŕđ’š çĥåļļéñĝéŕš åñđ þåšţ ĥöļđéŕš" + "···············]";
-  }
-}
-
-/** { $count -> [one] challenger *[other] challengers } */
-export function recordRelatedChallengers(
-  args: { count: number },
-  locale: Locale = getLocale(),
-): string {
-  switch (locale) {
-    case "en":
-      return select(locale, args.count, { one: "challenger", other: "challengers" }, "other");
-    case "zh-CN":
-      return select(locale, args.count, { other: "挑战者" }, "other");
-    case "en-XA":
-      return (
-        "[" +
-        select(locale, args.count, { one: "çĥåļļéñĝéŕ", other: "çĥåļļéñĝéŕš" }, "other") +
-        "·····]"
-      );
+      return "[" + "Ŕéļåţéđ ţö ţĥîš ŕéçöŕđ" + "·········]";
   }
 }
 

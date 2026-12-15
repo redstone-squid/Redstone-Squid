@@ -129,22 +129,6 @@ export function storyBuildcardDescription(locale: Locale = getLocale()): string 
   }
 }
 
-/** One build shown large with the numbers it is featured for, such as the build that set a record. */
-export function storyFeaturedbuildDescription(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "One build shown large with the numbers it is featured for, such as the build that set a record.";
-    case "zh-CN":
-      return "放大展示单个作品及其入选的成绩，例如创下纪录的作品。";
-    case "en-XA":
-      return (
-        "[" +
-        "Öñé ƀûîļđ šĥöŵñ ļåŕĝé ŵîţĥ ţĥé ñûɱƀéŕš îţ îš ƒéåţûŕéđ ƒöŕ, šûçĥ åš ţĥé ƀûîļđ ţĥåţ šéţ å ŕéçöŕđ." +
-        "······································]"
-      );
-  }
-}
-
 /** A record’s deciding numbers, with the build that set it underneath. */
 export function storyRecordcardDescription(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -157,6 +141,22 @@ export function storyRecordcardDescription(locale: Locale = getLocale()): string
         "[" +
         "Å ŕéçöŕđ’š đéçîđîñĝ ñûɱƀéŕš, ŵîţĥ ţĥé ƀûîļđ ţĥåţ šéţ îţ ûñđéŕñéåţĥ." +
         "···························]"
+      );
+  }
+}
+
+/** A build’s media, figures, description and tags, as on its page or under the record it holds alone. A record’s deciding numbers lead. */
+export function storyBuildoverviewDescription(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "A build’s media, figures, description and tags, as on its page or under the record it holds alone. A record’s deciding numbers lead.";
+    case "zh-CN":
+      return "作品的媒体、数据、介绍与标签，用于作品页面，或在其独自保持的纪录页面中显示。纪录的决定性成绩显示在最前。";
+    case "en-XA":
+      return (
+        "[" +
+        "Å ƀûîļđ’š ɱéđîå, ƒîĝûŕéš, đéšçŕîþţîöñ åñđ ţåĝš, åš öñ îţš þåĝé öŕ ûñđéŕ ţĥé ŕéçöŕđ îţ ĥöļđš åļöñé. Å ŕéçöŕđ’š đéçîđîñĝ ñûɱƀéŕš ļéåđ." +
+        "·····················································]"
       );
   }
 }
@@ -858,18 +858,6 @@ export function storyCompactRows(locale: Locale = getLocale()): string {
       return "紧凑";
     case "en-XA":
       return "[" + "Çöɱþåçţ" + "···]";
-  }
-}
-
-/** Build of the week */
-export function storyBuildOfTheWeek(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Build of the week";
-    case "zh-CN":
-      return "本周作品";
-    case "en-XA":
-      return "[" + "Ɓûîļđ öƒ ţĥé ŵééķ" + "·······]";
   }
 }
 

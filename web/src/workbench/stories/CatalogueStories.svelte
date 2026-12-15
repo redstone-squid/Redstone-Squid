@@ -11,7 +11,7 @@
   import BuildTable from "@/features/catalogue/BuildTable.svelte";
   import { readBuildsState } from "@/features/catalogue/builds-route";
   import CreditedName from "@/features/catalogue/CreditedName.svelte";
-  import FeaturedBuild from "@/features/catalogue/FeaturedBuild.svelte";
+  import BuildOverview from "@/features/catalogue/BuildOverview.svelte";
   import HolderTimeline from "@/features/catalogue/HolderTimeline.svelte";
   import OpeningFilter from "@/features/catalogue/OpeningFilter.svelte";
   import { recordMeasurements } from "@/features/catalogue/presentation";
@@ -61,7 +61,6 @@
   const creator = creatorFixtures();
   const holderHistory = details.single.history ?? [];
   const [fastest] = recordPerCriterion().slice(3);
-  const smallestExtender = recordTableFixtures().find((record) => record.build_kind === "extender");
   // Whole pages sit in a frame, so their page headers read as part of the specimen.
   const pageFrame = "min-w-0 rounded-md border border-dashed border-line-strong p-4";
   const sortHref = (key: string, direction: string) =>
@@ -242,25 +241,18 @@
 </Story>
 
 <Story
-  name="FeaturedBuild"
-  source="features/catalogue/FeaturedBuild.svelte"
-  description={m.storyFeaturedbuildDescription()}
+  name="BuildOverview"
+  source="features/catalogue/BuildOverview.svelte"
+  description={m.storyBuildoverviewDescription()}
 >
   <Variant label={m.storyRecordHolder()}>
-    <FeaturedBuild
-      build={builds.standard}
+    <BuildOverview
+      build={buildPages.door}
       measurements={fastest === undefined ? [] : recordMeasurements(fastest)}
-      since="2026-01-12T00:00:00Z"
     />
   </Variant>
-  <Variant label={m.storyNoPreview()}>
-    <FeaturedBuild
-      build={builds.noPreview}
-      measurements={recordMeasurements(smallestExtender ?? records.single)}
-    />
-  </Variant>
-  <Variant label={m.storyBuildOfTheWeek()}>
-    <FeaturedBuild build={builds.crowded} featureLabel={m.storyBuildOfTheWeek()} />
+  <Variant label={m.storyPendingExtender()}>
+    <BuildOverview build={buildPages.extender} />
   </Variant>
 </Story>
 

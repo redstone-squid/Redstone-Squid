@@ -380,6 +380,8 @@ export const unnamedHistory = (): RecordHolderPeriod[] =>
 /** Whole record pages, one per layout the page can take. */
 export function recordDetailScenarios() {
   const { standard, noPreview, unknownMeasurements, crowded } = buildScenarios();
+  // The standard build's own page, as the API sends a sole holder's.
+  const holder = buildDetailScenarios().door;
   const title = m.storyFastestFlushDoor();
   const base = (id: number, overrides: Partial<PublicRecordSummary> = {}) =>
     record(id, title, {
@@ -388,6 +390,15 @@ export function recordDetailScenarios() {
     });
   return {
     single: recordDetail(base(30), [standard], {
+      holder,
+      tag_links: [
+        {
+          key: "full_seamless",
+          name: m.storyFullSeamless(),
+          kind: "pattern",
+          slug: "full-seamless",
+        },
+      ],
       history: history(),
       criteria: [
         { record_id: 30, catalogue_name: fixtureName(title), criterion: "fastest" },
@@ -429,6 +440,7 @@ export function recordDetailScenarios() {
       gaps: [gap(unknownMeasurements.id, "completion_at")],
     }),
     changeable: recordDetail(base(33, { refresh_pending: true }), [standard], {
+      holder,
       tied_builds: [noPreview],
       contender_builds: [unknownMeasurements],
       gaps: [gap(unknownMeasurements.id, "opening"), gap(unknownMeasurements.id, "closing")],

@@ -4,7 +4,7 @@ import RecordDetail from "@/features/catalogue/RecordDetail.svelte";
 import CollectionAction from "@/layouts/CollectionAction.astro";
 import { addToCollectionRoute } from "@/navigation/accounts";
 import RecordFrontierChart from "@/features/catalogue/RecordFrontierChart.svelte";
-import { buildShareImage, galleryItem, recordDestination } from "@/features/catalogue/presentation";
+import { buildShareImage, recordDestination } from "@/features/catalogue/presentation";
 import { recordsGet } from "@/generated/sdk.gen";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import { formatList } from "@/locales/format";
@@ -40,17 +40,14 @@ const creators = formatList(
   uniq(record.holder_builds.flatMap((build) => build.creators.map((creator) => creator.name))),
 );
 const attribution = creators ? m.recordShareAttribution({ creators }) : undefined;
-const holder = record.holder ?? undefined;
-const media = (holder?.media ?? []).filter((item) => galleryItem(item) !== null);
-const mediaBuild =
-  holder && media.length > 0
-    ? {
-        catalogue_name: holder.catalogue_name,
-        given_name: holder.given_name,
-        preview: holder.preview,
-        media,
-      }
-    : undefined;
+const api = Astro.locals.config.apiBaseUrl;
+const primary = record.holder?.schematics?.primary;
+const schematic = primary
+  ? {
+      url: new URL(primary.download_url, api).href,
+      resourcePackUrl: `${api}/v1/schematic-resource-pack`,
+    }
+  : undefined;
 ---
 
 <CatalogueLayout
@@ -61,32 +58,26 @@ const mediaBuild =
   })}
   image={record.holder_builds.map(buildShareImage).find(Boolean)}
 >
-  {mediaBuild ? (
-    <RecordDetail {record} requestedScope={version} {collectionHref}>
-      {record.frontier && <RecordFrontierChart {record} client:visible slot="frontierChart" />}
-      <CollectionAction
-        slot="collections"
-        target={{ kind: "record", id: record.record_id }}
-        fallbackHref={collectionHref}
-        menuLink
+  <RecordDetail {record} requestedScope={version} {collectionHref}>
+    {record.frontier && <RecordFrontierChart {record} client:visible slot="frontierChart" />}
+    <CollectionAction
+      slot="collections"
+      target={{ kind: "record", id: record.record_id }}
+      fallbackHref={collectionHref}
+      menuLink
+    />
+    {record.holder && (
+      <BuildMedia
+        slot="media"
+        client:visible
+        {schematic}
+        build={{
+          media: record.holder.media,
+          catalogue_name: record.holder.catalogue_name,
+          given_name: record.holder.given_name,
+          preview: record.holder.preview,
+        }}
       />
-      <Fragment slot="media">
-        {media.length > 1 ? (
-          <BuildMedia build={mediaBuild} client:visible />
-        ) : (
-          <BuildMedia build={mediaBuild} />
-        )}
-      </Fragment>
-    </RecordDetail>
-  ) : (
-    <RecordDetail {record} requestedScope={version} {collectionHref}>
-      {record.frontier && <RecordFrontierChart {record} client:visible slot="frontierChart" />}
-      <CollectionAction
-        slot="collections"
-        target={{ kind: "record", id: record.record_id }}
-        fallbackHref={collectionHref}
-        menuLink
-      />
-    </RecordDetail>
-  )}
+    )}
+  </RecordDetail>
 </CatalogueLayout>

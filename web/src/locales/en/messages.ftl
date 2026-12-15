@@ -76,6 +76,7 @@ records-search = Search records
 records-edition = Edition
 records-edition-java = Java
 records-edition-bedrock = Bedrock
+records-in-edition = { $edition } records
 records-scope = Edition and version
 records-scope-current = { $edition } · { $version }
 records-scope-search = Find a version
@@ -84,8 +85,10 @@ records-scope-more = Every release
 records-releases-title = { $edition } releases
 records-releases-description = Every release with records, newest first.
 records-releases-back = Back to records
-record-changed = Changed { DATETIME($date, dateStyle: "medium") }
 record-tied-count = { $count } tied
+record-updated = Updated
+record-updated-pending = { DATETIME($date, dateStyle: "medium") }, update pending
+record-category-tags = Category tags
 search-title = Search the catalogue
 search-suggestions = Suggestions
 search-suggestion-error = Suggestions are temporarily unavailable.
@@ -1552,8 +1555,8 @@ story-opening-rejected = Rejected by the API
 story-opening-rejected-detail = k is limited but no side uses it.
 story-buildfacts-description = The build’s creators, dimensions, and opening time.
 story-buildcard-description = A preview of a build with its creators, dimensions, and opening time.
-story-featuredbuild-description = One build shown large with the numbers it is featured for, such as the build that set a record.
 story-recordcard-description = A record’s deciding numbers, with the build that set it underneath.
+story-buildoverview-description = A build’s media, figures, description and tags, as on its page or under the record it holds alone. A record’s deciding numbers lead.
 story-recordlist-description = A page of record cards with its pagination, or the empty state.
 story-recorddetail-description = A whole record page in each layout it can take.
 story-creditedname-description = The builds credited under a name, filtered by who owns them, and the request to be credited for them.
@@ -1731,11 +1734,7 @@ catalogue-category-name = { $opening } { $kind }
 catalogue-category-name-in-edition = { $name } ({ $edition })
 catalogue-related-records = records held
 build-related = Build’s records
-record-related = Record’s challengers and past holders
-record-related-challengers = { $count ->
-    [one] challenger
-   *[other] challengers
-}
+record-related = Related to this record
 record-related-past-holders = { $count ->
     [one] past holder
    *[other] past holders
@@ -1922,7 +1921,6 @@ story-tiles = Tiles
 story-inline-leading = Inline, first number leading
 story-icon-fallback = Thumbnail fallback
 submission-records-ties-description = It matches the record on every measure but was completed later, so the record stands.
-story-build-of-the-week = Build of the week
 
 records-across-openings = Across door sizes
 records-region-this-record = This record

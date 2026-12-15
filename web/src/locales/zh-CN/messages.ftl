@@ -69,6 +69,7 @@ records-search = 搜索纪录
 records-edition = 游戏版本
 records-edition-java = Java版
 records-edition-bedrock = 基岩版
+records-in-edition = { $edition }纪录
 records-scope = 游戏版本与适用版本
 records-scope-current = { $edition } · { $version }
 records-scope-search = 查找版本
@@ -77,8 +78,10 @@ records-scope-more = 全部发行版本
 records-releases-title = { $edition }发行版本
 records-releases-description = 所有有纪录的发行版本，由新到旧排列。
 records-releases-back = 返回纪录
-record-changed = 更新于 { DATETIME($date, dateStyle: "medium") }
 record-tied-count = { $count } 个并列
+record-updated = 更新于
+record-updated-pending = { DATETIME($date, dateStyle: "medium") }，等待更新
+record-category-tags = 类别标签
 search-title = 搜索目录
 search-suggestions = 建议
 search-suggestion-error = 暂时无法获取搜索建议。
@@ -1502,8 +1505,8 @@ story-opening-rejected = 被 API 拒绝
 story-opening-rejected-detail = 限定了 k，但没有边用到它。
 story-buildfacts-description = 作品的创作者、尺寸和开启时间。
 story-buildcard-description = 作品预览，附有创作者、尺寸和开启时间。
-story-featuredbuild-description = 放大展示单个作品及其入选的成绩，例如创下纪录的作品。
 story-recordcard-description = 纪录的决定性成绩，下方显示创下纪录的作品。
+story-buildoverview-description = 作品的媒体、数据、介绍与标签，用于作品页面，或在其独自保持的纪录页面中显示。纪录的决定性成绩显示在最前。
 story-recordlist-description = 一页纪录卡片及其分页，或空状态。
 story-recorddetail-description = 纪录页面可能呈现的每一种布局。
 story-creditedname-description = 以某个署名发布的作品，可按归属者筛选，以及申请这些作品归属的流程。
@@ -1670,10 +1673,7 @@ catalogue-category-name = { $opening } { $kind }
 catalogue-category-name-in-edition = { $name }（{ $edition }）
 catalogue-related-records = 现持纪录
 build-related = 作品的纪录
-record-related = 纪录的挑战者与过往保持者
-record-related-challengers = { $count ->
-   *[other] 挑战者
-}
+record-related = 与此纪录相关
 record-related-past-holders = { $count ->
    *[other] 过往保持者
 }
@@ -1841,7 +1841,6 @@ story-tiles = 卡片
 story-inline-leading = 行内，首个数字突出
 story-icon-fallback = 缩略图占位
 submission-records-ties-description = 各项指标与现有纪录相同，但完成时间较晚，因此现有纪录保持不变。
-story-build-of-the-week = 本周作品
 
 records-across-openings = 不同门洞尺寸
 records-region-this-record = 本纪录

@@ -2,12 +2,11 @@
   import Flag from "@lucide/svelte/icons/flag";
   import History from "@lucide/svelte/icons/history";
   import ListPlus from "@lucide/svelte/icons/list-plus";
-  import Swords from "@lucide/svelte/icons/swords";
+  import Boxes from "@lucide/svelte/icons/boxes";
   import { groupBy } from "es-toolkit";
   import type { Snippet } from "svelte";
   import type { CatalogueName, FrontierPoint, RecordView, ReleaseRun } from "@/generated/types.gen";
   import { formatList } from "@/locales/format";
-  import { officialTagRoute } from "@/navigation/tags";
   import * as m from "@/locales/messages.gen";
   import {
     recordCriterionLabel,
@@ -16,12 +15,13 @@
   } from "@/locales/vocabulary.gen";
   import DataTable from "@/ui/table/DataTable.svelte";
   import type { DataTableColumn } from "@/ui/table/types";
+  import Button from "@/ui/actions/Button.svelte";
+  import Heading from "@/ui/content/Heading.svelte";
   import Link from "@/ui/content/Link.svelte";
-  import MetaList from "@/ui/content/MetaList.svelte";
   import Text from "@/ui/content/Text.svelte";
+  import DescriptionList from "@/ui/data/DescriptionList.svelte";
   import List from "@/ui/data/List.svelte";
   import StatGroup from "@/ui/data/StatGroup.svelte";
-  import Chip from "@/ui/feedback/Chip.svelte";
   import EmptyState from "@/ui/feedback/EmptyState.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import Tabs from "@/ui/navigation/Tabs.svelte";
@@ -30,8 +30,11 @@
   import PageHeader from "@/ui/patterns/PageHeader.svelte";
   import Section from "@/ui/patterns/Section.svelte";
   import BuildCard from "./BuildCard.svelte";
+  import BuildLabel from "./BuildLabel.svelte";
+  import BuildOverview from "./BuildOverview.svelte";
+  import BuildReference from "./BuildReference.svelte";
   import BuildRow from "./BuildRow.svelte";
-  import FeaturedBuild from "./FeaturedBuild.svelte";
+  import CreatorLinks from "./CreatorLinks.svelte";
   import HolderTimeline from "./HolderTimeline.svelte";
   import OpeningRegions from "./OpeningRegions.svelte";
   import RecordFrontierChart from "./RecordFrontierChart.svelte";
@@ -46,6 +49,7 @@
     releaseNumber,
     releaseRangeText,
     tableLabels,
+    tagListParts,
     timingMethods,
     valueText,
     linkPreview,
@@ -56,13 +60,16 @@
   /**
    * A record's page: the number that decides it and its holder, the builds tied with it,
    * the builds that could take it once their missing facts are known, and who held it
-   * before, and for a smallest door, who holds it at other opening sizes. Shared records show the first missing tiebreaker. Retired records show their history.
-   * The page shows one scope, all-time or a release. Other criteria in the same scope appear as
-   * tabs under the title, beside a menu of the releases this criterion is ranked at, and a table
-   * shows who holds it across each run of releases. `media` replaces a sole holder's preview, such as
-   * with its hydrated gallery, and `frontierChart` replaces the static frontier chart, such as
-   * with its hydrated one. The More menu holds Add to collection, at `collectionHref` until
-   * `collections` enhances it, and Report, a form for saying another build should hold it.
+   * before, and for a smallest door, who holds it at other opening sizes. A sole holder is
+   * shown as fully as on its own page, less the actions that change it. Shared records show
+   * the first missing tiebreaker. Retired records show their history.
+   *
+   * The page shows one scope, all-time or a release, picked under the title. Other criteria in
+   * the same scope appear as tabs, and a table shows who holds it across each run of releases.
+   * `media` replaces the sole holder's static gallery, and `frontierChart` the static frontier
+   * chart, such as with hydrated ones. The More menu holds Add to collection, at
+   * `collectionHref` until `collections` enhances it, and Report, a form for saying another
+   * build should hold it.
    */
   type Props = {
     record: RecordView;
@@ -133,7 +140,10 @@
   const breadcrumbs = $derived({
     label: m.catalogueCategoryLinks(),
     items: [
-      { label: m.navRecords(), href: recordsRoute(record.edition).href() },
+      {
+        label: m.recordsInEdition({ edition: editionLabel(record.edition) }),
+        href: recordsRoute(record.edition).href(),
+      },
       ...(record.contenders
         ? [
             {
@@ -145,6 +155,54 @@
       { label: record.catalogue_name.formal.first_line },
     ],
   });
+  // The category's tags and when Squid last republished the record; both are reference, so
+  // they close the page.
+  const facts = $derived([
+    ...((record.tag_links ?? []).length > 0
+      ? [
+          {
+            term: m.recordCategoryTags(),
+            value: tagListParts(
+              (record.tag_links ?? []).map((tag) => tag.name),
+              record.tag_links,
+            ),
+          },
+        ]
+      : []),
+    ...(record.changed_at == null
+      ? []
+      : [
+          {
+            term: m.recordUpdated(),
+            value:
+              record.refresh_pending === true
+                ? m.recordUpdatedPending({ date: record.changed_at })
+                : m.catalogueDate({ date: record.changed_at }),
+          },
+        ]),
+  ]);
+  // Only links that lead somewhere: most records have no past holders.
+  const related = $derived([
+    ...(record.contenders
+      ? [
+          {
+            label: m.catalogueCategoryBuilds(),
+            href: contendersHref(record.contenders),
+            icon: Boxes,
+          },
+        ]
+      : []),
+    ...(pastHolders > 0
+      ? [
+          {
+            label: m.recordRelatedPastHolders({ count: pastHolders }),
+            count: String(pastHolders),
+            href: "#record-history",
+            icon: History,
+          },
+        ]
+      : []),
+  ]);
   const lastPeriod = $derived(history.at(-1));
   const lastNames = $derived(
     lastPeriod?.build_ids.map((id) => {
@@ -221,23 +279,7 @@
     title={record.catalogue_name.formal.first_line}
     description={record.catalogue_name.formal.second_line ?? undefined}
     {breadcrumbs}
-    related={{
-      label: m.recordRelated(),
-      items: [
-        {
-          label: m.recordRelatedChallengers({ count: contenders.length }),
-          count: String(contenders.length),
-          href: contenders.length > 0 ? "#record-challengers" : undefined,
-          icon: Swords,
-        },
-        {
-          label: m.recordRelatedPastHolders({ count: pastHolders }),
-          count: String(pastHolders),
-          href: history.length > 0 ? "#record-history" : undefined,
-          icon: History,
-        },
-      ],
-    }}
+    related={related.length > 0 ? { label: m.recordRelated(), items: related } : undefined}
   >
     {#snippet meta()}
       {#if retiredAt !== null}
@@ -250,30 +292,19 @@
             : m.recordRetired()}</Text
         >
       {/if}
-      <!-- The title names the kind, and the version picker below names the scope. -->
-      <MetaList
-        items={[
-          editionLabel(record.edition),
-          ...(versions.length > 1
-            ? []
-            : [record.release ? releaseNumber(record.release) : versionScopeLabel("all_time")]),
-        ]}
-      />
-      {#if record.changed_at != null}
-        <Text as="span" size="sm" tone="muted">{m.recordChanged({ date: record.changed_at })}</Text>
-      {/if}
-      {#if record.refresh_pending === true}
-        <Text as="span" size="sm" tone="muted">{m.recordRefreshPending()}</Text>
-      {/if}
-      {#each record.tag_links ?? [] as tag (tag.key)}
-        <Chip size="xs" href={officialTagRoute(tag)?.href()} hoverCard={linkPreview.tag(tag)}
-          >{tag.name}</Chip
-        >
-      {/each}
-      {#if record.contenders}
-        <Text as="span" size="sm"
-          ><Link href={contendersHref(record.contenders)}>{m.catalogueCategoryBuilds()}</Link></Text
-        >
+      <!-- The scope is part of what the page is about, so it sits with the title. -->
+      {#if versions.length > 1}
+        <Picker
+          label={m.recordVersionScope()}
+          trigger={{
+            label: versions.find(({ current }) => current)?.label ?? "",
+            size: "sm",
+          }}
+          labels={{ search: m.recordsScopeSearch(), empty: m.recordsScopeEmpty() }}
+          items={versions}
+        />
+      {:else if record.release}
+        <Text as="span" tone="muted">{releaseNumber(record.release)}</Text>
       {/if}
     {/snippet}
     {#snippet actions()}
@@ -291,24 +322,8 @@
       {@render collections?.()}
     {/snippet}
   </PageHeader>
-  {#if criterionTabs.length > 1 || versions.length > 1}
-    <Layout pattern="cluster" gap="sm" justify="between" align="center">
-      {#if criterionTabs.length > 1}
-        <Tabs label={m.recordCriteria()} items={criterionTabs} />
-      {/if}
-      {#if versions.length > 1}
-        <Picker
-          label={m.recordVersionScope()}
-          trigger={{
-            label: versions.find(({ current }) => current)?.label ?? "",
-            size: "sm",
-            variant: "quiet",
-          }}
-          labels={{ search: m.recordsScopeSearch(), empty: m.recordsScopeEmpty() }}
-          items={versions}
-        />
-      {/if}
-    </Layout>
+  {#if criterionTabs.length > 1}
+    <Tabs label={m.recordCriteria()} items={criterionTabs} />
   {/if}
   {#if retiredAt === null}
     {#if record.frontier}
@@ -348,13 +363,26 @@
           </Layout>
         </Layout>
       </Section>
-    {:else if record.holder_builds[0]}
-      <FeaturedBuild
-        build={record.holder_builds[0]}
-        {measurements}
-        since={record.holder_since ?? null}
-        {media}
-      />
+    {:else if record.holder}
+      {@const holder = record.holder}
+      <BuildOverview build={holder} {media} {measurements}>
+        {#snippet intro()}
+          <Layout pattern="stack" gap="xs">
+            <Heading level={2}>
+              <Link href={buildHref(holder.id)} variant="standalone"
+                ><BuildLabel build={holder} /></Link
+              >
+            </Heading>
+            {#if holder.creators.length > 0}<CreatorLinks creators={holder.creators} />{/if}
+            {#if record.holder_since != null}
+              <Text size="sm" tone="muted">{m.recordSince({ date: record.holder_since })}</Text>
+            {/if}
+          </Layout>
+          <!-- Favourites, edits and compatibility reports stay on the build's own page. -->
+          <div><Button href={buildHref(holder.id)}>{m.buildView()}</Button></div>
+        {/snippet}
+      </BuildOverview>
+      <BuildReference build={holder} />
     {:else}
       <EmptyState title={noHolders} />
     {/if}
@@ -369,11 +397,7 @@
     </Section>
   {/if}
   {#if contenders.length > 0}
-    <Section
-      id="record-challengers"
-      title={m.recordContenders()}
-      description={m.recordContendersDescription()}
-    >
+    <Section title={m.recordContenders()} description={m.recordContendersDescription()}>
       <List>
         {#each contenders as build (build.id)}
           <BuildRow {build} missingFacts={missing(build.id)} />
@@ -416,5 +440,8 @@
     <Section id="record-history" title={m.recordHistory()}>
       <HolderTimeline {history} criterion={record.criterion} label={m.recordHistory()} />
     </Section>
+  {/if}
+  {#if facts.length > 0}
+    <DescriptionList layout="inline" size="sm" items={facts} />
   {/if}
 </Layout>
