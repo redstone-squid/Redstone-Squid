@@ -277,8 +277,7 @@ class _ReplicationParticipant:
 
     def apply(self, prepared: _PreparedChange | None) -> None:
         if prepared is not None:
-            self.document.engine.apply(prepared.backend)
-            self.document._snapshot = None
+            self.document._snapshot = self.document.engine.apply(prepared.backend)
             self.document._advance_version()
             if prepared.outbound is not None:
                 self.document._queue_update(prepared.outbound)

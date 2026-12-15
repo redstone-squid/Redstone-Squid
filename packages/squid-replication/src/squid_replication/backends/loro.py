@@ -295,6 +295,8 @@ class LoroDocumentPrepared:
     before: bytes
     after: bytes
     operations: tuple[LoroOperation, ...]
+    snapshot: ReplicatedSnapshot
+    roots: frozenset[str]
     replacement: LoroDoc | None = None
 
 
@@ -903,7 +905,7 @@ class LoroDocumentBranch:
             raise RuntimeError(message)
         try:
             self.doc.commit()
-            _snapshot(self.doc, self._engine.root_types)
+            snapshot = self.snapshot()
             update = self.doc.export(self._engine.module.ExportMode.Updates(self._base_vv))
         except BaseException as error:
             if type(error) is BaseException:
@@ -922,6 +924,8 @@ class LoroDocumentBranch:
             self._before,
             self.doc.oplog_frontiers.encode(),
             tuple(self._operations),
+            snapshot,
+            frozenset(_map_contents(self.doc.get_value())),
         )
 
     def stage_inverse(self, inverse: object) -> None:
@@ -1203,10 +1207,10 @@ class LoroEngine:
     def branch(self) -> LoroDocumentBranch:
         return LoroDocumentBranch(self)
 
-    def apply(self, prepared: LoroDocumentPrepared) -> None:
+    def apply(self, prepared: LoroDocumentPrepared) -> ReplicatedSnapshot | None:
         if prepared.replacement is not None:
             self.doc = prepared.replacement
-            return
+            return prepared.snapshot
         try:
             self.doc.import_(prepared.update)
         except BaseException as error:
@@ -1214,6 +1218,13 @@ class LoroEngine:
                 message = "Loro rejected an update after it passed isolated preparation"
                 raise ReplicationBackendIntegrityError(message) from error
             raise
+
+        # A typed getter on the branch can create an empty root, for
+        # example on discard of a missing value. Such roots do not travel
+        # in the update. Fall back to a lazy read if the root sets differ.
+        if prepared.roots != _map_contents(self.doc.get_value()).keys():
+            return None
+        return prepared.snapshot
 
     def prepare_remote(self, update: bytes) -> LoroDocumentPrepared:
         if len(update) > _MAX_UPDATE_BYTES:
@@ -1225,7 +1236,7 @@ class LoroEngine:
             replacement = self._merge_remote(branch, update)
             if replacement is not None:
                 branch = replacement
-            _snapshot(branch, self.root_types)
+            snapshot = _snapshot(branch, self.root_types)
         except (AssertionError, TypeError, ValueError) as error:
             message = "Loro update contains invalid replicated state"
             raise ReplicationCorruptUpdateError(message) from error
@@ -1234,7 +1245,16 @@ class LoroEngine:
                 message = "Loro update bytes are corrupt or incompatible"
                 raise ReplicationCorruptUpdateError(message) from error
             raise
-        return LoroDocumentPrepared(None, update, before, branch.oplog_frontiers.encode(), (), replacement)
+        return LoroDocumentPrepared(
+            None,
+            update,
+            before,
+            branch.oplog_frontiers.encode(),
+            (),
+            snapshot,
+            frozenset(_map_contents(branch.get_value())),
+            replacement,
+        )
 
     def _merge_remote(self, branch: LoroDoc, update: bytes) -> LoroDoc | None:
         """Merge into a disposable branch or return a covering checkpoint."""
