@@ -374,7 +374,7 @@ function json(body: unknown, status = 200, contentType = "application/json"): Re
   });
 }
 
-function problem(request: Request, status: number, code: string): Response {
+function problem(request: Request, status: number, code: string, field?: string): Response {
   const chinese = request.headers.get("Accept-Language")?.toLowerCase().startsWith("zh");
   const body: ProblemDetail = {
     type: `https://api.squid.test/problems/${code}`,
@@ -382,8 +382,8 @@ function problem(request: Request, status: number, code: string): Response {
     status,
     detail: chinese ? "请检查搜索语法后重试。" : "Check the search syntax and try again.",
     code: code as ProblemDetail["code"],
-    ...(code === "INVALID_QUERY"
-      ? { context: { fields: [{ field: "opening", code: "invalid_value" as const }] } }
+    ...(field !== undefined
+      ? { context: { fields: [{ field, code: "invalid_value" as const }] } }
       : {}),
   };
   return Response.json(body, {
@@ -1003,7 +1003,7 @@ async function routeRequest(request: Request): Promise<Response> {
     ["/v1/records", "/v1/records/choices", "/v1/builds"].includes(url.pathname) &&
     url.searchParams.get("opening") === BAD_OPENING
   )
-    return problem(request, 400, "INVALID_QUERY");
+    return problem(request, 400, "INVALID_QUERY", "opening");
   // Copper's build that no public profile owns.
   if (
     url.pathname === "/v1/builds" &&
@@ -1464,7 +1464,7 @@ async function routeRequest(request: Request): Promise<Response> {
   if (url.pathname === "/v1/search") {
     const query = url.searchParams.get("q") ?? "";
     if (query.includes("syntax:error") || query === "(")
-      return problem(request, 400, "invalid_query");
+      return problem(request, 400, "INVALID_QUERY", "q");
     if (query === "no such door") {
       const empty: SearchPage = {
         normalized_query: query,

@@ -1,4 +1,5 @@
 ---
+import { ApiError } from "@/api-client/api-error";
 import { readSearchState, searchRoute } from "@/features/catalogue/search-route";
 import SearchPage from "@/features/catalogue/SearchPage.svelte";
 import { browserSessionGet, searchExecute } from "@/generated/sdk.gen";
@@ -9,6 +10,7 @@ import { load } from "@/server/api";
 import { pageHref, readPageAddress } from "@/server/pagination";
 
 const { q, scope } = readSearchState(Astro.url);
+let queryError: string | undefined;
 const results: SearchResultPage | null =
   q === ""
     ? null
@@ -23,11 +25,22 @@ const results: SearchResultPage | null =
             ...readPageAddress(Astro.url.searchParams),
           },
         }),
-      );
-const baseline = results
-  ? results.title_baseline
-  : (Astro.locals.session ?? (await load(browserSessionGet({ client: Astro.locals.api }))))
-      .title_baseline;
+      ).catch((error: unknown) => {
+        if (
+          !(error instanceof ApiError) ||
+          error.status !== 400 ||
+          error.problem?.code !== "INVALID_QUERY"
+        )
+          throw error;
+        Astro.response.status = error.status;
+        queryError = error.message;
+        return null;
+      });
+const baseline =
+  q === ""
+    ? (Astro.locals.session ?? (await load(browserSessionGet({ client: Astro.locals.api }))))
+        .title_baseline
+    : results?.title_baseline;
 ---
 
 <CatalogueLayout
@@ -40,6 +53,7 @@ const baseline = results
     query={q}
     {scope}
     {results}
+    {queryError}
     prevHref={results?.prev ? pageHref(Astro.url, results.prev) : null}
     nextHref={results?.next ? pageHref(Astro.url, results.next) : null}
     baseline={baseline}

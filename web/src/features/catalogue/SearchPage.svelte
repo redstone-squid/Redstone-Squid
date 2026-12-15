@@ -20,18 +20,19 @@
 
   /**
    * The search page: the search box, scope tabs, and one page of ranked results. `results` is
-   * null before the first search.
+   * null before the first search or when the query needs correcting.
    */
   type Props = {
     url: URL;
     query: string;
+    queryError?: string;
     scope: SearchPageScope;
     results: SearchResultPage | null;
     prevHref: string | null;
     nextHref: string | null;
     baseline: BaselineRestriction | null | undefined;
   };
-  let { url, query, scope, results, prevHref, nextHref, baseline }: Props = $props();
+  let { url, query, queryError, scope, results, prevHref, nextHref, baseline }: Props = $props();
 
   const title = $derived(scope === "builds" ? m.navSearchBuilds() : m.searchTitle());
   const nav = $derived(searchRoute.at(url));
@@ -61,6 +62,7 @@
       action={form.action}
       hidden={form.hidden}
       value={query}
+      error={queryError}
       label={scope === "builds" ? m.navSearchBuilds() : m.navSearch()}
       submitLabel={m.navSearch()}
       clearLabel={m.navClearSearch()}
@@ -103,7 +105,7 @@
         labels={{ nav: m.navPagination(), previous: m.commonPrevious(), next: m.commonNext() }}
       />
     </Layout>
-  {:else}
+  {:else if !queryError}
     <EmptyState
       size="page"
       icon={Search}
