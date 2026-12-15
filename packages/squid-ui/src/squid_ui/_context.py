@@ -6,7 +6,7 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from typing import Any, cast, overload
 
-from squid_ui.context_keys import ContextKey
+from squid_ui.context_keys import ContextKey, ExtensionPoint
 
 type Factory = Callable[[], object]
 
@@ -16,31 +16,70 @@ def _name(factory: Factory) -> str:
 
 
 class Plugins:
-    """One installation. Keep factories alive and compare them by identity, even for callable objects."""
+    """A component's declarations. Keep factories alive for identity lookup."""
+
+    def __init__(self) -> None:
+        self._factories: tuple[Factory, ...] | None = None
+        self._installing = False
+        self.exports: dict[int, object] = {}
+        self.extensions: dict[ExtensionPoint[Any], tuple[object, ...]] = {}
+
+    def contribute[T](self, point: ExtensionPoint[T], value: T) -> None:
+        if self._installing:
+            msg = "use ui.contribute() in plugin factories"
+            raise RuntimeError(msg)
+        if not isinstance(point, ExtensionPoint):
+            msg = "contribute() requires an ExtensionPoint"
+            raise TypeError(msg)
+        self.extensions[point] = (*self.extensions.get(point, ()), value)
+
+    @contextmanager
+    def install(self, factories: tuple[Factory, ...]) -> Generator[tuple[object, ...]]:
+        if self._installing or self._factories is not None:
+            msg = "install all plugins together in one call"
+            raise RuntimeError(msg)
+        self._installing = True
+        try:
+            installation = _Installation(factories)
+            yield tuple(installation.exports.values())
+        finally:
+            self._installing = False
+
+        self._factories = factories
+        self.exports = installation.exports
+        # Resolving a dependency can run a later factory first.
+        for key in installation.factories:
+            for point, value in installation.contributions.get(key, ()):
+                self.contribute(point, value)
+
+
+class _Installation:
+    """Stage exports and contributions until the owner has claimed its services."""
 
     def __init__(self, factories: tuple[Factory, ...]) -> None:
-        self._factories: dict[int, Factory] = {}
+        self.factories: dict[int, Factory] = {}
         self.exports: dict[int, object] = {}
+        self.contributions: dict[int, list[tuple[ExtensionPoint[Any], object]]] = {}
         self.path: list[int] = []
         for factory in factories:
             if not callable(factory) or inspect.iscoroutinefunction(factory) or inspect.isasyncgenfunction(factory):
                 msg = f"expected a synchronous plugin factory, got {_name(factory)}"
                 raise TypeError(msg)
-            if id(factory) in self._factories:
+            if id(factory) in self.factories:
                 msg = f"duplicate plugin: {_name(factory)}"
                 raise ValueError(msg)
-            self._factories[id(factory)] = factory
+            self.factories[id(factory)] = factory
 
         with _current.set(self):
-            for factory in self._factories.values():
+            for factory in self.factories.values():
                 self.resolve(factory)
 
     def resolve(self, factory: Factory) -> object:
         key = id(factory)
         if key in self.exports:
             return self.exports[key]
-        if key in self.path or key not in self._factories:
-            chain = " -> ".join(_name(self._factories[k]) for k in self.path) + f" -> {_name(factory)}"
+        if key in self.path or key not in self.factories:
+            chain = " -> ".join(_name(self.factories[k]) for k in self.path) + f" -> {_name(factory)}"
             if key in self.path:
                 msg = f"plugin dependency cycle: {chain}"
                 raise ValueError(msg)
@@ -74,7 +113,7 @@ class RenderContext:
         self.writable = True
 
 
-_current = ContextVar[RenderContext | Plugins | None]("squid_ui_context", default=None)
+_current = ContextVar[RenderContext | _Installation | None]("squid_ui_context", default=None)
 
 
 @contextmanager
@@ -96,11 +135,27 @@ def rendering() -> bool:
     return isinstance(frame, RenderContext) and frame.bindings is not None
 
 
+def contribute[T](point: ExtensionPoint[T], value: T) -> None:
+    """Add a value from a plugin factory to its installing component."""
+    frame = _current.get()
+    if not isinstance(frame, _Installation) or not frame.path:
+        msg = "contribute() requires an active plugin factory"
+        raise RuntimeError(msg)
+    if not isinstance(point, ExtensionPoint):
+        msg = "contribute() requires an ExtensionPoint"
+        raise TypeError(msg)
+    frame.contributions.setdefault(frame.path[-1], []).append((point, value))
+
+
 class _Missing:
     __slots__ = ()
 
 
 _MISSING = _Missing()
+
+
+@overload
+def use[T](source: ExtensionPoint[T]) -> tuple[T, ...]: ...
 
 
 @overload
@@ -111,17 +166,22 @@ def use[T](source: ContextKey[T] | Callable[[], T]) -> T: ...
 def use[T](source: ContextKey[T], *, default: T) -> T: ...
 
 
-def use[T](source: ContextKey[T] | Callable[[], T], *, default: T | _Missing = _MISSING) -> T:
-    """Read the nearest binding in render, or a local dependency in a plugin factory.
+def use[T](
+    source: ContextKey[T] | Callable[[], T] | ExtensionPoint[T], *, default: T | _Missing = _MISSING
+) -> T | tuple[T, ...]:
+    """Read a shared value in render, or a local dependency in a plugin factory.
 
-    Capture ordinary context values for later actions. Installed plugins are
-    also available to handlers through event.use().
+    Extension points collect contributions from the root down to this placement.
+    Handlers can read plugins and extension points through event.use().
     """
     frame = _current.get()
     if not isinstance(source, ContextKey) and default is not _MISSING:
         msg = "only context keys accept a default"
         raise TypeError(msg)
-    if isinstance(frame, Plugins) and frame.path:
+    if isinstance(frame, _Installation) and frame.path:
+        if isinstance(source, ExtensionPoint):
+            msg = f"extension point {source.name!r} is unavailable during plugin construction"
+            raise RuntimeError(msg)
         if isinstance(source, ContextKey):
             msg = f"context key {source.name!r} is unavailable during plugin construction"
             raise RuntimeError(msg)
@@ -136,13 +196,15 @@ def use[T](source: ContextKey[T] | Callable[[], T], *, default: T | _Missing = _
             return default
         msg = f"no value was provided for context key {source.name!r}"
         raise LookupError(msg)
-    return lookup_plugin(cast(tuple[Plugins, ...], frame.bindings.get(_installed, ())), source)
+    return lookup(cast(tuple[Plugins, ...], frame.bindings.get(_installed, ())), source)
 
 
-def lookup_plugin[T](installed: tuple[Plugins, ...], source: Callable[[], T]) -> T:
-    """Resolve the nearest installation without creating a new plugin."""
+def lookup[T](installed: tuple[Plugins, ...], source: Callable[[], T] | ExtensionPoint[T]) -> T | tuple[T, ...]:
+    """Collect contributions in tree order or resolve the nearest plugin."""
+    if isinstance(source, ExtensionPoint):
+        return tuple(cast(T, value) for plugins in reversed(installed) for value in plugins.extensions.get(source, ()))
     if isinstance(source, ContextKey):
-        msg = "event.use() accepts installed plugins only. Read context keys with ui.use() during render."
+        msg = "event.use() accepts plugins and extension points. Read context keys with ui.use() during render."
         raise TypeError(msg)
     for plugins in installed:
         if id(source) in plugins.exports:

@@ -36,7 +36,7 @@ from squid_ui import (
     scene,
     sources,
 )
-from squid_ui._context import provide, use
+from squid_ui._context import contribute, provide, use
 from squid_ui.authoring import adaptations, semantic
 from squid_ui.authoring import presentations as presentations
 from squid_ui.authoring.semantic import (
@@ -63,7 +63,7 @@ from squid_ui.content.text import (
     text_link,
     tr,
 )
-from squid_ui.context_keys import ContextKey
+from squid_ui.context_keys import ContextKey, ExtensionPoint
 from squid_ui.errors import (
     DrawInvariantError,
     ExistingLayoutError,
@@ -200,6 +200,7 @@ __all__ = [
     "EntitySelectionEvent",
     "ErrorBoundary",
     "ExistingLayoutError",
+    "ExtensionPoint",
     "Fact",
     "FactUnavailableError",
     "FileInput",
@@ -262,6 +263,7 @@ __all__ = [
     "columns",
     "computed",
     "context",
+    "contribute",
     "details",
     "divider",
     "download",

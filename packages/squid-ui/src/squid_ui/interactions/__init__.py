@@ -10,11 +10,12 @@ from abc import ABC, abstractmethod
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
-from typing import TYPE_CHECKING, Any, Protocol, Self
+from typing import TYPE_CHECKING, Any, Protocol, Self, overload
 
 from squid_reactivity.transactions import Transaction, TransactionContext
 from squid_ui.content.entity import EntityRef
 from squid_ui.content.text import TextLike
+from squid_ui.context_keys import ExtensionPoint
 from squid_ui.scene.model import ActionMode as ActionMode
 
 if TYPE_CHECKING:
@@ -119,6 +120,10 @@ class ActionEventView[ContextT = object](ActionResponder, Protocol):
     @property
     def transaction(self) -> Transaction: ...
 
+    @overload
+    def use[T](self, source: ExtensionPoint[T]) -> tuple[T, ...]: ...
+
+    @overload
     def use[T](self, source: Callable[[], T]) -> T: ...
 
     def reveal(self, reference: ElementRef[object]) -> None: ...
@@ -176,8 +181,14 @@ class ActionEvent[ContextT = object]:
             **fields,
         )
 
-    def use[T](self, source: Callable[[], T]) -> T:
-        """Read an installed plugin from this control's placement while the handler runs."""
+    @overload
+    def use[T](self, source: ExtensionPoint[T]) -> tuple[T, ...]: ...
+
+    @overload
+    def use[T](self, source: Callable[[], T]) -> T: ...
+
+    def use[T](self, source: Callable[[], T] | ExtensionPoint[T]) -> T | tuple[T, ...]:
+        """Read a plugin or contributions from this control's placement during the handler."""
         return self._scope.use(source)
 
     def reveal(self, reference: ElementRef[object]) -> None:

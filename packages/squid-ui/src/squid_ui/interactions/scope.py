@@ -5,8 +5,9 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from squid_reactivity.transactions import Transaction
-from squid_ui._context import Plugins, lookup_plugin
+from squid_ui._context import Plugins, lookup
 from squid_ui._placements import PlacementScope
+from squid_ui.context_keys import ExtensionPoint
 from squid_ui.errors import LayoutInvariantError
 from squid_ui.interactions import ActionEvent, ActionMode
 from squid_ui.interactions.forms import FormLike, FormSpec, SubmitHandler
@@ -46,8 +47,8 @@ class InteractionScope:
         finally:
             invocation.scope = None
 
-    def use[T](self, source: Callable[[], T]) -> T:
-        return lookup_plugin(self.plugins, source)
+    def use[T](self, source: Callable[[], T] | ExtensionPoint[T]) -> T | tuple[T, ...]:
+        return lookup(self.plugins, source)
 
     def reveal(self, reference: ElementRef[object], transaction: Transaction) -> None:
         if transaction.readonly:

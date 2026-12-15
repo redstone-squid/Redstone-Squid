@@ -1,7 +1,8 @@
-"""Typed keys for ephemeral values provided through a component tree."""
+"""Typed keys for shared values in a component tree."""
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from typing import Generic, TypeVar
 
 
 @dataclass(frozen=True, slots=True, eq=False)
@@ -33,3 +34,14 @@ class ContextKey[ValueT]:
             return version(left) == version(right)
         except Exception:
             return False
+
+
+# A point both accepts and returns values, so its element type must stay invariant.
+ContributionT = TypeVar("ContributionT")
+
+
+@dataclass(frozen=True, slots=True, eq=False)
+class ExtensionPoint(Generic[ContributionT]):  # noqa: UP046 - PEP 695 would infer covariance.
+    """A shared key for contributions. Declare it once and use it to read the ordered tuple."""
+
+    name: str

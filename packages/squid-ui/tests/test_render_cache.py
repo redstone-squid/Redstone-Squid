@@ -119,41 +119,55 @@ async def test_suspended_full_render_cannot_backdate_completed_siblings_to_old_c
     runtime.commit(ready_render)
 
 
-async def test_shared_component_resolves_the_nearest_installation_per_placement() -> None:
+async def test_shared_component_resolves_plugins_and_contributions_per_placement() -> None:
+    labels = ui.ExtensionPoint[str]("labels")
+
     class Count(ui.Reactive):
         value = ui.state(0)
+
+        def __init__(self) -> None:
+            ui.contribute(labels, "model")
 
     counts: list[Count] = []
 
     def counter() -> Count:
         model = ui.use(Count)
+        ui.contribute(labels, "counter")
         counts.append(model)
         return model
 
     class Reader(ui.Component):
         async def increment(self, event: ui.PressEvent) -> None:
+            assert event.use(labels) == ("root", "counter", "model", "nested", "counter", "model")
             event.use(counter).value += 1
 
         @override
         def render(self) -> ui.LayoutNode:
             return ui.stack(
-                ui.paragraph(str(ui.use(counter).value)),
+                ui.paragraph(" ".join((*ui.use(labels), str(ui.use(counter).value)))),
                 ui.action_row(ui.action("Add", self.increment, key="add")),
             )
 
     shared = Reader()
     nested = Root(shared)
+    nested.contribute(labels, "nested")
     nested.install(counter, Count)
     screen = Root(shared, nested)
+    screen.contribute(labels, "root")
     screen.install(counter, Count)
     runtime = ComponentRuntime(screen)
     commit(runtime)
+    with pytest.raises(RuntimeError, match="before rendering"):
+        screen.contribute(labels, "late")
     inner, outer = counts
     await testing.press(screen, "1.0.add")
     assert inner.value == 1
     candidate = runtime.prepare(reuse_committed=True)
-    assert testing.texts(candidate.tree.nodes) == ["0", "1"]
+    assert testing.texts(candidate.tree.nodes) == ["root counter model 0", "root counter model nested counter model 1"]
     runtime.discard(candidate)
     outer.value += 2
-    assert testing.texts(runtime.prepare(reuse_committed=True).tree.nodes) == ["2", "1"]
+    assert testing.texts(runtime.prepare(reuse_committed=True).tree.nodes) == [
+        "root counter model 2",
+        "root counter model nested counter model 1",
+    ]
     runtime.finish()
