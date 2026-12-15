@@ -1,5 +1,4 @@
 import { existsSync, globSync, readFileSync, writeFileSync } from "node:fs";
-import { format, resolveConfig } from "prettier";
 import { DEFAULT_LOCALE, PUBLIC_LOCALES, SUPPORTED_LOCALES } from "../../src/locales/locale";
 import { catalogContract, compareCatalogs } from "./catalogs";
 import { compileCatalogs, functionName } from "./compile";
@@ -7,17 +6,9 @@ import { compileVocabulary, type Vocabulary } from "./vocabulary";
 
 // Check the catalogs in src/locales/<locale>/messages.ftl, then compile them into
 // src/locales/messages.gen.ts and the exported domain labels into src/locales/vocabulary.gen.ts.
-//
-//   (no flag)  fail if anything is invalid, unused, or out of date
-//   --write    regenerate the compiled modules
-const write = process.argv.includes("--write");
-const target = "src/locales/messages.gen.ts";
-
-async function emit(path: string, source: string): Promise<void> {
-  const formatted = await format(source, { ...(await resolveConfig(path)), filepath: path });
-  if (write) writeFileSync(path, formatted);
-  else if (readFileSync(path, "utf8") !== formatted)
-    throw new Error(`Run bun run i18n:generate and commit ${path}.`);
+function emit(path: string, source: string): void {
+  if (process.argv.includes("--check")) return;
+  if (!existsSync(path) || readFileSync(path, "utf8") !== source) writeFileSync(path, source);
 }
 
 // The source catalog comes first; pseudo-locales are compiled from it and have no catalog.
@@ -62,8 +53,8 @@ function messageModule(name: string): string {
   const owner = owners.get(name);
   return owner !== undefined && owner !== "" ? `messages-${owner}.gen` : "messages.gen";
 }
-await emit(
-  target,
+emit(
+  "src/locales/messages.gen.ts",
   compileCatalogs(catalogs, pseudoLocales, (name) => owners.get(name) === "", messageModule),
 );
 for (const [story, uses] of usedByStory) {
@@ -74,7 +65,7 @@ for (const [story, uses] of usedByStory) {
     (name) => owners.get(name) === story,
     messageModule,
   );
-  await emit(
+  emit(
     `src/locales/messages-${story}.gen.ts`,
     [
       source,
@@ -83,10 +74,7 @@ for (const [story, uses] of usedByStory) {
   );
 }
 const vocabulary = JSON.parse(readFileSync("../contracts/vocabulary.json", "utf8")) as Vocabulary;
-await emit(
-  "src/locales/vocabulary.gen.ts",
-  compileVocabulary(vocabulary, catalogLocales, pseudoLocales),
-);
+emit("src/locales/vocabulary.gen.ts", compileVocabulary(vocabulary, catalogLocales, pseudoLocales));
 console.info(
   `Compiled ${Object.keys(english).length} messages in ${SUPPORTED_LOCALES.length} locales.`,
 );

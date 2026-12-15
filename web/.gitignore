@@ -10,3 +10,4 @@ test-results/
 .lighthouseci/
 review-gallery/
 tests/review/__screenshots__/
+src/locales/*.gen.ts

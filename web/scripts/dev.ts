@@ -1,3 +1,4 @@
+import "./i18n/build";
 import { spawn } from "node:child_process";
 import { FIXTURE_API_COMMAND } from "@tests/support/servers";
 

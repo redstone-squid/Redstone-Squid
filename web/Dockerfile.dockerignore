@@ -1,10 +1,10 @@
 **
 !contracts/vocabulary.json
-!web/.prettierrc.json
 !web/astro.config.ts
 !web/bun.lock
 !web/package.json
 !web/public/**
 !web/scripts/**
 !web/src/**
+web/src/locales/*.gen.ts
 !web/tsconfig.json

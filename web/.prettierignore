@@ -8,3 +8,4 @@ src/generated/
 openapi.json
 bun.lock
 review-gallery/
+src/locales/*.gen.ts

@@ -80,8 +80,9 @@ bits-ui (primitives, wrapped in `src/ui`), zod (untrusted data), es-toolkit (uti
 ## Text
 
 - Every visible string lives in `src/locales/<locale>/messages.ftl`, with kebab-case IDs
-  prefixed by area, compiled by `bun run i18n:generate`. Format numbers and dates in the
-  message. Pick messages by value with a map checked against the union type, never by building
+  prefixed by area. Dev, checks, tests and builds generate ignored TypeScript modules.
+  Run `bun run i18n:generate` after edits while the server is running.
+  Format numbers and dates in the message. Pick messages by value with a map checked against the union type, never by building
   an ID.
 - Domain labels (criteria, kinds, statuses) come from `squid/core/vocabulary.py` via
   `just export-vocabulary`, as functions in `vocabulary.gen.ts`.
