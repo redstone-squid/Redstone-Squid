@@ -4,7 +4,7 @@ The Slack SDK renderer for [`squid-ui`](https://pypi.org/project/squid-ui/). It 
 Slack message, modal, and App Home scenes into `slack-sdk` Block Kit models without owning a
 client, listener, network connection, or delivery lifecycle.
 
-This is an alpha release. The Python API may change before 1.0.
+Use absolute HTTP(S) links in Markdown. Images need a public HTTPS URL and a nonempty `description`.
 
 The default adapter supports Slack SDK 3.43 through 3.48. Its `SDK343` target names retain
 the original compatibility baseline.

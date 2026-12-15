@@ -318,7 +318,7 @@ class SlackInput(SceneNode):
 
 @dataclass(frozen=True, slots=True)
 class SlackTable(SceneNode):
-    """A table block whose cells are already allocated Slack text objects."""
+    """A table of plain-text cells rendered as raw_text."""
 
     DISPLAY_FIELDS: ClassVar[tuple[str, ...]] = ("rows",)
 

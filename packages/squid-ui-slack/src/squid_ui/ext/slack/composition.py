@@ -7,7 +7,7 @@ from squid_i18n import tree
 from squid_i18n.text import unix_seconds
 from squid_ui.authoring.presentations import FidelityEffect, SemanticRef
 from squid_ui.authoring.semantic import TimeStyle
-from squid_ui.content.assets import Asset
+from squid_ui.content.assets import Asset, http_url
 from squid_ui.content.entity import ConversationType, EntityType
 from squid_ui.content.text import resolve_text
 from squid_ui.errors import DrawInvariantError
@@ -98,7 +98,7 @@ def _mrkdwn(nodes: tuple[tree.Node, ...]) -> str | None:
         elif node.kind == "code_inline":
             if "`" in node.content:
                 return None
-            parts.append("`" + node.content + "`")
+            parts.append("`" + escape(node.content, quote=False) + "`")
         else:
             children = _mrkdwn(node.children)
             if children is None:
@@ -110,9 +110,11 @@ def _mrkdwn(nodes: tuple[tree.Node, ...]) -> str | None:
                 parts.append(marker + children + marker)
             elif node.kind == "link":
                 url = dict(node.attrs).get("href", "")
-                if not tree.valid_link(url) or any(char in url for char in ("|", ">", "<")):
+                # Slack interprets relative destinations such as !here or
+                # @U123 as notifications when wrapped in angle brackets.
+                if http_url(url) is None or any(char in url for char in ("|", ">", "<")):
                     return None
-                parts.append(f"<{url}|{children}>")
+                parts.append(f"<{escape(url, quote=False)}|{children}>")
             else:
                 return None
     return "".join(parts)
@@ -343,7 +345,7 @@ class SlackCompositionRules[RenderTargetT, BodyT: scene.SlackBody]:
                         code = "".join(tree.plain(node) for node in nodes)
                         if "```" in code:
                             violations.append(UnsupportedCapability(identity, "embedded Slack code fence"))
-                        rendered = "```\n" + code + "\n```"
+                        rendered = "```\n" + escape(code, quote=False) + "\n```"
                         kind = scene.SlackTextKind.MARKDOWN
                     elif payload.role == "quote":
                         quoted = _mrkdwn(nodes)

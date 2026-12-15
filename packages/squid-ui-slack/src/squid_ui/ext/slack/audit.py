@@ -206,10 +206,10 @@ class BlockAudit:
                 if text is None and not fields:
                     self.shape("Slack sections need text or fields")
                 if text is not None:
-                    self.length("section.text", text.content, components.section_text)
+                    self.length("section.text", text.content, components.section_text, required=True)
                 self.count("section.fields", len(fields), components.section_fields)
                 for field in fields:
-                    self.length("section.field", field.content, components.section_field_text)
+                    self.length("section.field", field.content, components.section_field_text, required=True)
                 if accessory is not None:
                     self.element(accessory)
             case scene.SlackHeader(text=text):
@@ -219,7 +219,7 @@ class BlockAudit:
                     self.shape("Slack context needs an element")
                 self.count("context.elements", len(elements), components.context_elements)
                 for element in elements:
-                    self.length("context.text", element.content, components.section_text)
+                    self.length("context.text", element.content, components.section_text, required=True)
             case scene.SlackActions(elements=elements, block_id=block_id):
                 if not elements:
                     self.shape("Slack actions need an element")
@@ -236,11 +236,13 @@ class BlockAudit:
                 self.length("image.url", url, components.url)
                 if http_url(url, https_only=True) is None:
                     self.shape("Slack images require an absolute HTTPS URL")
-                self.length("image.alt_text", alt, components.image_text)
+                self.length("image.alt_text", alt, components.image_text, required=True)
                 self.plain("image.title", title, components.image_text)
             case scene.SlackTable(rows=rows):
                 if not rows or any(not row for row in rows):
                     self.shape("Slack table rows need a cell")
+                if any(cell.kind is not scene.SlackTextKind.PLAIN for row in rows for cell in row):
+                    self.shape("Slack table cells require plain text")
                 self.count("table.rows", len(rows), components.table_rows)
                 self.count("table.columns", max((len(row) for row in rows), default=0), components.table_columns)
                 self.count("table.text", sum(len(cell.content) for row in rows for cell in row), components.table_text)

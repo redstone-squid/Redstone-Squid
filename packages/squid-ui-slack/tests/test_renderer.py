@@ -199,9 +199,10 @@ def test_native_entity_selectors_draw_to_sdk_models() -> None:
 
 
 def test_home_renderer_draws_current_table_card_and_carousel_models() -> None:
+    headers = tuple(slack_scene.SlackText(label, slack_scene.SlackTextKind.PLAIN) for label in ("Build", "Status"))
     body = slack_scene.SlackHomeView(
         (
-            slack_scene.SlackTable(((slack_scene.SlackText("Build"), slack_scene.SlackText("Status")),)),
+            slack_scene.SlackTable((headers,)),
             slack_scene.SlackCard(title=slack_scene.SlackText("Solo"), description=slack_scene.SlackText("One card")),
             slack_scene.SlackCarousel(
                 (
