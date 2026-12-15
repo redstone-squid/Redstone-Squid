@@ -1,0 +1,113 @@
+import type { Client } from "@/generated/client";
+import {
+  buildsGet,
+  buildSchematicSharingList,
+  submissionDraftRecordPreview,
+  submissionFormCurrent,
+  submissionFormOptionsGet,
+  submissionFormRevisionGet,
+  submissionMediaList,
+  submissionSchematicList,
+} from "@/generated/sdk.gen";
+import type { DraftMediaLimitsResponse, StoredDraftResponse } from "@/generated/types.gen";
+import { buildName, editionLabel, releaseRangeText } from "@/features/catalogue/presentation";
+import type { OptionSets } from "@/features/submissions/draft-form";
+import type { EditTarget } from "@/features/submissions/edit-target";
+import * as m from "@/locales/messages.gen";
+import { buildRoute } from "@/navigation/builds";
+import { load } from "@/server/api";
+
+const SHARING_FIELDS = new Set(["schematic_visibility", "schematic_license", "rights_attestation"]);
+
+/**
+ * Load what the draft editor shows besides the draft: its pinned form and option sets, its
+ * files, and the record preview, or for an edit draft the build it edits. The draft pages share
+ * this. An unsaved draft has no files yet, only the `limits` on what it may upload.
+ */
+export async function loadDraftEditor(
+  client: Client,
+  headers: { Cookie: string },
+  draft: StoredDraftResponse,
+  limits?: DraftMediaLimitsResponse,
+) {
+  const path = { draft_id: draft.id };
+  const manifest = await load(
+    submissionFormRevisionGet({
+      client,
+      path: { schema_id: draft.schema_id, revision: draft.schema_revision },
+    }),
+  );
+  const category = manifest.categories.find((item) => item.code === draft.category);
+  const categoryLabel = category?.label ?? draft.category;
+  const sources = [
+    ...new Set(
+      [...manifest.common_sections, ...(category?.sections ?? [])].flatMap((section) =>
+        section.fields.flatMap((field) =>
+          field.option_source == null ? [] : [field.option_source],
+        ),
+      ),
+    ),
+  ];
+  const sourceId = draft.source_build_id;
+  const editing = sourceId != null;
+  const [options, build, files, records, schematics, submitManifest] = await Promise.all([
+    Promise.all(
+      sources.map(async (source) => {
+        const set = await load(
+          submissionFormOptionsGet({
+            client,
+            path: { source },
+            query: { category: draft.category },
+          }),
+        );
+        return [source, set.options] as const;
+      }),
+    ).then((entries): OptionSets => Object.fromEntries(entries)),
+    editing ? load(buildsGet({ client, headers, path: { build_id: sourceId } })) : null,
+    limits
+      ? { schematics: [], media: { limits, media: [] } }
+      : Promise.all([
+          load(submissionSchematicList({ client, headers, path })),
+          load(submissionMediaList({ client, headers, path })),
+        ]).then(([schematics, media]) => ({ schematics, media })),
+    editing ? null : load(submissionDraftRecordPreview({ client, headers, path })),
+    editing
+      ? load(buildSchematicSharingList({ client, headers, path: { build_id: sourceId } }))
+      : [],
+    editing ? load(submissionFormCurrent({ client })) : null,
+  ]);
+  const edit: EditTarget | undefined = build
+    ? {
+        name: buildName(build),
+        href: buildRoute({ id: build.id }).href(),
+        mode: build.viewer?.edit_mode ?? "propose",
+        media: build.media.filter((item) => item.upload_id != null),
+        schematics,
+        testedReleases: (build.compatibility_evidence ?? []).flatMap((run) =>
+          run.result === "works" && run.only_on == null
+            ? run.evidence
+                .filter((part) => part.origin === "attested" && !part.server_only)
+                .map((part) => ({
+                  edition: part.releases.first.edition,
+                  label: m.buildEditionReleases({
+                    edition: editionLabel(part.releases.first.edition),
+                    releases: releaseRangeText(part.releases, true),
+                  }),
+                }))
+            : [],
+        ),
+        sharing:
+          submitManifest?.common_sections
+            .flatMap((section) => section.fields)
+            .filter((field) => SHARING_FIELDS.has(field.id)) ?? [],
+      }
+    : undefined;
+  const name = typeof draft.answers.display_name === "string" ? draft.answers.display_name : "";
+  const generated = records?.catalogue_name?.inline ?? "";
+  const title =
+    edit !== undefined
+      ? m.draftEditingTitle({ build: edit.name })
+      : ([name, generated].find((text) => text !== "") ??
+        m.draftUntitled({ category: categoryLabel }));
+  return { title, manifest, options, categoryLabel, edit, files, records };
+}

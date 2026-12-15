@@ -1,22 +1,13 @@
 ---
 import { buildRoute, draftRecordsRoute, myBuildsRoute } from "@/navigation/builds";
 import SubmissionRecords from "@/features/catalogue/SubmissionRecords.svelte";
-import { buildName, editionLabel, releaseRangeText } from "@/features/catalogue/presentation";
 import DraftEditor from "@/features/submissions/DraftEditor.svelte";
 import { finalizedPath } from "@/features/submissions/finalization";
 import FinalizationProgress from "@/features/submissions/FinalizationProgress.svelte";
 import {
-  buildsGet,
-  buildSchematicSharingList,
-  submissionFormCurrent,
   submissionDraftGet,
-  submissionDraftRecordPreview,
   submissionDraftsList,
   submissionFinalizationGet,
-  submissionFormOptionsGet,
-  submissionFormRevisionGet,
-  submissionMediaList,
-  submissionSchematicList,
 } from "@/generated/sdk.gen";
 import type { DraftPreparationResponse, SubmissionAttemptResponse } from "@/generated/types.gen";
 import { ApiError, unwrap } from "@/api-client/api-error";
@@ -31,6 +22,7 @@ import Notice from "@/ui/feedback/Notice.svelte";
 import Layout from "@/ui/layout/Layout.svelte";
 import ConfirmForm from "@/ui/patterns/ConfirmForm.svelte";
 import PageHeader from "@/ui/patterns/PageHeader.svelte";
+import { loadDraftEditor } from "@/pages/drafts/_editor";
 
 const client = Astro.locals.api;
 const headers = { Cookie: requireSession(Astro) };
@@ -59,95 +51,9 @@ async function editor() {
     }
   }
 
-  const manifest = await load(
-    submissionFormRevisionGet({
-      client,
-      path: { schema_id: draft.schema_id, revision: draft.schema_revision },
-    }),
-  );
-  const category = manifest.categories.find((item) => item.code === draft.category);
-  const categoryLabel = category?.label ?? draft.category;
-  const sources = [
-    ...new Set(
-      [...manifest.common_sections, ...(category?.sections ?? [])].flatMap((section) =>
-        section.fields.flatMap((field) => (field.option_source ? [field.option_source] : [])),
-      ),
-    ),
-  ];
-  const sourceId = draft.source_build_id;
-  const editing = sourceId != null;
-  const [options, build, files, records, schematics, submitManifest] = await Promise.all([
-    Promise.all(
-      sources.map(async (source) => {
-        const set = await load(
-          submissionFormOptionsGet({
-            client,
-            path: { source },
-            query: { category: draft.category },
-          }),
-        );
-        return [source, set.options] as const;
-      }),
-    ).then(Object.fromEntries),
-    editing ? load(buildsGet({ client, headers, path: { build_id: sourceId } })) : null,
-    Promise.all([
-      load(submissionSchematicList({ client, headers, path })),
-      load(submissionMediaList({ client, headers, path })),
-    ]).then(([schematics, media]) => ({ schematics, media })),
-    editing ? null : load(submissionDraftRecordPreview({ client, headers, path })),
-    editing
-      ? load(buildSchematicSharingList({ client, headers, path: { build_id: sourceId } }))
-      : [],
-    editing ? load(submissionFormCurrent({ client })) : null,
-  ]);
-  const edit = build
-    ? {
-        name: buildName(build),
-        href: buildRoute({ id: build.id }).href(),
-        mode: build.viewer?.edit_mode ?? "propose",
-        media: build.media.filter((item) => item.upload_id != null),
-        schematics,
-        testedReleases: (build.compatibility_evidence ?? []).flatMap((run) =>
-          run.result === "works" && run.only_on == null
-            ? run.evidence
-                .filter((part) => part.origin === "attested" && !part.server_only)
-                .map((part) => ({
-                  edition: part.releases.first.edition,
-                  label: m.buildEditionReleases({
-                    edition: editionLabel(part.releases.first.edition),
-                    releases: releaseRangeText(part.releases, true),
-                  }),
-                }))
-            : [],
-        ),
-        sharing:
-          submitManifest?.common_sections
-            .flatMap((section) => section.fields)
-            .filter((field) =>
-              ["schematic_visibility", "schematic_license", "rights_attestation"].includes(
-                field.id,
-              ),
-            ) ?? [],
-      }
-    : undefined;
-  const name = typeof draft.answers.display_name === "string" ? draft.answers.display_name : "";
-  const title = edit
-    ? m.draftEditingTitle({ build: edit.name })
-    : name || records?.catalogue_name?.inline || m.draftUntitled({ category: categoryLabel });
+  const loaded = await loadDraftEditor(client, headers, draft);
   const statusUrl = `${Astro.locals.config.apiBaseUrl}/v1/submissions/drafts/${encodeURIComponent(draft.id)}/status`;
-  return {
-    draft,
-    title,
-    progress,
-    etag,
-    statusUrl,
-    manifest,
-    options,
-    categoryLabel,
-    edit,
-    files,
-    records,
-  };
+  return { draft, progress, etag, statusUrl, ...loaded };
 }
 // When the editor fails to load, the page says so and offers what still works: retrying,
 // asking for help with the draft's ID, and deleting it. The draft list is a separate request

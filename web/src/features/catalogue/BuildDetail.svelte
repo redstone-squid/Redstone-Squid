@@ -141,11 +141,9 @@
     {#snippet actions()}
       {#if build.status === "approved"}{@render favourite?.()}{/if}
       {#if build.viewer && build.viewer.edit_mode !== "unavailable"}
-        <form method="post" action={buildEditRoute({ id: build.id }).href()}>
-          <Button type="submit" icon={Pencil}>
-            {build.viewer.edit_mode === "propose" ? m.submissionEdit() : m.submissionEditBuild()}
-          </Button>
-        </form>
+        <Button href={buildEditRoute({ id: build.id }).href()} icon={Pencil}>
+          {build.viewer.edit_mode === "propose" ? m.submissionEdit() : m.submissionEditBuild()}
+        </Button>
       {/if}
       {#if build.status === "approved"}
         <Menu

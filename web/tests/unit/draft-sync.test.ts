@@ -40,6 +40,8 @@ function fakeServer(initial: StoredDraftResponse) {
   const sent: DraftChangeRequest[] = [];
   const failures: ApiError[] = [];
   const applied = new Set<string>();
+  const creations: ApiError[] = [];
+  let created = 0;
 
   function apply(body: DraftChangeRequest): StoredDraftResponse {
     sent.push(structuredClone(body));
@@ -62,6 +64,13 @@ function fakeServer(initial: StoredDraftResponse) {
   }
 
   const transport: DraftTransport = {
+    create: (draftId) => {
+      expect(draftId).toBe(stored.id);
+      const failure = creations.shift();
+      if (failure) return Promise.reject(failure);
+      created += 1;
+      return Promise.resolve(stored);
+    },
     change: (draftId, body) => {
       expect(draftId).toBe(stored.id);
       return Promise.resolve(body).then(apply);
@@ -76,6 +85,11 @@ function fakeServer(initial: StoredDraftResponse) {
     sent,
     /** The next calls to `change` fail with these errors. */
     fail: (...errors: ApiError[]) => failures.push(...errors),
+    /** The next calls to `create` fail with these errors. */
+    failCreate: (...errors: ApiError[]) => creations.push(...errors),
+    get created() {
+      return created;
+    },
     /** Another client saves a change. */
     remoteEdit: (answers: StoredDraftResponse["answers"]) => {
       stored = {
@@ -94,10 +108,15 @@ function fakeServer(initial: StoredDraftResponse) {
   };
 }
 
-function start(server: ReturnType<typeof fakeServer>, storage: Storage | null = sessionStorage) {
+function start(
+  server: ReturnType<typeof fakeServer>,
+  storage: Storage | null = sessionStorage,
+  unsaved = false,
+) {
   let latest: DraftSnapshot | undefined;
   const sync = new DraftSync(server.stored, {
     transport: server.transport,
+    unsaved,
     storage,
     onChange: (snapshot) => {
       latest = snapshot;
@@ -113,6 +132,21 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("draft autosave queue", () => {
+  it("creates an unsaved draft once, before its first batch, retrying while offline", async () => {
+    const server = fakeServer(draft(0, { title: "Door" }));
+    server.failCreate(offline());
+    const { sync } = start(server, sessionStorage, true);
+    sync.edit({ field_id: "title", kind: "set", value: "Piston door" }, "now");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(sync.snapshot.status).toBe("offline");
+    expect(server.sent).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(1000);
+    await sync.save();
+    expect(server.created).toBe(1);
+    expect(server.stored.answers).toEqual({ title: "Piston door" });
+    expect(sync.snapshot.status).toBe("saved");
+  });
+
   it("coalesces typing into one batch with the field's latest value after 800 ms idle", async () => {
     const server = fakeServer(draft(1, {}));
     const { sync } = start(server);

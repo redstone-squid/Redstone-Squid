@@ -37,11 +37,13 @@
    * A draft's schematic and its images and videos. Files upload as soon as they are chosen,
    * and the lists refresh while the server processes them. Removing waits a few seconds so it
    * can be undone. Once the main schematic is read, its measurements are offered for the
-   * form's fields through `describe` and `onapply`.
+   * form's fields through `describe` and `onapply`. Each upload first calls `save`, which an
+   * unsaved draft needs to exist before it can hold files.
    */
   type Props = {
     baseUrl: string;
     draftId: string;
+    save?: () => Promise<void>;
     editable?: boolean;
     schematics: DraftSchematicResponse[];
     media: DraftMediaListResponse;
@@ -51,6 +53,7 @@
   let {
     baseUrl,
     draftId,
+    save,
     editable = true,
     schematics: initialSchematics,
     media: initialMedia,
@@ -59,7 +62,7 @@
   }: Props = $props();
 
   const api = new BrowserApi(baseUrl);
-  const path = { draft_id: draftId };
+  const path = $derived({ draft_id: draftId });
   let schematics = $state(initialSchematics);
   let media = $state(initialMedia);
   let analysis = $state<SchematicSubmissionSuggestions>();
@@ -233,6 +236,7 @@
     if (!item) return;
     local.set(id, { ...item, status: "uploading", error: undefined });
     try {
+      await save?.();
       if (item.schematic)
         await api.mutate(
           (headers) =>

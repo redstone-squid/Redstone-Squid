@@ -1,18 +1,5 @@
-<script lang="ts" module>
-  /** The published build an edit draft changes, and how its changes are reviewed. */
-  export type EditTarget = {
-    name: string;
-    href: string;
-    mode: BuildEditMode;
-    media?: BuildMedia[];
-    schematics?: SchematicSharingSummary[];
-    sharing?: FormFieldResponse[];
-    testedReleases?: TestedRelease[];
-  };
-</script>
-
 <script lang="ts">
-  import { myBuildsRoute } from "@/navigation/builds";
+  import { draftRoute, myBuildsRoute } from "@/navigation/builds";
   import { isEqual } from "es-toolkit";
   import { onMount, untrack, type Snippet } from "svelte";
   import { SvelteMap } from "svelte/reactivity";
@@ -29,11 +16,7 @@
   } from "@/generated/sdk.gen";
   import type {
     DoorParameterization,
-    BuildEditMode,
-    BuildMedia,
     DraftSubmitRequest,
-    SchematicSharingSummary,
-    FormFieldResponse,
     PublicBuildSummary,
     SubmissionSchematicLicense,
     SubmissionSchematicVisibility,
@@ -71,6 +54,7 @@
   import {
     DraftForm,
     FILES_ANCHOR,
+    WEB_CAPABILITIES,
     fieldAnchor,
     readStrings,
     sectionAnchor,
@@ -79,7 +63,8 @@
     type OptionSets,
   } from "./draft-form";
   import DraftChecklist from "./DraftChecklist.svelte";
-  import { compatibilityConflicts, validateDraft, type TestedRelease } from "./draft-validation";
+  import { compatibilityConflicts, validateDraft } from "./draft-validation";
+  import type { EditTarget } from "./edit-target";
   import type { Opening } from "./expansion";
   import { finalizedPath } from "./finalization";
   import { DraftSync, draftTransport, type DraftSnapshot, type SyncStatus } from "./draft-sync";
@@ -93,6 +78,9 @@
    * server-rendered record preview, a `data-swap="records"` region that is fetched again from
    * `recordsUrl` after each save, along with the title generated from the saved answers.
    *
+   * An `unsaved` edit draft exists only in this page until the first change, upload or submit
+   * saves it; the address then becomes the draft's.
+   *
    * Submitting saves pending edits first and checks the server's count of missing answers,
    * then starts finalization and follows its result: to the submission or the build, or back
    * to this page, which then shows the finalization progress.
@@ -100,6 +88,7 @@
   type Props = {
     baseUrl: string;
     draft: StoredDraftResponse;
+    unsaved?: boolean;
     manifest: FormManifestResponse;
     options: OptionSets;
     categoryLabel: string;
@@ -113,6 +102,7 @@
   let {
     baseUrl,
     draft,
+    unsaved = false,
     manifest,
     options,
     categoryLabel,
@@ -125,9 +115,29 @@
 
   const form = new DraftForm(manifest, draft, options);
   const api = new BrowserApi(baseUrl);
+  // Saving replaces the address but not the page, so the editor tracks the draft from here.
+  const opened = untrack(() => ({ id: draft.id, unsaved }));
+  let draftId = $state(opened.id);
+  let saved = $state(!opened.unsaved);
   const sync = new DraftSync(draft, {
-    transport: draftTransport(api),
+    transport: draftTransport(
+      api,
+      opened.unsaved
+        ? {
+            origin: "web",
+            category: draft.category,
+            source_build_id: draft.source_build_id,
+            client_capabilities: WEB_CAPABILITIES,
+          }
+        : undefined,
+    ),
+    unsaved: opened.unsaved,
     onChange: (next) => (snapshot = next),
+    onSaved: (next) => {
+      draftId = next.id;
+      saved = true;
+      history.replaceState(history.state, "", draftRoute({ id: next.id }).href());
+    },
     storage: typeof sessionStorage === "undefined" ? null : sessionStorage,
   });
   let snapshot = $state<DraftSnapshot>(sync.snapshot);
@@ -368,6 +378,8 @@
       attempted = true;
       failure = null;
       await sync.flush();
+      // A change to files alone is sent with the submission, so the draft may not exist yet.
+      await sync.save();
       if (snapshot.status !== "saved") {
         failure = m.draftSubmitUnsaved();
         return;
@@ -405,7 +417,7 @@
             body,
             client: api.client,
             headers,
-            path: { draft_id: draft.id },
+            path: { draft_id: draftId },
           }),
         { idempotencyKey: crypto.randomUUID() },
       );
@@ -440,7 +452,7 @@
           submissionDraftRebase({
             client: api.client,
             headers,
-            path: { draft_id: draft.id },
+            path: { draft_id: draftId },
             body: { base_revision: sync.revision },
           }),
         { idempotencyKey: crypto.randomUUID() },
@@ -456,7 +468,7 @@
     try {
       await api.mutate(
         (headers) =>
-          submissionDraftDelete({ client: api.client, headers, path: { draft_id: draft.id } }),
+          submissionDraftDelete({ client: api.client, headers, path: { draft_id: draftId } }),
         { idempotencyKey: crypto.randomUUID() },
       );
     } catch (caught) {
@@ -528,13 +540,13 @@
     {/snippet}
     {#snippet actions()}
       {#if edit}<Button href={edit.href} variant="quiet">{m.draftViewBuild()}</Button>{/if}
-      {#if draft.viewer.can_discard}
+      {#if saved && draft.viewer.can_discard}
         <ConfirmDialog
           title={m.draftDeleteNamed({ name: edit?.name ?? title })}
           consequences={edit ? [m.draftPublishedSafe()] : []}
           fallbackHref={myBuildsRoute.href({
-            query: { confirm: draft.id },
-            fragment: `draft-${draft.id}`,
+            query: { confirm: draftId },
+            fragment: `draft-${draftId}`,
           })}
           description={m.draftDiscardDescription()}
           confirmLabel={m.draftDelete()}
@@ -639,7 +651,8 @@
           <DraftAttachments
             bind:this={attachments}
             {baseUrl}
-            draftId={draft.id}
+            {draftId}
+            save={() => sync.save()}
             editable={!readonly}
             schematics={files.schematics}
             media={files.media}

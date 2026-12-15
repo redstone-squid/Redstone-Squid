@@ -1,9 +1,14 @@
 import { isEqual } from "es-toolkit";
 import { ApiError, unwrap } from "@/api-client/api-error";
 import type { BrowserApi } from "@/api-client/mutation";
-import { submissionDraftChange, submissionDraftGet } from "@/generated/sdk.gen";
+import {
+  submissionDraftChange,
+  submissionDraftCreate,
+  submissionDraftGet,
+} from "@/generated/sdk.gen";
 import type {
   DraftChangeRequest,
+  DraftCreateRequest,
   DraftProgressResponse,
   FieldOperationRequest,
   StoredDraftResponse,
@@ -37,15 +42,21 @@ export type DraftSnapshot = {
   error: ApiError | null;
 };
 
-/** The two calls the queue makes. Both throw `ApiError`. */
+/** The calls the queue makes. All throw `ApiError`. */
 export type DraftTransport = {
+  /** Save an unsaved draft under its ID; the server may answer with the owner's existing one. */
+  create(draftId: string): Promise<StoredDraftResponse>;
   change(draftId: string, body: DraftChangeRequest): Promise<StoredDraftResponse>;
   load(draftId: string): Promise<StoredDraftResponse>;
 };
 
 export type DraftSyncOptions = {
   transport: DraftTransport;
+  /** The draft exists only in this page until the first edit or `save()` creates it. */
+  unsaved?: boolean;
   onChange: (snapshot: DraftSnapshot) => void;
+  /** Called once an unsaved draft is saved, with the draft it became. */
+  onSaved?: (draft: StoredDraftResponse) => void;
   /** Mirrors unsent edits and the tab's client id; null where storage is blocked. */
   storage: Storage | null;
 };
@@ -69,10 +80,12 @@ const CLIENT_KEY = "squid:draft-client";
  * keeps its idempotency key until the server answers it, so a retry after a lost response
  * replays rather than applying twice. On a revision conflict the queue reloads the draft and
  * rebases unsent operations onto it; a field the other side also changed becomes a conflict.
- * Unsent work survives a reload through `storage`.
+ * Unsent work survives a reload through `storage`. An unsaved draft is created before its first
+ * batch is sent.
  */
 export class DraftSync {
-  readonly #id: string;
+  #id: string;
+  #saving: Promise<void> | null;
   readonly #options: DraftSyncOptions;
   readonly #clientId: string;
   #revision: number;
@@ -91,6 +104,7 @@ export class DraftSync {
 
   constructor(draft: StoredDraftResponse, options: DraftSyncOptions) {
     this.#id = draft.id;
+    this.#saving = options.unsaved === true ? null : Promise.resolve();
     this.#options = options;
     this.#revision = draft.revision;
     this.#answers = draft.answers;
@@ -126,6 +140,35 @@ export class DraftSync {
       restored: this.#restored,
       error: this.#error,
     };
+  }
+
+  /** The draft's ID, which saving can change to that of the owner's existing draft. */
+  get id(): string {
+    return this.#id;
+  }
+
+  /**
+   * Make sure the draft exists on the server, creating it if it is unsaved. Uploads and
+   * submitting call this, since both need a saved draft even when no answer changed.
+   */
+  save(): Promise<void> {
+    this.#saving ??= this.#options.transport.create(this.#id).then(
+      (draft) => {
+        if (draft.id !== this.#id) {
+          // Another tab saved this build's edit first: carry unsent edits over to that draft.
+          this.#write(this.#storageKey, undefined);
+          this.#id = draft.id;
+        }
+        this.#rebase(draft);
+        this.#options.onSaved?.(draft);
+        this.#changed();
+      },
+      (caught: unknown) => {
+        this.#saving = null;
+        throw caught;
+      },
+    );
+    return this.#saving;
   }
 
   /** The last revision the server acknowledged. */
@@ -181,6 +224,15 @@ export class DraftSync {
   }
 
   async #drain(): Promise<void> {
+    if (this.unsent) {
+      try {
+        await this.save();
+      } catch (caught) {
+        this.#fail(ApiError.from(caught));
+        this.#changed();
+        return;
+      }
+    }
     do {
       if (this.#inFlight === null) {
         if (this.#pending.size === 0) return;
@@ -244,12 +296,9 @@ export class DraftSync {
         error = ApiError.from(caught);
       }
     }
-    this.#error = error;
-    if (error.offline || error.status >= 500) {
-      // Keep the batch and its key: the server may have applied it before the response was lost.
-      this.#failures += 1;
-      this.#schedule(Math.min(1000 * 2 ** (this.#failures - 1), MAX_BACKOFF_MS));
-    } else if (this.#inFlight) {
+    // A batch that will be retried keeps its key: the server may have applied it before the
+    // response was lost.
+    if (!this.#fail(error) && this.#inFlight) {
       // The server refused this batch, so resending it cannot succeed. Return its operations
       // to the queue behind newer edits, so fixing a field replaces the refused value.
       for (const op of this.#inFlight.operations) {
@@ -257,6 +306,15 @@ export class DraftSync {
       }
       this.#inFlight = null;
     }
+  }
+
+  /** Record a failed request, and retry later if it may succeed then. Returns whether it will. */
+  #fail(error: ApiError): boolean {
+    this.#error = error;
+    if (!error.offline && error.status < 500) return false;
+    this.#failures += 1;
+    this.#schedule(Math.min(1000 * 2 ** (this.#failures - 1), MAX_BACKOFF_MS));
+    return true;
   }
 
   #rebase(remote: StoredDraftResponse): void {
@@ -326,9 +384,29 @@ export class DraftSync {
   }
 }
 
-/** The real calls for one draft, sent with the write headers `BrowserApi` adds. */
-export function draftTransport(api: BrowserApi): DraftTransport {
+/**
+ * The real calls for one draft, sent with the write headers `BrowserApi` adds. `start` is what
+ * creating an unsaved draft asks for besides its ID.
+ */
+export function draftTransport(
+  api: BrowserApi,
+  start?: Omit<DraftCreateRequest, "draft_id">,
+): DraftTransport {
   return {
+    create: async (draftId) => {
+      if (start === undefined) throw new Error("This draft has nothing to create it from.");
+      return (
+        await api.mutate(
+          (headers) =>
+            submissionDraftCreate({
+              client: api.client,
+              body: { ...start, draft_id: draftId },
+              headers,
+            }),
+          { idempotencyKey: crypto.randomUUID() },
+        )
+      ).data;
+    },
     change: async (draftId, body) =>
       (
         await api.mutate(
