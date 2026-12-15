@@ -20,7 +20,10 @@ type HoverCardShow = (
 ) => boolean | Promise<boolean>;
 
 const HOVER_CARD_ATTRIBUTE = "data-hover-card";
-const OPEN_DELAY = 350;
+// The card's content starts loading once the pointer rests this long, so passing over a list of
+// links fetches nothing, and is shown no sooner than OPEN_DELAY after the pointer arrived.
+const LOAD_DELAY = 80;
+const OPEN_DELAY = 250;
 // Long enough for the pointer to cross from the link to the card.
 const CLOSE_DELAY = 120;
 
@@ -29,7 +32,6 @@ const kinds = new Map<string, HoverCardShow>();
 // the popover itself and the card stays out of the tab order and the accessibility tree.
 let panel: { popover: HTMLElement; content: HTMLElement } | undefined;
 let active: { link: Element; listeners: AbortController } | undefined;
-let showTimer: number | undefined;
 let hideTimer: number | undefined;
 
 /** The value a hover card shows, for a link or for an element inside one. */
@@ -42,11 +44,15 @@ export function defineHoverCard(kind: string, show: HoverCardShow): void {
 
 /** Close the open card, such as when its image fails to load. */
 export function closeHoverCard(): void {
-  window.clearTimeout(showTimer);
+  forget();
+  if (panel?.popover.matches(":popover-open") === true) panel.popover.hidePopover();
+}
+
+/** Stop tracking the link, cancelling a card still on its way. */
+function forget() {
   keep();
   active?.listeners.abort();
   active = undefined;
-  if (panel?.popover.matches(":popover-open") === true) panel.popover.hidePopover();
 }
 
 function keep() {
@@ -91,9 +97,11 @@ function createPanel() {
   if (popover.popover !== "hint") popover.popover = "auto";
   popover.className =
     "fixed inset-auto m-0 max-h-dvh w-80 max-w-full overflow-hidden rounded-sm shadow-overlay";
-  // The browser light-dismisses popovers too; reset so the next hover opens it again.
-  popover.addEventListener("toggle", (event) => {
-    if (event.newState === "closed") closeHoverCard();
+  // The browser light-dismisses popovers too; reset so the next hover opens it again. This must
+  // be `beforetoggle`, which fires during hidePopover: `toggle` comes later and would cancel
+  // the card that replaced this one.
+  popover.addEventListener("beforetoggle", (event) => {
+    if (event.newState === "closed") forget();
   });
   const content = document.createElement("div");
   content.inert = true;
@@ -111,7 +119,17 @@ function open({ link, show, value }: { link: Element; show: HoverCardShow; value
   const listeners = new AbortController();
   const signal = listeners.signal;
   active = { link, listeners };
-  window.addEventListener("scroll", closeHoverCard, { signal, capture: true });
+  // Only scrolling that moves the link closes the card; a drifting marquee elsewhere must not.
+  window.addEventListener(
+    "scroll",
+    (event) => {
+      const target = event.target;
+      if (target === document || (target instanceof Node && target.contains(link))) {
+        closeHoverCard();
+      }
+    },
+    { signal, capture: true },
+  );
   window.addEventListener("resize", closeHoverCard, { signal });
   document.addEventListener(
     "keydown",
@@ -131,20 +149,37 @@ function open({ link, show, value }: { link: Element; show: HoverCardShow; value
     },
     { signal },
   );
-  showTimer = window.setTimeout(
-    () => {
-      const { popover, content } = (panel ??= createPanel());
-      content.replaceChildren();
-      void Promise.resolve(show(value, content, signal))
-        .catch(() => false)
-        .then((shown) => {
-          if (!shown || signal.aborted) return;
-          popover.showPopover();
-          place(popover, link.getBoundingClientRect());
-        });
-    },
-    warm ? 0 : OPEN_DELAY,
-  );
+  void reveal(link, show, value, signal, warm);
+}
+
+/** Load the card while the open delay runs, then show it beside `link` unless `signal` aborted. */
+async function reveal(
+  link: Element,
+  show: HoverCardShow,
+  value: string,
+  signal: AbortSignal,
+  warm: boolean,
+) {
+  const opening = delay(warm ? 0 : OPEN_DELAY, signal);
+  await delay(warm ? 0 : LOAD_DELAY, signal);
+  if (signal.aborted) return;
+  const { popover, content } = (panel ??= createPanel());
+  content.replaceChildren();
+  const shown = await Promise.resolve(show(value, content, signal)).catch(() => false);
+  await opening;
+  // TypeScript keeps the narrowing from before the awaits, but the signal may have aborted since.
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
+  if (!shown || signal.aborted) return;
+  popover.showPopover();
+  place(popover, link.getBoundingClientRect());
+}
+
+/** Resolve after `ms`, or as soon as `signal` aborts. */
+function delay(ms: number, signal: AbortSignal) {
+  return new Promise<void>((resolve) => {
+    const timer = window.setTimeout(resolve, ms);
+    signal.addEventListener("abort", () => (window.clearTimeout(timer), resolve()), { once: true });
+  });
 }
 
 /** Below the link, or above it when there is no room, kept inside the viewport. */
