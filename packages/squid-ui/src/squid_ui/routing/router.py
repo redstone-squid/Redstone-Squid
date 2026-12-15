@@ -40,12 +40,16 @@ class Endpoint[Context, **P]:
     def _bind(self, handler: Any, fragment: str | None, policy: object | None) -> None:
         is_classmethod = isinstance(handler, classmethod)
         function = handler.__func__ if is_classmethod else handler
-        signature = inspect.signature(function)
-        parameters = tuple(signature.parameters.values())[2 if is_classmethod else 1 :]
-        address = AddressRoute(self.path, inspect.Signature(parameters), get_type_hints(function), fragment=fragment)
-        if hasattr(self, "address_route") and (
-            address.signature != self.address_route.signature or fragment != self.address_route.fragment
+        parameters = tuple(inspect.signature(function).parameters.values())
+        implicit = 2 if is_classmethod else 1
+        if len(parameters) < implicit or any(
+            p.kind not in (p.POSITIONAL_ONLY, p.POSITIONAL_OR_KEYWORD) for p in parameters[:implicit]
         ):
+            message = f"route {self.path!r} must accept its request context positionally"
+            raise ValueError(message)
+        signature = inspect.Signature(parameters[implicit:])
+        address = AddressRoute(self.path, signature, get_type_hints(function), fragment=fragment)
+        if hasattr(self, "address_route") and not address.accepts_same_arguments(self.address_route):
             message = "Reloading an endpoint cannot change its address parameters"
             raise ValueError(message)
         self.address_route = address

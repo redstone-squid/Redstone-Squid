@@ -170,6 +170,9 @@ class AddressRoute:
                     self._validate(name, parameter.default)
                 defaults[name] = parameter.default
         self.signature = signature
+        # A reloaded module creates new type aliases even when the underlying
+        # argument types and accepted addresses have not changed.
+        self._parameters = tuple((p.name, p.kind, p.default, types[p.name]) for p in declared.values())
         self.fragment = fragment
         self.defaults = defaults
         self.query = tuple(name for name in declared if name not in parameters and name != fragment)
@@ -178,6 +181,10 @@ class AddressRoute:
         self.pattern = RoutePattern(
             path[1:], separator="/", parameter_converters={name: self.converters[name] for name in parameters}
         )
+
+    def accepts_same_arguments(self, other: AddressRoute) -> bool:
+        """Whether a replacement handler preserves argument binding and address decoding."""
+        return self._parameters == other._parameters and self.fragment == other.fragment
 
     def decode(self, parts: AddressParts, path_arguments: Mapping[str, Any]) -> dict[str, Any]:
         """Combine matched path values with validated query and fragment values."""
