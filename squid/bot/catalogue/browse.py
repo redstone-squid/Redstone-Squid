@@ -10,8 +10,7 @@ import squid_ui as sl
 import squid_ui.ext.discord as sd
 import squid_ui_widgets as sp
 from squid.bot.app import RedstoneSquid
-from squid.bot.catalogue import CATALOGUE_PAGE_SIZE, MAX_CATALOGUE_PAGE_SIZE
-from squid.bot.catalogue.build_detail import BuildAction, BuildView, build_actions, build_sections, build_shortcuts
+from squid.bot.catalogue import CATALOGUE_PAGE_SIZE, MAX_CATALOGUE_PAGE_SIZE, build
 from squid.bot.catalogue.build_feedback import feedback_actions
 from squid.bot.catalogue.build_label import build_label, build_subtitle
 from squid.bot.catalogue.build_records import BuildRecordsScreen
@@ -149,7 +148,7 @@ class _NeighbourBuildSource:
         )
 
 
-def _catalogue_actions(view: BuildView) -> Iterator[BuildAction]:
+def _catalogue_actions(view: build.View) -> Iterator[build.Action]:
     if not view.approved:
         return
     yield sl.routed_action(
@@ -179,7 +178,7 @@ class _BuildDetail(sl.Component[ComponentsV2Target, AppRequest]):
 
     def __init__(
         self,
-        build: Build | int,
+        source: Build | int,
         *,
         changes: Topic,
         personal: bool,
@@ -191,11 +190,11 @@ class _BuildDetail(sl.Component[ComponentsV2Target, AppRequest]):
         actor_account_id: int | None,
         refresh_posts: RefreshPosts,
     ) -> None:
-        if isinstance(build, int):
-            build_id, seed = build, None
+        if isinstance(source, int):
+            build_id, seed = source, None
         else:
-            assert build.id is not None
-            build_id, seed = build.id, build
+            assert source.id is not None
+            build_id, seed = source.id, source
         self._changes = changes
         self._statuses = statuses
         self._build_id = build_id
@@ -207,23 +206,23 @@ class _BuildDetail(sl.Component[ComponentsV2Target, AppRequest]):
         self.review = partial(
             BuildReview, EditController(client, actor, self._refresh_review), grants, actor_account_id
         )
-        self.contribute(build_shortcuts, _catalogue_actions)
+        self.contribute(build.shortcuts, _catalogue_actions)
         self.install(
             partial(BuildSchematics, build_id, client=client, grants=grants, personal=personal),
             partial(BuildLineage, self.projection, client=client, grants=grants),
             self.review,
         )
-        self.contribute(build_actions, feedback_actions)
-        self.contribute(build_actions, self._web_link)
+        self.contribute(build.actions, feedback_actions)
+        self.contribute(build.actions, self._web_link)
 
     @sl.resource(pending=sl.resources.PendingMode.ATOMIC)
-    async def projection(self) -> BuildView | None:
+    async def projection(self) -> build.View | None:
         self._changes.watch()
-        build, self._seed = self._seed, None
+        model, self._seed = self._seed, None
         application = self._client.current_application()
-        if build is None:
-            build = await application.build_queries.get(self._build_id)
-        if build is None or build.submission_status not in self._statuses:
+        if model is None:
+            model = await application.build_queries.get(self._build_id)
+        if model is None or model.submission_status not in self._statuses:
             return None
         async with task_group() as tasks:
             schematic = (
@@ -231,9 +230,9 @@ class _BuildDetail(sl.Component[ComponentsV2Target, AppRequest]):
                 if application.schematics.available
                 else None
             )
-            owners = await application.accounts.credit_owners(self._build_id) if build.credits else {}
+            owners = await application.accounts.credit_owners(self._build_id) if model.credits else {}
         has_schematic = schematic is not None and schematic.return_value is not None
-        return BuildView(build, self._render_build(build), has_schematic, owners)
+        return build.View(model, self._render_build(model), has_schematic, owners)
 
     @override
     def render(self) -> sl.DocumentLike[ComponentsV2Target, AppRequest]:
@@ -249,7 +248,7 @@ class _BuildDetail(sl.Component[ComponentsV2Target, AppRequest]):
         nodes: list[AppNode] = [view.card]
         if view.build.credits:
             nodes.append(credit_choices(view.build.credits, view.owners))
-        actions = [action for group in sl.use(build_shortcuts) for action in group(view)]
+        actions = [action for group in sl.use(build.shortcuts) for action in group(view)]
         if view.approved:
             actions.append(
                 sl.action(
@@ -259,17 +258,17 @@ class _BuildDetail(sl.Component[ComponentsV2Target, AppRequest]):
                 )
             )
         if not view.approved or self._more_actions:
-            actions.extend(action for group in sl.use(build_actions) for action in group(view))
+            actions.extend(action for group in sl.use(build.actions) for action in group(view))
         if actions:
             nodes.append(sl.actions(*actions, key="build-actions", overflow=sl.semantic.ControlOverflow.WRAP))
         nodes.extend(review.edits.controls())
-        nodes.extend(content for section in sl.use(build_sections) if (content := section(view)) is not None)
+        nodes.extend(content for section in sl.use(build.sections) if (content := section(view)) is not None)
         return nodes
 
     async def _toggle_actions(self, _event: sl.PressEvent[AppRequest]) -> None:
         self._more_actions = not self._more_actions
 
-    def _web_link(self, view: BuildView) -> Iterator[sl.semantic.Link]:
+    def _web_link(self, view: build.View) -> Iterator[sl.semantic.Link]:
         if view.approved and self._client.notification_site_url:
             yield sl.link(
                 tr(t"build-browse-view-web = View build on web"),

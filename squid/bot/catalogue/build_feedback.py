@@ -7,7 +7,7 @@ import squid_ui as sl
 import squid_ui.ext.discord as sd
 from squid.bot.accounts.identity import ensure_account
 from squid.bot.app import RedstoneSquid
-from squid.bot.catalogue.build_detail import BuildView
+from squid.bot.catalogue import build
 from squid.bot.catalogue.build_label import build_label
 from squid.bot.routes import AppRequest, AppRoutes, ScreenUnavailable
 from squid.bot.ui import tr
@@ -29,7 +29,7 @@ type Acting = Callable[[], Awaitable[BotApplication]]
 """Open the application acting as the screen's opener."""
 
 
-def feedback_actions(view: BuildView) -> Iterator[sl.semantic.RoutedAction]:
+def feedback_actions(view: build.View) -> Iterator[sl.semantic.RoutedAction]:
     if not view.approved:
         return
     yield sl.routed_action(

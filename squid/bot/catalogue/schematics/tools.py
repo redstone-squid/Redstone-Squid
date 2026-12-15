@@ -11,7 +11,7 @@ import squid_ui as sl
 import squid_ui.ext.discord as sd
 from squid.bot.actors import invocation_context
 from squid.bot.app import RedstoneSquid
-from squid.bot.catalogue.build_detail import BuildView, build_sections, build_shortcuts
+from squid.bot.catalogue import build
 from squid.bot.catalogue.schematics.presentation import (
     WRITABLE_EXTENSIONS,
     _describe,
@@ -56,14 +56,14 @@ class BuildSchematics(sl.Reactive):
 
     def __init__(self, build_id: int, *, client: RedstoneSquid, grants: Grants, personal: bool) -> None:
         self.build_id = build_id
-        sl.contribute(build_shortcuts, self.actions)
+        sl.contribute(build.shortcuts, self.actions)
         if personal:
             self.tools = SchematicTools(build_id, client=client, grants=grants, show_details=lambda: self.expanded)
-            sl.contribute(build_sections, self.section)
+            sl.contribute(build.sections, self.section)
         else:
             self.tools = None
 
-    def actions(self, view: BuildView) -> Iterator[sl.semantic.Action[AppRequest]]:
+    def actions(self, view: build.View) -> Iterator[sl.semantic.Action[AppRequest]]:
         if view.has_schematic:
             yield sl.action(
                 tr(t"build-schematic-tools-hide = Hide schematic tools")
@@ -73,7 +73,7 @@ class BuildSchematics(sl.Reactive):
                 key="schematic-tools",
             )
 
-    def section(self, view: BuildView) -> SchematicTools | None:
+    def section(self, view: build.View) -> SchematicTools | None:
         return self.tools if view.has_schematic else None
 
     async def toggle(self, event: sd.PressEvent[RedstoneSquid]) -> None:

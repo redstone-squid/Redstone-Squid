@@ -11,7 +11,7 @@ from squid.core.builds.models import Build
 
 
 @dataclass(frozen=True, slots=True)
-class BuildView:
+class View:
     build: Build
     card: AppNode
     has_schematic: bool
@@ -27,11 +27,10 @@ class BuildView:
         return self.build.submission_status is BuildStatus.APPROVED
 
 
-type BuildAction = sl.semantic.Action[AppRequest] | sl.semantic.RoutedAction | sl.semantic.Link
+type Action = sl.semantic.Action[AppRequest] | sl.semantic.RoutedAction | sl.semantic.Link
+type ActionGroup = Callable[[View], Iterable[Action]]
 
-type BuildActions = Callable[[BuildView], Iterable[BuildAction]]
-
-build_shortcuts = sl.ExtensionPoint[BuildActions]("build shortcuts")
-build_actions = sl.ExtensionPoint[BuildActions]("build actions")
+shortcuts = sl.ExtensionPoint[ActionGroup]("build shortcuts")
+actions = sl.ExtensionPoint[ActionGroup]("build actions")
 """The actions behind More on approved builds. Other builds show them immediately."""
-build_sections = sl.ExtensionPoint[Callable[[BuildView], AppNode | None]]("build sections")
+sections = sl.ExtensionPoint[Callable[[View], AppNode | None]]("build sections")

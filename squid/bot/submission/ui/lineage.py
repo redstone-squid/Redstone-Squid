@@ -7,7 +7,7 @@ from typing import Any, Self, override
 import squid_ui as sl
 import squid_ui.ext.discord as sd
 from squid.bot.app import RedstoneSquid
-from squid.bot.catalogue.build_detail import BuildView, build_actions
+from squid.bot.catalogue import build
 from squid.bot.catalogue.build_label import build_label, build_subtitle
 from squid.bot.routes import AppRequest, AppRoutes, ScreenUnavailable
 from squid.bot.submission.form import start_variation
@@ -27,11 +27,11 @@ type Node = sl.LayoutNode[ComponentsV2Target, AppRequest]
 class BuildLineage(sl.Reactive):
     """Check for related designs only when a reader expands an approved build."""
 
-    def __init__(self, projection: Awaitable[BuildView | None], *, client: RedstoneSquid, grants: Grants) -> None:
+    def __init__(self, projection: Awaitable[build.View | None], *, client: RedstoneSquid, grants: Grants) -> None:
         self.projection = projection
         self.client = client
         self.grants = grants
-        sl.contribute(build_actions, self.actions)
+        sl.contribute(build.actions, self.actions)
 
     @sl.resource(pending=sl.resources.PendingMode.ATOMIC)
     async def has_lineage(self) -> bool:
@@ -43,7 +43,7 @@ class BuildLineage(sl.Reactive):
         successors, _ = await self.client.current_application().build_queries.iterations(view.build)
         return bool(successors)
 
-    def actions(self, view: BuildView) -> Iterator[sl.semantic.RoutedAction]:
+    def actions(self, view: build.View) -> Iterator[sl.semantic.RoutedAction]:
         if not view.approved:
             return
         if (lineage := self.has_lineage.latest_ready) is not None and lineage.value:

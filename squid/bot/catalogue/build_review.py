@@ -8,7 +8,7 @@ import squid_ui as sl
 import squid_ui.ext.discord as sd
 import squid_ui_widgets as sp
 from squid.bot.accounts.identity import ensure_account
-from squid.bot.catalogue.build_detail import BuildAction, BuildView, build_actions
+from squid.bot.catalogue import build
 from squid.bot.edit_controller import BoundEdit, EditController
 from squid.bot.routes import AppRequest
 from squid.bot.submission.ui import controls as build_controls
@@ -37,31 +37,30 @@ class BuildReview(sl.Reactive):
         self.edits = edits
         self.grants = grants
         self.actor_account_id = actor_account_id
-        sl.contribute(build_actions, self.actions)
+        sl.contribute(build.actions, self.actions)
 
-    def actions(self, view: BuildView) -> Iterator[BuildAction]:
-        build = view.build
-        access = build.edit_access(self.actor_account_id, may_edit_any=BUILD_SUBMISSION_EDIT in self.grants)
+    def actions(self, view: build.View) -> Iterator[build.Action]:
+        access = view.build.edit_access(self.actor_account_id, may_edit_any=BUILD_SUBMISSION_EDIT in self.grants)
         if access is not EditAccess.NONE:
             yield sl.routed_action(
                 tr(t"bot-submission-build-browse-edit = Edit"),
                 build_controls.edit_build.custom_id(build_id=view.id),
                 key="edit",
             )
-        if build.submission_status is not BuildStatus.PENDING:
+        if view.build.submission_status is not BuildStatus.PENDING:
             return
         if BUILD_SUBMISSION_APPROVE in self.grants:
             yield RecordImpact.review_action(view.id)
             yield sl.action(
                 tr(t"bot-submission-build-browse-approve = Approve"),
-                partial(self._request, BuildStatus.APPROVED, view.id, build.revision),
+                partial(self._request, BuildStatus.APPROVED, view.id, view.build.revision),
                 key="approve",
                 tone=sl.Tone.SUCCESS,
             )
         if BUILD_SUBMISSION_REJECT in self.grants:
             yield sl.action(
                 tr(t"bot-submission-build-browse-reject = Reject"),
-                partial(self._request, BuildStatus.REJECTED, view.id, build.revision),
+                partial(self._request, BuildStatus.REJECTED, view.id, view.build.revision),
                 key="reject",
                 tone=sl.Tone.DANGER,
             )
