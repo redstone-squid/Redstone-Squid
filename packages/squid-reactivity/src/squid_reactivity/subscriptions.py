@@ -28,6 +28,9 @@ __all__ = ["ChangeListener", "Effect", "Subscriptions", "effect", "on_change"]
 
 _log = logging.getLogger(__name__)
 
+type _Detach = Callable[[], Callable[[], None] | None]
+"""Silence one subscription and return any bus cleanup still required."""
+
 
 def _name(function: Callable[..., object]) -> str:
     return getattr(function, "__qualname__", None) or type(function).__qualname__
@@ -48,7 +51,7 @@ class Subscriptions:
         self._committed: tuple[DependencyAddress, ...] = ()
         self._staged: tuple[DependencyAddress, ...] | None = None
         self._registering = False
-        self._subscriptions: dict[DependencyAddress, Callable[[], None]] = {}
+        self._subscriptions: dict[DependencyAddress, _Detach] = {}
 
     @property
     def committed(self) -> tuple[DependencyAddress, ...]:
@@ -94,7 +97,7 @@ class Subscriptions:
         finally:
             self._registering = False
 
-    def _subscribe_topic(self, address: Topic) -> Callable[[], None]:
+    def _subscribe_topic(self, address: Topic) -> _Detach:
         # A bus owns its callbacks strongly. Keep the same lifetime as a
         # cell subscription even if the caller drops the whole consumer.
         def expired(_reference: weakref.ReferenceType[Self]) -> None:
@@ -115,11 +118,11 @@ class Subscriptions:
             owner = None
             raise
 
-        def detach() -> None:
+        def detach() -> Callable[[], None]:
             nonlocal owner
             # Silence a stale callback even if the bus fails to unregister it.
             owner = None
-            unsubscribe()
+            return unsubscribe
 
         return detach
 
@@ -152,9 +155,17 @@ class Subscriptions:
         self._committed = addresses
         self._staged = None
         wanted = set(addresses)
-        obsolete = [self._subscriptions.pop(key) for key in tuple(self._subscriptions) if key not in wanted]
+        # A bus may publish synchronously during unsubscribe. Remove cell
+        # callbacks and silence every obsolete topic before calling any bus.
+        cleanup: list[Callable[[], None]] = []
+        for key in tuple(self._subscriptions):
+            if key in wanted:
+                continue
+            detach = self._subscriptions.pop(key)
+            if (release := detach()) is not None:
+                cleanup.append(release)
         errors: list[Exception] = []
-        for unsubscribe in obsolete:
+        for unsubscribe in cleanup:
             try:
                 unsubscribe()
             except Exception as error:
